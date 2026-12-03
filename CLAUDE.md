@@ -13,6 +13,7 @@ The project is built incrementally: features are discovered as we go, so prefer 
 | --- | --- |
 | `backend/` | Python 3.13 API + match engine (FastAPI, python-chess, MCP). Hexagonal: `domain` → `application` → `adapters`. |
 | `frontend/` | React 19 + TypeScript SPA (Vite). |
+| `analysis/` | Notebooks that read Experiment Export bundles and regenerate thesis figures (created with the first export). |
 | `infra/` | Reserved for infrastructure as code (later export of the portal-built Azure setup). |
 | `docs/` | All documentation. Start at `docs/README.md`. |
 | `scripts/` | Dev tooling: bootstrap, GitHub issue-graph helpers (`scripts/gh/`). |
@@ -47,8 +48,10 @@ uv run scripts/gh/frontier.py        # list GitHub issues that are ready and unb
    Claude Code" lines in PRs or squash messages. The repo owner is the sole author.
 9. **Pull requests**: Claude reviews (`/code-review`) and squash-merges a PR once every CI check is green,
    writing a clean squash message (no AI trailers) and deleting the branch.
-10. **Azure resources are created by the owner in the Azure portal** (learning goal). Claude never
-    provisions or changes Azure resources; it writes step-by-step portal guides in `docs/guides/`.
+10. **Azure: the owner builds every *new kind* of resource by hand in the portal** (learning goal); Claude
+    writes the step-by-step portal guide in `docs/guides/`. Once the owner has built a kind of resource
+    (e.g. a Container App), Claude may create or change more of that kind with the Azure CLI, and documents
+    the commands. See ADR-0011.
 
 ## Definition of Done (documentation is part of done)
 
