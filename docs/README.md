@@ -10,7 +10,7 @@ assembled from what accumulates here. Each folder has one job:
 | [`architecture/`](architecture/) | How the system is built *now* (arc42-lite + C4 diagrams in Mermaid). | Structure, data flow, deployment or quality goals change. |
 | [`guides/`](guides/) | How-to guides: local development, deployment, workflow, tooling. | A procedure changes. |
 | [`agents/`](agents/) | Configuration read by the Claude Code engineering skills (issue tracker, labels, domain doc layout). | The workflow tooling changes. |
-| [`thesis/`](thesis/) | Raw material for the thesis: development journal and experiment log. | Every ticket (journal) and every experiment-relevant change. |
+| [`thesis/`](thesis/) | Raw material for the thesis: research design (methodology decisions and their reasoning), product and UI design, development journal and experiment log. | Every methodology decision (research design), every ticket (journal) and every experiment-relevant change. |
 | [`../CHANGELOG.md`](../CHANGELOG.md) | User-visible and architectural changes per release (Keep a Changelog). | Every PR with such a change. |
 | API reference | Generated from FastAPI + docstrings at `/docs` and `/openapi.json` on the running API. | Automatically. |
 

@@ -1,0 +1,421 @@
+# Research design
+
+The methodology of KingsTurn as it was decided, with the reasoning behind each decision. This is the
+source for the thesis methodology chapter. Each section records the question, the decision, why, and
+what was rejected. Binding decisions also have an ADR; terms are defined in [`CONTEXT.md`](../../CONTEXT.md);
+the concrete lineup and harness versions are in [`experiments.md`](experiments.md).
+
+Decisions were reached in a structured design interview on 2026-12-03 (see the [journal](journal.md)).
+
+## 1. Research questions and what is measured
+
+**Question:** What does the thesis claim, and what does it measure?
+
+**Decision:**
+
+- **RQ1:** Under the same Harness, how do Models of different families within one Tier differ in how
+  they play chess as tool-using agents?
+- **RQ2:** For a given Model, how do changes to the Harness (system prompt, tool set, settings) change
+  its play and its tool use? Harnesses are refined over time, and each refinement is compared with the
+  previous one.
+- Games are **Agent vs Agent** only. No human or Engine opponents. Stockfish acts only as the referee
+  that evaluates positions.
+- Measures: Game results (win/draw/loss) and Rating; move quality (blunders, good and great moves);
+  Illegal move attempts; Malformed tool calls; tool-use patterns; tokens, latency and cost per move.
+- Games are started by hand by the researcher. Nothing runs on a schedule.
+
+**Why:** The comparison of interest is between AI agents, not their strength against a fixed engine.
+Per-move measures give one data point per Turn (about 40 per Game) where a result gives one per Game.
+This matters on a small budget: a few dozen Games still produce over a thousand scored moves.
+Running Games by hand keeps the researcher in control of spending while Harnesses are still being refined.
+
+**Rejected:** Agents vs Stockfish at fixed strengths (answers a different question; can be added later).
+A full Model × Harness grid as the main design (too expensive for the budget).
+
+## 2. Experiments and Harness versions
+
+**Question:** How are results from different setups kept apart?
+
+**Decision:** An **Experiment** is a named group of Games among a chosen set of Agents, and the unit
+every result is computed in. An Agent is a Model × **Harness version**. Harness versions are immutable
+once used. Editing a Harness creates a new version. One Experiment may contain Agents with different
+Harness versions, which allows head-to-head Games between harness variants. See
+[ADR-0006](../adr/0006-experiments-and-immutable-harness-versions.md).
+
+**Why:** Harnesses will change often during research. If a harness could be edited in place, a result
+could no longer be tied to the prompt and tools that produced it. Allowing several Harness versions in
+one Experiment lets a refinement be tested directly against its predecessor.
+
+**Rejected:** One Harness version per Experiment (no direct head-to-head between harness variants).
+Editable harnesses with a change log (results stop being reproducible). The term "analysis session"
+(clashes with login sessions and AI-assistant sessions).
+
+## 3. How Agents call Tools
+
+**Question:** Only Phi-4 (Microsoft) and Llama-3.3-70B (Meta) have quota outside OpenAI, and Foundry
+exposes no native tool calling for them. How can families other than OpenAI take part?
+
+**Decision:** The **Tool-call protocol** is a Harness setting:
+
+- `native` is the Provider's built-in function calling.
+- `text` describes the tools in the prompt and parses one structured tool-call block per response.
+
+Rules that keep `text` results fair:
+
+- Comparisons between families use one protocol for every Agent in the Experiment.
+- The parser is strict and versioned, and the raw output is always stored.
+- Generation stops after the first tool-call block, so a Model cannot invent its own tool results.
+- Submitting the move is a tool in both protocols.
+- Malformed tool calls are counted separately from Illegal move attempts.
+- A Model takes part on `text` only after passing a check on its malformed-call rate: below 10% on a
+  fixed set of 20 positions, a threshold fixed before the check.
+- An early Experiment measures the protocol effect by pitting gpt-4.1-mini `native` against
+  gpt-4.1-mini `text`.
+
+See [ADR-0007](../adr/0007-tool-call-protocol-is-a-harness-setting.md).
+
+**Why:** Native function calling is itself structured text that the provider parses; models differ
+mainly in how much they were trained on a given format. Text-based tool use predates native function
+calling (the ReAct pattern, Yao et al., 2022). The risk is mixing up the protocol with the Model. Using
+the same protocol inside a comparison removes that, and the gpt-4.1-mini control measures the effect.
+
+**Limits on what can be claimed:** results on `text` describe "Model X as a tool-using agent under
+protocol P", not Model X's native agentic ability.
+
+**Rejected:**
+- Native only: the comparison would include one family only.
+- Text for every Model: wastes a real capability and makes the protocol impossible to study.
+- Lenient parsing: a hidden choice that helps weaker Models.
+
+## 4. Tiers and the model lineup
+
+**Question:** What makes Models "the same tier" in a way that survives a thesis defence?
+
+**Decision:** A **Tier** is defined by **reasoning mode** among each family's cost-efficient Models that
+the subscription can use:
+
+- **Tier 1** (non-reasoning): gpt-4.1-mini, Phi-4, Llama-3.3-70B.
+- **Tier 2** (reasoning): o4-mini, gpt-oss-120b, Phi-4-reasoning.
+
+Differences in cost inside a Tier are stated openly. Results are reported as move quality against cost
+per move. The full lineup, quotas and exclusions are in [`experiments.md`](experiments.md).
+
+**Why:** Each other definition fails on its own.
+
+| Definition | Why it fails |
+| --- | --- |
+| Price band | Prices of plausible candidates differ about 10×. |
+| Parameter count | OpenAI does not publish it. |
+| Vendor naming ("mini") | Marketing, not a property. |
+| Measured capability | Circular if taken from our own results, unstable if taken from external leaderboards. |
+
+Reasoning mode is objective and checkable, because the API reports reasoning tokens. It is also the
+largest confound in chess: a reasoning Model spends thousands of hidden tokens per move. Mixing
+reasoning and non-reasoning Models in one Tier would mostly measure that difference.
+
+**Constraints that shaped the lineup (checked 2026-12-03):** DeepSeek, Grok, Kimi and Mistral-Large
+have zero quota in every allowed region checked. Mistral's tool-capable small Models are Marketplace
+offers, which student subscriptions cannot buy. Claude on Foundry excludes student subscriptions.
+
+## 5. What an Agent sees and remembers
+
+**Question:** Does an Agent keep one conversation for the whole Game, or start fresh each Turn? What
+does each Turn tell it?
+
+**Decision:**
+
+- Every Turn starts a **fresh conversation**: the system prompt plus a **Turn message**. Tool calls
+  accumulate within the Turn and are discarded after it.
+- Memory across Turns exists only through an optional `write_note` Tool. The Agent may leave a short
+  **Note** (proposed limit: 500 characters) that appears in its next Turn message. Including or
+  excluding that tool makes memory an experiment variable.
+- The Turn message template is part of the Harness version. By default it contains:
+  - the position as FEN;
+  - the side to move;
+  - the move number;
+  - the opponent's last move in SAN;
+  - in `text` mode, the tool descriptions.
+- A board diagram, the legal moves and the Game history are **not** in the default Turn message. They
+  are available only through Tools.
+
+See [ADR-0008](../adr/0008-fresh-conversation-per-turn.md).
+
+**Why:**
+
+- **Bounded and comparable cost.** Tokens per Turn stay bounded and do not grow with Game length, so
+  early and late moves are comparable and cost grows linearly.
+- **Fits the smallest model.** It fits Phi-4's 16K context.
+- **Turns are independent.** Any position can be replayed or re-run alone.
+- **Tool use means something.** Leaving derived information out of the Turn message makes gathering it
+  a choice the Agent makes, which is what tool-use patterns measure.
+- **A no-tools baseline still works.** Because the FEN is always given, an Agent with only
+  `submit_move` can still play.
+
+**Rejected:**
+
+- One conversation per Game: quadratic cost, Phi-4 runs out of context around move 15–20, and the
+  context length confounds comparisons.
+- A rich default Turn message: tools become redundant and there is no tool use to study.
+
+## 6. Tools and the giveaway rule
+
+**Question:** Which Tools exist, how do we stop a Tool from giving away the answer, and are Tool sets an
+experiment variable?
+
+**Decision:**
+
+- **Giveaway rule:** a Tool's output must be computable from the rules of chess and the current Game
+  alone. Nothing comes from engine search or evaluation, and nothing from game databases with results
+  or win rates.
+- Tools are grouped in layers:
+
+  | Layer | Tools |
+  | --- | --- |
+  | Core | `submit_move` |
+  | Observe | board, legal moves, history, game state |
+  | Calculate | `try_move` (the position after a move and the opponent's legal replies) and `get_square_info` (attackers and defenders) |
+  | Memory | `write_note` |
+  | Knowledge | `lookup_opening` (a fixed published opening book) |
+
+  Knowledge is a partial giveaway in the opening, so it is a separate layer that is never mixed in
+  silently.
+- **Tool sets** are named, versioned bundles that form a ladder: `bare`, then `observe`, then
+  `calculate`. `+memory` and `+book` can be added to any of them. Each Harness version names one Tool
+  set, which makes tool availability a controlled experiment variable for RQ2.
+
+The catalogue is in [`experiments.md`](experiments.md). See
+[ADR-0009](../adr/0009-tools-never-expose-engine-judgement.md).
+
+**Why:**
+
+- **Without the rule, the thesis measures Stockfish.** If an Agent can call an engine, the experiment
+  measures how well the Model relays engine output, not how it plays.
+- **Look-ahead stays the Agent's own work.** The Calculate tools let an Agent look ahead by hand. It
+  still has to choose what to examine and how to judge it, so it does its own thinking.
+- **The ladder makes the results readable.** Each step adds one layer, so a result such as "the step
+  from `observe` to `calculate` helps Phi-4 more than gpt-4.1-mini" means exactly one thing.
+
+**Rejected:**
+
+- Engine tools as an upper-bound control.
+- Free-form tool lists for each Harness.
+- An opening book hidden inside the Observe layer.
+
+## 7. Turn budget and failures
+
+**Question:** What limits a Turn, and what happens when an Agent fails?
+
+**Decision:**
+
+- Every Harness version carries a **Turn budget**. Defaults:
+  - 15 model calls per Turn;
+  - 8K output tokens per call for non-reasoning Models and 16K for reasoning Models (hidden reasoning
+    included);
+  - 3 Illegal move attempts per Turn;
+  - 3 Malformed tool calls per Turn;
+  - 500-character Notes.
+- An illegal `submit_move` is answered with the reason, and the Agent may try again.
+- A move that cannot be read as SAN or UCI is an Illegal move attempt. A Malformed tool call means
+  breaking the Tool-call protocol itself.
+- Exceeding a limit is a **Forfeit**, and a Forfeit loses the Game.
+- There are no wall-clock limits.
+- Provider failures are retried, never charged to the Agent, and logged as infrastructure events.
+
+See [ADR-0010](../adr/0010-forfeited-turn-loses-the-game.md).
+
+**Why:**
+
+- **Fairness.** Every Agent in a comparison runs under the same limits.
+- **Clean measures.** Losing the Game on a Forfeit keeps game results and move-quality measures free of
+  substitute random moves.
+- **Time limits would measure the quota.** Phi-4 and Llama run at 20K tokens/min against 5,000K for
+  gpt-oss, so a time limit would penalise quota and provider load rather than the Model.
+
+**Why Models make illegal moves at all:** a language model does not hold a board. It reconstructs the
+position from text every Turn. Typical failures:
+
+- losing track of pieces;
+- sliding through blocking pieces;
+- ignoring check and pins;
+- castling or capturing en passant without the right;
+- replaying a familiar opening move that is impossible in this position;
+- notation slips.
+
+**Illegal moves as a research target:** reducing Illegal move attempts is an explicit goal of Harness
+refinement. The levers are:
+
+- prompts that ask the Agent to verify its move;
+- Tools that make checking possible (`get_legal_moves`, `try_move`);
+- more informative rejection messages.
+
+The illegal-move rate along the Tool-set ladder shows whether Agents use the means they have to check
+their own moves.
+
+**Rejected:**
+
+- Substituting a random legal move on forfeit.
+- Time controls.
+- A per-Game allowance of 5 failures. This was briefly considered; the researcher kept the per-Turn
+  limits once it was clear that a single illegal attempt does not end the Turn.
+
+## 8. Variety between Games and colour assignment
+
+**Question:** How do Games differ from each other, and who plays White?
+
+**Decision:**
+
+- **Temperature is 1.0 for every Model.** It is a Harness setting.
+- **Reasoning effort is `medium`** wherever it can be set (o4-mini, gpt-oss-120b).
+- A seed is sent where the API accepts one and always recorded.
+- **Starting positions** come from a fixed, published, versioned **Opening suite** of balanced
+  positions a few moves deep. The standard initial position is one entry. Each Experiment uses one suite.
+- Games are scheduled as **Game pairs**: two Games from the same position with colours swapped. White is
+  decided by the pairing, never by hand.
+
+**Why:**
+
+- **Identical Games are one data point.** With no randomness, two Agents replay the same Game from the
+  same position, and repeating it adds nothing.
+- **Temperature 1.0 is the only fair common value.** o4-mini does not accept a temperature and is fixed
+  at 1, so any other choice would treat the Tiers differently. Temperature can still be varied in
+  Tier 1 Experiments as an RQ2 variable.
+- **Pairs and a fixed suite are standard engine-testing practice:**
+  - colour pairs cancel White's first-move advantage;
+  - a fixed suite guarantees variety;
+  - Experiments that share a suite are comparable.
+- **Determinism is not available.** Azure does not guarantee reproducible outputs even with a seed, so
+  reproducibility rests on storing the full trace, not on re-running.
+
+**Rejected:**
+
+- Always the standard position: Agents repeat favourite openings, which reduces variety.
+- Temperature 0 where possible: impossible for o4-mini, so the treatment would be unequal.
+
+## 9. Budget and spending guards
+
+**Question:** How many Games can $100 buy, and what stops the system from overspending?
+
+**Decision:**
+
+- **No fixed Game counts yet.** Cost per Turn is measured in the first working slice and the plan is
+  re-estimated from real numbers.
+- The target for comparison Experiments is **at least 10 Game pairs per pairing of Agents**, about 800
+  scored moves per Agent. o4-mini is used sparingly.
+- **Cost per Turn** is recorded from token counts and a versioned **Price table**.
+- A **Spending cap** is set per Experiment, with an estimate shown before starting, and checked before
+  each Game. A global cap applies to all model-token spend (proposed: $60).
+- Tests and CI use a fake model. Development uses gpt-oss-120b.
+- The researcher sets Azure budget alerts at 50%, 75% and 90% of the credit.
+
+**Why:**
+
+- **The cost estimate is uncertain.** At about ±2–3×, fixing Game counts now would be guesswork.
+- **One model dominates cost.** A first estimate puts most Agents at $0.10–0.51 per Game side and
+  o4-mini at about $2.16, so a full Tier 2 round-robin would exceed the budget on its own.
+- **Overshoot is bounded.** Checking caps before each Game, never mid-Game, means no Game is cut off and
+  the worst overshoot is one Game.
+- **Costs stay correct after price changes.** Storing the Price table version with every cost lets past
+  results be recomputed or explained if prices change.
+
+**Open infrastructure risk:** PostgreSQL Flexible Server storage costs about $4.40/month even while the
+server is stopped (32 GB minimum at $0.137/GB). That is about $50 over the credit's lifetime unless
+Azure for Students free services cover it. To be checked in Cost Management. If it is charged, running
+Experiments against local Postgres and keeping Azure for the deployed demo is the fallback (a follow-up
+to ADR-0003).
+
+## 10. The agent loop
+
+**Question:** Should KingsTurn write its own agent loop or use a framework, and how do Tools reach it?
+
+**Decision:**
+
+- KingsTurn has **its own Agent loop**, behind a provider-agnostic `ModelClient` port.
+- Tools are written once and served by an in-process **KingsTurn MCP server**, which the loop uses as
+  an MCP client. The server's tool list is turned into native function definitions or text
+  descriptions, depending on the protocol.
+- One Foundry adapter is expected to serve every Model.
+- The raw request and response of every model call is stored in the Turn trace.
+
+See [ADR-0012](../adr/0012-own-agent-loop-with-in-process-mcp-tools.md).
+
+**Why:**
+
+- **Frameworks don't support the `text` protocol.** Microsoft Agent Framework, LangGraph and the OpenAI
+  Agents SDK all assume native function calling, and the `text` protocol (§3) is needed for half the
+  lineup.
+- **The Turn rules are custom.** Turn budgets, Forfeits, Notes and the single tool-call block would mean
+  fighting a framework's own loop.
+- **Frameworks can change what the Model sees.** Some add instructions or reformat messages, which
+  silently changes the experiment.
+- **The loop must be describable.** A small loop that we own can be described exactly in the thesis.
+  Fast-moving framework versions cannot.
+- **MCP stays.** It keeps the premise "Agents use MCP tools" literally true, and lets other MCP clients
+  reuse the tools.
+
+**Rejected:** the three frameworks above; plain function calls without MCP.
+
+## 11. Move quality and the Referee
+
+**Question:** What exactly is a blunder, a good move and a great move, and how is Stockfish set up?
+
+**Decision:**
+
+- Moves are classified by the loss in **Winning chances** (Δ) they cause. The conversion and the
+  thresholds follow Lichess's open-source method:
+  - **Blunder**: Δ ≥ 0.30;
+  - **Mistake**: 0.20 ≤ Δ < 0.30;
+  - **Inaccuracy**: 0.10 ≤ Δ < 0.20.
+- KingsTurn adds its own classes, stated openly as its own:
+  - **Good**: Δ < 0.10;
+  - **Best**: the Referee's top move;
+  - **Great**: a Best move that is the only move keeping the position, where every other legal move
+    loses ≥ 0.20.
+- Accuracy and average centipawn loss are also reported, for comparison with the literature.
+- **Referee settings:**
+  - a pinned Stockfish version;
+  - 1 thread;
+  - a fixed node count (no time limit);
+  - a fixed hash size;
+  - MultiPV 2.
+- Evaluation runs after the Game. Settings and definitions are versioned in
+  [`experiments.md`](experiments.md).
+
+**Why:**
+
+- **Proprietary labels can't be reproduced.** chess.com's move labels are undocumented, so a thesis
+  cannot cite or reproduce them. Lichess's formulas are published in its source code.
+- **Raw centipawns mislead.** Losing 200 centipawns at +900 changes nothing, while losing 200 at 0.0
+  can decide the Game. Winning chances capture that difference.
+- **Fixed nodes on one thread are deterministic.** They give the same Evaluation on any machine. A time
+  limit depends on hardware.
+- **Offline evaluation is cheap and repeatable.** It costs no tokens and can be repeated with better
+  settings without replaying Games.
+
+**Rejected:** chess.com-style labels; raw centipawn thresholds; time-limited engine analysis; evaluating
+during the Game.
+
+## 12. Ratings
+
+**Question:** How are Ratings calculated?
+
+**Decision:**
+
+- **Bradley–Terry**, fitted to all Games of an Experiment at once. Draws count as half a win and a
+  Forfeit counts as a loss.
+- Shown on the Elo scale, anchored so the Experiment's average Agent is 1500.
+- **95% confidence intervals** from bootstrap resampling of Game pairs.
+- Marked provisional below 10 Games.
+- Ratings are local to one Experiment.
+
+**Why:**
+
+- **Elo depends on order.** Game-by-game Elo gives different ratings for the same Games played in a
+  different order, which is hard to defend with small samples.
+- **Glicko-2 has the same flaw.** It is also sequential, and it is tuned for human rating periods.
+- **Bradley–Terry is order-free and recognised.** It uses all Games at once, it is the model behind
+  LMArena's leaderboard, and it matches the methods of chess-engine testing (BayesElo, Ordo).
+- **Resampling Game pairs keeps colour balance.** Each resample stays balanced between White and Black.
+- **Ratings stay local.** Different Experiments have different Agent pools (ADR-0006), so their Ratings
+  cannot be compared.
+
+**Rejected:** Elo; Glicko-2.

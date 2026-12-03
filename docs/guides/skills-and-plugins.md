@@ -64,7 +64,7 @@ already done.)
 | Azure | `azure-prepare` → `azure-validate` → `azure-deploy`; `microsoft-foundry` / `azure-ai` (models); `azure-cost`, `azure-diagnostics`, `appinsights-instrumentation`, `entra-app-registration`, `azure-resource-visualizer`; **Azure MCP** tools; **Microsoft Learn MCP** for official docs |
 | Libraries | **Context7 MCP** — current docs for FastAPI, React, Vite, python-chess… (important: our toolchain versions are newer than any model's training data) |
 | AI providers | `claude-api` (Anthropic models), `microsoft-foundry` (Azure-hosted models) |
-| UI / UX | `ui-ux-pro-max` (design system, styles, palettes), `frontend-design` (distinctive visual direction), `design:accessibility-review`, `design:ux-copy`, `design:design-critique`, Figma MCP, **Playwright MCP** (drive the real app in a browser) |
+| UI / UX | **`kingsturn-ui`** (project skill: our component, table, chart and chessboard conventions; read first), `ui-ux-pro-max` (design system, styles, palettes), `frontend-design` (distinctive visual direction), `design:accessibility-review`, `design:ux-copy`, `design:design-critique`, Figma MCP, **Playwright MCP** (drive the real app in a browser) |
 | Charts | `dataviz` — every chart in the UI and every figure in the thesis |
 
 ### 4. Reviewing & shipping

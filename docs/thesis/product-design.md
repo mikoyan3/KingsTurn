@@ -1,0 +1,326 @@
+# Product and UI design
+
+The general design of the KingsTurn application (not its exact look, which is decided while building),
+with the reasoning behind each decision. This is the source for the thesis chapter on the system.
+The research methodology is in [`research-design.md`](research-design.md).
+
+## 1. Users and access
+
+**Question:** Who uses the app, and who is allowed in?
+
+**Decision:**
+
+- There is one researcher and no roles.
+- The UI is desktop-first (laptop width and up).
+- The whole app sits behind Container Apps built-in sign-in with Microsoft Entra ID. Only the
+  researcher and invited accounts (e.g. the thesis mentor) are allowed in.
+
+See [ADR-0013](../adr/0013-entra-built-in-sign-in-single-researcher.md).
+
+**Why:** The web app has public ingress. Without sign-in, anyone who finds the URL could start Games and
+spend the Azure credit. Built-in sign-in needs no login code and nothing extra to secure.
+
+**Rejected:**
+
+- Our own login: more code and more attack surface.
+- A public read-only area from day one: two permission levels before anyone needs them. It can be added
+  later for the thesis committee.
+
+## 2. Screens
+
+**Question:** What are the main screens?
+
+**Decision:**
+
+| Screen | Purpose |
+| --- | --- |
+| **Experiments** (home) | List of Experiments: name, Agents, Game count, spend against Spending cap, status. Create a new Experiment. |
+| **Experiment detail** | The main working screen. Tabs: Agents, Games (list; play N Game pairs), Results (leaderboard, move-quality and tool-use charts), Cost. |
+| **Game viewer** | Move-by-move replay with the Turn trace of each move. |
+| **Harnesses** | Harness versions: view, create a new version from an existing one, compare two versions. |
+| **Models** | The lineup: deployment, Tool-call protocol, check result, current Price table entry. |
+| **Spending** | Global spend against the global cap, by Experiment and by Model. |
+| **Compare** | Comparison across Experiments. Present in navigation from the start as a placeholder ("To come..."); built when two Experiments are worth comparing. |
+
+**Why:**
+
+- **The screens mirror the domain model.** Each screen shows one concept from `CONTEXT.md`.
+- **Results live inside Experiment detail.** Every result is computed per Experiment (§2 of the research
+  design).
+- **Early cross-harness comparison doesn't need Compare.** It is covered by a single Experiment
+  containing both Harness versions.
+- **Compare is visible from day one.** The placeholder shows the planned shape of the app without
+  building it early.
+
+## 3. Watching Games and the Game queue
+
+**Question:** Are Games watched live or only replayed, and how do queued Games run?
+
+**Decision:**
+
+- **Live viewing by polling.** The Game viewer re-fetches an in-progress Game every 2–3 seconds. One
+  viewer component serves both live viewing and replay.
+- While a Turn is in progress, a "thinking…" indicator shows the tool calls made so far.
+- **One Game at a time, globally, in order.** A status line shows the running Game, the number queued
+  and the spend so far.
+- A **"Stop after current Game"** control.
+- Streaming and parallel Games are postponed until they are needed.
+
+**Why:**
+
+- **Games are slow.** A Game with a 20K-tokens/min Model can take tens of minutes, so replay-only would
+  leave the researcher staring at "running…".
+- **Polling keeps one data path.** Every Turn is already written to the database, so polling reads the
+  same data the replay uses. Streaming would add a second path and fits badly with scale-to-zero
+  containers.
+- **Sequential running suits the constraints:**
+  - it respects small quotas;
+  - it makes the Spending cap check before each Game exact;
+  - it keeps rate-limit throttling from distorting latency measurements.
+
+**Rejected:** streaming (server-sent events or WebSockets) for now; replay only; parallel Games for now.
+
+## 4. The Game viewer
+
+**Question:** What does the Game viewer show?
+
+**Decision:** three areas.
+
+- **Board:**
+  - the position at the selected move, with the last move highlighted;
+  - Illegal move attempts drawn as red "ghost" arrows;
+  - an optional Referee best-move arrow, off by default;
+  - arrow keys step through the Game.
+- **Moves and evaluation:**
+  - the move list, with each move's class shown by colour and symbol (Great `!!`, Best `★`, Good plain,
+    Inaccuracy `?!`, Mistake `?`, Blunder `??`);
+  - a clickable Winning-chances graph across the Game;
+  - a Game summary: result, how the Game ended (including Forfeit reason), and per-Agent totals
+    (Accuracy, move classes, Illegal and Malformed counts, tokens, cost).
+- **Turn trace** for the selected move:
+  - what the Agent saw (Turn message and incoming Note);
+  - a step-by-step timeline of model calls and tool calls with their results, each expandable to the
+    raw request and response;
+  - Turn statistics (tokens incl. reasoning, latency, cost, model calls and Strikes used against the
+    Turn budget, outgoing Note).
+
+**Why:**
+
+- **The Turn trace is the centrepiece.** The thesis argues that *how* an Agent reached a move matters as
+  much as the move, and the trace is where that becomes visible.
+- **Ghost arrows make errors concrete.** They show the kind of error, e.g. a piece sliding through
+  another.
+- **The engine arrow is off by default.** The researcher should not read the Game through the engine's
+  eyes.
+
+## 5. Results views
+
+**Question:** Which results does an Experiment's Results tab show?
+
+**Decision:** eight views. All rates are normalised per 100 moves or per 100 Turns.
+
+| # | View | Answers |
+| --- | --- | --- |
+| 1 | Leaderboard: W/D/L, score, Rating ± uncertainty, Accuracy, average centipawn loss, Blunders/100 moves, Illegal attempts and Malformed calls/100 Turns, Forfeits, tool calls per Turn, cost per move, latency per Turn | overview |
+| 2 | Head-to-head matrix | who beats whom |
+| 3 | Move-class distribution per Agent (100% stacked bar) | RQ1, quality of play |
+| 4 | Accuracy by game phase | where play breaks down |
+| 5 | Tool-use heatmap (Agent × Tool, calls per Turn) | RQ1/RQ2, tool use |
+| 6 | Most common tool sequences per Agent | tool-use strategy |
+| 7 | Quality vs cost scatter (Accuracy against $ per move) | the Tier argument (research design §4) |
+| 8 | Illegal attempts by move number | losing track of the board over a Game |
+
+The leaderboard (1) and the move-class distribution (3) are built first.
+
+**Why:**
+
+- **Each view maps to a research question.** None is there for decoration.
+- **Normalised rates are fair.** Games differ in length, so raw counts would favour Agents that lose
+  quickly.
+- **The quality-vs-cost scatter carries the Tier argument.** It makes visible the cost differences that
+  the Tier definition openly admits.
+
+## 6. Component stack
+
+**Question:** Which component library, chessboard and chart library does the UI use?
+
+**Decision:**
+
+- **shadcn/ui + Tailwind CSS** for components.
+- **TanStack Table** for tables and **TanStack Query** for server state.
+- **Recharts** through shadcn's charts for charts.
+- **react-chessboard** for the board.
+- The project skill `.claude/skills/kingsturn-ui/SKILL.md` holds the conventions for agents.
+- The shadcn MCP server is registered when shadcn is first installed.
+
+See [ADR-0014](../adr/0014-frontend-component-stack.md).
+
+**Why:**
+
+- **Owned component code suits a long project.** shadcn generates the code into our repository, so the
+  components can be read, changed and explained.
+- **It is well understood by AI agents**, and its charts and tables cover every planned view.
+- **react-chessboard is permissively licensed** and supports the arrows the Game viewer needs.
+- **The project skill keeps the UI consistent.** Many agent sessions will build the UI, so the
+  conventions live in one place they all read.
+
+**Rejected:** Mantine, MUI, Ant Design; chessground (GPL-3.0); ECharts and Nivo.
+
+## 7. Creating Harness versions
+
+**Question:** How does the researcher create and change Harness versions?
+
+**Decision:**
+
+- **A structured form.** Fields:
+  - name;
+  - system prompt;
+  - Turn message template, with placeholders `{fen}`, `{side_to_move}`, `{move_number}`,
+    `{last_move}`, `{note}`, `{tools}`;
+  - Tool-call protocol;
+  - Tool set;
+  - temperature;
+  - reasoning effort;
+  - the Turn budget fields.
+- **"New version from this"** pre-fills the form. Saving creates the next version and never changes the
+  old one.
+- **Every new version requires a "what changed and why" note.**
+- **Preview:** shows the exact system prompt and Turn message a Model would receive for a sample
+  position, in both protocols.
+- **Compare:** a side-by-side diff of two versions (text diff for prompts and templates, a table for
+  settings).
+- **Export:** a version can be exported as JSON.
+- **No per-model fields.** Every Model in an Experiment receives byte-identical prompts.
+
+**Why:**
+
+- **Changes are versions, not edits.** Immutable Harness versions (ADR-0006) mean a change always
+  creates a new version.
+- **The note records the reasoning.** The required note captures why each harness change was made, at
+  the moment it is made. It feeds `experiments.md` and the thesis.
+- **Preview removes guesswork.** It shows exactly what a Model sees.
+- **Identical prompts by construction.** Leaving out per-model fields guarantees every Model gets the
+  same prompts, a fairness requirement.
+- **Export supports reproducibility.** A JSON export can go in a reproducibility appendix.
+
+**Rejected:**
+
+- Raw JSON editing: error-prone and hard to review.
+- Per-model prompt variants: they break the comparison within an Experiment.
+
+## 8. Exports for analysis and the thesis
+
+**Question:** What can be exported?
+
+**Decision:**
+
+- **An Export bundle per Experiment** (one zip):
+
+  | File | Content |
+  | --- | --- |
+  | `experiment.json` | Full Harness versions, Agents, Opening suite, Referee settings, Price table version, metric definitions version |
+  | `games.pgn` | Every Game, annotated with Evaluations and move classes |
+  | `moves.csv` | One row per Move |
+  | `turns.csv` | One row per Turn |
+  | `tool_calls.csv` | One row per Tool call |
+  | `model_calls.jsonl` | Raw request and response of every model call |
+
+- Every chart can be downloaded as SVG and PNG.
+- A single Game can be downloaded as PGN.
+- An `analysis/` folder in the repository holds notebooks that read Export bundles and regenerate the
+  thesis figures.
+
+**Why:**
+
+- **Every thesis figure is traceable.** Each figure leads back to one notebook and one bundle.
+- **`experiment.json` makes reproduction possible.** It carries everything needed to set the Experiment
+  up again.
+- **PGN fits existing tools.** It opens in any chess program or on Lichess.
+- **CSV opens everywhere.** The data is small, so Parquet's speed is not needed.
+- **Exporting early checks the data.** A full bundle for an early Experiment is the first place errors
+  in the data would show.
+
+**Rejected:**
+
+- Parquet: unnecessary at this size.
+- Notebooks reading the production database directly: harder to reproduce and couples analysis to the
+  schema.
+
+## 9. Language, theme and accessibility
+
+**Question:** What language is the UI in, how does it look in broad strokes, and which accessibility and
+format rules apply?
+
+**Decision:**
+
+- **The UI is in English.** The thesis is written in **Serbian**, so a Serbian term mapping is added to
+  `CONTEXT.md` as an appendix when the thesis writing starts.
+- **Two themes**, following the system setting:
+  - **Light:** an off-white background, black text and a royal-blue accent.
+  - **Dark:** not pure black. A deep purple-blue (indigo) background with soft blue and orange radial
+    glows, white text and a warm orange accent.
+- **Buttons are glass:**
+  - a translucent surface;
+  - a background blur;
+  - a thin light border;
+  - a faint accent tint on primary buttons.
+- **Exported charts and figures always use the light theme.**
+- **Accessibility:** WCAG 2.1 AA contrast, including text on glass surfaces; full keyboard navigation;
+  move classes never shown by colour alone.
+- **Formats:**
+  - dates are shown in the UI as **DD-MM-YYYY** (the researcher's choice);
+  - stored data, the API, Export bundles and repository docs keep ISO 8601 (YYYY-MM-DD), which sorts
+    correctly and parses reliably in analysis tools;
+  - USD with 4 decimals per Turn and 2 per Game;
+  - grouped large numbers.
+
+**Why:**
+
+- **English avoids translating every term.** Domain terms, code, prompts and the literature are all in
+  English.
+- **The look is the researcher's choice.** The researcher chose it from a reference design: a dark
+  navy-indigo page with blue and orange glows.
+- **Light exports keep figures consistent.** Thesis figures look the same whichever theme was in use.
+- **Glass needs an explicit contrast rule.** Translucent surfaces take on the colour behind them, so
+  contrast has to be checked on the actual backgrounds.
+
+**Rejected:** a Serbian or bilingual UI; a pure black dark theme; solid-fill buttons.
+
+## 10. Build order
+
+**Question:** What is built first?
+
+**Decision:**
+
+- **Step 0: model-access check.**
+  - Deploy the remaining Models.
+  - For each Model, one native tool call where supported, and 20 fixed positions on the `text`
+    protocol, recording the malformed-call rate.
+  - Record the results in `experiments.md`.
+  - Confirm that one Foundry adapter serves all Models.
+- **Slice 1: the thinnest path through the whole system.**
+  - gpt-4.1-mini vs gpt-4.1-mini, `native` protocol, Tool set `bare`, standard starting position.
+  - Started from an API call, with one seeded Experiment and one seeded Harness version.
+  - The Agent loop with Turn budget and Forfeit, and the full Turn trace stored in Postgres.
+  - A basic polling Game viewer: board, move list, Turn trace with raw requests and responses.
+  - A fake model for tests.
+  - Runs locally in Docker Compose.
+- **Later slices, in rough order:**
+  1. Referee and move classes
+  2. Observe and Calculate tools over MCP
+  3. `text` protocol
+  4. Opening suite and Game pairs
+  5. Experiment and Harness screens
+  6. Leaderboard and Ratings
+  7. Export bundle
+  8. Entra sign-in and the Azure Job runner
+  9. Spending caps and the spending screen
+
+**Why:**
+
+- **Step 0 settles the riskiest assumptions first.** It checks which Models can take part, and whether
+  one adapter fits them all, for about $1, before code depends on the answers.
+- **Slice 1 proves the hardest new piece.** That piece is the Agent loop with its complete trace, built
+  end to end at the lowest cost (about $0.70 per self-play Game).
+- **Running locally avoids Azure cost and deployment work** while the core is still changing.
+- **Stockfish is not needed in Slice 1.** Games are Agent vs Agent, so the Referee can come next.

@@ -20,7 +20,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   every Azure resource, in the order the project needs them.
 - `web-prod` Compose profile running the production frontend image; CI smoke-tests it.
 
+- Product and research design: methodology (`docs/thesis/research-design.md`), product and UI
+  design (`docs/thesis/product-design.md`), ADRs 0006–0014, a reshaped domain glossary, experiment
+  definitions (lineup, Tool sets, budgets, metrics, Referee settings) and the `kingsturn-ui` project skill.
+
 ### Changed
+
+- Azure provisioning rule: the owner builds the first resource of each kind in the portal; Claude may
+  repeat known kinds with the Azure CLI (ADR-0011).
 
 - Frontend production image now reverse-proxies `/api` to the API (`API_UPSTREAM`), so the SPA and API
   share one origin. In Azure the frontend runs as a Container App instead of Static Web Apps, which the

@@ -3,34 +3,53 @@
 The shared language of the project. Code, issues, tests, docs and the thesis use these terms exactly.
 When a term is missing or ambiguous, add or sharpen it here in the same PR (see `/domain-modeling`).
 
-> Status: seed glossary written at project setup. Expect it to be reshaped during the planning phase.
+> Status: reshaped in the product design interview of 2026-12-03 (see `docs/thesis/research-design.md`).
 
 ## Core terms
 
 | Term | Definition | Avoid |
 | --- | --- | --- |
 | **Model** | A specific AI model offered by a provider, identified by provider + model id (e.g. `azure-openai:gpt-x`). Has no behaviour on its own. | "AI", "bot" |
+| **Tier** | A group of Models compared against each other: cost-efficient Models of different families that share a reasoning mode. Tier 1 = non-reasoning, Tier 2 = reasoning. | "size class", "level" |
 | **Provider** | The service that hosts a Model and exposes an API (Microsoft Foundry, OpenAI, Anthropic, …). | "vendor" |
-| **Harness** | Everything around a Model that shapes how it plays: system prompt, available tools, reasoning/temperature settings, retry policy, move-input format. A harness is versioned. | "setup", "config" (too vague) |
-| **Agent** | A Model *plus* a Harness. The unit that actually plays and the unit that is compared. Two agents may share a model and differ only in harness. | "player" when you mean the configuration |
-| **Player** | A participant in a single Game: either an Agent, a chess Engine, or a human. | — |
-| **Engine** | A traditional chess engine (e.g. Stockfish) used as an opponent, a referee for evaluation, or a tool. | "AI" |
-| **Game** | One chess game between two Players, from the initial position (or a given FEN) to a result. | "match" |
-| **Match** | A series of Games between the same two Players (usually alternating colours). | "game" |
-| **Tournament** | A structured set of Matches among several Players (round-robin, gauntlet, …). | "competition" |
+| **Harness** | Everything around a Model that shapes how it plays: system prompt, Turn message template, Tool set, Tool-call protocol, temperature and reasoning effort, Turn budget. Exists as immutable **Harness versions**. | "setup", "config" (too vague) |
+| **Harness version** | One frozen snapshot of a Harness. Never edited once a Game has used it; any change creates a new version. | "edited harness" |
+| **Agent** | A Model *plus* a Harness version. The unit that actually plays and the unit that is compared. Two agents may share a model and differ only in harness. | "player" when you mean the configuration |
+| **Player** | A participant in a single Game. Currently always an Agent: Games are Agent vs Agent. Engines and humans are not Players for now. | — |
+| **Engine** | A traditional chess engine (e.g. Stockfish). Used as the referee that produces Evaluations, not as an opponent. | "AI" |
+| **Game** | One chess game between two Players, from a starting position of the Opening suite to a result. | "match" |
+| **Opening suite** | A fixed, published, versioned list of balanced starting positions (the standard initial position is one of them). An Experiment uses one Opening suite. | "opening book" (that is the Knowledge Tool) |
+| **Game pair** | Two Games between the same two Agents from the same starting position, with colours swapped. The standard way Games are scheduled. | "rematch" |
 | **Turn** | One Player's attempt to produce a move in a position, including every model call, tool call and retry it took. A Turn ends in a legal Move or a forfeit. | "step" |
+| **Turn message** | The message that opens a Turn: what the Agent is told about the position before it calls any Tool. Its template is part of the Harness version. | "user prompt", "context" |
+| **Note** | A short text an Agent leaves for its own next Turn through the `write_note` Tool. The only memory an Agent has between Turns. | "memory", "scratchpad" |
+| **Agent loop** | The procedure that runs one Turn: call the Model, run the Tool it asks for, return the result, and repeat until a Move is submitted or a Turn budget limit is exceeded. | "agent framework", "runner" |
 | **Move** | A legal chess move, stored in UCI (canonical) and SAN (display). | — |
-| **Illegal move attempt** | A move proposed by an Agent that is not legal in the position. Counted per Turn; drives the retry policy. | "error" |
+| **Illegal move attempt** | A `submit_move` whose move is not legal in the position or cannot be read as SAN or UCI. Counted per Turn. The Agent is told the reason and may try again within its Turn budget. | "error", "malformed tool call" |
+| **Turn budget** | The limits every Turn runs under, set per Harness version: model calls, output tokens per call, Illegal move attempts and Malformed tool calls. Wall-clock time is not limited. | "time control" |
+| **Forfeit** | The end of a Turn without a Move because a Turn budget limit was exceeded. A forfeit loses the Game, with its reason recorded. | "resign", "timeout" |
 | **Tool** | A capability exposed to an Agent during a Turn, typically via MCP (e.g. list legal moves, read board). Tool availability is part of the Harness. | — |
+| **Tool set** | A named, versioned bundle of Tools (e.g. `bare`, `observe`, `calculate`, optionally `+memory`, `+book`). Each Harness version names exactly one. | "toolbox", "tools config" |
+| **Tool-call protocol** | How an Agent asks for a Tool, set per Harness version: `native` (the Provider's built-in function calling) or `text` (a structured block in the Model's reply, parsed by KingsTurn). | "function calling" when you mean the text protocol |
+| **Malformed tool call** | Model output that tries to call a Tool but does not match the Tool-call protocol (unparseable, unknown tool, bad arguments). Counted separately from Illegal move attempts. | "illegal move", "error" |
 | **Evaluation** | An Engine's assessment of a position (centipawns / mate distance). Used to score move quality. | "score" (ambiguous) |
-| **Move quality metrics** | Per-move and per-game measures derived from Evaluations: centipawn loss, blunder/mistake/inaccuracy counts, accuracy. | — |
-| **Rating** | A strength estimate for an Agent computed from Game results (e.g. Elo / Glicko). | — |
-| **Run** | One execution of a Game/Match/Tournament with fixed Agent and Harness versions, so results are reproducible. | — |
+| **Winning chances** | An Evaluation converted to a value from −1 (losing) to +1 (winning) for the side to move. Move quality is measured as the loss in Winning chances a Move causes. | "win probability" (it is not calibrated as one) |
+| **Move quality metrics** | Per-move and per-game measures derived from Evaluations: the move classes (Blunder, Mistake, Inaccuracy, Good, Best, Great), Accuracy and average centipawn loss. Definitions are versioned in `docs/thesis/experiments.md`. | "score" |
+| **Great move** | A Best move that is also the only move keeping the position: every other legal move loses at least 0.20 Winning chances. A KingsTurn definition, not chess.com's. | "brilliant" |
+| **Referee settings** | The exact Engine version and search settings used to produce Evaluations. Stored with every Evaluation. | "engine config" |
+| **Price table** | A versioned list of token prices per Model, used to turn recorded token counts into cost. Every recorded cost names the Price table version it used. | "pricing config" |
+| **Spending cap** | A limit in USD on model-token spend: one per Experiment, set at creation, plus one global cap. Checked before each Game starts. | "budget" (ambiguous with the Turn budget) |
+| **Export bundle** | The downloadable record of one Experiment: its full configuration plus every Game, Move, Turn, Tool call and raw model call. The input to all thesis analysis. | "dump", "backup" |
+| **Rating** | A strength estimate for an Agent within one Experiment, fitted to all its Games at once (Bradley–Terry) and shown on the Elo scale with a 95% interval. Not comparable across Experiments. | "Elo" when you mean the method |
+| **Experiment** | A named group of Games played among a chosen set of Agents, analysed as one unit. All results (W/D/L, Move quality metrics, Rating) are computed per Experiment. Its Agents may use one Harness version or several. | "analysis session", "session", "run", "match", "tournament" |
 
 ## Relationships
 
 - An **Agent** = one **Model** × one **Harness** version.
-- A **Game** has exactly two **Players**; a **Player** is an Agent, an Engine or a human.
+- A **Game** has exactly two **Players**, both Agents.
+- An **Experiment** contains many **Games**; every Game belongs to exactly one Experiment.
+- An **Experiment** includes one or more **Agents**; those Agents may share a Model (comparing Harness versions)
+  or share a Harness version (comparing Models).
 - A **Game** is a sequence of **Turns**; each Turn yields at most one **Move**.
 - Every Turn records its full trace (prompts, responses, tool calls, tokens, latency, cost) — this trace
   is the primary research data of the thesis.

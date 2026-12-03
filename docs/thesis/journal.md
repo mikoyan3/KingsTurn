@@ -18,6 +18,60 @@ Entry template:
 
 ---
 
+## 2026-12-03 — Product design interview: what KingsTurn is
+
+**Built:** No code. A structured design interview (`/grill-with-docs`) turned the product idea into 23
+settled decisions. They are recorded in:
+
+- [`research-design.md`](research-design.md) (methodology, §1–12);
+- [`product-design.md`](product-design.md) (UI and build order, §1–10);
+- ADR-0006 to ADR-0014;
+- `CONTEXT.md` (about 20 new or sharpened terms);
+- `experiments.md` (lineup, Tool sets, budgets, metric and Referee definitions);
+- a new project skill `.claude/skills/kingsturn-ui`.
+
+**Why this way:** The researcher answered one question at a time and could accept or push back on a
+recommended answer. Facts were looked up instead of assumed, and every decision was written down with its
+reasoning as soon as it was settled.
+
+**Surprises / problems:**
+
+- **The planned lineup did not survive the facts.** The intended comparison of OpenAI, Microsoft, Meta
+  and Mistral at the "small" level failed on two counts:
+  - Microsoft Learn says Phi-4 and Llama have no native tool calling on Foundry;
+  - a direct quota query showed zero quota for DeepSeek, Grok and Mistral-Large in all allowed regions
+    that could be checked, and Mistral's tool-capable small Models are Marketplace offers that student
+    subscriptions cannot buy.
+- **The `text` Tool-call protocol rescued the comparison.** It was adopted as a Harness setting
+  (ADR-0007), together with a calibration Experiment and a malformed-call gate. It turned a blocker into
+  an extra research variable.
+- **No single tier definition holds up.** Price, parameter count and vendor naming each failed. Tiers are
+  defined by reasoning mode, and cost differences are reported openly instead of being hidden.
+- **Database storage may be the biggest hidden cost.** PostgreSQL storage is billed while the server is
+  stopped: about $4.40/month, potentially half the credit.
+- **Two corrections from the researcher:**
+  - the researcher briefly asked for a per-Game allowance of 5 illegal moves instead of per-Turn limits,
+    then kept the per-Turn limits once it was clear that one illegal attempt does not end a Turn;
+  - Azure provisioning rules were relaxed: the first resource of each kind is built by hand, repeats via
+    the CLI (ADR-0011).
+
+**AI-assisted development notes:**
+
+- Skills used: `grill-with-docs` (`grilling` + `domain-modeling`).
+- Background sub-agents checked Microsoft Learn model pages and per-region quota through the Azure MCP
+  server.
+- The Azure pricing tool could not read AI model prices (an error about the AI service category), so
+  model prices remain unverified.
+- The skills catalogue had no ready-made component-library skill, so a project skill was written instead.
+
+**Open questions (none block the first spec):**
+
+- Verify model prices on the Azure pricing page.
+- Check Cost Management to see whether PostgreSQL storage is charged.
+- Choose the concrete Opening suite.
+- Thesis language decided: **Serbian**. The UI stays English, and a Serbian term mapping for the
+  glossary is added when the thesis writing starts. The malformed-call gate threshold is fixed at 10%.
+
 ## 2026-12-03 — First dependency update round
 
 **Built:** Applied seven Dependabot updates as one PR instead of merging them one by one.
