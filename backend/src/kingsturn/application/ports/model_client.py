@@ -1,8 +1,9 @@
 """The ``ModelClient`` port: how the application asks a Model for one response.
 
-Messages use the OpenAI chat-completions shape (role/content/tool_calls), the common format of
-every Provider KingsTurn talks to. Adapters translate to and from their Provider's API and always
-return the exact raw request and response, because those are the research data of a Turn.
+A conversation is a tuple of typed messages (system, user, assistant, tool result). Adapters
+translate them to and from their Provider's wire format, so no vendor JSON reaches the application
+layer, and always return the exact raw request and response, because those are the research data of
+a Turn.
 """
 
 from collections.abc import Mapping
@@ -22,26 +23,67 @@ class FunctionDefinition:
 
 
 @dataclass(frozen=True)
-class ModelRequest:
-    """One model call. Settings left as ``None`` are not sent, so the Provider default applies."""
-
-    deployment: str
-    messages: tuple[Mapping[str, Any], ...]
-    functions: tuple[FunctionDefinition, ...] = ()
-    temperature: float | None = None
-    reasoning_effort: ReasoningEffort | None = None
-    max_output_tokens: int | None = None
-    stop: tuple[str, ...] = ()
-    seed: int | None = None
-
-
-@dataclass(frozen=True)
 class ToolCall:
     """A native tool call requested by the Model. ``arguments`` is the raw JSON text it wrote."""
 
     id: str
     name: str
     arguments: str
+
+
+@dataclass(frozen=True)
+class SystemMessage:
+    """The Harness version's system prompt."""
+
+    content: str
+
+
+@dataclass(frozen=True)
+class UserMessage:
+    """A message from KingsTurn to the Model, such as the Turn message."""
+
+    content: str
+
+
+@dataclass(frozen=True)
+class AssistantMessage:
+    """A reply of the Model, appended to the conversation when the Turn continues.
+
+    ``reasoning_content`` is kept for the trace; adapters decide whether their Provider accepts it
+    back (Foundry: not sent).
+    """
+
+    content: str | None
+    tool_calls: tuple[ToolCall, ...] = ()
+    reasoning_content: str | None = None
+
+
+@dataclass(frozen=True)
+class ToolResultMessage:
+    """The result of one tool call, answering the call with id ``call_id``."""
+
+    call_id: str
+    content: str
+
+
+Message = SystemMessage | UserMessage | AssistantMessage | ToolResultMessage
+
+
+@dataclass(frozen=True)
+class ModelRequest:
+    """One model call. Settings left as ``None`` are not sent, so the Provider default applies.
+
+    ``model`` is how the Provider names the Model (for Foundry, the deployment name).
+    """
+
+    model: str
+    messages: tuple[Message, ...]
+    functions: tuple[FunctionDefinition, ...] = ()
+    temperature: float | None = None
+    reasoning_effort: ReasoningEffort | None = None
+    max_output_tokens: int | None = None
+    stop: tuple[str, ...] = ()
+    seed: int | None = None
 
 
 @dataclass(frozen=True)
@@ -77,6 +119,14 @@ class ModelResponse:
     retries: int = 0
     reasoning_content: str | None = field(default=None)
     transient_failures: tuple[TransientFailure, ...] = ()
+
+    def as_message(self) -> AssistantMessage:
+        """This reply as the message to append when the Turn continues."""
+        return AssistantMessage(
+            content=self.content,
+            tool_calls=self.tool_calls,
+            reasoning_content=self.reasoning_content,
+        )
 
 
 class ProviderUnavailable(Exception):  # noqa: N818 - domain wording, not "...Error"

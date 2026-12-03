@@ -63,6 +63,11 @@ Run of 2026-12-03:
   That means the provider adds its own system prompt ("You are Phi, a language model developed by
   Microsoft…"), which KingsTurn cannot see or remove.
 
+**What the Model sees of its own earlier replies (#41).** Within a Turn, each earlier reply is sent back
+as an assistant message with its text and tool calls. Its `reasoning_content` (gpt-oss) is stored in the
+trace but **not** sent back to the Provider, because the chat-completions endpoint does not take it as
+input. A reasoning Model therefore re-reasons from the tool results, not from its earlier thoughts.
+
 Excluded, with reason (checked 2026-12-03 for francecentral, italynorth and polandcentral):
 DeepSeek, Grok, Kimi and Mistral-Large have 0 quota; mistral-small-2503 and Ministral-3B are Marketplace
 offers that student subscriptions cannot buy; Claude on Foundry is not available to student
