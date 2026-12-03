@@ -25,7 +25,8 @@ docker compose up --build        # add --detach --wait to run in the background
 | --- | --- | --- |
 | web | http://localhost:5173 | Vite dev server, hot reload; proxies `/api` → api |
 | api | http://localhost:8000/docs | FastAPI with interactive OpenAPI docs; reloads on change in `backend/src` |
-| db | (internal only) | PostgreSQL 17; `docker compose exec db psql -U kingsturn` |
+| migrate | (one-shot) | Applies database migrations, then exits; `api` starts only after it succeeded |
+| db | 127.0.0.1:5432 | PostgreSQL 17 (loopback only; change with `POSTGRES_HOST_PORT`); `docker compose exec db psql -U kingsturn` |
 | web-prod | http://localhost:8080 | Only with `docker compose --profile prod up --build`: the exact nginx image deployed to Azure (built SPA + `/api` proxy). Use it to check production behaviour. |
 
 Ports bind to `127.0.0.1` only. Stop with `docker compose down` (add `--volumes` to wipe the database —
@@ -35,11 +36,29 @@ this deletes all local data).
 
 | What | Command |
 | --- | --- |
-| Backend tests | `docker compose exec api pytest` (stack running) or `cd backend; uv run pytest` |
+| Backend tests | `docker compose exec api pytest` (stack running) or `cd backend; uv run pytest` (needs `docker compose up -d db`) |
 | Backend lint/format/types | `uv run ruff check .` · `uv run ruff format .` · `uv run mypy` (in `backend/`) |
 | Frontend | `cd frontend; npm run lint; npm run typecheck; npm test; npm run build` |
 | Production images | `docker build --target runtime -t kingsturn-api backend` (same for `frontend`) |
 | What CI runs | `.github/workflows/ci.yml` — same commands, plus a Compose smoke test |
+
+## Database and migrations
+
+- The schema is managed by **Alembic** migrations, kept inside the backend package so every image can
+  run them. `docker compose up` applies them automatically through the `migrate` service.
+- Apply them by hand: `docker compose run --rm migrate` (or, on the host,
+  `uv run python -m kingsturn.adapters.persistence.migrations` with `KINGSTURN_DATABASE_URL` set).
+- New migration: add the next numbered file in the package's `migrations/versions/` folder, with
+  `down_revision` set to the previous one. An autogenerate helper arrives with the first tables (#18).
+- `GET /api/health/database` reports the database as `ok` / `unreachable` / `not-configured`, and
+  whether the schema is at the newest migration. `GET /api/health` (liveness, used by probes) never
+  touches the database, so a stopped database cannot make the API restart.
+
+**Tests use a real PostgreSQL.** Each test session creates its own throwaway database on the server
+named by `KINGSTURN_TEST_DATABASE_URL` (default: the Compose `db` on 127.0.0.1:5432), migrates it to
+the newest revision, empties all tables before every test that uses the `database` fixture, and drops
+the database at the end. Development data is never touched. CI runs the same tests against a
+Postgres service container.
 
 ## Working on the host instead of Docker
 

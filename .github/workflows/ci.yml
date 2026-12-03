@@ -21,6 +21,20 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: kingsturn
+          POSTGRES_PASSWORD: kingsturn-ci-only
+          POSTGRES_DB: kingsturn
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U kingsturn -d kingsturn"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      KINGSTURN_TEST_DATABASE_URL: postgresql+psycopg://kingsturn:kingsturn-ci-only@localhost:5432/kingsturn
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7

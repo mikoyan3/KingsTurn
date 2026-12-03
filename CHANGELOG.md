@@ -24,6 +24,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   design (`docs/thesis/product-design.md`), ADRs 0006–0014, a reshaped domain glossary, experiment
   definitions (lineup, Tool sets, budgets, metrics, Referee settings) and the `kingsturn-ui` project skill.
 
+- Persistence groundwork: SQLAlchemy 2 + Alembic migrations shipped in the backend package, a
+  `migrate` Compose service, and backend tests against real PostgreSQL (local and CI). New
+  `GET /api/health/database` reports database status and whether the schema is up to date.
+
 ### Changed
 
 - Azure provisioning rule: the owner builds the first resource of each kind in the portal; Claude may
