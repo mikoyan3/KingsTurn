@@ -39,8 +39,8 @@ environment in Cloud Shell with an explicit `--environment-mode`; everything els
 
 PostgreSQL B1ms creation in France Central failed with `SkuNotAvailable` although `list-skus` showed the
 SKU in all zones — the catalogue reflects regional offerings, not current capacity for a given
-subscription. Constraint from the owner: no larger (more expensive) SKU. Decision: database in Italy
-North, apps stay in France Central; the latency cost is small for this workload.
+subscription. Constraint from the owner: no larger (more expensive) SKU. Decision: try a neighbouring allowed region — Italy
+North — which failed the same way. Poland Central accepted B1ms (`psql-kingsturn-pol`); apps stay in France Central and the latency cost is small for this workload.
 
 **Open questions:** none.
 

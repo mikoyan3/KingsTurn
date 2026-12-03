@@ -29,12 +29,12 @@ append your initials, e.g. `pp`.
 | Web container app | `ca-kingsturn-web` |
 | Deploy identity (GitHub Actions) | `id-kingsturn-github` |
 | Key Vault 🌍 | `kv-kingsturn-pp` (3–24 chars) |
-| PostgreSQL server 🌍 | `psql-kingsturn-pp` |
+| PostgreSQL server 🌍 | `psql-kingsturn-pol` (Poland Central) |
 | Microsoft Foundry resource 🌍 | `aif-kingsturn-pp` |
 | Foundry project | `proj-kingsturn` |
 
-**Region for everything: France Central — except PostgreSQL, which lives in Italy North** (B1ms was
-unavailable to this subscription in France Central, see 2.2). Your subscription only allows five
+**Region for everything: France Central — except PostgreSQL, which lives in Poland Central** (B1ms was
+unavailable to this subscription in France Central and Italy North, see 2.2). Your subscription only allows five
 regions; picking any other one fails with a policy error.
 
 ---
@@ -239,17 +239,21 @@ for *this repository's `production` environment* — no password is stored anywh
 ### 2.2 PostgreSQL Flexible Server
 
 1. Search **Azure Database for PostgreSQL flexible servers** → **Create**.
-2. **Basics**: resource group `rg-kingsturn-dev`, server name `psql-kingsturn-pp` 🌍, region
-   **Italy North**, PostgreSQL version **17** (matches our Docker image), workload type **Development**.
+2. **Basics**: resource group `rg-kingsturn-dev`, server name `psql-kingsturn-pol` 🌍, region
+   **Poland Central**, PostgreSQL version **17** (matches our Docker image), workload type **Development**.
 
-   > Why Italy North: on 2026-12-03 creating B1ms in France Central failed with `SkuNotAvailable`
-   > ("Specified SKU is not supported in this region") even though the SKU catalogue lists it —
-   > Microsoft documents this as regional/temporary capacity. Larger sizes were rejected on cost.
+   > Why Poland Central: on 2026-12-03 creating B1ms failed with `SkuNotAvailable` ("Specified SKU is
+   > not supported in this region") in **France Central** and again in **Italy North**, with correct
+   > settings, although the SKU catalogue and quotas (8 Burstable cores per region) allow it — Microsoft
+   > documents this as regional capacity. Poland Central accepted it. Larger sizes were rejected on cost.
    > A resource group can hold resources from several regions, so the server still goes in
-   > `rg-kingsturn-dev`. Cost of the split: ~15–25 ms extra per query and cents of inter-region
-   > traffic. If Italy North also fails, try Poland Central; or request France Central access via
-   > *Help + support → Service and subscription limits (quotas) → Azure Database for PostgreSQL
-   > Flexible Server → Region access*.
+   > `rg-kingsturn-dev`. Cost of the split: ~15–25 ms extra per query and cents of inter-region traffic.
+   > Other fallbacks: Belgium Central, Denmark East, or request access via *Help + support → Service and
+   > subscription limits (quotas) → Azure Database for PostgreSQL Flexible Server → Region access*.
+   >
+   > Watch the cost panel on *Compute + storage*: with **Production** workload type the portal pre-fills
+   > General Purpose + high availability + 128 GiB Premium SSD v2 (≈ USD 650/month). Burstable requires
+   > storage type **Premium SSD** (not v2); the correct total is ≈ USD 15–20/month.
    - **Configure server**: tier **Burstable**, size **Standard_B1ms**, storage **32 GiB**, storage
      autogrow **off**, backup retention **7 days**, backup redundancy **locally redundant** → Save.
    - High availability: **Disabled**.
@@ -268,7 +272,7 @@ for *this repository's `production` environment* — no password is stored anywh
 ### 2.3 Store the connection string and wire it into the API
 
 1. Key Vault → **Objects → Secrets → Generate/Import**: name `database-url`, value
-   `postgresql+psycopg://kingsturnadmin:<password>@psql-kingsturn-pp.postgres.database.azure.com:5432/kingsturn?sslmode=require`.
+   `postgresql+psycopg://kingsturnadmin:<password>@psql-kingsturn-pol.postgres.database.azure.com:5432/kingsturn?sslmode=require`.
 2. `ca-kingsturn-api` → **Security → Identity → System assigned → On** → Save. (The app now has its own
    Entra identity.)
 3. Key Vault → **Access control (IAM) → Add role assignment → Key Vault Secrets User** → Members:
@@ -288,6 +292,10 @@ Which models we deploy is decided in planning; the steps are the same for each.
 1. Portal: search **Microsoft Foundry** → **Create** (a *Foundry resource*): resource group,
    name `aif-kingsturn-pp` 🌍, region **France Central**, default project name `proj-kingsturn` → Create.
 2. Open **[ai.azure.com](https://ai.azure.com)** (Foundry portal), select project `proj-kingsturn`.
+   - If it says **"You don't have permission to build agents in this project"**, click
+     **Assign me the Foundry User role**. Being subscription *Owner* only covers managing resources
+     (control plane); using models and agents inside a project (data plane) needs this separate role.
+     Wait 2–5 minutes for it to propagate, then reload the page.
 3. **Build → Catalog → Model catalog** → choose a model → **Deploy → Default settings**
    (deployment type **Global Standard** — runs wherever capacity exists, billed per token, broadest availability).
    Note the **deployment name** — the code uses it as the model identifier.
@@ -325,4 +333,10 @@ Update this table whenever you create or delete something, so the guide and Azur
 | --- | --- | --- | --- |
 | Resource group | `rg-kingsturn-dev` | 2026-12-03 | France Central |
 | Log Analytics workspace | `log-kingsturn-dev` | 2026-12-03 | Created with the first (Express) environment; reuse it |
-| ~~Container Apps environment~~ | ~~`cae-kingsturn-dev`~~ | 2026-12-03 | Created twice through the portal wizard, both times as **Express** (the wizard's default) → delete and recreate in Cloud Shell (1.2) |
+| Container Apps environment | `cae-kingsturn-dev` | 2026-12-03 | `WorkloadProfiles` mode, created with the CLI (two portal attempts produced Express and were deleted) |
+| Container app (API) | `ca-kingsturn-api` | 2026-12-03 | Internal ingress :8000, insecure allowed, 0–1 replicas, health probes |
+| Container app (web) | `ca-kingsturn-web` | 2026-12-03 | External ingress :8080, `API_UPSTREAM=http://ca-kingsturn-api`, 0–1 replicas — verified end to end |
+| Managed identity | `id-kingsturn-github` | 2026-12-03 | Federated credential for `environment:production` (immutable-ID subject format) |
+| Key Vault | `kv-kingsturn-pp` | 2026-12-03 | RBAC; owner has *Key Vault Secrets Officer* |
+| PostgreSQL flexible server | `psql-kingsturn-pol` | 2026-12-03 | **Poland Central**, B1ms, PG 17, 32 GiB, HA off; database `kingsturn`. Failed attempts in France Central and Italy North auto-deleted |
+| Foundry resource + project | `aif-kingsturn-pp` / `proj-kingsturn` | 2026-12-03 | France Central; owner needs the *Foundry User* role to use the project |
