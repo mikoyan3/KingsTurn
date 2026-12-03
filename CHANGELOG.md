@@ -29,3 +29,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 - CD deploys both `ca-kingsturn-api` and `ca-kingsturn-web` container apps.
 - Azure portal guide: the Container Apps environment must be a standard *workload profiles* environment,
   not *Express* (unsupported: service discovery, insecure intra-environment HTTP, Jobs, Key Vault refs).
+- Dependencies: GitHub Actions `checkout` v7, `setup-node` v6, `docker/metadata-action` v6,
+  `docker/build-push-action` v7, `docker/login-action` v4; nginx base image 1.31; jsdom 31.
+  Dependabot now groups Actions and Docker updates into single PRs and holds TypeScript 7 until
+  typescript-eslint supports it.

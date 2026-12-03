@@ -5,14 +5,27 @@ updates:
     schedule: { interval: weekly }
     groups:
       python: { patterns: ["*"] }
+
   - package-ecosystem: npm
     directory: /frontend
     schedule: { interval: weekly }
     groups:
       npm: { patterns: ["*"] }
+    ignore:
+      # TypeScript 7 (native compiler) is not yet supported by typescript-eslint 8.x (peer < 7).
+      # Remove this once typescript-eslint declares support for TypeScript 7.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+
   - package-ecosystem: docker
     directories: ["/backend", "/frontend"]
     schedule: { interval: monthly }
+    groups:
+      docker-images: { patterns: ["*"] }
+
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
+    groups:
+      # One PR for all action bumps: they edit the same workflow files and would otherwise conflict.
+      github-actions: { patterns: ["*"] }
