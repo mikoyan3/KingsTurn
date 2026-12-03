@@ -1,0 +1,36 @@
+{
+  "id": "16a009600f244462b8e5cde24ce9668a",
+  "model": "gpt-oss-120b",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "",
+        "reasoning_content": "We have starting position. As White, typical move e.g., e4 or d4 or Nf3. Choose any legal move. Let's pick e4. SAN is e4. Must call tool.",
+        "tool_calls": [
+          {
+            "id": "call_cf3df08157fb4b759935691c",
+            "index": 0,
+            "type": "function",
+            "function": {
+              "name": "submit_move",
+              "arguments": "{\"move\": \"e4\"}"
+            }
+          }
+        ]
+      },
+      "finish_reason": "tool_calls"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 217,
+    "completion_tokens": 71,
+    "total_tokens": 288,
+    "reasoning_tokens": 46,
+    "audio_prompt_tokens": 0
+  },
+  "created": 1796332855,
+  "object": "chat.completion",
+  "prompt_filter_results": null
+}

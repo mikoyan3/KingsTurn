@@ -67,10 +67,11 @@ plus `web-prod` (the exact nginx image deployed to Azure) under the `prod` profi
 ```
 backend/src/kingsturn/
   domain/        Game, Turn, Move, Agent, Harness, metrics — pure, no I/O       (TBD)
-  application/   use cases + ports: ModelClient, GameRepository, Evaluator      (TBD)
+  application/   ports: ModelClient (done); use cases, GameRepository, Referee     (TBD)
   adapters/
     http/        FastAPI routers (currently: health)
-    providers/   one module per AI provider                                     (TBD)
+    providers/   Foundry ModelClient (one OpenAI-compatible endpoint for all Models)
+                 + model-access check command
     mcp/         MCP server exposing chess tools to Agents                      (TBD)
     persistence/ SQLAlchemy repositories + Alembic migrations                   (TBD)
     engines/     Stockfish via python-chess UCI                                 (TBD)

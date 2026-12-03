@@ -95,7 +95,8 @@ protocol P", not Model X's native agentic ability.
 the subscription can use:
 
 - **Tier 1** (non-reasoning): gpt-4.1-mini, Phi-4, Llama-3.3-70B.
-- **Tier 2** (reasoning): o4-mini, gpt-oss-120b, Phi-4-reasoning.
+- **Tier 2** (reasoning): gpt-oss-120b, Phi-4-reasoning. o4-mini was planned, but Azure retired it on
+  2026-11-19, before it could be deployed (found by the model-access check, #15).
 
 Differences in cost inside a Tier are stated openly. Results are reported as move quality against cost
 per move. The full lineup, quotas and exclusions are in [`experiments.md`](experiments.md).

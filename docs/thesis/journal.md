@@ -18,6 +18,52 @@ Entry template:
 
 ---
 
+## 2026-12-03 — Model access check and the Foundry adapter (#15)
+
+**Built:**
+- The `ModelClient` port and a Foundry adapter. It uses one OpenAI-compatible endpoint for every
+  Model, Microsoft Entra ID auth, retries with backoff for rate limits, 5xx errors and timeouts, and
+  stores the exact raw request and response.
+- Contract tests replaying real recorded responses.
+- A model-access check command.
+- Four Models deployed with the Azure CLI.
+- The owner's account was given the "Cognitive Services OpenAI User" role, with the owner's approval.
+
+**Why this way:** A plain HTTP client was used instead of a provider SDK. It captures the exact bytes
+sent and received, which are the research data, and lets tests replay recordings without any SDK
+mocking.
+
+**Surprises / problems:** Several, all of which change the plan.
+- **o4-mini could not be deployed.** Azure retired it on 2026-11-19, two weeks before this check. The
+  design had assumed quota meant availability. Tier 2 shrinks to gpt-oss-120b and Phi-4-reasoning.
+- **Retirement dates now matter as much as quota.** Phi-4 and Phi-4-reasoning retire on 2027-01-17,
+  which puts a hard deadline on any Experiment with the Microsoft family. gpt-4.1-mini retires on
+  2027-04-14.
+- **The documentation was wrong in both directions:**
+  - Llama-3.3-70B does accept native tool calls, although Microsoft Learn says it does not;
+  - the Phi Models reject them with HTTP 400 ("auto tool choice requires --enable-auto-tool-choice").
+- **Owner cannot call Models.** Being Owner of the resource does not allow model calls. Even with the
+  data-plane role, the `openai.azure.com` host kept answering `PermissionDenied`, while the same path
+  on `services.ai.azure.com` worked for every Model.
+- **Models report reasoning in three different ways:**
+  - OpenAI Models nest reasoning tokens under `completion_tokens_details`;
+  - gpt-oss puts them at the top of `usage`;
+  - Phi-4-reasoning reports none and writes its reasoning into the answer text.
+
+  "Reasoning tokens" is therefore not a comparable measure across families. Total output tokens and
+  cost are.
+- **Phi-4-reasoning gets a provider-injected system prompt** (about 230 input tokens for a one-line
+  message). The "byte-identical prompts" fairness rule can only cover what KingsTurn sends.
+
+**AI-assisted development notes:** Test-first at seam 3. The first live run crashed on a Windows
+console encoding error (`≈` in the output) after the calls had already been made. It was fixed and
+re-run for about $0.001.
+
+**Open questions:**
+- With Phi retiring on 2027-01-17, does the Microsoft family stay in the lineup (Experiments before
+  mid-January), or is it dropped?
+- Should Tier 2 keep only two families?
+
 ## 2026-12-03 — Product design interview: what KingsTurn is
 
 **Built:** No code. A structured design interview (`/grill-with-docs`) turned the product idea into 23

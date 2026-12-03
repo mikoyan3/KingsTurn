@@ -1,0 +1,180 @@
+"""Microsoft Foundry model client: the OpenAI-compatible ``/openai/v1/chat/completions`` endpoint.
+
+One endpoint serves every deployment on the Foundry resource (OpenAI, Microsoft, Meta Models);
+the deployment name goes in the ``model`` field. Authentication is a Microsoft Entra token by
+default (``DefaultAzureCredential``: Azure CLI locally, managed identity in Azure), or an API key.
+"""
+
+import json
+import time
+from collections.abc import Callable
+from typing import Any
+
+import httpx
+
+from kingsturn.application.ports.model_client import (
+    ModelRequest,
+    ModelRequestRejected,
+    ModelResponse,
+    ProviderUnavailable,
+    TokenUsage,
+    ToolCall,
+)
+
+COGNITIVE_SERVICES_SCOPE = "https://cognitiveservices.azure.com/.default"
+DEFAULT_TIMEOUT_SECONDS = 300.0
+RETRYABLE_STATUS = frozenset({408, 429, 500, 502, 503, 504})
+
+TokenProvider = Callable[[], str]
+
+
+def entra_token_provider() -> TokenProvider:
+    """Bearer tokens from ``DefaultAzureCredential`` (cached and refreshed by azure-identity)."""
+    from azure.identity import DefaultAzureCredential, get_bearer_token_provider
+
+    provider: TokenProvider = get_bearer_token_provider(
+        DefaultAzureCredential(), COGNITIVE_SERVICES_SCOPE
+    )
+    return provider
+
+
+class FoundryModelClient:
+    """``ModelClient`` for Foundry deployments, with retries for transient Provider failures."""
+
+    def __init__(
+        self,
+        *,
+        endpoint: str,
+        token_provider: TokenProvider | None = None,
+        api_key: str | None = None,
+        http_client: httpx.Client | None = None,
+        max_attempts: int = 5,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
+        if token_provider is None and api_key is None:
+            raise ValueError("FoundryModelClient needs a token provider or an API key")
+        self._url = endpoint.rstrip("/") + "/openai/v1/chat/completions"
+        self._token_provider = token_provider
+        self._api_key = api_key
+        self._http = http_client or httpx.Client(timeout=DEFAULT_TIMEOUT_SECONDS)
+        self._max_attempts = max_attempts
+        self._sleep = sleep
+
+    def complete(self, request: ModelRequest) -> ModelResponse:
+        """Send one chat-completions call, retrying transient failures with backoff."""
+        body = _request_body(request)
+        raw_request = json.dumps(body, ensure_ascii=False)
+        for attempt in range(1, self._max_attempts + 1):
+            try:
+                return self._send_once(raw_request, retries=attempt - 1)
+            except ProviderUnavailable as failure:
+                if attempt == self._max_attempts:
+                    raise
+                self._sleep(_backoff_seconds(attempt, failure.retry_after_seconds))
+        raise AssertionError("unreachable")  # pragma: no cover
+
+    def _send_once(self, raw_request: str, *, retries: int) -> ModelResponse:
+        started = time.perf_counter()
+        try:
+            response = self._http.post(
+                self._url, content=raw_request.encode(), headers=self._headers()
+            )
+        except httpx.TimeoutException as error:
+            raise ProviderUnavailable(f"timeout: {error}") from error
+        except httpx.TransportError as error:
+            raise ProviderUnavailable(f"connection failed: {error}") from error
+        latency_ms = round((time.perf_counter() - started) * 1000)
+
+        if response.status_code in RETRYABLE_STATUS:
+            raise ProviderUnavailable(
+                f"HTTP {response.status_code}: {response.text[:200]}",
+                status_code=response.status_code,
+                retry_after_seconds=_retry_after(response),
+            )
+        if response.status_code >= 400:
+            raise ModelRequestRejected(
+                f"HTTP {response.status_code}: {response.text[:200]}",
+                status_code=response.status_code,
+                raw_request=raw_request,
+                raw_response=response.text,
+            )
+        return _parse(response.text, raw_request, latency_ms, retries)
+
+    def _headers(self) -> dict[str, str]:
+        headers = {"Content-Type": "application/json"}
+        if self._api_key is not None:
+            headers["api-key"] = self._api_key
+        elif self._token_provider is not None:
+            headers["Authorization"] = f"Bearer {self._token_provider()}"
+        return headers
+
+
+def _request_body(request: ModelRequest) -> dict[str, Any]:
+    body: dict[str, Any] = {"model": request.deployment, "messages": list(request.messages)}
+    if request.functions:
+        body["tools"] = [
+            {
+                "type": "function",
+                "function": {
+                    "name": f.name,
+                    "description": f.description,
+                    "parameters": dict(f.parameters),
+                },
+            }
+            for f in request.functions
+        ]
+    optional: dict[str, Any] = {
+        "temperature": request.temperature,
+        "reasoning_effort": request.reasoning_effort,
+        "max_completion_tokens": request.max_output_tokens,
+        "stop": list(request.stop) or None,
+        "seed": request.seed,
+    }
+    body.update({key: value for key, value in optional.items() if value is not None})
+    return body
+
+
+def _parse(raw_response: str, raw_request: str, latency_ms: int, retries: int) -> ModelResponse:
+    data = json.loads(raw_response)
+    choice = data["choices"][0]
+    message = choice.get("message") or {}
+    usage = data.get("usage") or {}
+    details = usage.get("completion_tokens_details") or {}
+    tool_calls = tuple(
+        ToolCall(
+            id=call["id"],
+            name=call["function"]["name"],
+            arguments=call["function"]["arguments"],
+        )
+        for call in message.get("tool_calls") or ()
+    )
+    return ModelResponse(
+        content=message.get("content"),
+        tool_calls=tool_calls,
+        finish_reason=choice.get("finish_reason"),
+        usage=TokenUsage(
+            input_tokens=usage.get("prompt_tokens", 0),
+            output_tokens=usage.get("completion_tokens", 0),
+            # OpenAI Models nest the count; gpt-oss puts it at the top level of "usage".
+            reasoning_tokens=details.get("reasoning_tokens") or usage.get("reasoning_tokens") or 0,
+        ),
+        latency_ms=latency_ms,
+        raw_request=raw_request,
+        raw_response=raw_response,
+        retries=retries,
+        reasoning_content=message.get("reasoning_content"),
+    )
+
+
+def _retry_after(response: httpx.Response) -> float | None:
+    value = response.headers.get("retry-after")
+    try:
+        return float(value) if value is not None else None
+    except ValueError:
+        return None
+
+
+def _backoff_seconds(attempt: int, retry_after: float | None) -> float:
+    if retry_after is not None:
+        return retry_after
+    return float(min(2**attempt, 60))
