@@ -314,6 +314,31 @@ Which models we deploy is decided in planning; the steps are the same for each.
      subscriptions can't always purchase. *Sold by Azure* models (e.g. Azure OpenAI) don't need it.
    - Put a **cheap model** in front of every development workflow; save expensive models for experiment Runs.
 
+### 3.1 Further deployments and model access (Azure CLI)
+
+The owner built the first deployment by hand, so repeats use the CLI (ADR-0011). Done 2026-12-03 for
+the lineup (#15):
+
+```bash
+# Available versions and retirement dates for this resource
+az cognitiveservices account list-models -n aif-kingsturn-pp -g rg-kingsturn-dev \n  --query "[?name=='Phi-4'].{ver:version, fmt:format, retires:deprecation.inference}" -o table
+
+# One deployment (Global Standard, capacity = thousands of tokens per minute, within quota)
+az cognitiveservices account deployment create -n aif-kingsturn-pp -g rg-kingsturn-dev \n  --deployment-name gpt-oss-120b --model-name gpt-oss-120b --model-version 1 \n  --model-format OpenAI-OSS --sku-name GlobalStandard --sku-capacity 1000
+# Same for: Phi-4 (v7, Microsoft, 20), Phi-4-reasoning (v1, Microsoft, 20),
+#           Llama-3.3-70B-Instruct (v9, Meta, 20)
+
+# Let your own account call the models (Owner only manages the resource)
+az role assignment create --assignee-object-id "$(az ad signed-in-user show --query id -o tsv)" \n  --assignee-principal-type User --role "Cognitive Services OpenAI User" \n  --scope "$(az cognitiveservices account show -n aif-kingsturn-pp -g rg-kingsturn-dev --query id -o tsv)"
+```
+
+- **o4-mini could not be deployed**: `ServiceModelDeprecated`; Azure retired it on 2026-11-19.
+- **Endpoint**: KingsTurn calls `https://aif-kingsturn-pp.services.ai.azure.com/openai/v1/chat/completions`
+  for every Model (deployment name in the `model` field). With the role above, the same path on the
+  `openai.azure.com` host was still refused (`PermissionDenied`), while `services.ai.azure.com` works for
+  OpenAI and partner Models alike. Set `KINGSTURN_FOUNDRY_ENDPOINT` to the `services.ai.azure.com` URL.
+- Check access any time (spends about $0.001): `cd backend; uv run python -m kingsturn.adapters.providers.check`.
+
 ---
 
 ## Part 4 — Day-to-day operations
@@ -344,4 +369,5 @@ Update this table whenever you create or delete something, so the guide and Azur
 | Managed identity | `id-kingsturn-github` | 2026-12-03 | Federated credential for `environment:production` (immutable-ID subject format) |
 | Key Vault | `kv-kingsturn-pp` | 2026-12-03 | RBAC; owner has *Key Vault Secrets Officer* |
 | PostgreSQL flexible server | `psql-kingsturn-pol` | 2026-12-03 | **Poland Central**, B1ms, PG 17, 32 GiB, HA off; database `kingsturn`. Failed attempts in France Central and Italy North auto-deleted |
-| Foundry resource + project | `aif-kingsturn-pp` / `proj-kingsturn` | 2026-12-03 | France Central; owner needs the *Foundry User* role to use the project |
+| Foundry resource + project | `aif-kingsturn-pp` / `proj-kingsturn` | 2026-12-03 | France Central; owner needs the *Foundry User* role to use the project, and *Cognitive Services OpenAI User* (assigned 2026-12-03 by CLI) to call Models |
+| Model deployments | `gpt-4.1-mini` (portal), `gpt-oss-120b`, `Phi-4`, `Phi-4-reasoning`, `Llama-3.3-70B-Instruct` (CLI) | 2026-12-03 | Global Standard; capacities 100 / 1000 / 20 / 20 / 20 k tokens/min. Retirement: Phi-4 and Phi-4-reasoning 2027-01-17, gpt-4.1-mini 2027-04-14, gpt-oss-120b 2027-09-15 |

@@ -6,6 +6,7 @@ Every variable is prefixed with ``KINGSTURN_``; e.g. ``KINGSTURN_ENVIRONMENT=pro
 from functools import lru_cache
 from typing import Literal
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 Environment = Literal["local", "test", "dev", "production"]
@@ -19,6 +20,10 @@ class Settings(BaseSettings):
     environment: Environment = "local"
     cors_origins: list[str] = ["http://localhost:5173"]
     database_url: str | None = None
+    # Microsoft Foundry resource, e.g. https://<name>.openai.azure.com.
+    # Authenticates with Microsoft Entra ID unless an API key is set.
+    foundry_endpoint: str | None = None
+    foundry_api_key: SecretStr | None = None
 
 
 @lru_cache

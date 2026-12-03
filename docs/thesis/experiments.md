@@ -14,14 +14,54 @@ within the cost-efficient Models of each family that the Azure for Students subs
 Cost and size still differ inside a Tier (about 10× in price), so results are reported as move quality
 **against cost per move**, not as a claim that Tier members are equal.
 
-| Tier | Model | Family | Tool-call protocol | Quota (k tokens/min, francecentral) | Params (public) | ≈ $/1M in / out (UNVERIFIED) |
-| --- | --- | --- | --- | --- | --- | --- |
-| 1 (non-reasoning) | gpt-4.1-mini | OpenAI | native (or text) | 200 | undisclosed | 0.40 / 1.60 |
-| 1 | Phi-4 | Microsoft | text, gated (<10% malformed) | 20 | 14B | 0.13 / 0.50 |
-| 1 | Llama-3.3-70B-Instruct | Meta | text, gated (<10% malformed) | 20 | 70B | 0.71 / 0.71 |
-| 2 (reasoning) | o4-mini | OpenAI | native (or text) | 100 | undisclosed | 1.10 / 4.40 |
-| 2 | gpt-oss-120b | OpenAI (open-weight) | native (or text) | 5000 | 117B / 5.1B active | 0.15 / 0.60 |
-| 2 | Phi-4-reasoning | Microsoft | text, gated (<10% malformed) | 20 | 14B | 0.13 / 0.50 |
+| Tier | Model | Family | Tool-call protocol | Quota (k tokens/min, francecentral) | Params (public) | ≈ $/1M in / out (UNVERIFIED) | Azure retires it |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 (non-reasoning) | gpt-4.1-mini | OpenAI | native (or text) | 200 | undisclosed | 0.40 / 1.60 | 2027-04-14 |
+| 1 | Llama-3.3-70B-Instruct | Meta | native (or text) | 20 | 70B | 0.71 / 0.71 | none announced |
+| 2 (reasoning) | gpt-oss-120b | OpenAI (open-weight) | native (or text) | 5000 | 117B / 5.1B active | 0.15 / 0.60 | 2027-09-15 |
+
+**Changes from the 2026-12-03 design (found by the model-access check, #15):**
+
+- **o4-mini removed.** Azure retired it on 2026-11-19, so it can no longer be deployed
+  (`ServiceModelDeprecated`). No other OpenAI reasoning Model has quota on the subscription, so Tier 2
+  has two families: OpenAI (gpt-oss-120b) and Microsoft (Phi-4-reasoning).
+- **Llama-3.3-70B accepts native tool calls on Foundry**, contrary to Microsoft Learn ("Tool calling:
+  No"). It can play on `native` like the OpenAI Models.
+- **Phi-4 and Phi-4-reasoning reject native tool calls** (HTTP 400: the server was not started with
+  tool-call parsing). They can play only on `text`.
+- **Phi-4 and Phi-4-reasoning retire on 2027-01-17.**
+- **Microsoft family dropped (researcher's decision, 2026-12-03).** Their retirement date and
+  `text`-only tool calling left too little time to run a complete set of Experiments. Their check
+  results stay below for the record. Their deployments are idle (pay-per-token, no cost) and retire on
+  their own.
+
+## Model-access check
+
+Command: `uv run python -m kingsturn.adapters.providers.check` (in `backend/`, spends real tokens).
+Endpoint: `https://aif-kingsturn-pp.services.ai.azure.com/openai/v1/chat/completions` for every Model,
+authenticated with Microsoft Entra ID. One adapter serves all five Models.
+
+Run of 2026-12-03:
+
+| Deployment | Reachable | Native tool call (`submit_move` from the start position) | Tokens in / out (reasoning) | ≈ Cost USD |
+| --- | --- | --- | --- | --- |
+| gpt-4.1-mini | yes | yes: `{"move":"e4"}` | 156 / 16 (0) | 0.0001 |
+| Phi-4 | yes | rejected (HTTP 400) | 14 / 2 (0) | 0.0000 |
+| Llama-3.3-70B-Instruct | yes | yes: `{"move": "e4"}` | 329 / 26 (0) | 0.0003 |
+| gpt-oss-120b | yes | yes: `{"move": "e4"}` | 291 / 98 (0*) | 0.0001 |
+| Phi-4-reasoning | yes | rejected (HTTP 400) | 233 / 1298 (0*) | 0.0007 |
+
+\* Reasoning is reported differently per family:
+
+- **OpenAI Models** report reasoning tokens under `usage.completion_tokens_details`.
+- **gpt-oss-120b** reports them at the top level of `usage` (e.g. 20 for a one-word answer), and its
+  reasoning text as `reasoning_content`. The table above was printed before the adapter read that
+  field. The adapter now reads both locations.
+- **Phi-4-reasoning** reports no reasoning tokens. It writes its reasoning into the answer text itself,
+  so its final answer has to be found at the end of the content.
+- **A hidden system prompt.** For a one-line message, Phi-4-reasoning was billed about 230 input tokens.
+  That means the provider adds its own system prompt ("You are Phi, a language model developed by
+  Microsoft…"), which KingsTurn cannot see or remove.
 
 Excluded, with reason (checked 2026-12-03 for francecentral, italynorth and polandcentral):
 DeepSeek, Grok, Kimi and Mistral-Large have 0 quota; mistral-small-2503 and Ministral-3B are Marketplace

@@ -24,6 +24,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   design (`docs/thesis/product-design.md`), ADRs 0006–0014, a reshaped domain glossary, experiment
   definitions (lineup, Tool sets, budgets, metrics, Referee settings) and the `kingsturn-ui` project skill.
 
+- `ModelClient` port and Microsoft Foundry adapter (one OpenAI-compatible endpoint for every Model,
+  Entra ID auth, retries for transient failures, raw request/response capture), with contract tests on
+  recorded responses and a model-access check command. Four lineup Models deployed.
+
 - Persistence groundwork: SQLAlchemy 2 + Alembic migrations shipped in the backend package, a
   `migrate` Compose service, and backend tests against real PostgreSQL (local and CI). New
   `GET /api/health/database` reports database status and whether the schema is up to date.
