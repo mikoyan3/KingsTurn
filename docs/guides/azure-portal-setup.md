@@ -283,6 +283,11 @@ for *this repository's `production` environment* — no password is stored anywh
 5. **Containers → Edit and deploy → api → Environment variables → Add**: `KINGSTURN_DATABASE_URL`,
    source **Reference a secret**, value `database-url` → Save → Create (new revision).
 
+> **Migrations are not applied in Azure yet.** Locally the `migrate` Compose service runs them; in
+> Azure that job arrives with the Game runner (#35). Until then, after a release that adds a migration,
+> run `python -m kingsturn.adapters.persistence.migrations` once against the Azure database.
+> `GET /api/health/database` shows `schema_up_to_date: false` when it is behind.
+
 ---
 
 ## Part 3 — AI models (Microsoft Foundry)

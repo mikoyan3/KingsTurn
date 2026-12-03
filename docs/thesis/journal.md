@@ -64,6 +64,33 @@ re-run for about $0.001.
   mid-January), or is it dropped?
 - Should Tier 2 keep only two families?
 
+## 2026-12-03 — Persistence groundwork (#16)
+
+**Built:** SQLAlchemy 2 + Alembic, with the migrations shipped *inside* the backend package and run by a
+one-shot `migrate` Compose service before the API starts. `create_app` now takes an `AppDependencies`
+bundle so tests can inject their own collaborators. `GET /api/health` reports whether the database is
+reachable and whether its schema is at the newest migration. Backend tests run against a real
+PostgreSQL 17, locally and as a CI service container.
+
+**Why this way:**
+- **Migrations live in the package.** The runtime image contains only the virtualenv, so migrations
+  outside the package would be missing in Azure. Inside it, the same command works locally, in CI and in
+  the future Azure Job.
+- **Each test session gets its own throwaway database** on the configured server, migrated to head and
+  dropped afterwards. Tests then exercise the real migrations and never touch development data.
+- **Liveness never touches the database.** The first version reported the database inside
+  `/api/health`. Code review caught that a stopped Azure database (the documented idle practice) would
+  then make every probe wait for the connect timeout, and Azure would restart the API in a loop. The
+  database status moved to `/api/health/database`, and any database error counts as "unreachable"
+  instead of failing the request.
+
+**Surprises / problems:** None so far. `docker compose up --wait` treats a one-shot service that exits
+successfully as fine, so the CI smoke test needed no change.
+
+**AI-assisted development notes:** Implemented test-first at the HTTP API seam agreed in the spec.
+
+**Open questions:** None.
+
 ## 2026-12-03 — Product design interview: what KingsTurn is
 
 **Built:** No code. A structured design interview (`/grill-with-docs`) turned the product idea into 23

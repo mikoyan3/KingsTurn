@@ -17,11 +17,28 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-kingsturn}
     volumes:
       - db-data:/var/lib/postgresql/data
+    ports:
+      # Loopback only: lets host-side tests (`uv run pytest`) and psql tools reach the database.
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 3s
       retries: 10
+
+  migrate:
+    # Applies database migrations, then exits. The API starts only after it succeeded.
+    build:
+      context: ./backend
+      target: dev
+    command: ["python", "-m", "kingsturn.adapters.persistence.migrations"]
+    environment:
+      KINGSTURN_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-kingsturn}:${POSTGRES_PASSWORD:-kingsturn-dev-only}@db:5432/${POSTGRES_DB:-kingsturn}
+    volumes:
+      - ./backend/src:/app/src
+    depends_on:
+      db:
+        condition: service_healthy
 
   api:
     build:
@@ -31,14 +48,16 @@ services:
       KINGSTURN_ENVIRONMENT: ${KINGSTURN_ENVIRONMENT:-local}
       KINGSTURN_CORS_ORIGINS: ${KINGSTURN_CORS_ORIGINS:-["http://localhost:5173"]}
       KINGSTURN_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-kingsturn}:${POSTGRES_PASSWORD:-kingsturn-dev-only}@db:5432/${POSTGRES_DB:-kingsturn}
+      # Server on which tests create throwaway databases (docker compose exec api pytest).
+      KINGSTURN_TEST_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-kingsturn}:${POSTGRES_PASSWORD:-kingsturn-dev-only}@db:5432/${POSTGRES_DB:-kingsturn}
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
       - ./backend/src:/app/src
       - ./backend/tests:/app/tests
     depends_on:
-      db:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2)"]
       interval: 5s

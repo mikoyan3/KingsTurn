@@ -73,7 +73,7 @@ backend/src/kingsturn/
     providers/   Foundry ModelClient (one OpenAI-compatible endpoint for all Models)
                  + model-access check command
     mcp/         MCP server exposing chess tools to Agents                      (TBD)
-    persistence/ SQLAlchemy repositories + Alembic migrations                   (TBD)
+    persistence/ SQLAlchemy engine, ORM base, Alembic migrations (in-package)
     engines/     Stockfish via python-chess UCI                                 (TBD)
 ```
 
@@ -95,8 +95,12 @@ Container Apps.
 - **Configuration:** 12-factor; environment variables parsed by `pydantic-settings` (`backend/src/kingsturn/config.py`).
 - **Secrets:** `.env` locally, Key Vault + managed identity in Azure.
 - **Observability:** structured logs; OpenTelemetry → Application Insights (TBD).
-- **Testing:** test-first; pyramid of domain unit tests → adapter integration tests (real Postgres in
-  Docker) → a few Playwright end-to-end tests.
+- **Testing:** test-first, at the seams agreed in the spec (#14): mainly the HTTP API through
+  `create_app(settings, AppDependencies(...))`, with fakes injected for external services and a real
+  PostgreSQL (a throwaway database per test session); pure domain functions where edge cases are many;
+  a few Playwright end-to-end tests.
+- **Dependencies:** `create_app` takes an `AppDependencies` bundle (database now; model client and
+  others later). Production builds it from settings; tests pass their own.
 
 ## 9. Risks and technical debt
 
