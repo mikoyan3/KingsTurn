@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+# Label events fire in bursts (e.g. several labels added at PR creation); keep only the newest run.
+concurrency:
+  group: docs-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   docs-gate:
     name: Docs updated with code
