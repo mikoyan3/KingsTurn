@@ -1,41 +1,37 @@
 # Deployment
 
-Target architecture: [ADR-0003](../adr/0003-azure-serverless-hosting.md) (status: *Proposed* until
-approved). Pipelines: `.github/workflows/cd.yml`.
+Target architecture: [ADR-0003](../adr/0003-azure-serverless-hosting.md). Azure resources are created
+by hand — follow the [Azure portal setup guide](azure-portal-setup.md). Pipelines: `.github/workflows/cd.yml`.
 
 ## Pipeline
 
 ```mermaid
 flowchart LR
-    pr[Pull request] --> ci[CI: lint · types · tests<br/>image build · compose smoke · docs gate]
+    pr[Pull request] --> ci[CI: lint · types · tests<br/>image builds · compose smoke<br/>dev + prod proxy · docs gate]
     ci -->|squash merge| main[main]
     main --> pub[CD: publish images to GHCR<br/>sha-&lt;commit&gt; + latest]
-    pub -->|AZURE_DEPLOY_ENABLED = true| deploy[CD: OIDC login →<br/>Container Apps rollout<br/>SPA → Static Web Apps]
+    pub -->|AZURE_DEPLOY_ENABLED = true| deploy[CD: OIDC login →<br/>new revision of<br/>ca-kingsturn-api, ca-kingsturn-web]
 ```
 
 ## Current state
 
-- ✅ Every merge to `main` publishes `ghcr.io/mikoyan3/kingsturn-api` and `kingsturn-web` images.
-- ⏳ Azure deployment job exists but is **disabled** until infrastructure is provisioned.
+- ✅ Every merge to `main` publishes `ghcr.io/mikoyan3/kingsturn-api` and `kingsturn-web`
+  (tags `latest` and `sha-<commit>`).
+- ⏳ The Azure deploy job is skipped until Part 1 of the portal guide is done and
+  `AZURE_DEPLOY_ENABLED=true` is set.
 
-## Enabling Azure deployment (infrastructure phase)
+## How a deploy works
 
-These steps are carried out as tickets in the infrastructure phase; listed here so the path is clear.
-
-1. **Approve ADR-0003** and the expected monthly cost.
-2. **Register resource providers** (one-time, free):
-   `az provider register -n Microsoft.App` (and `Microsoft.DBforPostgreSQL`, `Microsoft.CognitiveServices`,
-   `Microsoft.KeyVault`, `Microsoft.OperationalInsights`, `Microsoft.Web`).
-3. **Provision with azd + Bicep** (`infra/`, `azure.yaml`): `azd env new kingsturn-dev`,
-   `azd env set AZURE_LOCATION francecentral`, `azd provision`.
-4. **Federate GitHub → Azure**: `azd pipeline config` creates an Entra app with a federated credential
-   for this repo and writes the `AZURE_CLIENT_ID` / `AZURE_TENANT_ID` / `AZURE_SUBSCRIPTION_ID` variables.
-5. **Set repository variables**: `AZURE_RESOURCE_GROUP`, `AZURE_API_APP_NAME`, `API_BASE_URL`,
-   and the secret `AZURE_STATIC_WEB_APPS_API_TOKEN`; finally `AZURE_DEPLOY_ENABLED=true`.
-6. Create a GitHub **environment** `production` (optionally with required reviewers = manual approval gate).
+1. The `deploy-azure` job runs in the GitHub environment **`production`** (add yourself as required
+   reviewer there to approve each deploy manually).
+2. `azure/login` exchanges GitHub's OIDC token for an Azure token as `id-kingsturn-github`; the federated
+   credential only trusts `repo:mikoyan3/KingsTurn:environment:production`.
+3. `az containerapp update --image …:sha-<commit>` creates a new **revision** of each app (API first,
+   then web). Rolling back = activate the previous revision in the portal
+   (*Revisions and replicas*), or re-run CD for an older commit.
 
 ## Cost guardrails
 
-- Set a **budget alert** on the subscription (Cost Management) before the first experiment Run.
-- Container Apps scale to zero; **stop PostgreSQL** (`az postgres flexible-server stop`) when idle.
-- Model tokens are the dominant cost: use small models for development and per-Run budgets.
+- Container Apps scale to zero (min replicas 0); the free monthly grant covers light use.
+- **Stop PostgreSQL** when you are not working on or running experiments.
+- Model tokens are the dominant cost: cheap models for development, per-Run budgets for experiments.

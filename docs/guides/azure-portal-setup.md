@@ -1,0 +1,258 @@
+# Azure portal setup guide
+
+You create every Azure resource for KingsTurn **by hand in the [Azure portal](https://portal.azure.com)** —
+the goal is to learn the platform. This guide is the source of truth for what exists in Azure
+(architecture and rationale: [ADR-0003](../adr/0003-azure-serverless-hosting.md)).
+
+Each part says **when** to do it. Don't create resources before the project needs them — most cost
+money while they exist.
+
+| Part | What | When | Rough cost |
+| --- | --- | --- | --- |
+| [0](#part-0--foundations) | Credit check, providers, resource group | Any time (free) | €0 |
+| [1](#part-1--run-the-app-in-container-apps) | Container Apps (web + API), GHCR access, GitHub → Azure login | When the first real feature is merged | ~€0 at low traffic (monthly free grant, scale to zero) |
+| [2](#part-2--database-and-secrets) | Key Vault, PostgreSQL | When the first persistence ticket starts | B1ms ≈ €12–15/month if not covered by free hours; stop it when idle |
+| [3](#part-3--ai-models-microsoft-foundry) | Microsoft Foundry + model deployments | When the first model-provider ticket starts | Pay per token |
+| [4](#part-4--day-to-day-operations) | Logs, costs, stopping, tearing down | Ongoing | — |
+
+## Names used throughout
+
+Azure naming convention: `<type prefix>-<workload>-<env>`. Names marked 🌍 must be globally unique —
+append your initials, e.g. `pp`.
+
+| Resource | Name |
+| --- | --- |
+| Resource group | `rg-kingsturn-dev` |
+| Container Apps environment | `cae-kingsturn-dev` |
+| Log Analytics workspace | `log-kingsturn-dev` |
+| API container app | `ca-kingsturn-api` |
+| Web container app | `ca-kingsturn-web` |
+| Deploy identity (GitHub Actions) | `id-kingsturn-github` |
+| Key Vault 🌍 | `kv-kingsturn-pp` (3–24 chars) |
+| PostgreSQL server 🌍 | `psql-kingsturn-pp` |
+| Microsoft Foundry resource 🌍 | `aif-kingsturn-pp` |
+| Foundry project | `proj-kingsturn` |
+
+**Region for everything: France Central.** Your subscription only allows five regions; picking any other
+one fails with a policy error.
+
+---
+
+## Part 0 — Foundations
+
+### 0.1 Check your credit
+
+Azure for Students has a fixed credit. Check what's left at
+[microsoftazuresponsorships.com](https://www.microsoftazuresponsorships.com/) (or *Subscriptions →
+Azure for Students → Overview*). If **Cost Management → Budgets** is available on your subscription,
+create a monthly budget (e.g. €10) with alerts at 50 %, 80 %, 100 %.
+
+### 0.2 Register resource providers
+
+A *resource provider* is the Azure service behind a resource type; a subscription must be registered
+for it once. (Creating a resource sometimes registers it automatically, but doing it up front avoids
+confusing errors.)
+
+1. Search **Subscriptions** → *Azure for Students* → **Settings → Resource providers**.
+2. For each of these, search, select, **Register**: `Microsoft.App`, `Microsoft.OperationalInsights`,
+   `Microsoft.ManagedIdentity`, `Microsoft.KeyVault`, `Microsoft.DBforPostgreSQL`, `Microsoft.CognitiveServices`.
+3. Wait until each shows **Registered** (refresh; a minute or two).
+
+### 0.3 Create the resource group
+
+A resource group is a folder for resources that share a lifecycle — deleting it deletes everything in it.
+
+1. Search **Resource groups** → **Create**.
+2. Subscription *Azure for Students*, name `rg-kingsturn-dev`, region **France Central**.
+3. **Tags** tab (optional but useful for cost reports): `project = kingsturn`, `env = dev`.
+4. **Review + create → Create**.
+
+---
+
+## Part 1 — Run the app in Container Apps
+
+Architecture: the **web** app is public and serves the React SPA through nginx; nginx forwards `/api/*`
+to the **API** app, which is *internal* (unreachable from the internet).
+
+### 1.1 Create a GitHub token so Azure can pull our private images
+
+Our images live in GitHub Container Registry (`ghcr.io`), and the repository is private.
+
+1. GitHub → your avatar → **Settings → Developer settings → Personal access tokens → Tokens (classic)**
+   → **Generate new token (classic)**.
+2. Note: `azure-containerapps-ghcr-pull`; Expiration: **90 days** (put a reminder in your calendar);
+   scope: **only `read:packages`**.
+3. Generate and copy the token — you'll paste it in 1.2. Don't save it anywhere else.
+
+### 1.2 Create the API container app (and the environment)
+
+1. Search **Container Apps** → **Create** → **Container App**.
+2. **Basics**
+   - Resource group `rg-kingsturn-dev`, name `ca-kingsturn-api`.
+   - Deployment source: **Container image**. Region: **France Central**.
+   - Container Apps environment: **Create new** → name `cae-kingsturn-dev`.
+     - *Environment type*: keep the default (**Workload profiles**) — the free **Consumption** profile is
+       included; do **not** add dedicated profiles (they bill per hour).
+     - *Monitoring*: **Azure Log Analytics** → Create new → `log-kingsturn-dev`.
+     - *Networking*: keep defaults (public network, no VNet).
+3. **Container**
+   - Untick **Use quickstart image**.
+   - Name `api`. Image source: **Docker Hub or other registries**. Image type: **Private**.
+   - Registry login server `ghcr.io`, user name `mikoyan3`, password: the token from 1.1.
+   - Image and tag: `mikoyan3/kingsturn-api:latest`.
+   - Workload profile: **Consumption**. CPU and memory: **0.25 CPU cores, 0.5 Gi memory**.
+   - Environment variables → Add: `KINGSTURN_ENVIRONMENT` = `production`.
+4. **Ingress**
+   - Ingress: **Enabled**. Ingress traffic: **Limited to Container Apps Environment** (internal).
+   - Ingress type **HTTP**, target port **8000**.
+   - **Insecure connections: Allowed** — the web app calls the API over plain HTTP *inside* the
+     environment; traffic never leaves Azure's private network. (Without this, the API answers with a
+     redirect to HTTPS that nginx would pass to the browser.)
+5. **Review + create → Create** (takes a few minutes; the environment is created too).
+6. After deployment, open the app:
+   - **Application → Scale**: Min replicas **0**, Max replicas **1** → Save. (0 = scale to zero when idle.)
+   - **Application → Containers → Edit and deploy → api → Health probes**: enable a **Liveness** and a
+     **Readiness** probe, transport HTTP, path `/api/health`, port `8000` → Save → Create.
+
+### 1.3 Create the web container app
+
+1. **Container Apps → Create → Container App**: name `ca-kingsturn-web`, same resource group,
+   region France Central, environment: select the existing **`cae-kingsturn-dev`**.
+2. **Container**: same as 1.2 (private, `ghcr.io`, `mikoyan3`, token) but image
+   `mikoyan3/kingsturn-web:latest`, 0.25 CPU / 0.5 Gi, and environment variable
+   `API_UPSTREAM` = `http://ca-kingsturn-api` (the API's name *is* its address inside the environment).
+3. **Ingress**: Enabled, **Accepting traffic from anywhere**, HTTP, target port **8080**.
+   Leave insecure connections **off** (browsers get HTTPS).
+4. **Review + create → Create**. Then set **Scale** to min 0 / max 1 as above.
+5. **Check it works**: Overview → **Application Url** → the page should say
+   *"API online — v0.1.0 (production)"*. The first request after idle takes a few seconds (cold start
+   from zero replicas).
+
+### 1.4 Let GitHub Actions deploy (OIDC, no secrets)
+
+GitHub Actions will log in to Azure as a **user-assigned managed identity** that trusts tokens issued
+for *this repository's `production` environment* — no password is stored anywhere.
+
+1. Search **Managed Identities** → **Create**: resource group `rg-kingsturn-dev`, region France Central,
+   name `id-kingsturn-github` → Create.
+2. Open it → **Settings → Federated credentials → Add credential**:
+   - Scenario: **GitHub Actions deploying Azure resources**.
+   - Organization `mikoyan3`, Repository `KingsTurn`, Entity **Environment**, Environment `production`.
+   - Name `github-kingsturn-production` → Add.
+3. Give it permission to update the container apps: open **`rg-kingsturn-dev` → Access control (IAM)
+   → Add → Add role assignment** → role **Container Apps Contributor** → Members: **Managed identity**
+   → select `id-kingsturn-github` → Review + assign.
+4. Note from the identity's **Overview**: *Client ID*; from **Subscriptions**: *Subscription ID*; from
+   **Microsoft Entra ID → Overview**: *Tenant ID*.
+5. In GitHub, repository **Settings**:
+   - **Environments → New environment** `production`. (Optional: *Required reviewers* = you, to approve each deploy.)
+   - **Secrets and variables → Actions → Variables → New repository variable**, one per row:
+
+     | Variable | Value |
+     | --- | --- |
+     | `AZURE_CLIENT_ID` | identity Client ID |
+     | `AZURE_TENANT_ID` | tenant ID |
+     | `AZURE_SUBSCRIPTION_ID` | subscription ID |
+     | `AZURE_RESOURCE_GROUP` | `rg-kingsturn-dev` |
+     | `AZURE_API_APP_NAME` | `ca-kingsturn-api` |
+     | `AZURE_WEB_APP_NAME` | `ca-kingsturn-web` |
+     | `AZURE_DEPLOY_ENABLED` | `true` |
+
+     (These are identifiers, not secrets. Claude can set them with `gh` if you prefer — just ask.)
+6. Test: GitHub → **Actions → CD → Run workflow** on `main`. The *Deploy to Azure Container Apps* job
+   should go green, and each app gets a new **revision** (*Application → Revisions and replicas*).
+   If it fails with *AuthorizationFailed*, the role assignment in step 3 hasn't propagated yet (wait
+   5 minutes) or needs the broader **Contributor** role.
+
+---
+
+## Part 2 — Database and secrets
+
+### 2.1 Key Vault
+
+1. Search **Key vaults** → **Create**: resource group, name `kv-kingsturn-pp` 🌍, region France Central,
+   pricing tier **Standard**. Soft-delete stays on (90 days); purge protection **off** (so a dev vault
+   can really be deleted).
+2. **Access configuration**: **Azure role-based access control** (the default).
+3. Review + create. Then **Access control (IAM) → Add role assignment → Key Vault Secrets Officer** →
+   assign to **yourself** — without it you can't create secrets even though you own the subscription.
+
+### 2.2 PostgreSQL Flexible Server
+
+1. Search **Azure Database for PostgreSQL flexible servers** → **Create**.
+2. **Basics**: resource group, server name `psql-kingsturn-pp` 🌍, region France Central,
+   PostgreSQL version **17** (matches our Docker image), workload type **Development**.
+   - **Configure server**: tier **Burstable**, size **Standard_B1ms**, storage **32 GiB**, storage
+     autogrow **off**, backup retention **7 days**, backup redundancy **locally redundant** → Save.
+   - High availability: **Disabled**.
+   - Authentication: **PostgreSQL authentication only** (Entra ID login can be added later).
+     Admin user `kingsturnadmin`; generate a strong password and keep it for step 2.3.
+3. **Networking**: **Public access (allowed IP addresses)**
+   - Tick **Allow public access from any Azure service within Azure to this server** (Container Apps
+     without a VNet need this). Trade-off: any Azure-hosted client can *attempt* a connection; the
+     password + TLS still protect it. A VNet is the stricter, costlier alternative.
+   - **Add current client IP address** so you can connect from your PC (e.g. with pgAdmin / Azure Data Studio).
+4. Review + create (5–10 minutes).
+5. Open the server → **Settings → Databases → Add** → `kingsturn`.
+6. Check **Subscriptions → Azure for Students → Free services** (or *Cost Management*) for whether
+   B1ms hours are included on your subscription.
+
+### 2.3 Store the connection string and wire it into the API
+
+1. Key Vault → **Objects → Secrets → Generate/Import**: name `database-url`, value
+   `postgresql+psycopg://kingsturnadmin:<password>@psql-kingsturn-pp.postgres.database.azure.com:5432/kingsturn?sslmode=require`.
+2. `ca-kingsturn-api` → **Security → Identity → System assigned → On** → Save. (The app now has its own
+   Entra identity.)
+3. Key Vault → **Access control (IAM) → Add role assignment → Key Vault Secrets User** → Members:
+   **Managed identity → Container App → ca-kingsturn-api**.
+4. `ca-kingsturn-api` → **Security → Secrets → Add**: name `database-url`, type **Key Vault reference**,
+   URL = the secret's identifier (Key Vault → secret → *Secret Identifier*, without the version part),
+   identity **System assigned**.
+5. **Containers → Edit and deploy → api → Environment variables → Add**: `KINGSTURN_DATABASE_URL`,
+   source **Reference a secret**, value `database-url` → Save → Create (new revision).
+
+---
+
+## Part 3 — AI models (Microsoft Foundry)
+
+Which models we deploy is decided in planning; the steps are the same for each.
+
+1. Portal: search **Microsoft Foundry** → **Create** (a *Foundry resource*): resource group,
+   name `aif-kingsturn-pp` 🌍, region **France Central**, default project name `proj-kingsturn` → Create.
+2. Open **[ai.azure.com](https://ai.azure.com)** (Foundry portal), select project `proj-kingsturn`.
+3. **Build → Catalog → Model catalog** → choose a model → **Deploy → Default settings**
+   (deployment type **Global Standard** — runs wherever capacity exists, billed per token, broadest availability).
+   Note the **deployment name** — the code uses it as the model identifier.
+4. From the project overview note the **endpoint**. Keys are *not* needed in Azure: instead grant the
+   API's identity access — Foundry resource → **Access control (IAM) → Add role assignment →
+   Azure AI User** (or **Cognitive Services OpenAI User** for Azure OpenAI models only) → Managed
+   identity → `ca-kingsturn-api`.
+5. Things to watch on a student subscription:
+   - **Quota**: Foundry portal → *Quota* shows tokens-per-minute per model; new subscriptions get low limits.
+   - **Partner models** (Llama, Mistral, …) may require an Azure Marketplace subscription, which student
+     subscriptions can't always purchase. *Sold by Azure* models (e.g. Azure OpenAI) don't need it.
+   - Put a **cheap model** in front of every development workflow; save expensive models for experiment Runs.
+
+---
+
+## Part 4 — Day-to-day operations
+
+| Task | Where |
+| --- | --- |
+| Live logs of an app | Container app → **Monitoring → Log stream** |
+| Query logs | Container app → **Monitoring → Logs** (KQL, e.g. `ContainerAppConsoleLogs_CL \| take 50`) |
+| Which revision is live | Container app → **Application → Revisions and replicas** |
+| Stop the database when not experimenting | PostgreSQL server → **Overview → Stop** (it auto-starts after 7 days) |
+| Costs so far | **Cost Management → Cost analysis**, scope `rg-kingsturn-dev`, group by *Resource* |
+| Rotate the GHCR token | New token (1.1) → each container app → **Settings → Registries** → edit password |
+| Delete *everything* | `rg-kingsturn-dev` → **Delete resource group** — irreversible; Key Vault stays soft-deleted for 90 days |
+
+---
+
+## Inventory — what actually exists
+
+Update this table whenever you create or delete something, so the guide and Azure stay in sync.
+
+| Resource | Name | Created | Notes |
+| --- | --- | --- | --- |
+| _none yet_ | | | |

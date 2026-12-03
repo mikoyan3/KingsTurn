@@ -28,4 +28,5 @@ assembled from what accumulates here. Each folder has one job:
 2. [Local development](guides/local-development.md)
 3. [Development workflow](guides/development-workflow.md) — how work flows from idea → issue graph → PR → deploy
 4. [Skills & plugins guide](guides/skills-and-plugins.md) — which Claude Code skill to use when
-5. [Deployment](guides/deployment.md)
+5. [Deployment](guides/deployment.md) and the [Azure portal setup guide](guides/azure-portal-setup.md)
+   (Azure resources are created by hand in the portal)

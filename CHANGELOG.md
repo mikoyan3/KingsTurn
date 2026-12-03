@@ -16,3 +16,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   dependency-graph helper scripts (`scripts/gh/`).
 - CI (lint, type-check, test, Docker build, docs gate) and CD (images to GHCR; Azure deploy gated
   until infrastructure is provisioned).
+- Azure portal setup guide (`docs/guides/azure-portal-setup.md`): step-by-step manual creation of
+  every Azure resource, in the order the project needs them.
+- `web-prod` Compose profile running the production frontend image; CI smoke-tests it.
+
+### Changed
+
+- Frontend production image now reverse-proxies `/api` to the API (`API_UPSTREAM`), so the SPA and API
+  share one origin. In Azure the frontend runs as a Container App instead of Static Web Apps, which the
+  subscription's region policy does not allow (ADR-0003 revised).
+- Azure resources are created manually in the portal instead of Bicep/azd (ADR-0003 revised).
+- CD deploys both `ca-kingsturn-api` and `ca-kingsturn-web` container apps.

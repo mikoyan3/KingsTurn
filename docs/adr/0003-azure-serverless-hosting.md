@@ -1,7 +1,7 @@
 # 0003. Host on Azure serverless containers in France Central
 
-- **Status:** Proposed — needs owner approval before any resource is provisioned (costs money)
-- **Date:** 2026-12-03
+- **Status:** Proposed — the owner approves it by creating the resources (see the portal guide)
+- **Date:** 2026-12-03 (revised the same day: Static Web Apps → web Container App; Bicep/azd → portal)
 
 ## Context
 
@@ -11,37 +11,54 @@
 - Workload shape: a short-lived HTTP API, plus **long-running Runs** (a single LLM-vs-LLM Game can take
   many minutes; a Tournament hours). That exceeds typical function timeouts.
 - Local development must mirror production closely (Docker Compose).
+- The owner wants to learn Azure hands-on: resources are created **manually in the Azure portal**,
+  following [`docs/guides/azure-portal-setup.md`](../guides/azure-portal-setup.md).
 
 ## Decision
 
+```mermaid
+flowchart LR
+    user([Browser]) -->|HTTPS| web["ca-kingsturn-web<br/>nginx: SPA + /api proxy<br/>external ingress"]
+    web -->|/api/*| api["ca-kingsturn-api<br/>FastAPI<br/>internal ingress"]
+    api --> db[(psql-kingsturn<br/>PostgreSQL 17)]
+    api --> ai[Microsoft Foundry]
+    api -.secrets.-> kv[Key Vault]
+    gha[GitHub Actions] -->|OIDC| azure{{Azure}}
+    ghcr[(GHCR images)] -.pull.-> web & api
+```
+
 | Concern | Service | Notes |
 | --- | --- | --- |
-| API | **Azure Container Apps** (Consumption, scale to zero) | Runs the same Docker image as local dev. Monthly free grant covers light use. |
-| Long-running Runs | **Container Apps Jobs** (event/manual triggered) | No timeout pressure; scale to zero between Runs. Queue: Azure Storage Queue (cheapest) if needed. |
-| Frontend | **Azure Static Web Apps** (Free) | Global CDN, PR preview environments. |
-| Database | **Azure Database for PostgreSQL Flexible Server** (Burstable B1ms) | Same engine as the local `postgres` container → no parity gaps. Relational queries suit result analysis. Check the subscription's *Free services* blade for included hours. Can be stopped when idle. |
-| AI models | **Microsoft Foundry** (Azure OpenAI + serverless model deployments) | Other providers reachable through the same `ModelClient` port. |
-| Images | **GitHub Container Registry (GHCR)** | Free, native to GitHub Actions; saves ~€5/month vs ACR Basic, which matters on student credit. |
-| Secrets | **Key Vault** + managed identity | No secrets in images, CI or app settings. |
-| Observability | **Log Analytics + Application Insights** (OpenTelemetry) | Free ingestion tier is enough for this scale. |
-| IaC | **Bicep + Azure Developer CLI (`azd`)** | Native, no state files. |
-| CI → Azure auth | **OIDC federated credentials** | GitHub Actions log in without stored secrets. |
-| Region | **francecentral** | Allowed by policy; broadest Foundry model catalogue among allowed regions. |
+| Frontend | **Azure Container Apps** — `kingsturn-web` image (nginx) | Serves the built SPA and reverse-proxies `/api` to the API → one origin, no CORS, no API URL baked into the build. Scales to zero. |
+| API | **Azure Container Apps** (Consumption, scale to zero), **internal** ingress | Not reachable from the internet; only the web app calls it. Same image as local dev. |
+| Long-running Runs | **Container Apps Jobs** (added when Runs exist) | No timeout pressure; scale to zero between Runs. |
+| Database | **Azure Database for PostgreSQL Flexible Server** (Burstable B1ms, PG 17) | Same engine as the local container. Stop when idle. Check *Free services* for included hours. |
+| AI models | **Microsoft Foundry** (Foundry resource + project, Global Standard deployments) | Other providers reachable through the same `ModelClient` port. |
+| Images | **GitHub Container Registry (GHCR)** | Free; repo is private, so Container Apps pull with a read-only token. |
+| Secrets | **Key Vault** (RBAC) + managed identity | No secrets in images, CI or app settings. |
+| Observability | **Log Analytics** (created with the Container Apps environment), App Insights later | Free ingestion tier is enough. |
+| Provisioning | **Azure portal, by hand**, documented step by step | Learning goal. Exporting to Bicep can be a later ticket. |
+| CI → Azure auth | **User-assigned managed identity with a GitHub federated credential** | GitHub Actions log in via OIDC; no stored Azure secrets. |
+| Region | **francecentral** | Allowed by policy; offers Container Apps, PostgreSQL Flexible and Foundry. |
 
 ## Alternatives considered
 
 | Option | Why not |
 | --- | --- |
-| Azure Functions (Python) | Timeout limits fit the API but not Runs; Durable Functions add a second programming model. Container Apps gives one model for both, and keeps "Docker everywhere". |
-| Cosmos DB (serverless) | Truly pay-per-request, but analytical queries (aggregations across Games/Turns) are awkward and the local emulator is heavy. |
-| Azure SQL Database serverless | Good free offer, but SQL Server drivers in Python containers add friction; Postgres has better Python tooling and an identical local image. |
-| AKS | Operationally heavy and not scale-to-zero. |
-| Azure Container Registry | Cleaner managed-identity pulls, but costs credit; revisit if GHCR pulls become a problem. |
+| Azure Static Web Apps (Free) for the frontend | **Blocked**: only offered in Central US, East US 2, West US 2, West Europe, East Asia — none allowed by the subscription policy (checked 2026-12-03). |
+| Azure Functions (Python) | Timeout limits fit the API but not Runs; Durable Functions add a second programming model. |
+| Cosmos DB (serverless) | Analytical queries across Games/Turns are awkward; heavy local emulator. |
+| Azure SQL Database serverless | SQL Server drivers in Python containers add friction; Postgres has an identical local image. |
+| AKS | Operationally heavy, not scale-to-zero. |
+| Azure Container Registry | Managed-identity pulls are cleaner, but it costs credit. Revisit if GHCR tokens become a burden. |
+| Bicep + azd from day one | Faster and repeatable, but skips the hands-on learning the owner wants. |
 
 ## Consequences
 
-- Need resource providers registered: `Microsoft.App`, `Microsoft.DBforPostgreSQL`,
-  `Microsoft.CognitiveServices`, `Microsoft.KeyVault`, `Microsoft.OperationalInsights`, `Microsoft.Web`.
-- Container Apps must pull from GHCR: either public packages or a read-only token stored in Key Vault.
+- Resource providers to register once: `Microsoft.App`, `Microsoft.OperationalInsights`,
+  `Microsoft.DBforPostgreSQL`, `Microsoft.CognitiveServices`, `Microsoft.KeyVault`, `Microsoft.ManagedIdentity`.
+- A GitHub classic token with `read:packages` must be stored as a Container Apps registry secret and
+  rotated before it expires.
+- Infrastructure is not reproducible from code until a later export-to-Bicep ticket; the portal guide
+  is the source of truth meanwhile and must be kept in sync with what exists.
 - Biggest variable cost is model tokens: Runs need budgets and per-Run cost tracking from day one.
-- PostgreSQL Flexible Server is not scale-to-zero; stop it when not experimenting.

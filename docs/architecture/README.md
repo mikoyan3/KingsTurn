@@ -37,14 +37,15 @@ flowchart LR
 ```mermaid
 flowchart TB
     subgraph Azure["Azure (francecentral)"]
-        web[Web SPA<br/>React + TS<br/>Static Web Apps]
-        api[API<br/>FastAPI<br/>Container Apps]
+        web[Web<br/>nginx: React SPA + /api proxy<br/>Container App, public]
+        api[API<br/>FastAPI<br/>Container App, internal only]
         runner[Run executor<br/>Container Apps Job]
         db[(PostgreSQL<br/>Flexible Server)]
         kv[Key Vault]
         ai[Microsoft Foundry<br/>model deployments]
     end
-    web -->|HTTPS/JSON| api
+    browser([Browser]) -->|HTTPS| web
+    web -->|/api/* HTTP inside environment| api
     api --> db
     api -->|start Run| runner
     runner --> db
@@ -54,7 +55,11 @@ flowchart TB
     runner -.secrets.-> kv
 ```
 
-Locally the same containers run via `docker compose` (`web`, `api`, `db`); see
+The browser only ever talks to one origin (the web app); nginx forwards `/api/*` to the API, so there is
+no CORS configuration and the API is not exposed to the internet.
+
+Locally the same containers run via `docker compose`: `web` (Vite dev server, proxies `/api`), `api`, `db`,
+plus `web-prod` (the exact nginx image deployed to Azure) under the `prod` profile; see
 [local development](../guides/local-development.md).
 
 ## 5. Building blocks (backend)
@@ -80,8 +85,9 @@ tool calls → move validation → retry/forfeit → persist trace)._
 
 ## 7. Deployment view
 
-See [deployment guide](../guides/deployment.md) and ADR-0003. CI builds images to GHCR; CD rolls them
-out to Container Apps / Static Web Apps.
+See [deployment guide](../guides/deployment.md), [Azure portal setup](../guides/azure-portal-setup.md)
+and ADR-0003. CI builds images; CD publishes them to GHCR and rolls them out as new revisions of the two
+Container Apps.
 
 ## 8. Cross-cutting concepts
 
