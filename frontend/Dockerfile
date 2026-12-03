@@ -26,7 +26,7 @@ COPY . .
 RUN npm run build
 
 # ---------- runtime ----------
-FROM nginxinc/nginx-unprivileged:1.29-alpine AS runtime
+FROM nginxinc/nginx-unprivileged:1.31-alpine AS runtime
 # Default suits docker compose; Azure sets API_UPSTREAM on the container app.
 ENV API_UPSTREAM=http://api:8000
 COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template

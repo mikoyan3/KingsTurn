@@ -18,6 +18,18 @@ Entry template:
 
 ---
 
+## 2026-12-03 — First dependency update round
+
+**Built:** Applied seven Dependabot updates as one PR instead of merging them one by one.
+
+**Why this way:** Five Actions bumps edited the same workflow files, so sequential merges would have
+forced a rebase and a full CI run after each one. The Dependabot config now groups them for the future.
+TypeScript 7 (the native-compiler release) was held back: `typescript-eslint` 8.x declares a peer range
+below 7, so `npm ci` failed with `ERESOLVE`. Major Action bumps were checked against their release notes;
+the breaking changes (Node 24 runtimes, `pull_request_target` checkout defaults) don't affect our workflows.
+
+**Open questions:** Revisit TypeScript 7 when typescript-eslint supports it.
+
 ## 2026-12-03 — First portal attempt: Express environment
 
 **Built:** Guide section for creating a *standard* Container Apps environment, with a verification
