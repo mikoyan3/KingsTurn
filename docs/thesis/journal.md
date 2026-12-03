@@ -18,6 +18,32 @@ Entry template:
 
 ---
 
+## 2026-12-04 — The ModelClient port becomes async (#40)
+
+**Built:** `ModelClient.complete` is now `async def` (ADR-0015). The Foundry adapter runs on
+`httpx.AsyncClient`, sleeps between retries through an injectable async sleep, and fetches Entra tokens in a
+worker thread. The model-access check runs under `anyio.run`. The contract tests run under anyio's pytest
+plugin; a new test records the backoff sleeps instead of skipping them.
+
+**Why this way:** The grill review of 2026-12-04 (finding H6) noticed that the planned in-process MCP
+server (ADR-0012) means using the async-only MCP SDK. A synchronous port would have forced either a
+blocked event loop during minute-long backoffs or `to_thread` wrappers around every model call. Changing
+it before the Agent loop exists cost one adapter and the tests; after, it would have touched everything.
+anyio rather than asyncio, because httpx, Starlette and the MCP SDK already build on it and its test
+plugin needs no extra dependency.
+
+**Surprises / problems:** `httpx.MockTransport` serves both the sync and the async client, so the recorded
+Foundry fixtures needed no change: only `Client` became `AsyncClient` and calls gained `await`.
+
+**AI-assisted development notes:** The owner chose to clear all five blockers of #18 (#40–#44) before the
+Agent loop rather than build it on the old port. Done test-first: the converted tests failed with
+"coroutine was never awaited" before the adapter changed.
+
+**Open questions:** Database access stays synchronous. Whether that ever blocks the loop enough to matter
+will show once several Games run in one process (#19).
+
+---
+
 ## 2026-12-03 — Frontend groundwork: shadcn/ui, theme, app shell and navigation (#17)
 
 **Built:** The frontend stack from ADR-0014 and the skeleton from product design §2 and §9:

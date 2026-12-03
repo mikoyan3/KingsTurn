@@ -38,6 +38,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- `ModelClient.complete` is asynchronous (ADR-0015, #40): the Foundry adapter uses `httpx.AsyncClient`,
+  an injectable async sleep for backoff, and fetches Entra tokens in a worker thread. Async code uses anyio.
 - Azure provisioning rule: the owner builds the first resource of each kind in the portal; Claude may
   repeat known kinds with the Azure CLI (ADR-0011).
 

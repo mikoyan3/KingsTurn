@@ -7,10 +7,11 @@ default (``DefaultAzureCredential``: Azure CLI locally, managed identity in Azur
 
 import json
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from typing import Any
 
+import anyio
 import httpx
 
 from kingsturn.application.ports.model_client import (
@@ -29,6 +30,7 @@ DEFAULT_TIMEOUT_SECONDS = 300.0
 RETRYABLE_STATUS = frozenset({408, 429, 500, 502, 503, 504})
 
 TokenProvider = Callable[[], str]
+AsyncSleep = Callable[[float], Awaitable[None]]
 
 
 def entra_token_provider() -> TokenProvider:
@@ -50,27 +52,27 @@ class FoundryModelClient:
         endpoint: str,
         token_provider: TokenProvider | None = None,
         api_key: str | None = None,
-        http_client: httpx.Client | None = None,
+        http_client: httpx.AsyncClient | None = None,
         max_attempts: int = 5,
-        sleep: Callable[[float], None] = time.sleep,
+        sleep: AsyncSleep = anyio.sleep,
     ) -> None:
         if token_provider is None and api_key is None:
             raise ValueError("FoundryModelClient needs a token provider or an API key")
         self._url = endpoint.rstrip("/") + "/openai/v1/chat/completions"
         self._token_provider = token_provider
         self._api_key = api_key
-        self._http = http_client or httpx.Client(timeout=DEFAULT_TIMEOUT_SECONDS)
+        self._http = http_client or httpx.AsyncClient(timeout=DEFAULT_TIMEOUT_SECONDS)
         self._max_attempts = max_attempts
         self._sleep = sleep
 
-    def complete(self, request: ModelRequest) -> ModelResponse:
+    async def complete(self, request: ModelRequest) -> ModelResponse:
         """Send one chat-completions call, retrying transient failures with backoff."""
         body = _request_body(request)
         raw_request = json.dumps(body, ensure_ascii=False)
         failures: list[TransientFailure] = []
         for attempt in range(1, self._max_attempts + 1):
             try:
-                response = self._send_once(raw_request, retries=attempt - 1)
+                response = await self._send_once(raw_request, retries=attempt - 1)
             except ProviderUnavailable as failure:
                 if attempt == self._max_attempts:
                     failure.earlier_failures = tuple(failures)
@@ -83,16 +85,18 @@ class FoundryModelClient:
                         latency_ms=failure.latency_ms,
                     )
                 )
-                self._sleep(_backoff_seconds(attempt, failure.retry_after_seconds))
+                await self._sleep(_backoff_seconds(attempt, failure.retry_after_seconds))
             else:
                 return replace(response, transient_failures=tuple(failures))
         raise AssertionError("unreachable")  # pragma: no cover
 
-    def _send_once(self, raw_request: str, *, retries: int) -> ModelResponse:
-        headers = self._headers()
+    async def _send_once(self, raw_request: str, *, retries: int) -> ModelResponse:
+        headers = await self._headers()
         started = time.perf_counter()
         try:
-            response = self._http.post(self._url, content=raw_request.encode(), headers=headers)
+            response = await self._http.post(
+                self._url, content=raw_request.encode(), headers=headers
+            )
         except httpx.TimeoutException as error:
             raise ProviderUnavailable(f"timeout: {error}") from error
         except httpx.TransportError as error:
@@ -131,13 +135,14 @@ class FoundryModelClient:
             )
         return _parse(data, response.text, raw_request, latency_ms, retries)
 
-    def _headers(self) -> dict[str, str]:
+    async def _headers(self) -> dict[str, str]:
         headers = {"Content-Type": "application/json"}
         if self._api_key is not None:
             headers["api-key"] = self._api_key
         elif self._token_provider is not None:
             try:
-                token = self._token_provider()
+                # azure-identity's provider is synchronous and may refresh over the network.
+                token = await anyio.to_thread.run_sync(self._token_provider)
             except Exception as error:
                 raise ModelClientNotConfigured(
                     f"Could not get a Microsoft Entra token ({error}). Sign in with `az login` "
