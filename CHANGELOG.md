@@ -27,3 +27,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   subscription's region policy does not allow (ADR-0003 revised).
 - Azure resources are created manually in the portal instead of Bicep/azd (ADR-0003 revised).
 - CD deploys both `ca-kingsturn-api` and `ca-kingsturn-web` container apps.
+- Azure portal guide: the Container Apps environment must be a standard *workload profiles* environment,
+  not *Express* (unsupported: service discovery, insecure intra-environment HTTP, Jobs, Key Vault refs).

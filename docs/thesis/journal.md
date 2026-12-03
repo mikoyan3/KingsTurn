@@ -18,6 +18,22 @@ Entry template:
 
 ---
 
+## 2026-12-03 — First portal attempt: Express environment
+
+**Built:** Guide section for creating a *standard* Container Apps environment, with a verification
+command and a Cloud Shell fallback.
+
+**Why this way:** Following the guide, the portal created an **Express** Container Apps environment,
+and creating the API app then failed with `ExpressAllowInsecureNotSupported`. Express (a newer, opinionated tier)
+lacks service discovery, insecure intra-environment HTTP, Jobs, system-assigned identities and Key
+Vault references, which KingsTurn needs for the web→API proxy, long-running Runs and secrets.
+
+**Surprises / problems:** The `environmentMode: Express` property is only visible with the newest ARM
+API version (`2026-07-01`); `az containerapp env show` with an older API version shows nothing unusual. Lesson: when
+a platform introduces a new tier, verify which tier a wizard picked, not just that creation succeeded.
+
+**Open questions:** none.
+
 ## 2026-12-03 — Azure plan revised; portal setup guide
 
 **Built:** Step-by-step Azure portal guide; frontend production image now proxies `/api`; CD deploys two

@@ -46,6 +46,7 @@ flowchart LR
 | Option | Why not |
 | --- | --- |
 | Azure Static Web Apps (Free) for the frontend | **Blocked**: only offered in Central US, East US 2, West US 2, West Europe, East Asia — none allowed by the subscription policy (checked 2026-12-03). |
+| Container Apps **Express** environment | Faster cold starts and zero setup, but no service discovery, no insecure intra-environment HTTP, no Jobs, no system-assigned identity, no Key Vault references — all needed here. Use a standard *workload profiles* environment. |
 | Azure Functions (Python) | Timeout limits fit the API but not Runs; Durable Functions add a second programming model. |
 | Cosmos DB (serverless) | Analytical queries across Games/Turns are awkward; heavy local emulator. |
 | Azure SQL Database serverless | SQL Server drivers in Python containers add friction; Postgres has an identical local image. |

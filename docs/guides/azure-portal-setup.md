@@ -42,10 +42,14 @@ one fails with a policy error.
 
 ### 0.1 Check your credit
 
-Azure for Students has a fixed credit. Check what's left at
-[microsoftazuresponsorships.com](https://www.microsoftazuresponsorships.com/) (or *Subscriptions →
-Azure for Students → Overview*). If **Cost Management → Budgets** is available on your subscription,
-create a monthly budget (e.g. €10) with alerts at 50 %, 80 %, 100 %.
+Azure for Students has a fixed credit (**$100, expiring 2027-11-30** for this subscription). Search
+**Education** in the portal → **Overview**: *Student offer details* shows available credits, days until
+expiry and this month's costs; **View cost details** opens the breakdown. Check it weekly while
+experiments run. If **Cost Management → Budgets** is available on your subscription, also create a
+monthly budget (e.g. $10) with alerts at 50 %, 80 %, 100 %.
+
+The same page lists *Free services* (e.g. 750 B1s VM hours); when a resource below mentions free
+hours, check there whether your offer includes it.
 
 ### 0.2 Register resource providers
 
@@ -84,41 +88,82 @@ Our images live in GitHub Container Registry (`ghcr.io`), and the repository is 
    scope: **only `read:packages`**.
 3. Generate and copy the token — you'll paste it in 1.2. Don't save it anywhere else.
 
-### 1.2 Create the API container app (and the environment)
+### 1.2 Create the Container Apps environment — standard, **not Express**
+
+> ⚠️ **Express vs standard.** Azure Container Apps has two environment flavours. **Express** (the newer,
+> "fastest way" option the portal may steer you to) is *not* suitable for KingsTurn: it has no
+> service discovery (the web app can't reach `http://ca-kingsturn-api`), no insecure HTTP between apps,
+> no Container Apps Jobs (we need them for long-running Runs), no system-assigned managed identity and
+> no Key Vault references. We need a **standard environment with workload profiles**.
+>
+> Symptom that you got Express: creating the API app fails with
+> `ExpressAllowInsecureNotSupported` ("Allow Insecure is not supported … on express environments").
+
+**If an Express environment already exists**, delete it first (it holds no apps yet):
+`rg-kingsturn-dev` → tick `cae-kingsturn-dev` → **Delete** → confirm. Keep `log-kingsturn-dev`; you'll reuse it.
+
+**Create the standard environment**
 
 1. Search **Container Apps** → **Create** → **Container App**.
-2. **Basics**
+2. If the wizard asks you to choose between an **Express** experience and the standard one (or sends
+   you to `containerapps.azure.com`), choose the **standard / workload profiles** option and stay in
+   the Azure portal.
+3. **Basics**
    - Resource group `rg-kingsturn-dev`, name `ca-kingsturn-api`.
    - Deployment source: **Container image**. Region: **France Central**.
    - Container Apps environment: **Create new** → name `cae-kingsturn-dev`.
-     - *Environment type*: keep the default (**Workload profiles**) — the free **Consumption** profile is
+     - *Environment type*: **Workload profiles** (never *Express*). The free **Consumption** profile is
        included; do **not** add dedicated profiles (they bill per hour).
-     - *Monitoring*: **Azure Log Analytics** → Create new → `log-kingsturn-dev`.
+     - *Monitoring*: **Azure Log Analytics** → select the existing `log-kingsturn-dev` (or create it).
      - *Networking*: keep defaults (public network, no VNet).
-3. **Container**
+
+**Fallback** if the portal offers no non-Express option: open **Cloud Shell** (the `>_` icon in the
+portal's top bar, choose *Bash*) and create the environment there, then return to step 1 and pick it as
+the *existing* environment:
+
+```bash
+az containerapp env create --resource-group rg-kingsturn-dev --name cae-kingsturn-dev \
+  --location francecentral --enable-workload-profiles
+# then attach logs in the portal: environment → Monitoring → Logging options → log-kingsturn-dev
+```
+
+**Verify before continuing** (ask Claude to check, or run in Cloud Shell): the environment must *not*
+report `environmentMode: Express`:
+
+```bash
+az rest --method get --url "https://management.azure.com$(az containerapp env show -g rg-kingsturn-dev -n cae-kingsturn-dev --query id -o tsv)?api-version=2026-07-01" --query properties.environmentMode
+```
+
+(`null` or anything other than `"Express"` is correct. Older API versions don't show this field at all.)
+
+### 1.3 Create the API container app
+
+Continue the same wizard (or start a new one and select the existing `cae-kingsturn-dev`):
+
+1. **Container**
    - Untick **Use quickstart image**.
    - Name `api`. Image source: **Docker Hub or other registries**. Image type: **Private**.
    - Registry login server `ghcr.io`, user name `mikoyan3`, password: the token from 1.1.
    - Image and tag: `mikoyan3/kingsturn-api:latest`.
    - Workload profile: **Consumption**. CPU and memory: **0.25 CPU cores, 0.5 Gi memory**.
    - Environment variables → Add: `KINGSTURN_ENVIRONMENT` = `production`.
-4. **Ingress**
+2. **Ingress**
    - Ingress: **Enabled**. Ingress traffic: **Limited to Container Apps Environment** (internal).
    - Ingress type **HTTP**, target port **8000**.
    - **Insecure connections: Allowed** — the web app calls the API over plain HTTP *inside* the
      environment; traffic never leaves Azure's private network. (Without this, the API answers with a
      redirect to HTTPS that nginx would pass to the browser.)
-5. **Review + create → Create** (takes a few minutes; the environment is created too).
-6. After deployment, open the app:
+3. **Review + create → Create** (takes a few minutes).
+4. After deployment, open the app:
    - **Application → Scale**: Min replicas **0**, Max replicas **1** → Save. (0 = scale to zero when idle.)
    - **Application → Containers → Edit and deploy → api → Health probes**: enable a **Liveness** and a
      **Readiness** probe, transport HTTP, path `/api/health`, port `8000` → Save → Create.
 
-### 1.3 Create the web container app
+### 1.4 Create the web container app
 
 1. **Container Apps → Create → Container App**: name `ca-kingsturn-web`, same resource group,
    region France Central, environment: select the existing **`cae-kingsturn-dev`**.
-2. **Container**: same as 1.2 (private, `ghcr.io`, `mikoyan3`, token) but image
+2. **Container**: same as 1.3 (private, `ghcr.io`, `mikoyan3`, token) but image
    `mikoyan3/kingsturn-web:latest`, 0.25 CPU / 0.5 Gi, and environment variable
    `API_UPSTREAM` = `http://ca-kingsturn-api` (the API's name *is* its address inside the environment).
 3. **Ingress**: Enabled, **Accepting traffic from anywhere**, HTTP, target port **8080**.
@@ -128,7 +173,7 @@ Our images live in GitHub Container Registry (`ghcr.io`), and the repository is 
    *"API online — v0.1.0 (production)"*. The first request after idle takes a few seconds (cold start
    from zero replicas).
 
-### 1.4 Let GitHub Actions deploy (OIDC, no secrets)
+### 1.5 Let GitHub Actions deploy (OIDC, no secrets)
 
 GitHub Actions will log in to Azure as a **user-assigned managed identity** that trusts tokens issued
 for *this repository's `production` environment* — no password is stored anywhere.
@@ -255,4 +300,6 @@ Update this table whenever you create or delete something, so the guide and Azur
 
 | Resource | Name | Created | Notes |
 | --- | --- | --- | --- |
-| _none yet_ | | | |
+| Resource group | `rg-kingsturn-dev` | 2026-12-03 | France Central |
+| Log Analytics workspace | `log-kingsturn-dev` | 2026-12-03 | Created with the first (Express) environment; reuse it |
+| ~~Container Apps environment~~ | ~~`cae-kingsturn-dev`~~ | 2026-12-03 | Was created as **Express** by mistake → delete and recreate as standard (1.2) |
