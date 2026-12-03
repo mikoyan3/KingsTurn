@@ -1,0 +1,58 @@
+# Local development
+
+## One-time setup
+
+Requirements: Windows 10/11 with **Docker Desktop**, **Git**, **Node 24+**, **Azure CLI**.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\bootstrap-dev.ps1
+```
+
+The bootstrap script installs `gh`, `uv` (+ Python 3.13), `azd` and Bicep from their official sources,
+then runs the interactive sign-ins (GitHub, Azure) that only you can do. It is safe to re-run.
+Open a **new terminal** afterwards so PATH changes apply.
+
+Optional: `cp .env.example .env` to override local defaults. `.env` is git-ignored and agents are
+denied read access to it (`.claude/settings.json`).
+
+## Run the stack
+
+```powershell
+docker compose up --build        # add --detach --wait to run in the background
+```
+
+| Service | URL | Notes |
+| --- | --- | --- |
+| web | http://localhost:5173 | Vite dev server, hot reload; proxies `/api` → api |
+| api | http://localhost:8000/docs | FastAPI with interactive OpenAPI docs; reloads on change in `backend/src` |
+| db | (internal only) | PostgreSQL 17; `docker compose exec db psql -U kingsturn` |
+
+Ports bind to `127.0.0.1` only. Stop with `docker compose down` (add `--volumes` to wipe the database —
+this deletes all local data).
+
+## Tests and checks
+
+| What | Command |
+| --- | --- |
+| Backend tests | `docker compose exec api pytest` (stack running) or `cd backend; uv run pytest` |
+| Backend lint/format/types | `uv run ruff check .` · `uv run ruff format .` · `uv run mypy` (in `backend/`) |
+| Frontend | `cd frontend; npm run lint; npm run typecheck; npm test; npm run build` |
+| Production images | `docker build --target runtime -t kingsturn-api backend` (same for `frontend`) |
+| What CI runs | `.github/workflows/ci.yml` — same commands, plus a Compose smoke test |
+
+## Working on the host instead of Docker
+
+Faster feedback for unit tests:
+
+```powershell
+cd backend;  uv sync;   uv run pytest -x
+cd frontend; npm ci;    npm run test:watch
+```
+
+`uv` manages its own Python 3.13 — an older Python on your PATH (e.g. 3.9) is not used.
+
+## Troubleshooting
+
+- **`'node' is not recognized` right after installing tools** — the shell kept an old PATH; open a new terminal.
+- **Changes to `pyproject.toml` / `package.json` not picked up in containers** — rebuild: `docker compose up --build`.
+- **Line endings** — `.gitattributes` forces LF for everything except `.ps1`; don't override it in your editor.

@@ -1,0 +1,67 @@
+# Local development stack: `docker compose up --build`
+#   web  http://localhost:5173  (Vite dev server, proxies /api -> api)
+#   api  http://localhost:8000  (FastAPI, docs at /docs)
+#   db   PostgreSQL 17 (same major version as Azure Flexible Server), not published to the host
+# Development-only credential fallbacks below can be overridden in .env (see .env.example).
+
+name: kingsturn
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-kingsturn}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kingsturn-dev-only}
+      POSTGRES_DB: ${POSTGRES_DB:-kingsturn}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: ./backend
+      target: dev
+    environment:
+      KINGSTURN_ENVIRONMENT: ${KINGSTURN_ENVIRONMENT:-local}
+      KINGSTURN_CORS_ORIGINS: ${KINGSTURN_CORS_ORIGINS:-["http://localhost:5173"]}
+      KINGSTURN_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-kingsturn}:${POSTGRES_PASSWORD:-kingsturn-dev-only}@db:5432/${POSTGRES_DB:-kingsturn}
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./backend/src:/app/src
+      - ./backend/tests:/app/tests
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  web:
+    build:
+      context: ./frontend
+      target: dev
+    environment:
+      API_PROXY_TARGET: http://api:8000
+    ports:
+      - "127.0.0.1:5173:5173"
+    volumes:
+      - ./frontend/src:/app/src
+      - ./frontend/index.html:/app/index.html
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5173/"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  db-data:

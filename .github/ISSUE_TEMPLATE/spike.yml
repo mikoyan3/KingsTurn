@@ -1,0 +1,20 @@
+name: Spike / research
+description: A time-boxed question to answer (output is a doc, ADR or prototype — not production code)
+labels: ["type:spike", "needs-triage"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Question to answer
+    validations:
+      required: true
+  - type: input
+    id: timebox
+    attributes:
+      label: Time box
+      placeholder: e.g. 1 session
+  - type: textarea
+    id: output
+    attributes:
+      label: Expected output
+      value: "- [ ] Findings written to docs/ (research note or ADR)"

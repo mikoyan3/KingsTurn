@@ -1,0 +1,31 @@
+name: Feature ticket
+description: A vertical slice that delivers end-to-end behaviour
+labels: ["type:feature", "needs-triage"]
+body:
+  - type: input
+    id: parent
+    attributes:
+      label: Parent spec
+      description: "Spec issue this ticket belongs to (e.g. #12). Also link it as a sub-issue."
+  - type: textarea
+    id: what
+    attributes:
+      label: What to build
+      description: The end-to-end behaviour from the user's perspective — not a layer-by-layer list.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      value: |
+        - [ ]
+        - [ ]
+    validations:
+      required: true
+  - type: textarea
+    id: blocked-by
+    attributes:
+      label: Blocked by
+      description: "Tickets that must close first (also add them as native 'blocked by' dependencies), or 'None'."
+      value: None (can start immediately)

@@ -1,0 +1,77 @@
+# KingsTurn — agent instructions
+
+KingsTurn is a master's thesis project: a platform that makes AI models play chess against each other
+(and against engines) under controlled **harness configurations** (system prompts, MCP tools, reasoning
+settings), records every decision, and compares models on the results. See `CONTEXT.md` for the domain
+language and `docs/README.md` for the documentation map.
+
+The project is built incrementally: features are discovered as we go, so prefer small, reversible steps.
+
+## Repository layout
+
+| Path | What lives there |
+| --- | --- |
+| `backend/` | Python 3.13 API + match engine (FastAPI, python-chess, MCP). Hexagonal: `domain` → `application` → `adapters`. |
+| `frontend/` | React 19 + TypeScript SPA (Vite). |
+| `infra/` | Azure infrastructure as code (Bicep, azd). |
+| `docs/` | All documentation. Start at `docs/README.md`. |
+| `scripts/` | Dev tooling: bootstrap, GitHub issue-graph helpers (`scripts/gh/`). |
+| `.github/` | CI/CD workflows, issue/PR templates, label definitions. |
+
+## Commands
+
+Everything runs in Docker; host installs are optional conveniences.
+
+```bash
+docker compose up --build            # full local stack: web :5173, api :8000, postgres
+docker compose run --rm api uv run pytest            # backend tests
+docker compose run --rm api uv run ruff check .      # backend lint
+docker compose run --rm api uv run mypy              # backend types
+cd frontend && npm run lint && npm run typecheck && npm test   # frontend checks
+uv run scripts/gh/frontier.py        # list GitHub issues that are ready and unblocked
+```
+
+## Working rules
+
+1. **Every change starts from a GitHub issue.** Branch name: `<type>/<issue>-<slug>` (e.g. `feat/12-move-validation`).
+   PR body contains `Closes #<issue>`. One issue → one PR.
+2. **Test first** (`/tdd`): red → green → refactor at the public seam of the module. No untested domain logic.
+3. **Conventional Commits** (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`, `ci:`, `build:`).
+4. **Dependency rule (backend):** `domain` imports nothing from `application` or `adapters`;
+   `application` imports only `domain`; adapters implement ports defined in `application`. No SDK/vendor
+   types in `domain`.
+5. **No secrets in code or images.** Local: `.env` (git-ignored, see `.env.example`). Azure: Key Vault + managed identity.
+6. Use the vocabulary in `CONTEXT.md`. A new domain term gets added there in the same PR.
+7. A decision that is hard to reverse or that a future reader would question gets an ADR in `docs/adr/`.
+
+## Definition of Done (documentation is part of done)
+
+A ticket is done only when **all** of these hold — the PR template repeats this list:
+
+- [ ] Tests written first and passing; CI green.
+- [ ] `CHANGELOG.md` → `## [Unreleased]` has a line for any user-visible or architectural change.
+- [ ] Docs updated where behaviour changed: `docs/architecture/`, `docs/guides/`, API docstrings
+      (they feed the generated OpenAPI docs), `CONTEXT.md` for new terms, an ADR for new decisions.
+- [ ] `docs/thesis/journal.md` has a dated entry: what was built, why, what was surprising, open questions.
+      This is raw material for the thesis write-up — capture the *reasoning*, not just the outcome.
+- [ ] Experiment-relevant changes (prompts, tools, metrics, model configs) are recorded in
+      `docs/thesis/experiments.md` so results stay reproducible.
+
+CI enforces a docs gate: a PR that changes `backend/src`, `frontend/src` or `infra/` without touching
+`docs/`, `CONTEXT.md` or `CHANGELOG.md` fails unless it carries the `docs:not-needed` label.
+
+## Agent skills
+
+### Issue tracker
+
+Issues, specs and tickets live in GitHub Issues for `mikoyan3/KingsTurn`, with native sub-issues and
+"blocked by" dependencies forming the task graph. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five-role vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`).
+See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `CONTEXT.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.

@@ -1,0 +1,24 @@
+name: Bug
+description: Something is broken
+labels: ["type:bug", "needs-triage"]
+body:
+  - type: textarea
+    id: observed
+    attributes:
+      label: What happened
+      description: Include the Run/Game id, logs or a screenshot if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should have happened
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      value: |
+        1.
+        2.

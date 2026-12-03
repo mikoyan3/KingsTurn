@@ -1,0 +1,27 @@
+"""Application settings, read from environment variables (12-factor).
+
+Every variable is prefixed with ``KINGSTURN_``; e.g. ``KINGSTURN_ENVIRONMENT=production``.
+"""
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+Environment = Literal["local", "test", "dev", "production"]
+
+
+class Settings(BaseSettings):
+    """Runtime configuration for the backend."""
+
+    model_config = SettingsConfigDict(env_prefix="KINGSTURN_", extra="ignore")
+
+    environment: Environment = "local"
+    cors_origins: list[str] = ["http://localhost:5173"]
+    database_url: str | None = None
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return the process-wide settings (cached)."""
+    return Settings()
