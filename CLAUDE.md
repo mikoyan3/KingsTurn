@@ -13,7 +13,7 @@ The project is built incrementally: features are discovered as we go, so prefer 
 | --- | --- |
 | `backend/` | Python 3.13 API + match engine (FastAPI, python-chess, MCP). Hexagonal: `domain` → `application` → `adapters`. |
 | `frontend/` | React 19 + TypeScript SPA (Vite). |
-| `infra/` | Azure infrastructure as code (Bicep, azd). |
+| `infra/` | Reserved for infrastructure as code (later export of the portal-built Azure setup). |
 | `docs/` | All documentation. Start at `docs/README.md`. |
 | `scripts/` | Dev tooling: bootstrap, GitHub issue-graph helpers (`scripts/gh/`). |
 | `.github/` | CI/CD workflows, issue/PR templates, label definitions. |
@@ -43,6 +43,12 @@ uv run scripts/gh/frontier.py        # list GitHub issues that are ready and unb
 5. **No secrets in code or images.** Local: `.env` (git-ignored, see `.env.example`). Azure: Key Vault + managed identity.
 6. Use the vocabulary in `CONTEXT.md`. A new domain term gets added there in the same PR.
 7. A decision that is hard to reverse or that a future reader would question gets an ADR in `docs/adr/`.
+8. **No AI attribution anywhere**: no `Co-Authored-By: Claude` trailers in commits, no "Generated with
+   Claude Code" lines in PRs or squash messages. The repo owner is the sole author.
+9. **Pull requests**: Claude reviews (`/code-review`) and squash-merges a PR once every CI check is green,
+   writing a clean squash message (no AI trailers) and deleting the branch.
+10. **Azure resources are created by the owner in the Azure portal** (learning goal). Claude never
+    provisions or changes Azure resources; it writes step-by-step portal guides in `docs/guides/`.
 
 ## Definition of Done (documentation is part of done)
 

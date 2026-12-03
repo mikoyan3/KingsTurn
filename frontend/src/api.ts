@@ -1,4 +1,8 @@
-/** Thin client for the KingsTurn API. Base URL is empty in dev (Vite proxies /api) and set at build time for Azure. */
+/**
+ * Thin client for the KingsTurn API. Requests are same-origin (`/api/...`): in development Vite
+ * proxies them, in production the nginx container does. `VITE_API_BASE_URL` exists only as an
+ * escape hatch for pointing a local build at a remote API.
+ */
 const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? ''
 
 export interface Health {

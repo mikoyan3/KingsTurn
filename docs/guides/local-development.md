@@ -26,6 +26,7 @@ docker compose up --build        # add --detach --wait to run in the background
 | web | http://localhost:5173 | Vite dev server, hot reload; proxies `/api` → api |
 | api | http://localhost:8000/docs | FastAPI with interactive OpenAPI docs; reloads on change in `backend/src` |
 | db | (internal only) | PostgreSQL 17; `docker compose exec db psql -U kingsturn` |
+| web-prod | http://localhost:8080 | Only with `docker compose --profile prod up --build`: the exact nginx image deployed to Azure (built SPA + `/api` proxy). Use it to check production behaviour. |
 
 Ports bind to `127.0.0.1` only. Stop with `docker compose down` (add `--volumes` to wipe the database —
 this deletes all local data).

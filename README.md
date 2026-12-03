@@ -16,7 +16,7 @@ docker compose up --build                                            # web :5173
 ## Stack
 
 Python 3.13 (FastAPI, python-chess, MCP) · React 19 + TypeScript (Vite) · PostgreSQL ·
-Docker · GitHub Actions · Azure Container Apps / Static Web Apps / Microsoft Foundry.
+Docker · GitHub Actions · Azure Container Apps / PostgreSQL Flexible Server / Microsoft Foundry.
 
 ## Documentation
 

@@ -18,6 +18,28 @@ Entry template:
 
 ---
 
+## 2026-12-03 — Azure plan revised; portal setup guide
+
+**Built:** Step-by-step Azure portal guide; frontend production image now proxies `/api`; CD deploys two
+Container Apps; Compose `prod` profile + CI smoke test for the production frontend.
+
+**Why this way:** The owner wants to create Azure resources by hand to learn the platform, so the guide
+replaces Bicep/azd for now. Checking region availability before writing the guide showed that Azure
+Static Web Apps is offered only in regions the student subscription's policy forbids — the original
+plan would have failed at creation time. Serving the SPA from an nginx Container App that also proxies
+the API turned out simpler overall: one origin (no CORS), the API gets internal-only ingress, and the
+frontend stays "Docker everywhere".
+
+**Surprises / problems:** Policy restrictions interact with service region catalogues — always check
+`az provider show -n <namespace>` locations against allowed regions before choosing a service.
+
+**AI-assisted development notes:** Portal steps were cross-checked against current Microsoft Learn
+docs (Microsoft Learn MCP) because the Azure portal UI changes frequently. Working rules added to
+`CLAUDE.md`: no AI attribution in history; Claude reviews and merges green PRs; Azure is hands-on.
+
+**Open questions:** Which models to deploy in Foundry (planning phase); whether student subscription
+quotas suffice for experiment Runs.
+
 ## 2026-12-03 — Project foundation
 
 **Built:** Repository foundation: documentation system, ADRs 0001–0005, Claude Code configuration for
