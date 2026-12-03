@@ -108,27 +108,32 @@ defaults that to **Express** — even when you fill in the *Workload profiles* t
 created in **Cloud Shell**, where the mode can be set explicitly. Cloud Shell is part of the portal and
 uses your portal sign-in; everything after this step is done in the portal again.
 
-**Create the standard environment in Cloud Shell**
+**Create the standard environment with the Azure CLI**
 
-1. In the portal's top bar click the **Cloud Shell** icon (`>_`) → **Bash**. On first use, choose
-   *No storage account required* (ephemeral session) and your subscription.
-2. Make sure the Container Apps CLI extension is current and look at the allowed modes:
+Use **Cloud Shell** (portal top bar → `>_` → *Bash*; on first use choose *No storage account required*)
+or your local terminal after `az login`. The mode values are `Express`, `WorkloadProfiles` and
+`ConsumptionOnly` (from `az containerapp env create --help`); we want **`WorkloadProfiles`**.
 
-   ```bash
-   az extension add --name containerapp --upgrade --yes
-   az containerapp env create --help | grep -A8 -- '--environment-mode'
-   ```
+1. Install/update the Container Apps CLI extension (it's a preview extension; that's expected):
+   `az extension add --name containerapp --upgrade --yes`
+2. Create the environment, sending logs to the existing workspace.
 
-   Note the allowed value that is **not** `express` (for example `Standard` / `WorkloadProfiles`).
-3. Create the environment, sending its logs to the existing workspace (replace `<MODE>` with that value):
+   Bash / Cloud Shell:
 
    ```bash
    LAW_ID=$(az monitor log-analytics workspace show -g rg-kingsturn-dev -n log-kingsturn-dev --query customerId -o tsv)
    LAW_KEY=$(az monitor log-analytics workspace get-shared-keys -g rg-kingsturn-dev -n log-kingsturn-dev --query primarySharedKey -o tsv)
-   az containerapp env create \
-     --resource-group rg-kingsturn-dev --name cae-kingsturn-dev --location francecentral \
-     --enable-workload-profiles --environment-mode <MODE> \
+   az containerapp env create --resource-group rg-kingsturn-dev --name cae-kingsturn-dev \
+     --location francecentral --environment-mode WorkloadProfiles \
      --logs-destination log-analytics --logs-workspace-id "$LAW_ID" --logs-workspace-key "$LAW_KEY"
+   ```
+
+   Windows PowerShell:
+
+   ```powershell
+   $LAW_ID = az monitor log-analytics workspace show -g rg-kingsturn-dev -n log-kingsturn-dev --query customerId -o tsv
+   $LAW_KEY = az monitor log-analytics workspace get-shared-keys -g rg-kingsturn-dev -n log-kingsturn-dev --query primarySharedKey -o tsv
+   az containerapp env create --resource-group rg-kingsturn-dev --name cae-kingsturn-dev --location francecentral --environment-mode WorkloadProfiles --logs-destination log-analytics --logs-workspace-id $LAW_ID --logs-workspace-key $LAW_KEY
    ```
 
    This takes a few minutes and ends with JSON containing `"provisioningState": "Succeeded"`.
