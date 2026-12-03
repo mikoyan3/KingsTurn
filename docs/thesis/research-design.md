@@ -94,9 +94,26 @@ protocol P", not Model X's native agentic ability.
 **Decision:** A **Tier** is defined by **reasoning mode** among each family's cost-efficient Models that
 the subscription can use:
 
-- **Tier 1** (non-reasoning): gpt-4.1-mini, Phi-4, Llama-3.3-70B.
-- **Tier 2** (reasoning): gpt-oss-120b, Phi-4-reasoning. o4-mini was planned, but Azure retired it on
-  2026-11-19, before it could be deployed (found by the model-access check, #15).
+- **Tier 1** (non-reasoning): gpt-4.1-mini (OpenAI), Llama-3.3-70B (Meta).
+- **Tier 2** (reasoning): gpt-oss-120b (OpenAI, open-weight).
+
+**Revision (2026-12-03, after the model-access check, #15).** The interview lineup was:
+
+- Tier 1: gpt-4.1-mini, Phi-4, Llama-3.3-70B;
+- Tier 2: o4-mini, gpt-oss-120b, Phi-4-reasoning.
+
+Two changes followed:
+
+- **o4-mini removed.** Azure retired it on 2026-11-19, before it could be deployed.
+- **The Microsoft family (Phi-4, Phi-4-reasoning) dropped by the researcher.** Azure retires both on
+  2027-01-17, and they accept tools only through the `text` protocol. Running their Experiments
+  would have meant building that protocol and its gate first, then finishing all Phi Games within
+  about six weeks. A partial Microsoft dataset cut off by retirement would weaken the comparison more
+  than leaving the family out.
+
+As a result, Tier 1 compares two families. Tier 2 has a single Model, so it cannot answer RQ1 within the
+Tier. gpt-oss-120b remains useful for RQ2 (Harness variations) and as a reasoning reference next to
+Tier 1, reported as such.
 
 Differences in cost inside a Tier are stated openly. Results are reported as move quality against cost
 per move. The full lineup, quotas and exclusions are in [`experiments.md`](experiments.md).

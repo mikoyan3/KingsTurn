@@ -60,9 +60,11 @@ console encoding error (`≈` in the output) after the calls had already been ma
 re-run for about $0.001.
 
 **Open questions:**
-- With Phi retiring on 2027-01-17, does the Microsoft family stay in the lineup (Experiments before
-  mid-January), or is it dropped?
-- Should Tier 2 keep only two families?
+- ~~Does the Microsoft family stay?~~ **Decided: dropped.** Retirement on 2027-01-17 plus
+  `text`-only tool calls left too little time for complete Experiments. Tier 1 is now gpt-4.1-mini vs
+  Llama-3.3-70B. Tier 2 is gpt-oss-120b alone, so it serves RQ2 and as a reasoning reference.
+- With every remaining Model supporting native tool calls, is the `text` protocol still worth
+  building as an RQ2 variable (ADR-0007's calibration Experiment), or should it be postponed?
 
 ## 2026-12-03 — Persistence groundwork (#16)
 

@@ -39,10 +39,8 @@ class LineupModel:
 
 LINEUP = (
     LineupModel("gpt-4.1-mini", reasoning=False, input_price=0.40, output_price=1.60),
-    LineupModel("Phi-4", reasoning=False, input_price=0.125, output_price=0.50),
     LineupModel("Llama-3.3-70B-Instruct", reasoning=False, input_price=0.71, output_price=0.71),
     LineupModel("gpt-oss-120b", reasoning=True, input_price=0.15, output_price=0.60),
-    LineupModel("Phi-4-reasoning", reasoning=True, input_price=0.125, output_price=0.50),
 )
 
 SUBMIT_MOVE = FunctionDefinition(

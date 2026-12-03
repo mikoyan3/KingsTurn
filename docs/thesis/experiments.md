@@ -17,10 +17,8 @@ Cost and size still differ inside a Tier (about 10× in price), so results are r
 | Tier | Model | Family | Tool-call protocol | Quota (k tokens/min, francecentral) | Params (public) | ≈ $/1M in / out (UNVERIFIED) | Azure retires it |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 (non-reasoning) | gpt-4.1-mini | OpenAI | native (or text) | 200 | undisclosed | 0.40 / 1.60 | 2027-04-14 |
-| 1 | Phi-4 | Microsoft | text only, gated (<10% malformed) | 20 | 14B | 0.13 / 0.50 | **2027-01-17** |
 | 1 | Llama-3.3-70B-Instruct | Meta | native (or text) | 20 | 70B | 0.71 / 0.71 | none announced |
 | 2 (reasoning) | gpt-oss-120b | OpenAI (open-weight) | native (or text) | 5000 | 117B / 5.1B active | 0.15 / 0.60 | 2027-09-15 |
-| 2 | Phi-4-reasoning | Microsoft | text only, gated (<10% malformed) | 20 | 14B | 0.13 / 0.50 | **2027-01-17** |
 
 **Changes from the 2026-12-03 design (found by the model-access check, #15):**
 
@@ -31,8 +29,11 @@ Cost and size still differ inside a Tier (about 10× in price), so results are r
   No"). It can play on `native` like the OpenAI Models.
 - **Phi-4 and Phi-4-reasoning reject native tool calls** (HTTP 400: the server was not started with
   tool-call parsing). They can play only on `text`.
-- **Phi-4 and Phi-4-reasoning retire on 2027-01-17.** Experiments involving the Microsoft family must
-  finish before then.
+- **Phi-4 and Phi-4-reasoning retire on 2027-01-17.**
+- **Microsoft family dropped (researcher's decision, 2026-12-03).** Their retirement date and
+  `text`-only tool calling left too little time to run a complete set of Experiments. Their check
+  results stay below for the record. Their deployments are idle (pay-per-token, no cost) and retire on
+  their own.
 
 ## Model-access check
 
