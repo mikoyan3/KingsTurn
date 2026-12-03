@@ -8,17 +8,20 @@ default (``DefaultAzureCredential``: Azure CLI locally, managed identity in Azur
 import json
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Any
 
 import httpx
 
 from kingsturn.application.ports.model_client import (
+    ModelClientNotConfigured,
     ModelRequest,
     ModelRequestRejected,
     ModelResponse,
     ProviderUnavailable,
     TokenUsage,
     ToolCall,
+    TransientFailure,
 )
 
 COGNITIVE_SERVICES_SCOPE = "https://cognitiveservices.azure.com/.default"
@@ -64,21 +67,32 @@ class FoundryModelClient:
         """Send one chat-completions call, retrying transient failures with backoff."""
         body = _request_body(request)
         raw_request = json.dumps(body, ensure_ascii=False)
+        failures: list[TransientFailure] = []
         for attempt in range(1, self._max_attempts + 1):
             try:
-                return self._send_once(raw_request, retries=attempt - 1)
+                response = self._send_once(raw_request, retries=attempt - 1)
             except ProviderUnavailable as failure:
                 if attempt == self._max_attempts:
+                    failure.earlier_failures = tuple(failures)
                     raise
+                failures.append(
+                    TransientFailure(
+                        message=str(failure),
+                        status_code=failure.status_code,
+                        retry_after_seconds=failure.retry_after_seconds,
+                        latency_ms=failure.latency_ms,
+                    )
+                )
                 self._sleep(_backoff_seconds(attempt, failure.retry_after_seconds))
+            else:
+                return replace(response, transient_failures=tuple(failures))
         raise AssertionError("unreachable")  # pragma: no cover
 
     def _send_once(self, raw_request: str, *, retries: int) -> ModelResponse:
+        headers = self._headers()
         started = time.perf_counter()
         try:
-            response = self._http.post(
-                self._url, content=raw_request.encode(), headers=self._headers()
-            )
+            response = self._http.post(self._url, content=raw_request.encode(), headers=headers)
         except httpx.TimeoutException as error:
             raise ProviderUnavailable(f"timeout: {error}") from error
         except httpx.TransportError as error:
@@ -90,6 +104,7 @@ class FoundryModelClient:
                 f"HTTP {response.status_code}: {response.text[:200]}",
                 status_code=response.status_code,
                 retry_after_seconds=_retry_after(response),
+                latency_ms=latency_ms,
             )
         if response.status_code >= 400:
             raise ModelRequestRejected(
@@ -98,14 +113,37 @@ class FoundryModelClient:
                 raw_request=raw_request,
                 raw_response=response.text,
             )
-        return _parse(response.text, raw_request, latency_ms, retries)
+        try:
+            data = json.loads(response.text)
+        except json.JSONDecodeError as error:
+            # A 200 that is not JSON comes from a gateway or maintenance page, not from the Model.
+            raise ProviderUnavailable(
+                f"HTTP {response.status_code} with a non-JSON body: {response.text[:200]}",
+                status_code=response.status_code,
+                latency_ms=latency_ms,
+            ) from error
+        if not data.get("choices"):
+            raise ModelRequestRejected(
+                f"HTTP {response.status_code} without choices: {response.text[:200]}",
+                status_code=response.status_code,
+                raw_request=raw_request,
+                raw_response=response.text,
+            )
+        return _parse(data, response.text, raw_request, latency_ms, retries)
 
     def _headers(self) -> dict[str, str]:
         headers = {"Content-Type": "application/json"}
         if self._api_key is not None:
             headers["api-key"] = self._api_key
         elif self._token_provider is not None:
-            headers["Authorization"] = f"Bearer {self._token_provider()}"
+            try:
+                token = self._token_provider()
+            except Exception as error:
+                raise ModelClientNotConfigured(
+                    f"Could not get a Microsoft Entra token ({error}). Sign in with `az login` "
+                    "or set KINGSTURN_FOUNDRY_API_KEY."
+                ) from error
+            headers["Authorization"] = f"Bearer {token}"
         return headers
 
 
@@ -134,8 +172,9 @@ def _request_body(request: ModelRequest) -> dict[str, Any]:
     return body
 
 
-def _parse(raw_response: str, raw_request: str, latency_ms: int, retries: int) -> ModelResponse:
-    data = json.loads(raw_response)
+def _parse(
+    data: dict[str, Any], raw_response: str, raw_request: str, latency_ms: int, retries: int
+) -> ModelResponse:
     choice = data["choices"][0]
     message = choice.get("message") or {}
     usage = data.get("usage") or {}

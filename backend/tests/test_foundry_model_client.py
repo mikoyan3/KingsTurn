@@ -15,6 +15,7 @@ import pytest
 from kingsturn.adapters.providers.foundry import FoundryModelClient
 from kingsturn.application.ports.model_client import (
     FunctionDefinition,
+    ModelClientNotConfigured,
     ModelRequest,
     ModelRequestRejected,
     ProviderUnavailable,
@@ -224,3 +225,59 @@ def test_transient_failures_are_retried_before_giving_up() -> None:
 
     assert len(attempts) == 3
     assert response.retries == 2
+
+
+def test_failed_attempts_are_reported_with_their_status_codes() -> None:
+    statuses = iter([429, 503, 200])
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        status = next(statuses)
+        if status == 200:
+            return httpx.Response(200, json=recorded("Phi-4-plain.json"))
+        return httpx.Response(status, json={"error": {}}, headers={"retry-after": "2"})
+
+    client = FoundryModelClient(
+        endpoint=ENDPOINT,
+        token_provider=lambda: "t",
+        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+        max_attempts=3,
+        sleep=lambda _seconds: None,
+    )
+
+    response = client.complete(ModelRequest(deployment="Phi-4", messages=()))
+
+    assert [f.status_code for f in response.transient_failures] == [429, 503]
+    assert [f.retry_after_seconds for f in response.transient_failures] == [2, 2]
+
+
+def test_ok_status_without_choices_is_a_rejection() -> None:
+    client = client_returning(respond_with(200, {"id": "x", "choices": []}))
+
+    with pytest.raises(ModelRequestRejected) as raised:
+        client.complete(ModelRequest(deployment="Phi-4", messages=()))
+
+    assert raised.value.status_code == 200
+
+
+def test_ok_status_with_a_non_json_body_is_provider_unavailable() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text="<html>maintenance</html>")
+
+    client = client_returning(httpx.MockTransport(handler))
+
+    with pytest.raises(ProviderUnavailable):
+        client.complete(ModelRequest(deployment="Phi-4", messages=()))
+
+
+def test_missing_credentials_are_a_configuration_error() -> None:
+    def no_token() -> str:
+        raise RuntimeError("no Azure CLI sign-in")
+
+    client = FoundryModelClient(
+        endpoint=ENDPOINT,
+        token_provider=no_token,
+        http_client=httpx.Client(transport=respond_with(200, recorded("Phi-4-plain.json"))),
+    )
+
+    with pytest.raises(ModelClientNotConfigured):
+        client.complete(ModelRequest(deployment="Phi-4", messages=()))

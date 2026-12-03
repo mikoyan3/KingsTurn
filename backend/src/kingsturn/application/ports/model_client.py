@@ -54,6 +54,16 @@ class TokenUsage:
 
 
 @dataclass(frozen=True)
+class TransientFailure:
+    """One failed attempt that was retried: an infrastructure event, never charged to the Agent."""
+
+    message: str
+    status_code: int | None
+    retry_after_seconds: float | None
+    latency_ms: int
+
+
+@dataclass(frozen=True)
 class ModelResponse:
     """What the Model answered, plus everything needed to reproduce and price the call."""
 
@@ -66,6 +76,7 @@ class ModelResponse:
     raw_response: str
     retries: int = 0
     reasoning_content: str | None = field(default=None)
+    transient_failures: tuple[TransientFailure, ...] = ()
 
 
 class ProviderUnavailable(Exception):  # noqa: N818 - domain wording, not "...Error"
@@ -80,10 +91,18 @@ class ProviderUnavailable(Exception):  # noqa: N818 - domain wording, not "...Er
         *,
         status_code: int | None = None,
         retry_after_seconds: float | None = None,
+        latency_ms: int = 0,
     ) -> None:
         super().__init__(message)
         self.status_code = status_code
         self.retry_after_seconds = retry_after_seconds
+        self.latency_ms = latency_ms
+        # Earlier failed attempts of the same call, filled in when retries are exhausted.
+        self.earlier_failures: tuple[TransientFailure, ...] = ()
+
+
+class ModelClientNotConfigured(Exception):  # noqa: N818 - domain wording, not "...Error"
+    """The client cannot authenticate or is misconfigured (e.g. no Azure sign-in). Not retryable."""
 
 
 class ModelRequestRejected(Exception):  # noqa: N818 - domain wording, not "...Error"

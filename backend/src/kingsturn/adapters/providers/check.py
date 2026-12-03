@@ -18,6 +18,7 @@ from kingsturn.adapters.providers.foundry import FoundryModelClient, entra_token
 from kingsturn.application.ports.model_client import (
     FunctionDefinition,
     ModelClient,
+    ModelClientNotConfigured,
     ModelRequest,
     ModelRequestRejected,
     ModelResponse,
@@ -75,9 +76,11 @@ class CheckResult:
 def _record(directory: Path | None, name: str, raw: str) -> None:
     if directory is not None:
         directory.mkdir(parents=True, exist_ok=True)
-        (directory / f"{name}.json").write_text(
-            json.dumps(json.loads(raw), indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-        )
+        try:
+            text = json.dumps(json.loads(raw), indent=2, ensure_ascii=False) + "\n"
+        except json.JSONDecodeError:
+            text = raw  # keep non-JSON bodies as they came
+        (directory / f"{name}.json").write_text(text, encoding="utf-8")
 
 
 def _count(result: CheckResult, model: LineupModel, response: ModelResponse) -> None:
@@ -105,7 +108,7 @@ def check_model(client: ModelClient, model: LineupModel, record: Path | None) ->
         _count(result, model, plain)
         _record(record, f"{model.deployment}-plain", plain.raw_response)
         result.reachable = "yes"
-    except (ProviderUnavailable, ModelRequestRejected) as error:
+    except (ProviderUnavailable, ModelRequestRejected, ModelClientNotConfigured) as error:
         result.reachable = f"no ({error})"[:80]
         return result
 
