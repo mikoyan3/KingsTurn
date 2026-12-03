@@ -1,0 +1,23 @@
+{
+  "id": "chatcmpl-a45a5c60-e876-4930-be87-a2d32e72460d",
+  "model": "phi4",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "Ready",
+        "tool_calls": []
+      },
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 14,
+    "completion_tokens": 2,
+    "total_tokens": 16
+  },
+  "created": 1796332852,
+  "object": "chat.completion",
+  "prompt_filter_results": null
+}

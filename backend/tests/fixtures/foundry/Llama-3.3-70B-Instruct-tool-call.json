@@ -1,0 +1,35 @@
+{
+  "id": "3217ec01cc954e2aad6e2a2879c85976",
+  "model": "Llama-3.3-70B-Instruct",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "",
+        "tool_calls": [
+          {
+            "id": "call_3bbef01ac8374d81b2c7064a",
+            "index": 0,
+            "type": "function",
+            "function": {
+              "name": "submit_move",
+              "arguments": "{\"move\": \"e4\"}"
+            }
+          }
+        ]
+      },
+      "finish_reason": "tool_calls"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 287,
+    "completion_tokens": 24,
+    "total_tokens": 311,
+    "reasoning_tokens": 0,
+    "audio_prompt_tokens": 0
+  },
+  "created": 1796332853,
+  "object": "chat.completion",
+  "prompt_filter_results": null
+}

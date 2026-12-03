@@ -1,0 +1,25 @@
+{
+  "id": "26a0ea16838240539dafe8a8bbc71ec9",
+  "model": "gpt-oss-120b",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "ready",
+        "reasoning_content": "The user wants a single word reply: \"ready\". So just output ready."
+      },
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 74,
+    "completion_tokens": 27,
+    "total_tokens": 101,
+    "reasoning_tokens": 20,
+    "audio_prompt_tokens": 0
+  },
+  "created": 1796332854,
+  "object": "chat.completion",
+  "prompt_filter_results": null
+}
