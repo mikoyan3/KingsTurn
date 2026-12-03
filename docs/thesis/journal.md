@@ -32,6 +32,11 @@ Vault references, which KingsTurn needs for the web→API proxy, long-running Ru
 API version (`2026-07-01`); `az containerapp env show` with an older API version shows nothing unusual. Lesson: when
 a platform introduces a new tier, verify which tier a wizard picked, not just that creation succeeded.
 
+A second attempt through the portal's *Create new environment* wizard, explicitly on the *Workload
+profiles* tab, produced Express again. The exported deployment template (API `2026-03-02-preview`) does
+not set `environmentMode` at all, so the service default (Express) applies. The guide now creates the
+environment in Cloud Shell with an explicit `--environment-mode`; everything else stays in the portal.
+
 **Open questions:** none.
 
 ## 2026-12-03 — Azure plan revised; portal setup guide

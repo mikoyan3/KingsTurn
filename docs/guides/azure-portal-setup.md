@@ -102,30 +102,36 @@ Our images live in GitHub Container Registry (`ghcr.io`), and the repository is 
 **If an Express environment already exists**, delete it first (it holds no apps yet):
 `rg-kingsturn-dev` → tick `cae-kingsturn-dev` → **Delete** → confirm. Keep `log-kingsturn-dev`; you'll reuse it.
 
-**Create the standard environment**
+**Why the portal wizard can't be used for this step (checked 2026-12-03):** the *Create Container App →
+Create new environment* wizard sends a template that doesn't set `environmentMode`, and Azure now
+defaults that to **Express** — even when you fill in the *Workload profiles* tab. So the environment is
+created in **Cloud Shell**, where the mode can be set explicitly. Cloud Shell is part of the portal and
+uses your portal sign-in; everything after this step is done in the portal again.
 
-1. Search **Container Apps** → **Create** → **Container App**.
-2. If the wizard asks you to choose between an **Express** experience and the standard one (or sends
-   you to `containerapps.azure.com`), choose the **standard / workload profiles** option and stay in
-   the Azure portal.
-3. **Basics**
-   - Resource group `rg-kingsturn-dev`, name `ca-kingsturn-api`.
-   - Deployment source: **Container image**. Region: **France Central**.
-   - Container Apps environment: **Create new** → name `cae-kingsturn-dev`.
-     - *Environment type*: **Workload profiles** (never *Express*). The free **Consumption** profile is
-       included; do **not** add dedicated profiles (they bill per hour).
-     - *Monitoring*: **Azure Log Analytics** → select the existing `log-kingsturn-dev` (or create it).
-     - *Networking*: keep defaults (public network, no VNet).
+**Create the standard environment in Cloud Shell**
 
-**Fallback** if the portal offers no non-Express option: open **Cloud Shell** (the `>_` icon in the
-portal's top bar, choose *Bash*) and create the environment there, then return to step 1 and pick it as
-the *existing* environment:
+1. In the portal's top bar click the **Cloud Shell** icon (`>_`) → **Bash**. On first use, choose
+   *No storage account required* (ephemeral session) and your subscription.
+2. Make sure the Container Apps CLI extension is current and look at the allowed modes:
 
-```bash
-az containerapp env create --resource-group rg-kingsturn-dev --name cae-kingsturn-dev \
-  --location francecentral --enable-workload-profiles
-# then attach logs in the portal: environment → Monitoring → Logging options → log-kingsturn-dev
-```
+   ```bash
+   az extension add --name containerapp --upgrade --yes
+   az containerapp env create --help | grep -A8 -- '--environment-mode'
+   ```
+
+   Note the allowed value that is **not** `express` (for example `Standard` / `WorkloadProfiles`).
+3. Create the environment, sending its logs to the existing workspace (replace `<MODE>` with that value):
+
+   ```bash
+   LAW_ID=$(az monitor log-analytics workspace show -g rg-kingsturn-dev -n log-kingsturn-dev --query customerId -o tsv)
+   LAW_KEY=$(az monitor log-analytics workspace get-shared-keys -g rg-kingsturn-dev -n log-kingsturn-dev --query primarySharedKey -o tsv)
+   az containerapp env create \
+     --resource-group rg-kingsturn-dev --name cae-kingsturn-dev --location francecentral \
+     --enable-workload-profiles --environment-mode <MODE> \
+     --logs-destination log-analytics --logs-workspace-id "$LAW_ID" --logs-workspace-key "$LAW_KEY"
+   ```
+
+   This takes a few minutes and ends with JSON containing `"provisioningState": "Succeeded"`.
 
 **Verify before continuing** (ask Claude to check, or run in Cloud Shell): the environment must *not*
 report `environmentMode: Express`:
@@ -138,23 +144,25 @@ az rest --method get --url "https://management.azure.com$(az containerapp env sh
 
 ### 1.3 Create the API container app
 
-Continue the same wizard (or start a new one and select the existing `cae-kingsturn-dev`):
+1. **Container Apps → Create → Container App**. **Basics**: resource group `rg-kingsturn-dev`, name
+   `ca-kingsturn-api`, deployment source **Container image**, region **France Central**, Container Apps
+   environment: select the **existing** `cae-kingsturn-dev` (do *not* click *Create new*).
 
-1. **Container**
+2. **Container**
    - Untick **Use quickstart image**.
    - Name `api`. Image source: **Docker Hub or other registries**. Image type: **Private**.
    - Registry login server `ghcr.io`, user name `mikoyan3`, password: the token from 1.1.
    - Image and tag: `mikoyan3/kingsturn-api:latest`.
    - Workload profile: **Consumption**. CPU and memory: **0.25 CPU cores, 0.5 Gi memory**.
    - Environment variables → Add: `KINGSTURN_ENVIRONMENT` = `production`.
-2. **Ingress**
+3. **Ingress**
    - Ingress: **Enabled**. Ingress traffic: **Limited to Container Apps Environment** (internal).
    - Ingress type **HTTP**, target port **8000**.
    - **Insecure connections: Allowed** — the web app calls the API over plain HTTP *inside* the
      environment; traffic never leaves Azure's private network. (Without this, the API answers with a
      redirect to HTTPS that nginx would pass to the browser.)
-3. **Review + create → Create** (takes a few minutes).
-4. After deployment, open the app:
+4. **Review + create → Create** (takes a few minutes).
+5. After deployment, open the app:
    - **Application → Scale**: Min replicas **0**, Max replicas **1** → Save. (0 = scale to zero when idle.)
    - **Application → Containers → Edit and deploy → api → Health probes**: enable a **Liveness** and a
      **Readiness** probe, transport HTTP, path `/api/health`, port `8000` → Save → Create.
@@ -302,4 +310,4 @@ Update this table whenever you create or delete something, so the guide and Azur
 | --- | --- | --- | --- |
 | Resource group | `rg-kingsturn-dev` | 2026-12-03 | France Central |
 | Log Analytics workspace | `log-kingsturn-dev` | 2026-12-03 | Created with the first (Express) environment; reuse it |
-| ~~Container Apps environment~~ | ~~`cae-kingsturn-dev`~~ | 2026-12-03 | Was created as **Express** by mistake → delete and recreate as standard (1.2) |
+| ~~Container Apps environment~~ | ~~`cae-kingsturn-dev`~~ | 2026-12-03 | Created twice through the portal wizard, both times as **Express** (the wizard's default) → delete and recreate in Cloud Shell (1.2) |
