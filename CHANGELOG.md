@@ -28,6 +28,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   following the system setting, glass buttons; shared display formatter (`src/lib/format.ts`); shadcn MCP
   server registered in `.mcp.json`.
 
+- Persistence groundwork: SQLAlchemy 2 + Alembic migrations shipped in the backend package, a
+  `migrate` Compose service, and backend tests against real PostgreSQL (local and CI). New
+  `GET /api/health/database` reports database status and whether the schema is up to date.
+
 ### Changed
 
 - Azure provisioning rule: the owner builds the first resource of each kind in the portal; Claude may
