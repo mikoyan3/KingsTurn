@@ -1,0 +1,63 @@
+# Issue tracker: GitHub
+
+Issues, specs and tickets for this repo live as GitHub issues in `mikoyan3/KingsTurn`.
+Use the `gh` CLI for all operations. Helper scripts live in `scripts/gh/` (run with `uv run`).
+
+## Conventions
+
+- **Create an issue**: `gh issue create --title "..." --body "..." --label "..."`. Use a heredoc / body file for multi-line bodies.
+- **Read an issue**: `gh issue view <number> --comments`.
+- **List issues**: `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` with `--label` / `--state` / `--milestone` filters.
+- **Comment**: `gh issue comment <number> --body "..."`
+- **Labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`. Label set: `.github/labels.json` (sync with `uv run scripts/gh/sync_labels.py`).
+- **Close**: `gh issue close <number> --comment "..."` — normally done by merging a PR containing `Closes #<number>`.
+- **Milestones** = development phases. `gh issue edit <n> --milestone "<phase name>"`.
+
+Infer the repo from `git remote -v`; `gh` does this automatically inside the clone.
+
+## Issue types (labels)
+
+| Label | Use |
+| --- | --- |
+| `type:spec` | A PRD/spec produced by `/to-spec`. Parent of its tickets. |
+| `type:feature` | A vertical slice that delivers behaviour. |
+| `type:bug` | Something broken. |
+| `type:spike` | Time-boxed research/prototype answering a question; output is a doc/ADR, not production code. |
+| `type:chore` | Tooling, CI, dependencies, refactors without behaviour change. |
+| `type:docs` | Documentation-only work (e.g. thesis chapter material). |
+
+Area labels (`area:backend`, `area:frontend`, `area:infra`, `area:ai`, `area:mcp`, `area:data`, `area:docs`)
+tell an orchestrator which tickets can safely run in parallel (different areas → fewer conflicts).
+
+## Pull requests as a triage surface
+
+**PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs as feature requests; `/triage` reads this flag.)_
+
+## When a skill says "publish to the issue tracker"
+
+Create a GitHub issue.
+
+## When a skill says "fetch the relevant ticket"
+
+Run `gh issue view <number> --comments`.
+
+## Task graph operations (used by `/to-tickets`, `/wayfinder`, orchestration)
+
+- **Parent / child**: a ticket is a GitHub **sub-issue** of its spec (or wayfinder map):
+  `uv run scripts/gh/link.py sub <parent> <child>`.
+- **Blocking edge**: GitHub's native issue dependencies:
+  `uv run scripts/gh/link.py blocked-by <issue> <blocker>`.
+  (Under the hood: `gh api --method POST repos/<owner>/<repo>/issues/<issue>/dependencies/blocked_by -F issue_id=<blocker database id>`;
+  the database id comes from `gh api repos/<owner>/<repo>/issues/<n> --jq .id`, not the `#number`.)
+  Fallback where dependencies are unavailable: a `Blocked by: #<n>, #<n>` line at the top of the body.
+  A ticket is unblocked when every blocker is closed.
+- **Frontier query**: `uv run scripts/gh/frontier.py [--parent <spec>]` — open `ready-for-agent`
+  tickets with zero open blockers and no assignee, in issue order.
+- **Graph view**: `uv run scripts/gh/graph.py <spec>` prints a Mermaid graph of the spec's tickets and edges.
+- **Claim**: `gh issue edit <n> --add-assignee @me` — the worker's first write, so two agents never take the same ticket.
+- **Resolve**: merge the PR (`Closes #n`). For decision tickets: `gh issue comment <n> --body "<answer>"`, then `gh issue close <n>`.
+
+## Wayfinding operations
+
+Used by `/wayfinder`. The **map** is a single issue labelled `wayfinder:map`; child tickets are sub-issues
+labelled `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`), with blocking edges as above.
