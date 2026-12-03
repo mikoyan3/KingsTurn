@@ -15,11 +15,13 @@ export function fetchHealth(signal?: AbortSignal): Promise<Health> {
   return getJson<Health>('/api/health', signal)
 }
 
-/** API health for the indicator in the app shell; re-checked every 30 s. */
+/**
+ * API health for the indicator in the app shell. Re-checked when the window regains focus, not on a
+ * timer: periodic polling would keep the scale-to-zero API container in Azure awake.
+ */
 export function useHealth() {
   return useQuery({
     queryKey: ['health'],
     queryFn: ({ signal }) => fetchHealth(signal),
-    refetchInterval: 30_000,
   })
 }
