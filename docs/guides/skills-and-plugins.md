@@ -64,8 +64,14 @@ already done.)
 | Azure | `azure-prepare` → `azure-validate` → `azure-deploy`; `microsoft-foundry` / `azure-ai` (models); `azure-cost`, `azure-diagnostics`, `appinsights-instrumentation`, `entra-app-registration`, `azure-resource-visualizer`; **Azure MCP** tools; **Microsoft Learn MCP** for official docs |
 | Libraries | **Context7 MCP** — current docs for FastAPI, React, Vite, python-chess… (important: our toolchain versions are newer than any model's training data) |
 | AI providers | `claude-api` (Anthropic models), `microsoft-foundry` (Azure-hosted models) |
-| UI / UX | **`kingsturn-ui`** (project skill: our component, table, chart and chessboard conventions; read first), `ui-ux-pro-max` (design system, styles, palettes), `frontend-design` (distinctive visual direction), `design:accessibility-review`, `design:ux-copy`, `design:design-critique`, Figma MCP, **Playwright MCP** (drive the real app in a browser) |
+| UI / UX | **`kingsturn-ui`** (project skill: our component, table, chart and chessboard conventions; read first), **shadcn MCP** (browse and add shadcn/ui registry components; see below), `ui-ux-pro-max` (design system, styles, palettes), `frontend-design` (distinctive visual direction), `design:accessibility-review`, `design:ux-copy`, `design:design-critique`, Figma MCP, **Playwright MCP** (drive the real app in a browser) |
 | Charts | `dataviz` — every chart in the UI and every figure in the thesis |
+
+**Project MCP servers** (`.mcp.json` at the repo root, shared with everyone who clones the repo):
+
+| Server | What it gives Claude |
+| --- | --- |
+| `shadcn` (`npx shadcn@latest mcp`) | Search and view components in the shadcn/ui registry and add them with the CLI, using `frontend/components.json`. The `kingsturn-ui` skill says to check it before writing a component that may already exist. Claude Code asks once to approve a project MCP server; check it with `/mcp`. |
 
 ### 4. Reviewing & shipping
 

@@ -1,32 +1,30 @@
-import { useEffect, useState } from 'react'
-import { fetchHealth, type Health } from './api.ts'
+import { type QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { BrowserRouter, Route, Routes } from 'react-router'
+import { AppShell } from '@/components/layout/AppShell.tsx'
+import { ComparePage } from '@/pages/ComparePage.tsx'
+import { ExperimentsPage } from '@/pages/ExperimentsPage.tsx'
+import { HarnessesPage } from '@/pages/HarnessesPage.tsx'
+import { ModelsPage } from '@/pages/ModelsPage.tsx'
+import { SpendingPage } from '@/pages/SpendingPage.tsx'
 
-type ApiState = { kind: 'loading' } | { kind: 'up'; health: Health } | { kind: 'down'; error: string }
-
-/** Walking-skeleton page: proves the SPA can reach the API. Replaced by the real UI in the UI phase. */
-export function App() {
-  const [api, setApi] = useState<ApiState>({ kind: 'loading' })
-
-  useEffect(() => {
-    const controller = new AbortController()
-    fetchHealth(controller.signal)
-      .then((health) => setApi({ kind: 'up', health }))
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return
-        setApi({ kind: 'down', error: error instanceof Error ? error.message : String(error) })
-      })
-    return () => controller.abort()
-  }, [])
-
+/**
+ * Root component: server-state provider, client-side routes, app shell.
+ * The query client is passed in so tests can use one with retries switched off.
+ */
+export function App({ queryClient }: { queryClient: QueryClient }) {
   return (
-    <main>
-      <h1>KingsTurn</h1>
-      <p>Comparing AI models through chess.</p>
-      <p role="status">
-        {api.kind === 'loading' && 'Checking API…'}
-        {api.kind === 'up' && `API online — v${api.health.version} (${api.health.environment})`}
-        {api.kind === 'down' && `API unreachable: ${api.error}`}
-      </p>
-    </main>
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <Routes>
+          <Route element={<AppShell />}>
+            <Route index element={<ExperimentsPage />} />
+            <Route path="harnesses" element={<HarnessesPage />} />
+            <Route path="models" element={<ModelsPage />} />
+            <Route path="spending" element={<SpendingPage />} />
+            <Route path="compare" element={<ComparePage />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </QueryClientProvider>
   )
 }

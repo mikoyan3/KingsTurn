@@ -1,0 +1,25 @@
+import { useQuery } from '@tanstack/react-query'
+import { getJson } from './client.ts'
+
+/**
+ * Response of `GET /api/health`. Only the fields the UI shows are typed; the API may send more
+ * (for example a database status) and they are ignored.
+ */
+export interface Health {
+  status: 'ok'
+  version: string
+  environment: string
+}
+
+export function fetchHealth(signal?: AbortSignal): Promise<Health> {
+  return getJson<Health>('/api/health', signal)
+}
+
+/** API health for the indicator in the app shell; re-checked every 30 s. */
+export function useHealth() {
+  return useQuery({
+    queryKey: ['health'],
+    queryFn: ({ signal }) => fetchHealth(signal),
+    refetchInterval: 30_000,
+  })
+}

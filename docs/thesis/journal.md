@@ -18,6 +18,57 @@ Entry template:
 
 ---
 
+## 2026-12-03 — Frontend groundwork: shadcn/ui, theme, app shell and navigation (#17)
+
+**Built:** The frontend stack from ADR-0014 and the skeleton from product design §2 and §9:
+
+- Tailwind CSS v4 (Vite plugin) and shadcn/ui, set up with the shadcn CLI; the shadcn MCP server is
+  registered in `.mcp.json`;
+- TanStack Query (the health check is now the `useHealth` hook in `src/api/`) and React Router;
+- an app shell with navigation to the five screens. Experiments, Harnesses, Models and Spending are
+  placeholders; Compare shows "To come...". The API health readout lives in the header;
+- light and dark theme tokens in one file (`src/index.css`), switched by the system setting, and glass
+  buttons as the default Button variant;
+- one display formatter (`src/lib/format.ts`) for DD-MM-YYYY dates, 24-hour times, USD (4 decimals per
+  Turn, 2 per Game) and grouped numbers.
+
+**Why this way:**
+
+- **Every later UI ticket only adds a screen.** The shell, routes, query client, tokens and formatter now
+  exist once, so feature tickets cannot each invent their own.
+- **The theme follows the system through CSS alone.** Both the dark tokens and Tailwind's `dark:`
+  variant use `prefers-color-scheme`, instead of shadcn's default `.dark` class. There is no toggle and no
+  JavaScript, because the product design asks only for "follows the system setting".
+- **"Buttons are glass" became the default Button variant.** A separate opt-in variant would let a solid
+  button slip in by accident, and the product design rejected solid-fill buttons.
+- **Formatter tests pin the time zone problem.** `new Date('2026-12-03')` is UTC midnight, which shows as
+  the previous day west of Greenwich. Date-only strings are therefore read as calendar days in local
+  time. The tests use timestamps without an offset, so they pass on any machine.
+
+**Surprises / problems:**
+
+- **The shadcn CLI could not run without prompts at first.** Even with `--yes` it asked for a "preset".
+  It ran unattended only with `-t vite -b radix -p nova`.
+- **shadcn now ships its own `cn` package.** The generated `utils.ts` re-exports `cn` from an npm package
+  called `cn` (by shadcn), not `clsx` + `tailwind-merge`. We checked its publisher before accepting it.
+- **Contrast on glass had to be computed, not eyeballed.** The checks composite the translucent layers
+  over the real backgrounds. The lowest result is 5.5:1 (white on solid royal blue); the glass buttons are
+  9:1 or better in both themes. White on the dark theme's orange is 2.8:1, so it is never used; text on
+  orange glass stays the foreground colour.
+- **React Router is at version 8.** The declarative API (`BrowserRouter`, `Routes`, `NavLink`) is
+  unchanged.
+
+**AI-assisted development notes:** `kingsturn-ui` skill for conventions; test-first with Vitest and
+Testing Library (formatter, navigation, health readout); visual check of both themes in the browser
+pane with emulated `prefers-color-scheme`. The production nginx image was run locally to confirm that
+client routes such as `/compare` load directly.
+
+**Open questions:**
+
+- Chart tokens (`--chart-1…5`) are first guesses kept apart from the accent hues. Tune them with the
+  first chart and the `dataviz` skill.
+- Should the theme get a manual override (system / light / dark) later? Not needed for now.
+
 ## 2026-12-03 — Product design interview: what KingsTurn is
 
 **Built:** No code. A structured design interview (`/grill-with-docs`) turned the product idea into 23
