@@ -23,6 +23,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 - Product and research design: methodology (`docs/thesis/research-design.md`), product and UI
   design (`docs/thesis/product-design.md`), ADRs 0006–0014, a reshaped domain glossary, experiment
   definitions (lineup, Tool sets, budgets, metrics, Referee settings) and the `kingsturn-ui` project skill.
+- Frontend groundwork (#17): Tailwind CSS v4 + shadcn/ui, TanStack Query, React Router; app shell with
+  navigation to Experiments, Harnesses, Models, Spending and Compare ("To come..."); light/dark theme
+  following the system setting, glass buttons; shared display formatter (`src/lib/format.ts`); shadcn MCP
+  server registered in `.mcp.json`.
 
 - `ModelClient` port and Microsoft Foundry adapter (one OpenAI-compatible endpoint for every Model,
   Entra ID auth, retries for transient failures, raw request/response capture), with contract tests on
