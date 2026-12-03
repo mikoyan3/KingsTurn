@@ -29,12 +29,13 @@ append your initials, e.g. `pp`.
 | Web container app | `ca-kingsturn-web` |
 | Deploy identity (GitHub Actions) | `id-kingsturn-github` |
 | Key Vault 🌍 | `kv-kingsturn-pp` (3–24 chars) |
-| PostgreSQL server 🌍 | `psql-kingsturn-pp` |
+| PostgreSQL server 🌍 | `psql-kingsturn-pol` (Poland Central) |
 | Microsoft Foundry resource 🌍 | `aif-kingsturn-pp` |
 | Foundry project | `proj-kingsturn` |
 
-**Region for everything: France Central.** Your subscription only allows five regions; picking any other
-one fails with a policy error.
+**Region for everything: France Central — except PostgreSQL, which lives in Poland Central** (B1ms was
+unavailable to this subscription in France Central and Italy North, see 2.2). Your subscription only allows five
+regions; picking any other one fails with a policy error.
 
 ---
 
@@ -42,10 +43,14 @@ one fails with a policy error.
 
 ### 0.1 Check your credit
 
-Azure for Students has a fixed credit. Check what's left at
-[microsoftazuresponsorships.com](https://www.microsoftazuresponsorships.com/) (or *Subscriptions →
-Azure for Students → Overview*). If **Cost Management → Budgets** is available on your subscription,
-create a monthly budget (e.g. €10) with alerts at 50 %, 80 %, 100 %.
+Azure for Students has a fixed credit (**$100, expiring 2027-11-30** for this subscription). Search
+**Education** in the portal → **Overview**: *Student offer details* shows available credits, days until
+expiry and this month's costs; **View cost details** opens the breakdown. Check it weekly while
+experiments run. If **Cost Management → Budgets** is available on your subscription, also create a
+monthly budget (e.g. $10) with alerts at 50 %, 80 %, 100 %.
+
+The same page lists *Free services* (e.g. 750 B1s VM hours); when a resource below mentions free
+hours, check there whether your offer includes it.
 
 ### 0.2 Register resource providers
 
@@ -84,41 +89,95 @@ Our images live in GitHub Container Registry (`ghcr.io`), and the repository is 
    scope: **only `read:packages`**.
 3. Generate and copy the token — you'll paste it in 1.2. Don't save it anywhere else.
 
-### 1.2 Create the API container app (and the environment)
+### 1.2 Create the Container Apps environment — standard, **not Express**
 
-1. Search **Container Apps** → **Create** → **Container App**.
-2. **Basics**
-   - Resource group `rg-kingsturn-dev`, name `ca-kingsturn-api`.
-   - Deployment source: **Container image**. Region: **France Central**.
-   - Container Apps environment: **Create new** → name `cae-kingsturn-dev`.
-     - *Environment type*: keep the default (**Workload profiles**) — the free **Consumption** profile is
-       included; do **not** add dedicated profiles (they bill per hour).
-     - *Monitoring*: **Azure Log Analytics** → Create new → `log-kingsturn-dev`.
-     - *Networking*: keep defaults (public network, no VNet).
-3. **Container**
+> ⚠️ **Express vs standard.** Azure Container Apps has two environment flavours. **Express** (the newer,
+> "fastest way" option the portal may steer you to) is *not* suitable for KingsTurn: it has no
+> service discovery (the web app can't reach `http://ca-kingsturn-api`), no insecure HTTP between apps,
+> no Container Apps Jobs (we need them for long-running Runs), no system-assigned managed identity and
+> no Key Vault references. We need a **standard environment with workload profiles**.
+>
+> Symptom that you got Express: creating the API app fails with
+> `ExpressAllowInsecureNotSupported` ("Allow Insecure is not supported … on express environments").
+
+**If an Express environment already exists**, delete it first (it holds no apps yet):
+`rg-kingsturn-dev` → tick `cae-kingsturn-dev` → **Delete** → confirm. Keep `log-kingsturn-dev`; you'll reuse it.
+
+**Why the portal wizard can't be used for this step (checked 2026-12-03):** the *Create Container App →
+Create new environment* wizard sends a template that doesn't set `environmentMode`, and Azure now
+defaults that to **Express** — even when you fill in the *Workload profiles* tab. So the environment is
+created in **Cloud Shell**, where the mode can be set explicitly. Cloud Shell is part of the portal and
+uses your portal sign-in; everything after this step is done in the portal again.
+
+**Create the standard environment with the Azure CLI**
+
+Use **Cloud Shell** (portal top bar → `>_` → *Bash*; on first use choose *No storage account required*)
+or your local terminal after `az login`. The mode values are `Express`, `WorkloadProfiles` and
+`ConsumptionOnly` (from `az containerapp env create --help`); we want **`WorkloadProfiles`**.
+
+1. Install/update the Container Apps CLI extension (it's a preview extension; that's expected):
+   `az extension add --name containerapp --upgrade --yes`
+2. Create the environment, sending logs to the existing workspace.
+
+   Bash / Cloud Shell:
+
+   ```bash
+   LAW_ID=$(az monitor log-analytics workspace show -g rg-kingsturn-dev -n log-kingsturn-dev --query customerId -o tsv)
+   LAW_KEY=$(az monitor log-analytics workspace get-shared-keys -g rg-kingsturn-dev -n log-kingsturn-dev --query primarySharedKey -o tsv)
+   az containerapp env create --resource-group rg-kingsturn-dev --name cae-kingsturn-dev \
+     --location francecentral --environment-mode WorkloadProfiles \
+     --logs-destination log-analytics --logs-workspace-id "$LAW_ID" --logs-workspace-key "$LAW_KEY"
+   ```
+
+   Windows PowerShell:
+
+   ```powershell
+   $LAW_ID = az monitor log-analytics workspace show -g rg-kingsturn-dev -n log-kingsturn-dev --query customerId -o tsv
+   $LAW_KEY = az monitor log-analytics workspace get-shared-keys -g rg-kingsturn-dev -n log-kingsturn-dev --query primarySharedKey -o tsv
+   az containerapp env create --resource-group rg-kingsturn-dev --name cae-kingsturn-dev --location francecentral --environment-mode WorkloadProfiles --logs-destination log-analytics --logs-workspace-id $LAW_ID --logs-workspace-key $LAW_KEY
+   ```
+
+   This takes a few minutes and ends with JSON containing `"provisioningState": "Succeeded"`.
+
+**Verify before continuing** (ask Claude to check, or run in Cloud Shell): the environment must *not*
+report `environmentMode: Express`:
+
+```bash
+az rest --method get --url "https://management.azure.com$(az containerapp env show -g rg-kingsturn-dev -n cae-kingsturn-dev --query id -o tsv)?api-version=2026-07-01" --query properties.environmentMode
+```
+
+(`null` or anything other than `"Express"` is correct. Older API versions don't show this field at all.)
+
+### 1.3 Create the API container app
+
+1. **Container Apps → Create → Container App**. **Basics**: resource group `rg-kingsturn-dev`, name
+   `ca-kingsturn-api`, deployment source **Container image**, region **France Central**, Container Apps
+   environment: select the **existing** `cae-kingsturn-dev` (do *not* click *Create new*).
+
+2. **Container**
    - Untick **Use quickstart image**.
    - Name `api`. Image source: **Docker Hub or other registries**. Image type: **Private**.
    - Registry login server `ghcr.io`, user name `mikoyan3`, password: the token from 1.1.
    - Image and tag: `mikoyan3/kingsturn-api:latest`.
    - Workload profile: **Consumption**. CPU and memory: **0.25 CPU cores, 0.5 Gi memory**.
    - Environment variables → Add: `KINGSTURN_ENVIRONMENT` = `production`.
-4. **Ingress**
+3. **Ingress**
    - Ingress: **Enabled**. Ingress traffic: **Limited to Container Apps Environment** (internal).
    - Ingress type **HTTP**, target port **8000**.
    - **Insecure connections: Allowed** — the web app calls the API over plain HTTP *inside* the
      environment; traffic never leaves Azure's private network. (Without this, the API answers with a
      redirect to HTTPS that nginx would pass to the browser.)
-5. **Review + create → Create** (takes a few minutes; the environment is created too).
-6. After deployment, open the app:
+4. **Review + create → Create** (takes a few minutes).
+5. After deployment, open the app:
    - **Application → Scale**: Min replicas **0**, Max replicas **1** → Save. (0 = scale to zero when idle.)
    - **Application → Containers → Edit and deploy → api → Health probes**: enable a **Liveness** and a
      **Readiness** probe, transport HTTP, path `/api/health`, port `8000` → Save → Create.
 
-### 1.3 Create the web container app
+### 1.4 Create the web container app
 
 1. **Container Apps → Create → Container App**: name `ca-kingsturn-web`, same resource group,
    region France Central, environment: select the existing **`cae-kingsturn-dev`**.
-2. **Container**: same as 1.2 (private, `ghcr.io`, `mikoyan3`, token) but image
+2. **Container**: same as 1.3 (private, `ghcr.io`, `mikoyan3`, token) but image
    `mikoyan3/kingsturn-web:latest`, 0.25 CPU / 0.5 Gi, and environment variable
    `API_UPSTREAM` = `http://ca-kingsturn-api` (the API's name *is* its address inside the environment).
 3. **Ingress**: Enabled, **Accepting traffic from anywhere**, HTTP, target port **8080**.
@@ -128,7 +187,7 @@ Our images live in GitHub Container Registry (`ghcr.io`), and the repository is 
    *"API online — v0.1.0 (production)"*. The first request after idle takes a few seconds (cold start
    from zero replicas).
 
-### 1.4 Let GitHub Actions deploy (OIDC, no secrets)
+### 1.5 Let GitHub Actions deploy (OIDC, no secrets)
 
 GitHub Actions will log in to Azure as a **user-assigned managed identity** that trusts tokens issued
 for *this repository's `production` environment* — no password is stored anywhere.
@@ -180,8 +239,21 @@ for *this repository's `production` environment* — no password is stored anywh
 ### 2.2 PostgreSQL Flexible Server
 
 1. Search **Azure Database for PostgreSQL flexible servers** → **Create**.
-2. **Basics**: resource group, server name `psql-kingsturn-pp` 🌍, region France Central,
-   PostgreSQL version **17** (matches our Docker image), workload type **Development**.
+2. **Basics**: resource group `rg-kingsturn-dev`, server name `psql-kingsturn-pol` 🌍, region
+   **Poland Central**, PostgreSQL version **17** (matches our Docker image), workload type **Development**.
+
+   > Why Poland Central: on 2026-12-03 creating B1ms failed with `SkuNotAvailable` ("Specified SKU is
+   > not supported in this region") in **France Central** and again in **Italy North**, with correct
+   > settings, although the SKU catalogue and quotas (8 Burstable cores per region) allow it — Microsoft
+   > documents this as regional capacity. Poland Central accepted it. Larger sizes were rejected on cost.
+   > A resource group can hold resources from several regions, so the server still goes in
+   > `rg-kingsturn-dev`. Cost of the split: ~15–25 ms extra per query and cents of inter-region traffic.
+   > Other fallbacks: Belgium Central, Denmark East, or request access via *Help + support → Service and
+   > subscription limits (quotas) → Azure Database for PostgreSQL Flexible Server → Region access*.
+   >
+   > Watch the cost panel on *Compute + storage*: with **Production** workload type the portal pre-fills
+   > General Purpose + high availability + 128 GiB Premium SSD v2 (≈ USD 650/month). Burstable requires
+   > storage type **Premium SSD** (not v2); the correct total is ≈ USD 15–20/month.
    - **Configure server**: tier **Burstable**, size **Standard_B1ms**, storage **32 GiB**, storage
      autogrow **off**, backup retention **7 days**, backup redundancy **locally redundant** → Save.
    - High availability: **Disabled**.
@@ -200,7 +272,7 @@ for *this repository's `production` environment* — no password is stored anywh
 ### 2.3 Store the connection string and wire it into the API
 
 1. Key Vault → **Objects → Secrets → Generate/Import**: name `database-url`, value
-   `postgresql+psycopg://kingsturnadmin:<password>@psql-kingsturn-pp.postgres.database.azure.com:5432/kingsturn?sslmode=require`.
+   `postgresql+psycopg://kingsturnadmin:<password>@psql-kingsturn-pol.postgres.database.azure.com:5432/kingsturn?sslmode=require`.
 2. `ca-kingsturn-api` → **Security → Identity → System assigned → On** → Save. (The app now has its own
    Entra identity.)
 3. Key Vault → **Access control (IAM) → Add role assignment → Key Vault Secrets User** → Members:
@@ -220,6 +292,10 @@ Which models we deploy is decided in planning; the steps are the same for each.
 1. Portal: search **Microsoft Foundry** → **Create** (a *Foundry resource*): resource group,
    name `aif-kingsturn-pp` 🌍, region **France Central**, default project name `proj-kingsturn` → Create.
 2. Open **[ai.azure.com](https://ai.azure.com)** (Foundry portal), select project `proj-kingsturn`.
+   - If it says **"You don't have permission to build agents in this project"**, click
+     **Assign me the Foundry User role**. Being subscription *Owner* only covers managing resources
+     (control plane); using models and agents inside a project (data plane) needs this separate role.
+     Wait 2–5 minutes for it to propagate, then reload the page.
 3. **Build → Catalog → Model catalog** → choose a model → **Deploy → Default settings**
    (deployment type **Global Standard** — runs wherever capacity exists, billed per token, broadest availability).
    Note the **deployment name** — the code uses it as the model identifier.
@@ -255,4 +331,12 @@ Update this table whenever you create or delete something, so the guide and Azur
 
 | Resource | Name | Created | Notes |
 | --- | --- | --- | --- |
-| _none yet_ | | | |
+| Resource group | `rg-kingsturn-dev` | 2026-12-03 | France Central |
+| Log Analytics workspace | `log-kingsturn-dev` | 2026-12-03 | Created with the first (Express) environment; reuse it |
+| Container Apps environment | `cae-kingsturn-dev` | 2026-12-03 | `WorkloadProfiles` mode, created with the CLI (two portal attempts produced Express and were deleted) |
+| Container app (API) | `ca-kingsturn-api` | 2026-12-03 | Internal ingress :8000, insecure allowed, 0–1 replicas, health probes |
+| Container app (web) | `ca-kingsturn-web` | 2026-12-03 | External ingress :8080, `API_UPSTREAM=http://ca-kingsturn-api`, 0–1 replicas — verified end to end |
+| Managed identity | `id-kingsturn-github` | 2026-12-03 | Federated credential for `environment:production` (immutable-ID subject format) |
+| Key Vault | `kv-kingsturn-pp` | 2026-12-03 | RBAC; owner has *Key Vault Secrets Officer* |
+| PostgreSQL flexible server | `psql-kingsturn-pol` | 2026-12-03 | **Poland Central**, B1ms, PG 17, 32 GiB, HA off; database `kingsturn`. Failed attempts in France Central and Italy North auto-deleted |
+| Foundry resource + project | `aif-kingsturn-pp` / `proj-kingsturn` | 2026-12-03 | France Central; owner needs the *Foundry User* role to use the project |

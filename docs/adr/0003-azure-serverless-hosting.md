@@ -32,7 +32,7 @@ flowchart LR
 | Frontend | **Azure Container Apps** — `kingsturn-web` image (nginx) | Serves the built SPA and reverse-proxies `/api` to the API → one origin, no CORS, no API URL baked into the build. Scales to zero. |
 | API | **Azure Container Apps** (Consumption, scale to zero), **internal** ingress | Not reachable from the internet; only the web app calls it. Same image as local dev. |
 | Long-running Runs | **Container Apps Jobs** (added when Runs exist) | No timeout pressure; scale to zero between Runs. |
-| Database | **Azure Database for PostgreSQL Flexible Server** (Burstable B1ms, PG 17) | Same engine as the local container. Stop when idle. Check *Free services* for included hours. |
+| Database | **Azure Database for PostgreSQL Flexible Server** (Burstable B1ms, PG 17) `psql-kingsturn-pol` in **Poland Central** | Same engine as the local container. Stop when idle. B1ms was unavailable to this subscription in France Central and Italy North (`SkuNotAvailable`); larger SKUs rejected on cost, so the database runs in another allowed region (~15–25 ms extra per query). |
 | AI models | **Microsoft Foundry** (Foundry resource + project, Global Standard deployments) | Other providers reachable through the same `ModelClient` port. |
 | Images | **GitHub Container Registry (GHCR)** | Free; repo is private, so Container Apps pull with a read-only token. |
 | Secrets | **Key Vault** (RBAC) + managed identity | No secrets in images, CI or app settings. |
@@ -46,6 +46,7 @@ flowchart LR
 | Option | Why not |
 | --- | --- |
 | Azure Static Web Apps (Free) for the frontend | **Blocked**: only offered in Central US, East US 2, West US 2, West Europe, East Asia — none allowed by the subscription policy (checked 2026-12-03). |
+| Container Apps **Express** environment | Faster cold starts and zero setup, but no service discovery, no insecure intra-environment HTTP, no Jobs, no system-assigned identity, no Key Vault references — all needed here. Use a standard *workload profiles* environment. |
 | Azure Functions (Python) | Timeout limits fit the API but not Runs; Durable Functions add a second programming model. |
 | Cosmos DB (serverless) | Analytical queries across Games/Turns are awkward; heavy local emulator. |
 | Azure SQL Database serverless | SQL Server drivers in Python containers add friction; Postgres has an identical local image. |

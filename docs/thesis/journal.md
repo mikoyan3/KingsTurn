@@ -18,6 +18,32 @@ Entry template:
 
 ---
 
+## 2026-12-03 — First portal attempt: Express environment
+
+**Built:** Guide section for creating a *standard* Container Apps environment, with a verification
+command and a Cloud Shell fallback.
+
+**Why this way:** Following the guide, the portal created an **Express** Container Apps environment,
+and creating the API app then failed with `ExpressAllowInsecureNotSupported`. Express (a newer, opinionated tier)
+lacks service discovery, insecure intra-environment HTTP, Jobs, system-assigned identities and Key
+Vault references, which KingsTurn needs for the web→API proxy, long-running Runs and secrets.
+
+**Surprises / problems:** The `environmentMode: Express` property is only visible with the newest ARM
+API version (`2026-07-01`); `az containerapp env show` with an older API version shows nothing unusual. Lesson: when
+a platform introduces a new tier, verify which tier a wizard picked, not just that creation succeeded.
+
+A second attempt through the portal's *Create new environment* wizard, explicitly on the *Workload
+profiles* tab, produced Express again. The exported deployment template (API `2026-03-02-preview`) does
+not set `environmentMode` at all, so the service default (Express) applies. The guide now creates the
+environment in Cloud Shell with an explicit `--environment-mode`; everything else stays in the portal.
+
+PostgreSQL B1ms creation in France Central failed with `SkuNotAvailable` although `list-skus` showed the
+SKU in all zones — the catalogue reflects regional offerings, not current capacity for a given
+subscription. Constraint from the owner: no larger (more expensive) SKU. Decision: try a neighbouring allowed region — Italy
+North — which failed the same way. Poland Central accepted B1ms (`psql-kingsturn-pol`); apps stay in France Central and the latency cost is small for this workload.
+
+**Open questions:** none.
+
 ## 2026-12-03 — Azure plan revised; portal setup guide
 
 **Built:** Step-by-step Azure portal guide; frontend production image now proxies `/api`; CD deploys two
