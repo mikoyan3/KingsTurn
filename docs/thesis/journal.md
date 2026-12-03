@@ -37,6 +37,11 @@ profiles* tab, produced Express again. The exported deployment template (API `20
 not set `environmentMode` at all, so the service default (Express) applies. The guide now creates the
 environment in Cloud Shell with an explicit `--environment-mode`; everything else stays in the portal.
 
+PostgreSQL B1ms creation in France Central failed with `SkuNotAvailable` although `list-skus` showed the
+SKU in all zones — the catalogue reflects regional offerings, not current capacity for a given
+subscription. Constraint from the owner: no larger (more expensive) SKU. Decision: database in Italy
+North, apps stay in France Central; the latency cost is small for this workload.
+
 **Open questions:** none.
 
 ## 2026-12-03 — Azure plan revised; portal setup guide

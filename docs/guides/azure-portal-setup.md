@@ -33,8 +33,9 @@ append your initials, e.g. `pp`.
 | Microsoft Foundry resource 🌍 | `aif-kingsturn-pp` |
 | Foundry project | `proj-kingsturn` |
 
-**Region for everything: France Central.** Your subscription only allows five regions; picking any other
-one fails with a policy error.
+**Region for everything: France Central — except PostgreSQL, which lives in Italy North** (B1ms was
+unavailable to this subscription in France Central, see 2.2). Your subscription only allows five
+regions; picking any other one fails with a policy error.
 
 ---
 
@@ -238,8 +239,17 @@ for *this repository's `production` environment* — no password is stored anywh
 ### 2.2 PostgreSQL Flexible Server
 
 1. Search **Azure Database for PostgreSQL flexible servers** → **Create**.
-2. **Basics**: resource group, server name `psql-kingsturn-pp` 🌍, region France Central,
-   PostgreSQL version **17** (matches our Docker image), workload type **Development**.
+2. **Basics**: resource group `rg-kingsturn-dev`, server name `psql-kingsturn-pp` 🌍, region
+   **Italy North**, PostgreSQL version **17** (matches our Docker image), workload type **Development**.
+
+   > Why Italy North: on 2026-12-03 creating B1ms in France Central failed with `SkuNotAvailable`
+   > ("Specified SKU is not supported in this region") even though the SKU catalogue lists it —
+   > Microsoft documents this as regional/temporary capacity. Larger sizes were rejected on cost.
+   > A resource group can hold resources from several regions, so the server still goes in
+   > `rg-kingsturn-dev`. Cost of the split: ~15–25 ms extra per query and cents of inter-region
+   > traffic. If Italy North also fails, try Poland Central; or request France Central access via
+   > *Help + support → Service and subscription limits (quotas) → Azure Database for PostgreSQL
+   > Flexible Server → Region access*.
    - **Configure server**: tier **Burstable**, size **Standard_B1ms**, storage **32 GiB**, storage
      autogrow **off**, backup retention **7 days**, backup redundancy **locally redundant** → Save.
    - High availability: **Disabled**.

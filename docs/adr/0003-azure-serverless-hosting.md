@@ -32,7 +32,7 @@ flowchart LR
 | Frontend | **Azure Container Apps** — `kingsturn-web` image (nginx) | Serves the built SPA and reverse-proxies `/api` to the API → one origin, no CORS, no API URL baked into the build. Scales to zero. |
 | API | **Azure Container Apps** (Consumption, scale to zero), **internal** ingress | Not reachable from the internet; only the web app calls it. Same image as local dev. |
 | Long-running Runs | **Container Apps Jobs** (added when Runs exist) | No timeout pressure; scale to zero between Runs. |
-| Database | **Azure Database for PostgreSQL Flexible Server** (Burstable B1ms, PG 17) | Same engine as the local container. Stop when idle. Check *Free services* for included hours. |
+| Database | **Azure Database for PostgreSQL Flexible Server** (Burstable B1ms, PG 17) in **Italy North** | Same engine as the local container. Stop when idle. B1ms was unavailable to this subscription in France Central (`SkuNotAvailable`); larger SKUs rejected on cost, so the database runs in a neighbouring allowed region (~15–25 ms extra per query). |
 | AI models | **Microsoft Foundry** (Foundry resource + project, Global Standard deployments) | Other providers reachable through the same `ModelClient` port. |
 | Images | **GitHub Container Registry (GHCR)** | Free; repo is private, so Container Apps pull with a read-only token. |
 | Secrets | **Key Vault** (RBAC) + managed identity | No secrets in images, CI or app settings. |
