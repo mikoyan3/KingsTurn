@@ -1,4 +1,4 @@
-"""Liveness endpoint used by Docker, Azure Container Apps probes and the frontend."""
+"""Health endpoints: liveness for probes, and the database status for people and dashboards."""
 
 from typing import Literal
 
@@ -12,6 +12,14 @@ from kingsturn.config import Environment
 router = APIRouter(tags=["ops"])
 
 
+class HealthResponse(BaseModel):
+    """Service status reported by ``GET /api/health``."""
+
+    status: Literal["ok"]
+    version: str
+    environment: Environment
+
+
 class DatabaseHealthResponse(BaseModel):
     """Database state. ``schema_up_to_date`` is ``null`` when the database cannot be asked."""
 
@@ -19,29 +27,26 @@ class DatabaseHealthResponse(BaseModel):
     schema_up_to_date: bool | None
 
 
-class HealthResponse(BaseModel):
-    """Service status reported by ``GET /api/health``."""
-
-    status: Literal["ok"]
-    version: str
-    environment: Environment
-    database: DatabaseHealthResponse
-
-
 @router.get("/health")
 def get_health(request: Request) -> HealthResponse:
-    """Report that the API process is up, with its version, environment and database state.
+    """Liveness: the API process is up. Used by Docker and Azure Container Apps probes.
 
-    ``status`` stays ``ok`` while the process runs, even if the database is unreachable: this is a
-    liveness check, and restarting the API would not fix the database.
+    Deliberately does no I/O, so it answers instantly even when the database is stopped or slow;
+    restarting the API would not fix the database anyway.
     """
-    database = request.app.state.dependencies.database
-    db_health = database.health() if database is not None else NOT_CONFIGURED
     return HealthResponse(
         status="ok",
         version=__version__,
         environment=request.app.state.settings.environment,
-        database=DatabaseHealthResponse(
-            status=db_health.status, schema_up_to_date=db_health.schema_up_to_date
-        ),
     )
+
+
+@router.get("/health/database")
+def get_database_health(request: Request) -> DatabaseHealthResponse:
+    """Whether the database is reachable and its schema is at the newest migration.
+
+    Not for probes: it opens a connection and may take up to the connect timeout to answer.
+    """
+    database = request.app.state.dependencies.database
+    health = database.health() if database is not None else NOT_CONFIGURED
+    return DatabaseHealthResponse(status=health.status, schema_up_to_date=health.schema_up_to_date)

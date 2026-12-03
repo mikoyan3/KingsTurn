@@ -25,8 +25,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   definitions (lineup, Tool sets, budgets, metrics, Referee settings) and the `kingsturn-ui` project skill.
 
 - Persistence groundwork: SQLAlchemy 2 + Alembic migrations shipped in the backend package, a
-  `migrate` Compose service, and backend tests against real PostgreSQL (local and CI). `GET /api/health`
-  now reports database status and whether the schema is up to date.
+  `migrate` Compose service, and backend tests against real PostgreSQL (local and CI). New
+  `GET /api/health/database` reports database status and whether the schema is up to date.
 
 ### Changed
 

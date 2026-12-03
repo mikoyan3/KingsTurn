@@ -63,6 +63,12 @@ def migrated_database_url(database_server: DatabaseServer) -> URL:
 
 
 @pytest.fixture
+def empty_database_url(database_server: DatabaseServer) -> str:
+    """A fresh database with no migrations applied."""
+    return database_server.create().render_as_string(hide_password=False)
+
+
+@pytest.fixture
 def database(migrated_database_url: URL) -> Iterator[Database]:
     """A migrated database with every table emptied before the test runs."""
     db = Database(migrated_database_url.render_as_string(hide_password=False))

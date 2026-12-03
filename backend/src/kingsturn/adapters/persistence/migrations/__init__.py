@@ -4,6 +4,7 @@ Run them with ``python -m kingsturn.adapters.persistence.migrations`` (reads
 ``KINGSTURN_DATABASE_URL``), or call :func:`upgrade_to_head` from code.
 """
 
+from functools import cache
 from pathlib import Path
 
 from alembic import command
@@ -27,8 +28,9 @@ def upgrade_to_head(url: str) -> None:
     command.upgrade(_config(url), "head")
 
 
+@cache
 def head_revision() -> str | None:
-    """The newest migration revision shipped with this code."""
+    """The newest migration revision shipped with this code (read once per process)."""
     return ScriptDirectory.from_config(_config()).get_current_head()
 
 

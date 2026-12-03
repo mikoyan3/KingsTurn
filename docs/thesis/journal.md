@@ -32,8 +32,11 @@ PostgreSQL 17, locally and as a CI service container.
   the future Azure Job.
 - **Each test session gets its own throwaway database** on the configured server, migrated to head and
   dropped afterwards. Tests then exercise the real migrations and never touch development data.
-- **The health check stays `ok` when the database is down.** It is a liveness probe, and restarting the
-  API would not fix the database.
+- **Liveness never touches the database.** The first version reported the database inside
+  `/api/health`. Code review caught that a stopped Azure database (the documented idle practice) would
+  then make every probe wait for the connect timeout, and Azure would restart the API in a loop. The
+  database status moved to `/api/health/database`, and any database error counts as "unreachable"
+  instead of failing the request.
 
 **Surprises / problems:** None so far. `docker compose up --wait` treats a one-shot service that exits
 successfully as fine, so the CI smoke test needed no change.

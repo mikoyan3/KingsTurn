@@ -50,8 +50,9 @@ this deletes all local data).
   `uv run python -m kingsturn.adapters.persistence.migrations` with `KINGSTURN_DATABASE_URL` set).
 - New migration: add the next numbered file in the package's `migrations/versions/` folder, with
   `down_revision` set to the previous one. An autogenerate helper arrives with the first tables (#18).
-- `GET /api/health` reports the database as `ok` / `unreachable` / `not-configured`, and whether the
-  schema is at the newest migration.
+- `GET /api/health/database` reports the database as `ok` / `unreachable` / `not-configured`, and
+  whether the schema is at the newest migration. `GET /api/health` (liveness, used by probes) never
+  touches the database, so a stopped database cannot make the API restart.
 
 **Tests use a real PostgreSQL.** Each test session creates its own throwaway database on the server
 named by `KINGSTURN_TEST_DATABASE_URL` (default: the Compose `db` on 127.0.0.1:5432), migrates it to

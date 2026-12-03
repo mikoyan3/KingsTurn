@@ -5,7 +5,7 @@ from typing import Literal
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import SQLAlchemyError
 
 from kingsturn.adapters.persistence.migrations import current_revision, head_revision
 
@@ -40,7 +40,9 @@ class Database:
         try:
             with self.engine.connect() as connection:
                 revision = current_revision(connection)
-        except OperationalError:
+        except SQLAlchemyError:
+            # Connection failures, missing privileges, a broken migration table: all mean the
+            # database cannot answer the question, which is what this status reports.
             return DatabaseHealth(status="unreachable", schema_up_to_date=None)
         return DatabaseHealth(status="ok", schema_up_to_date=revision == head_revision())
 
