@@ -61,6 +61,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Fixed
 
+- An empty reply (no content, no tool call — e.g. a reasoning Model cut off at the output-token limit) is
+  no longer sent back to the Provider as an empty assistant message, which could be rejected and abort the
+  Game. The Turn plays on with the reminder message, as the Turn budget intends (#55).
 - A NUL character in Model or Provider text no longer fails storing the Turn (#56, ADR-0017): it is
   stored as ␀ (U+2400) and the row's new `nul_replaced` flag is set (migration `0003`, exposed in
   `GET /api/games/{id}`). Raw requests and parsed responses stay byte for byte.

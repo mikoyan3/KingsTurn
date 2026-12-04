@@ -178,7 +178,11 @@ class _Turn:
             )
             for failure in response.transient_failures
         )
-        self._messages.append(response.as_message())
+        if response.content or response.tool_calls:
+            self._messages.append(response.as_message())
+        # An empty reply (e.g. cut off at the output-token limit while reasoning) is not sent back:
+        # an assistant message with neither content nor tool calls may be rejected by the Provider,
+        # which would abort the Game for a call the Turn budget treats as merely wasted (#55).
         if not response.tool_calls:
             self._messages.append(UserMessage(self._harness.no_tool_call_reminder))
             return
