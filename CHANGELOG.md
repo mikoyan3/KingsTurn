@@ -44,6 +44,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   migrate step now also seeds the Slice 1 configuration (Experiment, Harness version `native-bare-v1`,
   two Agents). ADR-0016: a model call that fails for good aborts the Game without a result.
 
+- Structured logging (#47): KingsTurn logs one JSON object per line to stdout with a request ID;
+  every HTTP request gets an `X-Request-ID` (a safe incoming one is kept) that is returned in the
+  response. Foundry retries and database health failures now log a WARNING; log level via
+  `KINGSTURN_LOG_LEVEL`.
+
 ### Changed
 
 - `ModelClient.complete` is asynchronous (ADR-0015, #40): the Foundry adapter uses `httpx.AsyncClient`,

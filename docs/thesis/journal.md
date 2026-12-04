@@ -18,6 +18,32 @@ Entry template:
 
 ---
 
+## 2026-12-04 — Structured logging with request IDs (#47)
+
+**Built:** `kingsturn.observability`: JSON log lines on stdout, a request-ID middleware (`X-Request-ID`
+in and out), and a log-record factory that stamps the ID on every record. WARNINGs for each Foundry
+retry and for a failed database health check; `KINGSTURN_LOG_LEVEL`.
+
+**Why this way:** The backend had no logging at all, and #54 had just added the first `logger.exception`
+calls, which went to Python's last-resort handler with no timestamp. JSON lines because Container Apps
+ships stdout to Log Analytics, where JSON fields become queryable columns; one request ID because a Game
+runs inside one request today (and inside one worker job later, #19), so the ID ties every line of a
+Game together. Plain `logging` plus ~100 lines instead of structlog or OpenTelemetry now: no new
+dependency, and OpenTelemetry can sit on the same records once Application Insights exists.
+
+**Surprises / problems:** The first version stamped the ID in a handler filter, which only runs inside
+that handler: pytest's `caplog` (and any future exporter) would have seen records without it. Stamping at
+record creation (`logging.setLogRecordFactory`) fixes it for every handler. Incoming `X-Request-ID` values
+are validated — otherwise a client could inject newlines or quotes into log lines and headers.
+
+**AI-assisted development notes:** Test first (6 tests): generated, kept and rejected request IDs; one
+WARNING with the request ID for a refused database connection (password masked); one WARNING with
+model, attempt, status and sleep for a 429 that is retried.
+
+**Open questions:** Uvicorn's access log is still plain text; switching it to JSON belongs with the
+Application Insights work. Whether to log every model call at INFO (one line per call) — useful for
+watching live runs, noisy for long Experiments; decide during #19.
+
 ## 2026-12-04 — Bounded internal-error text (#59)
 
 **Built:** `InfrastructureEvent.internal_error` keeps the exception type and at most 500 characters of the

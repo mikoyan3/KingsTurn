@@ -13,6 +13,7 @@ from kingsturn.adapters.providers.foundry import FoundryModelClient, entra_token
 from kingsturn.application.ports.model_client import ModelClient
 from kingsturn.application.ports.tools import ToolServer
 from kingsturn.config import Settings, get_settings
+from kingsturn.observability import RequestIdMiddleware, configure_logging
 
 
 @dataclass(frozen=True)
@@ -47,6 +48,7 @@ def create_app(
 ) -> FastAPI:
     """Build the FastAPI application. Tests pass their own ``settings`` and ``dependencies``."""
     settings = settings or get_settings()
+    configure_logging(settings.log_level)
     app = FastAPI(
         title="KingsTurn API",
         version=__version__,
@@ -59,7 +61,10 @@ def create_app(
         allow_origins=settings.cors_origins,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["X-Request-ID"],
     )
+    # Outermost, so every line written while handling a request carries its ID.
+    app.add_middleware(RequestIdMiddleware)
     app.include_router(health.router, prefix="/api")
     app.include_router(games.router, prefix="/api")
     return app

@@ -6,6 +6,7 @@ default (``DefaultAzureCredential``: Azure CLI locally, managed identity in Azur
 """
 
 import json
+import logging
 import math
 import random
 import time
@@ -37,6 +38,8 @@ from kingsturn.application.ports.model_client import (
     TransientFailure,
     UserMessage,
 )
+
+logger = logging.getLogger(__name__)
 
 COGNITIVE_SERVICES_SCOPE = "https://cognitiveservices.azure.com/.default"
 DEFAULT_TIMEOUT_SECONDS = 300.0
@@ -122,6 +125,16 @@ class FoundryModelClient:
                     failure.earlier_failures = tuple(failures)
                     failure.retries = attempt - 1
                     raise
+                logger.warning(
+                    "Model call failed; retrying",
+                    extra={
+                        "model": request.model,
+                        "attempt": attempt,
+                        "status_code": failure.status_code,
+                        "sleep_seconds": wait,
+                        "error": str(failure),
+                    },
+                )
                 failures.append(
                     TransientFailure(
                         message=str(failure),
