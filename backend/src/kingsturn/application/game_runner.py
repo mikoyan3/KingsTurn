@@ -1,6 +1,7 @@
 """Plays one Game between two Agents, Turn by Turn, storing each Turn as it ends.
 
-A Game never stays ``running`` after ``play_game`` returns or raises (#54). An error while a Turn is
+A Game never stays ``running`` after ``play_game`` returns or raises (#54); the one exception is
+cancellation, when the app is shutting down (#66). An error while a Turn is
 played aborts that Turn and the Game, recorded as an ``internal_error`` event (ADR-0016). An
 error while storing the Game cannot be trusted to be recorded, so the runner marks the Game aborted
 as best it can and re-raises.
@@ -51,7 +52,7 @@ async def play_game(
     games: GameRepository,
     now: Clock,
 ) -> UUID:
-    """Play the Game to its end and return its id. Every Turn is stored as soon as it ends."""
+    """Record a running Game, play it to its end and return its id."""
     game_id = games.create_game(
         experiment_id=setup.experiment_id,
         white=setup.white,
@@ -59,6 +60,26 @@ async def play_game(
         start_fen=setup.start_fen,
         started_at=now(),
     )
+    await play_recorded_game(
+        game_id, setup, model_client=model_client, tool_server=tool_server, games=games, now=now
+    )
+    return game_id
+
+
+async def play_recorded_game(
+    game_id: UUID,
+    setup: GameSetup,
+    *,
+    model_client: ModelClient,
+    tool_server: ToolServer,
+    games: GameRepository,
+    now: Clock,
+) -> None:
+    """Play a Game that is already recorded as running (created, or claimed from the queue).
+
+    Every Turn is stored as soon as it ends. A cancellation (the app shutting down) is not an error:
+    it propagates and leaves the Game ``running`` for the stale-Game sweep.
+    """
     board = chess.Board(setup.start_fen)
     try:
         await _play(game_id, setup, board, model_client, tool_server, games, now)
@@ -69,7 +90,6 @@ async def play_game(
         except Exception:
             logger.exception("Could not mark Game %s aborted", game_id)
         raise
-    return game_id
 
 
 async def _play(

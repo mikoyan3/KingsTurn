@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     # Authenticates with Microsoft Entra ID unless an API key is set.
     foundry_endpoint: str | None = None
     foundry_api_key: SecretStr | None = None
+    # How long the Game worker waits before looking for queued Games again when there are none.
+    game_poll_interval_seconds: float = 1.0
     # Level for KingsTurn's own loggers (JSON lines on stdout, see kingsturn.observability).
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 

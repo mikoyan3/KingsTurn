@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID
 
+import chess
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict, computed_field
 
@@ -13,7 +14,6 @@ from kingsturn.adapters.persistence.repositories import (
     SqlGameRepository,
 )
 from kingsturn.adapters.persistence.tables import AgentRow, HarnessVersionRow
-from kingsturn.application.game_runner import GameSetup, play_game
 from kingsturn.domain.pricing import total_cost
 
 router = APIRouter(tags=["games"])
@@ -92,9 +92,10 @@ class StartGameRequest(BaseModel):
 
 
 class GameCreatedResponse(BaseModel):
-    """The Game that was played."""
+    """The Game that was queued. Poll ``GET /api/games/{id}`` for its progress."""
 
     id: UUID
+    status: str
 
 
 class ModelCallResponse(_Response):
@@ -247,12 +248,13 @@ def list_experiments(request: Request) -> list[ExperimentResponse]:
 
 @router.post("/games", status_code=status.HTTP_201_CREATED)
 async def start_game(body: StartGameRequest, request: Request) -> GameCreatedResponse:
-    """Play a Game between two Agents of an Experiment, to its end.
+    """Queue a Game between two Agents of an Experiment and return at once.
 
-    Runs synchronously for now: the response arrives when the Game is over. A Turn forfeited by
-    exceeding its Turn budget loses the Game; a Provider that stays unavailable, or an internal
-    error while a Turn is played, aborts it without a result. Read the outcome and the full trace
-    with ``GET /api/games/{id}``.
+    The Game is recorded as ``queued``; a background worker in the API process plays queued Games
+    one at a time (``queued``, ``running``, then ``finished`` or ``aborted``). Every Turn is stored
+    as it ends, so ``GET /api/games/{id}`` shows the Game's progress while it runs. A Turn
+    forfeited by exceeding its Turn budget loses the Game; a Provider that stays unavailable, or an
+    internal error while a Turn is played, aborts it without a result.
     """
     database = _database(request)
     dependencies = request.app.state.dependencies
@@ -270,14 +272,14 @@ async def start_game(body: StartGameRequest, request: Request) -> GameCreatedRes
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "Both Agents must belong to the Experiment."
         )
-    game_id = await play_game(
-        GameSetup(experiment_id=body.experiment_id, white=white, black=black),
-        model_client=dependencies.model_client,
-        tool_server=dependencies.tool_server,
-        games=SqlGameRepository(database),
-        now=lambda: datetime.now(UTC),
+    game_id = SqlGameRepository(database).queue_game(
+        experiment_id=body.experiment_id,
+        white=white,
+        black=black,
+        start_fen=chess.STARTING_FEN,
+        queued_at=datetime.now(UTC),
     )
-    return GameCreatedResponse(id=game_id)
+    return GameCreatedResponse(id=game_id, status="queued")
 
 
 @router.get("/games/{game_id}")

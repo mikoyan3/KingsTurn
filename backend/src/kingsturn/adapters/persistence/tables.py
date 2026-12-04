@@ -81,7 +81,8 @@ class GameRow(Base):
     white_agent_id: Mapped[UUID] = mapped_column(ForeignKey("agents.id"))
     black_agent_id: Mapped[UUID] = mapped_column(ForeignKey("agents.id"))
     start_fen: Mapped[str] = mapped_column(String(100))
-    # running | finished | aborted
+    # queued | running | finished | aborted. ``started_at`` is when the Game was queued, then
+    # when a worker claimed it.
     status: Mapped[str] = mapped_column(String(16))
     result: Mapped[str | None] = mapped_column(String(8))
     termination: Mapped[str | None] = mapped_column(String(32))

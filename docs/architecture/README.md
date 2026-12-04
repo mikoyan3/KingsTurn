@@ -70,7 +70,8 @@ plus `web-prod` (the exact nginx image deployed to Azure) under the `prod` profi
 backend/src/kingsturn/
   domain/        pure, no I/O. chess_rules: reading moves, endings, replay (done);
                  Game, Turn, Agent, Harness, metrics                             (TBD)
-  application/   agent_loop (one Turn), game_runner (one Game), turn_tools (Tool functions);
+  application/   agent_loop (one Turn), game_runner (one Game), game_worker (plays queued Games),
+                 turn_tools (Tool functions);
                  ports: ModelClient (async, ADR-0015), ToolServer, Configuration- and
                  GameRepository
   adapters/
@@ -108,12 +109,54 @@ frontend/src/
 
 ## 6. Runtime view
 
-### A Game (Slice 1, #18)
+### A Game (Slice 1, #18; background worker, #66)
 
-`POST /api/games` runs a Game to its end (synchronously for now; #19 moves it to a background worker).
-The Game runner (`application/game_runner.py`) asks each side's Agent for a Turn, stores the Turn as soon
-as it ends, applies the move, and checks the chess endings (`domain/chess_rules.py`). `GET
-/api/games/{id}` reads the Game back with every Turn and its trace.
+`POST /api/games` only **queues** a Game and returns at once (`201`, status `queued`). A background
+worker plays queued Games, one at a time: `queued` → `running` → `finished` or `aborted`. The Game
+runner (`application/game_runner.py`) asks each side's Agent for a Turn, stores the Turn as soon as it
+ends, applies the move, and checks the chess endings (`domain/chess_rules.py`). `GET /api/games/{id}`
+reads the Game back with every Turn and its trace, also while it is still `running`.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Client
+    participant A as API (POST /api/games)
+    participant DB as GameRepository
+    participant W as GameWorker<br/>(lifespan task)
+    participant R as Game runner
+
+    C->>A: start a Game (Experiment, two Agents)
+    A->>DB: queue_game → status queued
+    A-->>C: 201 {id, status: queued}
+    loop every poll interval while nothing is queued
+        W->>DB: claim_next_queued
+    end
+    W->>DB: claim_next_queued (FOR UPDATE SKIP LOCKED) → status running
+    W->>R: play_recorded_game under request ID "game-<id>"
+    loop each Turn
+        R->>DB: add_turn
+        C->>A: GET /api/games/{id}
+        A-->>C: status running + the Turns so far
+    end
+    R->>DB: finish_game / abort_game → finished / aborted
+```
+
+The worker (`application/game_worker.py`, `GameWorker.run_once` / `run_forever`) is a plain class over
+the `GameRepository` port. Today the API process runs `run_forever` as a task of its FastAPI lifespan
+(only when a database and a Model client are configured); the same class can later run in a Container
+Apps Job (#35). Rules it keeps:
+
+- **One Game at a time** per worker; several workers are safe because `claim_next_queued` is atomic
+  (`SELECT … FOR UPDATE SKIP LOCKED` in one transaction that also sets `running`), so each queued Game
+  is played by exactly one of them, oldest first. While a Game is queued `started_at` is when it was
+  queued; the claim overwrites it with the moment play begins.
+- **Each Game has its own log ID**: its lines carry `request_id` `game-<game id>` (see `observability`).
+- **A failing Game never stops the worker**: the runner has already marked it `aborted`; the worker
+  logs it and claims the next one. A failure to claim (database down) is logged and retried after the
+  poll interval (`KINGSTURN_GAME_POLL_INTERVAL_SECONDS`, default 1 s).
+- **Clean shutdown**: the lifespan cancels the worker task. A Game being played is left `running` with
+  its Turns so far; the stale-Game sweep (#68) will deal with it at the next start.
 
 ### A Turn (the Agent loop)
 

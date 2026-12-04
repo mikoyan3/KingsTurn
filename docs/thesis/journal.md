@@ -18,6 +18,46 @@ Entry template:
 
 ---
 
+## 2026-12-04 — Games are played in a background worker (#66)
+
+**Built:** `POST /api/games` now records the Game as `queued` and returns `201` at once. A
+`GameWorker` (`application/game_worker.py`) claims queued Games with `GameRepository.claim_next_queued`
+(`SELECT … FOR UPDATE SKIP LOCKED` plus `status = 'running'` in one transaction) and plays each with the
+unchanged Game runner (`play_game` now = create a running Game + `play_recorded_game`). The FastAPI
+lifespan runs `run_forever()` as a task and cancels it on shutdown. Every Game is played under the log
+request ID `game-<id>`. No migration: `status` was already a free string. ADR-0019.
+
+**Why this way:** A Game is minutes to hours of model calls and cannot live inside a request. The
+database is the queue because it is already the system of record and `SKIP LOCKED` gives the one
+guarantee we need (a Game is handed to exactly one worker) without a broker. The worker is a plain
+application-layer class with an injectable sleep and a `request_context` callable instead of importing
+`observability`, so it keeps the dependency rule and can be started by a Container Apps Job (#35)
+unchanged. A failing Game never kills the loop: `play_recorded_game` has already marked it aborted
+(#54), so the worker logs and claims the next one; only a failing claim (database down) backs off and
+retries.
+
+**Surprises / problems:** (1) Games are claimed oldest-first by `started_at`, and there is no `queued_at`
+column, so the claim overwrites `started_at` with the moment play begins — the queue wait is lost. Kept
+instead of adding a migration while 0004 is being written in parallel; add a column if wait time matters
+for the thesis. (2) `with_for_update` on `GameRow` needs `of=GameRow`: the Agents are joined eagerly and
+Postgres refuses `FOR UPDATE` on the nullable side of an outer join. (3) Testing "readable while it
+runs" without sleeping: the fake Model is wrapped in a gate that waits in a *thread* (`to_thread`), since
+blocking the event loop would also block the API requests the test is making on the same loop; each model
+call announces itself on a semaphore, so the test blocks on events, never on time. Only "wait until
+over" polls, and that is merely an upper bound. (4) Cancelling the worker mid-Game needed no code:
+`CancelledError` is a `BaseException`, so neither the Agent loop's nor the runner's `except Exception`
+turns a shutdown into an aborted Game — the Game stays `running` for the sweep (#68).
+
+**AI-assisted development notes:** Test first at two seams: the repository claim (including 12
+concurrent claims over 6 Games on real Postgres) and the worker (`run_once`, `run_forever`, cancel),
+then the API lifecycle test. Existing API tests kept their coverage through a `start_game` helper that
+now posts and waits for the worker.
+
+**Open questions:** One worker per API replica means one Game at a time per replica; is that enough for
+an Experiment's schedule (#69 onward), or do Games of an Experiment run in parallel on Jobs? The worker
+shares the API's event loop and the repositories are still synchronous SQLAlchemy — does a long write
+ever stall a live request? Whether to expose `queued_at`.
+
 ## 2026-12-04 — Price table v1: cost of every model call (#67)
 
 **Built:** `kingsturn.domain.pricing` (a versioned `PriceTable`, `Decimal` money, `total_cost`), with
