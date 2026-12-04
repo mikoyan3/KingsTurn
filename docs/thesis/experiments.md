@@ -171,7 +171,7 @@ forfeited Turn loses the Game (ADR-0010):
 | `ModelClientNotConfigured` | 401, 403, 404, Entra authentication failure | nobody: operator fault, the run stops |
 | `ModelRequestRejected` | 400, 422: the Provider refused this request | decided by the Agent loop (#18) |
 | `MalformedResponse` (a `ModelRequestRejected`) | 200 whose body is not a well-formed completion; raw body kept | decided by the Agent loop (#18) |
-| any other exception (#54) | a KingsTurn bug, an MCP tool-server fault, an unrenderable Turn message template | nobody: `internal_error` event, Game aborted |
+| any other exception (#54) | a KingsTurn bug, an MCP tool-server fault, an unrenderable Turn message template | nobody: `internal_error` event, Game aborted — unless the Turn's move was already accepted, then the move stands (#58) |
 
 A read timeout is marked `possibly_billed`: the Provider may have run the request, so its tokens may be
 missing from the cost totals.

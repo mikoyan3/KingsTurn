@@ -61,6 +61,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Fixed
 
+- An internal error after the Turn's move was accepted (e.g. the MCP tool session failing to close) no
+  longer throws the move away and aborts the Game: the move stands and the error is recorded as an
+  `internal_error` event on the Turn (#58).
 - An empty reply (no content, no tool call — e.g. a reasoning Model cut off at the output-token limit) is
   no longer sent back to the Provider as an empty assistant message, which could be rejected and abort the
   Game. The Turn plays on with the reminder message, as the Turn budget intends (#55).

@@ -18,6 +18,25 @@ Entry template:
 
 ---
 
+## 2026-12-04 — An accepted move survives a tool-session close error (#58)
+
+**Built:** `play_turn` checks the Turn's outcome when it catches an internal error: before a move is
+accepted the Turn is aborted as in #54; after, the move stands and the error is only recorded as an
+`internal_error` event on the Turn.
+
+**Why this way:** Found by reviewing #54's own fix: its handler wrapped the whole `async with` block,
+including the session's close. Aborting there would charge the Game's result to KingsTurn's plumbing
+after the Agent had already acted correctly, which is the same unfairness ADR-0010 rules out for
+Provider failures. The accepted move was validated against the position by the Tool itself, so keeping
+it is safe.
+
+**Surprises / problems:** None; the test wraps the real MCP tool server in a session that raises on close,
+so every Turn of a Fool's-mate Game hits the path and the Game still ends 0-1.
+
+**AI-assisted development notes:** Ticket filed from the code review of #57; fixed test-first.
+
+**Open questions:** None.
+
 ## 2026-12-04 — Empty truncated replies are not sent back (#55)
 
 **Built:** The Agent loop appends a Model reply to the conversation only if it has content or tool calls.
