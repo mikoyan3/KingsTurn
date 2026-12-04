@@ -180,6 +180,43 @@ def test_a_text_reply_without_a_tool_call_gets_the_reminder(
     )
 
 
+def test_an_empty_truncated_reply_is_not_sent_back_and_the_turn_plays_on(
+    api: TestClient, fake: FakeModelClient
+) -> None:
+    # A reasoning Model spends its whole output budget thinking: no content, no tool call (#55).
+    truncated = Reply(content=None, reasoning_content="Let me think…", output_tokens=8000)
+    fake.add(truncated, *(submit_move(move) for move in FOOLS_MATE))
+
+    game = start_game(api)
+
+    assert game["result"] == "0-1"
+    first = game["turns"][0]
+    assert first["model_call_count"] == 2
+    assert first["outcome"] == "move"
+    retry = fake.requests[1]
+    assert [type(m).__name__ for m in retry.messages] == [
+        "SystemMessage",
+        "UserMessage",
+        "UserMessage",
+    ]
+    assert retry.messages[-1].content == (
+        "You did not call a tool. Submit your move by calling the submit_move tool."
+    )
+
+
+def test_a_reply_with_only_text_is_still_sent_back(api: TestClient, fake: FakeModelClient) -> None:
+    fake.add(Reply(content="I like f3."), *(submit_move(move) for move in FOOLS_MATE))
+
+    start_game(api)
+
+    assert [type(m).__name__ for m in fake.requests[1].messages] == [
+        "SystemMessage",
+        "UserMessage",
+        "AssistantMessage",
+        "UserMessage",
+    ]
+
+
 # --- Turn budget and Forfeits -------------------------------------------------------------------
 
 

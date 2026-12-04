@@ -61,6 +61,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Fixed
 
+- An empty reply (no content, no tool call — e.g. a reasoning Model cut off at the output-token limit) is
+  no longer sent back to the Provider as an empty assistant message, which could be rejected and abort the
+  Game. The Turn plays on with the reminder message, as the Turn budget intends (#55).
 - A Game that crashes mid-play no longer stays `running` forever (#54). Any unexpected error while a
   Turn is played (a KingsTurn bug, an MCP fault, a Turn message template that cannot be rendered)
   aborts the Turn and the Game, keeps the trace so far, logs the traceback and stores an
