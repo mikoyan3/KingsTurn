@@ -238,6 +238,8 @@ The catalogue is in [`experiments.md`](experiments.md). See
 - Exceeding a limit is a **Forfeit**, and a Forfeit loses the Game.
 - There are no wall-clock limits.
 - Provider failures are retried, never charged to the Agent, and logged as infrastructure events.
+  A failure that persists, or an internal error in KingsTurn itself, aborts the Game without a
+  result (ADR-0016, amended in #54).
 
 See [ADR-0010](../adr/0010-forfeited-turn-loses-the-game.md).
 

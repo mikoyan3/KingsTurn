@@ -67,8 +67,12 @@ def rate_limited(retry_after_seconds: float = 1.0) -> TransientFailure:
     )
 
 
-class ScriptExhausted(AssertionError):  # noqa: N818 - reads as a test failure
-    """The code under test made more model calls than the test scripted."""
+class ScriptExhausted(BaseException):
+    """The code under test made more model calls than the test scripted.
+
+    A ``BaseException`` so the Agent loop's internal-error handler (#54) cannot turn a scripting
+    mistake into an aborted Game: the test fails loudly instead.
+    """
 
 
 class FakeModelClient:
