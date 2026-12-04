@@ -162,7 +162,9 @@ Apps Job (#35). Rules it keeps:
   `aborted`, result `*`, with the interrupted Turn stored as an aborted Turn carrying an `orphaned`
   infrastructure event (visible in `GET /api/games/{id}`). `queued` Games are untouched. Valid only
   while there is one worker: with several, "running at start-up" no longer proves a Game is orphaned
-  (it needs an owner id plus a lease or heartbeat, #35).
+  (it needs an owner id plus a lease or heartbeat, #35). A rollout overlap is such a case: the old
+  revision's Game writes are refused once the Game is aborted (`GameNoLongerRunning`), so it is lost,
+  not corrupted.
 
 ### A Turn (the Agent loop)
 

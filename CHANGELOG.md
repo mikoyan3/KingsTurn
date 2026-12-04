@@ -72,7 +72,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   killed or shut-down process) is aborted, result `*`, with an infrastructure event of kind `orphaned`
   on the interrupted Turn (`GET /api/games/{id}`); queued Games are untouched, the sweep is logged
   and idempotent. Valid for a single worker only (ADR-0016 amendment). `GameRepository` gains
-  `running_games` and `abort_orphaned_game`; no schema change.
+  `running_games` and `abort_orphaned_game`; no schema change. A Game that is no longer `running` refuses
+  further Turns and results (`GameNoLongerRunning`), so a rollout's old revision cannot corrupt a Game the
+  new revision swept.
 
 ### Changed
 

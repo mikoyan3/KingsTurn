@@ -17,7 +17,7 @@ from kingsturn.adapters.persistence.tables import (
     ToolCallRow,
     TurnRow,
 )
-from kingsturn.application.ports.games import ClaimedGame, RunningGame
+from kingsturn.application.ports.games import ClaimedGame, GameNoLongerRunning, RunningGame
 from kingsturn.domain.chess_rules import GameOutcome
 from kingsturn.domain.harness import (
     Agent,
@@ -190,6 +190,7 @@ class SqlGameRepository:
 
     def add_turn(self, game_id: UUID, turn: TurnRecord) -> None:
         with Session(self._database.engine) as session, session.begin():
+            _lock_running_game(session, game_id)
             _add_turn_rows(session, game_id, turn)
 
     def finish_game(
@@ -202,7 +203,7 @@ class SqlGameRepository:
         finished_at: datetime,
     ) -> None:
         with Session(self._database.engine) as session, session.begin():
-            game = session.get_one(GameRow, game_id)
+            game = _lock_running_game(session, game_id)
             game.status = "finished"
             game.result = outcome.result
             game.termination = str(outcome.termination)
@@ -212,7 +213,7 @@ class SqlGameRepository:
 
     def abort_game(self, game_id: UUID, *, pgn: str, finished_at: datetime) -> None:
         with Session(self._database.engine) as session, session.begin():
-            game = session.get_one(GameRow, game_id)
+            game = _lock_running_game(session, game_id)
             game.status = "aborted"
             game.pgn = pgn
             game.finished_at = finished_at
@@ -285,6 +286,20 @@ class SqlGameRepository:
                 )
             )
             return session.scalars(statement).one_or_none()
+
+
+def _lock_running_game(session: Session, game_id: UUID) -> GameRow:
+    """The Game row, locked until the transaction ends, if the Game is still ``running``.
+
+    A write to a Game closed meanwhile by the stale-Game sweep (#68) must not happen, or an aborted
+    Game could gain Turns or a result. The lock also makes the check and the write one step.
+    """
+    game = session.scalars(
+        select(GameRow).where(GameRow.id == game_id).with_for_update(of=GameRow)
+    ).one()
+    if game.status != "running":
+        raise GameNoLongerRunning(game_id)
+    return game
 
 
 def _add_turn_rows(session: Session, game_id: UUID, turn: TurnRecord) -> None:

@@ -16,7 +16,7 @@ from uuid import UUID
 import chess
 
 from kingsturn.application.agent_loop import play_turn
-from kingsturn.application.ports.games import GameRepository
+from kingsturn.application.ports.games import GameNoLongerRunning, GameRepository
 from kingsturn.application.ports.model_client import ModelClient
 from kingsturn.application.ports.tools import ToolServer
 from kingsturn.domain.chess_rules import (
@@ -78,11 +78,15 @@ async def play_recorded_game(
     """Play a Game that is already recorded as running (created, or claimed from the queue).
 
     Every Turn is stored as soon as it ends. A cancellation (the app shutting down) is not an error:
-    it propagates and leaves the Game ``running`` for the stale-Game sweep.
+    it propagates and leaves the Game ``running`` for the stale-Game sweep. If the sweep closes the
+    Game while it is being played (a new revision started during a rollout, #68), the repository
+    refuses the next write; the runner then stops quietly, without closing the Game again.
     """
     board = chess.Board(setup.start_fen)
     try:
         await _play(game_id, setup, board, model_client, tool_server, games, now)
+    except GameNoLongerRunning:
+        logger.warning("Game %s was closed by another worker (swept); stopping", game_id)
     except Exception:
         logger.exception("Game %s failed outside a Turn; marking it aborted", game_id)
         try:

@@ -51,6 +51,11 @@ check and the writes in one locked transaction; a test calls the sweep twice and
 (4) A failed sweep (database down) must not keep the worker from starting: it is logged and the Games
 stay `running` until the next start.
 
+(5) Review found the rollout overlap: the new revision's worker sweeps while the old revision still
+plays, and the old runner could then append Turns to the aborted Game or flip it to `finished`. Fixed
+by making every Game write lock the row and require `running` (`GameNoLongerRunning`); the old runner
+stops with one warning. A Game in play during a deploy is lost, never corrupted.
+
 **AI-assisted development notes:** Test first at the worker seam (`sweep`, `run_forever`) on real
 Postgres, plus one API test that reads the swept Game back through `GET /api/games/{id}`.
 

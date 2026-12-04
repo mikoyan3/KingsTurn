@@ -22,6 +22,18 @@ class ConfigurationRepository(Protocol):
         ...
 
 
+class GameNoLongerRunning(Exception):  # noqa: N818 - domain wording, not an error of this worker
+    """The Game was closed (aborted by the stale-Game sweep, #68) while this process plays it.
+
+    Raised by the repository's writes instead of changing a Game that is no longer ``running``.
+    The player must stop at once and not try to close the Game itself.
+    """
+
+    def __init__(self, game_id: UUID) -> None:
+        super().__init__(f"Game {game_id} is no longer running")
+        self.game_id = game_id
+
+
 @dataclass(frozen=True)
 class ClaimedGame:
     """A queued Game a worker has taken: who plays whom, from which position."""
@@ -85,7 +97,10 @@ class GameRepository(Protocol):
         ...
 
     def add_turn(self, game_id: UUID, turn: TurnRecord) -> None:
-        """Store one Turn with its model calls, tool calls and infrastructure events."""
+        """Store one Turn with its model calls, tool calls and infrastructure events.
+
+        Raises ``GameNoLongerRunning`` (and stores nothing) if the Game is not ``running``.
+        """
         ...
 
     def finish_game(
@@ -97,11 +112,17 @@ class GameRepository(Protocol):
         pgn: str,
         finished_at: datetime,
     ) -> None:
-        """Record the result of a Game that ended by the rules or by a Forfeit."""
+        """Record the result of a Game that ended by the rules or by a Forfeit.
+
+        Raises ``GameNoLongerRunning`` (and changes nothing) if the Game is not ``running``.
+        """
         ...
 
     def abort_game(self, game_id: UUID, *, pgn: str, finished_at: datetime) -> None:
-        """Record a Game that ended without a result because of an infrastructure failure."""
+        """Record a Game that ended without a result because of an infrastructure failure.
+
+        Raises ``GameNoLongerRunning`` (and changes nothing) if the Game is not ``running``.
+        """
         ...
 
     def running_games(self) -> list[RunningGame]:

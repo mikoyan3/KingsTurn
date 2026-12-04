@@ -87,3 +87,13 @@ forever would hang the Game.
   the sweep is idempotent: a second run finds nothing, and finished, aborted and queued Games are
   never touched. One Game is logged per line (`Swept orphaned Game <id>`). A failed sweep is logged
   and does not stop the worker; the Games stay `running` for the next start.
+- **Known case where the single-worker assumption breaks: rollout overlap.** A rollout is not atomic
+  (ADR-0018): `az containerapp update` starts the new revision while the old one still runs, so for a
+  while two workers exist even with one replica. The new revision's sweep aborts the Game the old
+  revision is still playing. The guard: `add_turn`, `finish_game` and `abort_game` lock the Game row and
+  write only while it is `running`; otherwise they raise `GameNoLongerRunning` and store nothing. The old
+  runner then stops, logs one warning ("closed by another worker (swept); stopping") and does not try to
+  close the Game again; its worker carries on with the next Game. The live Game is lost (aborted, and
+  replayed by scheduling, #26), but never corrupted: an `aborted` Game cannot gain Turns or flip to
+  `finished`. The overlap loses at most the Games in play during a deploy; a lease/heartbeat (#35) would
+  remove even that.

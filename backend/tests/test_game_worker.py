@@ -13,7 +13,7 @@ from uuid import UUID
 import chess
 import pytest
 
-from fakes import FakeModelClient, submit_move
+from fakes import FakeModelClient, Reply, submit_move
 from kingsturn.adapters.mcp.server import McpToolServer
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.repositories import (
@@ -21,8 +21,9 @@ from kingsturn.adapters.persistence.repositories import (
     SqlGameRepository,
 )
 from kingsturn.adapters.persistence.seed import seed_slice_one
+from kingsturn.application.game_sweep import sweep_orphaned_games
 from kingsturn.application.game_worker import GameWorker
-from kingsturn.application.ports.games import ClaimedGame, RunningGame
+from kingsturn.application.ports.games import ClaimedGame, GameNoLongerRunning, RunningGame
 from kingsturn.application.ports.model_client import ModelRequest, ModelResponse
 from kingsturn.domain.chess_rules import GameOutcome, Termination
 from kingsturn.domain.harness import Agent
@@ -438,3 +439,83 @@ def test_a_failing_sweep_does_not_stop_the_worker(database: Database, seeded: Se
         asyncio.run(worker.run_forever())
 
     assert seeded.status_of(queued) == "finished"
+
+
+# --- a Game closed by the sweep while another worker still plays it (rollout overlap, #68) -------
+
+
+def _swept_game(seeded: Seeded) -> UUID:
+    game_id = _running_game_after_f3_e5(seeded)
+    assert sweep_orphaned_games(seeded.games, now) == [game_id]
+    return game_id
+
+
+def test_an_aborted_game_accepts_no_further_turn_and_no_result(seeded: Seeded) -> None:
+    game_id = _swept_game(seeded)
+    before = seeded.games.load_game(game_id)
+    assert before is not None
+    late_turn = TurnRecord(
+        ply=4,
+        color="black",
+        agent_id=seeded.black.id,
+        fen_before=START,
+        turn_message="",
+        outcome=TurnOutcome.ABORTED,
+    )
+
+    with pytest.raises(GameNoLongerRunning):
+        seeded.games.add_turn(game_id, late_turn)
+    with pytest.raises(GameNoLongerRunning):
+        seeded.games.finish_game(
+            game_id,
+            GameOutcome(result="0-1", termination=Termination.CHECKMATE, winner=chess.BLACK),
+            forfeit_reason=None,
+            pgn="0-1",
+            finished_at=now(),
+        )
+    with pytest.raises(GameNoLongerRunning):
+        seeded.games.abort_game(game_id, pgn="*", finished_at=now())
+
+    after = seeded.games.load_game(game_id)
+    assert after is not None
+    assert (after.status, after.result, after.pgn, after.finished_at) == (
+        "aborted",
+        None,
+        before.pgn,
+        before.finished_at,
+    )
+    assert len(after.turns) == len(before.turns) == 3
+
+
+def test_a_game_swept_while_it_is_played_stays_aborted_and_the_worker_goes_on(
+    seeded: Seeded, caplog: pytest.LogCaptureFixture
+) -> None:
+    swept_during_play = seeded.queue()
+    next_game = seeded.queue()
+
+    def sweep_then_move(_: ModelRequest) -> Reply:
+        # What a new revision's worker does while this (old) worker is mid-call.
+        sweep_orphaned_games(seeded.games, now)
+        return submit_move("f3")
+
+    model = FakeModelClient([sweep_then_move, *(submit_move(m) for m in FOOLS_MATE)])
+    worker = seeded.worker(model)
+
+    async def two_games() -> None:
+        await worker.run_once()
+        await worker.run_once()
+
+    with caplog.at_level(logging.INFO):
+        asyncio.run(two_games())
+
+    game = seeded.games.load_game(swept_during_play)
+    assert game is not None
+    assert (game.status, game.result) == ("aborted", None)
+    [turn] = game.turns  # only the Turn the sweep stored; nothing after it
+    assert [e.kind for e in turn.infrastructure_events] == ["orphaned"]
+    assert seeded.status_of(next_game) == "finished"
+    stopping = [r for r in caplog.records if "stopping" in r.getMessage()]
+    assert [(r.levelno, str(swept_during_play) in r.getMessage()) for r in stopping] == [
+        (logging.WARNING, True)
+    ]
+    assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
