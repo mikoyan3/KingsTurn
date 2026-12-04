@@ -15,9 +15,15 @@ from typing import Any
 
 import anyio
 import httpx
+from azure.core.exceptions import (
+    ClientAuthenticationError,
+    ServiceRequestError,
+    ServiceResponseError,
+)
 
 from kingsturn.application.ports.model_client import (
     AssistantMessage,
+    MalformedResponse,
     Message,
     ModelClientNotConfigured,
     ModelRequest,
@@ -35,6 +41,12 @@ from kingsturn.application.ports.model_client import (
 COGNITIVE_SERVICES_SCOPE = "https://cognitiveservices.azure.com/.default"
 DEFAULT_TIMEOUT_SECONDS = 300.0
 RETRYABLE_STATUS = frozenset({408, 429, 500, 502, 503, 504})
+# KingsTurn's own faults (credentials, role assignment, deployment name), never the Model's.
+CONFIGURATION_STATUS = frozenset({401, 403, 404})
+CREDENTIAL_HINT = (
+    "Locally: sign in with `az login` or set KINGSTURN_FOUNDRY_API_KEY. In Azure: check that the "
+    "managed identity has the 'Cognitive Services OpenAI User' role on the Foundry resource."
+)
 # Retry policy (docs/thesis/experiments.md): a Provider may ask for at most this long a wait; a
 # longer Retry-After means the quota is exhausted, so the call fails instead of stalling the Turn.
 MAX_RETRY_AFTER_SECONDS = 120.0
@@ -116,6 +128,8 @@ class FoundryModelClient:
                         status_code=failure.status_code,
                         retry_after_seconds=failure.retry_after_seconds,
                         latency_ms=failure.latency_ms,
+                        raw_response=failure.raw_response,
+                        possibly_billed=failure.possibly_billed,
                     )
                 )
                 await self._sleep(wait)
@@ -134,16 +148,23 @@ class FoundryModelClient:
         return min(2.0**attempt, MAX_BACKOFF_SECONDS) * self._jitter()
 
     async def _send_once(self, raw_request: str, *, retries: int) -> ModelResponse:
-        headers = await self._headers()
+        headers = await self._headers(raw_request)
         started = time.perf_counter()
         try:
             response = await self._http.post(
                 self._url, content=raw_request.encode(), headers=headers
             )
         except httpx.TimeoutException as error:
-            raise ProviderUnavailable(f"timeout: {error}") from error
+            raise ProviderUnavailable(
+                f"timeout: {error}",
+                raw_request=raw_request,
+                # The request was sent; the Provider may have run (and billed) it.
+                possibly_billed=not isinstance(error, httpx.ConnectTimeout | httpx.PoolTimeout),
+            ) from error
         except httpx.TransportError as error:
-            raise ProviderUnavailable(f"connection failed: {error}") from error
+            raise ProviderUnavailable(
+                f"connection failed: {error}", raw_request=raw_request
+            ) from error
         latency_ms = round((time.perf_counter() - started) * 1000)
 
         if response.status_code in RETRYABLE_STATUS:
@@ -152,6 +173,14 @@ class FoundryModelClient:
                 status_code=response.status_code,
                 retry_after_seconds=_retry_after(response),
                 latency_ms=latency_ms,
+                raw_request=raw_request,
+                raw_response=response.text,
+            )
+        if response.status_code in CONFIGURATION_STATUS:
+            raise ModelClientNotConfigured(
+                f"HTTP {response.status_code}: {response.text[:200]}. {CREDENTIAL_HINT}",
+                status_code=response.status_code,
+                raw_response=response.text,
             )
         if response.status_code >= 400:
             raise ModelRequestRejected(
@@ -168,17 +197,20 @@ class FoundryModelClient:
                 f"HTTP {response.status_code} with a non-JSON body: {response.text[:200]}",
                 status_code=response.status_code,
                 latency_ms=latency_ms,
+                raw_request=raw_request,
+                raw_response=response.text,
             ) from error
-        if not data.get("choices"):
-            raise ModelRequestRejected(
-                f"HTTP {response.status_code} without choices: {response.text[:200]}",
+        try:
+            return _parse(data, response.text, raw_request, latency_ms, retries)
+        except _Malformed as error:
+            raise MalformedResponse(
+                f"HTTP {response.status_code} {error}: {response.text[:200]}",
                 status_code=response.status_code,
                 raw_request=raw_request,
                 raw_response=response.text,
-            )
-        return _parse(data, response.text, raw_request, latency_ms, retries)
+            ) from error
 
-    async def _headers(self) -> dict[str, str]:
+    async def _headers(self, raw_request: str) -> dict[str, str]:
         headers = {"Content-Type": "application/json"}
         if self._api_key is not None:
             headers["api-key"] = self._api_key
@@ -186,10 +218,20 @@ class FoundryModelClient:
             try:
                 # azure-identity's provider is synchronous and may refresh over the network.
                 token = await anyio.to_thread.run_sync(self._token_provider)
+            except ClientAuthenticationError as error:
+                raise ModelClientNotConfigured(
+                    f"Could not get a Microsoft Entra token ({error}). {CREDENTIAL_HINT}"
+                ) from error
+            except (ServiceRequestError, ServiceResponseError, OSError) as error:
+                # The token endpoint (Azure CLI, managed identity) had a blip: retry like the
+                # Provider itself, not a configuration fault.
+                raise ProviderUnavailable(
+                    f"could not reach the Microsoft Entra token endpoint: {error}",
+                    raw_request=raw_request,
+                ) from error
             except Exception as error:
                 raise ModelClientNotConfigured(
-                    f"Could not get a Microsoft Entra token ({error}). Sign in with `az login` "
-                    "or set KINGSTURN_FOUNDRY_API_KEY."
+                    f"Could not get a Microsoft Entra token ({error}). {CREDENTIAL_HINT}"
                 ) from error
             headers["Authorization"] = f"Bearer {token}"
         return headers
@@ -247,37 +289,74 @@ def _wire_message(message: Message) -> dict[str, Any]:
             return {"role": "tool", "tool_call_id": call_id, "content": content}
 
 
+class _Malformed(Exception):  # noqa: N818 - internal signal, re-raised as MalformedResponse
+    """The body is JSON but not a well-formed chat completion."""
+
+
 def _parse(
-    data: dict[str, Any], raw_response: str, raw_request: str, latency_ms: int, retries: int
+    data: Any, raw_response: str, raw_request: str, latency_ms: int, retries: int
 ) -> ModelResponse:
-    choice = data["choices"][0]
-    message = choice.get("message") or {}
-    usage = data.get("usage") or {}
-    details = usage.get("completion_tokens_details") or {}
-    tool_calls = tuple(
-        ToolCall(
-            id=call["id"],
-            name=call["function"]["name"],
-            arguments=call["function"]["arguments"],
-        )
-        for call in message.get("tool_calls") or ()
-    )
+    """Read a completion, checking every field it uses; raises ``_Malformed`` otherwise."""
+    body = _object(data, "body")
+    choices = body.get("choices")
+    if not isinstance(choices, list) or not choices:
+        raise _Malformed("without choices")
+    choice = _object(choices[0], "choice")
+    message = _object(choice.get("message") or {}, "message")
+    usage = _object(body.get("usage") or {}, "usage")
+    details = _object(usage.get("completion_tokens_details") or {}, "completion_tokens_details")
+    raw_calls = message.get("tool_calls") or []
+    if not isinstance(raw_calls, list):
+        raise _Malformed("with tool_calls that are not a list")
     return ModelResponse(
-        content=message.get("content"),
-        tool_calls=tool_calls,
-        finish_reason=choice.get("finish_reason"),
+        content=_text(message.get("content"), "content"),
+        tool_calls=tuple(_tool_call(call) for call in raw_calls),
+        finish_reason=_text(choice.get("finish_reason"), "finish_reason"),
         usage=TokenUsage(
-            input_tokens=usage.get("prompt_tokens", 0),
-            output_tokens=usage.get("completion_tokens", 0),
+            input_tokens=_count(usage.get("prompt_tokens"), "prompt_tokens"),
+            output_tokens=_count(usage.get("completion_tokens"), "completion_tokens"),
             # OpenAI Models nest the count; gpt-oss puts it at the top level of "usage".
-            reasoning_tokens=details.get("reasoning_tokens") or usage.get("reasoning_tokens") or 0,
+            reasoning_tokens=_count(details.get("reasoning_tokens"), "reasoning_tokens")
+            or _count(usage.get("reasoning_tokens"), "reasoning_tokens"),
         ),
         latency_ms=latency_ms,
         raw_request=raw_request,
         raw_response=raw_response,
         retries=retries,
-        reasoning_content=message.get("reasoning_content"),
+        reasoning_content=_text(message.get("reasoning_content"), "reasoning_content"),
     )
+
+
+def _tool_call(raw: Any) -> ToolCall:
+    call = _object(raw, "tool call")
+    function = _object(call.get("function"), "tool call function")
+    call_id, name, arguments = call.get("id"), function.get("name"), function.get("arguments")
+    if not isinstance(call_id, str) or not isinstance(name, str):
+        raise _Malformed("with a tool call missing its id or name")
+    if not isinstance(arguments, str):
+        raise _Malformed("with tool call arguments that are not JSON text")
+    return ToolCall(id=call_id, name=name, arguments=arguments)
+
+
+def _object(value: Any, what: str) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise _Malformed(f"with a {what} that is not an object")
+    return value
+
+
+def _text(value: Any, what: str) -> str | None:
+    if value is not None and not isinstance(value, str):
+        raise _Malformed(f"with a {what} that is not text")
+    return value
+
+
+def _count(value: Any, what: str) -> int:
+    """A token count; an explicit ``null`` counts as 0."""
+    if value is None:
+        return 0
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise _Malformed(f"with a {what} that is not an integer")
+    return value
 
 
 def _retry_after(response: httpx.Response) -> float | None:

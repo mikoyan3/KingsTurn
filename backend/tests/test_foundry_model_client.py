@@ -11,11 +11,13 @@ from typing import Any
 
 import httpx
 import pytest
+from azure.core.exceptions import ClientAuthenticationError, ServiceRequestError
 
 from kingsturn.adapters.providers.foundry import FoundryModelClient
 from kingsturn.application.ports.model_client import (
     AssistantMessage,
     FunctionDefinition,
+    MalformedResponse,
     ModelClientNotConfigured,
     ModelRequest,
     ModelRequestRejected,
@@ -488,3 +490,136 @@ async def test_retries_stop_at_the_per_call_deadline() -> None:
     assert len(attempts) == 2
     assert clock.slept == [2.0]
     assert [f.status_code for f in raised.value.earlier_failures] == [503]
+
+
+def tool_call_body(call: Any) -> dict[str, Any]:
+    body = recorded("gpt-4.1-mini-tool-call.json")
+    body["choices"][0]["message"]["tool_calls"] = [call]
+    return body
+
+
+MALFORMED_BODIES = {
+    "tool call without id": tool_call_body(
+        {"type": "function", "function": {"name": "submit_move", "arguments": "{}"}}
+    ),
+    "arguments as an object": tool_call_body(
+        {"id": "c", "type": "function", "function": {"name": "submit_move", "arguments": {}}}
+    ),
+    "tool call without function": tool_call_body({"id": "c", "type": "function"}),
+    "a JSON list": [{"choices": []}],
+    "choices as an object": {"choices": {"0": {}}},
+    "message as a string": {"choices": [{"message": "e4"}]},
+    "usage as a list": {"choices": [{"message": {"content": "e4"}}], "usage": [1, 2]},
+}
+
+
+@pytest.mark.parametrize("body", MALFORMED_BODIES.values(), ids=MALFORMED_BODIES.keys())
+async def test_malformed_ok_bodies_are_typed_and_keep_the_raw_data(body: Any) -> None:
+    client = client_returning(respond_with(200, body))
+
+    with pytest.raises(MalformedResponse) as raised:
+        await client.complete(ModelRequest(model="gpt-4.1-mini", messages=()))
+
+    assert isinstance(raised.value, ModelRequestRejected)
+    assert raised.value.status_code == 200
+    assert json.loads(raised.value.raw_response) == body
+    assert json.loads(raised.value.raw_request)["model"] == "gpt-4.1-mini"
+
+
+async def test_null_token_counts_become_zero() -> None:
+    body = recorded("Phi-4-plain.json")
+    body["usage"] = {"prompt_tokens": None, "completion_tokens": None, "reasoning_tokens": None}
+    client = client_returning(respond_with(200, body))
+
+    response = await client.complete(ModelRequest(model="Phi-4", messages=()))
+
+    assert (response.usage.input_tokens, response.usage.output_tokens) == (0, 0)
+    assert response.usage.reasoning_tokens == 0
+
+
+@pytest.mark.parametrize("status", [401, 403, 404])
+async def test_auth_and_missing_deployment_errors_are_configuration_faults(status: int) -> None:
+    client = client_returning(respond_with(status, {"error": {"code": "x"}}))
+
+    with pytest.raises(ModelClientNotConfigured) as raised:
+        await client.complete(ModelRequest(model="gpt-4.1-mini", messages=()))
+
+    assert raised.value.status_code == status
+
+
+@pytest.mark.parametrize("status", [400, 422])
+async def test_bad_requests_stay_rejections(status: int) -> None:
+    client = client_returning(respond_with(status, {"error": {"code": "x"}}))
+
+    with pytest.raises(ModelRequestRejected):
+        await client.complete(ModelRequest(model="gpt-4.1-mini", messages=()))
+
+
+async def test_token_authentication_errors_are_configuration_faults() -> None:
+    def refused() -> str:
+        raise ClientAuthenticationError("managed identity has no role")
+
+    client = FoundryModelClient(
+        endpoint=ENDPOINT,
+        token_provider=refused,
+        http_client=httpx.AsyncClient(transport=respond_with(200, recorded("Phi-4-plain.json"))),
+        max_attempts=1,
+    )
+
+    with pytest.raises(ModelClientNotConfigured):
+        await client.complete(ModelRequest(model="Phi-4", messages=()))
+
+
+async def test_token_endpoint_outages_are_retried_as_provider_unavailable() -> None:
+    calls: list[int] = []
+
+    def flaky() -> str:
+        calls.append(1)
+        if len(calls) == 1:
+            raise ServiceRequestError("IMDS endpoint unreachable")
+        return "t"
+
+    client = FoundryModelClient(
+        endpoint=ENDPOINT,
+        token_provider=flaky,
+        http_client=httpx.AsyncClient(transport=respond_with(200, recorded("Phi-4-plain.json"))),
+        max_attempts=2,
+        sleep=no_sleep,
+    )
+
+    response = await client.complete(ModelRequest(model="Phi-4", messages=()))
+
+    assert len(calls) == 2
+    assert response.retries == 1
+    assert "token" in response.transient_failures[0].message
+
+
+async def test_provider_unavailable_keeps_the_raw_request_and_body() -> None:
+    client = client_returning(respond_with(503, {"error": {"code": "busy"}}))
+
+    with pytest.raises(ProviderUnavailable) as raised:
+        await client.complete(ModelRequest(model="Phi-4", messages=()))
+
+    assert json.loads(raised.value.raw_request or "")["model"] == "Phi-4"
+    assert json.loads(raised.value.raw_response or "") == {"error": {"code": "busy"}}
+
+
+async def test_retried_attempts_keep_their_raw_bodies() -> None:
+    clock = FakeClock()
+    client = retrying_client([503, 200], clock)
+
+    response = await client.complete(ModelRequest(model="Phi-4", messages=()))
+
+    assert json.loads(response.transient_failures[0].raw_response or "") == {"error": {}}
+
+
+async def test_read_timeouts_may_have_been_billed() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("slow", request=request)
+
+    client = client_returning(httpx.MockTransport(handler))
+
+    with pytest.raises(ProviderUnavailable) as raised:
+        await client.complete(ModelRequest(model="Phi-4", messages=()))
+
+    assert raised.value.possibly_billed

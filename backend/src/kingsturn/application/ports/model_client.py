@@ -103,6 +103,8 @@ class TransientFailure:
     status_code: int | None
     retry_after_seconds: float | None
     latency_ms: int
+    raw_response: str | None = None
+    possibly_billed: bool = False
 
 
 @dataclass(frozen=True)
@@ -133,6 +135,9 @@ class ProviderUnavailable(Exception):  # noqa: N818 - domain wording, not "...Er
     """The Provider failed for reasons outside the Model's control (rate limit, 5xx, timeout).
 
     Never charged to the Agent: the Agent loop records it as an infrastructure event.
+    ``raw_response`` is the body the Provider sent, if any. ``possibly_billed`` marks a request
+    that reached the Provider but whose answer was lost (a read timeout): it may cost tokens that
+    no response records.
     """
 
     def __init__(
@@ -143,11 +148,17 @@ class ProviderUnavailable(Exception):  # noqa: N818 - domain wording, not "...Er
         retry_after_seconds: float | None = None,
         latency_ms: int = 0,
         quota_exhausted: bool = False,
+        raw_request: str | None = None,
+        raw_response: str | None = None,
+        possibly_billed: bool = False,
     ) -> None:
         super().__init__(message)
         self.status_code = status_code
         self.retry_after_seconds = retry_after_seconds
         self.latency_ms = latency_ms
+        self.raw_request = raw_request
+        self.raw_response = raw_response
+        self.possibly_billed = possibly_billed
         # The Provider asked for a wait longer than the client is willing to make.
         self.quota_exhausted = quota_exhausted
         # Earlier failed attempts of the same call, filled in when the client gives up.
@@ -156,7 +167,18 @@ class ProviderUnavailable(Exception):  # noqa: N818 - domain wording, not "...Er
 
 
 class ModelClientNotConfigured(Exception):  # noqa: N818 - domain wording, not "...Error"
-    """The client cannot authenticate or is misconfigured (e.g. no Azure sign-in). Not retryable."""
+    """KingsTurn's side is misconfigured: no credentials, no access, unknown deployment.
+
+    Not retryable and never charged to the Agent: it is an operator fault, not the Model's.
+    ``status_code`` is set when the Provider answered (401, 403, 404).
+    """
+
+    def __init__(
+        self, message: str, *, status_code: int | None = None, raw_response: str | None = None
+    ) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+        self.raw_response = raw_response
 
 
 class ModelRequestRejected(Exception):  # noqa: N818 - domain wording, not "...Error"
@@ -171,11 +193,25 @@ class ModelRequestRejected(Exception):  # noqa: N818 - domain wording, not "...E
         self.raw_response = raw_response
 
 
+class MalformedResponse(ModelRequestRejected):
+    """The Provider answered with success, but the body is not a well-formed completion.
+
+    Carries the raw request and response so the odd answer is still recorded.
+    """
+
+
 class ModelClient(Protocol):
     """Sends one model call and returns the Model's response."""
 
     async def complete(self, request: ModelRequest) -> ModelResponse:
-        """Send ``request``; raises ``ProviderUnavailable`` or ``ModelRequestRejected``.
+        """Send ``request`` and return the Model's response.
+
+        Raises:
+            ProviderUnavailable: the Provider stayed unavailable after the client's retries, or
+                asked for a longer wait than the client makes (``quota_exhausted``).
+            ModelRequestRejected: the Provider refused the request (``MalformedResponse`` when it
+                answered success with a body that is not a completion).
+            ModelClientNotConfigured: credentials, access or the deployment are missing.
 
         Asynchronous because the Agent loop is: it talks to the in-process MCP server through the
         async MCP SDK, and backoff sleeps must not block other Games (ADR-0015).

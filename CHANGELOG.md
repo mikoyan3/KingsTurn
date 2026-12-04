@@ -46,6 +46,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 - Foundry retries are bounded (#42): `retry-after-ms`/`Retry-After` validated and honoured up to 120 s,
   longer waits fail at once as quota exhausted, full-jitter exponential backoff otherwise, and a 600 s
   deadline per model call. Policy recorded in `docs/thesis/experiments.md`.
+- Every Foundry model call ends in a typed outcome (#43): malformed 200 bodies raise `MalformedResponse`
+  with the raw request and response; `null` token counts become 0; 401/403/404 and Entra authentication
+  failures are `ModelClientNotConfigured`; token-endpoint outages are retried as `ProviderUnavailable`,
+  which now keeps the raw request and body and flags read timeouts as `possibly_billed`.
 - Azure provisioning rule: the owner builds the first resource of each kind in the portal; Claude may
   repeat known kinds with the Azure CLI (ADR-0011).
 

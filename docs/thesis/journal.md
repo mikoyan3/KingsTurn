@@ -18,6 +18,32 @@ Entry template:
 
 ---
 
+## 2026-12-04 — Typed outcomes and failure attribution (#43)
+
+**Built:** The Foundry parser checks every field it reads; a 200 whose body is not a well-formed
+completion raises `MalformedResponse` (a `ModelRequestRejected`) with the raw request and response.
+401/403/404 and Entra authentication errors are `ModelClientNotConfigured`; token-endpoint outages are
+`ProviderUnavailable` and retried. Failed attempts keep their body, and read timeouts are flagged
+`possibly_billed`. Attribution is tabled in `docs/thesis/experiments.md`.
+
+**Why this way:** A forfeited Turn loses the Game (ADR-0010), so a mislabelled failure becomes a wrong
+Game result. A 401 counted as "the Model was refused" would have charged an Azure role-assignment mistake
+to whichever Model happened to be playing (grill review M2). And a tool call without an `id` used to
+escape as a bare `KeyError`, losing exactly the odd response the thesis needs to record (H2).
+
+**Surprises / problems:** Parametrising seven malformed bodies showed how many shapes "valid JSON, wrong
+completion" can take: `arguments` as an object rather than JSON text is something real Providers have
+been reported to send. The parser now checks types, not just presence.
+
+**AI-assisted development notes:** The classification of token errors uses azure-core's exception types
+(`ClientAuthenticationError` covers `CredentialUnavailableError`); anything unknown stays a configuration
+fault, the conservative choice.
+
+**Open questions:** How the Agent loop charges a `MalformedResponse`: as a Malformed tool call of the
+Agent, or as an infrastructure event. Decided in #18.
+
+---
+
 ## 2026-12-04 — Bounded Provider retries (#42)
 
 **Built:** The Foundry adapter's retry loop now has limits: `retry-after-ms` read before `Retry-After`,
