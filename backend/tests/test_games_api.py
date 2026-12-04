@@ -6,6 +6,7 @@ call; Turns alternate White, Black, so one script serves both Agents.
 """
 
 import json
+import logging
 from collections.abc import Iterator
 from typing import Any
 
@@ -413,6 +414,35 @@ def test_an_unexpected_model_client_error_aborts_the_game_with_an_internal_error
     assert "1. f3 *" in game["pgn"]
     [logged] = [r for r in caplog.records if r.exc_info and r.name.startswith("kingsturn")]
     assert logged.getMessage() == "Turn 2 (black) aborted by an internal error"
+
+
+def test_a_long_internal_error_message_is_stored_bounded(
+    api: TestClient, fake: FakeModelClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    fake.add(RuntimeError("x" * 5000))
+
+    game = start_game(api)
+
+    [event] = game["turns"][0]["infrastructure_events"]
+    assert event["message"] == (
+        "RuntimeError: " + "x" * 500 + " … [truncated: 5000 characters in all]"
+    )
+    # The log keeps everything.
+    [logged] = [r for r in caplog.records if r.exc_info and r.name.startswith("kingsturn")]
+    assert logged.exc_info is not None
+    assert "RuntimeError: " + "x" * 5000 in logging.Formatter().formatException(logged.exc_info)
+
+
+def test_an_internal_error_message_with_a_nul_is_stored(
+    api: TestClient, fake: FakeModelClient
+) -> None:
+    fake.add(RuntimeError("bad" + chr(0) + "byte"))
+
+    game = start_game(api)
+
+    [event] = game["turns"][0]["infrastructure_events"]
+    assert event["message"] == "RuntimeError: bad" + chr(0x2400) + "byte"
+    assert event["nul_replaced"] is True
 
 
 def test_an_internal_error_mid_turn_keeps_the_trace_so_far(

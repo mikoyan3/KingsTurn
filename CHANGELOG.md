@@ -61,6 +61,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Fixed
 
+- The `internal_error` event stores at most 500 characters of the exception's message, with a marker
+  giving its full length; the full text and traceback stay in the log (#59, ADR-0016 amendment).
 - An internal error after the Turn's move was accepted (e.g. the MCP tool session failing to close) no
   longer throws the move away and aborts the Game: the move stands and the error is recorded as an
   `internal_error` event on the Turn (#58).
