@@ -49,6 +49,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   response. Foundry retries and database health failures now log a WARNING; log level via
   `KINGSTURN_LOG_LEVEL`.
 
+- CD migrates before it rolls out (#46, ADR-0018): a Container Apps Job (`caj-kingsturn-migrate`) runs
+  the migrations on the release's API image, and the deploy stops if it fails; after the rollout CD fails
+  unless `/api/health/database` reports an up-to-date schema. Scripts in `scripts/deploy/`. Migrations are
+  expand-only; a stairway test checks every migration can be undone and redone. Portal guide Part 5.
+
 ### Changed
 
 - `ModelClient.complete` is asynchronous (ADR-0015, #40): the Foundry adapter uses `httpx.AsyncClient`,

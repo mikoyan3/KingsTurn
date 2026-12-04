@@ -285,10 +285,9 @@ for *this repository's `production` environment* — no password is stored anywh
 5. **Containers → Edit and deploy → api → Environment variables → Add**: `KINGSTURN_DATABASE_URL`,
    source **Reference a secret**, value `database-url` → Save → Create (new revision).
 
-> **Migrations in Azure** are applied by the migration job ([Part 5](#part-5--the-migration-job)).
-> Until it exists, after a release that adds a migration, run
-> `python -m kingsturn.adapters.persistence.migrations` once against the Azure database.
-> `GET /api/health/database` shows `schema_up_to_date: false` when it is behind.
+> **Migrations in Azure** are applied by CD through the migration job
+> ([Part 5](#part-5--the-migration-job), ADR-0018) before each rollout.
+> `GET /api/health/database` shows `schema_up_to_date: false` when the database is behind.
 
 ---
 
@@ -497,9 +496,7 @@ Jobs Contributor** role. Grant it on **this job only**, not the resource group:
      --role "Container Apps Jobs Contributor" --scope "$JOB_ID"
    gh variable set AZURE_MIGRATE_JOB_NAME --body caj-kingsturn-migrate
    ```
-4. Tell Claude it's done: the CD change (start the job on the new image, wait for success, then update
-   the API and check `/api/health/database`) is the next step of #46 and is written against these
-   names.
+4. CD now uses the job on every release (#46): see the [deployment guide](deployment.md#how-a-deploy-works).
 
 ---
 

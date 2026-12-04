@@ -18,6 +18,42 @@ Entry template:
 
 ---
 
+## 2026-12-04 — Migrations in CD and the first Container Apps Job (#46)
+
+**Built:** Portal guide Part 5 for the migration job `caj-kingsturn-migrate`, which the owner built by
+hand; the deploy identity's job role and the GitHub variable set by Claude with the CLI. CD now runs the
+job on the release's image and waits for it, rolls out, then fails unless the API reports an up-to-date
+schema (`scripts/deploy/`). ADR-0018: migrate first, migrations expand-only. A stairway test (upgrade,
+downgrade, upgrade for every revision).
+
+**Why this way:** The order is the whole design. A rollout overlaps old and new revisions, so some code
+always runs against the other version's schema; migrating first and only ever *adding* makes the old code
+safe on the new schema, while the reverse order would make new code fail on the old one. A job inside
+Azure (managed identity, Key Vault) instead of migrating from the GitHub runner keeps the database closed
+to GitHub's IP ranges and the password out of GitHub. The deploy identity gets the jobs role on this one
+job only, because starting a job lets you read its secrets.
+
+**Surprises / problems:** The first three runs failed, and the reasons were more instructive than the
+fix. Run 1: PostgreSQL was stopped. Runs 2–3: the Key Vault secret still named the server
+`psql-kingsturn-pp`, a name from before the server moved to Poland Central — so **the Azure API had never
+reached its database**, and nothing said so: the health endpoint reported `unreachable` to nobody, and
+before #47 the error was not logged. The structured log line from #47 named the cause in one query
+(`failed to resolve host`). Two Container Apps behaviours then cost a run each: the API's secret reference
+was pinned to the old Key Vault version, and a versionless reference is cached (~30 min) until the
+reference is saved again. Smaller: Container Apps Contributor does not cover jobs (Microsoft Learn), and
+Git Bash rewrites `/subscriptions/…` arguments into Windows paths (`MSYS_NO_PATHCONV=1`). The deploy
+scripts were run against Azure from the development machine before CI ever ran them.
+
+**AI-assisted development notes:** Portal steps were checked against Microsoft Learn (Microsoft Learn
+MCP), which also surfaced the role gap and the "start a job = read its secrets" warning. Claude read the
+failed executions and Log Analytics with read-only CLI calls (passwords masked in every query) and
+proposed each fix; the owner applied the ones that touch the database password. The stairway test was
+checked by breaking `0003`'s `downgrade()` once and watching it fail.
+
+**Open questions:** Should CD start a stopped PostgreSQL server itself? It would need rights on the
+database server for the deploy identity; for now a stopped server fails the deploy with a hint. An alert
+when `/api/health/database` turns unhealthy between deploys belongs with Application Insights.
+
 ## 2026-12-04 — Structured logging with request IDs (#47)
 
 **Built:** `kingsturn.observability`: JSON log lines on stdout, a request-ID middleware (`X-Request-ID`
