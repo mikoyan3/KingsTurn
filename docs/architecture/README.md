@@ -69,7 +69,7 @@ plus `web-prod` (the exact nginx image deployed to Azure) under the `prod` profi
 ```
 backend/src/kingsturn/
   domain/        Game, Turn, Move, Agent, Harness, metrics — pure, no I/O       (TBD)
-  application/   ports: ModelClient (done); use cases, GameRepository, Referee     (TBD)
+  application/   ports: ModelClient (async, ADR-0015); use cases, GameRepository   (TBD)
   adapters/
     http/        FastAPI routers (currently: health)
     providers/   Foundry ModelClient (one OpenAI-compatible endpoint for all Models)
@@ -115,6 +115,8 @@ Container Apps.
 
 ## 8. Cross-cutting concepts
 
+- **Concurrency:** async end to end on anyio (ADR-0015): the HTTP API, the Agent loop, model calls and
+  the MCP SDK share one event loop. Database access is synchronous SQLAlchemy for now.
 - **Configuration:** 12-factor; environment variables parsed by `pydantic-settings` (`backend/src/kingsturn/config.py`).
 - **Secrets:** `.env` locally, Key Vault + managed identity in Azure.
 - **Observability:** structured logs; OpenTelemetry → Application Insights (TBD).

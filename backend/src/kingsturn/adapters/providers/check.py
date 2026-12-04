@@ -14,6 +14,8 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+import anyio
+
 from kingsturn.adapters.providers.foundry import FoundryModelClient, entra_token_provider
 from kingsturn.application.ports.model_client import (
     FunctionDefinition,
@@ -91,12 +93,12 @@ def _count(result: CheckResult, model: LineupModel, response: ModelResponse) -> 
     ) / 1_000_000
 
 
-def check_model(client: ModelClient, model: LineupModel, record: Path | None) -> CheckResult:
+async def check_model(client: ModelClient, model: LineupModel, record: Path | None) -> CheckResult:
     """Run the plain-reply and native-tool-call checks for one deployment."""
     result = CheckResult(model.deployment)
     budget = 4000 if model.reasoning else 300
     try:
-        plain = client.complete(
+        plain = await client.complete(
             ModelRequest(
                 deployment=model.deployment,
                 messages=({"role": "user", "content": "Reply with the single word: ready"},),
@@ -111,7 +113,7 @@ def check_model(client: ModelClient, model: LineupModel, record: Path | None) ->
         return result
 
     try:
-        tooled = client.complete(
+        tooled = await client.complete(
             ModelRequest(
                 deployment=model.deployment,
                 messages=({"role": "user", "content": TOOL_PROMPT},),
@@ -134,7 +136,7 @@ def check_model(client: ModelClient, model: LineupModel, record: Path | None) ->
     return result
 
 
-def main() -> int:
+async def _main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--record", type=Path, help="save raw responses as JSON in this folder")
     args = parser.parse_args()
@@ -149,7 +151,7 @@ def main() -> int:
         token_provider=None if api_key else entra_token_provider(),
     )
 
-    results = [check_model(client, model, args.record) for model in LINEUP]
+    results = [await check_model(client, model, args.record) for model in LINEUP]
     print(
         "| Deployment | Reachable | Native tool call | Tokens in / out (reasoning) | ~ Cost USD |"
     )
@@ -161,6 +163,10 @@ def main() -> int:
         )
     print(f"\nTotal ~ ${sum(r.cost_usd for r in results):.4f} (approximate, unverified prices)")
     return 0
+
+
+def main() -> int:
+    return anyio.run(_main)
 
 
 if __name__ == "__main__":

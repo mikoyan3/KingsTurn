@@ -21,6 +21,8 @@ from kingsturn.application.ports.model_client import (
     ProviderUnavailable,
 )
 
+pytestmark = pytest.mark.anyio
+
 ENDPOINT = "https://example-foundry.openai.azure.com"
 FIXTURES = Path(__file__).parent / "fixtures" / "foundry"
 
@@ -29,6 +31,10 @@ SUBMIT_MOVE = FunctionDefinition(
     description="Submit your move in SAN or UCI.",
     parameters={"type": "object", "properties": {"move": {"type": "string"}}, "required": ["move"]},
 )
+
+
+async def no_sleep(_seconds: float) -> None:
+    return None
 
 
 def recorded(name: str) -> dict[str, Any]:
@@ -40,7 +46,7 @@ def client_returning(handler: httpx.MockTransport) -> FoundryModelClient:
     return FoundryModelClient(
         endpoint=ENDPOINT,
         token_provider=lambda: "test-token",
-        http_client=httpx.Client(transport=handler),
+        http_client=httpx.AsyncClient(transport=handler),
         max_attempts=1,
     )
 
@@ -59,11 +65,11 @@ def respond_with(
     return httpx.MockTransport(handler)
 
 
-def test_request_carries_deployment_messages_functions_and_settings() -> None:
+async def test_request_carries_deployment_messages_functions_and_settings() -> None:
     sent: list[httpx.Request] = []
     client = client_returning(respond_with(200, recorded("gpt-4.1-mini-tool-call.json"), sink=sent))
 
-    response = client.complete(
+    response = await client.complete(
         ModelRequest(
             deployment="gpt-4.1-mini",
             messages=({"role": "user", "content": "Your move."},),
@@ -98,11 +104,13 @@ def test_request_carries_deployment_messages_functions_and_settings() -> None:
     assert response.raw_request == request.content.decode()
 
 
-def test_unset_settings_are_not_sent() -> None:
+async def test_unset_settings_are_not_sent() -> None:
     sent: list[httpx.Request] = []
     client = client_returning(respond_with(200, recorded("Phi-4-plain.json"), sink=sent))
 
-    client.complete(ModelRequest(deployment="Phi-4", messages=({"role": "user", "content": "Hi"},)))
+    await client.complete(
+        ModelRequest(deployment="Phi-4", messages=({"role": "user", "content": "Hi"},))
+    )
 
     assert json.loads(sent[0].content) == {
         "model": "Phi-4",
@@ -110,11 +118,11 @@ def test_unset_settings_are_not_sent() -> None:
     }
 
 
-def test_text_reply_is_returned_with_token_usage_and_raw_response() -> None:
+async def test_text_reply_is_returned_with_token_usage_and_raw_response() -> None:
     fixture = recorded("Phi-4-plain.json")
     client = client_returning(respond_with(200, fixture))
 
-    response = client.complete(ModelRequest(deployment="Phi-4", messages=()))
+    response = await client.complete(ModelRequest(deployment="Phi-4", messages=()))
 
     assert response.content == fixture["choices"][0]["message"]["content"]
     assert response.tool_calls == ()
@@ -124,11 +132,11 @@ def test_text_reply_is_returned_with_token_usage_and_raw_response() -> None:
     assert response.latency_ms >= 0
 
 
-def test_native_tool_call_is_parsed() -> None:
+async def test_native_tool_call_is_parsed() -> None:
     fixture = recorded("gpt-4.1-mini-tool-call.json")
     client = client_returning(respond_with(200, fixture))
 
-    response = client.complete(ModelRequest(deployment="gpt-4.1-mini", messages=()))
+    response = await client.complete(ModelRequest(deployment="gpt-4.1-mini", messages=()))
 
     expected = fixture["choices"][0]["message"]["tool_calls"][0]
     assert len(response.tool_calls) == 1
@@ -139,33 +147,33 @@ def test_native_tool_call_is_parsed() -> None:
     assert response.finish_reason == "tool_calls"
 
 
-def test_reasoning_tokens_and_text_are_captured_from_gpt_oss() -> None:
+async def test_reasoning_tokens_and_text_are_captured_from_gpt_oss() -> None:
     # gpt-oss reports reasoning tokens at the top level of "usage" (OpenAI Models nest them under
     # "completion_tokens_details") and returns its reasoning as "reasoning_content".
     fixture = recorded("gpt-oss-120b-plain.json")
     client = client_returning(respond_with(200, fixture))
 
-    response = client.complete(ModelRequest(deployment="gpt-oss-120b", messages=()))
+    response = await client.complete(ModelRequest(deployment="gpt-oss-120b", messages=()))
 
     assert response.usage.reasoning_tokens == 20
     assert response.reasoning_content == fixture["choices"][0]["message"]["reasoning_content"]
     assert response.content == "ready"
 
 
-def test_nested_reasoning_token_count_from_openai_models_is_read() -> None:
+async def test_nested_reasoning_token_count_from_openai_models_is_read() -> None:
     fixture = recorded("gpt-4.1-mini-tool-call.json")
     fixture["usage"]["completion_tokens_details"]["reasoning_tokens"] = 12
     client = client_returning(respond_with(200, fixture))
 
-    response = client.complete(ModelRequest(deployment="gpt-4.1-mini", messages=()))
+    response = await client.complete(ModelRequest(deployment="gpt-4.1-mini", messages=()))
 
     assert response.usage.reasoning_tokens == 12
 
 
-def test_llama_native_tool_call_is_parsed() -> None:
+async def test_llama_native_tool_call_is_parsed() -> None:
     client = client_returning(respond_with(200, recorded("Llama-3.3-70B-Instruct-tool-call.json")))
 
-    response = client.complete(ModelRequest(deployment="Llama-3.3-70B-Instruct", messages=()))
+    response = await client.complete(ModelRequest(deployment="Llama-3.3-70B-Instruct", messages=()))
 
     assert [(c.name, c.arguments) for c in response.tool_calls] == [
         ("submit_move", '{"move": "e4"}')
@@ -173,38 +181,40 @@ def test_llama_native_tool_call_is_parsed() -> None:
 
 
 @pytest.mark.parametrize("status", [429, 500, 503])
-def test_rate_limits_and_server_errors_are_provider_unavailable(status: int) -> None:
+async def test_rate_limits_and_server_errors_are_provider_unavailable(status: int) -> None:
     client = client_returning(respond_with(status, {"error": {"code": "x"}}, {"retry-after": "7"}))
 
     with pytest.raises(ProviderUnavailable) as raised:
-        client.complete(ModelRequest(deployment="gpt-4.1-mini", messages=()))
+        await client.complete(ModelRequest(deployment="gpt-4.1-mini", messages=()))
 
     assert raised.value.status_code == status
     assert raised.value.retry_after_seconds == 7
 
 
-def test_timeouts_are_provider_unavailable() -> None:
+async def test_timeouts_are_provider_unavailable() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         raise httpx.ReadTimeout("slow", request=request)
 
     client = client_returning(httpx.MockTransport(handler))
 
     with pytest.raises(ProviderUnavailable):
-        client.complete(ModelRequest(deployment="gpt-4.1-mini", messages=()))
+        await client.complete(ModelRequest(deployment="gpt-4.1-mini", messages=()))
 
 
-def test_other_client_errors_are_rejections_with_the_raw_response() -> None:
+async def test_other_client_errors_are_rejections_with_the_raw_response() -> None:
     fixture = recorded("Phi-4-tools-rejected.json")
     client = client_returning(respond_with(400, fixture))
 
     with pytest.raises(ModelRequestRejected) as raised:
-        client.complete(ModelRequest(deployment="Phi-4", messages=(), functions=(SUBMIT_MOVE,)))
+        await client.complete(
+            ModelRequest(deployment="Phi-4", messages=(), functions=(SUBMIT_MOVE,))
+        )
 
     assert raised.value.status_code == 400
     assert json.loads(raised.value.raw_response) == fixture
 
 
-def test_transient_failures_are_retried_before_giving_up() -> None:
+async def test_transient_failures_are_retried_before_giving_up() -> None:
     attempts: list[int] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -216,18 +226,18 @@ def test_transient_failures_are_retried_before_giving_up() -> None:
     client = FoundryModelClient(
         endpoint=ENDPOINT,
         token_provider=lambda: "t",
-        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+        http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
         max_attempts=3,
-        sleep=lambda _seconds: None,
+        sleep=no_sleep,
     )
 
-    response = client.complete(ModelRequest(deployment="Phi-4", messages=()))
+    response = await client.complete(ModelRequest(deployment="Phi-4", messages=()))
 
     assert len(attempts) == 3
     assert response.retries == 2
 
 
-def test_failed_attempts_are_reported_with_their_status_codes() -> None:
+async def test_failed_attempts_are_reported_with_their_status_codes() -> None:
     statuses = iter([429, 503, 200])
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -239,45 +249,72 @@ def test_failed_attempts_are_reported_with_their_status_codes() -> None:
     client = FoundryModelClient(
         endpoint=ENDPOINT,
         token_provider=lambda: "t",
-        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+        http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
         max_attempts=3,
-        sleep=lambda _seconds: None,
+        sleep=no_sleep,
     )
 
-    response = client.complete(ModelRequest(deployment="Phi-4", messages=()))
+    response = await client.complete(ModelRequest(deployment="Phi-4", messages=()))
 
     assert [f.status_code for f in response.transient_failures] == [429, 503]
     assert [f.retry_after_seconds for f in response.transient_failures] == [2, 2]
 
 
-def test_ok_status_without_choices_is_a_rejection() -> None:
+async def test_ok_status_without_choices_is_a_rejection() -> None:
     client = client_returning(respond_with(200, {"id": "x", "choices": []}))
 
     with pytest.raises(ModelRequestRejected) as raised:
-        client.complete(ModelRequest(deployment="Phi-4", messages=()))
+        await client.complete(ModelRequest(deployment="Phi-4", messages=()))
 
     assert raised.value.status_code == 200
 
 
-def test_ok_status_with_a_non_json_body_is_provider_unavailable() -> None:
+async def test_ok_status_with_a_non_json_body_is_provider_unavailable() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, text="<html>maintenance</html>")
 
     client = client_returning(httpx.MockTransport(handler))
 
     with pytest.raises(ProviderUnavailable):
-        client.complete(ModelRequest(deployment="Phi-4", messages=()))
+        await client.complete(ModelRequest(deployment="Phi-4", messages=()))
 
 
-def test_missing_credentials_are_a_configuration_error() -> None:
+async def test_missing_credentials_are_a_configuration_error() -> None:
     def no_token() -> str:
         raise RuntimeError("no Azure CLI sign-in")
 
     client = FoundryModelClient(
         endpoint=ENDPOINT,
         token_provider=no_token,
-        http_client=httpx.Client(transport=respond_with(200, recorded("Phi-4-plain.json"))),
+        http_client=httpx.AsyncClient(transport=respond_with(200, recorded("Phi-4-plain.json"))),
     )
 
     with pytest.raises(ModelClientNotConfigured):
-        client.complete(ModelRequest(deployment="Phi-4", messages=()))
+        await client.complete(ModelRequest(deployment="Phi-4", messages=()))
+
+
+async def test_backoff_awaits_the_injected_async_sleep() -> None:
+    statuses = iter([503, 429, 200])
+    slept: list[float] = []
+
+    async def record_sleep(seconds: float) -> None:
+        slept.append(seconds)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        status = next(statuses)
+        if status == 200:
+            return httpx.Response(200, json=recorded("Phi-4-plain.json"))
+        headers = {"retry-after": "3"} if status == 429 else None
+        return httpx.Response(status, json={"error": {}}, headers=headers)
+
+    client = FoundryModelClient(
+        endpoint=ENDPOINT,
+        token_provider=lambda: "t",
+        http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+        max_attempts=3,
+        sleep=record_sleep,
+    )
+
+    await client.complete(ModelRequest(deployment="Phi-4", messages=()))
+
+    assert slept == [2.0, 3.0]

@@ -120,6 +120,10 @@ class ModelRequestRejected(Exception):  # noqa: N818 - domain wording, not "...E
 class ModelClient(Protocol):
     """Sends one model call and returns the Model's response."""
 
-    def complete(self, request: ModelRequest) -> ModelResponse:
-        """Send ``request``; raises ``ProviderUnavailable`` or ``ModelRequestRejected``."""
+    async def complete(self, request: ModelRequest) -> ModelResponse:
+        """Send ``request``; raises ``ProviderUnavailable`` or ``ModelRequestRejected``.
+
+        Asynchronous because the Agent loop is: it talks to the in-process MCP server through the
+        async MCP SDK, and backoff sleeps must not block other Games (ADR-0015).
+        """
         ...
