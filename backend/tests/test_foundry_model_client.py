@@ -14,11 +14,16 @@ import pytest
 
 from kingsturn.adapters.providers.foundry import FoundryModelClient
 from kingsturn.application.ports.model_client import (
+    AssistantMessage,
     FunctionDefinition,
     ModelClientNotConfigured,
     ModelRequest,
     ModelRequestRejected,
     ProviderUnavailable,
+    SystemMessage,
+    ToolCall,
+    ToolResultMessage,
+    UserMessage,
 )
 
 pytestmark = pytest.mark.anyio
@@ -65,14 +70,14 @@ def respond_with(
     return httpx.MockTransport(handler)
 
 
-async def test_request_carries_deployment_messages_functions_and_settings() -> None:
+async def test_request_carries_model_messages_functions_and_settings() -> None:
     sent: list[httpx.Request] = []
     client = client_returning(respond_with(200, recorded("gpt-4.1-mini-tool-call.json"), sink=sent))
 
     response = await client.complete(
         ModelRequest(
-            deployment="gpt-4.1-mini",
-            messages=({"role": "user", "content": "Your move."},),
+            model="gpt-4.1-mini",
+            messages=(UserMessage("Your move."),),
             functions=(SUBMIT_MOVE,),
             temperature=1.0,
             max_output_tokens=512,
@@ -108,9 +113,7 @@ async def test_unset_settings_are_not_sent() -> None:
     sent: list[httpx.Request] = []
     client = client_returning(respond_with(200, recorded("Phi-4-plain.json"), sink=sent))
 
-    await client.complete(
-        ModelRequest(deployment="Phi-4", messages=({"role": "user", "content": "Hi"},))
-    )
+    await client.complete(ModelRequest(model="Phi-4", messages=(UserMessage("Hi"),)))
 
     assert json.loads(sent[0].content) == {
         "model": "Phi-4",
@@ -122,7 +125,7 @@ async def test_text_reply_is_returned_with_token_usage_and_raw_response() -> Non
     fixture = recorded("Phi-4-plain.json")
     client = client_returning(respond_with(200, fixture))
 
-    response = await client.complete(ModelRequest(deployment="Phi-4", messages=()))
+    response = await client.complete(ModelRequest(model="Phi-4", messages=()))
 
     assert response.content == fixture["choices"][0]["message"]["content"]
     assert response.tool_calls == ()
@@ -136,7 +139,7 @@ async def test_native_tool_call_is_parsed() -> None:
     fixture = recorded("gpt-4.1-mini-tool-call.json")
     client = client_returning(respond_with(200, fixture))
 
-    response = await client.complete(ModelRequest(deployment="gpt-4.1-mini", messages=()))
+    response = await client.complete(ModelRequest(model="gpt-4.1-mini", messages=()))
 
     expected = fixture["choices"][0]["message"]["tool_calls"][0]
     assert len(response.tool_calls) == 1
@@ -153,7 +156,7 @@ async def test_reasoning_tokens_and_text_are_captured_from_gpt_oss() -> None:
     fixture = recorded("gpt-oss-120b-plain.json")
     client = client_returning(respond_with(200, fixture))
 
-    response = await client.complete(ModelRequest(deployment="gpt-oss-120b", messages=()))
+    response = await client.complete(ModelRequest(model="gpt-oss-120b", messages=()))
 
     assert response.usage.reasoning_tokens == 20
     assert response.reasoning_content == fixture["choices"][0]["message"]["reasoning_content"]
@@ -165,7 +168,7 @@ async def test_nested_reasoning_token_count_from_openai_models_is_read() -> None
     fixture["usage"]["completion_tokens_details"]["reasoning_tokens"] = 12
     client = client_returning(respond_with(200, fixture))
 
-    response = await client.complete(ModelRequest(deployment="gpt-4.1-mini", messages=()))
+    response = await client.complete(ModelRequest(model="gpt-4.1-mini", messages=()))
 
     assert response.usage.reasoning_tokens == 12
 
@@ -173,7 +176,7 @@ async def test_nested_reasoning_token_count_from_openai_models_is_read() -> None
 async def test_llama_native_tool_call_is_parsed() -> None:
     client = client_returning(respond_with(200, recorded("Llama-3.3-70B-Instruct-tool-call.json")))
 
-    response = await client.complete(ModelRequest(deployment="Llama-3.3-70B-Instruct", messages=()))
+    response = await client.complete(ModelRequest(model="Llama-3.3-70B-Instruct", messages=()))
 
     assert [(c.name, c.arguments) for c in response.tool_calls] == [
         ("submit_move", '{"move": "e4"}')
@@ -185,7 +188,7 @@ async def test_rate_limits_and_server_errors_are_provider_unavailable(status: in
     client = client_returning(respond_with(status, {"error": {"code": "x"}}, {"retry-after": "7"}))
 
     with pytest.raises(ProviderUnavailable) as raised:
-        await client.complete(ModelRequest(deployment="gpt-4.1-mini", messages=()))
+        await client.complete(ModelRequest(model="gpt-4.1-mini", messages=()))
 
     assert raised.value.status_code == status
     assert raised.value.retry_after_seconds == 7
@@ -198,7 +201,7 @@ async def test_timeouts_are_provider_unavailable() -> None:
     client = client_returning(httpx.MockTransport(handler))
 
     with pytest.raises(ProviderUnavailable):
-        await client.complete(ModelRequest(deployment="gpt-4.1-mini", messages=()))
+        await client.complete(ModelRequest(model="gpt-4.1-mini", messages=()))
 
 
 async def test_other_client_errors_are_rejections_with_the_raw_response() -> None:
@@ -206,9 +209,7 @@ async def test_other_client_errors_are_rejections_with_the_raw_response() -> Non
     client = client_returning(respond_with(400, fixture))
 
     with pytest.raises(ModelRequestRejected) as raised:
-        await client.complete(
-            ModelRequest(deployment="Phi-4", messages=(), functions=(SUBMIT_MOVE,))
-        )
+        await client.complete(ModelRequest(model="Phi-4", messages=(), functions=(SUBMIT_MOVE,)))
 
     assert raised.value.status_code == 400
     assert json.loads(raised.value.raw_response) == fixture
@@ -231,7 +232,7 @@ async def test_transient_failures_are_retried_before_giving_up() -> None:
         sleep=no_sleep,
     )
 
-    response = await client.complete(ModelRequest(deployment="Phi-4", messages=()))
+    response = await client.complete(ModelRequest(model="Phi-4", messages=()))
 
     assert len(attempts) == 3
     assert response.retries == 2
@@ -254,7 +255,7 @@ async def test_failed_attempts_are_reported_with_their_status_codes() -> None:
         sleep=no_sleep,
     )
 
-    response = await client.complete(ModelRequest(deployment="Phi-4", messages=()))
+    response = await client.complete(ModelRequest(model="Phi-4", messages=()))
 
     assert [f.status_code for f in response.transient_failures] == [429, 503]
     assert [f.retry_after_seconds for f in response.transient_failures] == [2, 2]
@@ -264,7 +265,7 @@ async def test_ok_status_without_choices_is_a_rejection() -> None:
     client = client_returning(respond_with(200, {"id": "x", "choices": []}))
 
     with pytest.raises(ModelRequestRejected) as raised:
-        await client.complete(ModelRequest(deployment="Phi-4", messages=()))
+        await client.complete(ModelRequest(model="Phi-4", messages=()))
 
     assert raised.value.status_code == 200
 
@@ -276,7 +277,7 @@ async def test_ok_status_with_a_non_json_body_is_provider_unavailable() -> None:
     client = client_returning(httpx.MockTransport(handler))
 
     with pytest.raises(ProviderUnavailable):
-        await client.complete(ModelRequest(deployment="Phi-4", messages=()))
+        await client.complete(ModelRequest(model="Phi-4", messages=()))
 
 
 async def test_missing_credentials_are_a_configuration_error() -> None:
@@ -290,7 +291,7 @@ async def test_missing_credentials_are_a_configuration_error() -> None:
     )
 
     with pytest.raises(ModelClientNotConfigured):
-        await client.complete(ModelRequest(deployment="Phi-4", messages=()))
+        await client.complete(ModelRequest(model="Phi-4", messages=()))
 
 
 async def test_backoff_awaits_the_injected_async_sleep() -> None:
@@ -315,6 +316,66 @@ async def test_backoff_awaits_the_injected_async_sleep() -> None:
         sleep=record_sleep,
     )
 
-    await client.complete(ModelRequest(deployment="Phi-4", messages=()))
+    await client.complete(ModelRequest(model="Phi-4", messages=()))
 
     assert slept == [2.0, 3.0]
+
+
+async def test_typed_conversation_serialises_to_the_openai_wire_format() -> None:
+    # The Agent loop builds typed messages; only the adapter knows the chat-completions shape.
+    sent: list[httpx.Request] = []
+    client = client_returning(respond_with(200, recorded("gpt-4.1-mini-tool-call.json"), sink=sent))
+    call = ToolCall(id="call_1", name="submit_move", arguments='{"move": "e5"}')
+
+    await client.complete(
+        ModelRequest(
+            model="gpt-4.1-mini",
+            messages=(
+                SystemMessage("You play chess."),
+                UserMessage("Your move."),
+                AssistantMessage(content=None, tool_calls=(call,), reasoning_content="hmm"),
+                ToolResultMessage(call_id="call_1", content="Illegal move: e5 is not legal."),
+            ),
+        )
+    )
+
+    assert json.loads(sent[0].content)["messages"] == [
+        {"role": "system", "content": "You play chess."},
+        {"role": "user", "content": "Your move."},
+        {
+            "role": "assistant",
+            "content": None,
+            "tool_calls": [
+                {
+                    "id": "call_1",
+                    "type": "function",
+                    "function": {"name": "submit_move", "arguments": '{"move": "e5"}'},
+                }
+            ],
+        },
+        {"role": "tool", "tool_call_id": "call_1", "content": "Illegal move: e5 is not legal."},
+    ]
+
+
+async def test_assistant_text_reply_is_sent_without_tool_calls() -> None:
+    sent: list[httpx.Request] = []
+    client = client_returning(respond_with(200, recorded("Phi-4-plain.json"), sink=sent))
+
+    await client.complete(ModelRequest(model="Phi-4", messages=(AssistantMessage("I think e4."),)))
+
+    assert json.loads(sent[0].content)["messages"] == [
+        {"role": "assistant", "content": "I think e4."}
+    ]
+
+
+async def test_response_becomes_the_assistant_message_to_append() -> None:
+    fixture = recorded("gpt-oss-120b-tool-call.json")
+    client = client_returning(respond_with(200, fixture))
+
+    response = await client.complete(ModelRequest(model="gpt-oss-120b", messages=()))
+
+    assert response.as_message() == AssistantMessage(
+        content=response.content,
+        tool_calls=response.tool_calls,
+        reasoning_content=response.reasoning_content,
+    )

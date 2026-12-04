@@ -15,14 +15,19 @@ import anyio
 import httpx
 
 from kingsturn.application.ports.model_client import (
+    AssistantMessage,
+    Message,
     ModelClientNotConfigured,
     ModelRequest,
     ModelRequestRejected,
     ModelResponse,
     ProviderUnavailable,
+    SystemMessage,
     TokenUsage,
     ToolCall,
+    ToolResultMessage,
     TransientFailure,
+    UserMessage,
 )
 
 COGNITIVE_SERVICES_SCOPE = "https://cognitiveservices.azure.com/.default"
@@ -153,7 +158,10 @@ class FoundryModelClient:
 
 
 def _request_body(request: ModelRequest) -> dict[str, Any]:
-    body: dict[str, Any] = {"model": request.deployment, "messages": list(request.messages)}
+    body: dict[str, Any] = {
+        "model": request.model,
+        "messages": [_wire_message(message) for message in request.messages],
+    }
     if request.functions:
         body["tools"] = [
             {
@@ -175,6 +183,30 @@ def _request_body(request: ModelRequest) -> dict[str, Any]:
     }
     body.update({key: value for key, value in optional.items() if value is not None})
     return body
+
+
+def _wire_message(message: Message) -> dict[str, Any]:
+    """One typed message in the chat-completions shape."""
+    match message:
+        case SystemMessage(content=content):
+            return {"role": "system", "content": content}
+        case UserMessage(content=content):
+            return {"role": "user", "content": content}
+        case AssistantMessage(content=content, tool_calls=tool_calls):
+            # reasoning_content is not sent back: the endpoint does not take it as input.
+            wire: dict[str, Any] = {"role": "assistant", "content": content}
+            if tool_calls:
+                wire["tool_calls"] = [
+                    {
+                        "id": call.id,
+                        "type": "function",
+                        "function": {"name": call.name, "arguments": call.arguments},
+                    }
+                    for call in tool_calls
+                ]
+            return wire
+        case ToolResultMessage(call_id=call_id, content=content):
+            return {"role": "tool", "tool_call_id": call_id, "content": content}
 
 
 def _parse(

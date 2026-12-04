@@ -25,6 +25,7 @@ from kingsturn.application.ports.model_client import (
     ModelRequestRejected,
     ModelResponse,
     ProviderUnavailable,
+    UserMessage,
 )
 from kingsturn.config import get_settings
 
@@ -100,8 +101,8 @@ async def check_model(client: ModelClient, model: LineupModel, record: Path | No
     try:
         plain = await client.complete(
             ModelRequest(
-                deployment=model.deployment,
-                messages=({"role": "user", "content": "Reply with the single word: ready"},),
+                model=model.deployment,
+                messages=(UserMessage("Reply with the single word: ready"),),
                 max_output_tokens=budget,
             )
         )
@@ -115,8 +116,8 @@ async def check_model(client: ModelClient, model: LineupModel, record: Path | No
     try:
         tooled = await client.complete(
             ModelRequest(
-                deployment=model.deployment,
-                messages=({"role": "user", "content": TOOL_PROMPT},),
+                model=model.deployment,
+                messages=(UserMessage(TOOL_PROMPT),),
                 functions=(SUBMIT_MOVE,),
                 max_output_tokens=budget,
             )

@@ -18,6 +18,31 @@ Entry template:
 
 ---
 
+## 2026-12-04 — Typed messages in the ModelClient port (#41)
+
+**Built:** Four message types at the port (`SystemMessage`, `UserMessage`, `AssistantMessage` with tool
+calls and reasoning text, `ToolResultMessage`), `ModelResponse.as_message()`, and `deployment` renamed to
+`model`. The Foundry adapter serialises them to the chat-completions shape in one `match` statement.
+
+**Why this way:** The Agent loop will append the Model's reply and one tool result per call, many times a
+Turn. With wire dicts, every one of those would be hand-built vendor JSON in the application layer that
+nothing type-checks, and ADR-0012's "provider-agnostic port" would only hold by convention (grill review
+H7). Exactly four variants, the ones the loop needs; the raw request and response stay alongside for audit.
+
+**Surprises / problems:** Typing the assistant message forced a research decision that the dicts had
+hidden: should gpt-oss's `reasoning_content` go back to the Provider? The endpoint does not accept it as
+input, so it is stored but not sent. Recorded in `docs/thesis/experiments.md`, because it changes what a
+reasoning Model remembers within a Turn.
+
+**AI-assisted development notes:** The contract test writes the expected wire body out literally,
+including an assistant tool call with `content: null` and a tool result, so a serialisation change cannot
+slip through.
+
+**Open questions:** Whether some Provider later wants reasoning sent back; the adapter is the place to
+decide that per Provider.
+
+---
+
 ## 2026-12-04 — The ModelClient port becomes async (#40)
 
 **Built:** `ModelClient.complete` is now `async def` (ADR-0015). The Foundry adapter runs on

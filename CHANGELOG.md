@@ -40,6 +40,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 - `ModelClient.complete` is asynchronous (ADR-0015, #40): the Foundry adapter uses `httpx.AsyncClient`,
   an injectable async sleep for backoff, and fetches Entra tokens in a worker thread. Async code uses anyio.
+- The `ModelClient` port takes typed messages (`SystemMessage`, `UserMessage`, `AssistantMessage`,
+  `ToolResultMessage`) instead of OpenAI wire dicts, and `ModelRequest.deployment` is now `model` (#41).
+  `ModelResponse.as_message()` gives the reply to append; only the Foundry adapter knows the wire format.
 - Azure provisioning rule: the owner builds the first resource of each kind in the portal; Claude may
   repeat known kinds with the Azure CLI (ADR-0011).
 
