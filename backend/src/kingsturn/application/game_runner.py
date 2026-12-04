@@ -86,7 +86,7 @@ async def play_recorded_game(
     except Exception:
         logger.exception("Game %s failed outside a Turn; marking it aborted", game_id)
         try:
-            games.abort_game(game_id, pgn=_pgn(setup, board, "*"), finished_at=now())
+            games.abort_game(game_id, pgn=game_record_pgn(setup, board, "*"), finished_at=now())
         except Exception:
             logger.exception("Could not mark Game %s aborted", game_id)
         raise
@@ -121,7 +121,7 @@ async def _play(
             turn = await play_turn(agent, board, message, model_client, tool_server)
         games.add_turn(game_id, turn)
         if turn.outcome == TurnOutcome.ABORTED:
-            games.abort_game(game_id, pgn=_pgn(setup, board, "*"), finished_at=now())
+            games.abort_game(game_id, pgn=game_record_pgn(setup, board, "*"), finished_at=now())
             return
         if turn.outcome == TurnOutcome.FORFEIT:
             outcome = forfeit_outcome(board.turn)
@@ -134,7 +134,7 @@ async def _play(
         game_id,
         outcome,
         forfeit_reason=forfeit_reason,
-        pgn=_pgn(setup, board, outcome.result, outcome.termination),
+        pgn=game_record_pgn(setup, board, outcome.result, outcome.termination),
         finished_at=now(),
     )
 
@@ -152,7 +152,10 @@ def _unplayable_turn(agent: Agent, board: chess.Board, error: Exception) -> Turn
     return turn
 
 
-def _pgn(setup: GameSetup, board: chess.Board, result: str, termination: str = "") -> str:
+def game_record_pgn(
+    setup: GameSetup, board: chess.Board, result: str, termination: str = ""
+) -> str:
+    """The PGN of the Game so far, with ``result`` ("*" while it has none)."""
     headers = {
         "Event": "KingsTurn",
         "White": setup.white.name,

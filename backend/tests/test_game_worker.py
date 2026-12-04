@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from uuid import UUID
 
+import chess
 import pytest
 
 from fakes import FakeModelClient, submit_move
@@ -21,10 +22,11 @@ from kingsturn.adapters.persistence.repositories import (
 )
 from kingsturn.adapters.persistence.seed import seed_slice_one
 from kingsturn.application.game_worker import GameWorker
-from kingsturn.application.ports.games import ClaimedGame
+from kingsturn.application.ports.games import ClaimedGame, RunningGame
 from kingsturn.application.ports.model_client import ModelRequest, ModelResponse
+from kingsturn.domain.chess_rules import GameOutcome, Termination
 from kingsturn.domain.harness import Agent
-from kingsturn.domain.turns import TurnRecord
+from kingsturn.domain.turns import InfrastructureEvent, TurnOutcome, TurnRecord
 from kingsturn.observability import bound_request_id
 
 FOOLS_MATE = ["f3", "e5", "g4", "Qh4#"]
@@ -236,3 +238,203 @@ def test_stopping_the_worker_mid_game_leaves_the_game_running(seeded: Seeded) ->
     game = seeded.games.load_game(game_id)
     assert game is not None
     assert (game.status, game.finished_at) == ("running", None)
+
+
+# --- the stale-Game sweep (#68) -----------------------------------------------------------------
+
+
+def _create_running(seeded: Seeded) -> UUID:
+    return seeded.games.create_game(
+        experiment_id=seeded.experiment.id,
+        white=seeded.white,
+        black=seeded.black,
+        start_fen=START,
+        started_at=now(),
+    )
+
+
+def _running_game_after_f3_e5(seeded: Seeded) -> UUID:
+    """A Game a dead process left running, with two Turns stored and the third one lost."""
+    game_id = _create_running(seeded)
+    board = chess.Board(START)
+    for ply, san in enumerate(["f3", "e5"], start=1):
+        white = ply % 2 == 1
+        fen = board.fen()
+        move = board.push_san(san)
+        seeded.games.add_turn(
+            game_id,
+            TurnRecord(
+                ply=ply,
+                color="white" if white else "black",
+                agent_id=(seeded.white if white else seeded.black).id,
+                fen_before=fen,
+                turn_message="your move",
+                outcome=TurnOutcome.MOVE,
+                move_uci=move.uci(),
+                move_san=san,
+            ),
+        )
+    return game_id
+
+
+def test_a_game_left_running_is_aborted_with_an_orphaned_event(seeded: Seeded) -> None:
+    game_id = _running_game_after_f3_e5(seeded)
+
+    swept = asyncio.run(seeded.worker(FakeModelClient()).sweep())
+
+    assert swept == [game_id]
+    game = seeded.games.load_game(game_id)
+    assert game is not None
+    assert (game.status, game.result, game.termination) == ("aborted", None, None)
+    assert game.finished_at is not None
+    assert game.pgn is not None
+    assert "f3 e5" in game.pgn
+    assert game.pgn.rstrip().endswith("*")
+    # The Turn that was under way is stored as aborted and carries the event.
+    assert [t.outcome for t in game.turns] == ["move", "move", "aborted"]
+    interrupted = game.turns[2]
+    assert (interrupted.ply, interrupted.color, interrupted.agent_id) == (
+        3,
+        "white",
+        seeded.white.id,
+    )
+    [event] = interrupted.infrastructure_events
+    assert event.kind == "orphaned"
+    assert "worker started" in event.message
+
+
+def test_the_sweep_leaves_queued_finished_and_aborted_games_alone(seeded: Seeded) -> None:
+    queued = seeded.queue()
+    finished = _create_running(seeded)
+    seeded.games.finish_game(
+        finished,
+        GameOutcome(result="1/2-1/2", termination=Termination.STALEMATE, winner=None),
+        forfeit_reason=None,
+        pgn="1/2-1/2",
+        finished_at=now(),
+    )
+    aborted = _create_running(seeded)
+    seeded.games.abort_game(aborted, pgn="*", finished_at=now())
+    orphan = _create_running(seeded)
+
+    swept = asyncio.run(seeded.worker(FakeModelClient()).sweep())
+
+    assert swept == [orphan]
+    assert seeded.status_of(queued) == "queued"
+    assert seeded.status_of(finished) == "finished"
+    assert seeded.status_of(aborted) == "aborted"
+    for untouched in (queued, finished, aborted):
+        game = seeded.games.load_game(untouched)
+        assert game is not None
+        assert game.turns == []
+
+
+def test_sweeping_twice_changes_nothing_the_second_time(seeded: Seeded) -> None:
+    game_id = _running_game_after_f3_e5(seeded)
+    worker = seeded.worker(FakeModelClient())
+
+    first = asyncio.run(worker.sweep())
+    before = seeded.games.load_game(game_id)
+    second = asyncio.run(worker.sweep())
+    after = seeded.games.load_game(game_id)
+
+    assert (first, second) == ([game_id], [])
+    assert before is not None
+    assert after is not None
+    assert (before.finished_at, len(before.turns)) == (after.finished_at, len(after.turns))
+    assert len(after.turns[2].infrastructure_events) == 1
+
+
+def test_a_game_with_no_turns_yet_gets_the_event_on_its_first_turn(seeded: Seeded) -> None:
+    game_id = _create_running(seeded)
+
+    asyncio.run(seeded.worker(FakeModelClient()).sweep())
+
+    game = seeded.games.load_game(game_id)
+    assert game is not None
+    [turn] = game.turns
+    assert (turn.ply, turn.color, turn.fen_before, turn.outcome) == (1, "white", START, "aborted")
+    assert [e.kind for e in turn.infrastructure_events] == ["orphaned"]
+
+
+def test_a_last_turn_that_was_stored_but_never_closed_keeps_its_own_events(
+    seeded: Seeded,
+) -> None:
+    """The process died between ``add_turn`` of an aborted Turn and ``abort_game``."""
+    game_id = _running_game_after_f3_e5(seeded)
+    seeded.games.add_turn(
+        game_id,
+        TurnRecord(
+            ply=3,
+            color="white",
+            agent_id=seeded.white.id,
+            fen_before=START,
+            turn_message="",
+            outcome=TurnOutcome.ABORTED,
+            infrastructure_events=[InfrastructureEvent(kind="internal_error", message="boom")],
+        ),
+    )
+
+    assert asyncio.run(seeded.worker(FakeModelClient()).sweep()) == [game_id]
+
+    game = seeded.games.load_game(game_id)
+    assert game is not None
+    assert (game.status, len(game.turns)) == ("aborted", 3)
+    assert [e.kind for e in game.turns[2].infrastructure_events] == ["internal_error", "orphaned"]
+
+
+def test_each_swept_game_is_logged_with_its_id(
+    seeded: Seeded, caplog: pytest.LogCaptureFixture
+) -> None:
+    game_id = _running_game_after_f3_e5(seeded)
+
+    with caplog.at_level(logging.INFO):
+        asyncio.run(seeded.worker(FakeModelClient()).sweep())
+
+    assert [r for r in caplog.records if str(game_id) in r.getMessage()]
+
+
+def test_the_worker_sweeps_before_it_claims_and_still_plays_queued_games(seeded: Seeded) -> None:
+    orphan = _running_game_after_f3_e5(seeded)
+    queued = seeded.queue()
+
+    async def stop_when_idle(_: float) -> None:
+        raise asyncio.CancelledError  # only reached once the queue is empty
+
+    worker = GameWorker(
+        seeded.games,
+        model_client=FakeModelClient(submit_move(m) for m in FOOLS_MATE),
+        tool_server=McpToolServer(),
+        now=now,
+        poll_interval_seconds=1.0,
+        sleep=stop_when_idle,
+    )
+
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(worker.run_forever())
+
+    assert (seeded.status_of(orphan), seeded.status_of(queued)) == ("aborted", "finished")
+
+
+def test_a_failing_sweep_does_not_stop_the_worker(database: Database, seeded: Seeded) -> None:
+    queued = seeded.queue()
+
+    class SweepFails(SqlGameRepository):
+        def running_games(self) -> list[RunningGame]:
+            raise ConnectionError("database went away")
+
+    async def stop_when_idle(_: float) -> None:
+        raise asyncio.CancelledError
+
+    worker = GameWorker(
+        SweepFails(database),
+        model_client=FakeModelClient(submit_move(m) for m in FOOLS_MATE),
+        tool_server=McpToolServer(),
+        now=now,
+        sleep=stop_when_idle,
+    )
+
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(worker.run_forever())
+
+    assert seeded.status_of(queued) == "finished"

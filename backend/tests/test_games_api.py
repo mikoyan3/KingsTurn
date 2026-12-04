@@ -12,15 +12,21 @@ import logging
 import threading
 import time
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
+import chess
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from fakes import FakeModelClient, Reply, rate_limited, submit_move, tool_call, wire_request
 from kingsturn.adapters.persistence.database import Database
+from kingsturn.adapters.persistence.repositories import (
+    SqlConfigurationRepository,
+    SqlGameRepository,
+)
 from kingsturn.adapters.persistence.seed import seed_slice_one
 from kingsturn.application.ports.model_client import (
     ModelRequest,
@@ -688,3 +694,35 @@ def test_a_model_missing_from_the_price_table_costs_null_and_does_not_fail_the_t
     assert black["model_calls"][0]["price_table_version"] is None
     assert black["cost_usd"] is None
     assert game["cost_usd"] is None
+
+
+def test_a_game_left_running_by_a_dead_process_is_aborted_when_the_app_starts(
+    database: Database, fake: FakeModelClient
+) -> None:
+    """The sweep (#68): the orphan reads back as aborted, with its `orphaned` event."""
+    seed_slice_one(database)
+    configuration = SqlConfigurationRepository(database)
+    [experiment] = configuration.list_experiments()
+    white, black = (configuration.get_agent(a.id) for a in experiment.agents)
+    assert white is not None
+    assert black is not None
+    game_id = SqlGameRepository(database).create_game(
+        experiment_id=experiment.id,
+        white=white,
+        black=black,
+        start_fen=chess.STARTING_FEN,
+        started_at=datetime.now(UTC),
+    )
+    app = create_app(
+        Settings(game_poll_interval_seconds=0.01),
+        AppDependencies(database=database, model_client=fake),
+    )
+
+    with TestClient(app) as client:
+        game = wait_until_over(client, str(game_id))
+
+    assert game["status"] == "aborted"
+    assert game["result"] is None
+    [turn] = game["turns"]
+    assert turn["outcome"] == "aborted"
+    assert [e["kind"] for e in turn["infrastructure_events"]] == ["orphaned"]
