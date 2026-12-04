@@ -12,12 +12,17 @@ from typing import Any
 READY_LABEL = "ready-for-agent"
 
 
-def gh(*args: str) -> str:
-    """Run `gh` and return stdout; exit with gh's message on failure."""
+def gh(*args: str, input_text: str | None = None) -> str:
+    """Run `gh` (with ``input_text`` on stdin, if given) and return stdout; exit on failure."""
     if shutil.which("gh") is None:
         sys.exit("error: GitHub CLI `gh` not found. Run scripts/bootstrap-dev.ps1 first.")
     result = subprocess.run(
-        ["gh", *args], check=False, capture_output=True, text=True, encoding="utf-8"
+        ["gh", *args],
+        check=False,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        input=input_text,
     )
     if result.returncode != 0:
         sys.exit(f"error: gh {' '.join(args)}\n{result.stderr.strip()}")

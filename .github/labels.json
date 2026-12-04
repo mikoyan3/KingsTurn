@@ -26,6 +26,8 @@
   { "name": "docs:not-needed", "color": "eeeeee", "description": "Explicit opt-out of the CI docs gate (reviewer must agree)" },
   { "name": "dependencies", "color": "0366d6", "description": "Dependency updates (Dependabot)" },
 
+  { "name": "task-graph", "color": "6f42c1", "description": "Parent issue whose description shows a live graph of its sub-issues" },
+
   { "name": "wayfinder:map", "color": "000000", "description": "Wayfinder map issue" },
   { "name": "wayfinder:research", "color": "444444", "description": "Wayfinder decision ticket: research" },
   { "name": "wayfinder:prototype", "color": "444444", "description": "Wayfinder decision ticket: prototype" },

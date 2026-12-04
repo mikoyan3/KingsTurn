@@ -1,0 +1,35 @@
+# Keeps the task graph in every open `task-graph` issue up to date (#70).
+#   The graph (scripts/gh/graph.py) colours each sub-issue: done (closed), in progress (assigned),
+#   ready, blocked, todo. Issue events cover most changes; sub-issue and "blocked by" edits may not
+#   raise an event, so a schedule catches those within 30 minutes. Edits made with GITHUB_TOKEN do
+#   not trigger workflows, so updating an issue body cannot loop.
+name: Issue graph
+
+on:
+  issues:
+    types: [opened, edited, closed, reopened, assigned, unassigned, labeled, unlabeled]
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: issue-graph
+  # Every run renders every graph from scratch, so only the newest one matters.
+  cancel-in-progress: true
+
+jobs:
+  update:
+    name: Update task graphs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - name: Render the graphs into their issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run scripts/gh/graph.py --update-labelled task-graph

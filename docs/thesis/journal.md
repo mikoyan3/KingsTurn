@@ -18,6 +18,32 @@ Entry template:
 
 ---
 
+## 2026-12-04 — #19 split into sub-issues, and live task graphs (#70)
+
+**Built:** #19 split into four sub-issues with "blocked by" links: the background worker (#66) and the
+Price table (#67) can run in parallel; the stale-Game sweep (#68) waits for the worker; the first real
+Game (#69, a human starts it because it spends tokens) waits for both. `graph.py --update` writes a
+coloured Mermaid graph into a parent issue's description, and the `issue-graph` workflow keeps every
+`task-graph` issue current.
+
+**Why this way:** GitHub shows sub-issues and dependencies as lists, not as a graph; Mermaid in the
+issue body is the closest thing to a native graph and needs no external tool. The colours come from
+GitHub's own state — closed, assigned, open blockers, the `ready-for-agent` label — so the graph cannot
+drift from the tracker; "in progress" simply means assigned, which is also how parallel workers claim a
+ticket. The split follows code seams rather than the bullet list in #19: "live reading" needs no code of
+its own once the worker exists, so it is an acceptance criterion of #66, not a ticket.
+
+**Surprises / problems:** `gh issue list --label` lags a few seconds behind a label that was just added.
+A workflow cannot loop on its own edits (changes made with `GITHUB_TOKEN` raise no workflow events), so
+updating the parent's body from an issue event is safe; whether sub-issue and dependency changes raise
+`issues` events is unclear, hence the 30-minute schedule.
+
+**AI-assisted development notes:** `/to-tickets` was not available in the session, so the split was
+done by hand against `docs/agents/issue-tracker.md`'s conventions.
+
+**Open questions:** Whether #66's in-process worker survives the move to a Container Apps Job (#35)
+unchanged, or the seam needs reshaping then.
+
 ## 2026-12-04 — Migrations in CD and the first Container Apps Job (#46)
 
 **Built:** Portal guide Part 5 for the migration job `caj-kingsturn-migrate`, which the owner built by
