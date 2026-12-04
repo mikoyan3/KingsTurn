@@ -4,6 +4,7 @@ Raw model requests and responses are ``Text`` columns, stored exactly as sent an
 """
 
 from datetime import datetime
+from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import (
@@ -12,6 +13,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
+    Numeric,
     String,
     Table,
     Text,
@@ -140,6 +142,9 @@ class ModelCallRow(Base):
     finish_reason: Mapped[str | None] = mapped_column(String(32))
     # NUL characters (Postgres text rejects them) were replaced by U+2400 before storage (ADR-0017).
     nul_replaced: Mapped[bool] = mapped_column(server_default=false())
+    # USD from token counts x Price table; both NULL if the Model had no price (#67).
+    cost_usd: Mapped[Decimal | None] = mapped_column(Numeric(18, 10))
+    price_table_version: Mapped[str | None] = mapped_column(String(32))
 
 
 class ToolCallRow(Base):

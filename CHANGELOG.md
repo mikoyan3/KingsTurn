@@ -57,6 +57,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 - Live task graphs (#70): issues labelled `task-graph` (#14, #19) show a coloured Mermaid graph of their
   sub-issues (done, in progress, ready, blocked, todo) that the `issue-graph` workflow keeps current;
   `scripts/gh/graph.py --update`. #19 split into sub-issues #66–#69.
+- Price table v1 (#67): every model call stores `cost_usd` and `price_table_version` (migration `0004`,
+  expand-only); `GET /api/games/{id}` returns cost per model call, per Turn and per Game (`null` total
+  if any call is unpriced). v1 prices are approximate and unverified.
 
 ### Changed
 

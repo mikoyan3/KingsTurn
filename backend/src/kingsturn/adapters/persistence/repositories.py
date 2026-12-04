@@ -229,6 +229,8 @@ def _model_call_row(turn_id: UUID, call: ModelCallRecord) -> ModelCallRow:
         retries=call.retries,
         finish_reason=safe.optional(call.finish_reason),
         nul_replaced=safe.replaced,
+        cost_usd=call.cost_usd,
+        price_table_version=call.price_table_version,
     )
 
 

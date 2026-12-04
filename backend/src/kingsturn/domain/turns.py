@@ -4,6 +4,7 @@ This trace is the primary research data of the thesis (CONTEXT.md: Turn).
 """
 
 from dataclasses import dataclass, field
+from decimal import Decimal
 from enum import StrEnum
 from uuid import UUID
 
@@ -48,6 +49,10 @@ class ModelCallRecord:
     latency_ms: int
     retries: int
     finish_reason: str | None
+    # What the call cost and which Price table version priced it; both None when the Model had no
+    # price in the table (the Turn is not failed for that).
+    cost_usd: Decimal | None = None
+    price_table_version: str | None = None
 
 
 @dataclass(frozen=True)

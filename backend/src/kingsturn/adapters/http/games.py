@@ -1,10 +1,11 @@
 """Experiments and Games: list the configuration, start a Game, read a Game with its trace."""
 
 from datetime import UTC, datetime
+from decimal import Decimal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, computed_field
 
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.repositories import (
@@ -13,6 +14,7 @@ from kingsturn.adapters.persistence.repositories import (
 )
 from kingsturn.adapters.persistence.tables import AgentRow, HarnessVersionRow
 from kingsturn.application.game_runner import GameSetup, play_game
+from kingsturn.domain.pricing import total_cost
 
 router = APIRouter(tags=["games"])
 
@@ -108,6 +110,10 @@ class ModelCallResponse(_Response):
     retries: int
     finish_reason: str | None
     nul_replaced: bool
+    cost_usd: Decimal | None
+    """USD, from token counts x Price table. ``null`` when the Model had no price in the table."""
+    price_table_version: str | None
+    """Which Price table version priced this call (``null`` exactly when ``cost_usd`` is)."""
 
 
 class ToolCallResponse(_Response):
@@ -161,6 +167,16 @@ class TurnResponse(_Response):
     tool_calls: list[ToolCallResponse]
     infrastructure_events: list[InfrastructureEventResponse]
 
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def cost_usd(self) -> Decimal | None:
+        """Total USD of this Turn's model calls.
+
+        ``null`` if any model call is unpriced: an incomplete sum is not a total. A Turn with no
+        model calls costs ``0``. Money is serialized as a decimal string (no float rounding).
+        """
+        return total_cost(call.cost_usd for call in self.model_calls)
+
 
 class GameAgentResponse(_Response):
     id: UUID
@@ -184,6 +200,30 @@ class GameResponse(_Response):
     started_at: datetime
     finished_at: datetime | None
     turns: list[TurnResponse]
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def cost_usd(self) -> Decimal | None:
+        """Total USD of the Game: the sum of its Turn totals.
+
+        ``null`` if any model call in the Game is unpriced (a Model missing from the Price table),
+        so a partial sum is never mistaken for the Game's cost. Per-call and per-Turn costs stay
+        readable; ``price_table_versions`` says which versions produced them.
+        """
+        return total_cost(turn.cost_usd for turn in self.turns)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def price_table_versions(self) -> list[str]:
+        """The distinct Price table versions used by this Game's priced model calls, sorted."""
+        return sorted(
+            {
+                c.price_table_version
+                for t in self.turns
+                for c in t.model_calls
+                if c.price_table_version
+            }
+        )
 
 
 def _database(request: Request) -> Database:
@@ -242,7 +282,12 @@ async def start_game(body: StartGameRequest, request: Request) -> GameCreatedRes
 
 @router.get("/games/{game_id}")
 def get_game(game_id: UUID, request: Request) -> GameResponse:
-    """A Game with its result, PGN and every Turn's full trace."""
+    """A Game with its result, PGN and every Turn's full trace.
+
+    Costs (USD, decimal strings): each model call has ``cost_usd`` and ``price_table_version``,
+    each Turn a total, and the Game a total. A total is ``null`` if any model call it covers is
+    unpriced. Price table v1 is unverified (docs/thesis/experiments.md).
+    """
     row = SqlGameRepository(_database(request)).load_game(game_id)
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such Game.")
