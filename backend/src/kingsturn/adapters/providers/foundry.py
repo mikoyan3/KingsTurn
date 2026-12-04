@@ -6,6 +6,8 @@ default (``DefaultAzureCredential``: Azure CLI locally, managed identity in Azur
 """
 
 import json
+import math
+import random
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
@@ -33,9 +35,16 @@ from kingsturn.application.ports.model_client import (
 COGNITIVE_SERVICES_SCOPE = "https://cognitiveservices.azure.com/.default"
 DEFAULT_TIMEOUT_SECONDS = 300.0
 RETRYABLE_STATUS = frozenset({408, 429, 500, 502, 503, 504})
+# Retry policy (docs/thesis/experiments.md): a Provider may ask for at most this long a wait; a
+# longer Retry-After means the quota is exhausted, so the call fails instead of stalling the Turn.
+MAX_RETRY_AFTER_SECONDS = 120.0
+MAX_BACKOFF_SECONDS = 60.0
+DEFAULT_DEADLINE_SECONDS = 600.0
 
 TokenProvider = Callable[[], str]
 AsyncSleep = Callable[[float], Awaitable[None]]
+Clock = Callable[[], float]
+Jitter = Callable[[], float]
 
 
 def entra_token_provider() -> TokenProvider:
@@ -60,6 +69,9 @@ class FoundryModelClient:
         http_client: httpx.AsyncClient | None = None,
         max_attempts: int = 5,
         sleep: AsyncSleep = anyio.sleep,
+        clock: Clock = time.monotonic,
+        jitter: Jitter = random.random,
+        deadline_seconds: float = DEFAULT_DEADLINE_SECONDS,
     ) -> None:
         if token_provider is None and api_key is None:
             raise ValueError("FoundryModelClient needs a token provider or an API key")
@@ -69,18 +81,34 @@ class FoundryModelClient:
         self._http = http_client or httpx.AsyncClient(timeout=DEFAULT_TIMEOUT_SECONDS)
         self._max_attempts = max_attempts
         self._sleep = sleep
+        self._clock = clock
+        self._jitter = jitter
+        self._deadline_seconds = deadline_seconds
 
     async def complete(self, request: ModelRequest) -> ModelResponse:
-        """Send one chat-completions call, retrying transient failures with backoff."""
+        """Send one chat-completions call, retrying transient failures with bounded backoff.
+
+        Gives up with ``ProviderUnavailable`` after ``max_attempts``, when the next wait would end
+        past ``deadline_seconds`` from the start of the call, or at once when the Provider asks for
+        a wait above ``MAX_RETRY_AFTER_SECONDS`` (``quota_exhausted``).
+        """
         body = _request_body(request)
         raw_request = json.dumps(body, ensure_ascii=False)
         failures: list[TransientFailure] = []
+        started = self._clock()
         for attempt in range(1, self._max_attempts + 1):
             try:
                 response = await self._send_once(raw_request, retries=attempt - 1)
             except ProviderUnavailable as failure:
-                if attempt == self._max_attempts:
+                wait = self._wait_before_retry(attempt, failure)
+                elapsed = self._clock() - started
+                if (
+                    attempt == self._max_attempts
+                    or wait is None
+                    or elapsed + wait > self._deadline_seconds
+                ):
                     failure.earlier_failures = tuple(failures)
+                    failure.retries = attempt - 1
                     raise
                 failures.append(
                     TransientFailure(
@@ -90,10 +118,20 @@ class FoundryModelClient:
                         latency_ms=failure.latency_ms,
                     )
                 )
-                await self._sleep(_backoff_seconds(attempt, failure.retry_after_seconds))
+                await self._sleep(wait)
             else:
                 return replace(response, transient_failures=tuple(failures))
         raise AssertionError("unreachable")  # pragma: no cover
+
+    def _wait_before_retry(self, attempt: int, failure: ProviderUnavailable) -> float | None:
+        """Seconds to wait before the next attempt, or ``None`` when retrying is pointless."""
+        if failure.retry_after_seconds is not None:
+            if failure.retry_after_seconds > MAX_RETRY_AFTER_SECONDS:
+                failure.quota_exhausted = True
+                return None
+            return failure.retry_after_seconds
+        # Full jitter, so parallel Games do not retry in lockstep.
+        return min(2.0**attempt, MAX_BACKOFF_SECONDS) * self._jitter()
 
     async def _send_once(self, raw_request: str, *, retries: int) -> ModelResponse:
         headers = await self._headers()
@@ -243,14 +281,14 @@ def _parse(
 
 
 def _retry_after(response: httpx.Response) -> float | None:
-    value = response.headers.get("retry-after")
-    try:
-        return float(value) if value is not None else None
-    except ValueError:
-        return None
-
-
-def _backoff_seconds(attempt: int, retry_after: float | None) -> float:
-    if retry_after is not None:
-        return retry_after
-    return float(min(2**attempt, 60))
+    """The wait the Provider asked for, in seconds; ``None`` when absent or not a valid number."""
+    for header, scale in (("retry-after-ms", 1000.0), ("retry-after", 1.0)):
+        value = response.headers.get(header)
+        if value is None:
+            continue
+        try:
+            seconds = float(value) / scale
+        except ValueError:
+            return None
+        return seconds if math.isfinite(seconds) and seconds >= 0 else None
+    return None

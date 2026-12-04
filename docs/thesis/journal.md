@@ -18,6 +18,32 @@ Entry template:
 
 ---
 
+## 2026-12-04 — Bounded Provider retries (#42)
+
+**Built:** The Foundry adapter's retry loop now has limits: `retry-after-ms` read before `Retry-After`,
+both validated (finite, non-negative) and honoured up to 120 s; anything longer ends the call at once as
+quota exhausted; full-jitter exponential backoff when no wait is given; a 600 s deadline per model call.
+`ProviderUnavailable` now reports `retries` and `quota_exhausted`. Clock, sleep and jitter are injected,
+so the tests check exact waits with a fake clock that only moves when the client sleeps.
+
+**Why this way:** The old code slept for whatever the server said. Azure quota exhaustion can answer with
+minutes to hours, so one Turn could stall a Game for hours; `-1` or `inf` crashed `sleep` and dropped the
+recorded failures (grill review H1). Failing fast on a long wait is a trade: a call that might have
+succeeded after an hour is lost, but bounded Turn time is what a fair comparison and a supervised thesis
+run need. What happens to the Game after such a failure is the Agent loop's decision (#18), not the
+adapter's.
+
+**Surprises / problems:** No test had ever checked a wait: every retry test injected a sleep that did
+nothing. The fake clock made the deadline testable without real time.
+
+**AI-assisted development notes:** The cap (120 s) and deadline (600 s) are first guesses, recorded in
+the experiment log so they can be revised with evidence from real runs.
+
+**Open questions:** What the Game runner does when a Provider stays unavailable: pause the Game and resume
+later, or abort it as an infrastructure failure. Decided with #18/#19.
+
+---
+
 ## 2026-12-04 — Typed messages in the ModelClient port (#41)
 
 **Built:** Four message types at the port (`SystemMessage`, `UserMessage`, `AssistantMessage` with tool

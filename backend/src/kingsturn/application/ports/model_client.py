@@ -142,13 +142,17 @@ class ProviderUnavailable(Exception):  # noqa: N818 - domain wording, not "...Er
         status_code: int | None = None,
         retry_after_seconds: float | None = None,
         latency_ms: int = 0,
+        quota_exhausted: bool = False,
     ) -> None:
         super().__init__(message)
         self.status_code = status_code
         self.retry_after_seconds = retry_after_seconds
         self.latency_ms = latency_ms
-        # Earlier failed attempts of the same call, filled in when retries are exhausted.
+        # The Provider asked for a wait longer than the client is willing to make.
+        self.quota_exhausted = quota_exhausted
+        # Earlier failed attempts of the same call, filled in when the client gives up.
         self.earlier_failures: tuple[TransientFailure, ...] = ()
+        self.retries = 0
 
 
 class ModelClientNotConfigured(Exception):  # noqa: N818 - domain wording, not "...Error"

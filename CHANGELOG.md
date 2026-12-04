@@ -43,6 +43,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 - The `ModelClient` port takes typed messages (`SystemMessage`, `UserMessage`, `AssistantMessage`,
   `ToolResultMessage`) instead of OpenAI wire dicts, and `ModelRequest.deployment` is now `model` (#41).
   `ModelResponse.as_message()` gives the reply to append; only the Foundry adapter knows the wire format.
+- Foundry retries are bounded (#42): `retry-after-ms`/`Retry-After` validated and honoured up to 120 s,
+  longer waits fail at once as quota exhausted, full-jitter exponential backoff otherwise, and a 600 s
+  deadline per model call. Policy recorded in `docs/thesis/experiments.md`.
 - Azure provisioning rule: the owner builds the first resource of each kind in the portal; Claude may
   repeat known kinds with the Azure CLI (ADR-0011).
 

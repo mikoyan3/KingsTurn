@@ -294,33 +294,6 @@ async def test_missing_credentials_are_a_configuration_error() -> None:
         await client.complete(ModelRequest(model="Phi-4", messages=()))
 
 
-async def test_backoff_awaits_the_injected_async_sleep() -> None:
-    statuses = iter([503, 429, 200])
-    slept: list[float] = []
-
-    async def record_sleep(seconds: float) -> None:
-        slept.append(seconds)
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        status = next(statuses)
-        if status == 200:
-            return httpx.Response(200, json=recorded("Phi-4-plain.json"))
-        headers = {"retry-after": "3"} if status == 429 else None
-        return httpx.Response(status, json={"error": {}}, headers=headers)
-
-    client = FoundryModelClient(
-        endpoint=ENDPOINT,
-        token_provider=lambda: "t",
-        http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
-        max_attempts=3,
-        sleep=record_sleep,
-    )
-
-    await client.complete(ModelRequest(model="Phi-4", messages=()))
-
-    assert slept == [2.0, 3.0]
-
-
 async def test_typed_conversation_serialises_to_the_openai_wire_format() -> None:
     # The Agent loop builds typed messages; only the adapter knows the chat-completions shape.
     sent: list[httpx.Request] = []
@@ -379,3 +352,139 @@ async def test_response_becomes_the_assistant_message_to_append() -> None:
         tool_calls=response.tool_calls,
         reasoning_content=response.reasoning_content,
     )
+
+
+class FakeClock:
+    """A monotonic clock that only moves when the client sleeps."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+        self.slept: list[float] = []
+
+    def __call__(self) -> float:
+        return self.now
+
+    async def sleep(self, seconds: float) -> None:
+        self.slept.append(seconds)
+        self.now += seconds
+
+
+def retrying_client(
+    statuses: list[int],
+    clock: FakeClock,
+    *,
+    headers: dict[str, str] | None = None,
+    max_attempts: int = 5,
+    jitter: float = 1.0,
+    deadline_seconds: float = 600.0,
+    attempts: list[int] | None = None,
+) -> FoundryModelClient:
+    queue = iter(statuses)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if attempts is not None:
+            attempts.append(1)
+        status = next(queue)
+        if status == 200:
+            return httpx.Response(200, json=recorded("Phi-4-plain.json"))
+        return httpx.Response(status, json={"error": {}}, headers=headers)
+
+    return FoundryModelClient(
+        endpoint=ENDPOINT,
+        token_provider=lambda: "t",
+        http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+        max_attempts=max_attempts,
+        sleep=clock.sleep,
+        clock=clock,
+        jitter=lambda: jitter,
+        deadline_seconds=deadline_seconds,
+    )
+
+
+async def test_without_retry_after_the_backoff_is_exponential() -> None:
+    clock = FakeClock()
+    client = retrying_client([503, 503, 200], clock)
+
+    await client.complete(ModelRequest(model="Phi-4", messages=()))
+
+    assert clock.slept == [2.0, 4.0]
+
+
+async def test_exponential_backoff_has_full_jitter() -> None:
+    clock = FakeClock()
+    client = retrying_client([503, 503, 200], clock, jitter=0.25)
+
+    await client.complete(ModelRequest(model="Phi-4", messages=()))
+
+    assert clock.slept == [0.5, 1.0]
+
+
+async def test_a_small_retry_after_is_honoured() -> None:
+    clock = FakeClock()
+    client = retrying_client([429, 200], clock, headers={"retry-after": "7"})
+
+    await client.complete(ModelRequest(model="Phi-4", messages=()))
+
+    assert clock.slept == [7.0]
+
+
+async def test_retry_after_ms_is_read_first() -> None:
+    clock = FakeClock()
+    headers = {"retry-after-ms": "1500", "retry-after": "9"}
+    client = retrying_client([429, 200], clock, headers=headers)
+
+    await client.complete(ModelRequest(model="Phi-4", messages=()))
+
+    assert clock.slept == [1.5]
+
+
+async def test_a_retry_after_above_the_cap_is_quota_exhausted_and_not_retried() -> None:
+    clock = FakeClock()
+    attempts: list[int] = []
+    client = retrying_client([429, 200], clock, headers={"retry-after": "3600"}, attempts=attempts)
+
+    with pytest.raises(ProviderUnavailable) as raised:
+        await client.complete(ModelRequest(model="Phi-4", messages=()))
+
+    assert raised.value.quota_exhausted
+    assert raised.value.retry_after_seconds == 3600
+    assert len(attempts) == 1
+    assert clock.slept == []
+
+
+@pytest.mark.parametrize("value", ["-1", "inf", "nan", "soon"])
+async def test_invalid_retry_after_values_fall_back_to_exponential_backoff(value: str) -> None:
+    clock = FakeClock()
+    client = retrying_client([429, 200], clock, headers={"retry-after": value})
+
+    response = await client.complete(ModelRequest(model="Phi-4", messages=()))
+
+    assert clock.slept == [2.0]
+    assert response.transient_failures[0].retry_after_seconds is None
+
+
+async def test_exhausted_attempts_report_earlier_failures_and_retries() -> None:
+    clock = FakeClock()
+    client = retrying_client([503, 502, 504], clock, max_attempts=3)
+
+    with pytest.raises(ProviderUnavailable) as raised:
+        await client.complete(ModelRequest(model="Phi-4", messages=()))
+
+    assert raised.value.status_code == 504
+    assert [f.status_code for f in raised.value.earlier_failures] == [503, 502]
+    assert raised.value.retries == 2
+    assert clock.slept == [2.0, 4.0]
+
+
+async def test_retries_stop_at_the_per_call_deadline() -> None:
+    clock = FakeClock()
+    attempts: list[int] = []
+    # Backoff 2 s then 4 s: the second wait would end at 6 s, past the 5 s deadline.
+    client = retrying_client([503, 503, 200], clock, deadline_seconds=5.0, attempts=attempts)
+
+    with pytest.raises(ProviderUnavailable) as raised:
+        await client.complete(ModelRequest(model="Phi-4", messages=()))
+
+    assert len(attempts) == 2
+    assert clock.slept == [2.0]
+    assert [f.status_code for f in raised.value.earlier_failures] == [503]
