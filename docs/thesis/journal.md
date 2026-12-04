@@ -38,6 +38,7 @@ and the retry request is system, user, user; a second test pins that text-only r
 
 **Open questions:** Whether reasoning Models (gpt-oss-120b) hit this often under the 8000-token cap — the
 first Tier 2 runs will show it in the stored model calls (`finish_reason`, output tokens).
+
 ## 2026-12-04 — NUL characters in Model output (#56)
 
 **Built:** One helper in the persistence adapter replaces NUL with ␀ (U+2400) in every Model- or
