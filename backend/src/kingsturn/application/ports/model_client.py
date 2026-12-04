@@ -8,9 +8,9 @@ a Turn.
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any, Literal, Protocol
+from typing import Any, Protocol
 
-ReasoningEffort = Literal["low", "medium", "high"]
+from kingsturn.domain.harness import ReasoningEffort
 
 
 @dataclass(frozen=True)

@@ -1,0 +1,370 @@
+"""Slice 1 through the HTTP API: two Agents play a Game with the fake Model (#18).
+
+Each test starts a Game with ``POST /api/games`` (it runs synchronously) and reads it back with
+``GET /api/games/{id}``: result, PGN, every Turn and its trace. The fake Model is scripted per model
+call; Turns alternate White, Black, so one script serves both Agents.
+"""
+
+import json
+from collections.abc import Iterator
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from fakes import FakeModelClient, Reply, rate_limited, submit_move, tool_call
+from kingsturn.adapters.persistence.database import Database
+from kingsturn.adapters.persistence.seed import seed_slice_one
+from kingsturn.application.ports.model_client import ProviderUnavailable
+from kingsturn.config import Settings
+from kingsturn.main import AppDependencies, create_app
+
+FOOLS_MATE = ["f3", "e5", "g4", "Qh4#"]
+
+
+@pytest.fixture
+def fake() -> FakeModelClient:
+    return FakeModelClient()
+
+
+@pytest.fixture
+def api(database: Database, fake: FakeModelClient) -> Iterator[TestClient]:
+    seed_slice_one(database)
+    app = create_app(Settings(), AppDependencies(database=database, model_client=fake))
+    with TestClient(app) as client:
+        yield client
+
+
+def seeded(api: TestClient) -> dict[str, Any]:
+    [experiment] = api.get("/api/experiments").json()
+    return experiment
+
+
+def start_game(api: TestClient, white: int = 0, black: int = 1) -> dict[str, Any]:
+    experiment = seeded(api)
+    agents = experiment["agents"]
+    response = api.post(
+        "/api/games",
+        json={
+            "experiment_id": experiment["id"],
+            "white_agent_id": agents[white]["id"],
+            "black_agent_id": agents[black]["id"],
+        },
+    )
+    assert response.status_code == 201, response.text
+    game: dict[str, Any] = api.get(f"/api/games/{response.json()['id']}").json()
+    return game
+
+
+# --- seeded configuration ----------------------------------------------------------------------
+
+
+def test_the_seeded_experiment_has_two_agents_on_the_native_bare_harness(api: TestClient) -> None:
+    experiment = seeded(api)
+
+    assert [agent["model"] for agent in experiment["agents"]] == [
+        "gpt-4.1-mini",
+        "Llama-3.3-70B-Instruct",
+    ]
+    harness = experiment["agents"][0]["harness_version"]
+    assert harness["name"] == "native-bare-v1"
+    assert harness["tool_set"] == "bare"
+    assert harness["tool_call_protocol"] == "native"
+    assert harness["turn_budget"] == {
+        "max_model_calls": 15,
+        "max_output_tokens": 8000,
+        "max_illegal_move_attempts": 3,
+        "max_malformed_tool_calls": 3,
+        "max_note_chars": 500,
+    }
+
+
+def test_seeding_twice_changes_nothing(api: TestClient, database: Database) -> None:
+    seed_slice_one(database)
+
+    assert len(api.get("/api/experiments").json()) == 1
+
+
+# --- a whole Game -------------------------------------------------------------------------------
+
+
+def test_two_fake_agents_play_a_scripted_game_to_checkmate(
+    api: TestClient, fake: FakeModelClient
+) -> None:
+    fake.add(*(submit_move(move) for move in FOOLS_MATE))
+
+    game = start_game(api)
+
+    assert game["status"] == "finished"
+    assert game["result"] == "0-1"
+    assert game["termination"] == "checkmate"
+    assert "1. f3 e5 2. g4 Qh4# 0-1" in game["pgn"]
+    assert '[White "gpt-4.1-mini · native-bare-v1"]' in game["pgn"]
+    assert [turn["move_san"] for turn in game["turns"]] == FOOLS_MATE
+    assert [turn["color"] for turn in game["turns"]] == ["white", "black", "white", "black"]
+    assert {turn["outcome"] for turn in game["turns"]} == {"move"}
+
+
+def test_every_turn_has_its_message_and_trace(api: TestClient, fake: FakeModelClient) -> None:
+    fake.add(*(submit_move(move) for move in FOOLS_MATE))
+
+    game = start_game(api)
+
+    second = game["turns"][1]
+    assert second["turn_message"] == (
+        "Position (FEN): rnbqkbnr/pppppppp/8/8/8/5P2/PPPPP1PP/RNBQKBNR b KQkq - 0 1\n"
+        "You play Black. It is move 1.\n"
+        "Your opponent's last move: f3.\n"
+        "Submit your move with the submit_move tool."
+    )
+    assert second["model_call_count"] == 1
+    assert (second["illegal_move_attempts"], second["malformed_tool_calls"]) == (0, 0)
+    assert (second["input_tokens"], second["output_tokens"]) == (100, 20)
+    [call] = second["tool_calls"]
+    assert call == {
+        "sequence": 1,
+        "model_call_sequence": 1,
+        "call_id": "call_1",
+        "name": "submit_move",
+        "arguments": '{"move": "e5"}',
+        "result": "Move accepted: e5.",
+        "validity": "valid",
+    }
+
+
+def test_the_model_is_offered_submit_move_from_the_mcp_server(
+    api: TestClient, fake: FakeModelClient
+) -> None:
+    fake.add(*(submit_move(move) for move in FOOLS_MATE))
+
+    start_game(api)
+
+    request = fake.requests[0]
+    assert [f.name for f in request.functions] == ["submit_move"]
+    assert request.functions[0].parameters["required"] == ["move"]
+    assert request.model == "gpt-4.1-mini"
+    assert fake.requests[1].model == "Llama-3.3-70B-Instruct"
+    assert request.temperature == 1.0
+    assert request.max_output_tokens == 8000
+
+
+def test_raw_requests_and_responses_are_stored_byte_for_byte(
+    api: TestClient, fake: FakeModelClient
+) -> None:
+    fake.add(Reply(content="Let me think… ♞"), *(submit_move(move) for move in FOOLS_MATE))
+
+    game = start_game(api)
+
+    stored = [call for turn in game["turns"] for call in turn["model_calls"]]
+    assert len(stored) == len(fake.requests) == 5
+    # The fake builds raw text from the request it was given; compare with what was stored.
+    from fakes import wire_request
+
+    assert [call["raw_request"] for call in stored] == [wire_request(r) for r in fake.requests]
+    assert json.loads(stored[0]["raw_response"])["content"] == "Let me think… ♞"
+    assert [call["sequence"] for call in game["turns"][0]["model_calls"]] == [1, 2]
+
+
+def test_a_text_reply_without_a_tool_call_gets_the_reminder(
+    api: TestClient, fake: FakeModelClient
+) -> None:
+    fake.add(Reply(content="I like f3."), *(submit_move(move) for move in FOOLS_MATE))
+
+    game = start_game(api)
+
+    assert game["turns"][0]["model_call_count"] == 2
+    second_call = fake.requests[1]
+    assert second_call.messages[-1].content == (
+        "You did not call a tool. Submit your move by calling the submit_move tool."
+    )
+
+
+# --- Turn budget and Forfeits -------------------------------------------------------------------
+
+
+def test_an_illegal_move_is_explained_and_the_turn_continues(
+    api: TestClient, fake: FakeModelClient
+) -> None:
+    fake.add(submit_move("e5"), *(submit_move(move) for move in FOOLS_MATE))
+
+    game = start_game(api)
+
+    first = game["turns"][0]
+    assert first["outcome"] == "move"
+    assert first["illegal_move_attempts"] == 1
+    assert [c["validity"] for c in first["tool_calls"]] == ["illegal_move", "valid"]
+    assert first["tool_calls"][0]["result"] == (
+        "Illegal move: e5 is not a legal move in this position."
+    )
+    assert fake.requests[1].messages[-1].content == first["tool_calls"][0]["result"]
+
+
+def test_three_illegal_move_attempts_forfeit_and_lose_the_game(
+    api: TestClient, fake: FakeModelClient
+) -> None:
+    fake.add(submit_move("e5"), submit_move("Ke2"), submit_move("castle"))
+
+    game = start_game(api)
+
+    assert game["status"] == "finished"
+    assert game["result"] == "0-1"
+    assert game["termination"] == "forfeit"
+    assert game["forfeit_reason"] == "illegal_move_limit"
+    [turn] = game["turns"]
+    assert turn["outcome"] == "forfeit"
+    assert turn["forfeit_reason"] == "illegal_move_limit"
+    assert turn["illegal_move_attempts"] == 3
+    assert turn["move_uci"] is None
+    assert '[Result "0-1"]' in game["pgn"]
+
+
+def test_exceeding_the_model_call_limit_forfeits(api: TestClient, fake: FakeModelClient) -> None:
+    fake.add(*(Reply(content="Hmm.") for _ in range(15)))
+
+    game = start_game(api)
+
+    [turn] = game["turns"]
+    assert turn["outcome"] == "forfeit"
+    assert turn["forfeit_reason"] == "model_call_limit"
+    assert turn["model_call_count"] == 15
+    assert game["result"] == "0-1"
+    assert fake.remaining == 0
+
+
+def test_malformed_tool_calls_are_counted_and_three_forfeit(
+    api: TestClient, fake: FakeModelClient
+) -> None:
+    fake.add(
+        Reply(tool_calls=(tool_call("get_board", {}),)),
+        Reply(tool_calls=(tool_call("submit_move", "e4 please"),)),
+        Reply(tool_calls=(tool_call("submit_move", {"square": "e4"}),)),
+    )
+
+    game = start_game(api)
+
+    [turn] = game["turns"]
+    assert turn["forfeit_reason"] == "malformed_tool_call_limit"
+    assert turn["malformed_tool_calls"] == 3
+    results = [c["result"] for c in turn["tool_calls"]]
+    assert results[0] == (
+        "Malformed tool call: there is no tool named get_board. Available tools: submit_move."
+    )
+    assert results[1] == "Malformed tool call: the arguments are not a JSON object."
+    assert results[2].startswith("Malformed tool call: ")
+    assert {c["validity"] for c in turn["tool_calls"]} == {"malformed"}
+
+
+def test_calls_after_the_accepted_move_are_recorded_as_skipped(
+    api: TestClient, fake: FakeModelClient
+) -> None:
+    both = Reply(
+        tool_calls=(
+            tool_call("submit_move", {"move": "f3"}, "call_a"),
+            tool_call("submit_move", {"move": "e4"}, "call_b"),
+        )
+    )
+    fake.add(both, *(submit_move(move) for move in FOOLS_MATE[1:]))
+
+    game = start_game(api)
+
+    first = game["turns"][0]
+    assert first["move_san"] == "f3"
+    assert [c["validity"] for c in first["tool_calls"]] == ["valid", "skipped"]
+
+
+# --- infrastructure ----------------------------------------------------------------------------
+
+
+def test_a_retried_rate_limit_is_not_charged_and_is_stored_as_an_event(
+    api: TestClient, fake: FakeModelClient
+) -> None:
+    fake.add(submit_move("f3", transient_failures=(rate_limited(7),)))
+    fake.add(*(submit_move(move) for move in FOOLS_MATE[1:]))
+
+    game = start_game(api)
+
+    first = game["turns"][0]
+    assert first["model_call_count"] == 1
+    assert first["outcome"] == "move"
+    assert first["model_calls"][0]["retries"] == 1
+    [event] = first["infrastructure_events"]
+    assert event["kind"] == "transient_failure"
+    assert event["status_code"] == 429
+    assert event["retry_after_seconds"] == 7
+    assert event["model_call_sequence"] == 1
+    assert game["result"] == "0-1"
+
+
+def test_a_provider_that_stays_unavailable_aborts_the_game_without_a_result(
+    api: TestClient, fake: FakeModelClient
+) -> None:
+    fake.add(ProviderUnavailable("HTTP 503", status_code=503, raw_request="{}"))
+
+    game = start_game(api)
+
+    assert game["status"] == "aborted"
+    assert game["result"] is None
+    [turn] = game["turns"]
+    assert turn["outcome"] == "aborted"
+    assert turn["model_call_count"] == 0
+    [event] = turn["infrastructure_events"]
+    assert (event["kind"], event["status_code"]) == ("provider_unavailable", 503)
+
+
+# --- reproducibility ---------------------------------------------------------------------------
+
+
+def test_turn_messages_are_identical_for_agents_sharing_a_harness_version(
+    api: TestClient, fake: FakeModelClient
+) -> None:
+    fake.add(*(submit_move(move) for move in FOOLS_MATE))
+    fake.add(*(submit_move(move) for move in FOOLS_MATE))
+
+    first = start_game(api, white=0, black=1)
+    second = start_game(api, white=1, black=0)
+
+    assert first["turns"][0]["agent_id"] != second["turns"][0]["agent_id"]
+    for a, b in zip(first["turns"], second["turns"], strict=True):
+        assert a["turn_message"].encode() == b["turn_message"].encode()
+    assert fake.requests[0].messages == fake.requests[4].messages
+
+
+# --- API errors ---------------------------------------------------------------------------------
+
+
+def test_reading_an_unknown_game_is_404(api: TestClient) -> None:
+    response = api.get("/api/games/00000000-0000-4000-8000-00000000dead")
+
+    assert response.status_code == 404
+
+
+def test_starting_a_game_with_an_unknown_agent_is_404(api: TestClient) -> None:
+    experiment = seeded(api)
+
+    response = api.post(
+        "/api/games",
+        json={
+            "experiment_id": experiment["id"],
+            "white_agent_id": experiment["agents"][0]["id"],
+            "black_agent_id": "00000000-0000-4000-8000-00000000dead",
+        },
+    )
+
+    assert response.status_code == 404
+
+
+def test_starting_a_game_without_a_model_client_is_503(database: Database) -> None:
+    seed_slice_one(database)
+    client = TestClient(create_app(Settings(), AppDependencies(database=database)))
+    experiment = client.get("/api/experiments").json()[0]
+
+    response = client.post(
+        "/api/games",
+        json={
+            "experiment_id": experiment["id"],
+            "white_agent_id": experiment["agents"][0]["id"],
+            "black_agent_id": experiment["agents"][1]["id"],
+        },
+    )
+
+    assert response.status_code == 503

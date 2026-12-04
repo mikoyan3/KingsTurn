@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 import chess
+import chess.pgn
 
 
 class Termination(StrEnum):
@@ -124,3 +125,12 @@ def replay(start_fen: str, moves_uci: Iterable[str]) -> chess.Board:
     for uci in moves_uci:
         board.push_uci(uci)
     return board
+
+
+def game_pgn(start_fen: str, moves_uci: Iterable[str], result: str, headers: dict[str, str]) -> str:
+    """The Game as PGN. A non-standard start position is written with SetUp/FEN headers."""
+    game = chess.pgn.Game.from_board(replay(start_fen, moves_uci))
+    for name, value in headers.items():
+        game.headers[name] = value
+    game.headers["Result"] = result
+    return str(game)

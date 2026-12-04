@@ -18,6 +18,64 @@ Entry template:
 
 ---
 
+## 2026-12-04 — Play one Game end to end with the fake model (#18)
+
+**Built:** The heart of Slice 1.
+
+- **Agent loop** (`application/agent_loop.py`): a fresh conversation per Turn, the KingsTurn MCP server
+  opened per Turn, model calls until a move is accepted or a Turn budget limit is reached.
+- **Game runner**: Turn after Turn, each stored as soon as it ends, with the chess endings applied.
+- **Persistence**: Experiments, Harness versions, Agents, Games, Turns, model calls, tool calls and
+  infrastructure events, with a schema-drift test against the migration.
+- **API**: `GET /api/experiments`, `POST /api/games`, `GET /api/games/{id}`.
+- **Seeded configuration**: Harness version `native-bare-v1`, two Agents, one Experiment.
+- **Docs**: the Turn sequence diagram (architecture §6) and ADR-0016.
+
+18 API tests play scripted Games with `FakeModelClient`: Fool's mate, illegal and malformed limits, the
+model-call limit, a retried rate limit, a Provider that stays down, and byte-identical Turn messages.
+
+**Why this way:**
+
+- The tests are at the HTTP seam, as the spec asks, so they pin what the thesis relies on (stored traces,
+  results, forfeits) rather than the loop's internals.
+- The loop decides what a tool call *counted as* from the state the Tool function left behind
+  (`TurnTools.accepted_move`, `last_rejection`), not from MCP's error flag. The flag only means "the
+  server refused the call" and so marks a Malformed tool call. That keeps the reason the Agent reads exact
+  (`Illegal move: e5 is not a legal move…`), instead of the SDK's `Error executing tool…` wrapper.
+- Persistent Provider failures abort the Game (ADR-0016), closing the open questions left by #42 and #43.
+  A forfeit would charge the Agent for Azure's outage; a draw or loss would put infrastructure into the
+  results.
+- Seeding runs after every migration and is idempotent. Test databases are truncated between tests, so a
+  data migration would vanish; a function both the migrate command and the tests call does not.
+
+**Surprises / problems:**
+
+- **The MCP Python SDK is at 2.x.** `FastMCP` is now `MCPServer`, and `mcp.Client(server)` connects to an
+  in-process server directly, without JSON-RPC framing. That is exactly ADR-0012's "in-process
+  transport", now a supported feature rather than a testing helper.
+- **The SDK's generated tool schema carries pydantic `title` fields.** They are stripped before the
+  schema becomes a function definition, because every token of tool description is sent on every model
+  call of every Turn.
+- **"Exceeding" a limit had to be made precise.** The acceptance test says three Illegal move attempts
+  forfeit, so a count *reaching* its limit forfeits. That rule is recorded in the experiment log. Hitting
+  the output-token cap is not a forfeit, per the budget table: it is a wasted call.
+- **Agents were ordered by name in the API at first**, which put `Llama…` before `gpt…` (uppercase sorts
+  first). They are now ordered by their seeded ids.
+
+**AI-assisted development notes:** The owner chose to clear all five blocking tickets first (#40–#44).
+That paid off: the loop was written once against the async, typed port; the fake already obeyed the
+real client's contract; and `read_move` was already property-tested. The API tests passed on the first
+run once the code compiled. The only fix needed was the agent ordering.
+
+**Open questions:**
+
+- The Game runs inside the HTTP request. A real Game takes minutes, so #19 moves it to a background
+  worker.
+- Should Turn messages include the remaining Turn budget? Not in `native-bare-v1`. It would be a Harness
+  change, worth testing as RQ2 material.
+
+---
+
 ## 2026-12-04 — Chess-core test infrastructure (#44)
 
 **Built:**

@@ -36,6 +36,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   `migrate` Compose service, and backend tests against real PostgreSQL (local and CI). New
   `GET /api/health/database` reports database status and whether the schema is up to date.
 
+- Play one Game end to end (#18): the Agent loop (fresh conversation per Turn, Turn budget, Forfeits,
+  infrastructure events), the Game runner, and the KingsTurn MCP server (MCP SDK v2, in-process) serving
+  `submit_move` as a native function. Every Game, Turn, model call (raw request and response), tool call
+  and infrastructure event is stored in new tables (migration `0002`). New endpoints:
+  `GET /api/experiments`, `POST /api/games` (runs the Game synchronously), `GET /api/games/{id}`. The
+  migrate step now also seeds the Slice 1 configuration (Experiment, Harness version `native-bare-v1`,
+  two Agents). ADR-0016: a model call that fails for good aborts the Game without a result.
+
 ### Changed
 
 - `ModelClient.complete` is asynchronous (ADR-0015, #40): the Foundry adapter uses `httpx.AsyncClient`,
