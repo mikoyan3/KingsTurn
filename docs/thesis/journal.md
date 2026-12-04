@@ -18,6 +18,45 @@ Entry template:
 
 ---
 
+## 2026-12-04 — Chess-core test infrastructure (#44)
+
+**Built:**
+
+- The first domain module, `kingsturn.domain.chess_rules`: `read_move` (SAN or UCI → a legal move, or
+  `MoveRejected` with the reason the Agent is told), `game_outcome`, `forfeit_outcome` and `replay`.
+- `tests/fakes.py`: `FakeModelClient`, a scripted Model that records every request, and `FakeClock`.
+- A contract suite that runs the same five scenarios against the fake and the Foundry adapter.
+- Hypothesis property tests on random legal positions: every legal move is read from both SAN and UCI;
+  any text is either a legal move or rejected, never a crash; an attempt never moves the board; the
+  recorded moves rebuild the final position.
+- Golden PGNs for checkmate, stalemate, threefold repetition, the fifty-move rule, insufficient material,
+  underpromotion, castling and en passant, plus a test that reads every recorded Foundry response.
+
+**Why this way:** Move legality and Turn accounting are the dataset (grill review H9). The ticket asked
+for property tests of move reading, so the seam they test had to exist first. It is the smallest piece
+of #18's domain: no Game or Turn objects yet. The fake obeys the same contract as the real client, so a
+Game test built on it in #18 says something about real Games.
+
+**Surprises / problems:**
+
+- python-chess parses the null move (`0000`, `--`) without complaint. It has to be rejected explicitly
+  as "not legal", or an Agent could pass its Turn.
+- The draw rule became a research decision. python-chess ends Games on fivefold repetition and the
+  75-move rule unless a draw is *claimed*, and Agents have no claim tool. KingsTurn therefore applies
+  threefold and fifty-move draws as soon as they are claimable (recorded in `experiments.md`). Otherwise
+  two shuffling Agents would play on far longer, at token cost.
+- The golden PGNs were generated with python-chess and replayed through `read_move`, so they pin both
+  the rules and the reading of SAN as Models write it.
+
+**AI-assisted development notes:** Hypothesis found nothing on the first run. The useful checks are the
+"never crashes on any text" property and the explicit null-move case, which came from reading
+python-chess's SAN parser rather than from a failing test.
+
+**Open questions:** Whether to offer Agents a `claim_draw` Tool later. It would turn draw-claiming into
+a measurable behaviour, but it is not in v1.
+
+---
+
 ## 2026-12-04 — Typed outcomes and failure attribution (#43)
 
 **Built:** The Foundry parser checks every field it reads; a 200 whose body is not a well-formed

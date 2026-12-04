@@ -1,0 +1,13 @@
+[Event "KingsTurn golden game: fifty-moves"]
+[Site "?"]
+[Date "????.??.??"]
+[Round "-"]
+[White "?"]
+[Black "?"]
+[Result "1/2-1/2"]
+[FEN "8/8/8/4k3/8/8/4K3/R7 w - - 99 80"]
+[SetUp "1"]
+[KingsTurnTermination "fifty_moves"]
+[FinalFEN "8/8/8/4k3/8/8/R3K3/8 b - - 100 80"]
+
+80. Ra2 1/2-1/2

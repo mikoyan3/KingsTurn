@@ -6,6 +6,7 @@ No test spends tokens.
 """
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +14,7 @@ import httpx
 import pytest
 from azure.core.exceptions import ClientAuthenticationError, ServiceRequestError
 
+from fakes import FakeClock
 from kingsturn.adapters.providers.foundry import FoundryModelClient
 from kingsturn.application.ports.model_client import (
     AssistantMessage,
@@ -356,21 +358,6 @@ async def test_response_becomes_the_assistant_message_to_append() -> None:
     )
 
 
-class FakeClock:
-    """A monotonic clock that only moves when the client sleeps."""
-
-    def __init__(self) -> None:
-        self.now = 0.0
-        self.slept: list[float] = []
-
-    def __call__(self) -> float:
-        return self.now
-
-    async def sleep(self, seconds: float) -> None:
-        self.slept.append(seconds)
-        self.now += seconds
-
-
 def retrying_client(
     statuses: list[int],
     clock: FakeClock,
@@ -623,3 +610,29 @@ async def test_read_timeouts_may_have_been_billed() -> None:
         await client.complete(ModelRequest(model="Phi-4", messages=()))
 
     assert raised.value.possibly_billed
+
+
+@pytest.mark.parametrize("path", sorted(FIXTURES.glob("*.json")), ids=lambda p: p.stem)
+async def test_every_recorded_foundry_response_is_read(path: Path) -> None:
+    # Each recording from the model-access check, in the outcome it must produce.
+    fixture = recorded(path.name)
+    model = re.sub(r"-(plain|tool-call|tools-rejected)$", "", path.stem)
+
+    if path.stem.endswith("-tools-rejected"):
+        client = client_returning(respond_with(400, fixture))
+        with pytest.raises(ModelRequestRejected) as raised:
+            await client.complete(ModelRequest(model=model, messages=(), functions=(SUBMIT_MOVE,)))
+        assert json.loads(raised.value.raw_response) == fixture
+        return
+
+    client = client_returning(respond_with(200, fixture))
+    response = await client.complete(ModelRequest(model=model, messages=()))
+
+    assert response.usage.input_tokens > 0
+    assert response.usage.output_tokens > 0
+    if path.stem.endswith("-tool-call"):
+        assert [call.name for call in response.tool_calls] == ["submit_move"]
+        assert "move" in json.loads(response.tool_calls[0].arguments)
+    else:
+        assert response.tool_calls == ()
+        assert response.content

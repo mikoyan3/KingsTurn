@@ -50,6 +50,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   with the raw request and response; `null` token counts become 0; 401/403/404 and Entra authentication
   failures are `ModelClientNotConfigured`; token-endpoint outages are retried as `ProviderUnavailable`,
   which now keeps the raw request and body and flags read timeouts as `possibly_billed`.
+- Chess rules domain module (#44): reading a submitted move from SAN or UCI with the reason an Illegal
+  move attempt is rejected, Game endings (claimable draws applied automatically), forfeits and replay.
+- Test infrastructure (#44): `FakeModelClient` (scripted replies, recorded requests) passing the same
+  contract suite as the Foundry adapter, hypothesis property tests on random legal positions (fixed
+  seed in CI), golden PGNs for every ending and special move, a contract test for every recorded
+  Foundry response.
 - Azure provisioning rule: the owner builds the first resource of each kind in the portal; Claude may
   repeat known kinds with the Azure CLI (ADR-0011).
 

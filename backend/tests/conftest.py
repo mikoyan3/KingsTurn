@@ -10,11 +10,16 @@ import uuid
 from collections.abc import Iterator
 
 import pytest
+from hypothesis import settings
 from sqlalchemy import create_engine, make_url, text
 from sqlalchemy.engine import URL
 
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.migrations import upgrade_to_head
+
+# Property tests: random locally, a fixed seed in CI so a failure there reproduces exactly.
+settings.register_profile("ci", derandomize=True, max_examples=200)
+settings.load_profile("ci" if os.environ.get("CI") else "default")
 
 DEFAULT_LOCAL_SERVER = "postgresql+psycopg://kingsturn:kingsturn-dev-only@127.0.0.1:5432/kingsturn"
 
