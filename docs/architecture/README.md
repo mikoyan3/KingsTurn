@@ -181,7 +181,19 @@ Container Apps.
   the MCP SDK share one event loop. Database access is synchronous SQLAlchemy for now.
 - **Configuration:** 12-factor; environment variables parsed by `pydantic-settings` (`backend/src/kingsturn/config.py`).
 - **Secrets:** `.env` locally, Key Vault + managed identity in Azure.
-- **Observability:** structured logs; OpenTelemetry → Application Insights (TBD).
+- **Observability (#47):** `backend/src/kingsturn/observability.py`. `create_app` calls
+  `configure_logging(settings.log_level)` once (idempotent): KingsTurn's loggers (`kingsturn.*`) write one
+  JSON object per line to stdout — `timestamp`, `level`, `logger`, `message`, `request_id`, any fields
+  passed with `extra={...}` as top-level keys, and `exc_info` with the traceback. Uvicorn's own access
+  and error logs are left as they are. `RequestIdMiddleware` (outermost) gives each HTTP request an ID —
+  a safe incoming `X-Request-ID` (`[A-Za-z0-9._-]{1,64}`) is kept, otherwise a new UUID — binds it in a
+  contextvar for the request and returns it in the `X-Request-ID` response header. A log-record factory
+  stamps the ID on every record when it is created, so every handler sees it; a Game played inside
+  `POST /api/games` therefore logs under that request's ID. Logged today: a WARNING per Foundry retry
+  (`model`, `attempt`, `status_code`, `sleep_seconds`, `error`), a WARNING with traceback when the
+  database health check fails (`database` URL with the password masked), and ERRORs for internal errors
+  in a Turn or Game (#54). Container Apps collects stdout into Log Analytics. Next: OpenTelemetry →
+  Application Insights once it exists.
 - **Testing:** test-first, at the seams agreed in the spec (#14): mainly the HTTP API through
   `create_app(settings, AppDependencies(...))`, with fakes injected for external services and a real
   PostgreSQL (a throwaway database per test session); pure domain functions where edge cases are many;

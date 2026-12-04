@@ -1,5 +1,6 @@
 """Connection to the KingsTurn database and the health information the API reports about it."""
 
+import logging
 from dataclasses import dataclass
 from typing import Literal
 
@@ -12,6 +13,8 @@ from kingsturn.adapters.persistence.migrations import current_revision, head_rev
 DatabaseStatus = Literal["ok", "unreachable", "not-configured"]
 
 CONNECT_TIMEOUT_SECONDS = 3
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -43,6 +46,11 @@ class Database:
         except SQLAlchemyError:
             # Connection failures, missing privileges, a broken migration table: all mean the
             # database cannot answer the question, which is what this status reports.
+            logger.warning(
+                "Database health check failed",
+                exc_info=True,
+                extra={"database": self.engine.url.render_as_string(hide_password=True)},
+            )
             return DatabaseHealth(status="unreachable", schema_up_to_date=None)
         return DatabaseHealth(status="ok", schema_up_to_date=revision == head_revision())
 

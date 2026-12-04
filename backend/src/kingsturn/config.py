@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     # Authenticates with Microsoft Entra ID unless an API key is set.
     foundry_endpoint: str | None = None
     foundry_api_key: SecretStr | None = None
+    # Level for KingsTurn's own loggers (JSON lines on stdout, see kingsturn.observability).
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
 
 @lru_cache
