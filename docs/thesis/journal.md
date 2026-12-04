@@ -18,6 +18,29 @@ Entry template:
 
 ---
 
+## 2026-12-04 — Bounded internal-error text (#59)
+
+**Built:** `InfrastructureEvent.internal_error` keeps the exception type and at most 500 characters of the
+message, with `… [truncated: N characters in all]` when cut. The traceback and full text are only logged.
+Decision recorded in ADR-0016's amendment.
+
+**Why this way:** The question was what the *trace* is for. It is research data: read through the API,
+exported with Experiments, cited in the thesis. An internal error there needs to say *that* KingsTurn
+failed and roughly how, not carry a whole SQL statement or response body. The log is the place for detail.
+Scrubbing secrets was considered and rejected as false comfort — no pattern list is complete — while the
+real exposure is small (credentials travel in headers, the API is behind the single-researcher sign-in)
+and the bound caps it.
+
+**Surprises / problems:** NUL in the message needed nothing new: #56 already routes event messages through
+the NUL-safe storage helper; the test stays as a guard. A test assumption was wrong at first: the log
+record holds the `ExceptionGroup` from the MCP task group, so the full text is checked in the formatted
+traceback, not in `str()` of the logged exception.
+
+**AI-assisted development notes:** Ticket filed from the code review of #57; test first.
+
+**Open questions:** Whether 500 characters is enough to diagnose real failures; revisit after the first
+real runs (#19) if events turn out too terse.
+
 ## 2026-12-04 — NUL characters in Model output (#56)
 
 **Built:** One helper in the persistence adapter replaces NUL with ␀ (U+2400) in every Model- or

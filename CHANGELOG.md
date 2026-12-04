@@ -61,6 +61,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Fixed
 
+- The `internal_error` event stores at most 500 characters of the exception's message, with a marker
+  giving its full length; the full text and traceback stay in the log (#59, ADR-0016 amendment).
 - A NUL character in Model or Provider text no longer fails storing the Turn (#56, ADR-0017): it is
   stored as ␀ (U+2400) and the row's new `nul_replaced` flag is set (migration `0003`, exposed in
   `GET /api/games/{id}`). Raw requests and parsed responses stay byte for byte.

@@ -63,6 +63,10 @@ class ToolCallRecord:
     validity: ToolCallValidity
 
 
+# How much of an internal error's message an infrastructure event keeps (#59, ADR-0016).
+MAX_INTERNAL_ERROR_CHARS = 500
+
+
 @dataclass(frozen=True)
 class InfrastructureEvent:
     """A Provider or platform failure. Never charged to the Agent (ADR-0010)."""
@@ -83,11 +87,17 @@ class InfrastructureEvent:
 
         An exception group with a single member (async task groups wrap errors in one) is reported
         as that member, so the event names the real cause.
+
+        The message is cut to ``MAX_INTERNAL_ERROR_CHARS`` (#59): an exception's text can be a whole
+        SQL statement or response body. The full text and traceback go to the log, not the trace.
         """
         cause: BaseException = error
         while isinstance(cause, BaseExceptionGroup) and len(cause.exceptions) == 1:
             cause = cause.exceptions[0]
-        return cls(kind="internal_error", message=f"{type(cause).__name__}: {cause}")
+        text = str(cause)
+        if len(text) > MAX_INTERNAL_ERROR_CHARS:
+            text = f"{text[:MAX_INTERNAL_ERROR_CHARS]} … [truncated: {len(text)} characters in all]"
+        return cls(kind="internal_error", message=f"{type(cause).__name__}: {text}")
 
 
 @dataclass

@@ -29,6 +29,14 @@ forever would hang the Game.
   with its traceback and stored as an infrastructure event of kind `internal_error` with the message
   `"<ExceptionType>: <message>"`; the trace up to the failure is kept. An exception group with one
   member (anyio task groups wrap errors) is reported as that member.
+- What the event keeps (#59): the exception type and at most 500 characters of its message, followed by
+  `… [truncated: N characters in all]` when cut. The full message and traceback go only to the log. An
+  exception's text can be a whole SQL statement with parameters or a response body; the trace is
+  research data read through the API and exported with Experiments, so it gets a bounded summary, and
+  the log (not exported) keeps the detail. Secrets are not scrubbed: KingsTurn's own exceptions do not
+  carry keys (credentials travel in headers, not messages), the API is behind the single-researcher
+  sign-in (ADR-0013), and the bound limits how much any one message can expose. A NUL in the message is
+  stored as ␀ like any other text (ADR-0017).
 - An error while *storing* the Game (`add_turn`, `finish_game`) cannot be trusted to be recorded: the
   runner marks the Game aborted on a best-effort basis and re-raises, so the request fails with 500.
 - A Game therefore never stays `running` once `play_game` has returned or raised; only a killed
