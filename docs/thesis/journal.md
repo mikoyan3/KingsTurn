@@ -18,6 +18,37 @@ Entry template:
 
 ---
 
+## 2026-12-04 — Price table v1: cost of every model call (#67)
+
+**Built:** `kingsturn.domain.pricing` (a versioned `PriceTable`, `Decimal` money, `total_cost`), with
+`PRICE_TABLE_V1` holding the approximate prices from `docs/thesis/experiments.md`, marked unverified.
+The Agent loop prices each model call as it records it; `model_calls` gained nullable `cost_usd` and
+`price_table_version` (migration `0004`, expand-only per ADR-0018). `GET /api/games/{id}` returns cost
+per model call, a total per Turn and a total for the Game. The model-access check now reads its prices
+from the same table, so there is one source of truth.
+
+**Why this way:** Cost is stored at the moment of the call, with the table version, rather than
+recomputed from token counts on read: a later corrected table (v2) must not silently rewrite what an
+earlier Experiment "cost", and the thesis has to say which prices a figure used. Money is `Decimal`
+end to end and serialized as a string, so no float noise reaches the figures.
+Null handling: a Model missing from the table stores `null` cost and `null` version (the Turn is not
+failed). A Turn or Game total is `null` if *any* call it covers is unpriced, instead of a sum of the
+priced calls. A silently partial total would look like a real cost and end up in a chart; `null` forces
+the gap to be noticed, and the per-call costs stay readable.
+
+**Surprises / problems:** Reasoning tokens are already part of `output_tokens` in the usage the Provider
+reports, so they must not be added on top. `ModelPrice.reasoning_per_million` exists for a Provider that
+bills them separately; none of the three lineup Models does, so it is unused in v1.
+The costs are only as good as the v1 prices, which were approximate figures noted during Model selection and not
+yet checked on the Azure pricing page.
+
+**AI-assisted development notes:** Implemented by a Claude Code sub-agent in an isolated worktree, in
+parallel with the background-worker ticket (#66).
+
+**Open questions:** Verify v1 against the Azure pricing page (and whether Foundry bills Llama and
+gpt-oss at those serverless rates) before #69's cost is cited; then add v2 rather than editing v1.
+Should the Game total also expose the priced-only sum plus an "unpriced calls" count for analysis?
+
 ## 2026-12-04 — #19 split into sub-issues, and live task graphs (#70)
 
 **Built:** #19 split into four sub-issues with "blocked by" links: the background worker (#66) and the

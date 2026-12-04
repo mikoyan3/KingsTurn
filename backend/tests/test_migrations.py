@@ -7,7 +7,7 @@ was left behind), which matters for rolling back a bad release (ADR-0018).
 
 from alembic.autogenerate import compare_metadata
 from alembic.runtime.migration import MigrationContext
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect
 
 from kingsturn.adapters.persistence import tables  # noqa: F401 - registers the tables
 from kingsturn.adapters.persistence.database import Database
@@ -43,4 +43,16 @@ def test_every_migration_can_be_undone_and_redone(empty_database_url: str) -> No
 
 
 def test_revisions_are_listed_oldest_first() -> None:
-    assert revisions()[:3] == ["0001", "0002", "0003"]
+    assert revisions()[:4] == ["0001", "0002", "0003", "0004"]
+
+
+def test_model_call_costs_are_nullable_so_the_previous_release_keeps_working(
+    empty_database_url: str,
+) -> None:
+    upgrade_to(empty_database_url, "0004")
+
+    engine = create_engine(empty_database_url)
+    columns = {c["name"]: c for c in inspect(engine).get_columns("model_calls")}
+    engine.dispose()
+    assert columns["cost_usd"]["nullable"] is True
+    assert columns["price_table_version"]["nullable"] is True

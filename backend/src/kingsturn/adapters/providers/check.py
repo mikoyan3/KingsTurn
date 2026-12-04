@@ -12,6 +12,7 @@ which is how the adapter's contract-test fixtures are produced.
 import argparse
 import json
 from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 
 import anyio
@@ -28,22 +29,21 @@ from kingsturn.application.ports.model_client import (
     UserMessage,
 )
 from kingsturn.config import get_settings
+from kingsturn.domain.pricing import PRICE_TABLE_V1
 
 
 @dataclass(frozen=True)
 class LineupModel:
-    """A deployment to check, with approximate prices (USD per 1M tokens, UNVERIFIED)."""
+    """A deployment to check. Prices come from the domain Price table (v1, UNVERIFIED)."""
 
     deployment: str
     reasoning: bool
-    input_price: float
-    output_price: float
 
 
 LINEUP = (
-    LineupModel("gpt-4.1-mini", reasoning=False, input_price=0.40, output_price=1.60),
-    LineupModel("Llama-3.3-70B-Instruct", reasoning=False, input_price=0.71, output_price=0.71),
-    LineupModel("gpt-oss-120b", reasoning=True, input_price=0.15, output_price=0.60),
+    LineupModel("gpt-4.1-mini", reasoning=False),
+    LineupModel("Llama-3.3-70B-Instruct", reasoning=False),
+    LineupModel("gpt-oss-120b", reasoning=True),
 )
 
 SUBMIT_MOVE = FunctionDefinition(
@@ -71,7 +71,7 @@ class CheckResult:
     input_tokens: int = 0
     output_tokens: int = 0
     reasoning_tokens: int = 0
-    cost_usd: float = 0.0
+    cost_usd: Decimal = Decimal(0)
 
 
 def _record(directory: Path | None, name: str, raw: str) -> None:
@@ -89,9 +89,10 @@ def _count(result: CheckResult, model: LineupModel, response: ModelResponse) -> 
     result.input_tokens += usage.input_tokens
     result.output_tokens += usage.output_tokens
     result.reasoning_tokens += usage.reasoning_tokens
-    result.cost_usd += (
-        usage.input_tokens * model.input_price + usage.output_tokens * model.output_price
-    ) / 1_000_000
+    cost = PRICE_TABLE_V1.cost(
+        model.deployment, usage.input_tokens, usage.output_tokens, usage.reasoning_tokens
+    )
+    result.cost_usd += cost or Decimal(0)
 
 
 async def check_model(client: ModelClient, model: LineupModel, record: Path | None) -> CheckResult:

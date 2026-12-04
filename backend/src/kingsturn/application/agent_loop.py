@@ -30,6 +30,7 @@ from kingsturn.application.ports.model_client import (
 from kingsturn.application.ports.tools import ToolServer, ToolSession
 from kingsturn.application.turn_tools import TurnTools
 from kingsturn.domain.harness import Agent
+from kingsturn.domain.pricing import CURRENT_PRICE_TABLE
 from kingsturn.domain.turns import (
     ForfeitReason,
     InfrastructureEvent,
@@ -160,6 +161,10 @@ class _Turn:
             )
             return
 
+        usage = response.usage
+        cost = CURRENT_PRICE_TABLE.cost(
+            self._agent.model, usage.input_tokens, usage.output_tokens, usage.reasoning_tokens
+        )
         record.model_calls.append(
             ModelCallRecord(
                 sequence=sequence,
@@ -171,6 +176,8 @@ class _Turn:
                 latency_ms=response.latency_ms,
                 retries=response.retries,
                 finish_reason=response.finish_reason,
+                cost_usd=cost,
+                price_table_version=None if cost is None else CURRENT_PRICE_TABLE.version,
             )
         )
         record.infrastructure_events.extend(

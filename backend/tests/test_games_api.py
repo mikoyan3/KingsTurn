@@ -8,6 +8,7 @@ call; Turns alternate White, Black, so one script serves both Agents.
 import json
 import logging
 from collections.abc import Iterator
+from decimal import Decimal
 from typing import Any
 
 import pytest
@@ -536,3 +537,54 @@ def test_starting_a_game_without_a_model_client_is_503(database: Database) -> No
     )
 
     assert response.status_code == 503
+
+
+# --- cost (#67) ---------------------------------------------------------------------------------
+
+
+def test_every_model_call_turn_and_the_game_have_a_cost_that_adds_up(
+    api: TestClient, fake: FakeModelClient
+) -> None:
+    fake.add(*(submit_move(move) for move in FOOLS_MATE))  # 100 in / 20 out tokens per call
+
+    game = start_game(api)  # White: gpt-4.1-mini, Black: Llama-3.3-70B-Instruct
+
+    white_call_cost = Decimal("0.000072")  # 100 * 0.40/1M + 20 * 1.60/1M
+    black_call_cost = Decimal("0.0000852")  # 120 * 0.71/1M
+    turns = game["turns"]
+    expected = [white_call_cost, black_call_cost, white_call_cost, black_call_cost]
+    assert [Decimal(c["cost_usd"]) for t in turns for c in t["model_calls"]] == expected
+    assert {c["price_table_version"] for t in turns for c in t["model_calls"]} == {"v1"}
+    assert [Decimal(t["cost_usd"]) for t in turns] == expected
+    assert Decimal(game["cost_usd"]) == sum(expected)
+    assert game["price_table_versions"] == ["v1"]
+
+
+def test_a_turn_with_several_model_calls_sums_them(api: TestClient, fake: FakeModelClient) -> None:
+    fake.add(Reply(content="thinking"), *(submit_move(move) for move in FOOLS_MATE))
+
+    game = start_game(api)
+
+    first = game["turns"][0]
+    assert len(first["model_calls"]) == 2
+    assert Decimal(first["cost_usd"]) == sum(Decimal(c["cost_usd"]) for c in first["model_calls"])
+
+
+def test_a_model_missing_from_the_price_table_costs_null_and_does_not_fail_the_turn(
+    api: TestClient, fake: FakeModelClient, database: Database
+) -> None:
+    with database.engine.begin() as connection:
+        connection.execute(
+            text("UPDATE agents SET model = 'unpriced-model' WHERE model LIKE 'Llama%'")
+        )
+    fake.add(*(submit_move(move) for move in FOOLS_MATE))
+
+    game = start_game(api)
+
+    white, black, *_ = game["turns"]
+    assert game["status"] == "finished"
+    assert white["cost_usd"] is not None
+    assert black["model_calls"][0]["cost_usd"] is None
+    assert black["model_calls"][0]["price_table_version"] is None
+    assert black["cost_usd"] is None
+    assert game["cost_usd"] is None

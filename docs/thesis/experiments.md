@@ -74,6 +74,24 @@ offers that student subscriptions cannot buy; Claude on Foundry is not available
 subscriptions; gpt-4.1-nano, gpt-4o-mini, gpt-5-mini and o3-mini have 0 quota.
 Prices must be verified on the Azure pricing page before any cost result is cited.
 
+## Price table versions
+
+Source of truth: `backend/src/kingsturn/domain/pricing.py`. Each stored model-call cost names the version
+that priced it (`model_calls.price_table_version`). A correction is a new version, never an edit of an old one.
+
+### `v1` (2026-12-04, #67) — **UNVERIFIED**
+
+> **Warning:** approximate prices noted during Model selection (2026-12-03), **not** checked against the
+> Azure pricing page. Do not cite a cost result from v1 in the thesis until a verified version exists.
+
+| Model | USD / 1M input tokens | USD / 1M output tokens | Reasoning tokens |
+| --- | --- | --- | --- |
+| gpt-4.1-mini | 0.40 | 1.60 | part of output, same price |
+| Llama-3.3-70B-Instruct | 0.71 | 0.71 | n/a |
+| gpt-oss-120b | 0.15 | 0.60 | part of output, same price |
+
+A Model not in the table gets no cost (`null`); a Turn or Game total is `null` if any call it covers has none.
+
 ## Tool sets
 
 Rule (ADR-0009): a Tool's output must be computable from the rules of chess and the current Game alone.
