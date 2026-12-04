@@ -3,6 +3,7 @@
 from alembic import context
 from sqlalchemy import create_engine, pool
 
+from kingsturn.adapters.persistence import tables  # noqa: F401 - registers the tables
 from kingsturn.adapters.persistence.orm import Base
 
 url = context.config.attributes["database_url"]

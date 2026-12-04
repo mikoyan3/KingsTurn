@@ -25,7 +25,7 @@ docker compose up --build        # add --detach --wait to run in the background
 | --- | --- | --- |
 | web | http://localhost:5173 | Vite dev server, hot reload; proxies `/api` → api |
 | api | http://localhost:8000/docs | FastAPI with interactive OpenAPI docs; reloads on change in `backend/src` |
-| migrate | (one-shot) | Applies database migrations, then exits; `api` starts only after it succeeded |
+| migrate | (one-shot) | Applies database migrations and the seeded configuration, then exits; `api` starts only after it succeeded |
 | db | 127.0.0.1:5432 | PostgreSQL 17 (loopback only; change with `POSTGRES_HOST_PORT`); `docker compose exec db psql -U kingsturn` |
 | web-prod | http://localhost:8080 | Only with `docker compose --profile prod up --build`: the exact nginx image deployed to Azure (built SPA + `/api` proxy). Use it to check production behaviour. |
 
@@ -48,6 +48,13 @@ this deletes all local data).
   run them. `docker compose up` applies them automatically through the `migrate` service.
 - Apply them by hand: `docker compose run --rm migrate` (or, on the host,
   `uv run python -m kingsturn.adapters.persistence.migrations` with `KINGSTURN_DATABASE_URL` set).
+- After migrating, the same command inserts the **seeded configuration** if it is missing: the Slice 1
+  Experiment, Harness version `native-bare-v1` and two Agents (`adapters/persistence/seed.py`). A
+  schema-drift test fails if a migration and the ORM tables disagree.
+- Playing a Game needs a model client: set `KINGSTURN_FOUNDRY_ENDPOINT` (and an Azure CLI sign-in or
+  `KINGSTURN_FOUNDRY_API_KEY`), then `POST /api/games` with an Experiment and two of its Agents
+  (`GET /api/experiments` lists them). Without it, `POST /api/games` answers 503. Tests use
+  `FakeModelClient` instead and spend no tokens.
 - New migration: add the next numbered file in the package's `migrations/versions/` folder, with
   `down_revision` set to the previous one. An autogenerate helper arrives with the first tables (#18).
 - `GET /api/health/database` reports the database as `ok` / `unreachable` / `not-configured`, and

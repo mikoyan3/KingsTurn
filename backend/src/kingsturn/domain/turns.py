@@ -1,0 +1,119 @@
+"""What a Turn records: its outcome, every model call, tool call and infrastructure event.
+
+This trace is the primary research data of the thesis (CONTEXT.md: Turn).
+"""
+
+from dataclasses import dataclass, field
+from enum import StrEnum
+from uuid import UUID
+
+
+class TurnOutcome(StrEnum):
+    """How a Turn ended."""
+
+    MOVE = "move"
+    FORFEIT = "forfeit"
+    # The Provider or KingsTurn failed; nobody is charged and the Game ends without a result.
+    ABORTED = "aborted"
+
+
+class ForfeitReason(StrEnum):
+    """Which Turn budget limit a Forfeit exceeded."""
+
+    ILLEGAL_MOVE_LIMIT = "illegal_move_limit"
+    MALFORMED_TOOL_CALL_LIMIT = "malformed_tool_call_limit"
+    MODEL_CALL_LIMIT = "model_call_limit"
+
+
+class ToolCallValidity(StrEnum):
+    """What a tool call counted as."""
+
+    VALID = "valid"
+    ILLEGAL_MOVE = "illegal_move"
+    MALFORMED = "malformed"
+    # Requested after the Turn had already ended (e.g. a second submit_move in the same reply).
+    SKIPPED = "skipped"
+
+
+@dataclass(frozen=True)
+class ModelCallRecord:
+    """One model call that got a response, with its exact raw request and response."""
+
+    sequence: int
+    raw_request: str
+    raw_response: str
+    input_tokens: int
+    output_tokens: int
+    reasoning_tokens: int
+    latency_ms: int
+    retries: int
+    finish_reason: str | None
+
+
+@dataclass(frozen=True)
+class ToolCallRecord:
+    """One tool call, in the order the Model asked for it within the Turn."""
+
+    sequence: int
+    model_call_sequence: int
+    call_id: str
+    name: str
+    arguments: str
+    result: str
+    validity: ToolCallValidity
+
+
+@dataclass(frozen=True)
+class InfrastructureEvent:
+    """A Provider or platform failure. Never charged to the Agent (ADR-0010)."""
+
+    kind: str
+    message: str
+    model_call_sequence: int | None = None
+    status_code: int | None = None
+    retry_after_seconds: float | None = None
+    latency_ms: int = 0
+    possibly_billed: bool = False
+    raw_request: str | None = None
+    raw_response: str | None = None
+
+
+@dataclass
+class TurnRecord:
+    """One Turn of one Player, built up by the Agent loop."""
+
+    ply: int
+    color: str
+    agent_id: UUID
+    fen_before: str
+    turn_message: str
+    outcome: TurnOutcome | None = None
+    move_uci: str | None = None
+    move_san: str | None = None
+    forfeit_reason: ForfeitReason | None = None
+    model_calls: list[ModelCallRecord] = field(default_factory=list)
+    tool_calls: list[ToolCallRecord] = field(default_factory=list)
+    infrastructure_events: list[InfrastructureEvent] = field(default_factory=list)
+
+    @property
+    def illegal_move_attempts(self) -> int:
+        return self._count(ToolCallValidity.ILLEGAL_MOVE)
+
+    @property
+    def malformed_tool_calls(self) -> int:
+        return self._count(ToolCallValidity.MALFORMED)
+
+    @property
+    def input_tokens(self) -> int:
+        return sum(call.input_tokens for call in self.model_calls)
+
+    @property
+    def output_tokens(self) -> int:
+        return sum(call.output_tokens for call in self.model_calls)
+
+    @property
+    def reasoning_tokens(self) -> int:
+        return sum(call.reasoning_tokens for call in self.model_calls)
+
+    def _count(self, validity: ToolCallValidity) -> int:
+        return sum(1 for call in self.tool_calls if call.validity == validity)

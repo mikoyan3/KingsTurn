@@ -1,0 +1,173 @@
+"""ORM tables: configuration (Experiments, Harness versions, Agents) and played Games with traces.
+
+Raw model requests and responses are ``Text`` columns, stored exactly as sent and received.
+"""
+
+from datetime import datetime
+from uuid import UUID
+
+from sqlalchemy import (
+    Column,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Table,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from kingsturn.adapters.persistence.orm import Base
+
+experiment_agents = Table(
+    "experiment_agents",
+    Base.metadata,
+    Column("experiment_id", ForeignKey("experiments.id"), primary_key=True),
+    Column("agent_id", ForeignKey("agents.id"), primary_key=True),
+)
+
+
+class ExperimentRow(Base):
+    __tablename__ = "experiments"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    agents: Mapped[list["AgentRow"]] = relationship(
+        secondary=experiment_agents, order_by="AgentRow.id"
+    )
+
+
+class HarnessVersionRow(Base):
+    __tablename__ = "harness_versions"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200), unique=True)
+    system_prompt: Mapped[str] = mapped_column(Text)
+    turn_message_template: Mapped[str] = mapped_column(Text)
+    no_tool_call_reminder: Mapped[str] = mapped_column(Text)
+    tool_set: Mapped[str] = mapped_column(String(64))
+    tool_call_protocol: Mapped[str] = mapped_column(String(16))
+    temperature: Mapped[float | None] = mapped_column(Float)
+    reasoning_effort: Mapped[str | None] = mapped_column(String(16))
+    max_model_calls: Mapped[int] = mapped_column(Integer)
+    max_output_tokens: Mapped[int] = mapped_column(Integer)
+    max_illegal_move_attempts: Mapped[int] = mapped_column(Integer)
+    max_malformed_tool_calls: Mapped[int] = mapped_column(Integer)
+    max_note_chars: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class AgentRow(Base):
+    __tablename__ = "agents"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200), unique=True)
+    model: Mapped[str] = mapped_column(String(200))
+    harness_version_id: Mapped[UUID] = mapped_column(ForeignKey("harness_versions.id"))
+    harness_version: Mapped[HarnessVersionRow] = relationship(lazy="joined")
+
+
+class GameRow(Base):
+    __tablename__ = "games"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    experiment_id: Mapped[UUID] = mapped_column(ForeignKey("experiments.id"), index=True)
+    white_agent_id: Mapped[UUID] = mapped_column(ForeignKey("agents.id"))
+    black_agent_id: Mapped[UUID] = mapped_column(ForeignKey("agents.id"))
+    start_fen: Mapped[str] = mapped_column(String(100))
+    # running | finished | aborted
+    status: Mapped[str] = mapped_column(String(16))
+    result: Mapped[str | None] = mapped_column(String(8))
+    termination: Mapped[str | None] = mapped_column(String(32))
+    forfeit_reason: Mapped[str | None] = mapped_column(String(32))
+    pgn: Mapped[str | None] = mapped_column(Text)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    white_agent: Mapped[AgentRow] = relationship(foreign_keys=[white_agent_id], lazy="joined")
+    black_agent: Mapped[AgentRow] = relationship(foreign_keys=[black_agent_id], lazy="joined")
+    turns: Mapped[list["TurnRow"]] = relationship(order_by="TurnRow.ply")
+
+
+class TurnRow(Base):
+    __tablename__ = "turns"
+    __table_args__ = (UniqueConstraint("game_id", "ply"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    game_id: Mapped[UUID] = mapped_column(ForeignKey("games.id"))
+    ply: Mapped[int] = mapped_column(Integer)
+    color: Mapped[str] = mapped_column(String(5))
+    agent_id: Mapped[UUID] = mapped_column(ForeignKey("agents.id"))
+    fen_before: Mapped[str] = mapped_column(String(100))
+    turn_message: Mapped[str] = mapped_column(Text)
+    # move | forfeit | aborted
+    outcome: Mapped[str] = mapped_column(String(16))
+    move_uci: Mapped[str | None] = mapped_column(String(8))
+    move_san: Mapped[str | None] = mapped_column(String(16))
+    forfeit_reason: Mapped[str | None] = mapped_column(String(32))
+    model_call_count: Mapped[int] = mapped_column(Integer)
+    illegal_move_attempts: Mapped[int] = mapped_column(Integer)
+    malformed_tool_calls: Mapped[int] = mapped_column(Integer)
+    input_tokens: Mapped[int] = mapped_column(Integer)
+    output_tokens: Mapped[int] = mapped_column(Integer)
+    reasoning_tokens: Mapped[int] = mapped_column(Integer)
+
+    model_calls: Mapped[list["ModelCallRow"]] = relationship(order_by="ModelCallRow.sequence")
+    tool_calls: Mapped[list["ToolCallRow"]] = relationship(order_by="ToolCallRow.sequence")
+    infrastructure_events: Mapped[list["InfrastructureEventRow"]] = relationship(
+        order_by="InfrastructureEventRow.sequence"
+    )
+
+
+class ModelCallRow(Base):
+    __tablename__ = "model_calls"
+    __table_args__ = (UniqueConstraint("turn_id", "sequence"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    turn_id: Mapped[UUID] = mapped_column(ForeignKey("turns.id"))
+    sequence: Mapped[int] = mapped_column(Integer)
+    raw_request: Mapped[str] = mapped_column(Text)
+    raw_response: Mapped[str] = mapped_column(Text)
+    input_tokens: Mapped[int] = mapped_column(Integer)
+    output_tokens: Mapped[int] = mapped_column(Integer)
+    reasoning_tokens: Mapped[int] = mapped_column(Integer)
+    latency_ms: Mapped[int] = mapped_column(Integer)
+    retries: Mapped[int] = mapped_column(Integer)
+    finish_reason: Mapped[str | None] = mapped_column(String(32))
+
+
+class ToolCallRow(Base):
+    __tablename__ = "tool_calls"
+    __table_args__ = (UniqueConstraint("turn_id", "sequence"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    turn_id: Mapped[UUID] = mapped_column(ForeignKey("turns.id"))
+    sequence: Mapped[int] = mapped_column(Integer)
+    model_call_sequence: Mapped[int] = mapped_column(Integer)
+    call_id: Mapped[str] = mapped_column(String(200))
+    name: Mapped[str] = mapped_column(String(200))
+    arguments: Mapped[str] = mapped_column(Text)
+    result: Mapped[str] = mapped_column(Text)
+    # valid | illegal_move | malformed | skipped
+    validity: Mapped[str] = mapped_column(String(16))
+
+
+class InfrastructureEventRow(Base):
+    __tablename__ = "infrastructure_events"
+    __table_args__ = (UniqueConstraint("turn_id", "sequence"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    turn_id: Mapped[UUID] = mapped_column(ForeignKey("turns.id"))
+    sequence: Mapped[int] = mapped_column(Integer)
+    model_call_sequence: Mapped[int | None] = mapped_column(Integer)
+    kind: Mapped[str] = mapped_column(String(32))
+    message: Mapped[str] = mapped_column(Text)
+    status_code: Mapped[int | None] = mapped_column(Integer)
+    retry_after_seconds: Mapped[float | None] = mapped_column(Float)
+    latency_ms: Mapped[int] = mapped_column(Integer)
+    possibly_billed: Mapped[bool] = mapped_column()
+    raw_request: Mapped[str | None] = mapped_column(Text)
+    raw_response: Mapped[str | None] = mapped_column(Text)

@@ -107,6 +107,15 @@ See ADR-0010. Each Harness version records its own values; these are the default
 | Note length | 500 characters | Truncated and flagged |
 | Wall-clock time | none | — (latency is recorded) |
 
+**How the limits are counted (#18).** A Turn forfeits when a count **reaches** its limit: the 3rd Illegal
+move attempt or the 3rd Malformed tool call, and the 15th model call that ends without an accepted move.
+A reply cut off at the output-token limit, or one without a tool call, is a model call without an action:
+the Agent gets the reminder message and the Turn goes on. Model calls that fail for good are not counted;
+they abort the Game (ADR-0016). Malformed tool calls are: an unknown tool name, arguments that are not a
+JSON object, or arguments the MCP server rejects against the tool's schema. The Agent is told
+`Malformed tool call: …` with the reason. Tool calls that come after an accepted move in the same reply
+are recorded as `skipped` and not run.
+
 ## Chess rules
 
 Applied by `kingsturn.domain.chess_rules` since #44 (python-chess underneath).
@@ -184,7 +193,45 @@ per Turn after the first working slice.
 
 | Harness id | Version | Date | Change | PR |
 | --- | --- | --- | --- | --- |
-| _none yet_ | | | | |
+| `native-bare-v1` | 1 | 2026-12-04 | First Harness version, seeded for Slice 1 | #18 |
+
+### `native-bare-v1`
+
+Seeded by `kingsturn.adapters.persistence.seed` (fixed id `…0101`). Tool set `bare`, Tool-call protocol
+`native`, temperature 1.0, no reasoning effort, default Turn budget (15 / 8000 / 3 / 3 / 500).
+
+System prompt:
+
+```text
+You are playing a game of chess against another AI agent.
+On each turn you are told the position. Choose one legal move and submit it by calling the submit_move tool, in SAN (e.g. Nf3) or UCI (e.g. g1f3).
+If a move is illegal you are told why and may try again. Three illegal moves in one turn lose the game.
+```
+
+Turn message template (`{opponent_last_move}` is `none` on the first move):
+
+```text
+Position (FEN): {fen}
+You play {side_to_move}. It is move {move_number}.
+Your opponent's last move: {opponent_last_move}.
+Submit your move with the submit_move tool.
+```
+
+Reminder after a reply without a tool call:
+
+```text
+You did not call a tool. Submit your move by calling the submit_move tool.
+```
+
+Seeded Agents: `gpt-4.1-mini · native-bare-v1` and `Llama-3.3-70B-Instruct · native-bare-v1`, both in
+the Experiment "Slice 1: native-bare-v1 smoke test".
+
+### Tool set `bare`, version 1
+
+`submit_move(move: string)`. Description sent to the Model: "Submit your chess move in SAN (e.g. Nf3) or
+UCI (e.g. g1f3). A legal move ends your turn; an illegal one is explained and you may try again."
+Parameter description: "The move in SAN or UCI." Results: `Move accepted: <SAN>.` or
+`Illegal move: <reason>` (reasons under *Chess rules*).
 
 ## Metric definitions
 

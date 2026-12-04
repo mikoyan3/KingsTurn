@@ -1,13 +1,17 @@
 """ASGI entry point: ``uvicorn kingsturn.main:app``."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from kingsturn import __version__
-from kingsturn.adapters.http import health
+from kingsturn.adapters.http import games, health
+from kingsturn.adapters.mcp.server import McpToolServer
 from kingsturn.adapters.persistence.database import Database
+from kingsturn.adapters.providers.foundry import FoundryModelClient, entra_token_provider
+from kingsturn.application.ports.model_client import ModelClient
+from kingsturn.application.ports.tools import ToolServer
 from kingsturn.config import Settings, get_settings
 
 
@@ -20,12 +24,22 @@ class AppDependencies:
     """
 
     database: Database | None = None
+    model_client: ModelClient | None = None
+    tool_server: ToolServer = field(default_factory=McpToolServer)
 
     @classmethod
     def from_settings(cls, settings: Settings) -> "AppDependencies":
         """Build the production dependencies described by ``settings``."""
         database = Database(settings.database_url) if settings.database_url else None
-        return cls(database=database)
+        model_client: ModelClient | None = None
+        if settings.foundry_endpoint is not None:
+            api_key = settings.foundry_api_key
+            model_client = FoundryModelClient(
+                endpoint=settings.foundry_endpoint,
+                api_key=api_key.get_secret_value() if api_key else None,
+                token_provider=None if api_key else entra_token_provider(),
+            )
+        return cls(database=database, model_client=model_client)
 
 
 def create_app(
@@ -47,6 +61,7 @@ def create_app(
         allow_headers=["*"],
     )
     app.include_router(health.router, prefix="/api")
+    app.include_router(games.router, prefix="/api")
     return app
 
 

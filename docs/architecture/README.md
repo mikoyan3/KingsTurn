@@ -70,13 +70,16 @@ plus `web-prod` (the exact nginx image deployed to Azure) under the `prod` profi
 backend/src/kingsturn/
   domain/        pure, no I/O. chess_rules: reading moves, endings, replay (done);
                  Game, Turn, Agent, Harness, metrics                             (TBD)
-  application/   ports: ModelClient (async, ADR-0015); use cases, GameRepository   (TBD)
+  application/   agent_loop (one Turn), game_runner (one Game), turn_tools (Tool functions);
+                 ports: ModelClient (async, ADR-0015), ToolServer, Configuration- and
+                 GameRepository
   adapters/
-    http/        FastAPI routers (currently: health)
+    http/        FastAPI routers: health, experiments + games (start, read with trace)
     providers/   Foundry ModelClient (one OpenAI-compatible endpoint for all Models)
                  + model-access check command
-    mcp/         MCP server exposing chess tools to Agents                      (TBD)
-    persistence/ SQLAlchemy engine, ORM base, Alembic migrations (in-package)
+    mcp/         KingsTurn MCP server (MCP SDK v2), one per Turn, served in-process
+    persistence/ SQLAlchemy engine, tables, repositories, Alembic migrations (in-package),
+                 seeded Slice 1 configuration (run after every migration)
     engines/     Stockfish via python-chess UCI                                 (TBD)
 ```
 
@@ -105,8 +108,65 @@ frontend/src/
 
 ## 6. Runtime view
 
-_TBD — first sequence diagram arrives with the "play one Game" slice (Turn loop: prompt → model →
-tool calls → move validation → retry/forfeit → persist trace)._
+### A Game (Slice 1, #18)
+
+`POST /api/games` runs a Game to its end (synchronously for now; #19 moves it to a background worker).
+The Game runner (`application/game_runner.py`) asks each side's Agent for a Turn, stores the Turn as soon
+as it ends, applies the move, and checks the chess endings (`domain/chess_rules.py`). `GET
+/api/games/{id}` reads the Game back with every Turn and its trace.
+
+### A Turn (the Agent loop)
+
+`application/agent_loop.py`, per ADR-0008, ADR-0010, ADR-0012 and ADR-0016:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant R as Game runner
+    participant L as Agent loop
+    participant T as TurnTools
+    participant S as KingsTurn MCP server<br/>(in-process)
+    participant M as ModelClient<br/>(Foundry / fake)
+    participant DB as GameRepository
+
+    R->>L: play_turn(agent, position, Turn message)
+    L->>S: open MCP session over TurnTools (Tool set)
+    S-->>L: tool list → native function definitions
+    Note over L: fresh conversation:<br/>system prompt + Turn message
+    loop until a move is accepted or a Turn budget limit is reached
+        alt model calls = limit
+            L-->>R: Forfeit (model_call_limit)
+        end
+        L->>M: complete(messages, functions, settings)
+        Note over M: transient failures retried inside<br/>(bounded: cap, jitter, deadline)
+        alt failed for good
+            M-->>L: ProviderUnavailable / Rejected / NotConfigured
+            L-->>R: Turn aborted + infrastructure event
+        else response
+            M-->>L: reply + raw request/response + retried failures
+            Note over L: record model call;<br/>retried failures → infrastructure events
+            alt no tool call
+                L->>L: append reply + reminder message
+            else tool calls, in order
+                L->>L: unknown tool / arguments not JSON → Malformed tool call
+                L->>S: call_tool(name, arguments)
+                S->>T: submit_move(move)
+                T-->>S: "Move accepted: …" or "Illegal move: <reason>"
+                S-->>L: result (is_error → Malformed tool call)
+                L->>L: append tool result; count Illegal / Malformed;<br/>count = limit → Forfeit; accepted → Turn ends
+            end
+        end
+    end
+    L-->>R: TurnRecord (outcome, move, model calls, tool calls, events)
+    R->>DB: add_turn(game, TurnRecord)
+    alt Forfeit
+        R->>DB: finish_game(lost by the forfeiting side)
+    else aborted
+        R->>DB: abort_game (no result)
+    else move
+        R->>R: push move; check mate, stalemate, repetition, 50 moves, material
+    end
+```
 
 ## 7. Deployment view
 
@@ -128,8 +188,9 @@ Container Apps.
   `FakeClock`), a contract suite every `ModelClient` must pass (`test_model_client_contract.py`),
   hypothesis property tests for the chess rules (derandomised in CI) and golden PGNs in
   `tests/fixtures/pgn/`.
-- **Dependencies:** `create_app` takes an `AppDependencies` bundle (database now; model client and
-  others later). Production builds it from settings; tests pass their own.
+- **Dependencies:** `create_app` takes an `AppDependencies` bundle (database, model client, tool
+  server). Production builds it from settings (Foundry when `KINGSTURN_FOUNDRY_ENDPOINT` is set); tests
+  pass their own, typically `FakeModelClient`.
 
 ## 9. Risks and technical debt
 

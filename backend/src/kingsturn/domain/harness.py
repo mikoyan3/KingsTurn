@@ -1,0 +1,79 @@
+"""Harness versions and Agents: the configuration an Agent plays under (ADR-0006, ADR-0010)."""
+
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Literal
+from uuid import UUID
+
+ReasoningEffort = Literal["low", "medium", "high"]
+
+
+class ToolCallProtocol(StrEnum):
+    """How an Agent asks for a Tool (ADR-0007)."""
+
+    NATIVE = "native"
+    TEXT = "text"
+
+
+@dataclass(frozen=True)
+class TurnBudget:
+    """The limits every Turn runs under (ADR-0010). A count reaching its limit forfeits the Turn.
+
+    ``max_output_tokens`` is sent to the Provider with every model call; a reply cut off there is a
+    model call without an action, not a Forfeit.
+    """
+
+    max_model_calls: int = 15
+    max_output_tokens: int = 8000
+    max_illegal_move_attempts: int = 3
+    max_malformed_tool_calls: int = 3
+    max_note_chars: int = 500
+
+
+@dataclass(frozen=True)
+class HarnessVersion:
+    """One frozen snapshot of a Harness. Never edited once a Game has used it."""
+
+    id: UUID
+    name: str
+    system_prompt: str
+    turn_message_template: str
+    no_tool_call_reminder: str
+    tool_set: str
+    tool_call_protocol: ToolCallProtocol
+    temperature: float | None
+    reasoning_effort: ReasoningEffort | None
+    turn_budget: TurnBudget
+
+
+@dataclass(frozen=True)
+class Agent:
+    """A Model plus a Harness version: the unit that plays and is compared."""
+
+    id: UUID
+    name: str
+    model: str
+    harness: HarnessVersion
+
+
+@dataclass(frozen=True)
+class TurnSituation:
+    """What a Turn message tells the Agent about the position before it calls any Tool."""
+
+    fen: str
+    side_to_move: str
+    move_number: int
+    opponent_last_move: str | None
+
+
+def render_turn_message(template: str, situation: TurnSituation) -> str:
+    """The Turn message for ``situation``: a pure function of the template and the position.
+
+    Placeholders: ``{fen}``, ``{side_to_move}``, ``{move_number}``, ``{opponent_last_move}``.
+    """
+    return template.format(
+        fen=situation.fen,
+        side_to_move=situation.side_to_move,
+        move_number=situation.move_number,
+        opponent_last_move=situation.opponent_last_move or "none",
+    )
