@@ -123,6 +123,12 @@ reminder message. Sending back an assistant message with `content: null` and no 
 OpenAI-style endpoints may reject, which would abort the Game for a call the Turn budget treats as merely
 wasted. Replies with text are still sent back.
 
+**Stored text and NUL characters (#56, ADR-0017).** Postgres cannot store U+0000, so a NUL in Model or
+Provider text is stored as ␀ (U+2400) and the row's `nul_replaced` flag is set (model calls, tool calls,
+infrastructure events). The Model sees the original; raw requests and parsed responses never contain a
+raw NUL (JSON escapes it), so they stay byte for byte. In analysis, ␀ on a flagged row means a replaced
+NUL.
+
 ## Chess rules
 
 Applied by `kingsturn.domain.chess_rules` since #44 (python-chess underneath).

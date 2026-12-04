@@ -13,7 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
-from fakes import FakeModelClient, Reply, rate_limited, submit_move, tool_call
+from fakes import FakeModelClient, Reply, rate_limited, submit_move, tool_call, wire_request
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.seed import seed_slice_one
 from kingsturn.application.ports.model_client import ProviderUnavailable
@@ -130,6 +130,7 @@ def test_every_turn_has_its_message_and_trace(api: TestClient, fake: FakeModelCl
         "arguments": '{"move": "e5"}',
         "result": "Move accepted: e5.",
         "validity": "valid",
+        "nul_replaced": False,
     }
 
 
@@ -159,8 +160,6 @@ def test_raw_requests_and_responses_are_stored_byte_for_byte(
     stored = [call for turn in game["turns"] for call in turn["model_calls"]]
     assert len(stored) == len(fake.requests) == 5
     # The fake builds raw text from the request it was given; compare with what was stored.
-    from fakes import wire_request
-
     assert [call["raw_request"] for call in stored] == [wire_request(r) for r in fake.requests]
     assert json.loads(stored[0]["raw_response"])["content"] == "Let me think… ♞"
     assert [call["sequence"] for call in game["turns"][0]["model_calls"]] == [1, 2]
@@ -347,6 +346,48 @@ def test_a_provider_that_stays_unavailable_aborts_the_game_without_a_result(
     assert turn["model_call_count"] == 0
     [event] = turn["infrastructure_events"]
     assert (event["kind"], event["status_code"]) == ("provider_unavailable", 503)
+
+
+# --- NUL characters (#56) -----------------------------------------------------------------------
+
+
+def test_a_nul_character_in_a_tool_call_is_stored_visibly_and_flagged(
+    api: TestClient, fake: FakeModelClient
+) -> None:
+    fake.add(submit_move("e4\x00"), *(submit_move(move) for move in FOOLS_MATE))
+
+    game = start_game(api)
+
+    assert game["result"] == "0-1"
+    illegal, valid = game["turns"][0]["tool_calls"]
+    # The arguments are JSON text, so the NUL arrives already escaped and is kept as it came.
+    assert illegal["arguments"] == '{"move": "e4\\u0000"}'
+    assert "\u2400" in illegal["result"]
+    assert "\x00" not in illegal["result"]
+    assert illegal["nul_replaced"] is True
+    assert valid["nul_replaced"] is False
+    # What was sent stays byte-for-byte: JSON escapes the NUL, so nothing had to be replaced.
+    stored = [call for turn in game["turns"] for call in turn["model_calls"]]
+    assert [call["raw_request"] for call in stored] == [wire_request(r) for r in fake.requests]
+    assert "\\u0000" in stored[1]["raw_request"]
+    assert {call["nul_replaced"] for call in stored} == {False}
+
+
+def test_a_nul_character_in_a_provider_body_is_stored_visibly_and_flagged(
+    api: TestClient, fake: FakeModelClient
+) -> None:
+    fake.add(
+        ProviderUnavailable(
+            "HTTP 502: bad gateway\x00", status_code=502, raw_request="{}", raw_response="<\x00>"
+        )
+    )
+
+    game = start_game(api)
+
+    [event] = game["turns"][0]["infrastructure_events"]
+    assert event["message"] == "HTTP 502: bad gateway\u2400"
+    assert event["raw_response"] == "<\u2400>"
+    assert event["nul_replaced"] is True
 
 
 # --- internal errors (#54) ----------------------------------------------------------------------

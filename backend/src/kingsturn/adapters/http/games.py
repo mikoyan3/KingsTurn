@@ -107,6 +107,7 @@ class ModelCallResponse(_Response):
     latency_ms: int
     retries: int
     finish_reason: str | None
+    nul_replaced: bool
 
 
 class ToolCallResponse(_Response):
@@ -119,6 +120,7 @@ class ToolCallResponse(_Response):
     arguments: str
     result: str
     validity: str
+    nul_replaced: bool
 
 
 class InfrastructureEventResponse(_Response):
@@ -134,6 +136,7 @@ class InfrastructureEventResponse(_Response):
     possibly_billed: bool
     raw_request: str | None
     raw_response: str | None
+    nul_replaced: bool
 
 
 class TurnResponse(_Response):
