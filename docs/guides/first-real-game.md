@@ -54,8 +54,9 @@ docker compose stop api   # frees port 8000 if the Compose API was running
 
 ## 3. Run the API (and its worker) on the host
 
-Run this in a terminal you keep open. It shows the JSON log lines, and each Game's lines carry
-`request_id` `game-<id>`.
+Run this in its own terminal and **leave it running**. `uvicorn` keeps that terminal busy, and
+pressing Ctrl+C stops the API **and the worker that plays the Game**. You will see its log lines there:
+each Game's lines carry `request_id` `game-<id>`.
 
 ```powershell
 cd backend
@@ -70,7 +71,8 @@ start, which aborts it with an `orphaned` event. In that case, start a new Game.
 
 ## 4. Start the Game
 
-Run this in a second terminal. The seeded ids are fixed (`seed.py`): the Experiment is `…0001`, and the
+Open a **second** PowerShell window and run this there, along with steps 5–7. If `Invoke-RestMethod`
+says "Unable to connect to the remote server", the API from step 3 is not running. The seeded ids are fixed (`seed.py`): the Experiment is `…0001`, and the
 gpt-4.1-mini Agent is `…0201`, which plays both sides.
 
 ```powershell
