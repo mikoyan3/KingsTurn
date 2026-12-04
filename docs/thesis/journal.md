@@ -37,6 +37,53 @@ so every Turn of a Fool's-mate Game hits the path and the Game still ends 0-1.
 
 **Open questions:** None.
 
+## 2026-12-04 — Empty truncated replies are not sent back (#55)
+
+**Built:** The Agent loop appends a Model reply to the conversation only if it has content or tool calls.
+An empty reply is still a stored, counted model call, followed by the reminder message.
+
+**Why this way:** The issue offered two fixes: serialise an empty reply as `content: ""` in the Foundry
+adapter, or not send it back at all. Not sending it is provider-independent — no message shape that some
+endpoint might reject is ever produced — and it loses nothing: the reply carried no text and no action,
+and its raw response (including any reasoning) is already stored. The Model sees two consecutive user
+messages, which every chat-completions endpoint accepts.
+
+**Surprises / problems:** None in code. The issue also asked to confirm Foundry's behaviour with one
+recorded call; with this decision the questionable shape is never sent, so the recording is no longer
+needed to stay safe. It was not made (it spends real tokens and runs by hand).
+
+**AI-assisted development notes:** Test first: an empty reply with reasoning followed by a move plays on,
+and the retry request is system, user, user; a second test pins that text-only replies are still sent back.
+
+**Open questions:** Whether reasoning Models (gpt-oss-120b) hit this often under the 8000-token cap — the
+first Tier 2 runs will show it in the stored model calls (`finish_reason`, output tokens).
+
+## 2026-12-04 — NUL characters in Model output (#56)
+
+**Built:** One helper in the persistence adapter replaces NUL with ␀ (U+2400) in every Model- or
+Provider-fed text field, and a `nul_replaced` flag on model calls, tool calls and infrastructure events
+(migration `0003`, ADR-0017). The flag is part of the API response.
+
+**Why this way:** The question was where a NUL can really appear, because that decides what the
+byte-for-byte promise costs. Raw requests are `json.dumps` output (NUL is always escaped) and a model call
+is only stored after its response parsed as JSON (no raw NUL possible), so the raw fields that matter most
+are never touched. What remains is derived text — mostly the tool result that echoes the Model's move —
+and non-JSON Provider bodies on events. Replacing with a visible symbol plus a flag keeps every column
+readable in SQL and notebooks; `bytea` would have made every reader decode for a case that may never
+happen with the real lineup.
+
+**Surprises / problems:** The issue left open whether python-chess strips NUL: it does not; the move text
+reaches `Illegal move: e4␀ cannot be read…` unchanged. In the test, the NUL in the *arguments* arrives
+already JSON-escaped (`\u0000`), so arguments needed no replacement — only the echoed result did. Writing
+the tests also tripped on tooling: shell heredocs turned `\x00` escapes into real NUL bytes in source
+files, which Python refuses to import.
+
+**AI-assisted development notes:** Test first (two API tests: a NUL in a submitted move, a NUL in a
+Provider error body); the existing exact-dict test caught the new response field.
+
+**Open questions:** Other Model-fed columns are length-limited (`tool_calls.name`, `call_id`: 200
+characters); a Model that invents a 300-character tool name would still fail storage. Not seen yet.
+
 ## 2026-12-04 — A crashed Game no longer stays running (#54)
 
 **Built:** `play_turn` catches any unexpected exception while a Turn is played and aborts the Turn with

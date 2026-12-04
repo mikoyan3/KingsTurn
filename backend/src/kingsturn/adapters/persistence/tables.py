@@ -16,6 +16,7 @@ from sqlalchemy import (
     Table,
     Text,
     UniqueConstraint,
+    false,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -137,6 +138,8 @@ class ModelCallRow(Base):
     latency_ms: Mapped[int] = mapped_column(Integer)
     retries: Mapped[int] = mapped_column(Integer)
     finish_reason: Mapped[str | None] = mapped_column(String(32))
+    # NUL characters (Postgres text rejects them) were replaced by U+2400 before storage (ADR-0017).
+    nul_replaced: Mapped[bool] = mapped_column(server_default=false())
 
 
 class ToolCallRow(Base):
@@ -153,6 +156,8 @@ class ToolCallRow(Base):
     result: Mapped[str] = mapped_column(Text)
     # valid | illegal_move | malformed | skipped
     validity: Mapped[str] = mapped_column(String(16))
+    # NUL characters (Postgres text rejects them) were replaced by U+2400 before storage (ADR-0017).
+    nul_replaced: Mapped[bool] = mapped_column(server_default=false())
 
 
 class InfrastructureEventRow(Base):
@@ -171,3 +176,5 @@ class InfrastructureEventRow(Base):
     possibly_billed: Mapped[bool] = mapped_column()
     raw_request: Mapped[str | None] = mapped_column(Text)
     raw_response: Mapped[str | None] = mapped_column(Text)
+    # NUL characters (Postgres text rejects them) were replaced by U+2400 before storage (ADR-0017).
+    nul_replaced: Mapped[bool] = mapped_column(server_default=false())

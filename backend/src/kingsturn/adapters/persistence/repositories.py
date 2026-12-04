@@ -25,7 +25,32 @@ from kingsturn.domain.harness import (
     ToolCallProtocol,
     TurnBudget,
 )
-from kingsturn.domain.turns import TurnRecord
+from kingsturn.domain.turns import (
+    InfrastructureEvent,
+    ModelCallRecord,
+    ToolCallRecord,
+    TurnRecord,
+)
+
+NUL = "\x00"
+# SYMBOL FOR NULL: what a NUL character is stored as, since Postgres text rejects NUL (ADR-0017).
+NUL_SYMBOL = "\u2400"
+
+
+class _NulSafe:
+    """Makes text storable in Postgres, remembering whether any NUL had to be replaced."""
+
+    def __init__(self) -> None:
+        self.replaced = False
+
+    def __call__(self, text: str) -> str:
+        if NUL not in text:
+            return text
+        self.replaced = True
+        return text.replace(NUL, NUL_SYMBOL)
+
+    def optional(self, text: str | None) -> str | None:
+        return None if text is None else self(text)
 
 
 def harness_from_row(row: HarnessVersionRow) -> HarnessVersion:
@@ -139,51 +164,10 @@ class SqlGameRepository:
                 )
             )
             session.flush()
+            session.add_all(_model_call_row(turn_id, call) for call in turn.model_calls)
+            session.add_all(_tool_call_row(turn_id, call) for call in turn.tool_calls)
             session.add_all(
-                ModelCallRow(
-                    id=uuid4(),
-                    turn_id=turn_id,
-                    sequence=call.sequence,
-                    raw_request=call.raw_request,
-                    raw_response=call.raw_response,
-                    input_tokens=call.input_tokens,
-                    output_tokens=call.output_tokens,
-                    reasoning_tokens=call.reasoning_tokens,
-                    latency_ms=call.latency_ms,
-                    retries=call.retries,
-                    finish_reason=call.finish_reason,
-                )
-                for call in turn.model_calls
-            )
-            session.add_all(
-                ToolCallRow(
-                    id=uuid4(),
-                    turn_id=turn_id,
-                    sequence=call.sequence,
-                    model_call_sequence=call.model_call_sequence,
-                    call_id=call.call_id,
-                    name=call.name,
-                    arguments=call.arguments,
-                    result=call.result,
-                    validity=str(call.validity),
-                )
-                for call in turn.tool_calls
-            )
-            session.add_all(
-                InfrastructureEventRow(
-                    id=uuid4(),
-                    turn_id=turn_id,
-                    sequence=sequence,
-                    model_call_sequence=event.model_call_sequence,
-                    kind=event.kind,
-                    message=event.message,
-                    status_code=event.status_code,
-                    retry_after_seconds=event.retry_after_seconds,
-                    latency_ms=event.latency_ms,
-                    possibly_billed=event.possibly_billed,
-                    raw_request=event.raw_request,
-                    raw_response=event.raw_response,
-                )
+                _event_row(turn_id, sequence, event)
                 for sequence, event in enumerate(turn.infrastructure_events, start=1)
             )
 
@@ -225,3 +209,59 @@ class SqlGameRepository:
                 )
             )
             return session.scalars(statement).one_or_none()
+
+
+# Model and Provider text can contain NUL; every such field goes through ``_NulSafe`` (ADR-0017).
+
+
+def _model_call_row(turn_id: UUID, call: ModelCallRecord) -> ModelCallRow:
+    safe = _NulSafe()
+    return ModelCallRow(
+        id=uuid4(),
+        turn_id=turn_id,
+        sequence=call.sequence,
+        raw_request=safe(call.raw_request),
+        raw_response=safe(call.raw_response),
+        input_tokens=call.input_tokens,
+        output_tokens=call.output_tokens,
+        reasoning_tokens=call.reasoning_tokens,
+        latency_ms=call.latency_ms,
+        retries=call.retries,
+        finish_reason=safe.optional(call.finish_reason),
+        nul_replaced=safe.replaced,
+    )
+
+
+def _tool_call_row(turn_id: UUID, call: ToolCallRecord) -> ToolCallRow:
+    safe = _NulSafe()
+    return ToolCallRow(
+        id=uuid4(),
+        turn_id=turn_id,
+        sequence=call.sequence,
+        model_call_sequence=call.model_call_sequence,
+        call_id=safe(call.call_id),
+        name=safe(call.name),
+        arguments=safe(call.arguments),
+        result=safe(call.result),
+        validity=str(call.validity),
+        nul_replaced=safe.replaced,
+    )
+
+
+def _event_row(turn_id: UUID, sequence: int, event: InfrastructureEvent) -> InfrastructureEventRow:
+    safe = _NulSafe()
+    return InfrastructureEventRow(
+        id=uuid4(),
+        turn_id=turn_id,
+        sequence=sequence,
+        model_call_sequence=event.model_call_sequence,
+        kind=event.kind,
+        message=safe(event.message),
+        status_code=event.status_code,
+        retry_after_seconds=event.retry_after_seconds,
+        latency_ms=event.latency_ms,
+        possibly_billed=event.possibly_billed,
+        raw_request=safe.optional(event.raw_request),
+        raw_response=safe.optional(event.raw_response),
+        nul_replaced=safe.replaced,
+    )

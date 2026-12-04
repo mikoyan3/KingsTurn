@@ -64,6 +64,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 - An internal error after the Turn's move was accepted (e.g. the MCP tool session failing to close) no
   longer throws the move away and aborts the Game: the move stands and the error is recorded as an
   `internal_error` event on the Turn (#58).
+- An empty reply (no content, no tool call — e.g. a reasoning Model cut off at the output-token limit) is
+  no longer sent back to the Provider as an empty assistant message, which could be rejected and abort the
+  Game. The Turn plays on with the reminder message, as the Turn budget intends (#55).
+- A NUL character in Model or Provider text no longer fails storing the Turn (#56, ADR-0017): it is
+  stored as ␀ (U+2400) and the row's new `nul_replaced` flag is set (migration `0003`, exposed in
+  `GET /api/games/{id}`). Raw requests and parsed responses stay byte for byte.
 - A Game that crashes mid-play no longer stays `running` forever (#54). Any unexpected error while a
   Turn is played (a KingsTurn bug, an MCP fault, a Turn message template that cannot be rendered)
   aborts the Turn and the Game, keeps the trace so far, logs the traceback and stores an

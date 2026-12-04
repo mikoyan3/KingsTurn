@@ -116,6 +116,19 @@ JSON object, or arguments the MCP server rejects against the tool's schema. The 
 `Malformed tool call: …` with the reason. Tool calls that come after an accepted move in the same reply
 are recorded as `skipped` and not run.
 
+**Empty replies (#55).** A reply with neither content nor a tool call (typically a reasoning Model that
+spent the whole output budget on reasoning) counts as a model call and is stored with its raw response,
+but it is **not** appended to the conversation: the next request ends with the previous messages and the
+reminder message. Sending back an assistant message with `content: null` and no tool calls is a shape
+OpenAI-style endpoints may reject, which would abort the Game for a call the Turn budget treats as merely
+wasted. Replies with text are still sent back.
+
+**Stored text and NUL characters (#56, ADR-0017).** Postgres cannot store U+0000, so a NUL in Model or
+Provider text is stored as ␀ (U+2400) and the row's `nul_replaced` flag is set (model calls, tool calls,
+infrastructure events). The Model sees the original; raw requests and parsed responses never contain a
+raw NUL (JSON escapes it), so they stay byte for byte. In analysis, ␀ on a flagged row means a replaced
+NUL.
+
 ## Chess rules
 
 Applied by `kingsturn.domain.chess_rules` since #44 (python-chess underneath).
