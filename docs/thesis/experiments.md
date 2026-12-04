@@ -116,6 +116,13 @@ JSON object, or arguments the MCP server rejects against the tool's schema. The 
 `Malformed tool call: …` with the reason. Tool calls that come after an accepted move in the same reply
 are recorded as `skipped` and not run.
 
+**Empty replies (#55).** A reply with neither content nor a tool call (typically a reasoning Model that
+spent the whole output budget on reasoning) counts as a model call and is stored with its raw response,
+but it is **not** appended to the conversation: the next request ends with the previous messages and the
+reminder message. Sending back an assistant message with `content: null` and no tool calls is a shape
+OpenAI-style endpoints may reject, which would abort the Game for a call the Turn budget treats as merely
+wasted. Replies with text are still sent back.
+
 **Stored text and NUL characters (#56, ADR-0017).** Postgres cannot store U+0000, so a NUL in Model or
 Provider text is stored as ␀ (U+2400) and the row's `nul_replaced` flag is set (model calls, tool calls,
 infrastructure events). The Model sees the original; raw requests and parsed responses never contain a
@@ -164,7 +171,7 @@ forfeited Turn loses the Game (ADR-0010):
 | `ModelClientNotConfigured` | 401, 403, 404, Entra authentication failure | nobody: operator fault, the run stops |
 | `ModelRequestRejected` | 400, 422: the Provider refused this request | decided by the Agent loop (#18) |
 | `MalformedResponse` (a `ModelRequestRejected`) | 200 whose body is not a well-formed completion; raw body kept | decided by the Agent loop (#18) |
-| any other exception (#54) | a KingsTurn bug, an MCP tool-server fault, an unrenderable Turn message template | nobody: `internal_error` event, Game aborted |
+| any other exception (#54) | a KingsTurn bug, an MCP tool-server fault, an unrenderable Turn message template | nobody: `internal_error` event, Game aborted — unless the Turn's move was already accepted, then the move stands (#58) |
 
 A read timeout is marked `possibly_billed`: the Provider may have run the request, so its tokens may be
 missing from the cost totals.

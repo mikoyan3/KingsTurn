@@ -41,6 +41,46 @@ traceback, not in `str()` of the logged exception.
 **Open questions:** Whether 500 characters is enough to diagnose real failures; revisit after the first
 real runs (#19) if events turn out too terse.
 
+## 2026-12-04 — An accepted move survives a tool-session close error (#58)
+
+**Built:** `play_turn` checks the Turn's outcome when it catches an internal error: before a move is
+accepted the Turn is aborted as in #54; after, the move stands and the error is only recorded as an
+`internal_error` event on the Turn.
+
+**Why this way:** Found by reviewing #54's own fix: its handler wrapped the whole `async with` block,
+including the session's close. Aborting there would charge the Game's result to KingsTurn's plumbing
+after the Agent had already acted correctly, which is the same unfairness ADR-0010 rules out for
+Provider failures. The accepted move was validated against the position by the Tool itself, so keeping
+it is safe.
+
+**Surprises / problems:** None; the test wraps the real MCP tool server in a session that raises on close,
+so every Turn of a Fool's-mate Game hits the path and the Game still ends 0-1.
+
+**AI-assisted development notes:** Ticket filed from the code review of #57; fixed test-first.
+
+**Open questions:** None.
+
+## 2026-12-04 — Empty truncated replies are not sent back (#55)
+
+**Built:** The Agent loop appends a Model reply to the conversation only if it has content or tool calls.
+An empty reply is still a stored, counted model call, followed by the reminder message.
+
+**Why this way:** The issue offered two fixes: serialise an empty reply as `content: ""` in the Foundry
+adapter, or not send it back at all. Not sending it is provider-independent — no message shape that some
+endpoint might reject is ever produced — and it loses nothing: the reply carried no text and no action,
+and its raw response (including any reasoning) is already stored. The Model sees two consecutive user
+messages, which every chat-completions endpoint accepts.
+
+**Surprises / problems:** None in code. The issue also asked to confirm Foundry's behaviour with one
+recorded call; with this decision the questionable shape is never sent, so the recording is no longer
+needed to stay safe. It was not made (it spends real tokens and runs by hand).
+
+**AI-assisted development notes:** Test first: an empty reply with reasoning followed by a move plays on,
+and the retry request is system, user, user; a second test pins that text-only replies are still sent back.
+
+**Open questions:** Whether reasoning Models (gpt-oss-120b) hit this often under the 8000-token cap — the
+first Tier 2 runs will show it in the stored model calls (`finish_reason`, output tokens).
+
 ## 2026-12-04 — NUL characters in Model output (#56)
 
 **Built:** One helper in the persistence adapter replaces NUL with ␀ (U+2400) in every Model- or

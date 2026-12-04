@@ -42,6 +42,9 @@ forever would hang the Game.
 - A Game therefore never stays `running` once `play_game` has returned or raised; only a killed
   process can leave one behind (the background runner, #19, has to sweep those).
 - `asyncio.CancelledError` and other `BaseException`s are not caught: shutdown is not an error.
+- Exception (#58): if the Turn's move was already accepted when the error is raised (e.g. the MCP tool
+  session fails to close), the move stands and the Game plays on; the error is still logged and stored
+  as an `internal_error` event on that Turn. The Agent did its part, so its Turn is not thrown away.
 
 ## Alternatives considered
 

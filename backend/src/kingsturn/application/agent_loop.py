@@ -65,9 +65,17 @@ async def play_turn(
         async with tool_server.open(tools, agent.harness.tool_set) as session:
             await _Turn(agent, record, tools, session, model_client).run()
     except Exception as error:
-        logger.exception("Turn %d (%s) aborted by an internal error", record.ply, record.color)
-        record.abort(InfrastructureEvent.internal_error(error))
-        return record
+        event = InfrastructureEvent.internal_error(error)
+        if record.outcome != TurnOutcome.MOVE:
+            logger.exception("Turn %d (%s) aborted by an internal error", record.ply, record.color)
+            record.abort(event)
+            return record
+        # The move was already accepted (e.g. the tool session failed to close): the Agent did
+        # its part, so the move stands and the failure is only recorded (#58).
+        logger.exception(
+            "Turn %d (%s) kept its move despite an internal error", record.ply, record.color
+        )
+        record.infrastructure_events.append(event)
     if tools.accepted_move is not None:
         record.move_uci = tools.accepted_move.uci()
         record.move_san = board.san(tools.accepted_move)
@@ -178,7 +186,11 @@ class _Turn:
             )
             for failure in response.transient_failures
         )
-        self._messages.append(response.as_message())
+        if response.content or response.tool_calls:
+            self._messages.append(response.as_message())
+        # An empty reply (e.g. cut off at the output-token limit while reasoning) is not sent back:
+        # an assistant message with neither content nor tool calls may be rejected by the Provider,
+        # which would abort the Game for a call the Turn budget treats as merely wasted (#55).
         if not response.tool_calls:
             self._messages.append(UserMessage(self._harness.no_tool_call_reminder))
             return
