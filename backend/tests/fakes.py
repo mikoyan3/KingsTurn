@@ -1,0 +1,183 @@
+"""Test doubles shared across the suite.
+
+``FakeModelClient`` plays a scripted Model: each ``complete`` call takes the next item of its script
+and records the request it was given. No tokens, no network. It obeys the same contract as the
+Foundry adapter (``test_model_client_contract.py``), so tests built on it hold for the real client.
+"""
+
+import json
+from collections import deque
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from typing import Any
+
+from kingsturn.application.ports.model_client import (
+    AssistantMessage,
+    Message,
+    ModelRequest,
+    ModelResponse,
+    SystemMessage,
+    TokenUsage,
+    ToolCall,
+    ToolResultMessage,
+    TransientFailure,
+    UserMessage,
+)
+
+
+@dataclass(frozen=True)
+class Reply:
+    """One scripted answer of the fake Model.
+
+    ``transient_failures`` are failed attempts the fake pretends it retried before answering.
+    """
+
+    content: str | None = None
+    tool_calls: tuple[ToolCall, ...] = ()
+    reasoning_content: str | None = None
+    input_tokens: int = 100
+    output_tokens: int = 20
+    reasoning_tokens: int = 0
+    latency_ms: int = 5
+    transient_failures: tuple[TransientFailure, ...] = ()
+
+
+ScriptItem = Reply | BaseException | Callable[[ModelRequest], "Reply | BaseException"]
+
+
+def tool_call(name: str, arguments: dict[str, Any] | str, call_id: str = "call_1") -> ToolCall:
+    """A native tool call; ``arguments`` given as a dict are written as JSON text."""
+    text = arguments if isinstance(arguments, str) else json.dumps(arguments)
+    return ToolCall(id=call_id, name=name, arguments=text)
+
+
+def submit_move(move: str, call_id: str = "call_1", **reply: Any) -> Reply:
+    """A reply that calls ``submit_move`` with ``move``."""
+    return Reply(tool_calls=(tool_call("submit_move", {"move": move}, call_id),), **reply)
+
+
+def rate_limited(retry_after_seconds: float = 1.0) -> TransientFailure:
+    """A retried HTTP 429, as the Foundry adapter reports it."""
+    return TransientFailure(
+        message="HTTP 429: rate limited",
+        status_code=429,
+        retry_after_seconds=retry_after_seconds,
+        latency_ms=3,
+        raw_response='{"error": {"code": "429"}}',
+    )
+
+
+class ScriptExhausted(AssertionError):  # noqa: N818 - reads as a test failure
+    """The code under test made more model calls than the test scripted."""
+
+
+class FakeModelClient:
+    """A ``ModelClient`` that answers from a script and records every request."""
+
+    def __init__(self, script: Iterable[ScriptItem] = ()) -> None:
+        self._script: deque[ScriptItem] = deque(script)
+        self.requests: list[ModelRequest] = []
+
+    def add(self, *items: ScriptItem) -> None:
+        """Append items to the script."""
+        self._script.extend(items)
+
+    @property
+    def remaining(self) -> int:
+        """Script items not yet used."""
+        return len(self._script)
+
+    async def complete(self, request: ModelRequest) -> ModelResponse:
+        self.requests.append(request)
+        if not self._script:
+            raise ScriptExhausted(f"no scripted reply for model call {len(self.requests)}")
+        item = self._script.popleft()
+        if callable(item) and not isinstance(item, BaseException):
+            item = item(request)
+        if isinstance(item, BaseException):
+            raise item
+        return _response(request, item)
+
+
+def wire_request(request: ModelRequest) -> str:
+    """A deterministic JSON rendering of a request: the fake's stand-in for a raw request."""
+    body: dict[str, Any] = {
+        "model": request.model,
+        "messages": [_wire_message(message) for message in request.messages],
+    }
+    if request.functions:
+        body["tools"] = [
+            {"name": f.name, "description": f.description, "parameters": dict(f.parameters)}
+            for f in request.functions
+        ]
+    for key in ("temperature", "reasoning_effort", "max_output_tokens", "seed"):
+        value = getattr(request, key)
+        if value is not None:
+            body[key] = value
+    return json.dumps(body, ensure_ascii=False)
+
+
+def _wire_message(message: Message) -> dict[str, Any]:
+    match message:
+        case SystemMessage(content=content):
+            return {"role": "system", "content": content}
+        case UserMessage(content=content):
+            return {"role": "user", "content": content}
+        case AssistantMessage(content=content, tool_calls=calls):
+            return {
+                "role": "assistant",
+                "content": content,
+                "tool_calls": [_wire_call(call) for call in calls],
+            }
+        case ToolResultMessage(call_id=call_id, content=content):
+            return {"role": "tool", "tool_call_id": call_id, "content": content}
+
+
+def _wire_call(call: ToolCall) -> dict[str, str]:
+    return {"id": call.id, "name": call.name, "arguments": call.arguments}
+
+
+def _response(request: ModelRequest, reply: Reply) -> ModelResponse:
+    raw_response = json.dumps(
+        {
+            "content": reply.content,
+            "reasoning_content": reply.reasoning_content,
+            "tool_calls": [_wire_call(call) for call in reply.tool_calls],
+            "usage": {
+                "input_tokens": reply.input_tokens,
+                "output_tokens": reply.output_tokens,
+                "reasoning_tokens": reply.reasoning_tokens,
+            },
+        },
+        ensure_ascii=False,
+    )
+    return ModelResponse(
+        content=reply.content,
+        tool_calls=reply.tool_calls,
+        finish_reason="tool_calls" if reply.tool_calls else "stop",
+        usage=TokenUsage(reply.input_tokens, reply.output_tokens, reply.reasoning_tokens),
+        latency_ms=reply.latency_ms,
+        raw_request=wire_request(request),
+        raw_response=raw_response,
+        retries=len(reply.transient_failures),
+        reasoning_content=reply.reasoning_content,
+        transient_failures=reply.transient_failures,
+    )
+
+
+class FakeClock:
+    """A monotonic clock that moves only when something sleeps on it (or ``advance`` is called)."""
+
+    def __init__(self, start: float = 0.0) -> None:
+        self.now = start
+        self.slept: list[float] = []
+
+    def __call__(self) -> float:
+        return self.now
+
+    def advance(self, seconds: float) -> None:
+        self.now += seconds
+
+    async def sleep(self, seconds: float) -> None:
+        self.slept.append(seconds)
+        self.now += seconds

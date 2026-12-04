@@ -68,7 +68,8 @@ plus `web-prod` (the exact nginx image deployed to Azure) under the `prod` profi
 
 ```
 backend/src/kingsturn/
-  domain/        Game, Turn, Move, Agent, Harness, metrics — pure, no I/O       (TBD)
+  domain/        pure, no I/O. chess_rules: reading moves, endings, replay (done);
+                 Game, Turn, Agent, Harness, metrics                             (TBD)
   application/   ports: ModelClient (async, ADR-0015); use cases, GameRepository   (TBD)
   adapters/
     http/        FastAPI routers (currently: health)
@@ -123,7 +124,10 @@ Container Apps.
 - **Testing:** test-first, at the seams agreed in the spec (#14): mainly the HTTP API through
   `create_app(settings, AppDependencies(...))`, with fakes injected for external services and a real
   PostgreSQL (a throwaway database per test session); pure domain functions where edge cases are many;
-  a few Playwright end-to-end tests.
+  a few Playwright end-to-end tests. Shared support in `backend/tests/`: `fakes.py` (`FakeModelClient`,
+  `FakeClock`), a contract suite every `ModelClient` must pass (`test_model_client_contract.py`),
+  hypothesis property tests for the chess rules (derandomised in CI) and golden PGNs in
+  `tests/fixtures/pgn/`.
 - **Dependencies:** `create_app` takes an `AppDependencies` bundle (database now; model client and
   others later). Production builds it from settings; tests pass their own.
 

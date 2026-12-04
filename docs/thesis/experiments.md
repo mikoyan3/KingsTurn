@@ -107,6 +107,22 @@ See ADR-0010. Each Harness version records its own values; these are the default
 | Note length | 500 characters | Truncated and flagged |
 | Wall-clock time | none | — (latency is recorded) |
 
+## Chess rules
+
+Applied by `kingsturn.domain.chess_rules` since #44 (python-chess underneath).
+
+- **Reading a submitted move.** Surrounding whitespace is ignored. UCI is tried first (case-insensitive,
+  `e1h1` castling accepted), then SAN (`O-O` and `0-0`, with or without `+`/`#`). Anything else is an
+  Illegal move attempt. The Agent is told one of these reasons:
+  - `No move was given.`
+  - `<move> is not a legal move in this position.`
+  - `<move> is not a legal move in this position: it would leave your king in check.` (UCI only)
+  - `<move> is ambiguous: more than one piece can make it. Add the origin file or rank (e.g. Nhg3).`
+  - `<move> cannot be read as a move in SAN (e.g. Nf3) or UCI (e.g. g1f3).`
+- **Endings.** Checkmate, stalemate and insufficient material end the Game. Threefold repetition and
+  the fifty-move rule end it **as soon as a draw could be claimed**, because Agents have no way to claim
+  one. A forfeited Turn loses the Game (ADR-0010).
+
 ## Provider retry policy
 
 Provider failures are never charged to the Agent (ADR-0010), but how long KingsTurn waits for a Provider
