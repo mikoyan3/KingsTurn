@@ -116,6 +116,12 @@ JSON object, or arguments the MCP server rejects against the tool's schema. The 
 `Malformed tool call: …` with the reason. Tool calls that come after an accepted move in the same reply
 are recorded as `skipped` and not run.
 
+**Stored text and NUL characters (#56, ADR-0017).** Postgres cannot store U+0000, so a NUL in Model or
+Provider text is stored as ␀ (U+2400) and the row's `nul_replaced` flag is set (model calls, tool calls,
+infrastructure events). The Model sees the original; raw requests and parsed responses never contain a
+raw NUL (JSON escapes it), so they stay byte for byte. In analysis, ␀ on a flagged row means a replaced
+NUL.
+
 ## Chess rules
 
 Applied by `kingsturn.domain.chess_rules` since #44 (python-chess underneath).
