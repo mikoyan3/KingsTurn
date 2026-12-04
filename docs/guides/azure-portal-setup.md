@@ -14,6 +14,7 @@ money while they exist.
 | [2](#part-2--database-and-secrets) | Key Vault, PostgreSQL | When the first persistence ticket starts | B1ms ≈ €12–15/month if not covered by free hours; stop it when idle |
 | [3](#part-3--ai-models-microsoft-foundry) | Microsoft Foundry + model deployments | When the first model-provider ticket starts | Pay per token |
 | [4](#part-4--day-to-day-operations) | Logs, costs, stopping, tearing down | Ongoing | — |
+| [5](#part-5--the-migration-job) | Container Apps Job that migrates the database on each release (#46) | Before the next release with a migration — **now** (`0003` is pending) | ~€0 (runs for seconds per release, inside the free grant) |
 
 ## Names used throughout
 
@@ -27,6 +28,7 @@ append your initials, e.g. `pp`.
 | Log Analytics workspace | `log-kingsturn-dev` |
 | API container app | `ca-kingsturn-api` |
 | Web container app | `ca-kingsturn-web` |
+| Migration job | `caj-kingsturn-migrate` (jobs: lowercase, < 32 chars) |
 | Deploy identity (GitHub Actions) | `id-kingsturn-github` |
 | Key Vault 🌍 | `kv-kingsturn-pp` (3–24 chars) |
 | PostgreSQL server 🌍 | `psql-kingsturn-pol` (Poland Central) |
@@ -283,9 +285,9 @@ for *this repository's `production` environment* — no password is stored anywh
 5. **Containers → Edit and deploy → api → Environment variables → Add**: `KINGSTURN_DATABASE_URL`,
    source **Reference a secret**, value `database-url` → Save → Create (new revision).
 
-> **Migrations are not applied in Azure yet.** Locally the `migrate` Compose service runs them; in
-> Azure that job arrives with the Game runner (#35). Until then, after a release that adds a migration,
-> run `python -m kingsturn.adapters.persistence.migrations` once against the Azure database.
+> **Migrations in Azure** are applied by the migration job ([Part 5](#part-5--the-migration-job)).
+> Until it exists, after a release that adds a migration, run
+> `python -m kingsturn.adapters.persistence.migrations` once against the Azure database.
 > `GET /api/health/database` shows `schema_up_to_date: false` when it is behind.
 
 ---
@@ -350,8 +352,123 @@ az role assignment create --assignee-object-id "$(az ad signed-in-user show --qu
 | Which revision is live | Container app → **Application → Revisions and replicas** |
 | Stop the database when not experimenting | PostgreSQL server → **Overview → Stop** (it auto-starts after 7 days) |
 | Costs so far | **Cost Management → Cost analysis**, scope `rg-kingsturn-dev`, group by *Resource* |
-| Rotate the GHCR token | New token (1.1) → each container app → **Settings → Registries** → edit password |
+| Rotate the GHCR token | New token (1.1) → each container app **and the migration job** → **Settings → Registries** → edit password |
+| Migrate the database by hand | `caj-kingsturn-migrate` → **Overview → Run now** (safe to repeat: migrating and seeding are idempotent) |
+| Did a migration run, and what did it print? | `caj-kingsturn-migrate` → **Monitoring → Execution history** → an execution → **Console logs** |
 | Delete *everything* | `rg-kingsturn-dev` → **Delete resource group** — irreversible; Key Vault stays soft-deleted for 90 days |
+
+---
+
+## Part 5 — The migration job
+
+**What and why (#46).** Every release can add a database migration. The API must never start on a
+schema that is older than its code, and nobody should have to remember to migrate by hand. A
+**Container Apps Job** is a container that runs to completion instead of serving traffic: CD starts it
+on the new image *before* rolling out the new API, waits for it to succeed, and only then updates the
+API. The job runs the same command the local `migrate` Compose service runs:
+`python -m kingsturn.adapters.persistence.migrations` (migrate to the newest revision, then seed the
+Slice 1 configuration; both are idempotent, so running it twice is harmless).
+
+This is the first job in the project, so you build it by hand (ADR-0011); the Game runner job (#35)
+will be a second one, which Claude can then create with the CLI.
+
+**Before you start:** Parts 1 and 2 are done — the environment `cae-kingsturn-dev`, the GHCR token from
+1.1, and the Key Vault secret `database-url` from 2.3 all exist.
+
+### 5.1 Create the job
+
+1. Search **Container App Jobs** → **Create**.
+2. **Basics**
+   - Resource group `rg-kingsturn-dev`, container job name `caj-kingsturn-migrate`, region **France
+     Central**.
+   - Container Apps environment: select the **existing** `cae-kingsturn-dev` (do *not* click
+     *Create new*).
+   - **Job details → Trigger type: Manual.** (*Scheduled* would run it on a timer; *Event-driven* on a
+     queue. We want it run on demand, by CD.)
+   - **Replica timeout: 600** seconds. A migration takes seconds; ten minutes is a generous ceiling that
+     still fails a stuck run instead of letting it hang the deploy for the default 30 minutes.
+   - **Replica retry limit: 0.** A failed migration should fail the deploy loudly, not be retried
+     blindly — a half-applied migration needs a human look.
+   - Parallelism **1**, replica completion count **1** (one container, one run). Leave the defaults if
+     these fields don't appear on this tab; you can check them later under **Settings → Configuration**.
+3. **Container**
+   - Untick **Use quickstart image** if it is shown.
+   - Name `migrate`. Image source **Docker Hub or other registries**, image type **Private**.
+   - Registry login server `ghcr.io`, user name `mikoyan3`, password: the GHCR token from 1.1.
+   - Image and tag: `mikoyan3/kingsturn-api:latest` — the **API image**; the migration code ships in
+     it. CD will pin each run to the release's exact image (`sha-<commit>`).
+   - **Command override:** `python`
+   - **Arguments override:** `-m, kingsturn.adapters.persistence.migrations` (the portal takes
+     arguments comma-separated).
+   - Workload profile **Consumption**, CPU and memory **0.25 CPU cores, 0.5 Gi memory**.
+   - Environment variables: add only `KINGSTURN_ENVIRONMENT` = `production` for now. The database
+     URL comes in 5.2: it needs the job's identity, which only exists once the job does.
+4. **Review + create → Create** (a minute or two).
+
+### 5.2 Give the job the database connection string
+
+Same pattern as the API in 2.3: the job gets its own identity, the identity may read the one Key Vault
+secret, and the job references that secret.
+
+1. Open `caj-kingsturn-migrate` → **Settings → Identity** (in some portal versions under
+   **Security**) → **System assigned → Status On** → Save → confirm **Yes**.
+2. Key Vault `kv-kingsturn-pp` → **Access control (IAM) → Add → Add role assignment** → role **Key Vault
+   Secrets User** → Members: **Managed identity** → *Container App Job* → `caj-kingsturn-migrate` →
+   Review + assign. Wait a minute for it to propagate.
+3. Back on the job → **Settings → Secrets → Add**: name `database-url`, type **Key Vault reference**,
+   Key Vault secret URL = the secret's identifier **without the version** (Key Vault → Secrets →
+   `database-url` → copy *Secret Identifier* and cut the last `/<32 hex characters>`), identity
+   **System assigned** → Add.
+
+   > If saving fails with *unable to fetch the Key Vault reference*, the role assignment hasn't
+   > propagated yet — wait 5 minutes and save again.
+4. **Settings → Containers → Edit** (on the `migrate` container) → **Environment variables → Add**:
+   `KINGSTURN_DATABASE_URL`, source **Reference a secret**, value `database-url` → Save.
+
+### 5.3 Run it once by hand
+
+This both tests the job and applies the migration that is waiting today (`0003`, from #56).
+
+1. Job → **Overview → Run now**.
+2. **Monitoring → Execution history**: the execution goes *Running* → **Succeeded** within a minute.
+   Open it → **Console logs** (may take a minute or two to appear in Log Analytics) and look for
+   `Database schema is at the newest migration.` and `Seeded configuration is present.`
+3. Check from your browser that the API agrees:
+   `https://<web app URL>/api/health/database` should answer
+   `{"status": "ok", "schema_up_to_date": true}`. (The API itself has internal ingress; the web app
+   proxies `/api` to it.)
+
+**If the execution fails:**
+
+| Symptom (Console logs) | Cause | Fix |
+| --- | --- | --- |
+| `KINGSTURN_DATABASE_URL is not set` | Step 5.2.4 missing or not saved | Add the env var again; check it under *Containers* |
+| `connection ... timeout expired` or `connection refused` | Database stopped, or firewall | PostgreSQL → **Overview**: *Start* it if stopped; **Networking** → *Allow public access from any Azure service* must be ticked (2.2) |
+| `password authentication failed` | Wrong secret value | Fix the Key Vault secret (2.3.1); the job reads it at the next run |
+| Image pull error, no logs | Registry credentials | Job → **Settings → Registries**: user `mikoyan3`, a valid GHCR token |
+| `No module named ...` or `python: can't open file` | Command/arguments split wrong | **Settings → Containers → Edit**: command `python`, arguments exactly two items: `-m` and `kingsturn.adapters.persistence.migrations` |
+
+### 5.4 Let CD run the job
+
+The deploy identity `id-kingsturn-github` holds **Container Apps Contributor**, which covers container
+apps but **not jobs**. CD needs to change the job's image and start it, which is the **Container Apps
+Jobs Contributor** role. Grant it on **this job only**, not the resource group:
+
+1. `caj-kingsturn-migrate` → **Access control (IAM) → Add → Add role assignment** → role **Container
+   Apps Jobs Contributor** → Members: **Managed identity** → *User-assigned managed identity* →
+   `id-kingsturn-github` → Review + assign.
+
+   > **Why only this job:** whoever may start a job can, by overriding its command, read the job's
+   > secrets — here the database URL. The deploy identity can already deploy the API, which holds the
+   > same secret, so this adds no new exposure *as long as the scope is this job*. Granting it on the
+   > resource group would also cover every future job (e.g. the Game runner with its model keys).
+2. GitHub → repository **Settings → Secrets and variables → Actions → Variables → New repository
+   variable**: `AZURE_MIGRATE_JOB_NAME` = `caj-kingsturn-migrate`. (An identifier, not a secret;
+   Claude can set it with `gh` if you prefer.)
+3. Add the job to the **Inventory** table at the end of this guide.
+4. Tell Claude it's done: the CD change (start the job on the new image, wait for success, then update
+   the API and check `/api/health/database`) is the next step of #46 and is written against these
+   names.
 
 ---
 
