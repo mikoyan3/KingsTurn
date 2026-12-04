@@ -65,9 +65,17 @@ async def play_turn(
         async with tool_server.open(tools, agent.harness.tool_set) as session:
             await _Turn(agent, record, tools, session, model_client).run()
     except Exception as error:
-        logger.exception("Turn %d (%s) aborted by an internal error", record.ply, record.color)
-        record.abort(InfrastructureEvent.internal_error(error))
-        return record
+        event = InfrastructureEvent.internal_error(error)
+        if record.outcome != TurnOutcome.MOVE:
+            logger.exception("Turn %d (%s) aborted by an internal error", record.ply, record.color)
+            record.abort(event)
+            return record
+        # The move was already accepted (e.g. the tool session failed to close): the Agent did
+        # its part, so the move stands and the failure is only recorded (#58).
+        logger.exception(
+            "Turn %d (%s) kept its move despite an internal error", record.ply, record.color
+        )
+        record.infrastructure_events.append(event)
     if tools.accepted_move is not None:
         record.move_uci = tools.accepted_move.uci()
         record.move_san = board.san(tools.accepted_move)

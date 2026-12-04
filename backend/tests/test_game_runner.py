@@ -1,4 +1,4 @@
-"""``play_game`` when storing the Game itself fails (#54).
+"""``play_game`` when storing the Game itself fails (#54), or the tool session fails to close (#58).
 
 Errors while a Turn is played are recorded on that Turn (``test_games_api.py``). An error while
 storing cannot be trusted to be recorded the same way, so the runner marks the Game aborted as best
@@ -6,6 +6,8 @@ it can and lets the error propagate.
 """
 
 import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -23,6 +25,8 @@ from kingsturn.adapters.persistence.repositories import (
 from kingsturn.adapters.persistence.seed import seed_slice_one
 from kingsturn.adapters.persistence.tables import GameRow
 from kingsturn.application.game_runner import GameSetup, play_game
+from kingsturn.application.ports.tools import ToolSession
+from kingsturn.application.turn_tools import TurnTools
 from kingsturn.domain.turns import TurnRecord
 
 
@@ -69,3 +73,40 @@ def test_a_storage_failure_aborts_the_game_and_propagates(
     assert game.result is None
     assert game.finished_at is not None
     assert any(isinstance(r.exc_info and r.exc_info[1], StorageFailedError) for r in caplog.records)
+
+
+class FailsOnClose:
+    """Serves the real Tools, but every session raises when it closes."""
+
+    def __init__(self) -> None:
+        self._inner = McpToolServer()
+
+    @asynccontextmanager
+    async def open(self, tools: TurnTools, tool_set: str) -> AsyncIterator[ToolSession]:
+        async with self._inner.open(tools, tool_set) as session:
+            yield session
+        raise RuntimeError("session close failed")
+
+
+def test_a_session_close_error_after_an_accepted_move_keeps_the_move(database: Database) -> None:
+    games = SqlGameRepository(database)
+
+    game_id = asyncio.run(
+        play_game(
+            setup(database),
+            model_client=FakeModelClient(submit_move(m) for m in ["f3", "e5", "g4", "Qh4#"]),
+            tool_server=FailsOnClose(),
+            games=games,
+            now=lambda: datetime.now(UTC),
+        )
+    )
+
+    game = games.load_game(game_id)
+    assert game is not None
+    assert (game.status, game.result) == ("finished", "0-1")
+    assert [turn.outcome for turn in game.turns] == ["move"] * 4
+    assert [turn.move_san for turn in game.turns] == ["f3", "e5", "g4", "Qh4#"]
+    for turn in game.turns:
+        [event] = turn.infrastructure_events
+        assert event.kind == "internal_error"
+        assert event.message == "RuntimeError: session close failed"

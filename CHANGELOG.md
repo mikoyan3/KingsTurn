@@ -61,6 +61,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Fixed
 
+- An internal error after the Turn's move was accepted (e.g. the MCP tool session failing to close) no
+  longer throws the move away and aborts the Game: the move stands and the error is recorded as an
+  `internal_error` event on the Turn (#58).
 - A Game that crashes mid-play no longer stays `running` forever (#54). Any unexpected error while a
   Turn is played (a KingsTurn bug, an MCP fault, a Turn message template that cannot be rendered)
   aborts the Turn and the Game, keeps the trace so far, logs the traceback and stores an
