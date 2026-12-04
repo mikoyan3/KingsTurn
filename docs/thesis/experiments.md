@@ -107,6 +107,22 @@ See ADR-0010. Each Harness version records its own values; these are the default
 | Note length | 500 characters | Truncated and flagged |
 | Wall-clock time | none | — (latency is recorded) |
 
+## Provider retry policy
+
+Provider failures are never charged to the Agent (ADR-0010), but how long KingsTurn waits for a Provider
+decides how long a Turn can stall. Policy of the Foundry adapter since #42 (`foundry.py`):
+
+| Setting | Value |
+| --- | --- |
+| Retried | timeouts, connection errors, HTTP 408, 429, 500, 502, 503, 504, a 200 with a non-JSON body |
+| Attempts per model call | 5 |
+| Wait the Provider asks for | `retry-after-ms`, else `retry-after` (seconds). Honoured up to **120 s**. Negative, infinite, NaN or unreadable values are ignored. |
+| Above 120 s | quota exhausted: the call fails at once (`ProviderUnavailable.quota_exhausted`), no retry |
+| No wait given | exponential backoff with full jitter: uniform in [0, min(2^attempt, 60)] s |
+| Deadline per model call | 600 s from the first attempt; a retry whose wait would end later is not made |
+
+Every retried attempt is kept in the model call's `transient_failures` (status, requested wait, latency).
+
 ## Sampling and scheduling defaults
 
 | Setting | Default | Note |
