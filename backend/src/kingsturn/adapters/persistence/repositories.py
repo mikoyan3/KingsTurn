@@ -3,7 +3,7 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from kingsturn.adapters.persistence.database import Database
@@ -17,7 +17,7 @@ from kingsturn.adapters.persistence.tables import (
     ToolCallRow,
     TurnRow,
 )
-from kingsturn.application.ports.games import ClaimedGame
+from kingsturn.application.ports.games import ClaimedGame, GameNoLongerRunning, RunningGame
 from kingsturn.domain.chess_rules import GameOutcome
 from kingsturn.domain.harness import (
     Agent,
@@ -189,36 +189,9 @@ class SqlGameRepository:
             )
 
     def add_turn(self, game_id: UUID, turn: TurnRecord) -> None:
-        turn_id = uuid4()
         with Session(self._database.engine) as session, session.begin():
-            session.add(
-                TurnRow(
-                    id=turn_id,
-                    game_id=game_id,
-                    ply=turn.ply,
-                    color=turn.color,
-                    agent_id=turn.agent_id,
-                    fen_before=turn.fen_before,
-                    turn_message=turn.turn_message,
-                    outcome=str(turn.outcome),
-                    move_uci=turn.move_uci,
-                    move_san=turn.move_san,
-                    forfeit_reason=turn.forfeit_reason,
-                    model_call_count=len(turn.model_calls),
-                    illegal_move_attempts=turn.illegal_move_attempts,
-                    malformed_tool_calls=turn.malformed_tool_calls,
-                    input_tokens=turn.input_tokens,
-                    output_tokens=turn.output_tokens,
-                    reasoning_tokens=turn.reasoning_tokens,
-                )
-            )
-            session.flush()
-            session.add_all(_model_call_row(turn_id, call) for call in turn.model_calls)
-            session.add_all(_tool_call_row(turn_id, call) for call in turn.tool_calls)
-            session.add_all(
-                _event_row(turn_id, sequence, event)
-                for sequence, event in enumerate(turn.infrastructure_events, start=1)
-            )
+            _lock_running_game(session, game_id)
+            _add_turn_rows(session, game_id, turn)
 
     def finish_game(
         self,
@@ -230,7 +203,7 @@ class SqlGameRepository:
         finished_at: datetime,
     ) -> None:
         with Session(self._database.engine) as session, session.begin():
-            game = session.get_one(GameRow, game_id)
+            game = _lock_running_game(session, game_id)
             game.status = "finished"
             game.result = outcome.result
             game.termination = str(outcome.termination)
@@ -240,10 +213,65 @@ class SqlGameRepository:
 
     def abort_game(self, game_id: UUID, *, pgn: str, finished_at: datetime) -> None:
         with Session(self._database.engine) as session, session.begin():
-            game = session.get_one(GameRow, game_id)
+            game = _lock_running_game(session, game_id)
             game.status = "aborted"
             game.pgn = pgn
             game.finished_at = finished_at
+
+    def running_games(self) -> list[RunningGame]:
+        with Session(self._database.engine) as session:
+            statement = (
+                select(GameRow)
+                .where(GameRow.status == "running")
+                .order_by(GameRow.started_at, GameRow.id)
+                .options(selectinload(GameRow.turns))
+            )
+            return [
+                RunningGame(
+                    game_id=game.id,
+                    experiment_id=game.experiment_id,
+                    white=agent_from_row(game.white_agent),
+                    black=agent_from_row(game.black_agent),
+                    start_fen=game.start_fen,
+                    moves_uci=tuple(t.move_uci for t in game.turns if t.move_uci is not None),
+                    stored_turns=len(game.turns),
+                )
+                for game in session.scalars(statement)
+            ]
+
+    def abort_orphaned_game(
+        self,
+        game_id: UUID,
+        *,
+        interrupted_turn: TurnRecord | None,
+        event: InfrastructureEvent,
+        pgn: str,
+        finished_at: datetime,
+    ) -> bool:
+        with Session(self._database.engine) as session, session.begin():
+            # Locked, so two sweeping workers cannot both abort the Game or both add its Turn.
+            game = session.scalars(
+                select(GameRow).where(GameRow.id == game_id).with_for_update(of=GameRow)
+            ).one()
+            if game.status != "running":
+                return False
+            if interrupted_turn is not None:
+                _add_turn_rows(session, game_id, interrupted_turn)
+            else:
+                last_turn = game.turns[-1]
+                next_sequence = (
+                    session.scalar(
+                        select(func.max(InfrastructureEventRow.sequence)).where(
+                            InfrastructureEventRow.turn_id == last_turn.id
+                        )
+                    )
+                    or 0
+                ) + 1
+                session.add(_event_row(last_turn.id, next_sequence, event))
+            game.status = "aborted"
+            game.pgn = pgn
+            game.finished_at = finished_at
+            return True
 
     def load_game(self, game_id: UUID) -> GameRow | None:
         """A Game with every Turn and its full trace loaded, for reading."""
@@ -258,6 +286,53 @@ class SqlGameRepository:
                 )
             )
             return session.scalars(statement).one_or_none()
+
+
+def _lock_running_game(session: Session, game_id: UUID) -> GameRow:
+    """The Game row, locked until the transaction ends, if the Game is still ``running``.
+
+    A write to a Game closed meanwhile by the stale-Game sweep (#68) must not happen, or an aborted
+    Game could gain Turns or a result. The lock also makes the check and the write one step.
+    """
+    game = session.scalars(
+        select(GameRow).where(GameRow.id == game_id).with_for_update(of=GameRow)
+    ).one()
+    if game.status != "running":
+        raise GameNoLongerRunning(game_id)
+    return game
+
+
+def _add_turn_rows(session: Session, game_id: UUID, turn: TurnRecord) -> None:
+    """Add a Turn and its model calls, tool calls and infrastructure events to ``session``."""
+    turn_id = uuid4()
+    session.add(
+        TurnRow(
+            id=turn_id,
+            game_id=game_id,
+            ply=turn.ply,
+            color=turn.color,
+            agent_id=turn.agent_id,
+            fen_before=turn.fen_before,
+            turn_message=turn.turn_message,
+            outcome=str(turn.outcome),
+            move_uci=turn.move_uci,
+            move_san=turn.move_san,
+            forfeit_reason=turn.forfeit_reason,
+            model_call_count=len(turn.model_calls),
+            illegal_move_attempts=turn.illegal_move_attempts,
+            malformed_tool_calls=turn.malformed_tool_calls,
+            input_tokens=turn.input_tokens,
+            output_tokens=turn.output_tokens,
+            reasoning_tokens=turn.reasoning_tokens,
+        )
+    )
+    session.flush()
+    session.add_all(_model_call_row(turn_id, call) for call in turn.model_calls)
+    session.add_all(_tool_call_row(turn_id, call) for call in turn.tool_calls)
+    session.add_all(
+        _event_row(turn_id, sequence, event)
+        for sequence, event in enumerate(turn.infrastructure_events, start=1)
+    )
 
 
 # Model and Provider text can contain NUL; every such field goes through ``_NulSafe`` (ADR-0017).

@@ -18,6 +18,54 @@ Entry template:
 
 ---
 
+## 2026-12-04 — Sweep stale Games when the worker starts (#68)
+
+**Built:** `GameWorker.run_forever` now calls `sweep()` before its loop. `application/game_sweep.py`
+reads every Game stored as `running` (`GameRepository.running_games`) and aborts each with
+`abort_orphaned_game`, one transaction per Game: the Game is locked, re-checked as `running`, the
+interrupted Turn is stored (aborted, carrying an infrastructure event of kind `orphaned`) and the Game
+is set `aborted` with the PGN of the moves so far and result `*`. One log line per Game. ADR-0016
+amendment, glossary term *Orphaned Game*. No migration.
+
+**Why this way:** An infrastructure event belongs to a Turn (`infrastructure_events.turn_id` is
+required), and an aborted Game already means "its last Turn is aborted, with an event". So the sweep
+stores the Turn that was interrupted, the same shape the provider-failure and internal-error aborts
+produce; nothing downstream (the reading API, the trace views, later exports) needs to know a second
+way to say "aborted". A Game-level event table or a nullable `turn_id` would have been an expand-only
+migration (ADR-0018) for a case the Turn model already expresses. The interrupted Turn's ply and side
+come from replaying the stored moves with python-chess; it has no model calls, because the lost call
+was never recorded. The event is marked `possibly_billed`, as the call may have cost money.
+
+The orphan rule is deliberately the weakest one that is true today: with one worker, everything
+`running` at start-up is orphaned. A `queued` Game has no claim yet, so it is not stale and is played
+normally after the sweep. The rule stops being true as soon as another worker or replica can be alive
+(#35, or a second uvicorn process): the sweep would abort a Game somebody is playing. That case needs
+an owner id on the claim and a lease or heartbeat, and is written into the ADR so #35 cannot miss it.
+
+**Surprises / problems:** (1) A process can die between `add_turn` of an aborted Turn and `abort_game`,
+leaving a stored aborted Turn on a `running` Game; adding a second Turn at that ply violates the unique
+`(game_id, ply)`, so in that case the `orphaned` event is appended to the existing Turn instead.
+(2) The sweep is synchronous SQLAlchemy inside an async worker, so it runs in `asyncio.to_thread` to
+avoid stalling the event loop that serves requests. (3) Idempotency came for free from doing the status
+check and the writes in one locked transaction; a test calls the sweep twice and compares the Games.
+(4) A failed sweep (database down) must not keep the worker from starting: it is logged and the Games
+stay `running` until the next start.
+
+(5) Review found the rollout overlap: the new revision's worker sweeps while the old revision still
+plays, and the old runner could then append Turns to the aborted Game or flip it to `finished`. Fixed
+by making every Game write lock the row and require `running` (`GameNoLongerRunning`); the old runner
+stops with one warning. A Game in play during a deploy is lost, never corrupted.
+
+**AI-assisted development notes:** Test first at the worker seam (`sweep`, `run_forever`) on real
+Postgres, plus one API test that reads the swept Game back through `GET /api/games/{id}`.
+
+**Open questions:** Should the sweep cost the lost model call (tokens are unknown) or stay unpriced? A
+Game aborted by the sweep keeps its Turns, so #26 can resume it from the last stored position instead
+of replaying the pair; is resuming worth building? For #35: lease length and heartbeat cadence, and
+whether the owner id lives on the Game row or in a separate claims table.
+
+---
+
 ## 2026-12-04 — Games are played in a background worker (#66)
 
 **Built:** `POST /api/games` now records the Game as `queued` and returns `201` at once. A

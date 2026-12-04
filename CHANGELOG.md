@@ -68,6 +68,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   atomic `claim_next_queued` (`FOR UPDATE SKIP LOCKED`); no schema change. New setting
   `KINGSTURN_GAME_POLL_INTERVAL_SECONDS`. ADR-0019.
 
+- Stale Games are swept when the worker starts (#68): every Game still `running` at start-up (left by a
+  killed or shut-down process) is aborted, result `*`, with an infrastructure event of kind `orphaned`
+  on the interrupted Turn (`GET /api/games/{id}`); queued Games are untouched, the sweep is logged
+  and idempotent. Valid for a single worker only (ADR-0016 amendment). `GameRepository` gains
+  `running_games` and `abort_orphaned_game`; no schema change. A Game that is no longer `running` refuses
+  further Turns and results (`GameNoLongerRunning`), so a rollout's old revision cannot corrupt a Game the
+  new revision swept.
+
 ### Changed
 
 - `ModelClient.complete` is asynchronous (ADR-0015, #40): the Foundry adapter uses `httpx.AsyncClient`,

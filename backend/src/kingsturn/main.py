@@ -75,7 +75,7 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         # One worker, one Game at a time. Cancelling it on shutdown leaves a Game in play as it is;
-        # the stale-Game sweep (#68) deals with it at the next start.
+        # the stale-Game sweep (#68, run by the worker as it starts) aborts it.
         worker = _game_worker(settings, dependencies)
         task = asyncio.create_task(worker.run_forever()) if worker else None
         try:

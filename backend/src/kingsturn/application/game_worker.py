@@ -7,8 +7,8 @@ class can run in a Container Apps Job (#35). Several workers are safe, because
 ``claim_next_queued`` hands each Game to exactly one of them.
 
 Stopping: cancel the task running ``run_forever``. A Game being played is not touched on the way
-out (its Turns so far stay stored, its status stays ``running``); the stale-Game sweep (#68)
-deals with it.
+out (its Turns so far stay stored, its status stays ``running``); the next worker's start-up sweep
+(#68, ``game_sweep``) aborts it.
 """
 
 import asyncio
@@ -18,6 +18,7 @@ from contextlib import AbstractContextManager, nullcontext
 from uuid import UUID
 
 from kingsturn.application.game_runner import Clock, GameSetup, play_recorded_game
+from kingsturn.application.game_sweep import sweep_orphaned_games
 from kingsturn.application.ports.games import GameRepository
 from kingsturn.application.ports.model_client import ModelClient
 from kingsturn.application.ports.tools import ToolServer
@@ -85,8 +86,24 @@ class GameWorker:
                 logger.info("Game %s is over", claimed.game_id)
         return claimed.game_id
 
+    async def sweep(self) -> list[UUID]:
+        """Abort every Game left ``running`` by a worker that died (#68); return their ids.
+
+        Valid only while this is the one worker (see ``game_sweep``). Runs before any claim, so
+        nothing this worker plays itself is ever swept.
+        """
+        return await asyncio.to_thread(sweep_orphaned_games, self._games, self._now)
+
     async def run_forever(self) -> None:
-        """Play queued Games as they arrive, until cancelled. No failure stops the loop."""
+        """Sweep stale Games, then play queued Games as they arrive, until cancelled.
+
+        No failure stops the loop, not even a failed sweep (it is logged; the Games stay running
+        and are swept at the next start).
+        """
+        try:
+            await self.sweep()
+        except Exception:
+            logger.exception("The stale-Game sweep failed; starting without it")
         while True:
             try:
                 played = await self.run_once()

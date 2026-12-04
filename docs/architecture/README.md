@@ -156,7 +156,15 @@ Apps Job (#35). Rules it keeps:
   logs it and claims the next one. A failure to claim (database down) is logged and retried after the
   poll interval (`KINGSTURN_GAME_POLL_INTERVAL_SECONDS`, default 1 s).
 - **Clean shutdown**: the lifespan cancels the worker task. A Game being played is left `running` with
-  its Turns so far; the stale-Game sweep (#68) will deal with it at the next start.
+  its Turns so far.
+- **Stale-Game sweep at start (#68)**: before it claims anything, `run_forever` calls `sweep()`, which
+  aborts every Game still `running` (`application/game_sweep.py`; ADR-0016 amendment). Each becomes
+  `aborted`, result `*`, with the interrupted Turn stored as an aborted Turn carrying an `orphaned`
+  infrastructure event (visible in `GET /api/games/{id}`). `queued` Games are untouched. Valid only
+  while there is one worker: with several, "running at start-up" no longer proves a Game is orphaned
+  (it needs an owner id plus a lease or heartbeat, #35). A rollout overlap is such a case: the old
+  revision's Game writes are refused once the Game is aborted (`GameNoLongerRunning`), so it is lost,
+  not corrupted.
 
 ### A Turn (the Agent loop)
 

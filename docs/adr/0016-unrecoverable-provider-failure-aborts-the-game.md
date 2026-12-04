@@ -59,3 +59,41 @@ forever would hang the Game.
 - Game results only ever reflect Agent behaviour. Aborted Games are visible and counted separately, so
   a Model whose Provider is unreliable shows up as many aborts, not as many losses.
 - A Game pair with an aborted Game is incomplete; scheduling (#26) has to replay it.
+
+### Amendment (#68): the worker aborts Games a dead process left running
+
+- When the Game worker starts, before it claims any work, it aborts every Game stored as `running`
+  (`application/game_sweep.py`, called from `GameWorker.run_forever`). A Game is `running` only while a
+  process plays it; a killed process, or the shutdown cancellation that deliberately leaves a Game
+  `running` (#66), would otherwise leave it for ever.
+- **Orphan rule:** with a single worker, every Game `running` at start-up is orphaned, because the only
+  process that could have been playing it is the one that has just started. `queued` Games have no claim
+  yet (the claim sets `running` atomically) and are left to be played.
+- **Limit of the rule:** once several workers or API replicas exist (#35, or more than one uvicorn
+  process or Container App replica), "running at start-up" is no longer proof: another live worker may
+  own that Game, and the sweep would abort a Game being played. Before the sweep may run in more than
+  one process it needs an owner id on the claim plus a lease or heartbeat, so a Game is orphaned only
+  when its owner is gone or silent.
+- **How it is recorded:** an aborted Game is a Game whose last Turn is aborted with an infrastructure
+  event (above), so the sweep follows that model instead of adding a Game-level column: the Turn that
+  was under way is stored as an aborted Turn (ply and side from the position after the stored moves, no
+  model calls, empty Turn message) carrying an event of kind `orphaned`. If the process died after
+  storing an aborted Turn but before closing the Game, that Turn already exists and the `orphaned` event
+  is appended to it. No migration. The event is `possibly_billed`: the lost model call may have been
+  billed, and its tokens were never recorded.
+- The Game gets result `*` and a PGN of the moves stored so far, like any aborted Game; it is not
+  counted in Experiment results, and scheduling (#26) replays the pair.
+- Each Game is aborted in one transaction (lock, check still `running`, store Turn, set status), so
+  the sweep is idempotent: a second run finds nothing, and finished, aborted and queued Games are
+  never touched. One Game is logged per line (`Swept orphaned Game <id>`). A failed sweep is logged
+  and does not stop the worker; the Games stay `running` for the next start.
+- **Known case where the single-worker assumption breaks: rollout overlap.** A rollout is not atomic
+  (ADR-0018): `az containerapp update` starts the new revision while the old one still runs, so for a
+  while two workers exist even with one replica. The new revision's sweep aborts the Game the old
+  revision is still playing. The guard: `add_turn`, `finish_game` and `abort_game` lock the Game row and
+  write only while it is `running`; otherwise they raise `GameNoLongerRunning` and store nothing. The old
+  runner then stops, logs one warning ("closed by another worker (swept); stopping") and does not try to
+  close the Game again; its worker carries on with the next Game. The live Game is lost (aborted, and
+  replayed by scheduling, #26), but never corrupted: an `aborted` Game cannot gain Turns or flip to
+  `finished`. The overlap loses at most the Games in play during a deploy; a lease/heartbeat (#35) would
+  remove even that.

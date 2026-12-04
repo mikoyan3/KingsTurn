@@ -16,7 +16,7 @@ from uuid import UUID
 import chess
 
 from kingsturn.application.agent_loop import play_turn
-from kingsturn.application.ports.games import GameRepository
+from kingsturn.application.ports.games import GameNoLongerRunning, GameRepository
 from kingsturn.application.ports.model_client import ModelClient
 from kingsturn.application.ports.tools import ToolServer
 from kingsturn.domain.chess_rules import (
@@ -78,15 +78,19 @@ async def play_recorded_game(
     """Play a Game that is already recorded as running (created, or claimed from the queue).
 
     Every Turn is stored as soon as it ends. A cancellation (the app shutting down) is not an error:
-    it propagates and leaves the Game ``running`` for the stale-Game sweep.
+    it propagates and leaves the Game ``running`` for the stale-Game sweep. If the sweep closes the
+    Game while it is being played (a new revision started during a rollout, #68), the repository
+    refuses the next write; the runner then stops quietly, without closing the Game again.
     """
     board = chess.Board(setup.start_fen)
     try:
         await _play(game_id, setup, board, model_client, tool_server, games, now)
+    except GameNoLongerRunning:
+        logger.warning("Game %s was closed by another worker (swept); stopping", game_id)
     except Exception:
         logger.exception("Game %s failed outside a Turn; marking it aborted", game_id)
         try:
-            games.abort_game(game_id, pgn=_pgn(setup, board, "*"), finished_at=now())
+            games.abort_game(game_id, pgn=game_record_pgn(setup, board, "*"), finished_at=now())
         except Exception:
             logger.exception("Could not mark Game %s aborted", game_id)
         raise
@@ -121,7 +125,7 @@ async def _play(
             turn = await play_turn(agent, board, message, model_client, tool_server)
         games.add_turn(game_id, turn)
         if turn.outcome == TurnOutcome.ABORTED:
-            games.abort_game(game_id, pgn=_pgn(setup, board, "*"), finished_at=now())
+            games.abort_game(game_id, pgn=game_record_pgn(setup, board, "*"), finished_at=now())
             return
         if turn.outcome == TurnOutcome.FORFEIT:
             outcome = forfeit_outcome(board.turn)
@@ -134,7 +138,7 @@ async def _play(
         game_id,
         outcome,
         forfeit_reason=forfeit_reason,
-        pgn=_pgn(setup, board, outcome.result, outcome.termination),
+        pgn=game_record_pgn(setup, board, outcome.result, outcome.termination),
         finished_at=now(),
     )
 
@@ -152,7 +156,10 @@ def _unplayable_turn(agent: Agent, board: chess.Board, error: Exception) -> Turn
     return turn
 
 
-def _pgn(setup: GameSetup, board: chess.Board, result: str, termination: str = "") -> str:
+def game_record_pgn(
+    setup: GameSetup, board: chess.Board, result: str, termination: str = ""
+) -> str:
+    """The PGN of the Game so far, with ``result`` ("*" while it has none)."""
     headers = {
         "Event": "KingsTurn",
         "White": setup.white.name,
