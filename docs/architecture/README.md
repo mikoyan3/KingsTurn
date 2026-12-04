@@ -172,8 +172,9 @@ sequenceDiagram
 ## 7. Deployment view
 
 See [deployment guide](../guides/deployment.md), [Azure portal setup](../guides/azure-portal-setup.md)
-and ADR-0003. CI builds images; CD publishes them to GHCR and rolls them out as new revisions of the two
-Container Apps.
+and ADR-0003. CI builds images; CD publishes them to GHCR, migrates the database with a Container Apps
+Job on the release image, rolls them out as new revisions of the two Container Apps, and fails unless the
+deployed API reports an up-to-date schema (ADR-0018).
 
 ## 8. Cross-cutting concepts
 

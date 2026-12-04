@@ -25,7 +25,23 @@ def _config(url: str | None = None) -> Config:
 
 def upgrade_to_head(url: str) -> None:
     """Apply every migration that the database at ``url`` has not seen yet."""
-    command.upgrade(_config(url), "head")
+    upgrade_to(url, "head")
+
+
+def upgrade_to(url: str, revision: str) -> None:
+    """Migrate the database at ``url`` up to ``revision`` (an id, or ``head``)."""
+    command.upgrade(_config(url), revision)
+
+
+def downgrade_to(url: str, revision: str) -> None:
+    """Migrate the database at ``url`` down to ``revision`` (an id, or relative such as ``-1``)."""
+    command.downgrade(_config(url), revision)
+
+
+def revisions() -> list[str]:
+    """Every migration revision shipped with this code, oldest first."""
+    script = ScriptDirectory.from_config(_config())
+    return [rev.revision for rev in reversed(list(script.walk_revisions()))]
 
 
 @cache

@@ -3,6 +3,10 @@
 #   2. Deployment to Azure runs only once the infrastructure exists (created by hand in the portal,
 #      see docs/guides/azure-portal-setup.md) and the repository variable AZURE_DEPLOY_ENABLED is
 #      'true'. Authentication uses OIDC federated credentials — no Azure secrets are stored in GitHub.
+#   3. Order of a deploy (#46, ADR-0018): migrate the database with the release's API image (a
+#      Container Apps Job), then roll out the API and the web app, then fail unless the deployed API
+#      reports a reachable database at the newest migration. A failed migration stops the deploy
+#      before any app changes, so the running version keeps working on the (expand-only) schema.
 name: CD
 
 on:
@@ -62,26 +66,42 @@ jobs:
     needs: publish-images
     if: vars.AZURE_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     # The federated credential in Azure trusts exactly this environment (subject repo:<owner>/<repo>:environment:production).
     environment: production
     permissions:
       contents: read
       id-token: write
+    env:
+      RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      API_APP: ${{ vars.AZURE_API_APP_NAME }}
+      WEB_APP: ${{ vars.AZURE_WEB_APP_NAME }}
+      MIGRATE_JOB: ${{ vars.AZURE_MIGRATE_JOB_NAME }}
     steps:
+      - uses: actions/checkout@v7
       - uses: azure/login@v2
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Migrate the database (release image, Container Apps Job)
+        run: |
+          if [[ -z "$MIGRATE_JOB" ]]; then
+            echo "::error::Repository variable AZURE_MIGRATE_JOB_NAME is not set (docs/guides/azure-portal-setup.md, 5.4)."
+            exit 1
+          fi
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          scripts/deploy/migrate-azure.sh "$RESOURCE_GROUP" "$MIGRATE_JOB" \
+            "ghcr.io/${owner}/kingsturn-api:sha-${GITHUB_SHA}"
       - name: Roll out new images (API first, then web)
-        env:
-          RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
-          API_APP: ${{ vars.AZURE_API_APP_NAME }}
-          WEB_APP: ${{ vars.AZURE_WEB_APP_NAME }}
         run: |
           owner="${GITHUB_REPOSITORY_OWNER,,}"
           az containerapp update --name "$API_APP" --resource-group "$RESOURCE_GROUP" \
             --image "ghcr.io/${owner}/kingsturn-api:sha-${GITHUB_SHA}"
           az containerapp update --name "$WEB_APP" --resource-group "$RESOURCE_GROUP" \
             --image "ghcr.io/${owner}/kingsturn-web:sha-${GITHUB_SHA}"
+      - name: Check the deployed API sees an up-to-date database
+        run: |
+          fqdn="$(az containerapp show --name "$WEB_APP" --resource-group "$RESOURCE_GROUP" \
+            --query properties.configuration.ingress.fqdn --output tsv)"
+          scripts/deploy/check-database-health.sh "https://${fqdn}"
