@@ -331,7 +331,9 @@ az cognitiveservices account deployment create -n aif-kingsturn-pp -g rg-kingstu
 #           Llama-3.3-70B-Instruct (v9, Meta, 20)
 
 # Let your own account call the models (Owner only manages the resource)
-az role assignment create --assignee-object-id "$(az ad signed-in-user show --query id -o tsv)" \n  --assignee-principal-type User --role "Cognitive Services OpenAI User" \n  --scope "$(az cognitiveservices account show -n aif-kingsturn-pp -g rg-kingsturn-dev --query id -o tsv)"
+az role assignment create --assignee-object-id "$(az ad signed-in-user show --query id -o tsv)" \
+  --assignee-principal-type User --role "Cognitive Services OpenAI User" \
+  --scope "$(az cognitiveservices account show -n aif-kingsturn-pp -g rg-kingsturn-dev --query id -o tsv)"
 ```
 
 - **o4-mini could not be deployed**: `ServiceModelDeprecated`; Azure retired it on 2026-11-19.
@@ -491,7 +493,8 @@ Jobs Contributor** role. Grant it on **this job only**, not the resource group:
    ```bash
    JOB_ID=$(az containerapp job show -n caj-kingsturn-migrate -g rg-kingsturn-dev --query id -o tsv)
    PRINCIPAL=$(az identity show -n id-kingsturn-github -g rg-kingsturn-dev --query principalId -o tsv)
-   az role assignment create --assignee-object-id "$PRINCIPAL" --assignee-principal-type ServicePrincipal      --role "Container Apps Jobs Contributor" --scope "$JOB_ID"
+   az role assignment create --assignee-object-id "$PRINCIPAL" --assignee-principal-type ServicePrincipal \
+     --role "Container Apps Jobs Contributor" --scope "$JOB_ID"
    gh variable set AZURE_MIGRATE_JOB_NAME --body caj-kingsturn-migrate
    ```
 4. Tell Claude it's done: the CD change (start the job on the new image, wait for success, then update
