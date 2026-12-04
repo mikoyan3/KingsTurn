@@ -30,3 +30,4 @@ assembled from what accumulates here. Each folder has one job:
 4. [Skills & plugins guide](guides/skills-and-plugins.md) — which Claude Code skill to use when
 5. [Deployment](guides/deployment.md) and the [Azure portal setup guide](guides/azure-portal-setup.md)
    (Azure resources are created by hand in the portal)
+6. [First real Game](guides/first-real-game.md) — play gpt-4.1-mini self-play against Foundry and read its cost per Turn (#69)
