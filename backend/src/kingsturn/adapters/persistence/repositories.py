@@ -17,6 +17,7 @@ from kingsturn.adapters.persistence.tables import (
     ToolCallRow,
     TurnRow,
 )
+from kingsturn.application.ports.games import ClaimedGame
 from kingsturn.domain.chess_rules import GameOutcome
 from kingsturn.domain.harness import (
     Agent,
@@ -75,6 +76,12 @@ def harness_from_row(row: HarnessVersionRow) -> HarnessVersion:
     )
 
 
+def agent_from_row(row: AgentRow) -> Agent:
+    return Agent(
+        id=row.id, name=row.name, model=row.model, harness=harness_from_row(row.harness_version)
+    )
+
+
 class SqlConfigurationRepository:
     """Experiments and Agents from the database."""
 
@@ -86,12 +93,7 @@ class SqlConfigurationRepository:
             row = session.get(AgentRow, agent_id)
             if row is None:
                 return None
-            return Agent(
-                id=row.id,
-                name=row.name,
-                model=row.model,
-                harness=harness_from_row(row.harness_version),
-            )
+            return agent_from_row(row)
 
     def experiment_agent_ids(self, experiment_id: UUID) -> frozenset[UUID] | None:
         with Session(self._database.engine) as session:
@@ -124,6 +126,17 @@ class SqlGameRepository:
         start_fen: str,
         started_at: datetime,
     ) -> UUID:
+        return self._insert(experiment_id, white, black, start_fen, "running", started_at)
+
+    def _insert(
+        self,
+        experiment_id: UUID,
+        white: Agent,
+        black: Agent,
+        start_fen: str,
+        status: str,
+        started_at: datetime,
+    ) -> UUID:
         game_id = uuid4()
         with Session(self._database.engine) as session, session.begin():
             session.add(
@@ -133,11 +146,47 @@ class SqlGameRepository:
                     white_agent_id=white.id,
                     black_agent_id=black.id,
                     start_fen=start_fen,
-                    status="running",
+                    status=status,
                     started_at=started_at,
                 )
             )
         return game_id
+
+    def queue_game(
+        self,
+        *,
+        experiment_id: UUID,
+        white: Agent,
+        black: Agent,
+        start_fen: str,
+        queued_at: datetime,
+    ) -> UUID:
+        return self._insert(experiment_id, white, black, start_fen, "queued", queued_at)
+
+    def claim_next_queued(self, *, claimed_at: datetime) -> ClaimedGame | None:
+        # FOR UPDATE SKIP LOCKED: a concurrent claimer skips the row this transaction has locked
+        # and takes the next one, so no Game is claimed twice and no claimer waits for another.
+        # ``of=GameRow`` because the Agents are joined in and only the Game row is to be locked.
+        statement = (
+            select(GameRow)
+            .where(GameRow.status == "queued")
+            .order_by(GameRow.started_at, GameRow.id)
+            .limit(1)
+            .with_for_update(skip_locked=True, of=GameRow)
+        )
+        with Session(self._database.engine) as session, session.begin():
+            game = session.scalars(statement).one_or_none()
+            if game is None:
+                return None
+            game.status = "running"
+            game.started_at = claimed_at
+            return ClaimedGame(
+                game_id=game.id,
+                experiment_id=game.experiment_id,
+                white=agent_from_row(game.white_agent),
+                black=agent_from_row(game.black_agent),
+                start_fen=game.start_fen,
+            )
 
     def add_turn(self, game_id: UUID, turn: TurnRecord) -> None:
         turn_id = uuid4()

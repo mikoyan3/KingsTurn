@@ -61,6 +61,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   expand-only); `GET /api/games/{id}` returns cost per model call, per Turn and per Game (`null` total
   if any call is unpriced). v1 prices are approximate and unverified.
 
+- Games are played in a background worker (#66): `POST /api/games` now only queues the Game and returns
+  at once (`201`, status `queued`); an in-process worker started with the app plays queued Games one at a
+  time (`queued` → `running` → `finished`/`aborted`), each under its own log request ID. Turns are
+  readable via `GET /api/games/{id}` while the Game runs. `GameRepository` gains `queue_game` and an
+  atomic `claim_next_queued` (`FOR UPDATE SKIP LOCKED`); no schema change. New setting
+  `KINGSTURN_GAME_POLL_INTERVAL_SECONDS`. ADR-0019.
+
 ### Changed
 
 - `ModelClient.complete` is asynchronous (ADR-0015, #40): the Foundry adapter uses `httpx.AsyncClient`,

@@ -1,6 +1,11 @@
 """ASGI entry point: ``uvicorn kingsturn.main:app``."""
 
+import asyncio
+import contextlib
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -9,11 +14,13 @@ from kingsturn import __version__
 from kingsturn.adapters.http import games, health
 from kingsturn.adapters.mcp.server import McpToolServer
 from kingsturn.adapters.persistence.database import Database
+from kingsturn.adapters.persistence.repositories import SqlGameRepository
 from kingsturn.adapters.providers.foundry import FoundryModelClient, entra_token_provider
+from kingsturn.application.game_worker import GameWorker
 from kingsturn.application.ports.model_client import ModelClient
 from kingsturn.application.ports.tools import ToolServer
 from kingsturn.config import Settings, get_settings
-from kingsturn.observability import RequestIdMiddleware, configure_logging
+from kingsturn.observability import RequestIdMiddleware, bound_request_id, configure_logging
 
 
 @dataclass(frozen=True)
@@ -43,19 +50,50 @@ class AppDependencies:
         return cls(database=database, model_client=model_client)
 
 
+def _game_worker(settings: Settings, dependencies: AppDependencies) -> GameWorker | None:
+    """The worker that plays queued Games, if there is a database and a Model to play them with."""
+    if dependencies.database is None or dependencies.model_client is None:
+        return None
+    return GameWorker(
+        SqlGameRepository(dependencies.database),
+        model_client=dependencies.model_client,
+        tool_server=dependencies.tool_server,
+        now=lambda: datetime.now(UTC),
+        poll_interval_seconds=settings.game_poll_interval_seconds,
+        request_context=bound_request_id,
+    )
+
+
 def create_app(
     settings: Settings | None = None, dependencies: AppDependencies | None = None
 ) -> FastAPI:
     """Build the FastAPI application. Tests pass their own ``settings`` and ``dependencies``."""
     settings = settings or get_settings()
     configure_logging(settings.log_level)
+    dependencies = dependencies or AppDependencies.from_settings(settings)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        # One worker, one Game at a time. Cancelling it on shutdown leaves a Game in play as it is;
+        # the stale-Game sweep (#68) deals with it at the next start.
+        worker = _game_worker(settings, dependencies)
+        task = asyncio.create_task(worker.run_forever()) if worker else None
+        try:
+            yield
+        finally:
+            if task is not None:
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await task
+
     app = FastAPI(
+        lifespan=lifespan,
         title="KingsTurn API",
         version=__version__,
         description="Configure AI chess agents, run games between them, and compare the results.",
     )
     app.state.settings = settings
-    app.state.dependencies = dependencies or AppDependencies.from_settings(settings)
+    app.state.dependencies = dependencies
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

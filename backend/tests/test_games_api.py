@@ -1,12 +1,16 @@
 """Slice 1 through the HTTP API: two Agents play a Game with the fake Model (#18).
 
-Each test starts a Game with ``POST /api/games`` (it runs synchronously) and reads it back with
-``GET /api/games/{id}``: result, PGN, every Turn and its trace. The fake Model is scripted per model
+Each test starts a Game with ``POST /api/games`` (it is queued; the app's worker plays it, #66),
+waits until the Game is over, and reads it back with ``GET /api/games/{id}``: result, PGN,
+every Turn and its trace. The fake Model is scripted per model
 call; Turns alternate White, Black, so one script serves both Agents.
 """
 
+import asyncio
 import json
 import logging
+import threading
+import time
 from collections.abc import Iterator
 from decimal import Decimal
 from typing import Any
@@ -18,7 +22,11 @@ from sqlalchemy import text
 from fakes import FakeModelClient, Reply, rate_limited, submit_move, tool_call, wire_request
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.seed import seed_slice_one
-from kingsturn.application.ports.model_client import ProviderUnavailable
+from kingsturn.application.ports.model_client import (
+    ModelRequest,
+    ModelResponse,
+    ProviderUnavailable,
+)
 from kingsturn.config import Settings
 from kingsturn.main import AppDependencies, create_app
 
@@ -33,7 +41,8 @@ def fake() -> FakeModelClient:
 @pytest.fixture
 def api(database: Database, fake: FakeModelClient) -> Iterator[TestClient]:
     seed_slice_one(database)
-    app = create_app(Settings(), AppDependencies(database=database, model_client=fake))
+    settings = Settings(game_poll_interval_seconds=0.01)
+    app = create_app(settings, AppDependencies(database=database, model_client=fake))
     with TestClient(app) as client:
         yield client
 
@@ -43,7 +52,7 @@ def seeded(api: TestClient) -> dict[str, Any]:
     return experiment
 
 
-def start_game(api: TestClient, white: int = 0, black: int = 1) -> dict[str, Any]:
+def post_game(api: TestClient, white: int = 0, black: int = 1) -> dict[str, Any]:
     experiment = seeded(api)
     agents = experiment["agents"]
     response = api.post(
@@ -55,8 +64,27 @@ def start_game(api: TestClient, white: int = 0, black: int = 1) -> dict[str, Any
         },
     )
     assert response.status_code == 201, response.text
-    game: dict[str, Any] = api.get(f"/api/games/{response.json()['id']}").json()
+    created: dict[str, Any] = response.json()
+    return created
+
+
+def read_game(api: TestClient, game_id: str) -> dict[str, Any]:
+    game: dict[str, Any] = api.get(f"/api/games/{game_id}").json()
     return game
+
+
+def wait_until_over(api: TestClient, game_id: str, timeout: float = 10.0) -> dict[str, Any]:
+    """Read the Game once the worker has finished with it (a bound only; it normally takes ms)."""
+    deadline = time.monotonic() + timeout
+    while (game := read_game(api, game_id))["status"] in ("queued", "running"):
+        assert time.monotonic() < deadline, f"Game still {game['status']} after {timeout}s"
+        time.sleep(0.005)
+    return game
+
+
+def start_game(api: TestClient, white: int = 0, black: int = 1) -> dict[str, Any]:
+    """Queue a Game and return it once the worker has played it."""
+    return wait_until_over(api, post_game(api, white, black)["id"])
 
 
 # --- seeded configuration ----------------------------------------------------------------------
@@ -86,6 +114,78 @@ def test_seeding_twice_changes_nothing(api: TestClient, database: Database) -> N
     seed_slice_one(database)
 
     assert len(api.get("/api/experiments").json()) == 1
+
+
+# --- queued, running, finished (#66) ------------------------------------------------------------
+
+
+class GatedModelClient:
+    """Answers like ``inner``, but only when the test lets it: one ``release()`` per model call.
+
+    Each call announces itself on ``arrived`` before it waits, so the test can block on that instead
+    of sleeping. The wait happens in a thread so the app's event loop (which also serves the test's
+    HTTP requests) is never blocked.
+    """
+
+    def __init__(self, inner: FakeModelClient) -> None:
+        self._inner = inner
+        self._permits = threading.Semaphore(0)
+        self.arrived = threading.Semaphore(0)
+
+    def release(self, calls: int = 1) -> None:
+        for _ in range(calls):
+            self._permits.release()
+
+    def wait_for_call(self) -> None:
+        assert self.arrived.acquire(timeout=10), "the worker never made a model call"
+
+    async def complete(self, request: ModelRequest) -> ModelResponse:
+        self.arrived.release()
+        assert await asyncio.to_thread(self._permits.acquire, True, 10), "never released"
+        return await self._inner.complete(request)
+
+
+def test_a_game_is_queued_then_runs_then_finishes_and_its_turns_are_readable_meanwhile(
+    database: Database, fake: FakeModelClient
+) -> None:
+    seed_slice_one(database)
+    gated = GatedModelClient(fake)
+    fake.add(*(submit_move(move) for move in FOOLS_MATE))
+    app = create_app(
+        Settings(game_poll_interval_seconds=0.01),
+        AppDependencies(database=database, model_client=gated),
+    )
+    with TestClient(app) as api:
+        created = post_game(api)
+
+        # The POST answered while the worker was still waiting for the Model.
+        assert created["status"] == "queued"
+        gated.wait_for_call()
+        game = read_game(api, created["id"])
+        assert (game["status"], game["turns"], game["result"]) == ("running", [], None)
+
+        gated.release()
+        gated.wait_for_call()  # the second Turn has started: the first is already stored
+        game = read_game(api, created["id"])
+        assert game["status"] == "running"
+        assert [turn["move_san"] for turn in game["turns"]] == ["f3"]
+
+        gated.release(3)
+        game = wait_until_over(api, created["id"])
+        assert (game["status"], game["result"]) == ("finished", "0-1")
+        assert [turn["move_san"] for turn in game["turns"]] == FOOLS_MATE
+
+
+def test_two_games_are_played_one_after_the_other(api: TestClient, fake: FakeModelClient) -> None:
+    fake.add(*(submit_move(move) for move in FOOLS_MATE * 2))
+    first, second = post_game(api), post_game(api, white=1, black=0)
+
+    games = [wait_until_over(api, created["id"]) for created in (first, second)]
+
+    assert [(g["status"], g["result"]) for g in games] == [("finished", "0-1")] * 2
+    assert games[0]["started_at"] <= games[1]["started_at"]
+    assert games[0]["finished_at"] <= games[1]["started_at"]  # never two at once
+    assert fake.remaining == 0
 
 
 # --- a whole Game -------------------------------------------------------------------------------
