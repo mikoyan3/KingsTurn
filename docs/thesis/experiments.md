@@ -218,8 +218,19 @@ Azure for Students credit: $100, expires 2027-11-30.
 | Azure budget alerts | 50 / 75 / 90 % of credit (owner creates in portal) |
 
 First estimate (2026-12-03, ±2–3×, unverified prices): about $0.10–0.51 per Agent per Game for
-Tier 1 Models and Tier 2 open-weight Models; about $2.16 for o4-mini. Re-estimate from measured cost
-per Turn after the first working slice.
+Tier 1 Models and Tier 2 open-weight Models; about $2.16 for o4-mini.
+
+Measured (2026-12-04, #69, Price table v1 **unverified**): one gpt-4.1-mini self-play Game under
+`native-bare-v1` cost **$0.01005**. That is 62 Turns, 78 model calls, 20,287 input and 1,212 output
+tokens, so **$0.000162 per Turn** and about **$0.005 per Agent per Game**, 20–100× below the first
+estimate. A Turn with Illegal move attempts costs 2–3× a clean one. Re-estimate each Harness bottom-up
+from tokens per call, since richer Tool sets and reasoning Models will cost more.
+
+### Recorded Games
+
+| Date | Game | White / Black | Harness | Result | Turns | Cost (v1) | Notes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-04 | `c10947ad` | gpt-4.1-mini / gpt-4.1-mini | `native-bare-v1` | 1-0, Forfeit (`illegal_move_limit`) | 62 | $0.01005 | Slice 1 proof (#69); 17 Illegal move attempts; not an Experiment Game |
 
 ## Harness versions
 

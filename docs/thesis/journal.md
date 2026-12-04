@@ -18,6 +18,66 @@ Entry template:
 
 ---
 
+## 2026-12-04 — First real Game: gpt-4.1-mini self-play (#69)
+
+**Built:** Nothing new in code. Slice 1 was run for real: the API and its worker ran on the host
+(`docs/guides/first-real-game.md`), one Game was queued through `POST /api/games`, and gpt-4.1-mini
+(Agent `gpt-4.1-mini · native-bare-v1`) played both sides against Foundry. Game
+`c10947ad-edf1-4986-bdb7-216a975d6cbd`. The full trace is saved outside the repo because it holds raw
+requests and responses.
+
+**Result:** `finished`, **1-0 by Forfeit** (`illegal_move_limit`). Black spent its 3 Illegal move
+attempts on ply 62 (`a5a4`, `a6a5`, `a7a6`, with its pawn on a6 blocked by a5). It was not decided over
+the board.
+
+| Measure | Value |
+| --- | --- |
+| Turns (plies) | 62 (61 moves played, then the forfeited Turn) |
+| Model calls | 78 (1.26 per Turn; every call ended in a tool call, `finish_reason` = `tool_calls`) |
+| Illegal move attempts | 17, in 13 Turns |
+| Malformed tool calls | 0 |
+| Provider retries / infrastructure events | 0 / 0 |
+| Tokens in / out | 20,287 / 1,212 (about 260 in and 16 out per call) |
+| Latency per call | average 703 ms, max 1,149 ms; whole Game 57 s |
+| Cost (Price table v1, **unverified**) | **$0.01005 per Game**, **$0.000162 per Turn**, about $0.005 per Agent per Game |
+
+**Cost against the estimate:** the 2026-12-03 estimate was $0.10–0.51 per Agent per Game, and the
+measured cost is about **20–100× lower**. Under `native-bare-v1` each Turn is a short, fresh
+conversation: system prompt, FEN and the opponent's last move, with no history. The input stays at a
+few hundred tokens and the output is one tool call. Richer Tool sets, Notes and reasoning Models will
+cost more, so the next estimate should be built bottom-up from tokens per call for each Harness. A
+Turn with an illegal attempt costs 2–3× a clean one, which makes the illegal-move rate a cost driver
+as well as a quality metric.
+
+**Surprises / problems:**
+1. **The Game ended by Forfeit, not chess.** 17 Illegal move attempts in 31 moves. The Model often
+   resubmits a move already played (ply 23 `Qxd8+` after the queens were traded; ply 61 `a5`, its own
+   previous move) or moves a piece from a square it has left. It does not hold the board. This is the
+   behaviour the thesis studies, but it also raises the question whether a 3-attempt budget measures
+   chess or format compliance (#79).
+2. **The illegal-move feedback lacks the reason.** The research design and the system prompt
+   ("you are told why") promise one, but 15 of 17 rejections only said "is not a legal move in this
+   position" (#76). Changing this changes results, so it must be versioned.
+3. **The referee accepts SAN with wrong markers.** `Bxf6` onto an empty f6 was recorded as `Bf6`;
+   `Rxf7+` with no capture and no check was recorded as `Rf7`. python-chess's `parse_san` ignores
+   `x`/`+`. A wrong marker reveals a false belief about the board and is silently lost, which is
+   hidden leniency that ADR-0007 argues against (#77).
+4. **Logging leaks.** Plain-text `httpx` and `azure.identity` lines, plus a duplicated
+   `Game … is over`, broke the JSON log stream (#78).
+5. **An operator slip, fixed in the guide.** The API was stopped (Ctrl+C) to get the prompt back, and
+   the worker stopped with it, so the first `POST` found nothing listening. The guide now says to keep
+   that terminal running and use a second one.
+
+**AI-assisted development notes:** #66/#67/#68 were built by Sonnet subagents in parallel worktrees,
+following the issue graph, and an orchestrator reviewed each one before CI. One was sent back (#68:
+the rollout overlap could flip an aborted Game to finished). The owner ran this Game by following the
+guide, and the orchestrator analysed the saved trace and filed #76–#79.
+
+**Open questions:** Verify the gpt-4.1-mini price before citing $0.01 per Game (v1 is unverified).
+Should #76 and #77 be settled before any Experiment Game counts, since both change what the Agent sees
+or what is recorded? How many self-play Games of each Model are needed to estimate a stable
+illegal-move rate?
+
 ## 2026-12-04 — Sweep stale Games when the worker starts (#68)
 
 **Built:** `GameWorker.run_forever` now calls `sweep()` before its loop. `application/game_sweep.py`
