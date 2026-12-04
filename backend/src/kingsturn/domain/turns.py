@@ -77,6 +77,18 @@ class InfrastructureEvent:
     raw_request: str | None = None
     raw_response: str | None = None
 
+    @classmethod
+    def internal_error(cls, error: Exception) -> "InfrastructureEvent":
+        """A fault in KingsTurn itself (a bug, a tool server crash), not the Provider (#54).
+
+        An exception group with a single member (async task groups wrap errors in one) is reported
+        as that member, so the event names the real cause.
+        """
+        cause: BaseException = error
+        while isinstance(cause, BaseExceptionGroup) and len(cause.exceptions) == 1:
+            cause = cause.exceptions[0]
+        return cls(kind="internal_error", message=f"{type(cause).__name__}: {cause}")
+
 
 @dataclass
 class TurnRecord:
@@ -94,6 +106,13 @@ class TurnRecord:
     model_calls: list[ModelCallRecord] = field(default_factory=list)
     tool_calls: list[ToolCallRecord] = field(default_factory=list)
     infrastructure_events: list[InfrastructureEvent] = field(default_factory=list)
+
+    def abort(self, event: InfrastructureEvent) -> None:
+        """End the Turn without a move or a Forfeit, because of ``event`` (ADR-0016)."""
+        self.infrastructure_events.append(event)
+        self.outcome = TurnOutcome.ABORTED
+        self.move_uci = None
+        self.move_san = None
 
     @property
     def illegal_move_attempts(self) -> int:

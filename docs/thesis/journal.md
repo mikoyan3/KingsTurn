@@ -18,6 +18,34 @@ Entry template:
 
 ---
 
+## 2026-12-04 — A crashed Game no longer stays running (#54)
+
+**Built:** `play_turn` catches any unexpected exception while a Turn is played and aborts the Turn with
+an `internal_error` infrastructure event, keeping the model calls and tool calls made so far. `play_game`
+does the same for a Turn message template that cannot be rendered, and wraps the rest of the Game so an
+error while storing marks the Game aborted (best effort) and re-raises. ADR-0016 amended.
+
+**Why this way:** Two layers, because the two kinds of failure differ in what can still be trusted.
+While a Turn is played, storage is fine, so the failure can be recorded exactly like a Provider failure
+— same outcome (aborted), same place (an event on the Turn), visible in the trace. While storing, the
+store itself is suspect: recording an event there could fail the same way, so the runner only tries to
+flip the status and lets the error surface as a 500. Treating internal errors like Provider failures
+keeps the rule from ADR-0016 simple: nothing but the Agent's own behaviour decides a result.
+
+**Surprises / problems:** The first test failed on the event message, not the status: an exception from
+the model client surfaced as `ExceptionGroup: unhandled errors in a TaskGroup (1 sub-exception)`,
+because the MCP client session runs inside an anyio task group. The event now unwraps single-member
+groups so it names the real cause (`RuntimeError: boom`); the log keeps the full group. Review caught a side
+effect: `ScriptExhausted` was an `AssertionError`, so a test that ran out of script would have quietly
+become an aborted Game. It is now a `BaseException`, which the internal-error handler does not catch.
+
+**AI-assisted development notes:** Found by a quick grill review of #18. Implemented test-first: three
+API tests (error before any model call, mid-Turn, unrenderable template) and one runner test with a
+repository whose `add_turn` fails.
+
+**Open questions:** A process killed mid-Game still leaves a `running` row; the background runner (#19)
+needs a sweep for stale Games on startup.
+
 ## 2026-12-04 — Play one Game end to end with the fake model (#18)
 
 **Built:** The heart of Slice 1.

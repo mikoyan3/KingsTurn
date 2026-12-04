@@ -207,8 +207,9 @@ async def start_game(body: StartGameRequest, request: Request) -> GameCreatedRes
     """Play a Game between two Agents of an Experiment, to its end.
 
     Runs synchronously for now: the response arrives when the Game is over. A Turn forfeited by
-    exceeding its Turn budget loses the Game; a Provider that stays unavailable aborts it without a
-    result. Read the outcome and the full trace with ``GET /api/games/{id}``.
+    exceeding its Turn budget loses the Game; a Provider that stays unavailable, or an internal
+    error while a Turn is played, aborts it without a result. Read the outcome and the full trace
+    with ``GET /api/games/{id}``.
     """
     database = _database(request)
     dependencies = request.app.state.dependencies

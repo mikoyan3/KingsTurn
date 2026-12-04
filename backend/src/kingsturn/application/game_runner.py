@@ -1,5 +1,12 @@
-"""Plays one Game between two Agents, Turn by Turn, storing each Turn as it ends."""
+"""Plays one Game between two Agents, Turn by Turn, storing each Turn as it ends.
 
+A Game never stays ``running`` after ``play_game`` returns or raises (#54). An error while a Turn is
+played aborts that Turn and the Game, recorded as an ``internal_error`` event (ADR-0016). An
+error while storing the Game cannot be trusted to be recorded, so the runner marks the Game aborted
+as best it can and re-raises.
+"""
+
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -18,7 +25,9 @@ from kingsturn.domain.chess_rules import (
     game_pgn,
 )
 from kingsturn.domain.harness import Agent, TurnSituation, render_turn_message
-from kingsturn.domain.turns import TurnOutcome
+from kingsturn.domain.turns import InfrastructureEvent, TurnOutcome, TurnRecord
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -51,6 +60,27 @@ async def play_game(
         started_at=now(),
     )
     board = chess.Board(setup.start_fen)
+    try:
+        await _play(game_id, setup, board, model_client, tool_server, games, now)
+    except Exception:
+        logger.exception("Game %s failed outside a Turn; marking it aborted", game_id)
+        try:
+            games.abort_game(game_id, pgn=_pgn(setup, board, "*"), finished_at=now())
+        except Exception:
+            logger.exception("Could not mark Game %s aborted", game_id)
+        raise
+    return game_id
+
+
+async def _play(
+    game_id: UUID,
+    setup: GameSetup,
+    board: chess.Board,
+    model_client: ModelClient,
+    tool_server: ToolServer,
+    games: GameRepository,
+    now: Clock,
+) -> None:
     last_san: str | None = None
     outcome: GameOutcome | None = None
     forfeit_reason: str | None = None
@@ -62,12 +92,17 @@ async def play_game(
             move_number=board.fullmove_number,
             opponent_last_move=last_san,
         )
-        message = render_turn_message(agent.harness.turn_message_template, situation)
-        turn = await play_turn(agent, board, message, model_client, tool_server)
+        try:
+            message = render_turn_message(agent.harness.turn_message_template, situation)
+        except Exception as error:
+            logger.exception("Turn message of %s cannot be rendered", agent.name)
+            turn = _unplayable_turn(agent, board, error)
+        else:
+            turn = await play_turn(agent, board, message, model_client, tool_server)
         games.add_turn(game_id, turn)
         if turn.outcome == TurnOutcome.ABORTED:
             games.abort_game(game_id, pgn=_pgn(setup, board, "*"), finished_at=now())
-            return game_id
+            return
         if turn.outcome == TurnOutcome.FORFEIT:
             outcome = forfeit_outcome(board.turn)
             forfeit_reason = turn.forfeit_reason
@@ -82,7 +117,19 @@ async def play_game(
         pgn=_pgn(setup, board, outcome.result, outcome.termination),
         finished_at=now(),
     )
-    return game_id
+
+
+def _unplayable_turn(agent: Agent, board: chess.Board, error: Exception) -> TurnRecord:
+    """A Turn that never reached the Model: aborted, with an empty Turn message."""
+    turn = TurnRecord(
+        ply=board.ply() + 1,
+        color="white" if board.turn == chess.WHITE else "black",
+        agent_id=agent.id,
+        fen_before=board.fen(),
+        turn_message="",
+    )
+    turn.abort(InfrastructureEvent.internal_error(error))
+    return turn
 
 
 def _pgn(setup: GameSetup, board: chess.Board, result: str, termination: str = "") -> str:

@@ -22,6 +22,19 @@ forever would hang the Game.
   Experiment result. Its Turns and trace stay stored.
 - The failed call does not count against the Agent's model-call budget.
 
+### Amendment (#54): internal errors abort the Game too
+
+- Any other exception raised while a Turn is played (a KingsTurn bug, an MCP tool-server fault, a Turn
+  message template the Harness version cannot render) also aborts the Turn and the Game. It is logged
+  with its traceback and stored as an infrastructure event of kind `internal_error` with the message
+  `"<ExceptionType>: <message>"`; the trace up to the failure is kept. An exception group with one
+  member (anyio task groups wrap errors) is reported as that member.
+- An error while *storing* the Game (`add_turn`, `finish_game`) cannot be trusted to be recorded: the
+  runner marks the Game aborted on a best-effort basis and re-raises, so the request fails with 500.
+- A Game therefore never stays `running` once `play_game` has returned or raised; only a killed
+  process can leave one behind (the background runner, #19, has to sweep those).
+- `asyncio.CancelledError` and other `BaseException`s are not caught: shutdown is not an error.
+
 ## Alternatives considered
 
 | Option | Why not |

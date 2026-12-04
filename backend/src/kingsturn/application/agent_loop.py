@@ -3,10 +3,13 @@
 Each Turn is a fresh conversation: the Harness version's system prompt and the Turn message. The
 loop calls the Model, runs the Tools it asks for and returns their results, until a legal move is
 accepted or a Turn budget limit is reached (a Forfeit). Provider failures are retried inside the
-``ModelClient``; one that still fails aborts the Turn without charging the Agent.
+``ModelClient``; one that still fails aborts the Turn without charging the Agent. So does any other
+error raised while the Turn is played (a KingsTurn bug, a tool server fault): it is logged and
+stored as an ``internal_error`` event on the Turn, keeping the trace up to that point (#54).
 """
 
 import json
+import logging
 from collections.abc import Mapping
 from typing import Any
 
@@ -39,6 +42,8 @@ from kingsturn.domain.turns import (
 
 MALFORMED = "Malformed tool call: "
 
+logger = logging.getLogger(__name__)
+
 
 async def play_turn(
     agent: Agent,
@@ -56,8 +61,13 @@ async def play_turn(
         turn_message=turn_message,
     )
     tools = TurnTools(board)
-    async with tool_server.open(tools, agent.harness.tool_set) as session:
-        await _Turn(agent, record, tools, session, model_client).run()
+    try:
+        async with tool_server.open(tools, agent.harness.tool_set) as session:
+            await _Turn(agent, record, tools, session, model_client).run()
+    except Exception as error:
+        logger.exception("Turn %d (%s) aborted by an internal error", record.ply, record.color)
+        record.abort(InfrastructureEvent.internal_error(error))
+        return record
     if tools.accepted_move is not None:
         record.move_uci = tools.accepted_move.uci()
         record.move_san = board.san(tools.accepted_move)
@@ -231,8 +241,7 @@ class _Turn:
         self._record.forfeit_reason = reason
 
     def _abort(self, event: InfrastructureEvent) -> None:
-        self._record.infrastructure_events.append(event)
-        self._record.outcome = TurnOutcome.ABORTED
+        self._record.abort(event)
 
 
 def _json_object(text: str) -> Mapping[str, Any] | None:

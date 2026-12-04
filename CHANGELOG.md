@@ -58,6 +58,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   with the raw request and response; `null` token counts become 0; 401/403/404 and Entra authentication
   failures are `ModelClientNotConfigured`; token-endpoint outages are retried as `ProviderUnavailable`,
   which now keeps the raw request and body and flags read timeouts as `possibly_billed`.
+
+### Fixed
+
+- A Game that crashes mid-play no longer stays `running` forever (#54). Any unexpected error while a
+  Turn is played (a KingsTurn bug, an MCP fault, a Turn message template that cannot be rendered)
+  aborts the Turn and the Game, keeps the trace so far, logs the traceback and stores an
+  `internal_error` infrastructure event. An error while storing the Game marks it aborted on a
+  best-effort basis and still fails the request.
 - Chess rules domain module (#44): reading a submitted move from SAN or UCI with the reason an Illegal
   move attempt is rejected, Game endings (claimable draws applied automatically), forfeits and replay.
 - Test infrastructure (#44): `FakeModelClient` (scripted replies, recorded requests) passing the same

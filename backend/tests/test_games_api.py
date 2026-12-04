@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 
 from fakes import FakeModelClient, Reply, rate_limited, submit_move, tool_call
 from kingsturn.adapters.persistence.database import Database
@@ -309,6 +310,65 @@ def test_a_provider_that_stays_unavailable_aborts_the_game_without_a_result(
     assert turn["model_call_count"] == 0
     [event] = turn["infrastructure_events"]
     assert (event["kind"], event["status_code"]) == ("provider_unavailable", 503)
+
+
+# --- internal errors (#54) ----------------------------------------------------------------------
+
+
+def test_an_unexpected_model_client_error_aborts_the_game_with_an_internal_error_event(
+    api: TestClient, fake: FakeModelClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    fake.add(submit_move("f3"), RuntimeError("boom"))
+
+    game = start_game(api)
+
+    assert game["status"] == "aborted"
+    assert game["result"] is None
+    assert game["finished_at"] is not None
+    white, black = game["turns"]
+    assert white["outcome"] == "move"
+    assert black["outcome"] == "aborted"
+    assert black["model_call_count"] == 0
+    [event] = black["infrastructure_events"]
+    assert event["kind"] == "internal_error"
+    assert event["message"] == "RuntimeError: boom"
+    assert "1. f3 *" in game["pgn"]
+    [logged] = [r for r in caplog.records if r.exc_info and r.name.startswith("kingsturn")]
+    assert logged.getMessage() == "Turn 2 (black) aborted by an internal error"
+
+
+def test_an_internal_error_mid_turn_keeps_the_trace_so_far(
+    api: TestClient, fake: FakeModelClient
+) -> None:
+    fake.add(Reply(content="Let me think."), RuntimeError("boom"))
+
+    game = start_game(api)
+
+    [turn] = game["turns"]
+    assert turn["outcome"] == "aborted"
+    assert turn["model_call_count"] == 1
+    assert json.loads(turn["model_calls"][0]["raw_response"])["content"] == "Let me think."
+    assert [e["kind"] for e in turn["infrastructure_events"]] == ["internal_error"]
+
+
+def test_a_turn_message_template_that_cannot_be_rendered_aborts_the_game(
+    api: TestClient, fake: FakeModelClient, database: Database
+) -> None:
+    with database.engine.begin() as connection:
+        connection.execute(
+            text("UPDATE harness_versions SET turn_message_template = 'Play {nonsense}.'")
+        )
+
+    game = start_game(api)
+
+    assert game["status"] == "aborted"
+    [turn] = game["turns"]
+    assert turn["outcome"] == "aborted"
+    assert turn["turn_message"] == ""
+    [event] = turn["infrastructure_events"]
+    assert event["kind"] == "internal_error"
+    assert event["message"] == "KeyError: 'nonsense'"
+    assert fake.requests == []
 
 
 # --- reproducibility ---------------------------------------------------------------------------
