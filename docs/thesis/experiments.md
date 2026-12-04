@@ -121,7 +121,21 @@ decides how long a Turn can stall. Policy of the Foundry adapter since #42 (`fou
 | No wait given | exponential backoff with full jitter: uniform in [0, min(2^attempt, 60)] s |
 | Deadline per model call | 600 s from the first attempt; a retry whose wait would end later is not made |
 
-Every retried attempt is kept in the model call's `transient_failures` (status, requested wait, latency).
+Every retried attempt is kept in the model call's `transient_failures` (status, requested wait, latency,
+body, and whether it may have been billed).
+
+**Failure attribution (#43).** Who a failed model call is charged to decides Game results, because a
+forfeited Turn loses the Game (ADR-0010):
+
+| Outcome | Cause | Charged to |
+| --- | --- | --- |
+| `ProviderUnavailable` | 408, 429, 5xx, timeouts, connection errors, non-JSON 200, token endpoint outage | nobody: infrastructure event |
+| `ModelClientNotConfigured` | 401, 403, 404, Entra authentication failure | nobody: operator fault, the run stops |
+| `ModelRequestRejected` | 400, 422: the Provider refused this request | decided by the Agent loop (#18) |
+| `MalformedResponse` (a `ModelRequestRejected`) | 200 whose body is not a well-formed completion; raw body kept | decided by the Agent loop (#18) |
+
+A read timeout is marked `possibly_billed`: the Provider may have run the request, so its tokens may be
+missing from the cost totals.
 
 ## Sampling and scheduling defaults
 
