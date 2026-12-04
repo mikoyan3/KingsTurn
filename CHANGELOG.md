@@ -54,6 +54,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   unless `/api/health/database` reports an up-to-date schema. Scripts in `scripts/deploy/`. Migrations are
   expand-only; a stairway test checks every migration can be undone and redone. Portal guide Part 5.
 
+- Live task graphs (#70): issues labelled `task-graph` (#14, #19) show a coloured Mermaid graph of their
+  sub-issues (done, in progress, ready, blocked, todo) that the `issue-graph` workflow keeps current;
+  `scripts/gh/graph.py --update`. #19 split into sub-issues #66–#69.
+
 ### Changed
 
 - `ModelClient.complete` is asynchronous (ADR-0015, #40): the Foundry adapter uses `httpx.AsyncClient`,

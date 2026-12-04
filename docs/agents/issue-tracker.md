@@ -54,6 +54,13 @@ Run `gh issue view <number> --comments`.
 - **Frontier query**: `uv run scripts/gh/frontier.py [--parent <spec>]` — open `ready-for-agent`
   tickets with zero open blockers and no assignee, in issue order.
 - **Graph view**: `uv run scripts/gh/graph.py <spec>` prints a Mermaid graph of the spec's tickets and edges.
+- **Live graph in the issue (#70)**: label a parent issue `task-graph` and its description gets a
+  `## Task graph` section (between `<!-- task-graph:start -->` and `<!-- task-graph:end -->`) that the
+  `issue-graph` workflow keeps current — on issue events, every 30 minutes, and on demand
+  (`gh workflow run issue-graph.yml`, or locally `uv run scripts/gh/graph.py <n> --update`). Colours:
+  green done (closed), blue in progress (assigned — so **claim a ticket by assigning it**), orange ready
+  (unblocked and `ready-for-agent`), grey dashed blocked, white todo. Arrows run from blocker to blocked.
+  A parent that is split into sub-issues loses `ready-for-agent`, so no worker takes the whole parent.
 - **Claim**: `gh issue edit <n> --add-assignee @me` — the worker's first write, so two agents never take the same ticket.
 - **Resolve**: merge the PR (`Closes #n`). For decision tickets: `gh issue comment <n> --body "<answer>"`, then `gh issue close <n>`.
 
