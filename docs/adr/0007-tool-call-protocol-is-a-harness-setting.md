@@ -46,6 +46,9 @@ Rules that keep results comparable:
 
 ## Consequences
 
+- One exception to the no-leniency principle is recorded in
+  [ADR-0020](0020-accepted-notation-mismatches-are-recorded.md): a SAN move whose redundant signs are
+  wrong is accepted and flagged.
 - Text-protocol results support the claim "how well Model X plays as a tool-using agent under protocol P",
   not claims about a Model's native agentic ability. The thesis must state this.
 - The agent loop has to support both protocols, which favours our own loop over frameworks built

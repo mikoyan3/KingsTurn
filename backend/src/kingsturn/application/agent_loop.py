@@ -216,7 +216,8 @@ class _Turn:
         kind = (
             self._tools.last_rejection_kind if validity == ToolCallValidity.ILLEGAL_MOVE else None
         )
-        self._add_tool_call(call, model_call_sequence, result, validity, kind)
+        mismatch = self._tools.notation_mismatch if self._tools.accepted_move is not None else None
+        self._add_tool_call(call, model_call_sequence, result, validity, kind, mismatch)
         self._messages.append(ToolResultMessage(call_id=call.id, content=result))
         if self._tools.accepted_move is not None:
             record.outcome = TurnOutcome.MOVE
@@ -252,6 +253,7 @@ class _Turn:
         result: str,
         validity: str,
         illegal_move_kind: IllegalMoveKind | None = None,
+        notation_mismatch: bool | None = None,
     ) -> None:
         self._record.tool_calls.append(
             ToolCallRecord(
@@ -263,6 +265,7 @@ class _Turn:
                 result=result,
                 validity=ToolCallValidity(validity),
                 illegal_move_kind=illegal_move_kind,
+                notation_mismatch=notation_mismatch,
             )
         )
 

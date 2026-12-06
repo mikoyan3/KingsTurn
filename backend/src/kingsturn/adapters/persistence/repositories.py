@@ -372,6 +372,7 @@ def _tool_call_row(turn_id: UUID, call: ToolCallRecord) -> ToolCallRow:
         validity=str(call.validity),
         nul_replaced=safe.replaced,
         illegal_move_kind=None if call.illegal_move_kind is None else str(call.illegal_move_kind),
+        notation_mismatch=call.notation_mismatch,
     )
 
 

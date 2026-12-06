@@ -42,7 +42,7 @@ def legal_positions(draw: st.DrawFn) -> chess.Board:
 
 @pytest.mark.parametrize("text", ["e4", "e2e4", " e4 ", "e2e4\n", "E2E4"])
 def test_a_move_is_read_from_san_or_uci(text: str) -> None:
-    assert read_move(chess.Board(), text) == chess.Move.from_uci("e2e4")
+    assert read_move(chess.Board(), text).move == chess.Move.from_uci("e2e4")
 
 
 def test_san_check_and_mate_marks_are_accepted() -> None:
@@ -50,15 +50,15 @@ def test_san_check_and_mate_marks_are_accepted() -> None:
     for san in ["f3", "e5", "g4"]:
         board.push_san(san)
 
-    assert read_move(board, "Qh4#") == chess.Move.from_uci("d8h4")
-    assert read_move(board, "Qh4+") == chess.Move.from_uci("d8h4")
+    assert read_move(board, "Qh4#").move == chess.Move.from_uci("d8h4")
+    assert read_move(board, "Qh4+").move == chess.Move.from_uci("d8h4")
 
 
 def test_castling_is_read_in_every_common_spelling() -> None:
     board = chess.Board("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1")
 
     for text in ["O-O", "0-0", "e1g1"]:
-        assert read_move(board, text) == chess.Move.from_uci("e1g1")
+        assert read_move(board, text).move == chess.Move.from_uci("e1g1")
 
 
 @pytest.mark.parametrize(
@@ -407,18 +407,84 @@ def test_an_ambiguity_hint_uses_the_rank_when_the_file_is_shared() -> None:
     )
 
 
+def test_a_capture_sign_on_a_move_that_captures_nothing_is_a_notation_mismatch() -> None:
+    board = chess.Board("4k3/8/8/8/8/2B5/8/4K3 w - - 0 1")
+
+    read = read_move(board, "Bxf6")
+
+    assert read.move == chess.Move.from_uci("c3f6")
+    assert board.san(read.move) == "Bf6"
+    assert read.notation_mismatch is True
+
+
+def test_a_check_sign_on_a_move_that_gives_no_check_is_a_notation_mismatch() -> None:
+    board = chess.Board("4k3/5p2/8/8/8/8/8/4KR2 w - - 0 1")
+
+    read = read_move(board, "Rxf7+")
+
+    assert read.move == chess.Move.from_uci("f1f7")
+    assert read.notation_mismatch is True
+
+
+def test_an_omitted_check_sign_is_not_a_notation_mismatch() -> None:
+    board = chess.Board("8/4k3/8/8/8/8/8/2B1K3 w - - 0 1")
+
+    read = read_move(board, "Bg5")  # the move is Bg5+
+
+    assert read.move == chess.Move.from_uci("c1g5")
+    assert read.notation_mismatch is False
+
+
+def test_an_omitted_check_sign_on_a_capture_is_not_a_notation_mismatch() -> None:
+    board = chess.Board("8/8/8/B7/8/2p5/8/4k2K w - - 0 1")
+
+    read = read_move(board, "Bxc3")  # the move is Bxc3+
+
+    assert read.move == chess.Move.from_uci("a5c3")
+    assert read.notation_mismatch is False
+
+
+def test_capture_and_check_signs_on_a_move_that_is_neither_are_a_notation_mismatch() -> None:
+    board = chess.Board("4k3/8/8/8/8/8/8/4KR2 w - - 0 1")
+
+    read = read_move(board, "Rxf7+")  # f7 is empty and the rook there gives no check
+
+    assert read.move == chess.Move.from_uci("f1f7")
+    assert read.notation_mismatch is True
+
+
+def test_a_mate_sign_on_a_move_that_only_gives_check_is_a_notation_mismatch() -> None:
+    board = chess.Board("4k3/8/8/8/8/8/8/Q3K3 w - - 0 1")
+
+    read = read_move(board, "Qa8#")  # check along the eighth rank, but the king can step away
+
+    assert read.move == chess.Move.from_uci("a1a8")
+    assert read.notation_mismatch is True
+
+
+def test_a_check_sign_on_a_mating_move_is_not_a_notation_mismatch() -> None:
+    board = chess.Board()
+    for san in ["f3", "e5", "g4"]:
+        board.push_san(san)
+
+    read = read_move(board, "Qh4+")  # the move is Qh4#: mate is check
+
+    assert read.move == chess.Move.from_uci("d8h4")
+    assert read.notation_mismatch is False
+
+
 @given(legal_positions())
 def test_every_legal_move_is_read_from_san_and_uci(board: chess.Board) -> None:
     for move in board.legal_moves:
-        assert read_move(board, board.san(move)) == move
-        assert read_move(board, move.uci()) == move
+        assert read_move(board, board.san(move)).move == move
+        assert read_move(board, move.uci()).move == move
 
 
 @given(legal_positions(), st.text(max_size=12))
 def test_any_text_is_read_as_a_legal_move_or_rejected(board: chess.Board, text: str) -> None:
     fen = board.fen()
     try:
-        move = read_move(board, text)
+        move = read_move(board, text).move
     except MoveRejected as rejected:
         reason = rejected.reason
         assert reason
@@ -446,7 +512,7 @@ def test_golden_games_replay_to_their_recorded_ending_and_position(path: Path) -
     assert game is not None
     board = game.board()
     for node in game.mainline():
-        board.push(read_move(board, node.san()))
+        board.push(read_move(board, node.san()).move)
 
     outcome = game_outcome(board)
     expected = game.headers["KingsTurnTermination"]

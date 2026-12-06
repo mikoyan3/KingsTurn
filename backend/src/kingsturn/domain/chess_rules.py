@@ -51,6 +51,14 @@ class IllegalMoveKind(StrEnum):
     UNREADABLE = "unreadable"
 
 
+@dataclass(frozen=True)
+class ReadMove:
+    """A legal move read from a submitted text, and whether the text's SAN signs contradict it."""
+
+    move: chess.Move
+    notation_mismatch: bool
+
+
 class MoveRejected(Exception):  # noqa: N818 - domain wording: an Illegal move attempt
     """An Illegal move attempt: not a legal move here.
 
@@ -94,7 +102,7 @@ _TERMINATIONS = {
 }
 
 
-def read_move(board: chess.Board, text: str) -> chess.Move:
+def read_move(board: chess.Board, text: str) -> ReadMove:
     """The legal move ``text`` names in ``board`` (SAN or UCI); raises ``MoveRejected`` otherwise.
 
     Never changes ``board``. A rejected text that names a move already played in this Game (found
@@ -102,7 +110,8 @@ def read_move(board: chess.Board, text: str) -> chess.Move:
     reason says on which move it was played.
     """
     try:
-        return _read_legal_move(board, text)
+        move = _read_legal_move(board, text)
+        return ReadMove(move, _signs_contradict(board, move, text))
     except MoveRejected as rejected:
         move_number = _already_played_on(board, text.strip())
         if move_number is None:
@@ -112,6 +121,25 @@ def read_move(board: chess.Board, text: str) -> chess.Move:
             f"{rejected.reason} {text.strip()} was already played on move {move_number}.",
             IllegalMoveKind.ALREADY_PLAYED,
         ) from None
+
+
+def _signs_contradict(board: chess.Board, move: chess.Move, text: str) -> bool:
+    """Whether a SAN sign in ``text`` (``x``, ``+``, ``#``) is wrong for ``move`` (ADR-0020).
+
+    An omitted sign is never wrong. UCI has no signs, so it never contradicts. ``+`` on a mating
+    move is right (mate is check).
+    """
+    has_capture, has_check, has_mate = "x" in text, "+" in text, "#" in text
+    if not (has_capture or has_check or has_mate):
+        return False
+    gives_check = board.gives_check(move)
+    after = board.copy(stack=False)
+    after.push(move)
+    return (
+        (has_capture and not board.is_capture(move))
+        or (has_check and not gives_check)
+        or (has_mate and not after.is_checkmate())
+    )
 
 
 def _san_key(text: str) -> str:

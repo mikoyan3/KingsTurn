@@ -255,6 +255,23 @@ baseline. The `<move> is not a legal move: it would leave your king in check.` m
 "in this position" (wording unified); the ambiguity example is now built from the position instead of
 the fixed "Nhg3".
 
+### Notation mismatch (2026-12-06, #77, ADR-0020)
+
+A new metric, stored as `tool_calls.notation_mismatch` (`GET /api/games/{id}`: `notation_mismatch`). On
+the tool call that submitted an **accepted** move it is `true` or `false`; `NULL` for every other call
+(rejected moves, other tools, malformed or skipped calls) and for every row recorded before this change.
+Exact rule (SAN only; UCI has no signs and is always `false`):
+
+- `x` in the text and the move is not a capture (en passant counts as a capture): `true`;
+- `+` in the text and the move gives no check: `true`;
+- `#` in the text and the move is not checkmate: `true` (a `+` on a mating move is `false`: mate is check);
+- an omitted sign is never a mismatch (`Bg5` for `Bg5+`, `Bxc3` for `Bxc3+`).
+
+**What the Agent sees is unchanged:** the move is played as python-chess resolved it (`Bxf6` onto an
+empty f6 is played as `Bf6`) and the reply is still "Move accepted: <SAN>." naming the move actually
+played, with no mention of the mismatch. So no Harness version changes and it ships before
+`native-bare-v2` as part of the baseline. The Turn's move (`move_san`) is the move played.
+
 ### Illegal move kind (2026-12-06, #79)
 
 Every rejected move is stored with an **Illegal move kind** (`tool_calls.illegal_move_kind`, also in

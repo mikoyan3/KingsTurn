@@ -18,6 +18,31 @@ Entry template:
 
 ---
 
+## 2026-12-06 — Record a Notation mismatch when a SAN sign contradicts the board (#77)
+
+**Built:** `read_move` now returns `ReadMove(move, notation_mismatch)`; the rule is in the domain
+(`x` on a non-capture, `+` on a non-check, `#` on a non-mate; omitted signs never count; UCI never
+counts). The flag is passed through `TurnTools` and the Agent loop to the tool call and stored in the
+nullable `tool_calls.notation_mismatch` (migration `0006`, expand-only), returned by
+`GET /api/games/{id}`. ADR-0020 documents the exception to ADR-0007; the metric is in `experiments.md`.
+
+**Why this way:** A wrong sign on an otherwise unambiguous move is evidence of a wrong picture of the
+board, which is what the thesis measures; rejecting it would turn a perception signal into a format
+failure and spend Illegal move budget on it. Omitted signs say nothing (the Agent is never asked for
+them), so counting them would measure style. The Agent sees nothing new: "Move accepted: <SAN>." already
+names the move played, so the Harness is unchanged and no version is needed. The flag is `NULL`, not
+`false`, wherever no move was accepted, so "not judged" and "judged clean" stay distinct.
+
+**Surprises / problems:** python-chess's `parse_san` ignores `x`, `+` and `#` entirely, so the rule is
+ours. The `#` rule (`Qa8#` that only checks) and `+` on a mating move (`Qh4+`) were added as two more
+`read_move` cases after review. The "omitted sign" cases passed as soon as the `+` rule existed, so
+each was proved able to fail by temporarily making an omitted check sign count as a mismatch. The
+agreed `Rxf7+` (neither capture nor check) cannot be broken by disabling the `x` branch alone, because
+the `+` branch flags it too; both branches had to be disabled to see it red.
+
+**Open questions:** Should a mismatch rate be a column in the model comparison? Does a high rate
+correlate with Illegal move attempts (both would point to board misperception)?
+
 ## 2026-12-06 — Store the Illegal move kind of every Illegal move attempt (#79)
 
 **Built:** `IllegalMoveKind` (domain enum, seven values) carried by `MoveRejected`, set in every branch
