@@ -384,6 +384,35 @@ def test_a_game_whose_last_turn_was_a_forfeit_is_finished_as_a_loss_for_the_forf
     assert [e for t in game.turns for e in t.infrastructure_events] == []
 
 
+def test_a_swept_forfeit_stores_what_a_normally_finished_forfeit_stores(seeded: Seeded) -> None:
+    """The same stored Turns, closed by the runner or by the sweep, give the same Game (#100)."""
+    played = seeded.queue()
+    no_queen_reaches_h9 = "Qh9"  # White's queen on d1 cannot reach h9: three illegal attempts
+    model = FakeModelClient(
+        [
+            submit_move("f3"),
+            submit_move("e5"),
+            submit_move(no_queen_reaches_h9),
+            submit_move(no_queen_reaches_h9),
+            submit_move(no_queen_reaches_h9),
+        ]
+    )
+    asyncio.run(seeded.worker(model).run_once())
+    normal = seeded.games.load_game(played)
+    assert normal is not None
+    assert (normal.status, normal.termination) == ("finished", "forfeit")
+
+    crashed = _create_running(seeded)  # the same Turns, but the process died before closing
+    for turn in normal.turns:
+        seeded.games.add_turn(crashed, turn)
+
+    assert asyncio.run(seeded.worker(FakeModelClient()).sweep()) == [crashed]
+    swept = seeded.games.load_game(crashed)
+    assert swept is not None
+    closing = ("status", "result", "termination", "forfeit_reason", "pgn")
+    assert [getattr(swept, f) for f in closing] == [getattr(normal, f) for f in closing]
+
+
 def test_each_swept_game_is_logged_with_its_id(
     seeded: Seeded, caplog: pytest.LogCaptureFixture
 ) -> None:

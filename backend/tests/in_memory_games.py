@@ -19,7 +19,7 @@ from uuid import UUID, uuid4
 from kingsturn.application.ports.games import ClaimedGame, GameNoLongerRunning, RunningGame
 from kingsturn.domain.chess_rules import GameOutcome
 from kingsturn.domain.harness import Agent
-from kingsturn.domain.turns import InfrastructureEvent, TurnRecord
+from kingsturn.domain.turns import ForfeitReason, InfrastructureEvent, TurnOutcome, TurnRecord
 
 
 @dataclass
@@ -120,18 +120,7 @@ class InMemoryGameRepository:
 
     def running_games(self) -> list[RunningGame]:
         with self._lock:
-            return [
-                RunningGame(
-                    game_id=game.id,
-                    experiment_id=game.experiment_id,
-                    white=game.white,
-                    black=game.black,
-                    start_fen=game.start_fen,
-                    moves_uci=tuple(t.move_uci for t in self._by_ply(game) if t.move_uci),
-                    stored_turns=len(game.turns),
-                )
-                for game in self._in_order("running")
-            ]
+            return [self._running_game(game) for game in self._in_order("running")]
 
     def abort_orphaned_game(
         self,
@@ -204,6 +193,21 @@ class InMemoryGameRepository:
         """Games with ``status``, oldest first, ties broken by id (the SQL ``ORDER BY``)."""
         games = [game for game in self._games.values() if game.status == status]
         return sorted(games, key=lambda g: (g.started_at, g.id))
+
+    def _running_game(self, game: StoredGame) -> RunningGame:
+        last = self._by_ply(game)[-1] if game.turns else None
+        return RunningGame(
+            game_id=game.id,
+            experiment_id=game.experiment_id,
+            white=game.white,
+            black=game.black,
+            start_fen=game.start_fen,
+            moves_uci=tuple(t.move_uci for t in self._by_ply(game) if t.move_uci),
+            last_outcome=None if last is None else TurnOutcome(last.outcome),
+            last_forfeit_reason=None
+            if last is None or last.forfeit_reason is None
+            else ForfeitReason(last.forfeit_reason),
+        )
 
     @staticmethod
     def _by_ply(game: StoredGame) -> list[TurnRecord]:
