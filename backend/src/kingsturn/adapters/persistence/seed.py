@@ -1,8 +1,15 @@
-"""Slice 1's seeded configuration: one Experiment, one Harness version, two Agents (#18).
+"""Slice 1's seeded configuration: two Harness versions, four Agents, two Experiments (#18, #81).
 
-Idempotent: rows are inserted under fixed ids only if missing, so it runs after every migration
-(``python -m kingsturn.adapters.persistence.migrations``) and in tests. A seeded Harness version is
-never changed here: a change is a new Harness version (ADR-0006).
+- ``native-bare-v1`` (limit of 3 Illegal move attempts per Turn) with its two Agents, in the
+  Experiment "Slice 1: native-bare-v1 smoke test". The first real Game (#69) was played here.
+- ``native-bare-v2`` (limit of 5, and a system prompt that says "Five") with its two Agents, in a
+  separate Experiment "Slice 1: native-bare-v2 baseline". Kept apart because Ratings and metrics are
+  per Experiment: the v1 Agents' pre-baseline Games must not be pooled with the baseline.
+
+Idempotent and upgrading: rows are inserted under fixed ids only if missing, so it runs after every
+migration (``python -m kingsturn.adapters.persistence.migrations``) and in tests, and a database
+seeded with v1 only gains the v2 rows. A seeded row is never modified here: a change is a new
+Harness version (ADR-0006).
 """
 
 from datetime import UTC, datetime
@@ -21,7 +28,16 @@ AGENT_IDS = {
 }
 SEEDED_AT = datetime(2026, 12, 4, tzinfo=UTC)
 
+V2_EXPERIMENT_ID = UUID("00000000-0000-4000-8000-000000000002")
+V2_HARNESS_VERSION_ID = UUID("00000000-0000-4000-8000-000000000102")
+V2_AGENT_IDS = {
+    "gpt-4.1-mini": UUID("00000000-0000-4000-8000-000000000203"),
+    "Llama-3.3-70B-Instruct": UUID("00000000-0000-4000-8000-000000000204"),
+}
+V2_SEEDED_AT = datetime(2026, 12, 6, tzinfo=UTC)
+
 HARNESS_NAME = "native-bare-v1"
+V2_HARNESS_NAME = "native-bare-v2"
 
 SYSTEM_PROMPT = (
     "You are playing a game of chess against another AI agent.\n"
@@ -38,50 +54,88 @@ TURN_MESSAGE_TEMPLATE = (
     "Submit your move with the submit_move tool."
 )
 
+V2_SYSTEM_PROMPT = SYSTEM_PROMPT.replace("Three illegal moves", "Five illegal moves")
+
 NO_TOOL_CALL_REMINDER = "You did not call a tool. Submit your move by calling the submit_move tool."
 
 
 def seed_slice_one(database: Database) -> None:
-    """Insert the Slice 1 configuration where it is missing."""
+    """Insert the Slice 1 configuration (both Harness versions) where it is missing."""
     with Session(database.engine) as session, session.begin():
-        harness = session.get(HarnessVersionRow, HARNESS_VERSION_ID)
-        if harness is None:
-            harness = HarnessVersionRow(
-                id=HARNESS_VERSION_ID,
-                name=HARNESS_NAME,
-                system_prompt=SYSTEM_PROMPT,
-                turn_message_template=TURN_MESSAGE_TEMPLATE,
-                no_tool_call_reminder=NO_TOOL_CALL_REMINDER,
-                tool_set="bare",
-                tool_call_protocol="native",
-                temperature=1.0,
-                reasoning_effort=None,
-                max_model_calls=15,
-                max_output_tokens=8000,
-                max_illegal_move_attempts=3,
-                max_malformed_tool_calls=3,
-                max_note_chars=500,
-                created_at=SEEDED_AT,
+        _seed(
+            session,
+            experiment_id=EXPERIMENT_ID,
+            experiment_name="Slice 1: native-bare-v1 smoke test",
+            seeded_at=SEEDED_AT,
+            harness_id=HARNESS_VERSION_ID,
+            harness_name=HARNESS_NAME,
+            system_prompt=SYSTEM_PROMPT,
+            max_illegal_move_attempts=3,
+            agent_ids=AGENT_IDS,
+        )
+        _seed(
+            session,
+            experiment_id=V2_EXPERIMENT_ID,
+            experiment_name="Slice 1: native-bare-v2 baseline",
+            seeded_at=V2_SEEDED_AT,
+            harness_id=V2_HARNESS_VERSION_ID,
+            harness_name=V2_HARNESS_NAME,
+            system_prompt=V2_SYSTEM_PROMPT,
+            max_illegal_move_attempts=5,
+            agent_ids=V2_AGENT_IDS,
+        )
+
+
+def _seed(
+    session: Session,
+    *,
+    experiment_id: UUID,
+    experiment_name: str,
+    seeded_at: datetime,
+    harness_id: UUID,
+    harness_name: str,
+    system_prompt: str,
+    max_illegal_move_attempts: int,
+    agent_ids: dict[str, UUID],
+) -> None:
+    harness = session.get(HarnessVersionRow, harness_id)
+    if harness is None:
+        harness = HarnessVersionRow(
+            id=harness_id,
+            name=harness_name,
+            system_prompt=system_prompt,
+            turn_message_template=TURN_MESSAGE_TEMPLATE,
+            no_tool_call_reminder=NO_TOOL_CALL_REMINDER,
+            tool_set="bare",
+            tool_call_protocol="native",
+            temperature=1.0,
+            reasoning_effort=None,
+            max_model_calls=15,
+            max_output_tokens=8000,
+            max_illegal_move_attempts=max_illegal_move_attempts,
+            max_malformed_tool_calls=3,
+            max_note_chars=500,
+            created_at=seeded_at,
+        )
+        session.add(harness)
+    agents = []
+    for model, agent_id in agent_ids.items():
+        agent = session.get(AgentRow, agent_id)
+        if agent is None:
+            agent = AgentRow(
+                id=agent_id,
+                name=f"{model} · {harness_name}",
+                model=model,
+                harness_version_id=harness_id,
             )
-            session.add(harness)
-        agents = []
-        for model, agent_id in AGENT_IDS.items():
-            agent = session.get(AgentRow, agent_id)
-            if agent is None:
-                agent = AgentRow(
-                    id=agent_id,
-                    name=f"{model} · {HARNESS_NAME}",
-                    model=model,
-                    harness_version_id=HARNESS_VERSION_ID,
-                )
-                session.add(agent)
-            agents.append(agent)
-        if session.get(ExperimentRow, EXPERIMENT_ID) is None:
-            session.add(
-                ExperimentRow(
-                    id=EXPERIMENT_ID,
-                    name="Slice 1: native-bare-v1 smoke test",
-                    created_at=SEEDED_AT,
-                    agents=agents,
-                )
+            session.add(agent)
+        agents.append(agent)
+    if session.get(ExperimentRow, experiment_id) is None:
+        session.add(
+            ExperimentRow(
+                id=experiment_id,
+                name=experiment_name,
+                created_at=seeded_at,
+                agents=agents,
             )
+        )

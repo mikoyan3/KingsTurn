@@ -53,13 +53,20 @@ def api(database: Database, fake: FakeModelClient) -> Iterator[TestClient]:
         yield client
 
 
-def seeded(api: TestClient) -> dict[str, Any]:
-    [experiment] = api.get("/api/experiments").json()
+def seeded(api: TestClient, harness: str = "native-bare-v1") -> dict[str, Any]:
+    """The seeded Experiment whose Agents use the named Harness version."""
+    [experiment] = [
+        experiment
+        for experiment in api.get("/api/experiments").json()
+        if experiment["agents"][0]["harness_version"]["name"] == harness
+    ]
     return experiment
 
 
-def post_game(api: TestClient, white: int = 0, black: int = 1) -> dict[str, Any]:
-    experiment = seeded(api)
+def post_game(
+    api: TestClient, white: int = 0, black: int = 1, harness: str = "native-bare-v1"
+) -> dict[str, Any]:
+    experiment = seeded(api, harness)
     agents = experiment["agents"]
     response = api.post(
         "/api/games",
@@ -88,9 +95,11 @@ def wait_until_over(api: TestClient, game_id: str, timeout: float = 10.0) -> dic
     return game
 
 
-def start_game(api: TestClient, white: int = 0, black: int = 1) -> dict[str, Any]:
+def start_game(
+    api: TestClient, white: int = 0, black: int = 1, harness: str = "native-bare-v1"
+) -> dict[str, Any]:
     """Queue a Game and return it once the worker has played it."""
-    return wait_until_over(api, post_game(api, white, black)["id"])
+    return wait_until_over(api, post_game(api, white, black, harness)["id"])
 
 
 # --- seeded configuration ----------------------------------------------------------------------
@@ -116,10 +125,27 @@ def test_the_seeded_experiment_has_two_agents_on_the_native_bare_harness(api: Te
     }
 
 
+def test_native_bare_v2_allows_five_illegal_move_attempts_and_v1_is_unchanged(
+    api: TestClient,
+) -> None:
+    harnesses = {
+        agent["harness_version"]["name"]: agent["harness_version"]
+        for experiment in api.get("/api/experiments").json()
+        for agent in experiment["agents"]
+    }
+
+    v1, v2 = harnesses["native-bare-v1"], harnesses["native-bare-v2"]
+    assert v1["turn_budget"]["max_illegal_move_attempts"] == 3
+    assert "Three illegal moves in one turn lose the game." in v1["system_prompt"]
+    assert v2["turn_budget"]["max_illegal_move_attempts"] == 5
+    assert "Five illegal moves in one turn lose the game." in v2["system_prompt"]
+    assert "Three illegal moves" not in v2["system_prompt"]
+
+
 def test_seeding_twice_changes_nothing(api: TestClient, database: Database) -> None:
     seed_slice_one(database)
 
-    assert len(api.get("/api/experiments").json()) == 1
+    assert len(api.get("/api/experiments").json()) == 2
 
 
 # --- queued, running, finished (#66) ------------------------------------------------------------
@@ -361,6 +387,47 @@ def test_three_illegal_move_attempts_forfeit_and_lose_the_game(
     assert turn["illegal_move_attempts"] == 3
     assert turn["move_uci"] is None
     assert '[Result "0-1"]' in game["pgn"]
+
+
+def test_under_native_bare_v2_a_fourth_illegal_move_attempt_does_not_forfeit(
+    api: TestClient, fake: FakeModelClient
+) -> None:
+    fake.add(
+        submit_move("e5"),
+        submit_move("Ke2"),
+        submit_move("castle"),
+        submit_move("Kd2"),
+        *(submit_move(move) for move in FOOLS_MATE),
+    )
+
+    game = start_game(api, harness="native-bare-v2")
+
+    first = game["turns"][0]
+    assert first["outcome"] == "move"
+    assert first["illegal_move_attempts"] == 4
+    assert game["termination"] == "checkmate"
+
+
+def test_under_native_bare_v2_five_illegal_move_attempts_forfeit_and_lose_the_game(
+    api: TestClient, fake: FakeModelClient
+) -> None:
+    fake.add(
+        submit_move("e5"),
+        submit_move("Ke2"),
+        submit_move("castle"),
+        submit_move("Kd2"),
+        submit_move("Qd4"),
+    )
+
+    game = start_game(api, harness="native-bare-v2")
+
+    assert game["result"] == "0-1"
+    assert game["forfeit_reason"] == "illegal_move_limit"
+    [turn] = game["turns"]
+    assert turn["outcome"] == "forfeit"
+    assert turn["forfeit_reason"] == "illegal_move_limit"
+    assert turn["illegal_move_attempts"] == 5
+    assert turn["move_uci"] is None
 
 
 def test_exceeding_the_model_call_limit_forfeits(api: TestClient, fake: FakeModelClient) -> None:
@@ -702,7 +769,7 @@ def test_a_game_left_running_by_a_dead_process_is_aborted_when_the_app_starts(
     """The sweep (#68): the orphan reads back as aborted, with its `orphaned` event."""
     seed_slice_one(database)
     configuration = SqlConfigurationRepository(database)
-    [experiment] = configuration.list_experiments()
+    experiment = configuration.list_experiments()[0]  # the oldest: the v1 Experiment
     white, black = (configuration.get_agent(a.id) for a in experiment.agents)
     assert white is not None
     assert black is not None

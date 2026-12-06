@@ -242,6 +242,7 @@ attempt's kind is stored (#79). No Experiment Game may be played until these shi
 | Harness id | Version | Date | Change | PR |
 | --- | --- | --- | --- | --- |
 | `native-bare-v1` | 1 | 2026-12-04 | First Harness version, seeded for Slice 1 | #18 |
+| `native-bare-v2` | 2 | 2026-12-06 | Illegal move attempts per Turn 3 → 5; system prompt says "Five illegal moves"; nothing else changed | #81 |
 
 ### `native-bare-v1`
 
@@ -273,6 +274,42 @@ You did not call a tool. Submit your move by calling the submit_move tool.
 
 Seeded Agents: `gpt-4.1-mini · native-bare-v1` and `Llama-3.3-70B-Instruct · native-bare-v1`, both in
 the Experiment "Slice 1: native-bare-v1 smoke test".
+
+### `native-bare-v2`
+
+Seeded by `kingsturn.adapters.persistence.seed` (fixed id `…0102`). Identical to `native-bare-v1` except
+two things: the limit of Illegal move attempts per Turn is **5** (was 3) and the system prompt says "Five"
+(research-design §7, update 2026-12-06, decision 4). Tool set `bare`, Tool-call protocol `native`,
+temperature 1.0, no reasoning effort, Turn budget 15 / 8000 / **5** / 3 / 500.
+
+System prompt:
+
+```text
+You are playing a game of chess against another AI agent.
+On each turn you are told the position. Choose one legal move and submit it by calling the submit_move tool, in SAN (e.g. Nf3) or UCI (e.g. g1f3).
+If a move is illegal you are told why and may try again. Five illegal moves in one turn lose the game.
+```
+
+Turn message template (unchanged from v1; `{opponent_last_move}` is `none` on the first move):
+
+```text
+Position (FEN): {fen}
+You play {side_to_move}. It is move {move_number}.
+Your opponent's last move: {opponent_last_move}.
+Submit your move with the submit_move tool.
+```
+
+Reminder after a reply without a tool call (unchanged):
+
+```text
+You did not call a tool. Submit your move by calling the submit_move tool.
+```
+
+Seeded Agents: `gpt-4.1-mini · native-bare-v2` (`…0203`) and `Llama-3.3-70B-Instruct · native-bare-v2`
+(`…0204`), both in a **separate** Experiment, "Slice 1: native-bare-v2 baseline" (`…0002`). The v1 Agents
+stay in "Slice 1: native-bare-v1 smoke test"; the #69 Game and any other v1 Games are pre-baseline and are
+not pooled with v2 Games (Ratings and metrics are per Experiment). Seeding an existing database inserts
+only the missing v2 rows and never touches the v1 rows.
 
 ### Tool set `bare`, version 1
 

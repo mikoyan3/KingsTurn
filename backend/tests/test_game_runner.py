@@ -44,7 +44,7 @@ class FailingTurnStorage(SqlGameRepository):
 def setup(database: Database) -> GameSetup:
     seed_slice_one(database)
     configuration = SqlConfigurationRepository(database)
-    [experiment] = configuration.list_experiments()
+    experiment = configuration.list_experiments()[0]  # the oldest: the v1 Experiment
     white, black = (configuration.get_agent(agent.id) for agent in experiment.agents)
     assert white is not None
     assert black is not None

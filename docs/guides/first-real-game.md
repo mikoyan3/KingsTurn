@@ -43,7 +43,9 @@ uv run python -m kingsturn.adapters.providers.check
 ## 2. Start Postgres, migrate and seed
 
 The `migrate` service applies every migration, including `0004` (cost columns). It then seeds the Slice 1
-Experiment, the Harness version `native-bare-v1` and the two Agents.
+Experiments, the Harness versions `native-bare-v1` and `native-bare-v2` and their Agents (two each).
+Play on `native-bare-v2` (the Experiment "Slice 1: native-bare-v2 baseline") for baseline data: it allows
+5 Illegal move attempts per Turn.
 
 ```powershell
 cd ..

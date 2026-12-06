@@ -18,6 +18,28 @@ Entry template:
 
 ---
 
+## 2026-12-06 — Harness native-bare-v2: 5 Illegal move attempts per Turn (#81)
+
+**Built:** `native-bare-v2`, seeded next to v1: identical except `max_illegal_move_attempts` 5 and the prompt
+sentence "Five illegal moves in one turn lose the game." Two new Agents (gpt-4.1-mini, Llama-3.3-70B-Instruct,
+fixed ids `…0203`/`…0204`) in a new Experiment "Slice 1: native-bare-v2 baseline" (`…0002`). The seed was
+refactored into one `_seed` routine called once per Harness version. It inserts only missing rows, so a
+database seeded with v1 gains the v2 rows and no v1 row is touched (ADR-0006).
+**Why this way:** Decision 4 of research-design §7: three attempts measured format compliance as much as
+chess. Immutable Harness versions mean a new version, not an edit. A new Experiment rather than the old one,
+because Ratings are per Experiment and the v1 Games are pre-baseline; mixing would also mean changing the
+membership of an Experiment that already has Games. Reasoning in research-design §7.
+**Surprises / problems:** An existing test asserted exactly one Experiment, and three test files unpacked
+`[experiment] = list_experiments()`; they now pick the oldest (v1) Experiment, and API helpers take the
+Harness name. The v2 Game tests passed immediately after seeding, because the limit is data in the Harness
+version, so I proved them by mutation: setting the seeded limit to 3 (resp. 4) turned the "4th attempt does
+not forfeit" (resp. "5th forfeits") test red.
+**AI-assisted development notes:** TDD at two pre-agreed seams only (`GET /api/experiments`, and fake-model
+Games through the API). A slip: a few edits first landed in the shared checkout instead of the worktree and
+were moved over and reverted.
+**Open questions:** Will 5 still be too tight? The stored kinds of Illegal move attempts (#79) will show.
+The v1 Experiment stays as a pre-baseline record; whether to export or hide it is undecided.
+
 ## 2026-12-04 — First real Game: gpt-4.1-mini self-play (#69)
 
 **Built:** Nothing new in code. Slice 1 was run for real: the API and its worker ran on the host
