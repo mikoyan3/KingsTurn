@@ -108,6 +108,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 - The Turn rules are tested at the `play_turn` seam (#95, spec #90): the fake Model client and the real
   in-process MCP tool server, without PostgreSQL, HTTP or the worker. HTTP tests keep smoke tests that a
   Game's Turns, tool-call fields and events are served. No behaviour change.
+- Game repository contract suite (#97): `test_game_repository_contract.py` runs against the PostgreSQL
+  adapter and an in-memory test double (`backend/tests/in_memory_games.py`, test support, not shipped).
+  Worker and runner lifecycle tests run with no database; the Postgres-only guarantees (SKIP LOCKED
+  claims, the row lock against a sweep) stay in `test_game_repository_postgres.py`. No production code changed.
 
 ### Fixed
 

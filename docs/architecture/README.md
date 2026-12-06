@@ -274,15 +274,19 @@ repository writes it to `tool_calls.notation_mismatch` (nullable `boolean`, expa
   Application Insights once it exists.
 - **Testing:** test-first, at the seams agreed in the spec (#14): the Turn rules at `play_turn`
   (`test_turn_rules.py`: the scripted fake Model client and the real in-process MCP tool server, no
-  PostgreSQL, no HTTP, no worker; each test plays one Turn with an Agent built in the test); the Game
-  runner with a real PostgreSQL (`test_game_runner.py`); the HTTP API through
-  `create_app(settings, AppDependencies(...))` as smoke tests that Games, Turns, tool-call fields and
-  events are served (`test_games_api.py`), with fakes injected for external services and a real
-  PostgreSQL (a throwaway database per test session); pure domain functions where edge cases are many;
-  a few Playwright end-to-end tests. Shared support in `backend/tests/`: `fakes.py` (`FakeModelClient`,
-  `FakeClock`), a contract suite every `ModelClient` must pass (`test_model_client_contract.py`),
-  hypothesis property tests for the chess rules (derandomised in CI) and golden PGNs in
-  `tests/fixtures/pgn/`.
+  PostgreSQL, no HTTP, no worker; each test plays one Turn with an Agent built in the test); the
+  Game runner and worker lifecycle on an in-memory `GameRepository` (`in_memory_games.py`, test
+  support) with no database (`test_game_runner.py`, `test_game_worker.py`); the Game repository port
+  as one contract suite that runs against both that in-memory adapter and PostgreSQL
+  (`test_game_repository_contract.py`), with the PostgreSQL-only guarantees (SKIP LOCKED claims, the
+  row lock against a sweep) in `test_game_repository_postgres.py`; the HTTP API through
+  `create_app(settings, AppDependencies(...))` as smoke tests that Games, Turns, tool-call fields
+  and events are served (`test_games_api.py`), with fakes injected for external services and a real
+  PostgreSQL (a throwaway database per test session); pure domain functions where edge cases are
+  many; a few Playwright end-to-end tests. Shared support in `backend/tests/`: `fakes.py`
+  (`FakeModelClient`, `FakeClock`), a contract suite every `ModelClient` must pass
+  (`test_model_client_contract.py`), hypothesis property tests for the chess rules (derandomised in
+  CI) and golden PGNs in `tests/fixtures/pgn/`.
 - **Dependencies:** `create_app` takes an `AppDependencies` bundle (database, model client, tool
   server). Production builds it from settings (Foundry when `KINGSTURN_FOUNDRY_ENDPOINT` is set); tests
   pass their own, typically `FakeModelClient`.

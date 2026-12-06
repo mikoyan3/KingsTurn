@@ -1,69 +1,70 @@
-"""The Game queue and the background worker (#66): claim once, play one at a time, stop cleanly.
+"""The background worker (#66) and the stale-Game sweep (#68): play one at a time, stop cleanly.
 
-The repository tests run against real PostgreSQL (the claim is a database operation); the worker
-tests drive ``GameWorker`` directly with the fake Model, so nothing here sleeps or races.
+The worker tests drive ``GameWorker`` directly with the fake Model, the real in-process tool server
+and the in-memory Game repository (#97), so nothing here needs a database, sleeps or races. The
+queue's claim order and the port's refusals are in ``test_game_repository_contract.py``; the
+PostgreSQL-only guarantees are in ``test_game_repository_postgres.py``.
 """
 
 import asyncio
 import logging
-from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import chess
 import pytest
 
 from fakes import FakeModelClient, Reply, submit_move
+from game_seats import START, in_memory_seats
+from in_memory_games import InMemoryGameRepository
 from kingsturn.adapters.mcp.server import McpToolServer
-from kingsturn.adapters.persistence.database import Database
-from kingsturn.adapters.persistence.repositories import (
-    SqlConfigurationRepository,
-    SqlGameRepository,
-)
-from kingsturn.adapters.persistence.seed import seed_slice_one
 from kingsturn.application.game_sweep import sweep_orphaned_games
 from kingsturn.application.game_worker import GameWorker
-from kingsturn.application.ports.games import ClaimedGame, GameNoLongerRunning, RunningGame
+from kingsturn.application.ports.games import GameNoLongerRunning, RunningGame
 from kingsturn.application.ports.model_client import ModelRequest, ModelResponse
 from kingsturn.domain.chess_rules import GameOutcome, Termination
-from kingsturn.domain.harness import Agent
 from kingsturn.domain.turns import InfrastructureEvent, TurnOutcome, TurnRecord
 from kingsturn.observability import bound_request_id
 
 FOOLS_MATE = ["f3", "e5", "g4", "Qh4#"]
-START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
 
-def now() -> datetime:
-    return datetime.now(UTC)
+class Ticks:
+    """A fake clock: each reading is a second after the last, so Games queued in order sort so."""
+
+    def __init__(self) -> None:
+        self._readings = 0
+
+    def __call__(self) -> datetime:
+        self._readings += 1
+        return datetime(2026, 12, 7, tzinfo=UTC) + timedelta(seconds=self._readings)
+
+
+now = Ticks()
 
 
 class Seeded:
-    """The seeded Experiment and its two Agents, with a way to queue Games between them."""
+    """The v1 Experiment and its two Agents, with a way to queue Games between them."""
 
-    def __init__(self, database: Database) -> None:
-        seed_slice_one(database)
-        configuration = SqlConfigurationRepository(database)
-        self.experiment = configuration.list_experiments()[0]  # the oldest: the v1 Experiment
-        white, black = (configuration.get_agent(a.id) for a in self.experiment.agents)
-        assert white is not None
-        assert black is not None
-        self.white: Agent = white
-        self.black: Agent = black
-        self.games = SqlGameRepository(database)
+    def __init__(self, games: InMemoryGameRepository | None = None) -> None:
+        seats = in_memory_seats()
+        self.experiment_id = seats.experiment_id
+        self.white = seats.white
+        self.black = seats.black
+        self.games = games or InMemoryGameRepository()
 
     def queue(self) -> UUID:
         return self.games.queue_game(
-            experiment_id=self.experiment.id,
+            experiment_id=self.experiment_id,
             white=self.white,
             black=self.black,
             start_fen=START,
             queued_at=now(),
         )
 
-    def worker(self, model: FakeModelClient, games: SqlGameRepository | None = None) -> GameWorker:
+    def worker(self, model: FakeModelClient) -> GameWorker:
         return GameWorker(
-            games or self.games,
+            self.games,
             model_client=model,
             tool_server=McpToolServer(),
             now=now,
@@ -78,59 +79,8 @@ class Seeded:
 
 
 @pytest.fixture
-def seeded(database: Database) -> Seeded:
-    return Seeded(database)
-
-
-# --- the claim ----------------------------------------------------------------------------------
-
-
-def test_a_queued_game_is_stored_as_queued_with_no_turns(seeded: Seeded) -> None:
-    game_id = seeded.queue()
-
-    game = seeded.games.load_game(game_id)
-
-    assert game is not None
-    assert (game.status, game.result, game.finished_at, game.turns) == ("queued", None, None, [])
-
-
-def test_claiming_takes_the_oldest_queued_game_and_marks_it_running(seeded: Seeded) -> None:
-    first, second = seeded.queue(), seeded.queue()
-
-    claimed = seeded.games.claim_next_queued(claimed_at=now())
-
-    assert isinstance(claimed, ClaimedGame)
-    assert claimed.game_id == first
-    assert (claimed.white.id, claimed.black.id) == (seeded.white.id, seeded.black.id)
-    assert claimed.white.harness.name == "native-bare-v1"
-    assert claimed.experiment_id == seeded.experiment.id
-    assert claimed.start_fen == START
-    assert (seeded.status_of(first), seeded.status_of(second)) == ("running", "queued")
-
-
-def test_each_queued_game_is_claimed_exactly_once(seeded: Seeded) -> None:
-    first, second = seeded.queue(), seeded.queue()
-
-    claims = [seeded.games.claim_next_queued(claimed_at=now()) for _ in range(3)]
-
-    assert [c.game_id if c else None for c in claims] == [first, second, None]
-
-
-def test_workers_claiming_at_the_same_time_never_take_the_same_game(
-    database: Database, seeded: Seeded
-) -> None:
-    queued = {seeded.queue() for _ in range(6)}
-
-    def claim(_: int) -> UUID | None:
-        claimed = SqlGameRepository(database).claim_next_queued(claimed_at=now())
-        return claimed.game_id if claimed else None
-
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        results = list(pool.map(claim, range(12)))
-
-    taken = [game_id for game_id in results if game_id is not None]
-    assert len(taken) == len(set(taken)) == 6
-    assert set(taken) == queued
+def seeded() -> Seeded:
+    return Seeded()
 
 
 # --- the worker ---------------------------------------------------------------------------------
@@ -174,7 +124,7 @@ def test_each_game_is_played_under_its_own_request_id(
     assert [getattr(r, "request_id", None) for r in errors] == [f"game-{first}", f"game-{second}"]
 
 
-class StorageFailsOnce(SqlGameRepository):
+class StorageFailsOnce(InMemoryGameRepository):
     """Fails to store the first Turn it is given."""
 
     failed = False
@@ -187,15 +137,16 @@ class StorageFailsOnce(SqlGameRepository):
 
 
 def test_a_game_that_fails_does_not_stop_the_worker(
-    database: Database, seeded: Seeded, caplog: pytest.LogCaptureFixture
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
+    seeded = Seeded(StorageFailsOnce())
     broken, fine = seeded.queue(), seeded.queue()
 
     async def stop_when_idle(_: float) -> None:
         raise asyncio.CancelledError  # only reached once the queue is empty
 
     worker = GameWorker(
-        StorageFailsOnce(database),
+        seeded.games,
         model_client=FakeModelClient(submit_move(m) for m in ["e4", *FOOLS_MATE]),  # e4: lost
         tool_server=McpToolServer(),
         now=now,
@@ -246,7 +197,7 @@ def test_stopping_the_worker_mid_game_leaves_the_game_running(seeded: Seeded) ->
 
 def _create_running(seeded: Seeded) -> UUID:
     return seeded.games.create_game(
-        experiment_id=seeded.experiment.id,
+        experiment_id=seeded.experiment_id,
         white=seeded.white,
         black=seeded.black,
         start_fen=START,
@@ -417,18 +368,18 @@ def test_the_worker_sweeps_before_it_claims_and_still_plays_queued_games(seeded:
     assert (seeded.status_of(orphan), seeded.status_of(queued)) == ("aborted", "finished")
 
 
-def test_a_failing_sweep_does_not_stop_the_worker(database: Database, seeded: Seeded) -> None:
-    queued = seeded.queue()
-
-    class SweepFails(SqlGameRepository):
+def test_a_failing_sweep_does_not_stop_the_worker() -> None:
+    class SweepFails(InMemoryGameRepository):
         def running_games(self) -> list[RunningGame]:
             raise ConnectionError("database went away")
 
     async def stop_when_idle(_: float) -> None:
         raise asyncio.CancelledError
 
+    seeded = Seeded(SweepFails())
+    queued = seeded.queue()
     worker = GameWorker(
-        SweepFails(database),
+        seeded.games,
         model_client=FakeModelClient(submit_move(m) for m in FOOLS_MATE),
         tool_server=McpToolServer(),
         now=now,
