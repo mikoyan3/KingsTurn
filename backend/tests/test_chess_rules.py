@@ -222,6 +222,30 @@ def test_a_uci_move_the_piece_cannot_make_says_it_cannot_move_there(text: str, r
     assert raised.value.reason == reason
 
 
+@pytest.mark.parametrize(
+    ("fen", "text", "reason"),
+    [
+        (
+            "8/4P3/8/8/8/8/7k/K7 w - - 0 1",  # a pawn on e7, no promotion piece named
+            "e8",
+            "e8 is not a legal move in this position.",
+        ),
+        (
+            "4k3/8/8/3p4/4P3/8/2P5/4K3 w - - 0 1",  # only the e4 pawn can capture on d5
+            "cxd5",
+            "cxd5 is not a legal move in this position.",
+        ),
+    ],
+)
+def test_a_rejected_move_that_is_not_about_check_does_not_blame_the_king(
+    fen: str, text: str, reason: str
+) -> None:
+    with pytest.raises(MoveRejected) as raised:
+        read_move(chess.Board(fen), text)
+
+    assert raised.value.reason == reason
+
+
 @given(legal_positions())
 def test_every_legal_move_is_read_from_san_and_uci(board: chess.Board) -> None:
     for move in board.legal_moves:

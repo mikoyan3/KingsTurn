@@ -164,7 +164,9 @@ def _pseudo_legal_by(board: chess.Board, piece_type: chess.PieceType, target: st
     """Whether a ``piece_type`` piece could reach ``target`` but for the king's safety."""
     square = chess.parse_square(target)
     return any(
-        move.to_square == square and board.piece_type_at(move.from_square) == piece_type
+        move.to_square == square
+        and board.piece_type_at(move.from_square) == piece_type
+        and not board.is_legal(move)
         for move in board.pseudo_legal_moves
     )
 
