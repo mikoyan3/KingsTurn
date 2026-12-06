@@ -23,7 +23,12 @@ from kingsturn.application.game_worker import GameWorker
 from kingsturn.application.ports.games import GameNoLongerRunning, RunningGame
 from kingsturn.application.ports.model_client import ModelRequest, ModelResponse
 from kingsturn.domain.chess_rules import GameOutcome, Termination
-from kingsturn.domain.turns import InfrastructureEvent, TurnOutcome, TurnRecord
+from kingsturn.domain.turns import (
+    ForfeitReason,
+    InfrastructureEvent,
+    TurnOutcome,
+    TurnRecord,
+)
 from kingsturn.observability import bound_request_id
 
 FOOLS_MATE = ["f3", "e5", "g4", "Qh4#"]
@@ -333,6 +338,50 @@ def test_a_last_turn_that_was_stored_but_never_closed_keeps_its_own_events(
     assert game is not None
     assert (game.status, len(game.turns)) == ("aborted", 3)
     assert [e.kind for e in game.turns[2].infrastructure_events] == ["internal_error", "orphaned"]
+
+
+def test_a_game_whose_last_turn_was_a_forfeit_is_finished_as_a_loss_for_the_forfeiter(
+    seeded: Seeded,
+) -> None:
+    """The process died after storing White's Forfeit Turn and before finishing the Game (#100).
+
+    The rules had already decided the Game (ADR-0010), so the sweep finishes it as a loss for
+    White, with the Forfeit's reason and PGN, and adds no ``orphaned`` event to the Forfeit Turn.
+    """
+    game_id = _running_game_after_f3_e5(seeded)
+    after_e5 = chess.Board(START)
+    after_e5.push_san("f3")
+    after_e5.push_san("e5")
+    seeded.games.add_turn(
+        game_id,
+        TurnRecord(
+            ply=3,
+            color="white",
+            agent_id=seeded.white.id,
+            fen_before=after_e5.fen(),
+            turn_message="your move",
+            outcome=TurnOutcome.FORFEIT,
+            forfeit_reason=ForfeitReason.MODEL_CALL_LIMIT,
+        ),
+    )
+
+    assert asyncio.run(seeded.worker(FakeModelClient()).sweep()) == [game_id]
+
+    game = seeded.games.load_game(game_id)
+    assert game is not None
+    assert (game.status, game.result, game.termination, game.forfeit_reason) == (
+        "finished",
+        "0-1",
+        "forfeit",
+        "model_call_limit",
+    )
+    assert game.finished_at is not None
+    assert game.pgn is not None
+    assert "f3 e5" in game.pgn
+    assert 'KingsTurnTermination "forfeit"' in game.pgn
+    assert game.pgn.rstrip().endswith("0-1")
+    assert [t.outcome for t in game.turns] == ["move", "move", "forfeit"]
+    assert [e for t in game.turns for e in t.infrastructure_events] == []
 
 
 def test_each_swept_game_is_logged_with_its_id(
