@@ -11,6 +11,7 @@ stored as an ``internal_error`` event on the Turn, keeping the trace up to that 
 import json
 import logging
 from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Any
 
 import chess
@@ -27,7 +28,13 @@ from kingsturn.application.ports.model_client import (
     ToolResultMessage,
     UserMessage,
 )
-from kingsturn.application.ports.tools import ToolServer, ToolSession
+from kingsturn.application.ports.tools import ServerRefusal, ToolServer, ToolSession
+from kingsturn.application.tool_call_outcome import (
+    AcceptedMove,
+    IllegalMoveAttempt,
+    ToolCallOutcome,
+    ValidToolCall,
+)
 from kingsturn.application.turn_tools import TurnTools
 from kingsturn.domain.chess_rules import IllegalMoveKind
 from kingsturn.domain.harness import Agent
@@ -48,6 +55,13 @@ MALFORMED = "Malformed tool call: "
 logger = logging.getLogger(__name__)
 
 
+@dataclass(frozen=True)
+class _Malformed:
+    """A malformed tool call. The loop classifies these itself for now (ticket #101 moves it)."""
+
+    result: str
+
+
 async def play_turn(
     agent: Agent,
     board: chess.Board,
@@ -63,10 +77,9 @@ async def play_turn(
         fen_before=board.fen(),
         turn_message=turn_message,
     )
-    tools = TurnTools(board)
     try:
-        async with tool_server.open(tools, agent.harness.tool_set) as session:
-            await _Turn(agent, record, tools, session, model_client).run()
+        async with tool_server.open(TurnTools(board), agent.harness.tool_set) as session:
+            await _Turn(agent, record, session, model_client).run()
     except Exception as error:
         event = InfrastructureEvent.internal_error(error)
         if record.outcome != TurnOutcome.MOVE:
@@ -79,9 +92,6 @@ async def play_turn(
             "Turn %d (%s) kept its move despite an internal error", record.ply, record.color
         )
         record.infrastructure_events.append(event)
-    if tools.accepted_move is not None:
-        record.move_uci = tools.accepted_move.uci()
-        record.move_san = board.san(tools.accepted_move)
     return record
 
 
@@ -90,7 +100,6 @@ class _Turn:
         self,
         agent: Agent,
         record: TurnRecord,
-        tools: TurnTools,
         session: ToolSession,
         model_client: ModelClient,
     ) -> None:
@@ -98,7 +107,6 @@ class _Turn:
         self._harness = agent.harness
         self._budget = agent.harness.turn_budget
         self._record = record
-        self._tools = tools
         self._session = session
         self._model_client = model_client
         self._messages: list[Message] = [
@@ -210,49 +218,68 @@ class _Turn:
         record = self._record
         if record.outcome is not None:
             self._add_tool_call(
-                call, model_call_sequence, "Not run: the Turn had already ended.", "skipped"
+                call,
+                model_call_sequence,
+                "Not run: the Turn had already ended.",
+                ToolCallValidity.SKIPPED,
             )
             return
-        result, validity = await self._run_tool(call)
-        kind = (
-            self._tools.last_rejection_kind if validity == ToolCallValidity.ILLEGAL_MOVE else None
-        )
-        mismatch = self._tools.notation_mismatch if self._tools.accepted_move is not None else None
-        self._add_tool_call(call, model_call_sequence, result, validity, kind, mismatch)
-        self._messages.append(ToolResultMessage(call_id=call.id, content=result))
-        if self._tools.accepted_move is not None:
-            record.outcome = TurnOutcome.MOVE
-        elif record.illegal_move_attempts >= self._budget.max_illegal_move_attempts:
+        outcome = await self._run_tool(call)
+        self._record_outcome(call, model_call_sequence, outcome)
+        self._messages.append(ToolResultMessage(call_id=call.id, content=outcome.result))
+        if record.outcome is not None:
+            return
+        if record.illegal_move_attempts >= self._budget.max_illegal_move_attempts:
             self._forfeit(ForfeitReason.ILLEGAL_MOVE_LIMIT)
         elif record.malformed_tool_calls >= self._budget.max_malformed_tool_calls:
             self._forfeit(ForfeitReason.MALFORMED_TOOL_CALL_LIMIT)
 
-    async def _run_tool(self, call: ToolCall) -> tuple[str, ToolCallValidity]:
+    async def _run_tool(self, call: ToolCall) -> ToolCallOutcome | _Malformed:
         offered = [function.name for function in self._session.functions]
         if call.name not in offered:
-            return (
+            return _Malformed(
                 f"{MALFORMED}there is no tool named {call.name}. "
-                f"Available tools: {', '.join(offered)}.",
-                ToolCallValidity.MALFORMED,
+                f"Available tools: {', '.join(offered)}."
             )
         arguments = _json_object(call.arguments)
         if arguments is None:
-            return f"{MALFORMED}the arguments are not a JSON object.", ToolCallValidity.MALFORMED
-        self._tools.last_rejection = None
-        self._tools.last_rejection_kind = None
-        result = await self._session.call(call.name, arguments)
-        if result.is_error:
-            return f"{MALFORMED}{result.content}", ToolCallValidity.MALFORMED
-        if self._tools.last_rejection is not None:
-            return result.content, ToolCallValidity.ILLEGAL_MOVE
-        return result.content, ToolCallValidity.VALID
+            return _Malformed(f"{MALFORMED}the arguments are not a JSON object.")
+        outcome = await self._session.call(call.name, arguments)
+        if isinstance(outcome, ServerRefusal):
+            return _Malformed(f"{MALFORMED}{outcome.content}")
+        return outcome
+
+    def _record_outcome(
+        self, call: ToolCall, model_call_sequence: int, outcome: ToolCallOutcome | _Malformed
+    ) -> None:
+        """Store one classified tool call; an accepted move also ends the Turn with its move."""
+        match outcome:
+            case AcceptedMove(result=result, move=move, san=san, notation_mismatch=mismatch):
+                self._record.move_uci = move.uci()
+                self._record.move_san = san
+                self._record.outcome = TurnOutcome.MOVE
+                self._add_tool_call(
+                    call,
+                    model_call_sequence,
+                    result,
+                    ToolCallValidity.VALID,
+                    notation_mismatch=mismatch,
+                )
+            case IllegalMoveAttempt(result=result, kind=kind):
+                self._add_tool_call(
+                    call, model_call_sequence, result, ToolCallValidity.ILLEGAL_MOVE, kind
+                )
+            case ValidToolCall(result=result):
+                self._add_tool_call(call, model_call_sequence, result, ToolCallValidity.VALID)
+            case _Malformed(result=result):
+                self._add_tool_call(call, model_call_sequence, result, ToolCallValidity.MALFORMED)
 
     def _add_tool_call(
         self,
         call: ToolCall,
         model_call_sequence: int,
         result: str,
-        validity: str,
+        validity: ToolCallValidity,
         illegal_move_kind: IllegalMoveKind | None = None,
         notation_mismatch: bool | None = None,
     ) -> None:
@@ -264,7 +291,7 @@ class _Turn:
                 name=call.name,
                 arguments=call.arguments,
                 result=result,
-                validity=ToolCallValidity(validity),
+                validity=validity,
                 illegal_move_kind=illegal_move_kind,
                 notation_mismatch=notation_mismatch,
             )

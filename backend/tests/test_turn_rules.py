@@ -19,7 +19,7 @@ import pytest
 from mcp.server.mcpserver import MCPServer
 
 from fakes import FakeModelClient, Reply, rate_limited, submit_move, tool_call
-from kingsturn.adapters.mcp.server import McpToolServer, bare_tool_set
+from kingsturn.adapters.mcp.server import McpToolServer, Report, bare_tool_set
 from kingsturn.application.agent_loop import play_turn
 from kingsturn.application.ports.model_client import (
     ModelRequestRejected,
@@ -28,7 +28,8 @@ from kingsturn.application.ports.model_client import (
     ToolResultMessage,
     UserMessage,
 )
-from kingsturn.application.ports.tools import ToolServer, ToolSession
+from kingsturn.application.ports.tools import Toolbox, ToolServer, ToolSession
+from kingsturn.application.tool_call_outcome import ValidToolCall
 from kingsturn.application.turn_tools import TurnTools
 from kingsturn.domain.chess_rules import IllegalMoveKind
 from kingsturn.domain.harness import Agent, HarnessVersion, ToolCallProtocol, TurnBudget
@@ -329,13 +330,13 @@ def test_an_accepted_move_records_whether_its_san_signs_contradict_the_board(
 # --- tools that are not submit_move ------------------------------------------------------------
 
 
-def probe_tool_set(server: MCPServer, tools: object) -> None:
+def probe_tool_set(server: MCPServer, tools: Toolbox, report: Report) -> None:
     """A test-only Tool set: the bare Tools plus a Tool that is not a move."""
-    bare_tool_set(server, tools)
+    bare_tool_set(server, tools, report)
 
     @server.tool(name="probe", description="A test-only Tool that is not a move.")
     def probe(text: str) -> str:
-        return f"Probed: {text}"
+        return report(ValidToolCall(f"Probed: {text}"))
 
 
 def test_a_tool_other_than_submit_move_is_valid_and_never_an_illegal_move_attempt() -> None:
@@ -528,8 +529,9 @@ def test_a_session_close_error_after_an_accepted_move_keeps_the_move() -> None:
 
 
 def test_the_bare_tool_set_offers_the_function_definitions_pinned_in_the_experiments_log() -> None:
-    # The Tool descriptions and schemas are part of the Tool set version (docs/thesis/experiments.md):
-    # this pins them byte for byte, so a refactor of the Tools cannot change what the Model is offered.
+    # The Tool descriptions and schemas are part of the Tool set version
+    # (docs/thesis/experiments.md). This pins them byte for byte, so a refactor of the Tools
+    # cannot change what the Model is offered.
     model = FakeModelClient([submit_move("e4")])
 
     play(model)
@@ -540,7 +542,7 @@ def test_the_bare_tool_set_offers_the_function_definitions_pinned_in_the_experim
     ]
     assert json.dumps(offered) == (
         '[{"name": "submit_move", "description": "Submit your chess move in SAN (e.g. Nf3) or '
-        'UCI (e.g. g1f3). A legal move ends your turn; an illegal one is explained and you may '
+        "UCI (e.g. g1f3). A legal move ends your turn; an illegal one is explained and you may "
         'try again.", "parameters": {"type": "object", "properties": {"move": {"description": '
         '"The move in SAN or UCI.", "type": "string"}}, "required": ["move"]}}]'
     )
