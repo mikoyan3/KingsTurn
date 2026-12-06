@@ -18,6 +18,36 @@ Entry template:
 
 ---
 
+## 2026-12-06 — No plain-text lines left: uvicorn's access log replaced (#85)
+
+**Built:** `configure_logging` strips uvicorn's own handlers (its startup and error lines now go to
+the JSON root handler) and turns `uvicorn.access` off. `RequestIdMiddleware` logs one line per HTTP
+request instead, on `kingsturn.http`: `GET /api/health 200`, with `method`, `path`, `status_code`,
+`duration_ms` and the request ID. The JSON formatter drops uvicorn's `color_message` field.
+
+**Why this way:** The follow-up from #78. Two options were open: give uvicorn a JSON `log_config`, or
+replace its access log. Replacing it wins on content: uvicorn's access record has no request ID and no
+duration, so it could not be joined to the Game lines in Log Analytics. A `log_config` would also have
+to be passed on every launch (Dockerfile, `uv run uvicorn` on the host); doing it in
+`configure_logging` holds however uvicorn starts, because uvicorn imports the app (and so runs
+`create_app`) before its first server line. The query string is left out of `path` on purpose: it
+may carry values that do not belong in logs.
+
+**Surprises / problems:** A real uvicorn run showed `color_message`, uvicorn's copy of the message
+with terminal colour codes, as an extra JSON field; it is now dropped. In a test, `uvicorn.error`
+writes nothing unless uvicorn's own `LOGGING_CONFIG` is applied first (that is what sets it to INFO),
+so the tests apply it, as uvicorn does at start. With `--reload` (local Compose) the reloader
+process still prints its own plain line before the app is imported; it is dev-only.
+
+**AI-assisted development notes:** Decided and built by Claude on the owner's instruction, test-first
+at the logging seam (stdout after `configure_logging`, and a request through the app), then checked
+against a real uvicorn process: every line was JSON.
+
+**Open questions:** Azure's health probes will add one INFO line each. If that is noise in Log
+Analytics, filter `/api/health` to DEBUG.
+
+---
+
 ## 2026-12-06 — Record a Notation mismatch when a SAN sign contradicts the board (#77)
 
 **Built:** `read_move` now returns `ReadMove(move, notation_mismatch)`; the rule is in the domain

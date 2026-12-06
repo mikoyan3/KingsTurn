@@ -258,8 +258,12 @@ repository writes it to `tool_calls.notation_mismatch` (nullable `boolean`, expa
   (default WARNING, so their per-call INFO lines stay out, while their warnings are JSON too). The root
   handler also makes the MCP library's `logging.basicConfig()` (run whenever an `MCPServer` is built,
   i.e. every Turn) a no-op. Lines are one JSON object per line to stdout — `timestamp`, `level`, `logger`, `message`, `request_id`, any fields
-  passed with `extra={...}` as top-level keys, and `exc_info` with the traceback. Uvicorn's own access
-  and error logs keep their own handlers and are left as they are. `RequestIdMiddleware` (outermost) gives each HTTP request an ID —
+  passed with `extra={...}` as top-level keys, and `exc_info` with the traceback. Uvicorn's own
+  handlers are removed, so its startup and error lines (`uvicorn.error`) are JSON too, and its access
+  log is turned off (#85). Instead `RequestIdMiddleware` logs one INFO line per request on
+  `kingsturn.http` — message `GET /api/health 200` with `method`, `path` (never the query string),
+  `status_code` and `duration_ms` — under the request's ID, so a request can be joined to the lines it
+  caused. This is done in `configure_logging`, so it holds however uvicorn is started. `RequestIdMiddleware` (outermost) gives each HTTP request an ID —
   a safe incoming `X-Request-ID` (`[A-Za-z0-9._-]{1,64}`) is kept, otherwise a new UUID — binds it in a
   contextvar for the request and returns it in the `X-Request-ID` response header. A log-record factory
   stamps the ID on every record when it is created, so every handler sees it; a Game played inside
