@@ -2,7 +2,7 @@
 
 Errors while a Turn is played are recorded on that Turn (``test_games_api.py``). An error while
 storing cannot be trusted to be recorded the same way, so the runner marks the Game aborted as best
-it can and lets the error propagate.
+it can and lets the error propagate. These tests run on the in-memory Game repository (#97).
 """
 
 import asyncio
@@ -13,18 +13,11 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 import pytest
-from sqlalchemy import select
-from sqlalchemy.orm import Session
 
 from fakes import FakeModelClient, submit_move
+from game_seats import in_memory_seats
+from in_memory_games import InMemoryGameRepository
 from kingsturn.adapters.mcp.server import McpToolServer
-from kingsturn.adapters.persistence.database import Database
-from kingsturn.adapters.persistence.repositories import (
-    SqlConfigurationRepository,
-    SqlGameRepository,
-)
-from kingsturn.adapters.persistence.seed import seed_slice_one
-from kingsturn.adapters.persistence.tables import GameRow
 from kingsturn.application.game_runner import GameSetup, play_game
 from kingsturn.application.ports.tools import ToolSession
 from kingsturn.application.turn_tools import TurnTools
@@ -35,32 +28,27 @@ class StorageFailedError(Exception):
     pass
 
 
-class FailingTurnStorage(SqlGameRepository):
+class FailingTurnStorage(InMemoryGameRepository):
     """Stores Games normally but fails to store any Turn."""
 
     def add_turn(self, game_id: UUID, turn: TurnRecord) -> None:
         raise StorageFailedError("database went away")
 
 
-def setup(database: Database) -> GameSetup:
-    seed_slice_one(database)
-    configuration = SqlConfigurationRepository(database)
-    experiment = configuration.list_experiments()[0]  # the oldest: the v1 Experiment
-    white, black = (configuration.get_agent(agent.id) for agent in experiment.agents)
-    assert white is not None
-    assert black is not None
-    return GameSetup(experiment_id=experiment.id, white=white, black=black)
+def setup() -> GameSetup:
+    seats = in_memory_seats()
+    return GameSetup(experiment_id=seats.experiment_id, white=seats.white, black=seats.black)
 
 
 def test_a_storage_failure_aborts_the_game_and_propagates(
-    database: Database, caplog: pytest.LogCaptureFixture
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    games = FailingTurnStorage(database)
+    games = FailingTurnStorage()
 
     with pytest.raises(StorageFailedError):
         asyncio.run(
             play_game(
-                setup(database),
+                setup(),
                 model_client=FakeModelClient([submit_move("e4")]),
                 tool_server=McpToolServer(),
                 games=games,
@@ -68,8 +56,7 @@ def test_a_storage_failure_aborts_the_game_and_propagates(
             )
         )
 
-    with Session(database.engine) as session:
-        [game] = session.scalars(select(GameRow)).all()
+    [game] = games.all_games()
     assert game.status == "aborted"
     assert game.result is None
     assert game.finished_at is not None
@@ -89,12 +76,12 @@ class FailsOnClose:
         raise RuntimeError("session close failed")
 
 
-def test_a_session_close_error_after_an_accepted_move_keeps_the_move(database: Database) -> None:
-    games = SqlGameRepository(database)
+def test_a_session_close_error_after_an_accepted_move_keeps_the_move() -> None:
+    games = InMemoryGameRepository()
 
     game_id = asyncio.run(
         play_game(
-            setup(database),
+            setup(),
             model_client=FakeModelClient(submit_move(m) for m in ["f3", "e5", "g4", "Qh4#"]),
             tool_server=FailsOnClose(),
             games=games,
@@ -113,19 +100,17 @@ def test_a_session_close_error_after_an_accepted_move_keeps_the_move(database: D
         assert event.message == "RuntimeError: session close failed"
 
 
-def test_a_turn_message_template_that_cannot_be_rendered_aborts_the_game(
-    database: Database,
-) -> None:
+def test_a_turn_message_template_that_cannot_be_rendered_aborts_the_game() -> None:
     # Rendering happens in the Game runner, before play_turn. The Harness version is changed in
     # memory, for this Game only (ADR-0006): the stored Harness version is left as it is.
-    seeded = setup(database)
+    seeded = setup()
     broken_white = replace(
         seeded.white,
         harness=replace(seeded.white.harness, turn_message_template="Play {nonsense}."),
     )
     broken = replace(seeded, white=broken_white)
     model = FakeModelClient()
-    games = SqlGameRepository(database)
+    games = InMemoryGameRepository()
 
     game_id = asyncio.run(
         play_game(

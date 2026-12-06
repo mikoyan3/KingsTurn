@@ -68,6 +68,51 @@ check it can fail. A first draft had redundant tests; they were removed before t
 - Whether the Game-runner template test should move to the Turn seam when the Harness is rendered inside
   `play_turn`: that would be a production change, so it is not part of #95.
 
+## 2026-12-07 — In-memory Game repository and a shared contract suite (#97)
+
+**Built:** An in-memory adapter of the `GameRepository` port under `backend/tests/` (test support, not
+shipped), and a contract suite of 11 tests that runs against it and against the PostgreSQL adapter.
+Claim order, claiming marks a Game running, Turns, finishing and aborting, refusal of every write to a
+Game that is not running, and orphan-sweep idempotency are checked once for both. The worker and runner
+lifecycle tests (16 + 2) moved to the in-memory adapter and run with no database. The PostgreSQL-only
+guarantees (concurrent claims never overlap; a sweep waits for the runner's row lock) stay in a
+PostgreSQL-only file, and the lock test is new. No production code changed.
+
+**Why this way:** Spec #92 needs the port to be a real seam, and its Forfeit-versus-sweep fix needs a
+regression test at the worker seam that does not depend on Postgres. The contract came first, written
+against Postgres and passing unchanged, so it records today's behaviour before any fake exists. The
+in-memory adapter is then held to that contract, which is what makes it trustworthy: a fake that
+drifts from the real adapter would hide bugs. The fake reads its Agents from the seed's constants, so
+both worlds share ids and names.
+
+**Surprises / problems:**
+- The port has no read method, yet the worker tests assert on stored state. Reads go through
+  `load_game`, which only the Postgres adapter had. Both adapters now offer it to tests, and the
+  shared assertions use only attributes both expose. A read method on the port is the spec's
+  read-model work, not this ticket.
+- `SELECT ... FOR UPDATE` fails on a query with an outer join (`FOR UPDATE cannot be applied to the
+  nullable side of an outer join`). The lock test needs `with_for_update(of=GameRow)`, as the adapter
+  already does. Dropping that clause made the lock test fail, which confirms it tests the lock.
+- The worker tests used `datetime.now()`. Two queued Games can share a timestamp, and then the claim
+  order falls to a random UUID tie-break. A counter clock makes the order deterministic.
+- On this machine port 5432 was already bound by another worktree's database. `POSTGRES_HOST_PORT`
+  and `docker compose -p kt97` avoid the clash.
+- The in-memory adapter was written before its parameter was switched on, so the contract never showed
+  a red run on the in-memory side. The Postgres-only pass came first; the in-memory side passed on its
+  first run, which I read as a sign the contract matches the real adapter, not as proof of it.
+- The sweep's Forfeit bug from #92 is untouched on purpose: this ticket changes no behaviour.
+
+**AI-assisted development notes:** Implemented by Claude Code (Haiku 5.5) from the ticket. The contract
+was written and run against Postgres first, then the in-memory adapter was added. Verified in Docker:
+269 passed (was 249), ruff check and format, mypy, and the in-memory modules with an unreachable database URL.
+
+**Open questions:**
+- Should the port get a read method, or should the read model of candidate 2 provide it? Until then
+  tests depend on `load_game`, which is not part of the port.
+- The lock test waits for a sweep to block by polling `pg_stat_activity` (up to 10 s). It is
+  deterministic in outcome; the wait is the only timing in it.
+- `create_game`, the test-only start path, stays on the port here; #92 removes it.
+
 ## 2026-12-06 — No plain-text lines left: uvicorn's access log replaced (#85)
 
 **Built:** `configure_logging` strips uvicorn's own handlers (its startup and error lines now go to
