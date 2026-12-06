@@ -156,7 +156,15 @@ def _disambiguation_example(board: chess.Board, candidate: str) -> str:
         for move in board.legal_moves
         if move.to_square == square and board.piece_type_at(move.from_square) == piece_type
     )
-    return f"{candidate[0]}{chess.square_name(origins[0])[0]}{target}"
+    origin, others = origins[0], origins[1:]
+    name = chess.square_name(origin)
+    if all(chess.square_file(o) != chess.square_file(origin) for o in others):
+        origin_hint = name[0]
+    elif all(chess.square_rank(o) != chess.square_rank(origin) for o in others):
+        origin_hint = name[1]
+    else:
+        origin_hint = name
+    return f"{candidate[0]}{origin_hint}{target}"
 
 
 def _pseudo_legal_by(board: chess.Board, piece_type: chess.PieceType, target: str) -> bool:

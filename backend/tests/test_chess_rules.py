@@ -258,6 +258,18 @@ def test_a_uci_promotion_without_a_piece_asks_for_the_promotion_piece() -> None:
     )
 
 
+def test_an_ambiguity_hint_uses_the_rank_when_the_file_is_shared() -> None:
+    board = chess.Board("4k3/8/8/R7/8/8/7K/R7 w - - 0 1")  # rooks on a1 and a5 both reach a3
+
+    with pytest.raises(MoveRejected) as raised:
+        read_move(board, "Ra3")
+
+    assert raised.value.reason == (
+        "Ra3 is ambiguous: more than one piece can make it. "
+        "Add the origin file or rank (e.g. R1a3)."
+    )
+
+
 @given(legal_positions())
 def test_every_legal_move_is_read_from_san_and_uci(board: chess.Board) -> None:
     for move in board.legal_moves:
