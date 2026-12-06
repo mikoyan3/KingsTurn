@@ -89,7 +89,7 @@ def test_an_ambiguous_san_move_asks_for_the_origin() -> None:
 
     assert raised.value.reason == (
         "Ng3 is ambiguous: more than one piece can make it. "
-        "Add the origin file or rank (e.g. Nhg3)."
+        "Add the origin file or rank (e.g. Nfg3)."
     )
 
 
@@ -99,8 +99,112 @@ def test_a_move_that_leaves_the_king_in_check_says_so() -> None:
     with pytest.raises(MoveRejected) as raised:
         read_move(board, "h1h8")
 
+    assert raised.value.reason == "h1h8 is not a legal move: it would leave your king in check."
+
+
+def test_a_uci_move_from_an_empty_square_says_you_have_no_piece_there() -> None:
+    board = chess.Board("4k3/8/p7/8/8/8/8/4K3 b - - 0 1")  # the black pawn already stands on a6
+
+    with pytest.raises(MoveRejected) as raised:
+        read_move(board, "a7a6")
+
+    assert raised.value.reason == "a7a6 is not a legal move: you have no piece on a7."
+
+
+def test_a_san_move_by_a_piece_you_no_longer_have_says_none_can_make_it() -> None:
+    board = chess.Board("3rk3/8/8/8/8/8/8/4K3 w - - 0 1")  # the queens were traded
+
+    with pytest.raises(MoveRejected) as raised:
+        read_move(board, "Qxd8+")
+
     assert raised.value.reason == (
-        "h1h8 is not a legal move in this position: it would leave your king in check."
+        "Qxd8+ is not a legal move: none of your pieces can move to d8 as named "
+        "(you have no queen)."
+    )
+
+
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        (
+            "a6a5",
+            "a6a5 is not a legal move: your pawn on a6 is blocked by the white pawn on a5.",
+        ),
+        (
+            "a5",
+            "a5 is not a legal move: your pawn on a6 is blocked by the white pawn on a5.",
+        ),
+    ],
+)
+def test_a_pawn_move_onto_an_occupied_square_says_the_pawn_is_blocked(
+    text: str, reason: str
+) -> None:
+    board = chess.Board("4k3/8/p7/P7/8/8/8/4K3 b - - 0 1")  # a white pawn stands on a5
+
+    with pytest.raises(MoveRejected) as raised:
+        read_move(board, text)
+
+    assert raised.value.reason == reason
+
+
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        (
+            "a1a4",
+            "a1a4 is not a legal move: your rook on a1 is blocked by the white pawn on a2.",
+        ),
+        (
+            "Ra4",
+            "Ra4 is not a legal move: your rook on a1 is blocked by the white pawn on a2.",
+        ),
+    ],
+)
+def test_a_slide_through_a_piece_says_the_path_is_blocked(text: str, reason: str) -> None:
+    board = chess.Board("4k3/8/8/8/8/8/P7/R3K3 w - - 0 1")  # the a2 pawn stands in the rook's way
+
+    with pytest.raises(MoveRejected) as raised:
+        read_move(board, text)
+
+    assert raised.value.reason == reason
+
+
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        ("Kf7", "Kf7 is not a legal move: it would leave your king in check."),
+        ("g6f7", "g6f7 is not a legal move: it would leave your king in check."),
+    ],
+)
+def test_a_king_move_onto_an_attacked_square_says_it_leaves_the_king_in_check(
+    text: str, reason: str
+) -> None:
+    board = chess.Board("7k/r7/6K1/8/8/8/8/8 w - - 0 1")  # the a7 rook controls the whole 7th rank
+
+    with pytest.raises(MoveRejected) as raised:
+        read_move(board, text)
+
+    assert raised.value.reason == reason
+
+
+def test_an_ambiguous_rook_move_asks_for_the_origin_with_an_example() -> None:
+    board = chess.Board("4k3/8/8/8/8/8/K7/R5R1 w - - 0 1")  # rooks on a1 and g1 both reach e1
+
+    with pytest.raises(MoveRejected) as raised:
+        read_move(board, "Re1")
+
+    assert raised.value.reason == (
+        "Re1 is ambiguous: more than one piece can make it. "
+        "Add the origin file or rank (e.g. Rae1)."
+    )
+
+
+def test_unreadable_text_says_it_is_neither_san_nor_uci() -> None:
+    with pytest.raises(MoveRejected) as raised:
+        read_move(chess.Board(), "xyz")
+
+    assert raised.value.reason == (
+        "xyz cannot be read as a move in SAN (e.g. Nf3) or UCI (e.g. g1f3)."
     )
 
 

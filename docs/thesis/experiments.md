@@ -155,9 +155,13 @@ Applied by `kingsturn.domain.chess_rules` since #44 (python-chess underneath).
   `e1h1` castling accepted), then SAN (`O-O` and `0-0`, with or without `+`/`#`). Anything else is an
   Illegal move attempt. The Agent is told one of these reasons:
   - `No move was given.`
-  - `<move> is not a legal move in this position.`
-  - `<move> is not a legal move in this position: it would leave your king in check.` (UCI only)
-  - `<move> is ambiguous: more than one piece can make it. Add the origin file or rank (e.g. Nhg3).`
+  - `<move> is not a legal move: you have no piece on <square>.` (UCI)
+  - `<move> is not a legal move: none of your pieces can move to <square> as named (you have no <piece>).` (SAN)
+  - `<move> is not a legal move: your <piece> on <square> is blocked by the <colour> <piece> on <square>.` (pawn push or rook/bishop/queen slide, SAN and UCI)
+  - `<move> is not a legal move: it would leave your king in check.` (SAN and UCI)
+  - `<move> is ambiguous: more than one piece can make it. Add the origin file or rank (e.g. Rae1).`
+    (the example is built from the lowest-square candidate)
+  - `<move> is not a legal move in this position.` (fallback for every other illegal move)
   - `<move> cannot be read as a move in SAN (e.g. Nf3) or UCI (e.g. g1f3).`
 - **Endings.** Checkmate, stalemate and insufficient material end the Game. Threefold repetition and
   the fifty-move rule end it **as soon as a draw could be claimed**, because Agents have no way to claim
@@ -236,6 +240,15 @@ from tokens per call, since richer Tool sets and reasoning Models will cost more
 rejection messages give a reason (#76), notation mismatches are recorded (#77), and each Illegal move
 attempt's kind is stored (#79). No Experiment Game may be played until these ship together with
 `native-bare-v2` (5 Illegal move attempts per Turn).
+
+### Rejection wording change (2026-12-06, #76)
+
+On 2026-12-06 the rejection messages above replaced the single "is not a legal move in this position."
+(15 of the 17 rejections in `c10947ad` said nothing more). **Not versioned:** no Experiment Game exists
+and `c10947ad` is pre-baseline, so the change ships before `native-bare-v2` and becomes part of that
+baseline. The `<move> is not a legal move: it would leave your king in check.` message lost its
+"in this position" (wording unified); the ambiguity example is now built from the position instead of
+the fixed "Nhg3".
 
 ## Harness versions
 

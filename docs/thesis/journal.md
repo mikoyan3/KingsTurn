@@ -18,6 +18,36 @@ Entry template:
 
 ---
 
+## 2026-12-06 — Illegal move feedback names the reason (#76)
+
+**Built:** `read_move` now rejects with a specific reason per cause: no piece of yours on the origin
+square, none of your pieces (of that kind) can make the SAN move, a pawn or rook/bishop/queen is
+blocked by a named piece, the move leaves the king in check, ambiguous (with an example built from the
+position) and unreadable. Wording is recorded in `experiments.md`.
+
+**Why this way:** In the first real Game (#69, `c10947ad`) 15 of 17 rejections said only "is not a
+legal move in this position", although the system prompt promised "you are told why". An Agent that is
+never told why cannot correct itself, so the Illegal move limit measured the feedback, not the Model.
+Each reason is a separate code path and not one message with a variable part, so #79 can derive the
+stored Illegal move kind from the same branch that picks the message. Not versioned: no Experiment Game
+exists yet and #69 is pre-baseline (research-design §7).
+
+**Surprises / problems:** python-chess collapses nearly everything into `IllegalMoveError`, so the
+reasons are rebuilt from the board (pseudo-legal moves, empty-board attack geometry, squares between).
+SAN is harder than UCI: the origin must be inferred (for `a5` the pawn behind it). Two seam tests
+(`xyz` unreadable, and the existing wording) passed immediately because that wording already existed.
+The old ambiguity hint "Nhg3" was wrong advice for a rook, so the example is now built from the position.
+
+**AI-assisted development notes:** Test-first through `read_move` only, one reason per slice. A
+reviewer should look at the duplicated blocked-piece code for SAN and UCI.
+
+**Open questions:** The fallback "is not a legal move in this position" still covers a piece that cannot
+move there (e.g. a knight to a non-knight square), a capture of an own piece, and a repeated move: these
+are listed as Illegal move kinds in CONTEXT.md but have no agreed seam tests yet (#79 or a follow-up).
+A SAN pawn push from outside the start rank is described as "blocked" when it is really an impossible
+double step.
+n---
+
 ## 2026-12-06 — The log stream is JSON only, one line per record (#78)
 
 **Built:** `configure_logging` now installs its JSON handler on the root logger instead of on
