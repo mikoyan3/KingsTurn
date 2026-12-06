@@ -384,6 +384,11 @@ UCI (e.g. g1f3). A legal move ends your turn; an illegal one is explained and yo
 Parameter description: "The move in SAN or UCI." Results: `Move accepted: <SAN>.` or
 `Illegal move: <reason>` (reasons under *Chess rules*).
 
+**Unchanged by #99 (2026-12-07, spec #90):** the Turns' Tools now return a Tool call outcome instead of
+leaving flags behind. The descriptions, the parameter schema, the result texts and the stored trace are
+byte-for-byte the same, pinned by a test, so there is no new Tool set version and no new Harness version.
+Existing Games read the same.
+
 ## Metric definitions
 
 Version 1, decided 2026-12-03. **Winning chances** W ∈ [−1, 1] from an Evaluation in centipawns:

@@ -93,6 +93,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- The Turn's Tools classify each tool call and return a typed Tool call outcome (#99, spec #90): an
+  accepted move (with its Notation mismatch), an Illegal move attempt (with its Illegal move kind) or a
+  valid call. The Agent loop records the outcome and no longer reads or resets flags on the Tools. The
+  stored trace, the result texts and the Tool descriptions are unchanged (no new Tool set version).
 - Infrastructure event kinds are one domain enumeration, `InfrastructureEventKind` (#96, spec #93). The
   stored and served strings are unchanged (`provider_unavailable`, `request_rejected`, `not_configured`,
   `transient_failure`, `internal_error`, `orphaned`); no migration.
