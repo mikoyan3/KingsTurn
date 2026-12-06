@@ -105,6 +105,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   with the raw request and response; `null` token counts become 0; 401/403/404 and Entra authentication
   failures are `ModelClientNotConfigured`; token-endpoint outages are retried as `ProviderUnavailable`,
   which now keeps the raw request and body and flags read timeouts as `possibly_billed`.
+- The Turn rules are tested at the `play_turn` seam (#95, spec #90): the fake Model client and the real
+  in-process MCP tool server, without PostgreSQL, HTTP or the worker. HTTP tests keep smoke tests that a
+  Game's Turns, tool-call fields and events are served. No behaviour change.
 
 ### Fixed
 

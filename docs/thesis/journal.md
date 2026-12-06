@@ -18,6 +18,56 @@ Entry template:
 
 ---
 
+## 2026-12-07 — Turn rules tested at the play_turn seam (#95, spec #90)
+
+**Built:** `backend/tests/test_turn_rules.py`: 23 tests that play one Turn with `play_turn`, the scripted
+fake Model client and the real in-process MCP tool server. No PostgreSQL, no HTTP, no worker; the module
+runs in about two seconds. The tests assert only on the returned `TurnRecord` (and on the `ToolCallRecord`
+and `InfrastructureEvent` values inside it) and on the messages the fake Model received. The Turn rules
+moved out of the HTTP module: illegal move attempts and their Forfeit, the Illegal move kind and the
+Notation mismatch on each tool call, Malformed tool calls and their Forfeit, skipped calls, the model-call
+limit, empty replies, the no-tool-call reminder, transient failures, Provider-unavailable and
+rejected-request aborts, internal errors, and a session that fails to close after an accepted move. The
+HTTP module keeps smoke tests that a Game's Turns, tool-call fields and events are served. No production
+code changed.
+
+**Why this way:** This is a prefactor for the Turn's Tools refactor (#90) and the model-call recording
+change (#93), both of which touch the Agent loop. Before changing the loop, the Turn rules need tests that
+survive the change. A test that runs a whole Game through HTTP, Postgres and the background worker is slow,
+and when it fails it does not say which rule broke. A test at `play_turn` names the rule in its name and
+asserts the record the researcher's data is built from. The seam is also the one the spec names, so the
+refactor's tests and these tests are the same tests.
+
+**Surprises / problems:**
+- The raw-SQL test that changed a Harness version's template cannot move to `play_turn`: the template is
+  rendered by the Game runner before `play_turn` is called, so `play_turn` never sees the template. That
+  behaviour stays one level up, in `test_game_runner.py`, with the Harness replaced in memory with
+  `dataclasses.replace` for that Game only. The stored Harness version is not touched (ADR-0006). The
+  Turn-level Harness test (a budget set on an Agent built in the test) covers what `play_turn` does with a
+  Harness version.
+- Logging assertions are not Turn record assertions, so the one that checks the full text of a long
+  internal error is logged stayed in the HTTP module, renamed.
+- The NUL tests stay in the HTTP module: the `nul_replaced` flag is set by the persistence layer, not on
+  the Turn record.
+- The sanity check: each moved test was flipped to a wrong expected value, on a copy of the tests inside
+  the container. All 24 flips turned red for the reason named in the flip, except the budget flip, which
+  turned red because the scripted Model ran out of replies (the Turn did not forfeit, so it asked for a
+  second model call). That is a red, but a different one from an assertion.
+- Docker: the compose file publishes PostgreSQL on 5432, which another stack already held on this machine.
+  Running with `POSTGRES_HOST_PORT` set to a free port and `docker compose -p kt95` avoided the clash.
+
+**AI-assisted development notes:** Written by a Claude Code agent (Haiku 5.5) working from ticket #95 and
+spec #90, test-first in the sense that each moved test was written against the seam and then flipped to
+check it can fail. A first draft had redundant tests; they were removed before the PR.
+
+**Open questions:**
+- No test covers "a Tool that is not `submit_move` is not counted as an Illegal move attempt": there is no
+  second Tool yet. The first Tool of a new Tool set should add that test at this seam.
+- The session-close test now exists both here and in `test_game_runner.py`. Once the in-memory Game
+  repository from #92 exists, the runner-level copy may be redundant.
+- Whether the Game-runner template test should move to the Turn seam when the Harness is rendered inside
+  `play_turn`: that would be a production change, so it is not part of #95.
+
 ## 2026-12-06 — No plain-text lines left: uvicorn's access log replaced (#85)
 
 **Built:** `configure_logging` strips uvicorn's own handlers (its startup and error lines now go to
