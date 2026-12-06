@@ -229,10 +229,17 @@ The catalogue is in [`experiments.md`](experiments.md). See
   - 15 model calls per Turn;
   - 8K output tokens per call for non-reasoning Models and 16K for reasoning Models (hidden reasoning
     included);
-  - 3 Illegal move attempts per Turn;
+  - 5 Illegal move attempts per Turn (3 until 2026-12-06, see the update below);
   - 3 Malformed tool calls per Turn;
   - 500-character Notes.
-- An illegal `submit_move` is answered with the reason, and the Agent may try again.
+- An illegal `submit_move` is answered with the reason, and the Agent may try again. The reason is
+  specific: no piece of the Agent's own on the origin square; that piece cannot move there; the path is
+  blocked; the move would leave the king in check; the move is ambiguous; the move cannot be read.
+- Every Illegal move attempt is stored with its **kind**: the reason above, plus "repeats a move
+  already played". The kind is worked out when the move is rejected, not reconstructed later.
+- A SAN move whose capture (`x`) or check (`+`/`#`) sign contradicts the board is played as the move
+  it names, and a **Notation mismatch** is recorded on that tool call. An omitted sign is not a
+  mismatch.
 - A move that cannot be read as SAN or UCI is an Illegal move attempt. A Malformed tool call means
   breaking the Tool-call protocol itself.
 - Exceeding a limit is a **Forfeit**, and a Forfeit loses the Game.
@@ -277,6 +284,31 @@ their own moves.
 - Time controls.
 - A per-Game allowance of 5 failures. This was briefly considered; the researcher kept the per-Turn
   limits once it was clear that a single illegal attempt does not end the Turn.
+- Strict notation (a wrong `x`/`+` counts as an Illegal move attempt): it would forfeit Games over
+  notation slips. Lenient notation without a record: it silently loses a sign that the Agent misread
+  the board, which is hidden leniency of the kind ADR-0007 rejects.
+- Classifying Illegal move attempts only in `analysis/`: the move reader already knows why it rejects
+  a move, so the same logic would live in two places.
+- Removing the Illegal-move limit: chess would decide every Game, but a hopeless Agent could spend up
+  to 15 calls on every Turn.
+
+**Update 2026-12-06, after the first real Game (#69):** the first gpt-4.1-mini self-play Game ended
+**by Forfeit** on ply 62, with 17 Illegal move attempts in 31 moves. It was not decided over the board.
+The rejections also gave no reason: 15 of 17 said only "is not a legal move in this position", although
+this section and the system prompt promise one. In triage the researcher decided:
+
+1. **The rejection reason is fixed now and noted in `experiments.md`** (#76). It is not versioned,
+   because no Experiment Game exists yet. The #69 Game counts as pre-baseline.
+2. **Notation mismatches are accepted but recorded** (#77). The move is played, and the wrong sign is
+   kept as data on how the Agent reads the board.
+3. **The kind of each Illegal move attempt is stored when the move is played** (#79).
+4. **The default Illegal-move limit is raised from 3 to 5 per Turn now.** Three attempts measured
+   format compliance as much as chess. A reasoned rejection (decision 1) needs room to be acted on.
+   An attempt costs one model call, so the 15-call cap still bounds a Turn's cost. This was decided
+   before collecting more data, on purpose: the limit should be settled before any Experiment Game,
+   and the stored kinds (decision 3) will show whether 5 is still too tight. Harness versions are
+   immutable (ADR-0006), and `native-bare-v1`'s system prompt says "Three illegal moves", so the new
+   limit ships as a new Harness version, `native-bare-v2`.
 
 ## 8. Variety between Games and colour assignment
 
