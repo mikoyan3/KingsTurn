@@ -49,7 +49,8 @@ this deletes all local data).
 - Apply them by hand: `docker compose run --rm migrate` (or, on the host,
   `uv run python -m kingsturn.adapters.persistence.migrations` with `KINGSTURN_DATABASE_URL` set).
 - After migrating, the same command inserts the **seeded configuration** if it is missing: the Slice 1
-  Experiment, Harness version `native-bare-v1` and two Agents (`adapters/persistence/seed.py`). A
+  Experiments, Harness versions `native-bare-v1` and `native-bare-v2` and two Agents each
+  (`adapters/persistence/seed.py`; it only inserts what is missing, so an older database gains the v2 rows). A
   schema-drift test fails if a migration and the ORM tables disagree.
 - Playing a Game needs a model client: set `KINGSTURN_FOUNDRY_ENDPOINT` (and an Azure CLI sign-in or
   `KINGSTURN_FOUNDRY_API_KEY`), then `POST /api/games` with an Experiment and two of its Agents

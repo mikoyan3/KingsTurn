@@ -44,7 +44,7 @@ class Seeded:
     def __init__(self, database: Database) -> None:
         seed_slice_one(database)
         configuration = SqlConfigurationRepository(database)
-        [self.experiment] = configuration.list_experiments()
+        self.experiment = configuration.list_experiments()[0]  # the oldest: the v1 Experiment
         white, black = (configuration.get_agent(a.id) for a in self.experiment.agents)
         assert white is not None
         assert black is not None

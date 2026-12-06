@@ -7,6 +7,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- Harness `native-bare-v2` (#81): 5 Illegal move attempts per Turn instead of 3, system prompt says
+  "Five". Seeded with two Agents (gpt-4.1-mini, Llama-3.3-70B-Instruct) in a new Experiment
+  "Slice 1: native-bare-v2 baseline"; `native-bare-v1` is unchanged and an already-seeded database gains
+  the v2 rows when the seed runs.
 - Project foundation: monorepo layout, documentation system (ADRs, glossary, architecture, guides,
   thesis journal), Claude Code agent instructions and skill configuration.
 - Walking skeleton: FastAPI backend with `/api/health`, React + TypeScript frontend that calls it,

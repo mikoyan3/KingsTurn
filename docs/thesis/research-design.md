@@ -310,6 +310,16 @@ this section and the system prompt promise one. In triage the researcher decided
    immutable (ADR-0006), and `native-bare-v1`'s system prompt says "Three illegal moves", so the new
    limit ships as a new Harness version, `native-bare-v2`.
 
+   **Where `native-bare-v2` goes (#81, 2026-12-06):** its Agents are in a **new Experiment**, "Slice 1:
+   native-bare-v2 baseline", not the existing Slice 1 Experiment. ADR-0006 and §2 allow several Harness
+   versions in one Experiment, but that is meant for deliberate head-to-head comparison of variants. Here
+   v2 is the new default and the baseline; the v1 Games (the #69 Game, 17 Illegal move attempts) are
+   pre-baseline. Ratings and metrics are computed per Experiment over all its Games, so putting v2 Agents in
+   the v1 Experiment would pool them with data we decided not to count. A separate Experiment keeps both
+   clean, and lets seeding an existing database insert only new rows instead of changing the membership of an
+   Experiment that already has Games. If v1 vs v2 is ever wanted head-to-head, it is a new Experiment with
+   both.
+
 ## 8. Variety between Games and colour assignment
 
 **Question:** How do Games differ from each other, and who plays White?
