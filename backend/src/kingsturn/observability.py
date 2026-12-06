@@ -94,16 +94,27 @@ _install_record_factory()
 _HANDLER_NAME = "kingsturn-json"
 
 
-def configure_logging(level: str = "INFO") -> None:
-    """Send KingsTurn's log records to stdout as JSON lines. Safe to call more than once."""
-    logger = logging.getLogger("kingsturn")
-    logger.setLevel(level)
-    if any(handler.get_name() == _HANDLER_NAME for handler in logger.handlers):
+_THIRD_PARTY_LOGGERS = ("httpx", "httpcore", "azure")
+
+
+def configure_logging(level: str = "INFO", third_party_level: str = "WARNING") -> None:
+    """Send every log record to stdout as one JSON line. Safe to call more than once.
+
+    The JSON handler sits on the root logger, so KingsTurn's own records (``kingsturn.*``, at
+    ``level``) and third-party ones (``httpx``, ``httpcore``, ``azure.*``, at ``third_party_level``)
+    share one stream. Having a root handler also makes the MCP library's later
+    ``logging.basicConfig()`` call (it runs whenever an ``MCPServer`` is built) do nothing.
+    """
+    logging.getLogger("kingsturn").setLevel(level)
+    for name in _THIRD_PARTY_LOGGERS:
+        logging.getLogger(name).setLevel(third_party_level)
+    root = logging.getLogger()
+    if any(handler.get_name() == _HANDLER_NAME for handler in root.handlers):
         return
     handler = logging.StreamHandler(sys.stdout)
     handler.set_name(_HANDLER_NAME)
     handler.setFormatter(JsonFormatter())
-    logger.addHandler(handler)
+    root.addHandler(handler)
 
 
 class RequestIdMiddleware:

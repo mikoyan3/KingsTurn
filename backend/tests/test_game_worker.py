@@ -519,3 +519,22 @@ def test_a_game_swept_while_it_is_played_stays_aborted_and_the_worker_goes_on(
         (logging.WARNING, True)
     ]
     assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
+
+
+def test_a_game_swept_while_it_is_played_is_not_reported_as_over(
+    seeded: Seeded, caplog: pytest.LogCaptureFixture
+) -> None:
+    swept_during_play = seeded.queue()
+
+    def sweep_then_move(_: ModelRequest) -> Reply:
+        sweep_orphaned_games(seeded.games, now)
+        return submit_move("f3")
+
+    worker = seeded.worker(FakeModelClient([sweep_then_move]))
+
+    with caplog.at_level(logging.INFO):
+        asyncio.run(worker.run_once())
+
+    messages = [r.getMessage() for r in caplog.records if str(swept_during_play) in r.getMessage()]
+    assert f"Game {swept_during_play} was closed by another worker (swept); stopping" in messages
+    assert f"Game {swept_during_play} is over" not in messages

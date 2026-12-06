@@ -67,7 +67,7 @@ class GameWorker:
         with self._request_context(f"game-{claimed.game_id}"):
             logger.info("Playing Game %s", claimed.game_id)
             try:
-                await play_recorded_game(
+                completed = await play_recorded_game(
                     claimed.game_id,
                     GameSetup(
                         experiment_id=claimed.experiment_id,
@@ -83,7 +83,8 @@ class GameWorker:
             except Exception:
                 logger.error("Game %s failed and was not completed", claimed.game_id)
             else:
-                logger.info("Game %s is over", claimed.game_id)
+                if completed:
+                    logger.info("Game %s is over", claimed.game_id)
         return claimed.game_id
 
     async def sweep(self) -> list[UUID]:

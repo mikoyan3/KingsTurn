@@ -6,11 +6,14 @@ A retried model call and a failed database health check each leave exactly one W
 
 import json
 import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from mcp.server.mcpserver import MCPServer
 
 from fakes import FakeClock
 from kingsturn.adapters.persistence.database import Database
@@ -18,7 +21,7 @@ from kingsturn.adapters.providers.foundry import FoundryModelClient
 from kingsturn.application.ports.model_client import ModelRequest, UserMessage
 from kingsturn.config import Settings
 from kingsturn.main import AppDependencies, create_app
-from kingsturn.observability import JsonFormatter, bound_request_id
+from kingsturn.observability import JsonFormatter, bound_request_id, configure_logging
 
 PASSWORD = "s3cret-pass"  # noqa: S105 - a fake credential the logs must not contain
 
@@ -135,3 +138,92 @@ def test_log_lines_outside_a_request_have_no_request_id() -> None:
     assert line["request_id"] is None
     assert line["message"] == "hello"
     assert line["logger"] == "kingsturn.test"
+
+
+# --- the stdout stream: JSON only, one line per record (#78) -------------------------------------
+
+_THIRD_PARTY = ("httpx", "httpcore", "azure")
+
+
+@contextmanager
+def clean_logging() -> Iterator[None]:
+    """Run with no log handlers installed (pytest's own included), then restore everything."""
+    root = logging.getLogger()
+    names = ("kingsturn", *_THIRD_PARTY)
+    saved = [(logging.getLogger(n), list(logging.getLogger(n).handlers)) for n in names]
+    saved_levels = [(logging.getLogger(n), logging.getLogger(n).level) for n in names]
+    saved_propagate = logging.getLogger("kingsturn").propagate
+    root_handlers, root_level = list(root.handlers), root.level
+    root.handlers.clear()
+    for logger, _ in saved:
+        logger.handlers.clear()
+    try:
+        yield
+    finally:
+        _restore(root, names, saved, saved_levels, saved_propagate, root_handlers, root_level)
+
+
+def _restore(
+    root: logging.Logger,
+    names: tuple[str, ...],
+    saved: list[tuple[logging.Logger, list[logging.Handler]]],
+    saved_levels: list[tuple[logging.Logger, int]],
+    saved_propagate: bool,
+    root_handlers: list[logging.Handler],
+    root_level: int,
+) -> None:
+    for logger in (root, *(logging.getLogger(n) for n in names)):
+        logger.handlers.clear()
+    root.handlers.extend(root_handlers)
+    root.setLevel(root_level)
+    for logger, handlers in saved:
+        logger.handlers.extend(handlers)
+    for logger, level in saved_levels:
+        logger.setLevel(level)
+    logging.getLogger("kingsturn").propagate = saved_propagate
+
+
+def test_a_kingsturn_record_is_one_json_line_even_after_the_mcp_library_configures_logging(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with clean_logging():
+        configure_logging("INFO")
+        MCPServer("kingsturn")  # the MCP library calls logging.basicConfig() when a server is built
+
+        logging.getLogger("kingsturn.test").info("hello from kingsturn")
+
+    captured = capsys.readouterr()
+    [line] = captured.out.splitlines()
+    assert json.loads(line)["message"] == "hello from kingsturn"
+    assert captured.err == ""
+
+
+def test_third_party_records_are_written_as_json_at_the_configured_level(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with clean_logging():
+        configure_logging("INFO", third_party_level="DEBUG")
+
+        logging.getLogger("httpx").debug("HTTP Request: POST https://foundry.test")
+        logging.getLogger("azure.identity").debug("token requested")
+
+    lines = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert [(line["logger"], line["message"]) for line in lines] == [
+        ("httpx", "HTTP Request: POST https://foundry.test"),
+        ("azure.identity", "token requested"),
+    ]
+
+
+def test_by_default_third_party_info_is_dropped_and_their_warnings_are_json(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with clean_logging():
+        logging.getLogger().setLevel(logging.INFO)  # as basicConfig(level=INFO) used to leave it
+        configure_logging("INFO")
+
+        logging.getLogger("httpx").info("HTTP Request: POST https://foundry.test")
+        logging.getLogger("azure.core.pipeline").info("Request URL: 'https://login.test'")
+        logging.getLogger("azure.identity").warning("token expires soon")
+
+    [line] = capsys.readouterr().out.splitlines()
+    assert json.loads(line)["message"] == "token expires soon"
