@@ -13,7 +13,7 @@ from uuid import UUID
 from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session
 
-from game_seats import START, postgres_seats
+from game_seats import START, in_memory_seats, postgres_seats
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.repositories import SqlGameRepository
 from kingsturn.adapters.persistence.tables import GameRow
@@ -50,19 +50,34 @@ def test_workers_claiming_at_the_same_time_never_take_the_same_game(database: Da
     assert set(taken) == queued
 
 
+def test_the_in_memory_seats_match_the_seeded_database(database: Database) -> None:
+    """The in-memory seats copy the seed's values by hand; this keeps them from drifting apart."""
+    assert in_memory_seats() == postgres_seats(database)
+
+
 def _wait_until_a_query_waits_for_a_lock(database: Database) -> None:
-    """Block until some statement of this database is waiting on a lock (or give up)."""
+    """Block until the sweep's locking statement is waiting on the Game's row lock (or give up).
+
+    Scoped to the sweep's statement: the Game select that ``abort_orphaned_game`` locks. Its text
+    starts ``SELECT games.id``; the ``FOR UPDATE`` sits past the 1024 bytes ``pg_stat_activity``
+    keeps of a query, so the filter cannot look for it. Another connection waiting on a lock
+    therefore cannot satisfy the poll.
+    """
     deadline = time.monotonic() + 10
     waiting = text(
-        "SELECT count(*) FROM pg_stat_activity "
-        "WHERE wait_event_type = 'Lock' AND datname = current_database()"
+        "SELECT query FROM pg_stat_activity "
+        "WHERE wait_event_type = 'Lock' AND datname = current_database() "
+        "AND pid <> pg_backend_pid() AND query ILIKE 'SELECT games.id%'"
     )
-    with database.engine.connect() as connection:
-        while time.monotonic() < deadline:
-            if connection.execute(waiting).scalar_one():
-                return
-            time.sleep(0.01)
-    raise AssertionError("the sweep never waited for the Game's row lock")
+    seen: list[str] = []
+    while time.monotonic() < deadline:
+        # A new connection per poll: Postgres caches pg_stat_activity within one transaction.
+        with database.engine.connect() as connection:
+            seen = [row[0] for row in connection.execute(waiting)]
+        if seen:
+            return
+        time.sleep(0.01)
+    raise AssertionError(f"the sweep never waited for the Game's row lock; saw {seen!r}")
 
 
 def test_a_sweep_waits_for_the_runner_that_holds_the_game_row(database: Database) -> None:
