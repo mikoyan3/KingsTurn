@@ -27,9 +27,11 @@ from kingsturn.domain.harness import (
     TurnBudget,
 )
 from kingsturn.domain.turns import (
+    ForfeitReason,
     InfrastructureEvent,
     ModelCallRecord,
     ToolCallRecord,
+    TurnOutcome,
     TurnRecord,
 )
 
@@ -226,18 +228,7 @@ class SqlGameRepository:
                 .order_by(GameRow.started_at, GameRow.id)
                 .options(selectinload(GameRow.turns))
             )
-            return [
-                RunningGame(
-                    game_id=game.id,
-                    experiment_id=game.experiment_id,
-                    white=agent_from_row(game.white_agent),
-                    black=agent_from_row(game.black_agent),
-                    start_fen=game.start_fen,
-                    moves_uci=tuple(t.move_uci for t in game.turns if t.move_uci is not None),
-                    stored_turns=len(game.turns),
-                )
-                for game in session.scalars(statement)
-            ]
+            return [_running_game(game) for game in session.scalars(statement)]
 
     def abort_orphaned_game(
         self,
@@ -286,6 +277,25 @@ class SqlGameRepository:
                 )
             )
             return session.scalars(statement).one_or_none()
+
+
+def _running_game(game: GameRow) -> RunningGame:
+    """What the stale-Game sweep needs of a running Game, from its stored Turns (#68, #100)."""
+    last = game.turns[-1] if game.turns else None
+    return RunningGame(
+        game_id=game.id,
+        experiment_id=game.experiment_id,
+        white=agent_from_row(game.white_agent),
+        black=agent_from_row(game.black_agent),
+        start_fen=game.start_fen,
+        moves_uci=tuple(t.move_uci for t in game.turns if t.move_uci is not None),
+        last_outcome=None if last is None else TurnOutcome(last.outcome),
+        last_forfeit_reason=(
+            None
+            if last is None or last.forfeit_reason is None
+            else ForfeitReason(last.forfeit_reason)
+        ),
+    )
 
 
 def _lock_running_game(session: Session, game_id: UUID) -> GameRow:

@@ -303,6 +303,15 @@ already played now ends with `<move> was already played on move <N>.`, e.g. `a5 
 this position. a5 was already played on move 3.` Not versioned for the same reason as #76: no
 Experiment Game exists yet, so it becomes part of the `native-bare-v2` baseline.
 
+### Sweep of a Game decided by a Forfeit (2026-12-07, #100)
+
+Before #100 the start-up sweep aborted a Game whose worker died after its Forfeit Turn was stored and
+before the Game was closed. That Game is now finished as a loss for the forfeiting side (result `1-0`
+or `0-1`, termination `forfeit`, its Forfeit reason, PGN as a normal Forfeit). **Not migrated:** no
+Experiment Game exists yet and no stored Game was changed, so any Game already aborted this way keeps
+its `aborted` status and `*` result in the database. Any future analysis that counts such Games as
+Aborted Games (not Forfeit losses) must say so.
+
 ## Harness versions
 
 | Harness id | Version | Date | Change | PR |

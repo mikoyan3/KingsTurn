@@ -97,3 +97,31 @@ forever would hang the Game.
   replayed by scheduling, #26), but never corrupted: an `aborted` Game cannot gain Turns or flip to
   `finished`. The overlap loses at most the Games in play during a deploy; a lease/heartbeat (#35) would
   remove even that.
+
+### Amendment (2026-12-07, #100): a Forfeit stored before its Game is closed finishes the Game
+
+- **Why:** a Forfeit ends a Game by the rules (ADR-0010). The runner stores the Forfeit Turn first and
+  finishes the Game second, so a process that died in between left a Game the rules had already
+  decided. The #68 sweep counted stored Turns against moves, took every Turn without a move for an
+  aborted one, and aborted that Game with an `orphaned` event on the Forfeit Turn. So the Game was
+  dropped from Experiment results when it should have counted as a loss.
+- **The rule:** the sweep decides from the stored outcome of the Game's last stored Turn, not from
+  counts:
+  - last Turn a **Forfeit** → the Game is **finished** as a loss for the forfeiting side (the Turn's
+    colour: the side to move after the stored moves), with result `1-0` or `0-1`, termination
+    `forfeit`, the Forfeit's reason as stored, and the PGN the runner builds for a Forfeit. No
+    `orphaned` event is added: the Forfeit Turn is complete;
+  - last Turn **aborted** → as before: the `orphaned` event is added to that Turn and the Game is
+    aborted;
+  - otherwise (a Move, or no Turn yet) → as before: an interrupted aborted Turn is stored and the Game
+    is aborted.
+- **One transaction, still idempotent:** the Forfeit case closes the Game with the repository's
+  `finish_game`, which locks the row, refuses a Game that is not `running` (`GameNoLongerRunning`) and
+  writes nothing then. The sweep reads that refusal as "already closed", so a second sweep, or a sweep
+  racing another one, changes nothing.
+- **Not covered:** a Game whose last stored Move ended it (mate, or a draw by the rules) and whose
+  worker died before closing it is still aborted by the third case. The #100 ticket does not cover it;
+  it is the same kind of loss and is left open for a decision.
+- **No migration:** Games already swept as aborted in this situation keep their stored state. No
+  schema change; `GameRepository.running_games` now reports the last stored Turn's outcome and Forfeit
+  reason instead of a count of stored Turns.

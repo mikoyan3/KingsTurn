@@ -16,14 +16,19 @@ import pytest
 
 from fakes import FakeModelClient, Reply, submit_move
 from game_seats import START, in_memory_seats
-from in_memory_games import InMemoryGameRepository
+from in_memory_games import InMemoryGameRepository, StoredGame
 from kingsturn.adapters.mcp.server import McpToolServer
 from kingsturn.application.game_sweep import sweep_orphaned_games
 from kingsturn.application.game_worker import GameWorker
 from kingsturn.application.ports.games import GameNoLongerRunning, RunningGame
 from kingsturn.application.ports.model_client import ModelRequest, ModelResponse
 from kingsturn.domain.chess_rules import GameOutcome, Termination
-from kingsturn.domain.turns import InfrastructureEvent, TurnOutcome, TurnRecord
+from kingsturn.domain.turns import (
+    ForfeitReason,
+    InfrastructureEvent,
+    TurnOutcome,
+    TurnRecord,
+)
 from kingsturn.observability import bound_request_id
 
 FOOLS_MATE = ["f3", "e5", "g4", "Qh4#"]
@@ -333,6 +338,157 @@ def test_a_last_turn_that_was_stored_but_never_closed_keeps_its_own_events(
     assert game is not None
     assert (game.status, len(game.turns)) == ("aborted", 3)
     assert [e.kind for e in game.turns[2].infrastructure_events] == ["internal_error", "orphaned"]
+
+
+def test_a_game_whose_last_turn_was_a_forfeit_is_finished_as_a_loss_for_the_forfeiter(
+    seeded: Seeded,
+) -> None:
+    """The process died after storing White's Forfeit Turn and before finishing the Game (#100).
+
+    The rules had already decided the Game (ADR-0010), so the sweep finishes it as a loss for
+    White, with the Forfeit's reason and PGN, and adds no ``orphaned`` event to the Forfeit Turn.
+    """
+    game_id = _running_game_after_f3_e5(seeded)
+    after_e5 = chess.Board(START)
+    after_e5.push_san("f3")
+    after_e5.push_san("e5")
+    seeded.games.add_turn(
+        game_id,
+        TurnRecord(
+            ply=3,
+            color="white",
+            agent_id=seeded.white.id,
+            fen_before=after_e5.fen(),
+            turn_message="your move",
+            outcome=TurnOutcome.FORFEIT,
+            forfeit_reason=ForfeitReason.MODEL_CALL_LIMIT,
+        ),
+    )
+
+    assert asyncio.run(seeded.worker(FakeModelClient()).sweep()) == [game_id]
+
+    game = seeded.games.load_game(game_id)
+    assert game is not None
+    assert (game.status, game.result, game.termination, game.forfeit_reason) == (
+        "finished",
+        "0-1",
+        "forfeit",
+        "model_call_limit",
+    )
+    assert game.finished_at is not None
+    assert game.pgn is not None
+    assert "f3 e5" in game.pgn
+    assert 'KingsTurnTermination "forfeit"' in game.pgn
+    assert game.pgn.rstrip().endswith("0-1")
+    assert [t.outcome for t in game.turns] == ["move", "move", "forfeit"]
+    assert [e for t in game.turns for e in t.infrastructure_events] == []
+
+
+def test_a_swept_forfeit_stores_what_a_normally_finished_forfeit_stores(seeded: Seeded) -> None:
+    """The same stored Turns, closed by the runner or by the sweep, give the same Game (#100)."""
+    played = seeded.queue()
+    no_queen_reaches_h9 = "Qh9"  # White's queen on d1 cannot reach h9: three illegal attempts
+    model = FakeModelClient(
+        [
+            submit_move("f3"),
+            submit_move("e5"),
+            submit_move(no_queen_reaches_h9),
+            submit_move(no_queen_reaches_h9),
+            submit_move(no_queen_reaches_h9),
+        ]
+    )
+    asyncio.run(seeded.worker(model).run_once())
+    normal = seeded.games.load_game(played)
+    assert normal is not None
+    assert (normal.status, normal.termination) == ("finished", "forfeit")
+
+    crashed = _create_running(seeded)  # the same Turns, but the process died before closing
+    for turn in normal.turns:
+        seeded.games.add_turn(crashed, turn)
+
+    assert asyncio.run(seeded.worker(FakeModelClient()).sweep()) == [crashed]
+    swept = seeded.games.load_game(crashed)
+    assert swept is not None
+    closing = ("status", "result", "termination", "forfeit_reason", "pgn")
+    assert [getattr(swept, f) for f in closing] == [getattr(normal, f) for f in closing]
+
+
+def _stored_forfeit_after_f3_e5(seeded: Seeded) -> UUID:
+    """A Game left running after a stored Forfeit by White at ply 3 (#100)."""
+    game_id = _running_game_after_f3_e5(seeded)
+    after_e5 = chess.Board(START)
+    after_e5.push_san("f3")
+    after_e5.push_san("e5")
+    seeded.games.add_turn(
+        game_id,
+        TurnRecord(
+            ply=3,
+            color="white",
+            agent_id=seeded.white.id,
+            fen_before=after_e5.fen(),
+            turn_message="your move",
+            outcome=TurnOutcome.FORFEIT,
+            forfeit_reason=ForfeitReason.MODEL_CALL_LIMIT,
+        ),
+    )
+    return game_id
+
+
+class ClosedMeanwhile(InMemoryGameRepository):
+    """Another sweep closes the Game right after the first sweep has read it as running (#100)."""
+
+    racing = False
+    closed_by_other_sweep: list[StoredGame]
+
+    def running_games(self) -> list[RunningGame]:
+        snapshot = super().running_games()
+        if self.racing:
+            self.racing = False
+            [game_id] = [g.game_id for g in snapshot]
+            assert sweep_orphaned_games(self, now) == [game_id]
+            closed = self.load_game(game_id)
+            assert closed is not None
+            self.closed_by_other_sweep = [closed]
+        return snapshot
+
+
+def test_a_forfeit_closed_by_another_sweep_after_the_read_is_not_closed_again() -> None:
+    """The Game is finished between ``running_games`` and ``finish_game`` (#100).
+
+    The sweep reads a snapshot in which the Game is running; another sweep closes it before this
+    sweep's ``finish_game``, which is refused with ``GameNoLongerRunning``. That refusal counts as
+    already closed: this sweep returns nothing and the Game keeps what the other sweep stored.
+    """
+    games = ClosedMeanwhile()
+    seeded = Seeded(games)
+    game_id = _stored_forfeit_after_f3_e5(seeded)
+    games.racing = True
+
+    assert asyncio.run(seeded.worker(FakeModelClient()).sweep()) == []
+
+    [first] = games.closed_by_other_sweep
+    after = seeded.games.load_game(game_id)
+    assert after is not None
+    closing = ("status", "result", "termination", "forfeit_reason", "pgn", "finished_at")
+    assert [getattr(after, f) for f in closing] == [getattr(first, f) for f in closing]
+    assert (after.status, after.result, after.termination) == ("finished", "0-1", "forfeit")
+    assert [t.outcome for t in after.turns] == ["move", "move", "forfeit"]
+
+
+def test_sweeping_a_forfeit_twice_changes_nothing_the_second_time(seeded: Seeded) -> None:
+    game_id = _stored_forfeit_after_f3_e5(seeded)
+    worker = seeded.worker(FakeModelClient())
+
+    first = asyncio.run(worker.sweep())
+    before = seeded.games.load_game(game_id)
+    second = asyncio.run(worker.sweep())
+    after = seeded.games.load_game(game_id)
+
+    assert (first, second) == ([game_id], [])
+    assert before is not None
+    assert after is not None
+    closing = ("status", "result", "termination", "forfeit_reason", "pgn", "finished_at")
+    assert [getattr(after, f) for f in closing] == [getattr(before, f) for f in closing]
 
 
 def test_each_swept_game_is_logged_with_its_id(

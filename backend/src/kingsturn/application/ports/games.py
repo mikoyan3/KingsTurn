@@ -7,7 +7,7 @@ from uuid import UUID
 
 from kingsturn.domain.chess_rules import GameOutcome
 from kingsturn.domain.harness import Agent
-from kingsturn.domain.turns import InfrastructureEvent, TurnRecord
+from kingsturn.domain.turns import ForfeitReason, InfrastructureEvent, TurnOutcome, TurnRecord
 
 
 class ConfigurationRepository(Protocol):
@@ -47,10 +47,12 @@ class ClaimedGame:
 
 @dataclass(frozen=True)
 class RunningGame:
-    """A Game stored as ``running``, with what was stored of it: enough to close it (#68).
+    """A Game stored as ``running``, with what was stored of it: enough to close it (#68, #100).
 
-    ``moves_uci`` are the moves of its stored Turns that ended in a move; ``stored_turns`` counts
-    every stored Turn, so the two differ when the last stored Turn did not end in a move.
+    ``moves_uci`` are the moves of its stored Turns that ended in a move. ``last_outcome`` is how
+    its last stored Turn ended (``None`` if it has none), and ``last_forfeit_reason`` the reason
+    when that Turn was a Forfeit: a Forfeit stored before its Game was closed means the rules have
+    already decided the Game (ADR-0010).
     """
 
     game_id: UUID
@@ -59,7 +61,8 @@ class RunningGame:
     black: Agent
     start_fen: str
     moves_uci: tuple[str, ...]
-    stored_turns: int
+    last_outcome: TurnOutcome | None
+    last_forfeit_reason: ForfeitReason | None
 
 
 class GameRepository(Protocol):

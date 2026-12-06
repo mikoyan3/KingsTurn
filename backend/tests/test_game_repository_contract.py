@@ -20,7 +20,7 @@ from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.repositories import SqlGameRepository
 from kingsturn.application.ports.games import ClaimedGame, GameNoLongerRunning
 from kingsturn.domain.chess_rules import GameOutcome, Termination, forfeit_outcome
-from kingsturn.domain.turns import InfrastructureEvent, TurnOutcome, TurnRecord
+from kingsturn.domain.turns import ForfeitReason, InfrastructureEvent, TurnOutcome, TurnRecord
 
 ADAPTERS = ["in_memory", "postgres"]
 
@@ -239,10 +239,37 @@ def test_running_games_are_listed_oldest_first_with_the_moves_stored_so_far(stor
 
     running = store.games.running_games()
 
-    assert [(g.game_id, g.moves_uci, g.stored_turns) for g in running] == [
-        (earlier, (), 0),
-        (later, ("f2f3",), 1),
+    assert [(g.game_id, g.moves_uci, g.last_outcome) for g in running] == [
+        (earlier, (), None),
+        (later, ("f2f3",), TurnOutcome.MOVE),
     ]
+
+
+def test_running_games_report_how_their_last_stored_turn_ended(store: Store) -> None:
+    """A Forfeit stored before its Game was closed (#100) is visible as the last outcome."""
+    game_id = start(store)
+    board = chess.Board(START)
+    play(store, game_id, board, "f3")
+    store.games.add_turn(
+        game_id,
+        TurnRecord(
+            ply=2,
+            color="black",
+            agent_id=store.seats.black.id,
+            fen_before=board.fen(),
+            turn_message="your move",
+            outcome=TurnOutcome.FORFEIT,
+            forfeit_reason=ForfeitReason.ILLEGAL_MOVE_LIMIT,
+        ),
+    )
+
+    [running] = store.games.running_games()
+
+    assert (running.game_id, running.moves_uci) == (game_id, ("f2f3",))
+    assert (running.last_outcome, running.last_forfeit_reason) == (
+        TurnOutcome.FORFEIT,
+        ForfeitReason.ILLEGAL_MOVE_LIMIT,
+    )
 
 
 def test_an_orphaned_game_is_aborted_once_and_the_second_abort_changes_nothing(
