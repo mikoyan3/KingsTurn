@@ -29,6 +29,7 @@ from kingsturn.application.ports.model_client import (
 )
 from kingsturn.application.ports.tools import ToolServer, ToolSession
 from kingsturn.application.turn_tools import TurnTools
+from kingsturn.domain.chess_rules import IllegalMoveKind
 from kingsturn.domain.harness import Agent
 from kingsturn.domain.pricing import CURRENT_PRICE_TABLE
 from kingsturn.domain.turns import (
@@ -212,7 +213,10 @@ class _Turn:
             )
             return
         result, validity = await self._run_tool(call)
-        self._add_tool_call(call, model_call_sequence, result, validity)
+        kind = (
+            self._tools.last_rejection_kind if validity == ToolCallValidity.ILLEGAL_MOVE else None
+        )
+        self._add_tool_call(call, model_call_sequence, result, validity, kind)
         self._messages.append(ToolResultMessage(call_id=call.id, content=result))
         if self._tools.accepted_move is not None:
             record.outcome = TurnOutcome.MOVE
@@ -233,6 +237,7 @@ class _Turn:
         if arguments is None:
             return f"{MALFORMED}the arguments are not a JSON object.", ToolCallValidity.MALFORMED
         self._tools.last_rejection = None
+        self._tools.last_rejection_kind = None
         result = await self._session.call(call.name, arguments)
         if result.is_error:
             return f"{MALFORMED}{result.content}", ToolCallValidity.MALFORMED
@@ -241,7 +246,12 @@ class _Turn:
         return result.content, ToolCallValidity.VALID
 
     def _add_tool_call(
-        self, call: ToolCall, model_call_sequence: int, result: str, validity: str
+        self,
+        call: ToolCall,
+        model_call_sequence: int,
+        result: str,
+        validity: str,
+        illegal_move_kind: IllegalMoveKind | None = None,
     ) -> None:
         self._record.tool_calls.append(
             ToolCallRecord(
@@ -252,6 +262,7 @@ class _Turn:
                 arguments=call.arguments,
                 result=result,
                 validity=ToolCallValidity(validity),
+                illegal_move_kind=illegal_move_kind,
             )
         )
 

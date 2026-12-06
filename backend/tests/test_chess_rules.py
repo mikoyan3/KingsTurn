@@ -258,6 +258,143 @@ def test_a_uci_promotion_without_a_piece_asks_for_the_promotion_piece() -> None:
     )
 
 
+# --- the Illegal move kind of a rejection -------------------------------------------------------
+@pytest.mark.parametrize("text", ["", "   ", "xyz", "castle"])
+def test_text_that_is_no_move_is_kind_unreadable(text: str) -> None:
+    with pytest.raises(MoveRejected) as raised:
+        read_move(chess.Board(), text)
+
+    assert raised.value.kind == "unreadable"
+
+
+def test_a_move_two_pieces_can_make_is_kind_ambiguous() -> None:
+    board = chess.Board("4k3/8/8/8/8/8/K7/R5R1 w - - 0 1")  # rooks on a1 and g1 both reach e1
+
+    with pytest.raises(MoveRejected) as raised:
+        read_move(board, "Re1")
+
+    assert raised.value.kind == "ambiguous"
+
+
+@pytest.mark.parametrize(
+    ("fen", "text"),
+    [
+        ("4k3/8/8/8/8/8/4r3/4K2R w K - 0 1", "h1h8"),  # the e2 rook gives check; UCI
+        ("4k3/8/8/8/8/8/4r3/4K2R w K - 0 1", "Rh8"),  # the same, in SAN
+        ("7k/r7/6K1/8/8/8/8/8 w - - 0 1", "Kf7"),  # the king steps onto the a7 rook's rank
+        ("7k/r7/6K1/8/8/8/8/8 w - - 0 1", "g6f7"),
+    ],
+)
+def test_a_move_that_leaves_the_king_in_check_is_kind_leaves_king_in_check(
+    fen: str, text: str
+) -> None:
+    with pytest.raises(MoveRejected) as raised:
+        read_move(chess.Board(fen), text)
+
+    assert raised.value.kind == "leaves_king_in_check"
+
+
+@pytest.mark.parametrize(
+    ("fen", "text"),
+    [
+        ("4k3/8/p7/P7/8/8/8/4K3 b - - 0 1", "a6a5"),  # pawn blocked by the a5 pawn; UCI
+        ("4k3/8/p7/P7/8/8/8/4K3 b - - 0 1", "a5"),  # SAN
+        ("4k3/8/8/8/8/8/P7/R3K3 w - - 0 1", "a1a4"),  # rook behind its own a2 pawn; UCI
+        ("4k3/8/8/8/8/8/P7/R3K3 w - - 0 1", "Ra4"),  # SAN
+    ],
+)
+def test_a_blocked_pawn_or_slider_is_kind_path_blocked(fen: str, text: str) -> None:
+    with pytest.raises(MoveRejected) as raised:
+        read_move(chess.Board(fen), text)
+
+    assert raised.value.kind == "path_blocked"
+
+
+@pytest.mark.parametrize(
+    ("fen", "text"),
+    [
+        ("4k3/8/p7/8/8/8/8/4K3 b - - 0 1", "a7a6"),  # nothing on a7 (the pawn stands on a6)
+        ("3rk3/8/8/8/8/8/8/4K3 w - - 0 1", "Qxd8+"),  # white has no queen
+    ],
+)
+def test_a_move_by_a_piece_you_do_not_have_is_kind_no_own_piece(fen: str, text: str) -> None:
+    with pytest.raises(MoveRejected) as raised:
+        read_move(chess.Board(fen), text)
+
+    assert raised.value.kind == "no_own_piece"
+
+
+@pytest.mark.parametrize(
+    ("fen", "text"),
+    [
+        ("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", "b1d3"),  # not a knight move
+        ("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", "d1d2"),  # own pawn on d2
+        ("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", "e5"),  # no pawn reaches e5
+        ("8/4P3/8/8/8/8/7k/K7 w - - 0 1", "e7e8"),  # promotion piece not named
+        ("4k3/8/8/3p4/4P3/8/2P5/4K3 w - - 0 1", "cxd5"),  # the c2 pawn cannot capture on d5
+    ],
+)
+def test_a_move_the_piece_cannot_make_is_kind_piece_cannot_move_there(fen: str, text: str) -> None:
+    with pytest.raises(MoveRejected) as raised:
+        read_move(chess.Board(fen), text)
+
+    assert raised.value.kind == "piece_cannot_move_there"
+
+
+def _queens_traded_on_d8() -> chess.Board:
+    """White to move after Qxd8+ Kxd8 Ke2 Ke7: the queens went off on d8 and white has none."""
+    board = chess.Board("3qk3/8/8/8/8/8/8/3QK3 w - - 0 1")
+    for san in ["Qxd8+", "Kxd8", "Ke2", "Ke7"]:
+        board.push_san(san)
+    return board
+
+
+@pytest.mark.parametrize("text", ["Qxd8+", "Qxd8", "qxd8+", "d1d8"])
+def test_naming_a_move_already_played_is_kind_already_played_before_any_other_kind(
+    text: str,
+) -> None:
+    with pytest.raises(MoveRejected) as raised:
+        read_move(_queens_traded_on_d8(), text)  # without the history this is kind no_own_piece
+
+    assert raised.value.kind == "already_played"
+
+
+@pytest.mark.parametrize("text", ["a5", "a7a5"])
+def test_resubmitting_your_own_previous_move_is_kind_already_played(text: str) -> None:
+    board = chess.Board("4k3/p7/8/8/8/8/8/4K3 b - - 0 1")
+    for uci in ["a7a5", "e1e2"]:
+        board.push_uci(uci)
+
+    with pytest.raises(MoveRejected) as raised:
+        read_move(board, text)
+
+    assert raised.value.kind == "already_played"
+
+
+def test_the_reason_says_on_which_move_the_move_was_already_played() -> None:
+    board = chess.Board("4k3/p7/8/8/8/8/8/4K3 b - - 0 3")  # black's turn on move 3
+    for uci in ["a7a5", "e1e2"]:
+        board.push_uci(uci)
+
+    with pytest.raises(MoveRejected) as raised:
+        read_move(board, "a5")
+
+    assert raised.value.reason == (
+        "a5 is not a legal move in this position. a5 was already played on move 3."
+    )
+
+
+def test_a_castling_already_played_is_recognised_in_any_spelling() -> None:
+    board = chess.Board("4k3/8/8/8/8/8/8/4K2R w K - 0 1")
+    for san in ["O-O", "Kd8", "Rf2", "Ke8"]:
+        board.push_san(san)
+
+    with pytest.raises(MoveRejected) as raised:
+        read_move(board, "0-0")
+
+    assert raised.value.kind == "already_played"
+
+
 def test_an_ambiguity_hint_uses_the_rank_when_the_file_is_shared() -> None:
     board = chess.Board("4k3/8/8/R7/8/8/7K/R7 w - - 0 1")  # rooks on a1 and a5 both reach a3
 

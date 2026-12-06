@@ -7,6 +7,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- Illegal move kind (#79): every rejected move is stored with one of seven kinds (`already_played`,
+  `no_own_piece`, `piece_cannot_move_there`, `path_blocked`, `leaves_king_in_check`, `ambiguous`,
+  `unreadable`) in the new nullable `tool_calls.illegal_move_kind` column (migration `0005`,
+  expand-only) and returned as `illegal_move_kind` on each tool call of `GET /api/games/{id}`. A move
+  already played in the Game gets its own kind, and its reason now ends with "<move> was already played
+  on move N." Older rows keep `null`.
 - Harness `native-bare-v2` (#81): 5 Illegal move attempts per Turn instead of 3, system prompt says
   "Five". Seeded with two Agents (gpt-4.1-mini, Llama-3.3-70B-Instruct) in a new Experiment
   "Slice 1: native-bare-v2 baseline"; `native-bare-v1` is unchanged and an already-seeded database gains

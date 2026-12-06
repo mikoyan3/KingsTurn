@@ -3,7 +3,8 @@
 - ``read_move``: what a ``submit_move`` means. SAN or UCI is accepted; anything else is an Illegal
   move attempt with a reason the Agent is told. Each reason is its own code path (no piece on the
   origin square, no piece that can make the move, a blocked pawn or slider, the king left in check,
-  ambiguous, unreadable) so that a stored Illegal move kind can be derived from it later (#79).
+  ambiguous, unreadable) and carries the Illegal move kind stored with it (#79); a text naming a
+  move already played in the Game is kind ``ALREADY_PLAYED`` first.
 - ``game_outcome``: the normal chess endings. Draws by threefold repetition and the fifty-move rule
   are applied as soon as they can be claimed, because Agents have no way to claim them.
 - ``forfeit_outcome``: a forfeited Turn loses the Game (ADR-0010).
@@ -38,13 +39,29 @@ class GameOutcome:
     winner: chess.Color | None
 
 
-class MoveRejected(Exception):  # noqa: N818 - domain wording: an Illegal move attempt
-    """An Illegal move attempt: not a legal move here. ``reason`` is what the Agent is told."""
+class IllegalMoveKind(StrEnum):
+    """Why a move was rejected: the Illegal move kind stored with every Illegal move attempt."""
 
-    def __init__(self, text: str, reason: str) -> None:
+    ALREADY_PLAYED = "already_played"
+    NO_OWN_PIECE = "no_own_piece"
+    PIECE_CANNOT_MOVE_THERE = "piece_cannot_move_there"
+    PATH_BLOCKED = "path_blocked"
+    LEAVES_KING_IN_CHECK = "leaves_king_in_check"
+    AMBIGUOUS = "ambiguous"
+    UNREADABLE = "unreadable"
+
+
+class MoveRejected(Exception):  # noqa: N818 - domain wording: an Illegal move attempt
+    """An Illegal move attempt: not a legal move here.
+
+    ``reason`` is what the Agent is told; ``kind`` is the Illegal move kind that is stored.
+    """
+
+    def __init__(self, text: str, reason: str, kind: IllegalMoveKind) -> None:
         super().__init__(reason)
         self.text = text
         self.reason = reason
+        self.kind = kind
 
 
 _READ_HELP = "cannot be read as a move in SAN (e.g. Nf3) or UCI (e.g. g1f3)."
@@ -80,14 +97,53 @@ _TERMINATIONS = {
 def read_move(board: chess.Board, text: str) -> chess.Move:
     """The legal move ``text`` names in ``board`` (SAN or UCI); raises ``MoveRejected`` otherwise.
 
-    Never changes ``board``.
+    Never changes ``board``. A rejected text that names a move already played in this Game (found
+    in ``board.move_stack``) is kind ``ALREADY_PLAYED`` whatever else is wrong with it, and the
+    reason says on which move it was played.
     """
+    try:
+        return _read_legal_move(board, text)
+    except MoveRejected as rejected:
+        move_number = _already_played_on(board, text.strip())
+        if move_number is None:
+            raise
+        raise MoveRejected(
+            text,
+            f"{rejected.reason} {text.strip()} was already played on move {move_number}.",
+            IllegalMoveKind.ALREADY_PLAYED,
+        ) from None
+
+
+def _san_key(text: str) -> str:
+    """SAN without check, capture and promotion signs, in lower case, castling with letters."""
+    return text.strip().rstrip("+#!?").lower().replace("x", "").replace("=", "").replace("0", "o")
+
+
+def _already_played_on(board: chess.Board, candidate: str) -> int | None:
+    """The move number of the latest move in ``board``'s history that ``candidate`` names."""
+    if not candidate:
+        return None
+    key = _san_key(candidate)
+    replayed = board.root()
+    found: int | None = None
+    for move in board.move_stack:
+        if _san_key(replayed.san(move)) == key or move.uci() == candidate.lower():
+            found = replayed.fullmove_number
+        replayed.push(move)
+    return found
+
+
+def _read_legal_move(board: chess.Board, text: str) -> chess.Move:
     candidate = text.strip()
     if not candidate:
-        raise MoveRejected(text, "No move was given.")
+        raise MoveRejected(text, "No move was given.", IllegalMoveKind.UNREADABLE)
     move = _parse_uci(board, text, candidate) or _parse_san(board, text, candidate)
     if move not in board.legal_moves:  # the null move ("0000", "--") parses but is never legal
-        raise MoveRejected(text, f"{candidate} is not a legal move in this position.")
+        raise MoveRejected(
+            text,
+            f"{candidate} is not a legal move in this position.",
+            IllegalMoveKind.PIECE_CANNOT_MOVE_THERE,
+        )
     return move
 
 
@@ -104,12 +160,15 @@ def _parse_uci(board: chess.Board, text: str, candidate: str) -> chess.Move | No
             raise MoveRejected(
                 text,
                 f"{candidate} is not a legal move: it would leave your king in check.",
+                IllegalMoveKind.LEAVES_KING_IN_CHECK,
             ) from None
         piece = board.piece_at(move.from_square)
         if piece is None or piece.color != board.turn:
             origin = chess.square_name(move.from_square)
             raise MoveRejected(
-                text, f"{candidate} is not a legal move: you have no piece on {origin}."
+                text,
+                f"{candidate} is not a legal move: you have no piece on {origin}.",
+                IllegalMoveKind.NO_OWN_PIECE,
             ) from None
         if move.promotion is None and board.is_legal(
             chess.Move(move.from_square, move.to_square, chess.QUEEN)
@@ -119,6 +178,7 @@ def _parse_uci(board: chess.Board, text: str, candidate: str) -> chess.Move | No
                 text,
                 f"{candidate} is not a legal move: a pawn reaching the last rank must name its "
                 f"promotion piece (e.g. {example}).",
+                IllegalMoveKind.PIECE_CANNOT_MOVE_THERE,
             ) from None
         if piece.piece_type == chess.PAWN and chess.square_file(
             move.from_square
@@ -135,12 +195,14 @@ def _parse_uci(board: chess.Board, text: str, candidate: str) -> chess.Move | No
                 text,
                 f"{candidate} is not a legal move: {chess.square_name(move.to_square)} is "
                 f"occupied by your own {chess.piece_name(occupant.piece_type)}.",
+                IllegalMoveKind.PIECE_CANNOT_MOVE_THERE,
             ) from None
         raise MoveRejected(
             text,
             f"{candidate} is not a legal move: your {chess.piece_name(piece.piece_type)} on "
             f"{chess.square_name(move.from_square)} cannot move to "
             f"{chess.square_name(move.to_square)}.",
+            IllegalMoveKind.PIECE_CANNOT_MOVE_THERE,
         ) from None
 
 
@@ -227,6 +289,7 @@ def _blocked(
         f"{candidate} is not a legal move: your {name} on "
         f"{chess.square_name(origin)} is blocked by the {_describe(board, blocker)} on "
         f"{chess.square_name(blocker)}.",
+        IllegalMoveKind.PATH_BLOCKED,
     )
 
 
@@ -246,6 +309,7 @@ def _parse_san(board: chess.Board, text: str, candidate: str) -> chess.Move:
             text,
             f"{candidate} is ambiguous: more than one piece can make it. "
             f"Add the origin file or rank (e.g. {_disambiguation_example(board, candidate)}).",
+            IllegalMoveKind.AMBIGUOUS,
         ) from None
     except chess.IllegalMoveError:
         piece_type = _SAN_PIECES.get(candidate[0])
@@ -260,10 +324,13 @@ def _parse_san(board: chess.Board, text: str, candidate: str) -> chess.Move:
                 text,
                 f"{candidate} is not a legal move: none of your pieces can move to {target} "
                 f"as named (you have no {name}).",
+                IllegalMoveKind.NO_OWN_PIECE,
             ) from None
         if target is not None and _pseudo_legal_by(board, piece_type or chess.PAWN, target):
             raise MoveRejected(
-                text, f"{candidate} is not a legal move: it would leave your king in check."
+                text,
+                f"{candidate} is not a legal move: it would leave your king in check.",
+                IllegalMoveKind.LEAVES_KING_IN_CHECK,
             ) from None
         if piece_type in (chess.ROOK, chess.BISHOP, chess.QUEEN) and target is not None:
             for origin in board.pieces(piece_type, board.turn):
@@ -274,9 +341,13 @@ def _parse_san(board: chess.Board, text: str, candidate: str) -> chess.Move:
         if pawn_push is not None:
             origin, blocker = pawn_push
             raise _blocked(board, text, candidate, origin, blocker) from None
-        raise MoveRejected(text, f"{candidate} is not a legal move in this position.") from None
+        raise MoveRejected(
+            text,
+            f"{candidate} is not a legal move in this position.",
+            IllegalMoveKind.PIECE_CANNOT_MOVE_THERE,
+        ) from None
     except chess.InvalidMoveError:
-        raise MoveRejected(text, f"{candidate} {_READ_HELP}") from None
+        raise MoveRejected(text, f"{candidate} {_READ_HELP}", IllegalMoveKind.UNREADABLE) from None
 
 
 def game_outcome(board: chess.Board) -> GameOutcome | None:
