@@ -1,0 +1,490 @@
+"""The Turn rules, tested at the ``play_turn`` seam (ADR-0012, spec #90, ticket #95).
+
+Each test plays one Turn with the scripted fake Model and the real in-process MCP tool server. No
+PostgreSQL, no HTTP, no worker: the tests run in milliseconds. They assert only on the returned
+``TurnRecord`` and on the messages the fake Model received, never on the Tools' internal state.
+
+A Turn is a fresh conversation, so the position is passed in as a board. Tests that need several
+Turns in a row feed each Turn's accepted move back into the board, as the Game runner does.
+"""
+
+import asyncio
+import json
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from uuid import uuid4
+
+import chess
+import pytest
+
+from fakes import FakeModelClient, Reply, rate_limited, submit_move, tool_call
+from kingsturn.adapters.mcp.server import McpToolServer
+from kingsturn.application.agent_loop import play_turn
+from kingsturn.application.ports.model_client import (
+    ModelRequestRejected,
+    ProviderUnavailable,
+    SystemMessage,
+    ToolResultMessage,
+    UserMessage,
+)
+from kingsturn.application.ports.tools import ToolServer, ToolSession
+from kingsturn.application.turn_tools import TurnTools
+from kingsturn.domain.chess_rules import IllegalMoveKind
+from kingsturn.domain.harness import Agent, HarnessVersion, ToolCallProtocol, TurnBudget
+from kingsturn.domain.turns import (
+    ForfeitReason,
+    InfrastructureEvent,
+    ToolCallRecord,
+    ToolCallValidity,
+    TurnOutcome,
+    TurnRecord,
+)
+
+SYSTEM_PROMPT = "You are a chess player."
+TURN_MESSAGE = "Submit your move with the submit_move tool."
+REMINDER = "You did not call a tool. Submit your move by calling the submit_move tool."
+ILLEGAL_E5 = "Illegal move: e5 is not a legal move in this position."
+
+
+def make_agent(**budget: int) -> Agent:
+    """An Agent built in the test: a Model and a Harness version with the given Turn budget."""
+    harness = HarnessVersion(
+        id=uuid4(),
+        name="test-harness",
+        system_prompt=SYSTEM_PROMPT,
+        turn_message_template="{fen}",
+        no_tool_call_reminder=REMINDER,
+        tool_set="bare",
+        tool_call_protocol=ToolCallProtocol.NATIVE,
+        temperature=1.0,
+        reasoning_effort=None,
+        turn_budget=TurnBudget(**budget),
+    )
+    return Agent(id=uuid4(), name="test-agent", model="gpt-4.1-mini", harness=harness)
+
+
+def play(
+    model: FakeModelClient,
+    board: chess.Board | None = None,
+    agent: Agent | None = None,
+    tool_server: ToolServer | None = None,
+) -> TurnRecord:
+    """Play one Turn of ``agent`` (default: a Harness with the standard budget) in ``board``."""
+    return asyncio.run(
+        play_turn(
+            agent or make_agent(),
+            board or chess.Board(),
+            TURN_MESSAGE,
+            model,
+            tool_server or McpToolServer(),
+        )
+    )
+
+
+def position_after(*sans: str) -> chess.Board:
+    board = chess.Board()
+    for san in sans:
+        board.push_san(san)
+    return board
+
+
+# --- a legal move ------------------------------------------------------------------------------
+
+
+def test_a_legal_move_ends_the_turn_with_its_move_and_one_valid_tool_call() -> None:
+    model = FakeModelClient([submit_move("e4")])
+
+    turn = play(model)
+
+    assert turn.outcome == TurnOutcome.MOVE
+    assert (turn.move_uci, turn.move_san) == ("e2e4", "e4")
+    assert turn.forfeit_reason is None
+    assert (turn.color, turn.ply, turn.turn_message) == ("white", 1, TURN_MESSAGE)
+    assert turn.tool_calls == [
+        ToolCallRecord(
+            sequence=1,
+            model_call_sequence=1,
+            call_id="call_1",
+            name="submit_move",
+            arguments='{"move": "e4"}',
+            result="Move accepted: e4.",
+            validity=ToolCallValidity.VALID,
+            illegal_move_kind=None,
+            notation_mismatch=False,
+        )
+    ]
+
+
+def test_the_model_is_offered_submit_move_with_the_system_prompt_and_turn_message() -> None:
+    model = FakeModelClient([submit_move("e4")])
+
+    play(model)
+
+    request = model.requests[0]
+    assert [f.name for f in request.functions] == ["submit_move"]
+    assert request.messages == (SystemMessage(SYSTEM_PROMPT), UserMessage(TURN_MESSAGE))
+
+
+# --- illegal move attempts ---------------------------------------------------------------------
+
+
+def test_an_illegal_move_is_explained_to_the_model_and_the_turn_continues() -> None:
+    model = FakeModelClient([submit_move("e5"), submit_move("e4")])
+
+    turn = play(model)
+
+    assert turn.outcome == TurnOutcome.MOVE
+    assert turn.move_san == "e4"
+    illegal, valid = turn.tool_calls
+    assert illegal.validity == ToolCallValidity.ILLEGAL_MOVE
+    assert illegal.result == ILLEGAL_E5
+    assert illegal.illegal_move_kind == IllegalMoveKind.PIECE_CANNOT_MOVE_THERE
+    assert illegal.notation_mismatch is None
+    assert valid.validity == ToolCallValidity.VALID
+    assert model.requests[1].messages[-1] == ToolResultMessage(call_id="call_1", content=ILLEGAL_E5)
+
+
+def test_every_rejected_move_names_its_illegal_move_kind_and_an_accepted_move_names_none() -> None:
+    agent = make_agent(max_illegal_move_attempts=5)
+    board = chess.Board()
+    scripts = [
+        ["hello", "a3a4", "e5", "Ra3", "f3"],  # white: four illegal attempts, then a legal move
+        ["e5"],  # black
+        ["f3", "g4"],  # white: a move already played in this Game, then a legal move
+        ["Qh4#"],  # black
+    ]
+
+    kinds = []
+    for moves in scripts:
+        turn = play(FakeModelClient(submit_move(move) for move in moves), board, agent)
+        kinds.append([call.illegal_move_kind for call in turn.tool_calls])
+        assert turn.move_uci is not None
+        board.push_uci(turn.move_uci)
+
+    assert kinds == [
+        [
+            IllegalMoveKind.UNREADABLE,
+            IllegalMoveKind.NO_OWN_PIECE,
+            IllegalMoveKind.PIECE_CANNOT_MOVE_THERE,
+            IllegalMoveKind.PATH_BLOCKED,
+            None,
+        ],
+        [None],
+        [IllegalMoveKind.ALREADY_PLAYED, None],
+        [None],
+    ]
+    assert board.is_checkmate()
+
+
+def test_three_illegal_move_attempts_forfeit_the_turn_with_the_illegal_move_limit() -> None:
+    model = FakeModelClient([submit_move("e5"), submit_move("Ke2"), submit_move("castle")])
+
+    turn = play(model)
+
+    assert turn.outcome == TurnOutcome.FORFEIT
+    assert turn.forfeit_reason == ForfeitReason.ILLEGAL_MOVE_LIMIT
+    assert turn.illegal_move_attempts == 3
+    assert (turn.move_uci, turn.move_san) == (None, None)
+    assert len(turn.model_calls) == 3
+    assert model.remaining == 0
+
+
+def test_under_a_budget_of_five_the_fourth_illegal_move_attempt_does_not_forfeit() -> None:
+    model = FakeModelClient(
+        [
+            submit_move("e5"),
+            submit_move("Ke2"),
+            submit_move("castle"),
+            submit_move("Kd2"),
+            submit_move("f3"),
+        ]
+    )
+
+    turn = play(model, agent=make_agent(max_illegal_move_attempts=5))
+
+    assert turn.outcome == TurnOutcome.MOVE
+    assert turn.move_san == "f3"
+    assert turn.illegal_move_attempts == 4
+
+
+def test_under_a_budget_of_five_the_fifth_illegal_move_attempt_forfeits() -> None:
+    model = FakeModelClient(
+        [
+            submit_move("e5"),
+            submit_move("Ke2"),
+            submit_move("castle"),
+            submit_move("Kd2"),
+            submit_move("Qd4"),
+        ]
+    )
+
+    turn = play(model, agent=make_agent(max_illegal_move_attempts=5))
+
+    assert turn.outcome == TurnOutcome.FORFEIT
+    assert turn.forfeit_reason == ForfeitReason.ILLEGAL_MOVE_LIMIT
+    assert turn.illegal_move_attempts == 5
+    assert turn.move_uci is None
+
+
+def test_a_harness_version_built_in_the_test_sets_the_turn_budget_for_its_agent() -> None:
+    # ADR-0006: a changed Harness is a new Agent, never an edited row; the Turn follows the Agent.
+    model = FakeModelClient([submit_move("e5")])
+
+    turn = play(model, agent=make_agent(max_illegal_move_attempts=1))
+
+    assert turn.outcome == TurnOutcome.FORFEIT
+    assert turn.forfeit_reason == ForfeitReason.ILLEGAL_MOVE_LIMIT
+
+
+# --- the model-call limit ----------------------------------------------------------------------
+
+
+def test_exceeding_the_model_call_limit_forfeits_the_turn() -> None:
+    model = FakeModelClient(Reply(content="Hmm.") for _ in range(15))
+
+    turn = play(model)
+
+    assert turn.outcome == TurnOutcome.FORFEIT
+    assert turn.forfeit_reason == ForfeitReason.MODEL_CALL_LIMIT
+    assert len(turn.model_calls) == 15
+    assert len(model.requests) == 15
+    assert model.remaining == 0
+
+
+# --- malformed tool calls ----------------------------------------------------------------------
+
+
+def test_malformed_tool_calls_are_recorded_with_their_reasons_and_three_forfeit() -> None:
+    model = FakeModelClient(
+        [
+            Reply(tool_calls=(tool_call("get_board", {}),)),
+            Reply(tool_calls=(tool_call("submit_move", "e4 please"),)),
+            Reply(tool_calls=(tool_call("submit_move", {"square": "e4"}),)),
+        ]
+    )
+
+    turn = play(model)
+
+    assert turn.outcome == TurnOutcome.FORFEIT
+    assert turn.forfeit_reason == ForfeitReason.MALFORMED_TOOL_CALL_LIMIT
+    assert turn.malformed_tool_calls == 3
+    assert {call.validity for call in turn.tool_calls} == {ToolCallValidity.MALFORMED}
+    assert [call.illegal_move_kind for call in turn.tool_calls] == [None, None, None]
+    unknown, not_json, refused = (call.result for call in turn.tool_calls)
+    assert unknown == (
+        "Malformed tool call: there is no tool named get_board. Available tools: submit_move."
+    )
+    assert not_json == "Malformed tool call: the arguments are not a JSON object."
+    assert refused.startswith("Malformed tool call: ")
+
+
+# --- skipped tool calls ------------------------------------------------------------------------
+
+
+def test_a_second_submit_move_in_the_same_reply_is_skipped_and_plays_no_second_move() -> None:
+    both = Reply(
+        tool_calls=(
+            tool_call("submit_move", {"move": "f3"}, "call_a"),
+            tool_call("submit_move", {"move": "e4"}, "call_b"),
+        )
+    )
+    model = FakeModelClient([both])
+
+    turn = play(model)
+
+    assert (turn.outcome, turn.move_san) == (TurnOutcome.MOVE, "f3")
+    assert turn.move_uci == "f2f3"
+    valid, skipped = turn.tool_calls
+    assert valid.validity == ToolCallValidity.VALID
+    assert skipped == ToolCallRecord(
+        sequence=2,
+        model_call_sequence=1,
+        call_id="call_b",
+        name="submit_move",
+        arguments='{"move": "e4"}',
+        result="Not run: the Turn had already ended.",
+        validity=ToolCallValidity.SKIPPED,
+    )
+
+
+# --- notation mismatches -----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("move", "mismatch"), [("Qxh4#", True), ("Qh4#", False)])
+def test_an_accepted_move_records_whether_its_san_signs_contradict_the_board(
+    move: str, mismatch: bool
+) -> None:
+    board = position_after("f3", "e5", "g4")  # black to move: Qh4 is a mate, h4 is empty
+
+    turn = play(FakeModelClient([submit_move(move)]), board)
+
+    assert (turn.outcome, turn.move_san) == (TurnOutcome.MOVE, "Qh4#")
+    [call] = turn.tool_calls
+    assert call.validity == ToolCallValidity.VALID
+    assert call.notation_mismatch is mismatch
+
+
+# --- replies without a tool call ---------------------------------------------------------------
+
+
+def test_a_text_reply_without_a_tool_call_is_sent_back_and_the_reminder_follows_it() -> None:
+    model = FakeModelClient([Reply(content="I like f3."), submit_move("f3")])
+
+    turn = play(model)
+
+    assert turn.outcome == TurnOutcome.MOVE
+    assert len(turn.model_calls) == 2
+    assert [type(m).__name__ for m in model.requests[1].messages] == [
+        "SystemMessage",
+        "UserMessage",
+        "AssistantMessage",
+        "UserMessage",
+    ]
+    assert model.requests[1].messages[-1] == UserMessage(REMINDER)
+
+
+def test_an_empty_truncated_reply_is_not_sent_back_and_the_turn_plays_on() -> None:
+    # A reasoning Model spends its whole output budget thinking: no content, no tool call (#55).
+    truncated = Reply(content=None, reasoning_content="Let me think…", output_tokens=8000)
+    model = FakeModelClient([truncated, submit_move("f3")])
+
+    turn = play(model)
+
+    assert turn.outcome == TurnOutcome.MOVE
+    assert len(turn.model_calls) == 2
+    assert [type(m).__name__ for m in model.requests[1].messages] == [
+        "SystemMessage",
+        "UserMessage",
+        "UserMessage",
+    ]
+    assert model.requests[1].messages[-1] == UserMessage(REMINDER)
+
+
+# --- infrastructure events ---------------------------------------------------------------------
+
+
+def test_a_retried_rate_limit_is_not_charged_and_is_stored_as_an_event() -> None:
+    model = FakeModelClient([submit_move("f3", transient_failures=(rate_limited(7),))])
+
+    turn = play(model)
+
+    assert turn.outcome == TurnOutcome.MOVE
+    assert len(turn.model_calls) == 1
+    assert turn.model_calls[0].retries == 1
+    assert turn.input_tokens == 100  # the successful call only
+    assert turn.infrastructure_events == [
+        InfrastructureEvent(
+            kind="transient_failure",
+            message="HTTP 429: rate limited",
+            model_call_sequence=1,
+            status_code=429,
+            retry_after_seconds=7,
+            latency_ms=3,
+            raw_response='{"error": {"code": "429"}}',
+        )
+    ]
+
+
+def test_a_provider_that_stays_unavailable_aborts_the_turn_without_a_move_or_a_forfeit() -> None:
+    model = FakeModelClient([ProviderUnavailable("HTTP 503", status_code=503, raw_request="{}")])
+
+    turn = play(model)
+
+    assert turn.outcome == TurnOutcome.ABORTED
+    assert (turn.move_uci, turn.forfeit_reason) == (None, None)
+    assert turn.model_calls == []
+    assert turn.tool_calls == []
+    assert turn.infrastructure_events == [
+        InfrastructureEvent(
+            kind="provider_unavailable",
+            message="HTTP 503",
+            status_code=503,
+            raw_request="{}",
+        )
+    ]
+    assert len(model.requests) == 1
+
+
+def test_a_rejected_request_aborts_the_turn_and_keeps_the_raw_exchange() -> None:
+    rejected = ModelRequestRejected(
+        "HTTP 400: unsupported parameter",
+        status_code=400,
+        raw_request='{"temperature": 1.0}',
+        raw_response='{"error": "unsupported"}',
+    )
+
+    turn = play(FakeModelClient([rejected]))
+
+    assert turn.outcome == TurnOutcome.ABORTED
+    assert turn.model_calls == []
+    assert turn.infrastructure_events == [
+        InfrastructureEvent(
+            kind="request_rejected",
+            message="HTTP 400: unsupported parameter",
+            status_code=400,
+            raw_request='{"temperature": 1.0}',
+            raw_response='{"error": "unsupported"}',
+        )
+    ]
+
+
+def test_an_unexpected_error_from_the_model_client_aborts_the_turn_as_an_internal_error() -> None:
+    turn = play(FakeModelClient([RuntimeError("boom")]))
+
+    assert turn.outcome == TurnOutcome.ABORTED
+    assert turn.model_calls == []
+    assert turn.infrastructure_events == [
+        InfrastructureEvent(kind="internal_error", message="RuntimeError: boom")
+    ]
+
+
+def test_an_internal_error_mid_turn_keeps_the_trace_so_far() -> None:
+    model = FakeModelClient([Reply(content="Let me think."), RuntimeError("boom")])
+
+    turn = play(model)
+
+    assert turn.outcome == TurnOutcome.ABORTED
+    assert len(turn.model_calls) == 1
+    assert json.loads(turn.model_calls[0].raw_response)["content"] == "Let me think."
+    assert [event.kind for event in turn.infrastructure_events] == ["internal_error"]
+
+
+def test_a_long_internal_error_message_is_stored_bounded() -> None:
+    turn = play(FakeModelClient([RuntimeError("x" * 5000)]))
+
+    [event] = turn.infrastructure_events
+    assert event.message == (
+        "RuntimeError: " + "x" * 500 + " … [truncated: 5000 characters in all]"
+    )
+
+
+class FailingCloseToolServer:
+    """Serves the real Tools, but every session raises when it closes (#58)."""
+
+    def __init__(self) -> None:
+        self._inner = McpToolServer()
+
+    @asynccontextmanager
+    async def open(self, tools: TurnTools, tool_set: str) -> AsyncIterator[ToolSession]:
+        async with self._inner.open(tools, tool_set) as session:
+            yield session
+        raise RuntimeError("session close failed")
+
+
+def test_a_session_close_error_after_an_accepted_move_keeps_the_move() -> None:
+    turn = play(FakeModelClient([submit_move("e4")]), tool_server=FailingCloseToolServer())
+
+    assert turn.outcome == TurnOutcome.MOVE
+    assert (turn.move_uci, turn.move_san) == ("e2e4", "e4")
+    assert turn.infrastructure_events == [
+        InfrastructureEvent(kind="internal_error", message="RuntimeError: session close failed")
+    ]
+
+
+def test_a_turn_message_is_sent_as_the_user_message_of_every_model_call() -> None:
+    model = FakeModelClient([Reply(content="Hmm."), submit_move("e4")])
+
+    play(model)
+
+    assert [request.messages[1] for request in model.requests] == [UserMessage(TURN_MESSAGE)] * 2
+    assert isinstance(model.requests[0].messages[0], SystemMessage)

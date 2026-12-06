@@ -1,5 +1,9 @@
 """Slice 1 through the HTTP API: two Agents play a Game with the fake Model (#18).
 
+These are smoke tests: they show that a Game's Turns, tool-call fields and events are served. The
+Turn rules (Illegal move attempts and Forfeits, Malformed tool calls, skipped calls, reminders,
+transient failures, aborts) are tested at the ``play_turn`` seam in ``test_turn_rules.py``.
+
 Each test starts a Game with ``POST /api/games`` (it is queued; the app's worker plays it, #66),
 waits until the Game is over, and reads it back with ``GET /api/games/{id}``: result, PGN,
 every Turn and its trace. The fake Model is scripted per model
@@ -21,7 +25,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
-from fakes import FakeModelClient, Reply, rate_limited, submit_move, tool_call, wire_request
+from fakes import FakeModelClient, Reply, submit_move, wire_request
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.repositories import (
     SqlConfigurationRepository,
@@ -301,268 +305,57 @@ def test_raw_requests_and_responses_are_stored_byte_for_byte(
     assert [call["sequence"] for call in game["turns"][0]["model_calls"]] == [1, 2]
 
 
-def test_a_text_reply_without_a_tool_call_gets_the_reminder(
-    api: TestClient, fake: FakeModelClient
-) -> None:
-    fake.add(Reply(content="I like f3."), *(submit_move(move) for move in FOOLS_MATE))
-
-    game = start_game(api)
-
-    assert game["turns"][0]["model_call_count"] == 2
-    second_call = fake.requests[1]
-    assert second_call.messages[-1].content == (
-        "You did not call a tool. Submit your move by calling the submit_move tool."
-    )
+# --- Turns, tool-call fields and events served (smoke) ------------------------------------------
+# The Turn rules themselves are tested at play_turn, in test_turn_rules.py.
 
 
-def test_an_empty_truncated_reply_is_not_sent_back_and_the_turn_plays_on(
-    api: TestClient, fake: FakeModelClient
-) -> None:
-    # A reasoning Model spends its whole output budget thinking: no content, no tool call (#55).
-    truncated = Reply(content=None, reasoning_content="Let me think…", output_tokens=8000)
-    fake.add(truncated, *(submit_move(move) for move in FOOLS_MATE))
-
-    game = start_game(api)
-
-    assert game["result"] == "0-1"
-    first = game["turns"][0]
-    assert first["model_call_count"] == 2
-    assert first["outcome"] == "move"
-    retry = fake.requests[1]
-    assert [type(m).__name__ for m in retry.messages] == [
-        "SystemMessage",
-        "UserMessage",
-        "UserMessage",
-    ]
-    assert retry.messages[-1].content == (
-        "You did not call a tool. Submit your move by calling the submit_move tool."
-    )
-
-
-def test_a_reply_with_only_text_is_still_sent_back(api: TestClient, fake: FakeModelClient) -> None:
-    fake.add(Reply(content="I like f3."), *(submit_move(move) for move in FOOLS_MATE))
-
-    start_game(api)
-
-    assert [type(m).__name__ for m in fake.requests[1].messages] == [
-        "SystemMessage",
-        "UserMessage",
-        "AssistantMessage",
-        "UserMessage",
-    ]
-
-
-# --- Turn budget and Forfeits -------------------------------------------------------------------
-
-
-def test_an_illegal_move_is_explained_and_the_turn_continues(
-    api: TestClient, fake: FakeModelClient
-) -> None:
-    fake.add(submit_move("e5"), *(submit_move(move) for move in FOOLS_MATE))
-
-    game = start_game(api)
-
-    first = game["turns"][0]
-    assert first["outcome"] == "move"
-    assert first["illegal_move_attempts"] == 1
-    assert [c["validity"] for c in first["tool_calls"]] == ["illegal_move", "valid"]
-    assert first["tool_calls"][0]["result"] == (
-        "Illegal move: e5 is not a legal move in this position."
-    )
-    assert fake.requests[1].messages[-1].content == first["tool_calls"][0]["result"]
-
-
-def test_every_rejected_move_shows_its_illegal_move_kind_and_an_accepted_move_shows_none(
-    api: TestClient, fake: FakeModelClient
-) -> None:
-    fake.add(
-        submit_move("hello"),
-        submit_move("a3a4"),
-        submit_move("e5"),
-        submit_move("Ra3"),
-        submit_move("f3"),
-        submit_move("e5"),
-        submit_move("f3"),  # white's own move from its first turn
-        submit_move("g4"),
-        submit_move("Qh4#"),
-    )
-
-    game = start_game(api, harness="native-bare-v2")
-
-    kinds = [[c["illegal_move_kind"] for c in turn["tool_calls"]] for turn in game["turns"]]
-    assert kinds == [
-        ["unreadable", "no_own_piece", "piece_cannot_move_there", "path_blocked", None],
-        [None],
-        ["already_played", None],
-        [None],
-    ]
-
-
-def test_a_wrong_capture_sign_is_accepted_and_shown_as_a_notation_mismatch(
-    api: TestClient, fake: FakeModelClient
-) -> None:
-    fake.add(submit_move("f3"), submit_move("e5"), submit_move("g4"), submit_move("Qxh4#"))
-
-    game = start_game(api)
-
-    assert game["result"] == "0-1"
-    last = game["turns"][3]
-    assert last["move_san"] == "Qh4#"
-    assert [c["notation_mismatch"] for c in last["tool_calls"]] == [True]
-    assert [c["notation_mismatch"] for c in game["turns"][2]["tool_calls"]] == [False]
-
-
-def test_three_illegal_move_attempts_forfeit_and_lose_the_game(
+def test_a_forfeit_ends_the_game_and_its_turn_and_game_serve_the_reason(
     api: TestClient, fake: FakeModelClient
 ) -> None:
     fake.add(submit_move("e5"), submit_move("Ke2"), submit_move("castle"))
 
     game = start_game(api)
 
-    assert game["status"] == "finished"
-    assert game["result"] == "0-1"
-    assert game["termination"] == "forfeit"
+    assert (game["status"], game["result"], game["termination"]) == (
+        "finished",
+        "0-1",
+        "forfeit",
+    )
     assert game["forfeit_reason"] == "illegal_move_limit"
     [turn] = game["turns"]
-    assert turn["outcome"] == "forfeit"
-    assert turn["forfeit_reason"] == "illegal_move_limit"
-    assert turn["illegal_move_attempts"] == 3
-    assert turn["move_uci"] is None
+    assert (turn["outcome"], turn["forfeit_reason"], turn["move_uci"]) == (
+        "forfeit",
+        "illegal_move_limit",
+        None,
+    )
     assert '[Result "0-1"]' in game["pgn"]
 
 
-def test_under_native_bare_v2_a_fourth_illegal_move_attempt_does_not_forfeit(
+def test_the_tool_calls_serve_their_illegal_move_kind_and_notation_mismatch(
     api: TestClient, fake: FakeModelClient
 ) -> None:
     fake.add(
+        submit_move("e5"),  # white: illegal, piece cannot move there
+        submit_move("f3"),
         submit_move("e5"),
-        submit_move("Ke2"),
-        submit_move("castle"),
-        submit_move("Kd2"),
-        *(submit_move(move) for move in FOOLS_MATE),
-    )
-
-    game = start_game(api, harness="native-bare-v2")
-
-    first = game["turns"][0]
-    assert first["outcome"] == "move"
-    assert first["illegal_move_attempts"] == 4
-    assert game["termination"] == "checkmate"
-
-
-def test_under_native_bare_v2_five_illegal_move_attempts_forfeit_and_lose_the_game(
-    api: TestClient, fake: FakeModelClient
-) -> None:
-    fake.add(
-        submit_move("e5"),
-        submit_move("Ke2"),
-        submit_move("castle"),
-        submit_move("Kd2"),
-        submit_move("Qd4"),
-    )
-
-    game = start_game(api, harness="native-bare-v2")
-
-    assert game["result"] == "0-1"
-    assert game["forfeit_reason"] == "illegal_move_limit"
-    [turn] = game["turns"]
-    assert turn["outcome"] == "forfeit"
-    assert turn["forfeit_reason"] == "illegal_move_limit"
-    assert turn["illegal_move_attempts"] == 5
-    assert turn["move_uci"] is None
-
-
-def test_exceeding_the_model_call_limit_forfeits(api: TestClient, fake: FakeModelClient) -> None:
-    fake.add(*(Reply(content="Hmm.") for _ in range(15)))
-
-    game = start_game(api)
-
-    [turn] = game["turns"]
-    assert turn["outcome"] == "forfeit"
-    assert turn["forfeit_reason"] == "model_call_limit"
-    assert turn["model_call_count"] == 15
-    assert game["result"] == "0-1"
-    assert fake.remaining == 0
-
-
-def test_malformed_tool_calls_are_counted_and_three_forfeit(
-    api: TestClient, fake: FakeModelClient
-) -> None:
-    fake.add(
-        Reply(tool_calls=(tool_call("get_board", {}),)),
-        Reply(tool_calls=(tool_call("submit_move", "e4 please"),)),
-        Reply(tool_calls=(tool_call("submit_move", {"square": "e4"}),)),
+        submit_move("g4"),
+        submit_move("Qxh4#"),  # black: accepted, the capture sign is wrong
     )
 
     game = start_game(api)
 
-    [turn] = game["turns"]
-    assert turn["forfeit_reason"] == "malformed_tool_call_limit"
-    assert turn["malformed_tool_calls"] == 3
-    results = [c["result"] for c in turn["tool_calls"]]
-    assert results[0] == (
-        "Malformed tool call: there is no tool named get_board. Available tools: submit_move."
+    first, second, *_ = game["turns"]
+    assert [c["illegal_move_kind"] for c in first["tool_calls"]] == [
+        "piece_cannot_move_there",
+        None,
+    ]
+    assert [c["notation_mismatch"] for c in first["tool_calls"]] == [None, False]
+    last = game["turns"][3]
+    assert (last["move_san"], [c["notation_mismatch"] for c in last["tool_calls"]]) == (
+        "Qh4#",
+        [True],
     )
-    assert results[1] == "Malformed tool call: the arguments are not a JSON object."
-    assert results[2].startswith("Malformed tool call: ")
-    assert {c["validity"] for c in turn["tool_calls"]} == {"malformed"}
-
-
-def test_calls_after_the_accepted_move_are_recorded_as_skipped(
-    api: TestClient, fake: FakeModelClient
-) -> None:
-    both = Reply(
-        tool_calls=(
-            tool_call("submit_move", {"move": "f3"}, "call_a"),
-            tool_call("submit_move", {"move": "e4"}, "call_b"),
-        )
-    )
-    fake.add(both, *(submit_move(move) for move in FOOLS_MATE[1:]))
-
-    game = start_game(api)
-
-    first = game["turns"][0]
-    assert first["move_san"] == "f3"
-    assert [c["validity"] for c in first["tool_calls"]] == ["valid", "skipped"]
-
-
-# --- infrastructure ----------------------------------------------------------------------------
-
-
-def test_a_retried_rate_limit_is_not_charged_and_is_stored_as_an_event(
-    api: TestClient, fake: FakeModelClient
-) -> None:
-    fake.add(submit_move("f3", transient_failures=(rate_limited(7),)))
-    fake.add(*(submit_move(move) for move in FOOLS_MATE[1:]))
-
-    game = start_game(api)
-
-    first = game["turns"][0]
-    assert first["model_call_count"] == 1
-    assert first["outcome"] == "move"
-    assert first["model_calls"][0]["retries"] == 1
-    [event] = first["infrastructure_events"]
-    assert event["kind"] == "transient_failure"
-    assert event["status_code"] == 429
-    assert event["retry_after_seconds"] == 7
-    assert event["model_call_sequence"] == 1
-    assert game["result"] == "0-1"
-
-
-def test_a_provider_that_stays_unavailable_aborts_the_game_without_a_result(
-    api: TestClient, fake: FakeModelClient
-) -> None:
-    fake.add(ProviderUnavailable("HTTP 503", status_code=503, raw_request="{}"))
-
-    game = start_game(api)
-
-    assert game["status"] == "aborted"
-    assert game["result"] is None
-    [turn] = game["turns"]
-    assert turn["outcome"] == "aborted"
-    assert turn["model_call_count"] == 0
-    [event] = turn["infrastructure_events"]
-    assert (event["kind"], event["status_code"]) == ("provider_unavailable", 503)
+    assert second["tool_calls"][0]["illegal_move_kind"] is None
 
 
 # --- NUL characters (#56) -----------------------------------------------------------------------
@@ -632,18 +425,14 @@ def test_an_unexpected_model_client_error_aborts_the_game_with_an_internal_error
     assert logged.getMessage() == "Turn 2 (black) aborted by an internal error"
 
 
-def test_a_long_internal_error_message_is_stored_bounded(
+def test_the_full_text_of_a_long_internal_error_is_logged_though_the_trace_keeps_a_bound(
     api: TestClient, fake: FakeModelClient, caplog: pytest.LogCaptureFixture
 ) -> None:
+    # The stored message is bounded and tested at play_turn; the log keeps everything (#59).
     fake.add(RuntimeError("x" * 5000))
 
-    game = start_game(api)
+    start_game(api)
 
-    [event] = game["turns"][0]["infrastructure_events"]
-    assert event["message"] == (
-        "RuntimeError: " + "x" * 500 + " … [truncated: 5000 characters in all]"
-    )
-    # The log keeps everything.
     [logged] = [r for r in caplog.records if r.exc_info and r.name.startswith("kingsturn")]
     assert logged.exc_info is not None
     assert "RuntimeError: " + "x" * 5000 in logging.Formatter().formatException(logged.exc_info)
@@ -659,40 +448,6 @@ def test_an_internal_error_message_with_a_nul_is_stored(
     [event] = game["turns"][0]["infrastructure_events"]
     assert event["message"] == "RuntimeError: bad" + chr(0x2400) + "byte"
     assert event["nul_replaced"] is True
-
-
-def test_an_internal_error_mid_turn_keeps_the_trace_so_far(
-    api: TestClient, fake: FakeModelClient
-) -> None:
-    fake.add(Reply(content="Let me think."), RuntimeError("boom"))
-
-    game = start_game(api)
-
-    [turn] = game["turns"]
-    assert turn["outcome"] == "aborted"
-    assert turn["model_call_count"] == 1
-    assert json.loads(turn["model_calls"][0]["raw_response"])["content"] == "Let me think."
-    assert [e["kind"] for e in turn["infrastructure_events"]] == ["internal_error"]
-
-
-def test_a_turn_message_template_that_cannot_be_rendered_aborts_the_game(
-    api: TestClient, fake: FakeModelClient, database: Database
-) -> None:
-    with database.engine.begin() as connection:
-        connection.execute(
-            text("UPDATE harness_versions SET turn_message_template = 'Play {nonsense}.'")
-        )
-
-    game = start_game(api)
-
-    assert game["status"] == "aborted"
-    [turn] = game["turns"]
-    assert turn["outcome"] == "aborted"
-    assert turn["turn_message"] == ""
-    [event] = turn["infrastructure_events"]
-    assert event["kind"] == "internal_error"
-    assert event["message"] == "KeyError: 'nonsense'"
-    assert fake.requests == []
 
 
 # --- reproducibility ---------------------------------------------------------------------------

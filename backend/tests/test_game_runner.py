@@ -8,6 +8,7 @@ it can and lets the error propagate.
 import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -110,3 +111,37 @@ def test_a_session_close_error_after_an_accepted_move_keeps_the_move(database: D
         [event] = turn.infrastructure_events
         assert event.kind == "internal_error"
         assert event.message == "RuntimeError: session close failed"
+
+
+def test_a_turn_message_template_that_cannot_be_rendered_aborts_the_game(
+    database: Database,
+) -> None:
+    # Rendering happens in the Game runner, before play_turn. The Harness version is changed in
+    # memory, for this Game only (ADR-0006): the stored Harness version is left as it is.
+    seeded = setup(database)
+    broken_white = replace(
+        seeded.white,
+        harness=replace(seeded.white.harness, turn_message_template="Play {nonsense}."),
+    )
+    broken = replace(seeded, white=broken_white)
+    model = FakeModelClient()
+    games = SqlGameRepository(database)
+
+    game_id = asyncio.run(
+        play_game(
+            broken,
+            model_client=model,
+            tool_server=McpToolServer(),
+            games=games,
+            now=lambda: datetime.now(UTC),
+        )
+    )
+
+    game = games.load_game(game_id)
+    assert game is not None
+    assert game.status == "aborted"
+    [turn] = game.turns
+    assert (turn.outcome, turn.turn_message) == ("aborted", "")
+    [event] = turn.infrastructure_events
+    assert (event.kind, event.message) == ("internal_error", "KeyError: 'nonsense'")
+    assert model.requests == []

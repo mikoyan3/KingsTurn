@@ -272,8 +272,12 @@ repository writes it to `tool_calls.notation_mismatch` (nullable `boolean`, expa
   database health check fails (`database` URL with the password masked), and ERRORs for internal errors
   in a Turn or Game (#54). Container Apps collects stdout into Log Analytics. Next: OpenTelemetry →
   Application Insights once it exists.
-- **Testing:** test-first, at the seams agreed in the spec (#14): mainly the HTTP API through
-  `create_app(settings, AppDependencies(...))`, with fakes injected for external services and a real
+- **Testing:** test-first, at the seams agreed in the spec (#14): the Turn rules at `play_turn`
+  (`test_turn_rules.py`: the scripted fake Model client and the real in-process MCP tool server, no
+  PostgreSQL, no HTTP, no worker; each test plays one Turn with an Agent built in the test); the Game
+  runner with a real PostgreSQL (`test_game_runner.py`); the HTTP API through
+  `create_app(settings, AppDependencies(...))` as smoke tests that Games, Turns, tool-call fields and
+  events are served (`test_games_api.py`), with fakes injected for external services and a real
   PostgreSQL (a throwaway database per test session); pure domain functions where edge cases are many;
   a few Playwright end-to-end tests. Shared support in `backend/tests/`: `fakes.py` (`FakeModelClient`,
   `FakeClock`), a contract suite every `ModelClient` must pass (`test_model_client_contract.py`),
