@@ -97,6 +97,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Fixed
 
+- Illegal move attempts now tell the Agent why the move is illegal (no piece on the origin square, no
+  piece that can make the move, a blocked pawn or slider, king left in check, ambiguous with a matching
+  example, unreadable), in SAN and UCI (#76).
 - The log stream is JSON only and one line per record (#78): every line now goes through the JSON
   handler on the root logger, so the plain-text duplicate of each KingsTurn line (written by the MCP
   library's `logging.basicConfig()`) and the per-call `httpx`/`azure` INFO lines are gone. Third-party
