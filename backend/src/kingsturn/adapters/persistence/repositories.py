@@ -383,7 +383,7 @@ def _event_row(turn_id: UUID, sequence: int, event: InfrastructureEvent) -> Infr
         turn_id=turn_id,
         sequence=sequence,
         model_call_sequence=event.model_call_sequence,
-        kind=event.kind,
+        kind=str(event.kind),
         message=safe(event.message),
         status_code=event.status_code,
         retry_after_seconds=event.retry_after_seconds,

@@ -18,6 +18,32 @@ Entry template:
 
 ---
 
+## 2026-12-07 — Infrastructure event kinds become a domain enumeration (#96, spec #93)
+
+**Built:** `InfrastructureEventKind` (a `StrEnum`) in `domain/turns.py`, with the six values that were
+already stored: `provider_unavailable`, `request_rejected`, `not_configured`, `transient_failure`,
+`internal_error`, `orphaned`. `InfrastructureEvent.kind` is typed with it, and the Agent loop, the
+internal-error constructor and the orphaned-Game sweep use it instead of bare strings. The
+persistence adapter writes `str(kind)`. The HTTP schema keeps `kind: str`, so OpenAPI is unchanged.
+Tests: one play_turn test (a provider-unavailable abort yields the enum member), one domain test that
+pins the six values, which fails if a stored string is renamed.
+
+**Why this way:** It follows `ForfeitReason` and `IllegalMoveKind`. The values are the database
+strings, so the change is a type-level change and needs no migration. The spec's bug fix (the
+dropped earlier failures of an aborted Turn, A2 #98) is not in this ticket.
+
+**Surprises / problems:** A `StrEnum` compares equal to its plain string, so the existing tests and
+the stored rows keep passing even when a call site still passes a bare string. Only the type
+checker catches that, and mypy checks just the `kingsturn` package, not the tests. The grep for bare
+kind strings in `application/` is the real guard. On Windows the Python rewrite also turned CRLF into
+LF; the diff shows only the real lines, but it is a reminder to edit with the editor tools.
+
+**AI-assisted development notes:** Claude Code (Haiku 5.5) implemented the ticket in a worktree,
+starting from the play_turn test module (#95). The red run was the import error of the new name.
+
+**Open questions:** Whether the kinds should eventually become a Pydantic enum in the API schema.
+Left as `str` here, because changing the schema is an API change, which the ticket excluded.
+
 ## 2026-12-07 — Turn rules tested at the play_turn seam (#95, spec #90)
 
 **Built:** `backend/tests/test_turn_rules.py`: 23 tests that play one Turn with `play_turn`, the scripted

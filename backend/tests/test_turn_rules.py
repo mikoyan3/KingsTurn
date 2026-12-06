@@ -34,6 +34,7 @@ from kingsturn.domain.harness import Agent, HarnessVersion, ToolCallProtocol, Tu
 from kingsturn.domain.turns import (
     ForfeitReason,
     InfrastructureEvent,
+    InfrastructureEventKind,
     ToolCallRecord,
     ToolCallValidity,
     TurnOutcome,
@@ -403,6 +404,15 @@ def test_a_provider_that_stays_unavailable_aborts_the_turn_without_a_move_or_a_f
         )
     ]
     assert len(model.requests) == 1
+
+
+def test_an_infrastructure_event_kind_on_a_turn_is_a_member_of_the_enumeration() -> None:
+    model = FakeModelClient([ProviderUnavailable("HTTP 503", status_code=503)])
+
+    [event] = play(model).infrastructure_events
+
+    assert isinstance(event.kind, InfrastructureEventKind)
+    assert event.kind == InfrastructureEventKind.PROVIDER_UNAVAILABLE
 
 
 def test_a_rejected_request_aborts_the_turn_and_keeps_the_raw_exchange() -> None:
