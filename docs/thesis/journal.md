@@ -18,6 +18,65 @@ Entry template:
 
 ---
 
+## 2026-12-07 — The Turn's Tools return a Tool call outcome (#99, spec #90)
+
+**Built:** `submit_move` no longer leaves four public flags on `TurnTools` (the accepted move, the
+Notation mismatch, the last rejection text and its kind) for the Agent loop to read and reset. It returns a
+typed outcome (`application/tool_call_outcome.py`): `ValidToolCall`, `IllegalMoveAttempt` (kind, reason),
+`AcceptedMove` (move, SAN, Notation mismatch), each carrying the text the Model is told. The MCP adapter
+hands the outcome back through the session it controls, so the loop never parses result text. The loop
+turns every outcome into a `ToolCallRecord` in one place, and applies the Turn budget rules. `ToolServer`
+now takes a `Toolbox` abstraction instead of the concrete `TurnTools`. Before the refactor, a test-only
+Tool set (the bare Tools plus a non-move `probe`) was added: the MCP server takes its Tool sets as a
+parameter, so the test can serve a Tool that is not a move through the real in-process server. A test
+pins the byte-for-byte function definitions offered for `bare`. No stored field, result text or Tool
+description changed.
+
+**Why this way:** The rule that says whether a tool call is valid, an Illegal move attempt or an accepted
+move was split: the Tools set the flags, the loop reset two of them before each call and interpreted the
+rest. A mistake in that order would mis-record research data without any error. Whoever classifies a call
+now owns the rule: the Tools know what their own call did, so `submit_move` says "illegal, kind X" in the
+same expression that builds the text the Model reads. The loop keeps only what needs the whole Turn: the
+budget, the skipped-after-end rule, and the conversation. Adding a Tool or a recorded attribute of a call
+should now touch the Tools and the adapter registration, not the loop's flag handling. The malformed
+classification stays in the loop on purpose: it needs the list of offered functions and the server's own
+refusals, and moving it is ticket #101.
+
+**Surprises / problems:**
+- The red step did not fail on a stale flag, as the ticket's example suggested. The first version of the
+  non-move test failed at collection, because the hook it imports did not exist yet. The stale-flag risk was
+  never reachable through the old loop, which reset the flags before every call. The test is still the
+  right pin: it covers an illegal attempt followed by a non-move call, which is the sequence where a
+  missed reset would have counted the probe as an Illegal move attempt.
+- The hook is a parameter on `McpToolServer`, not a test-only branch in production code. The registration
+  of each Tool set is a function of the server, the Turn's Toolbox and the report callable. This keeps the
+  real MCP server in the test, at the cost that every served Tool has to call `report` itself.
+- How the outcome crosses MCP: MCP results are text, so the adapter keeps the outcome in a list owned by the
+  session, cleared before each call. Other options were a structured tool output (more of MCP's types in
+  the adapter, and a second representation of the outcome) and parsing the text back (what the ticket
+  rules out). The list is adapter-internal state, and the loop cannot see it. A call that the server
+  reports as successful without reporting one outcome raises, so a Tool that forgets `report` becomes an
+  internal error rather than a silent valid call.
+- `Toolbox` is a Protocol that lists the Turn's Tool functions, so each new Tool adds a method there.
+  That is the cost of a typed port; a registry keyed by name would avoid it but would give up the typed
+  arguments. The `FailingCloseToolServer` test helper still annotates `TurnTools`. Tests are not type
+  checked (mypy covers `kingsturn` only), so this does not break the checks.
+- The stored trace is unchanged: the notation mismatch is still `NULL` on skipped and malformed calls and
+  on the call that submitted an accepted move as `true` or `false`.
+
+**AI-assisted development notes:** Written by a Claude Code agent (Haiku 5.5) from ticket #99 and spec #90.
+The pin test was captured from the running code before any production change. The refactor was made in
+one commit after the pin and the probe test, and all 284 backend tests passed before the docs were
+written. Ruff's import sorting and formatting were applied to the new test lines.
+
+**Open questions:**
+- Malformed tool calls (ticket #101) will need a variant or a `ServerRefusal` path in the outcome type.
+  The loop's `_Malformed` placeholder is where that work starts.
+- Whether `Toolbox` should become per Tool set once `observe` and `calculate` add Tools with different
+  shapes. For now one Protocol with one method is enough.
+- The first new Tool should add a `play_turn` test for its own valid call, now that the probe test covers
+  the mechanism.
+
 ## 2026-12-07 — Infrastructure event kinds become a domain enumeration (#96, spec #93)
 
 **Built:** `InfrastructureEventKind` (a `StrEnum`) in `domain/turns.py`, with the six values that were

@@ -1,12 +1,17 @@
 """The Tools of one Turn, written once as plain functions over the Game state (ADR-0012).
 
-The MCP adapter serves these methods; the Agent loop reads the state they leave behind to know
-whether a move was accepted or an Illegal move attempt was made.
+The MCP adapter serves these methods. Each one classifies its own call and returns the Tool call
+outcome (CONTEXT.md): the Agent loop records it and never reads state left behind here.
 """
 
 import chess
 
-from kingsturn.domain.chess_rules import IllegalMoveKind, MoveRejected, read_move
+from kingsturn.application.tool_call_outcome import (
+    AcceptedMove,
+    IllegalMoveAttempt,
+    ToolCallOutcome,
+)
+from kingsturn.domain.chess_rules import MoveRejected, read_move
 
 
 class TurnTools:
@@ -14,21 +19,21 @@ class TurnTools:
 
     def __init__(self, board: chess.Board) -> None:
         self._board = board.copy()
-        self.accepted_move: chess.Move | None = None
-        self.notation_mismatch: bool | None = None  # set with ``accepted_move``
-        self.last_rejection: str | None = None
-        self.last_rejection_kind: IllegalMoveKind | None = None
 
-    def submit_move(self, move: str) -> str:
+    def submit_move(self, move: str) -> ToolCallOutcome:
         """Submit a move in SAN or UCI. A legal move ends the Turn."""
-        self.last_rejection = None
-        self.last_rejection_kind = None
         try:
             chosen = read_move(self._board, move)
         except MoveRejected as rejected:
-            self.last_rejection = rejected.reason
-            self.last_rejection_kind = rejected.kind
-            return f"Illegal move: {rejected.reason}"
-        self.accepted_move = chosen.move
-        self.notation_mismatch = chosen.notation_mismatch
-        return f"Move accepted: {self._board.san(chosen.move)}."
+            return IllegalMoveAttempt(
+                result=f"Illegal move: {rejected.reason}",
+                reason=rejected.reason,
+                kind=rejected.kind,
+            )
+        san = self._board.san(chosen.move)
+        return AcceptedMove(
+            result=f"Move accepted: {san}.",
+            move=chosen.move,
+            san=san,
+            notation_mismatch=chosen.notation_mismatch,
+        )

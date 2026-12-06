@@ -16,9 +16,10 @@ from uuid import uuid4
 
 import chess
 import pytest
+from mcp.server.mcpserver import MCPServer
 
 from fakes import FakeModelClient, Reply, rate_limited, submit_move, tool_call
-from kingsturn.adapters.mcp.server import McpToolServer
+from kingsturn.adapters.mcp.server import McpToolServer, Report, bare_tool_set
 from kingsturn.application.agent_loop import play_turn
 from kingsturn.application.ports.model_client import (
     ModelRequestRejected,
@@ -27,7 +28,8 @@ from kingsturn.application.ports.model_client import (
     ToolResultMessage,
     UserMessage,
 )
-from kingsturn.application.ports.tools import ToolServer, ToolSession
+from kingsturn.application.ports.tools import Toolbox, ToolServer, ToolSession
+from kingsturn.application.tool_call_outcome import ValidToolCall
 from kingsturn.application.turn_tools import TurnTools
 from kingsturn.domain.chess_rules import IllegalMoveKind
 from kingsturn.domain.harness import Agent, HarnessVersion, ToolCallProtocol, TurnBudget
@@ -47,7 +49,7 @@ REMINDER = "You did not call a tool. Submit your move by calling the submit_move
 ILLEGAL_E5 = "Illegal move: e5 is not a legal move in this position."
 
 
-def make_agent(**budget: int) -> Agent:
+def make_agent(tool_set: str = "bare", **budget: int) -> Agent:
     """An Agent built in the test: a Model and a Harness version with the given Turn budget."""
     harness = HarnessVersion(
         id=uuid4(),
@@ -55,7 +57,7 @@ def make_agent(**budget: int) -> Agent:
         system_prompt=SYSTEM_PROMPT,
         turn_message_template="{fen}",
         no_tool_call_reminder=REMINDER,
-        tool_set="bare",
+        tool_set=tool_set,
         tool_call_protocol=ToolCallProtocol.NATIVE,
         temperature=1.0,
         reasoning_effort=None,
@@ -325,6 +327,41 @@ def test_an_accepted_move_records_whether_its_san_signs_contradict_the_board(
     assert call.notation_mismatch is mismatch
 
 
+# --- tools that are not submit_move ------------------------------------------------------------
+
+
+def probe_tool_set(server: MCPServer, tools: Toolbox, report: Report) -> None:
+    """A test-only Tool set: the bare Tools plus a Tool that is not a move."""
+    bare_tool_set(server, tools, report)
+
+    @server.tool(name="probe", description="A test-only Tool that is not a move.")
+    def probe(text: str) -> str:
+        return report(ValidToolCall(f"Probed: {text}"))
+
+
+def test_a_tool_other_than_submit_move_is_valid_and_never_an_illegal_move_attempt() -> None:
+    model = FakeModelClient(
+        [
+            submit_move("e5"),
+            Reply(tool_calls=(tool_call("probe", {"text": "hi"}, "call_probe"),)),
+            submit_move("e4", "call_move"),
+        ]
+    )
+    server = McpToolServer(tool_sets={"probe": probe_tool_set})
+
+    turn = play(model, agent=make_agent(tool_set="probe"), tool_server=server)
+
+    assert (turn.outcome, turn.move_san) == (TurnOutcome.MOVE, "e4")
+    illegal, probe, valid = turn.tool_calls
+    assert illegal.validity == ToolCallValidity.ILLEGAL_MOVE
+    assert probe.validity == ToolCallValidity.VALID
+    assert probe.illegal_move_kind is None
+    assert probe.notation_mismatch is None
+    assert (probe.name, probe.result) == ("probe", "Probed: hi")
+    assert valid.validity == ToolCallValidity.VALID
+    assert turn.illegal_move_attempts == 1
+
+
 # --- replies without a tool call ---------------------------------------------------------------
 
 
@@ -489,6 +526,26 @@ def test_a_session_close_error_after_an_accepted_move_keeps_the_move() -> None:
     assert turn.infrastructure_events == [
         InfrastructureEvent(kind="internal_error", message="RuntimeError: session close failed")
     ]
+
+
+def test_the_bare_tool_set_offers_the_function_definitions_pinned_in_the_experiments_log() -> None:
+    # The Tool descriptions and schemas are part of the Tool set version
+    # (docs/thesis/experiments.md). This pins them byte for byte, so a refactor of the Tools
+    # cannot change what the Model is offered.
+    model = FakeModelClient([submit_move("e4")])
+
+    play(model)
+
+    offered = [
+        {"name": f.name, "description": f.description, "parameters": dict(f.parameters)}
+        for f in model.requests[0].functions
+    ]
+    assert json.dumps(offered) == (
+        '[{"name": "submit_move", "description": "Submit your chess move in SAN (e.g. Nf3) or '
+        "UCI (e.g. g1f3). A legal move ends your turn; an illegal one is explained and you may "
+        'try again.", "parameters": {"type": "object", "properties": {"move": {"description": '
+        '"The move in SAN or UCI.", "type": "string"}}, "required": ["move"]}}]'
+    )
 
 
 def test_a_turn_message_is_sent_as_the_user_message_of_every_model_call() -> None:

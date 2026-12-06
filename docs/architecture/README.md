@@ -71,9 +71,10 @@ backend/src/kingsturn/
   domain/        pure, no I/O. chess_rules: reading moves, endings, replay (done);
                  Game, Turn, Agent, Harness, metrics                             (TBD)
   application/   agent_loop (one Turn), game_runner (one Game), game_worker (plays queued Games),
-                 turn_tools (Tool functions);
-                 ports: ModelClient (async, ADR-0015), ToolServer, Configuration- and
-                 GameRepository
+                 turn_tools (Tool functions, each returning a Tool call outcome),
+                 tool_call_outcome (the outcome types);
+                 ports: ModelClient (async, ADR-0015), ToolServer (over the Toolbox abstraction),
+                 Configuration- and GameRepository
   adapters/
     http/        FastAPI routers: health, experiments + games (start, read with trace)
     providers/   Foundry ModelClient (one OpenAI-compatible endpoint for all Models)
@@ -205,9 +206,9 @@ sequenceDiagram
                 L->>L: unknown tool / arguments not JSON → Malformed tool call
                 L->>S: call_tool(name, arguments)
                 S->>T: submit_move(move)
-                T-->>S: "Move accepted: …" or "Illegal move: <reason>"
-                S-->>L: result (is_error → Malformed tool call)
-                L->>L: append tool result; count Illegal / Malformed;<br/>count = limit → Forfeit; accepted → Turn ends
+                T-->>S: Tool call outcome: accepted move, Illegal move attempt<br/>(kind, reason) — its result text is what the Model reads
+                S-->>L: outcome (server refusal → Malformed tool call)
+                L->>L: record the outcome; append tool result; count Illegal / Malformed;<br/>count = limit → Forfeit; accepted → Turn ends
             end
         end
     end
@@ -233,20 +234,48 @@ deployed API reports an up-to-date schema (ADR-0018).
 ### Illegal move kind (#79)
 
 `read_move` raises `MoveRejected(text, reason, kind)`; `kind` is a domain enum (`IllegalMoveKind`, seven
-stable snake_case values, see `docs/thesis/experiments.md`). `TurnTools` keeps the kind of the last
-rejection next to its reason, the Agent loop copies it into the `ToolCallRecord` of an `illegal_move`
-call, and the repository writes it to `tool_calls.illegal_move_kind` (nullable `text`, added by the
-expand-only migration `0005`, ADR-0018; `NULL` for every other call and for rows recorded earlier,
-which are not backfilled). `GET /api/games/{id}` returns it as `illegal_move_kind` on each tool call.
+stable snake_case values, see `docs/thesis/experiments.md`). `TurnTools.submit_move` returns an
+`IllegalMoveAttempt` outcome carrying that kind and reason, the Agent loop copies the kind into the
+`ToolCallRecord` of an `illegal_move` call, and the repository writes it to `tool_calls.illegal_move_kind`
+(nullable `text`, added by the expand-only migration `0005`, ADR-0018; `NULL` for every other call and
+for rows recorded earlier, which are not backfilled). `GET /api/games/{id}` returns it as
+`illegal_move_kind` on each tool call.
 
 ### Notation mismatch (#77, ADR-0020)
 
 `read_move` returns a `ReadMove(move, notation_mismatch)`: the domain rule compares the SAN signs
-(`x`, `+`, `#`) in the text with the board. `TurnTools` keeps the flag next to the accepted move, the
-Agent loop copies it onto the `ToolCallRecord` of the call that submitted the accepted move, and the
-repository writes it to `tool_calls.notation_mismatch` (nullable `boolean`, expand-only migration
-`0006`, ADR-0018): `true`/`false` on that call, `NULL` on every other call and on rows recorded earlier
+(`x`, `+`, `#`) in the text with the board. The `AcceptedMove` outcome carries the flag, the Agent loop
+copies it onto the `ToolCallRecord` of the call that submitted the accepted move, and the repository
+writes it to `tool_calls.notation_mismatch` (nullable `boolean`, expand-only migration `0006`,
+ADR-0018): `true`/`false` on that call, `NULL` on every other call and on rows recorded earlier
 (not backfilled). `GET /api/games/{id}` returns it as `notation_mismatch` on each tool call.
+
+### Tool call outcome (#99, spec #90)
+
+Each Tool classifies its own call. `application/tool_call_outcome.py` defines the outcome (CONTEXT.md):
+`ValidToolCall`, `IllegalMoveAttempt` (kind, reason), `AcceptedMove` (UCI and SAN move, Notation
+mismatch), each with the result text the Model is told. The Malformed classification still lives in the
+Agent loop (ticket #101 moves it into the Tools).
+
+The seam, from the outside in:
+
+- **Port (`application/ports/tools.py`):** `ToolServer.open(tools: Toolbox, tool_set)`. `Toolbox` is a
+  Protocol listing the Turn's Tool functions (today `submit_move`). The port does not name `TurnTools`.
+  `ToolSession.call` returns a `ToolCallOutcome`, or a `ServerRefusal` when the server refused the call.
+- **Tools (`application/turn_tools.py`):** `TurnTools` holds the Turn's position and nothing else. It has
+  no flags; each call's outcome is its return value.
+- **Adapter (`adapters/mcp/server.py`):** the only code that knows MCP. Each Tool registration receives a
+  `report` callable; a Tool passes its outcome to `report`, which keeps it for the session and returns
+  its result text as the MCP result. The session returns the kept outcome, so the loop never parses text.
+  The Tool set registry (`STANDARD_TOOL_SETS`) is a parameter of `McpToolServer`; tests pass their own
+  Tool set to serve a Tool that is not a move.
+- **Loop (`application/agent_loop.py`):** converts each outcome into a `ToolCallRecord` in one place
+  (`_record_outcome`). An accepted move sets the record's move and ends the Turn; an Illegal move attempt
+  or a Malformed tool call is counted against the Turn budget. A call requested after the Turn ended is
+  still recorded as skipped by the loop.
+
+Function definitions, Tool descriptions, result texts and the stored trace are unchanged, and a test pins
+the definitions offered for the `bare` Tool set (`test_turn_rules.py`).
 
 ## 8. Cross-cutting concepts
 
