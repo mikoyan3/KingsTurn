@@ -46,7 +46,8 @@ move there (e.g. a knight to a non-knight square), a capture of an own piece, an
 are listed as Illegal move kinds in CONTEXT.md but have no agreed seam tests yet (#79 or a follow-up).
 A SAN pawn push from outside the start rank is described as "blocked" when it is really an impossible
 double step.
-n---
+
+---
 
 ## 2026-12-06 — The log stream is JSON only, one line per record (#78)
 

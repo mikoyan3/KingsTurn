@@ -125,20 +125,10 @@ def _parse_uci(board: chess.Board, text: str, candidate: str) -> chess.Move | No
         ) == chess.square_file(move.to_square):
             blocker = _first_occupied(board, move.from_square, move.to_square)
             if blocker is not None:
-                raise MoveRejected(
-                    text,
-                    f"{candidate} is not a legal move: your pawn on "
-                    f"{chess.square_name(move.from_square)} is blocked by the "
-                    f"{_describe(board, blocker)} on {chess.square_name(blocker)}.",
-                ) from None
+                raise _blocked(board, text, candidate, move.from_square, blocker) from None
         slide_blocker = _slide_blocker(board, move.from_square, move.to_square)
         if slide_blocker is not None:
-            raise MoveRejected(
-                text,
-                f"{candidate} is not a legal move: your {chess.piece_name(piece.piece_type)} "
-                f"on {chess.square_name(move.from_square)} is blocked by the "
-                f"{_describe(board, slide_blocker)} on {chess.square_name(slide_blocker)}.",
-            ) from None
+            raise _blocked(board, text, candidate, move.from_square, slide_blocker) from None
         occupant = board.piece_at(move.to_square)
         if occupant is not None and occupant.color == board.turn:
             raise MoveRejected(
@@ -218,6 +208,20 @@ def _first_occupied(board: chess.Board, origin: chess.Square, target: chess.Squa
     return None
 
 
+def _blocked(
+    board: chess.Board, text: str, candidate: str, origin: chess.Square, blocker: chess.Square
+) -> MoveRejected:
+    """The rejection for a pawn or slider on ``origin`` whose way is blocked on ``blocker``."""
+    piece_type = board.piece_type_at(origin)
+    name = chess.piece_name(piece_type) if piece_type is not None else "piece"
+    return MoveRejected(
+        text,
+        f"{candidate} is not a legal move: your {name} on "
+        f"{chess.square_name(origin)} is blocked by the {_describe(board, blocker)} on "
+        f"{chess.square_name(blocker)}.",
+    )
+
+
 def _describe(board: chess.Board, square: chess.Square) -> str:
     """``"white pawn"`` for the piece on ``square``."""
     piece = board.piece_at(square)
@@ -257,20 +261,11 @@ def _parse_san(board: chess.Board, text: str, candidate: str) -> chess.Move:
             for origin in board.pieces(piece_type, board.turn):
                 slide_blocker = _slide_blocker(board, origin, chess.parse_square(target))
                 if slide_blocker is not None:
-                    raise MoveRejected(
-                        text,
-                        f"{candidate} is not a legal move: your {chess.piece_name(piece_type)} "
-                        f"on {chess.square_name(origin)} is blocked by the "
-                        f"{_describe(board, slide_blocker)} on {chess.square_name(slide_blocker)}.",
-                    ) from None
+                    raise _blocked(board, text, candidate, origin, slide_blocker) from None
         pawn_push = _san_pawn_push(board, candidate)
         if pawn_push is not None:
             origin, blocker = pawn_push
-            raise MoveRejected(
-                text,
-                f"{candidate} is not a legal move: your pawn on {chess.square_name(origin)} is "
-                f"blocked by the {_describe(board, blocker)} on {chess.square_name(blocker)}.",
-            ) from None
+            raise _blocked(board, text, candidate, origin, blocker) from None
         raise MoveRejected(text, f"{candidate} is not a legal move in this position.") from None
     except chess.InvalidMoveError:
         raise MoveRejected(text, f"{candidate} {_READ_HELP}") from None
