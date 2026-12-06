@@ -134,6 +134,12 @@ class ToolCallResponse(_Response):
     ``piece_cannot_move_there``, ``path_blocked``, ``leaves_king_in_check``, ``ambiguous`` or
     ``unreadable``. ``null`` for accepted moves, other tools, and calls recorded before this field
     existed."""
+    notation_mismatch: bool | None
+    """On the call that submitted an accepted move: ``true`` when a SAN capture (``x``), check
+    (``+``) or mate (``#``) sign in the text contradicts the board, ``false`` when none does (an
+    omitted sign is never a mismatch; UCI has none). The move is accepted either way and the Turn's
+    move is the one actually played (ADR-0020). ``null`` for rejected moves, other tools, and
+    calls recorded before this field existed."""
 
 
 class InfrastructureEventResponse(_Response):

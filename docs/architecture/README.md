@@ -236,6 +236,15 @@ call, and the repository writes it to `tool_calls.illegal_move_kind` (nullable `
 expand-only migration `0005`, ADR-0018; `NULL` for every other call and for rows recorded earlier,
 which are not backfilled). `GET /api/games/{id}` returns it as `illegal_move_kind` on each tool call.
 
+### Notation mismatch (#77, ADR-0020)
+
+`read_move` returns a `ReadMove(move, notation_mismatch)`: the domain rule compares the SAN signs
+(`x`, `+`, `#`) in the text with the board. `TurnTools` keeps the flag next to the accepted move, the
+Agent loop copies it onto the `ToolCallRecord` of the call that submitted the accepted move, and the
+repository writes it to `tool_calls.notation_mismatch` (nullable `boolean`, expand-only migration
+`0006`, ADR-0018): `true`/`false` on that call, `NULL` on every other call and on rows recorded earlier
+(not backfilled). `GET /api/games/{id}` returns it as `notation_mismatch` on each tool call.
+
 ## 8. Cross-cutting concepts
 
 - **Concurrency:** async end to end on anyio (ADR-0015): the HTTP API, the Agent loop, model calls and

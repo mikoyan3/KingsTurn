@@ -266,6 +266,7 @@ def test_every_turn_has_its_message_and_trace(api: TestClient, fake: FakeModelCl
         "validity": "valid",
         "nul_replaced": False,
         "illegal_move_kind": None,
+        "notation_mismatch": False,
     }
 
 
@@ -395,6 +396,20 @@ def test_every_rejected_move_shows_its_illegal_move_kind_and_an_accepted_move_sh
         ["already_played", None],
         [None],
     ]
+
+
+def test_a_wrong_capture_sign_is_accepted_and_shown_as_a_notation_mismatch(
+    api: TestClient, fake: FakeModelClient
+) -> None:
+    fake.add(submit_move("f3"), submit_move("e5"), submit_move("g4"), submit_move("Qxh4#"))
+
+    game = start_game(api)
+
+    assert game["result"] == "0-1"
+    last = game["turns"][3]
+    assert last["move_san"] == "Qh4#"
+    assert [c["notation_mismatch"] for c in last["tool_calls"]] == [True]
+    assert [c["notation_mismatch"] for c in game["turns"][2]["tool_calls"]] == [False]
 
 
 def test_three_illegal_move_attempts_forfeit_and_lose_the_game(

@@ -15,6 +15,7 @@ class TurnTools:
     def __init__(self, board: chess.Board) -> None:
         self._board = board.copy()
         self.accepted_move: chess.Move | None = None
+        self.notation_mismatch: bool | None = None  # set with ``accepted_move``
         self.last_rejection: str | None = None
         self.last_rejection_kind: IllegalMoveKind | None = None
 
@@ -28,5 +29,6 @@ class TurnTools:
             self.last_rejection = rejected.reason
             self.last_rejection_kind = rejected.kind
             return f"Illegal move: {rejected.reason}"
-        self.accepted_move = chosen
-        return f"Move accepted: {self._board.san(chosen)}."
+        self.accepted_move = chosen.move
+        self.notation_mismatch = chosen.notation_mismatch
+        return f"Move accepted: {self._board.san(chosen.move)}."

@@ -167,6 +167,9 @@ class ToolCallRow(Base):
     # The Illegal move kind of a rejected move; NULL for every other call and for rows recorded
     # before it was stored (#79).
     illegal_move_kind: Mapped[str | None] = mapped_column(Text)
+    # On the call that submitted an accepted move: did a SAN x/+/# sign contradict the board
+    # (ADR-0020)? NULL for every other call and for rows recorded before it was stored (#77).
+    notation_mismatch: Mapped[bool | None] = mapped_column()
 
 
 class InfrastructureEventRow(Base):

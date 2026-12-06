@@ -71,6 +71,10 @@ class ToolCallRecord:
     illegal_move_kind: IllegalMoveKind | None = None
     """Why the move was rejected; ``None`` unless ``validity`` is ``ILLEGAL_MOVE`` (and for rows
     recorded before the kind was stored)."""
+    notation_mismatch: bool | None = None
+    """On the call that submitted an accepted move: whether a SAN capture, check or mate sign in it
+    contradicted the board (ADR-0020). ``None`` for every other call and for rows recorded before
+    it was stored."""
 
 
 # How much of an internal error's message an infrastructure event keeps (#59, ADR-0016).

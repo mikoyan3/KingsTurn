@@ -7,6 +7,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- Notation mismatch (#77, ADR-0020): a SAN move whose `x`, `+` or `#` sign contradicts the board (e.g.
+  `Bxf6` onto an empty f6) is accepted and played as named, and flagged in the new nullable
+  `tool_calls.notation_mismatch` column (migration `0006`, expand-only), returned as
+  `notation_mismatch` on each tool call of `GET /api/games/{id}`. An omitted sign is not a mismatch.
+  Older rows keep `null`. What the Agent sees is unchanged.
 - Illegal move kind (#79): every rejected move is stored with one of seven kinds (`already_played`,
   `no_own_piece`, `piece_cannot_move_there`, `path_blocked`, `leaves_king_in_check`, `ambiguous`,
   `unreadable`) in the new nullable `tool_calls.illegal_move_kind` column (migration `0005`,
