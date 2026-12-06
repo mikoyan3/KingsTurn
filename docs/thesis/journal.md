@@ -34,9 +34,11 @@ names the move played, so the Harness is unchanged and no version is needed. The
 `false`, wherever no move was accepted, so "not judged" and "judged clean" stay distinct.
 
 **Surprises / problems:** python-chess's `parse_san` ignores `x`, `+` and `#` entirely, so the rule is
-ours. The `#` branch has no test of its own (outside the agreed seams); the `+`-on-mate case is likewise
-covered only by the rule's wording. The two "omitted sign" cases passed as soon as the `+` rule existed
-(they guard against over-reach and were never red).
+ours. The `#` rule (`Qa8#` that only checks) and `+` on a mating move (`Qh4+`) were added as two more
+`read_move` cases after review. The "omitted sign" cases passed as soon as the `+` rule existed, so
+each was proved able to fail by temporarily making an omitted check sign count as a mismatch. The
+agreed `Rxf7+` (neither capture nor check) cannot be broken by disabling the `x` branch alone, because
+the `+` branch flags it too; both branches had to be disabled to see it red.
 
 **Open questions:** Should a mismatch rate be a column in the model comparison? Does a high rate
 correlate with Illegal move attempts (both would point to board misperception)?

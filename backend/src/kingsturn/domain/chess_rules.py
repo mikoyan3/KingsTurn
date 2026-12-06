@@ -138,8 +138,7 @@ def _signs_contradict(board: chess.Board, move: chess.Move, text: str) -> bool:
     return (
         (has_capture and not board.is_capture(move))
         or (has_check and not gives_check)
-        or (has_mate and not after.is_checkmate())
-    )
+        or (has_mate and not after.is_checkmate())    )
 
 
 def _san_key(text: str) -> str:

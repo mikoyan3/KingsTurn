@@ -444,6 +444,35 @@ def test_an_omitted_check_sign_on_a_capture_is_not_a_notation_mismatch() -> None
     assert read.notation_mismatch is False
 
 
+def test_capture_and_check_signs_on_a_move_that_is_neither_are_a_notation_mismatch() -> None:
+    board = chess.Board("4k3/8/8/8/8/8/8/4KR2 w - - 0 1")
+
+    read = read_move(board, "Rxf7+")  # f7 is empty and the rook there gives no check
+
+    assert read.move == chess.Move.from_uci("f1f7")
+    assert read.notation_mismatch is True
+
+
+def test_a_mate_sign_on_a_move_that_only_gives_check_is_a_notation_mismatch() -> None:
+    board = chess.Board("4k3/8/8/8/8/8/8/Q3K3 w - - 0 1")
+
+    read = read_move(board, "Qa8#")  # check along the eighth rank, but the king can step away
+
+    assert read.move == chess.Move.from_uci("a1a8")
+    assert read.notation_mismatch is True
+
+
+def test_a_check_sign_on_a_mating_move_is_not_a_notation_mismatch() -> None:
+    board = chess.Board()
+    for san in ["f3", "e5", "g4"]:
+        board.push_san(san)
+
+    read = read_move(board, "Qh4+")  # the move is Qh4#: mate is check
+
+    assert read.move == chess.Move.from_uci("d8h4")
+    assert read.notation_mismatch is False
+
+
 @given(legal_positions())
 def test_every_legal_move_is_read_from_san_and_uci(board: chess.Board) -> None:
     for move in board.legal_moves:
