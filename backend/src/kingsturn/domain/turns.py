@@ -38,6 +38,27 @@ class ToolCallValidity(StrEnum):
     SKIPPED = "skipped"
 
 
+class InfrastructureEventKind(StrEnum):
+    """What failed: the kind stored with every Infrastructure event (CONTEXT.md).
+
+    The values are the strings already stored and served; they must not change, as there is no
+    migration for them.
+    """
+
+    PROVIDER_UNAVAILABLE = "provider_unavailable"
+    """The Provider was rate limited, failed or timed out, and retries ran out (ADR-0016)."""
+    REQUEST_REJECTED = "request_rejected"
+    """The Provider refused the request itself; retrying would not help."""
+    NOT_CONFIGURED = "not_configured"
+    """The Model client is missing the configuration it needs to call the Provider."""
+    TRANSIENT_FAILURE = "transient_failure"
+    """A failed attempt that was retried; the call that followed may have succeeded."""
+    INTERNAL_ERROR = "internal_error"
+    """A fault in KingsTurn itself (a bug, a tool server crash), not in the Provider (#54)."""
+    ORPHANED = "orphaned"
+    """The Game was still running when its worker died or stopped (ADR-0016)."""
+
+
 @dataclass(frozen=True)
 class ModelCallRecord:
     """One model call that got a response, with its exact raw request and response."""
@@ -85,7 +106,7 @@ MAX_INTERNAL_ERROR_CHARS = 500
 class InfrastructureEvent:
     """A Provider or platform failure. Never charged to the Agent (ADR-0010)."""
 
-    kind: str
+    kind: InfrastructureEventKind
     message: str
     model_call_sequence: int | None = None
     status_code: int | None = None
@@ -111,7 +132,10 @@ class InfrastructureEvent:
         text = str(cause)
         if len(text) > MAX_INTERNAL_ERROR_CHARS:
             text = f"{text[:MAX_INTERNAL_ERROR_CHARS]} … [truncated: {len(text)} characters in all]"
-        return cls(kind="internal_error", message=f"{type(cause).__name__}: {text}")
+        return cls(
+            kind=InfrastructureEventKind.INTERNAL_ERROR,
+            message=f"{type(cause).__name__}: {text}",
+        )
 
 
 @dataclass

@@ -18,11 +18,15 @@ import chess
 
 from kingsturn.application.game_runner import Clock, GameSetup, game_record_pgn
 from kingsturn.application.ports.games import GameRepository, RunningGame
-from kingsturn.domain.turns import InfrastructureEvent, TurnOutcome, TurnRecord
+from kingsturn.domain.turns import (
+    InfrastructureEvent,
+    InfrastructureEventKind,
+    TurnOutcome,
+    TurnRecord,
+)
 
 logger = logging.getLogger(__name__)
 
-ORPHANED = "orphaned"
 ORPHANED_MESSAGE = (
     "The Game was still running when the Game worker started: the process that was playing it "
     "died or was stopped. The Turn under way was lost; the Game is aborted without a result."
@@ -57,7 +61,9 @@ def _abort(games: GameRepository, game: RunningGame, now: Clock) -> bool:
         black=game.black,
         start_fen=game.start_fen,
     )
-    event = InfrastructureEvent(kind=ORPHANED, message=ORPHANED_MESSAGE, possibly_billed=True)
+    event = InfrastructureEvent(
+        kind=InfrastructureEventKind.ORPHANED, message=ORPHANED_MESSAGE, possibly_billed=True
+    )
     interrupted_turn: TurnRecord | None = None
     # Every stored Turn that ended in a move accounts for one ply; any other stored Turn (an
     # aborted one whose Game was never closed) already is the Turn that was under way.

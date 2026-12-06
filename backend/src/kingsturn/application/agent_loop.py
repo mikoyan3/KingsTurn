@@ -35,6 +35,7 @@ from kingsturn.domain.pricing import CURRENT_PRICE_TABLE
 from kingsturn.domain.turns import (
     ForfeitReason,
     InfrastructureEvent,
+    InfrastructureEventKind,
     ModelCallRecord,
     ToolCallRecord,
     ToolCallValidity,
@@ -129,7 +130,7 @@ class _Turn:
         except ProviderUnavailable as error:
             self._abort(
                 InfrastructureEvent(
-                    kind="provider_unavailable",
+                    kind=InfrastructureEventKind.PROVIDER_UNAVAILABLE,
                     message=str(error),
                     status_code=error.status_code,
                     retry_after_seconds=error.retry_after_seconds,
@@ -143,7 +144,7 @@ class _Turn:
         except ModelRequestRejected as error:
             self._abort(
                 InfrastructureEvent(
-                    kind="request_rejected",
+                    kind=InfrastructureEventKind.REQUEST_REJECTED,
                     message=str(error),
                     status_code=error.status_code,
                     raw_request=error.raw_request,
@@ -154,7 +155,7 @@ class _Turn:
         except ModelClientNotConfigured as error:
             self._abort(
                 InfrastructureEvent(
-                    kind="not_configured",
+                    kind=InfrastructureEventKind.NOT_CONFIGURED,
                     message=str(error),
                     status_code=error.status_code,
                     raw_response=error.raw_response,
@@ -183,7 +184,7 @@ class _Turn:
         )
         record.infrastructure_events.extend(
             InfrastructureEvent(
-                kind="transient_failure",
+                kind=InfrastructureEventKind.TRANSIENT_FAILURE,
                 message=failure.message,
                 model_call_sequence=sequence,
                 status_code=failure.status_code,

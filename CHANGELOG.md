@@ -93,6 +93,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- Infrastructure event kinds are one domain enumeration, `InfrastructureEventKind` (#96, spec #93). The
+  stored and served strings are unchanged (`provider_unavailable`, `request_rejected`, `not_configured`,
+  `transient_failure`, `internal_error`, `orphaned`); no migration.
 - `ModelClient.complete` is asynchronous (ADR-0015, #40): the Foundry adapter uses `httpx.AsyncClient`,
   an injectable async sleep for backoff, and fetches Entra tokens in a worker thread. Async code uses anyio.
 - The `ModelClient` port takes typed messages (`SystemMessage`, `UserMessage`, `AssistantMessage`,
