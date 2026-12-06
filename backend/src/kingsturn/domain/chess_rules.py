@@ -115,8 +115,8 @@ def read_move(board: chess.Board, text: str) -> chess.Move:
 
 
 def _san_key(text: str) -> str:
-    """SAN without check, capture and promotion signs, in lower case, castling with letters."""
-    return text.strip().rstrip("+#!?").lower().replace("x", "").replace("=", "").replace("0", "o")
+    """SAN without check, capture and promotion signs, castling with letters. Case matters."""
+    return text.strip().rstrip("+#!?").replace("x", "").replace("=", "").replace("0", "O")
 
 
 def _already_played_on(board: chess.Board, candidate: str) -> int | None:

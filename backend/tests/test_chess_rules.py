@@ -349,7 +349,7 @@ def _queens_traded_on_d8() -> chess.Board:
     return board
 
 
-@pytest.mark.parametrize("text", ["Qxd8+", "Qxd8", "qxd8+", "d1d8"])
+@pytest.mark.parametrize("text", ["Qxd8+", "Qxd8", "d1d8"])
 def test_naming_a_move_already_played_is_kind_already_played_before_any_other_kind(
     text: str,
 ) -> None:
@@ -473,3 +473,14 @@ def test_an_outcome_is_reported_exactly_when_the_game_has_ended(board: chess.Boa
     assert (outcome is None) == (board.outcome(claim_draw=True) is None)
     if outcome is not None and outcome.termination == Termination.CHECKMATE:
         assert outcome.winner == (not board.turn)
+
+
+def test_a_bishop_move_is_not_reported_as_the_pawn_move_with_the_same_letters() -> None:
+    board = chess.Board("4k3/8/8/8/8/2p5/1P6/4K3 w - - 0 1")
+    for san in ["bxc3", "Kd7"]:  # a pawn took on c3; white has no bishop
+        board.push_san(san)
+
+    with pytest.raises(MoveRejected) as raised:
+        read_move(board, "Bxc3")
+
+    assert raised.value.kind == "no_own_piece"

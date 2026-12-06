@@ -276,10 +276,10 @@ recorded before this change (not backfilled).
 
 **Precedence of `already_played`.** It is checked first, from the board's own move history
 (`board.move_stack`), never from anything outside `read_move`'s inputs. The rejected text is compared
-with the SAN of every past move (either side) with check, capture and promotion signs and letter case
-ignored, `0-0` read as `O-O`, and with the UCI of every past move (case-insensitive). The latest match
-names the move number. Case is ignored on purpose (`qxd8` is `Qxd8`), at the price that a pawn `bxc3`
-and a bishop `Bxc3` share a key; this only matters inside an already rejected text.
+with the SAN of every past move (either side) with check, capture and promotion signs ignored and
+`0-0` read as `O-O`; SAN is compared **case-sensitively**, so a rejected bishop move `Bxc3` is not
+reported as the earlier pawn move `bxc3`. The UCI of every past move is compared case-insensitively.
+The latest match names the move number.
 
 **Change in what the Agent sees (2026-12-06, not versioned):** a reason for a rejected move that was
 already played now ends with `<move> was already played on move <N>.`, e.g. `a5 is not a legal move in

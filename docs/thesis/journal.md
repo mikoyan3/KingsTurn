@@ -38,8 +38,9 @@ stay `null` and mean "kind not recorded".
 **Surprises / problems:** Several rejections that #76 left in the fallback ("cannot move there", own
 piece on target, promotion without a piece) all map to `piece_cannot_move_there`, so that kind is the
 broadest; splitting it later is possible because the stored values are stable and new values only add.
-Matching text to history needs a loose key (signs, case, `0-0`), which makes `bxc3` and `Bxc3`
-collide; accepted because it only runs on a text that is already illegal. The existing exact-shape API
+Matching text to history needs a loose key (signs, `0-0`). A first version also ignored case, which
+made a rejected bishop `Bxc3` match an earlier pawn `bxc3` and told the Agent something false, so SAN
+is now compared case-sensitively (review of #79); UCI stays case-insensitive. The existing exact-shape API
 test of a tool call had to gain the new key. I wrote the already-played tests together instead of one
 at a time (all red for the same reason).
 
