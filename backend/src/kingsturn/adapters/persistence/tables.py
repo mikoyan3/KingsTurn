@@ -164,6 +164,9 @@ class ToolCallRow(Base):
     validity: Mapped[str] = mapped_column(String(16))
     # NUL characters (Postgres text rejects them) were replaced by U+2400 before storage (ADR-0017).
     nul_replaced: Mapped[bool] = mapped_column(server_default=false())
+    # The Illegal move kind of a rejected move; NULL for every other call and for rows recorded
+    # before it was stored (#79).
+    illegal_move_kind: Mapped[str | None] = mapped_column(Text)
 
 
 class InfrastructureEventRow(Base):

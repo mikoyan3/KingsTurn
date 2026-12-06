@@ -227,6 +227,15 @@ and ADR-0003. CI builds images; CD publishes them to GHCR, migrates the database
 Job on the release image, rolls them out as new revisions of the two Container Apps, and fails unless the
 deployed API reports an up-to-date schema (ADR-0018).
 
+### Illegal move kind (#79)
+
+`read_move` raises `MoveRejected(text, reason, kind)`; `kind` is a domain enum (`IllegalMoveKind`, seven
+stable snake_case values, see `docs/thesis/experiments.md`). `TurnTools` keeps the kind of the last
+rejection next to its reason, the Agent loop copies it into the `ToolCallRecord` of an `illegal_move`
+call, and the repository writes it to `tool_calls.illegal_move_kind` (nullable `text`, added by the
+expand-only migration `0005`, ADR-0018; `NULL` for every other call and for rows recorded earlier,
+which are not backfilled). `GET /api/games/{id}` returns it as `illegal_move_kind` on each tool call.
+
 ## 8. Cross-cutting concepts
 
 - **Concurrency:** async end to end on anyio (ADR-0015): the HTTP API, the Agent loop, model calls and

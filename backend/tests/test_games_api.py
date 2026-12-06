@@ -265,6 +265,7 @@ def test_every_turn_has_its_message_and_trace(api: TestClient, fake: FakeModelCl
         "result": "Move accepted: e5.",
         "validity": "valid",
         "nul_replaced": False,
+        "illegal_move_kind": None,
     }
 
 
@@ -368,6 +369,32 @@ def test_an_illegal_move_is_explained_and_the_turn_continues(
         "Illegal move: e5 is not a legal move in this position."
     )
     assert fake.requests[1].messages[-1].content == first["tool_calls"][0]["result"]
+
+
+def test_every_rejected_move_shows_its_illegal_move_kind_and_an_accepted_move_shows_none(
+    api: TestClient, fake: FakeModelClient
+) -> None:
+    fake.add(
+        submit_move("hello"),
+        submit_move("a3a4"),
+        submit_move("e5"),
+        submit_move("Ra3"),
+        submit_move("f3"),
+        submit_move("e5"),
+        submit_move("f3"),  # white's own move from its first turn
+        submit_move("g4"),
+        submit_move("Qh4#"),
+    )
+
+    game = start_game(api, harness="native-bare-v2")
+
+    kinds = [[c["illegal_move_kind"] for c in turn["tool_calls"]] for turn in game["turns"]]
+    assert kinds == [
+        ["unreadable", "no_own_piece", "piece_cannot_move_there", "path_blocked", None],
+        [None],
+        ["already_played", None],
+        [None],
+    ]
 
 
 def test_three_illegal_move_attempts_forfeit_and_lose_the_game(

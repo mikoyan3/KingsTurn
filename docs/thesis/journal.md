@@ -18,6 +18,42 @@ Entry template:
 
 ---
 
+## 2026-12-06 — Store the Illegal move kind of every Illegal move attempt (#79)
+
+**Built:** `IllegalMoveKind` (domain enum, seven values) carried by `MoveRejected`, set in every branch
+of `read_move`; passed through `TurnTools` and the Agent loop onto the tool call; stored in the new
+nullable `tool_calls.illegal_move_kind` (migration `0005`); returned by `GET /api/games/{id}`. The
+branch-to-kind mapping and the new sentence the Agent sees are in `experiments.md`.
+
+**Why this way:** The triage (2026-12-06) turned the spike into a build: the kind must come from the
+same logic as the reason, so #76 made each reason its own branch and #79 only labels them. "Repeats a
+move already played" is derived from `board.move_stack` inside `read_move` (no side channel) and wins
+over every other kind: a repeated move is usually also "no piece there", and the repetition is the more
+informative cause. The Agent is told too (`<move> was already played on move N.`): the kind is useful
+for analysis, and the sentence is the correction an Agent can act on. Not versioned, as in #76.
+ADR-0018: the migration only adds a nullable column, so the previous release still runs against the new
+schema and the downgrade (drop column) is clean; old rows are neither backfilled nor rewritten, they
+stay `null` and mean "kind not recorded".
+
+**Surprises / problems:** Several rejections that #76 left in the fallback ("cannot move there", own
+piece on target, promotion without a piece) all map to `piece_cannot_move_there`, so that kind is the
+broadest; splitting it later is possible because the stored values are stable and new values only add.
+Matching text to history needs a loose key (signs, `0-0`). A first version also ignored case, which
+made a rejected bishop `Bxc3` match an earlier pawn `bxc3` and told the Agent something false, so SAN
+is now compared case-sensitively (review of #79); UCI stays case-insensitive. The existing exact-shape API
+test of a tool call had to gain the new key. I wrote the already-played tests together instead of one
+at a time (all red for the same reason).
+
+**AI-assisted development notes:** Test-first at the two agreed seams only (`read_move`, and
+`GET /api/games/{id}` with a scripted fake Model); no table queries in tests.
+
+**Open questions:** Should an opponent's move count as "already played" (it does now)? A rejected text
+that names a past move but also has a more serious problem is always `already_played`; check in the
+analysis that this does not hide too much. Pawn pushes from outside the start rank still read as
+"blocked" (see #76).
+
+---
+
 ## 2026-12-06 — Illegal move feedback names the reason (#76)
 
 **Built:** `read_move` now rejects with a specific reason per cause: no piece of yours on the origin

@@ -8,6 +8,8 @@ from decimal import Decimal
 from enum import StrEnum
 from uuid import UUID
 
+from kingsturn.domain.chess_rules import IllegalMoveKind
+
 
 class TurnOutcome(StrEnum):
     """How a Turn ended."""
@@ -66,6 +68,9 @@ class ToolCallRecord:
     arguments: str
     result: str
     validity: ToolCallValidity
+    illegal_move_kind: IllegalMoveKind | None = None
+    """Why the move was rejected; ``None`` unless ``validity`` is ``ILLEGAL_MOVE`` (and for rows
+    recorded before the kind was stored)."""
 
 
 # How much of an internal error's message an infrastructure event keeps (#59, ADR-0016).

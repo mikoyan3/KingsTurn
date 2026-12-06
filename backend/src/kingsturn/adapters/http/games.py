@@ -128,6 +128,12 @@ class ToolCallResponse(_Response):
     result: str
     validity: str
     nul_replaced: bool
+    illegal_move_kind: str | None
+    """Why the move was rejected, when ``validity`` is ``illegal_move``: one of ``already_played``
+    (names a move already played in this Game; takes precedence), ``no_own_piece``,
+    ``piece_cannot_move_there``, ``path_blocked``, ``leaves_king_in_check``, ``ambiguous`` or
+    ``unreadable``. ``null`` for accepted moves, other tools, and calls recorded before this field
+    existed."""
 
 
 class InfrastructureEventResponse(_Response):

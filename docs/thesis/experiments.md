@@ -166,6 +166,8 @@ Applied by `kingsturn.domain.chess_rules` since #44 (python-chess underneath).
   - `<move> is not a legal move: your <piece> on <square> cannot move to <square>.` (UCI, the piece cannot make that move)
   - `<move> is not a legal move in this position.` (fallback: SAN moves no other reason covers, and the null move)
   - `<move> cannot be read as a move in SAN (e.g. Nf3) or UCI (e.g. g1f3).`
+  - When the rejected text names a move already played in this Game, the reason above is followed by
+    ` <move> was already played on move <N>.` (see "Illegal move kind" below).
 - **Endings.** Checkmate, stalemate and insufficient material end the Game. Threefold repetition and
   the fifty-move rule end it **as soon as a draw could be claimed**, because Agents have no way to claim
   one. A forfeited Turn loses the Game (ADR-0010).
@@ -252,6 +254,37 @@ and `c10947ad` is pre-baseline, so the change ships before `native-bare-v2` and 
 baseline. The `<move> is not a legal move: it would leave your king in check.` message lost its
 "in this position" (wording unified); the ambiguity example is now built from the position instead of
 the fixed "Nhg3".
+
+### Illegal move kind (2026-12-06, #79)
+
+Every rejected move is stored with an **Illegal move kind** (`tool_calls.illegal_move_kind`, also in
+`GET /api/games/{id}` as `illegal_move_kind`). Exactly seven stable values. The kind is picked by the
+same branch of `read_move` that picks the reason, and the mapping is:
+
+| Stored value | Meaning | Reasons (see "Chess rules") |
+| --- | --- | --- |
+| `already_played` | the text names a move already played in this Game | any reason, plus the ` was already played on move <N>.` sentence |
+| `no_own_piece` | no own piece on the origin square / none of that kind | "you have no piece on <square>"; "none of your pieces can move to <square> as named" |
+| `piece_cannot_move_there` | the piece cannot make that move | "cannot move to"; "occupied by your own <piece>"; "must name its promotion piece"; the fallback "is not a legal move in this position." (including the null move) |
+| `path_blocked` | a pawn push or slide is blocked | "is blocked by the <colour> <piece> on <square>" |
+| `leaves_king_in_check` | the move would leave the king in check | "it would leave your king in check" |
+| `ambiguous` | more than one piece can make it | "is ambiguous" |
+| `unreadable` | not SAN or UCI, or empty | "cannot be read as a move"; "No move was given." |
+
+`NULL` (JSON `null`) for accepted moves, other tools, malformed or skipped calls, and every row
+recorded before this change (not backfilled).
+
+**Precedence of `already_played`.** It is checked first, from the board's own move history
+(`board.move_stack`), never from anything outside `read_move`'s inputs. The rejected text is compared
+with the SAN of every past move (either side) with check, capture and promotion signs ignored and
+`0-0` read as `O-O`; SAN is compared **case-sensitively**, so a rejected bishop move `Bxc3` is not
+reported as the earlier pawn move `bxc3`. The UCI of every past move is compared case-insensitively.
+The latest match names the move number.
+
+**Change in what the Agent sees (2026-12-06, not versioned):** a reason for a rejected move that was
+already played now ends with `<move> was already played on move <N>.`, e.g. `a5 is not a legal move in
+this position. a5 was already played on move 3.` Not versioned for the same reason as #76: no
+Experiment Game exists yet, so it becomes part of the `native-bare-v2` baseline.
 
 ## Harness versions
 
