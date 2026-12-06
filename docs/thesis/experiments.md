@@ -120,7 +120,7 @@ See ADR-0010. Each Harness version records its own values; these are the default
 | --- | --- | --- |
 | Model calls per Turn | 15 | Forfeit (Game lost) |
 | Output tokens per model call | 8K non-reasoning / 16K reasoning | Call ends without an action (counts as a call) |
-| Illegal move attempts per Turn | 3 | Forfeit |
+| Illegal move attempts per Turn | 5 (3 in `native-bare-v1`; raised 2026-12-06, research-design §7) | Forfeit |
 | Malformed tool calls per Turn | 3 | Forfeit |
 | Note length | 500 characters | Truncated and flagged |
 | Wall-clock time | none | — (latency is recorded) |
@@ -231,6 +231,11 @@ from tokens per call, since richer Tool sets and reasoning Models will cost more
 | Date | Game | White / Black | Harness | Result | Turns | Cost (v1) | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-04 | `c10947ad` | gpt-4.1-mini / gpt-4.1-mini | `native-bare-v1` | 1-0, Forfeit (`illegal_move_limit`) | 62 | $0.01005 | Slice 1 proof (#69); 17 Illegal move attempts; not an Experiment Game |
+
+**Pre-baseline.** The Game above was played before three changes decided on 2026-12-06 (research-design §7):
+rejection messages give a reason (#76), notation mismatches are recorded (#77), and each Illegal move
+attempt's kind is stored (#79). No Experiment Game may be played until these ship together with
+`native-bare-v2` (5 Illegal move attempts per Turn).
 
 ## Harness versions
 
