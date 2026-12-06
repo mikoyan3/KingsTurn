@@ -108,6 +108,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Fixed
 
+- The log stream has no plain-text lines left (#85): uvicorn's access log is off and each HTTP request
+  is logged as one JSON line (`kingsturn.http`: method, path without the query string, status code,
+  duration, request ID); uvicorn's startup and error lines are JSON too.
+
 - Illegal move attempts now tell the Agent why the move is illegal (no piece on the origin square, no
   piece that can make the move, a blocked pawn or slider, king left in check, ambiguous with a matching
   example, unreadable), in SAN and UCI (#76).

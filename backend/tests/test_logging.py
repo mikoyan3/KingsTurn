@@ -6,12 +6,14 @@ A retried model call and a failed database health check each leave exactly one W
 
 import json
 import logging
+import logging.config
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
 
 import httpx
 import pytest
+import uvicorn.config
 from fastapi.testclient import TestClient
 from mcp.server.mcpserver import MCPServer
 
@@ -143,44 +145,24 @@ def test_log_lines_outside_a_request_have_no_request_id() -> None:
 # --- the stdout stream: JSON only, one line per record (#78) -------------------------------------
 
 _THIRD_PARTY = ("httpx", "httpcore", "azure")
+_UVICORN = ("uvicorn", "uvicorn.error", "uvicorn.access")
 
 
 @contextmanager
 def clean_logging() -> Iterator[None]:
     """Run with no log handlers installed (pytest's own included), then restore everything."""
-    root = logging.getLogger()
-    names = ("kingsturn", *_THIRD_PARTY)
-    saved = [(logging.getLogger(n), list(logging.getLogger(n).handlers)) for n in names]
-    saved_levels = [(logging.getLogger(n), logging.getLogger(n).level) for n in names]
-    saved_propagate = logging.getLogger("kingsturn").propagate
-    root_handlers, root_level = list(root.handlers), root.level
-    root.handlers.clear()
-    for logger, _ in saved:
+    loggers = [logging.getLogger(n) for n in ("", "kingsturn", *_THIRD_PARTY, *_UVICORN)]
+    saved = [(lg, list(lg.handlers), lg.level, lg.propagate, lg.disabled) for lg in loggers]
+    for logger in loggers:
         logger.handlers.clear()
     try:
         yield
     finally:
-        _restore(root, names, saved, saved_levels, saved_propagate, root_handlers, root_level)
-
-
-def _restore(
-    root: logging.Logger,
-    names: tuple[str, ...],
-    saved: list[tuple[logging.Logger, list[logging.Handler]]],
-    saved_levels: list[tuple[logging.Logger, int]],
-    saved_propagate: bool,
-    root_handlers: list[logging.Handler],
-    root_level: int,
-) -> None:
-    for logger in (root, *(logging.getLogger(n) for n in names)):
-        logger.handlers.clear()
-    root.handlers.extend(root_handlers)
-    root.setLevel(root_level)
-    for logger, handlers in saved:
-        logger.handlers.extend(handlers)
-    for logger, level in saved_levels:
-        logger.setLevel(level)
-    logging.getLogger("kingsturn").propagate = saved_propagate
+        for logger, handlers, level, propagate, disabled in saved:
+            logger.handlers[:] = handlers
+            logger.setLevel(level)
+            logger.propagate = propagate
+            logger.disabled = disabled
 
 
 def test_a_kingsturn_record_is_one_json_line_even_after_the_mcp_library_configures_logging(
@@ -227,3 +209,61 @@ def test_by_default_third_party_info_is_dropped_and_their_warnings_are_json(
 
     [line] = capsys.readouterr().out.splitlines()
     assert json.loads(line)["message"] == "token expires soon"
+
+
+def test_uvicorn_lines_are_json_and_its_access_log_is_off(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with clean_logging():
+        logging.config.dictConfig(uvicorn.config.LOGGING_CONFIG)  # what uvicorn installs at start
+        configure_logging("INFO")
+
+        logging.getLogger("uvicorn.error").info("Application startup complete.")
+        logging.getLogger("uvicorn.access").info(
+            '%s - "%s %s HTTP/%s" %d', "127.0.0.1:5000", "GET", "/api/health", "1.1", 200
+        )
+
+    captured = capsys.readouterr()
+    [line] = captured.out.splitlines()
+    assert json.loads(line)["message"] == "Application startup complete."
+    assert json.loads(line)["logger"] == "uvicorn.error"
+    assert captured.err == ""
+
+
+def test_each_http_request_is_one_json_line_with_its_request_id_and_no_query_string(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with clean_logging():
+        client = TestClient(create_app(Settings()))
+
+        client.get("/api/health?token=s3cret", headers={"X-Request-ID": "req-85"})
+
+    lines = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    [request] = [line for line in lines if line["logger"] == "kingsturn.http"]
+    assert request["message"] == "GET /api/health 200"
+    assert (request["method"], request["path"], request["status_code"]) == (
+        "GET",
+        "/api/health",
+        200,
+    )
+    assert request["request_id"] == "req-85"
+    assert request["duration_ms"] >= 0
+    assert "s3cret" not in json.dumps(lines)
+
+
+def test_uvicorns_terminal_colour_copy_of_a_message_is_not_written(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with clean_logging():
+        logging.config.dictConfig(uvicorn.config.LOGGING_CONFIG)  # what uvicorn installs at start
+        configure_logging("INFO")
+
+        logging.getLogger("uvicorn.error").info(
+            "Started server process [%d]",
+            42,
+            extra={"color_message": "Started server process [\x1b[36m%d\x1b[0m]"},
+        )
+
+    [line] = capsys.readouterr().out.splitlines()
+    assert json.loads(line)["message"] == "Started server process [42]"
+    assert "color_message" not in json.loads(line)
