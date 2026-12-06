@@ -118,6 +118,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Fixed
 
+- A Game decided by a Forfeit is no longer aborted by the start-up sweep (#100, ADR-0016 amendment):
+  if the worker died after the Forfeit Turn was stored but before the Game was closed, the sweep now
+  finishes the Game as a loss for the forfeiting side, with the Forfeit's reason and PGN, instead of
+  aborting it with an `orphaned` event. Games already swept as aborted in this situation are not
+  migrated.
+
 - The log stream has no plain-text lines left (#85): uvicorn's access log is off and each HTTP request
   is logged as one JSON line (`kingsturn.http`: method, path without the query string, status code,
   duration, request ID); uvicorn's startup and error lines are JSON too.

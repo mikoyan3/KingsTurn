@@ -43,6 +43,39 @@ starting from the play_turn test module (#95). The red run was the import error 
 
 **Open questions:** Whether the kinds should eventually become a Pydantic enum in the API schema.
 Left as `str` here, because changing the schema is an API change, which the ticket excluded.
+## 2026-12-07 — A Game decided by Forfeit is finished, not swept as aborted (#100, spec #92)
+
+**Built:** The start-up sweep decides from the stored outcome of a Game's last Turn, not from counting
+Turns against moves. A Forfeit finishes the Game as a loss for the forfeiting side, with its reason and
+the PGN the runner builds for a Forfeit; an aborted Turn gets the `orphaned` event as before; anything
+else gets an interrupted Turn and an abort. The fix reuses the repository's existing locked `finish_game`
+(it refuses a Game that is no longer `running`, which the sweep reads as already closed), so the port
+gained no write operation. The read side (`RunningGame`) now carries the last Turn's outcome and Forfeit
+reason in place of the Turn count. Both adapters and the contract suite were updated. ADR-0016 has an
+amendment; CONTEXT.md's Aborted and Orphaned Game entries describe the Forfeit case.
+
+**Why this way:** ADR-0010 says a Forfeit loses the Game, and the runner stores the Forfeit Turn before it
+finishes the Game. That window is real: a process killed between the two writes left a Game the rules
+had already decided, and the count-based sweep aborted it with an `orphaned` event on the Forfeit Turn,
+dropping it from results. The test was written first at the worker seam and failed with
+`assert ('aborted', None, None, None) == ('finished', ...)`. Reading the decision off the last stored
+Turn makes the sweep depend on what was stored, not on the order the runner writes things in, which is the
+property spec #92 asks for. The "equal to a normal finish" test pins that the swept Game and a normal
+Forfeit store the same result, termination, reason and PGN.
+
+**Surprises:** The count-based rule was correct for every case except the Forfeit one, so the bug only
+showed with a stored Forfeit and no close. A sharper gap is the same class of bug left open: a Game whose
+last stored Move ended it (mate) and whose worker died before closing it is still aborted, because the
+ticket's third rule covers it as an interrupted Turn. Nothing in the spec decided it, so it is not
+changed here.
+
+**AI-assisted development notes:** Test first at the worker seam, with the in-memory repository and the
+contract suite for the changed read shape. Two regression tests were red for the right reason before the
+fix: the Forfeit sweep (status `aborted`) and the contract suite (`last_outcome` missing on both adapters).
+
+**Open questions:** Should a Game whose final Move ended it, and whose worker died before closing it, be
+finished by the rules (checkmate, stalemate) rather than aborted? Games already swept as aborted in the
+Forfeit case are not migrated; if any exist in the thesis data, the analysis has to treat them as aborted.
 
 ## 2026-12-07 — Turn rules tested at the play_turn seam (#95, spec #90)
 

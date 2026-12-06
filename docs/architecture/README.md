@@ -158,9 +158,12 @@ Apps Job (#35). Rules it keeps:
 - **Clean shutdown**: the lifespan cancels the worker task. A Game being played is left `running` with
   its Turns so far.
 - **Stale-Game sweep at start (#68)**: before it claims anything, `run_forever` calls `sweep()`, which
-  aborts every Game still `running` (`application/game_sweep.py`; ADR-0016 amendment). Each becomes
-  `aborted`, result `*`, with the interrupted Turn stored as an aborted Turn carrying an `orphaned`
-  infrastructure event (visible in `GET /api/games/{id}`). `queued` Games are untouched. Valid only
+  closes every Game still `running` (`application/game_sweep.py`; ADR-0016 amendment). The decision
+  follows the last stored Turn (#100): a Forfeit finishes the Game as a loss for the forfeiting side,
+  with its reason and PGN; an aborted Turn gets the `orphaned` event and the Game is aborted; anything
+  else gets an interrupted Turn and the Game is aborted. Aborted Games have result `*` and the
+  interrupted Turn stored as an aborted Turn carrying an `orphaned` infrastructure event (visible in
+  `GET /api/games/{id}`). `queued` Games are untouched. Valid only
   while there is one worker: with several, "running at start-up" no longer proves a Game is orphaned
   (it needs an owner id plus a lease or heartbeat, #35). A rollout overlap is such a case: the old
   revision's Game writes are refused once the Game is aborted (`GameNoLongerRunning`), so it is lost,
