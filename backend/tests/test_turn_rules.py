@@ -16,9 +16,10 @@ from uuid import uuid4
 
 import chess
 import pytest
+from mcp.server.mcpserver import MCPServer
 
 from fakes import FakeModelClient, Reply, rate_limited, submit_move, tool_call
-from kingsturn.adapters.mcp.server import McpToolServer
+from kingsturn.adapters.mcp.server import McpToolServer, bare_tool_set
 from kingsturn.application.agent_loop import play_turn
 from kingsturn.application.ports.model_client import (
     ModelRequestRejected,
@@ -47,7 +48,7 @@ REMINDER = "You did not call a tool. Submit your move by calling the submit_move
 ILLEGAL_E5 = "Illegal move: e5 is not a legal move in this position."
 
 
-def make_agent(**budget: int) -> Agent:
+def make_agent(tool_set: str = "bare", **budget: int) -> Agent:
     """An Agent built in the test: a Model and a Harness version with the given Turn budget."""
     harness = HarnessVersion(
         id=uuid4(),
@@ -55,7 +56,7 @@ def make_agent(**budget: int) -> Agent:
         system_prompt=SYSTEM_PROMPT,
         turn_message_template="{fen}",
         no_tool_call_reminder=REMINDER,
-        tool_set="bare",
+        tool_set=tool_set,
         tool_call_protocol=ToolCallProtocol.NATIVE,
         temperature=1.0,
         reasoning_effort=None,
@@ -323,6 +324,41 @@ def test_an_accepted_move_records_whether_its_san_signs_contradict_the_board(
     [call] = turn.tool_calls
     assert call.validity == ToolCallValidity.VALID
     assert call.notation_mismatch is mismatch
+
+
+# --- tools that are not submit_move ------------------------------------------------------------
+
+
+def probe_tool_set(server: MCPServer, tools: object) -> None:
+    """A test-only Tool set: the bare Tools plus a Tool that is not a move."""
+    bare_tool_set(server, tools)
+
+    @server.tool(name="probe", description="A test-only Tool that is not a move.")
+    def probe(text: str) -> str:
+        return f"Probed: {text}"
+
+
+def test_a_tool_other_than_submit_move_is_valid_and_never_an_illegal_move_attempt() -> None:
+    model = FakeModelClient(
+        [
+            submit_move("e5"),
+            Reply(tool_calls=(tool_call("probe", {"text": "hi"}, "call_probe"),)),
+            submit_move("e4", "call_move"),
+        ]
+    )
+    server = McpToolServer(tool_sets={"probe": probe_tool_set})
+
+    turn = play(model, agent=make_agent(tool_set="probe"), tool_server=server)
+
+    assert (turn.outcome, turn.move_san) == (TurnOutcome.MOVE, "e4")
+    illegal, probe, valid = turn.tool_calls
+    assert illegal.validity == ToolCallValidity.ILLEGAL_MOVE
+    assert probe.validity == ToolCallValidity.VALID
+    assert probe.illegal_move_kind is None
+    assert probe.notation_mismatch is None
+    assert (probe.name, probe.result) == ("probe", "Probed: hi")
+    assert valid.validity == ToolCallValidity.VALID
+    assert turn.illegal_move_attempts == 1
 
 
 # --- replies without a tool call ---------------------------------------------------------------
