@@ -111,6 +111,15 @@ def _parse_uci(board: chess.Board, text: str, candidate: str) -> chess.Move | No
             raise MoveRejected(
                 text, f"{candidate} is not a legal move: you have no piece on {origin}."
             ) from None
+        if move.promotion is None and board.is_legal(
+            chess.Move(move.from_square, move.to_square, chess.QUEEN)
+        ):
+            example = f"{candidate}q"
+            raise MoveRejected(
+                text,
+                f"{candidate} is not a legal move: a pawn reaching the last rank must name its "
+                f"promotion piece (e.g. {example}).",
+            ) from None
         if piece.piece_type == chess.PAWN and chess.square_file(
             move.from_square
         ) == chess.square_file(move.to_square):

@@ -161,6 +161,7 @@ Applied by `kingsturn.domain.chess_rules` since #44 (python-chess underneath).
   - `<move> is not a legal move: it would leave your king in check.` (SAN and UCI)
   - `<move> is ambiguous: more than one piece can make it. Add the origin file or rank (e.g. Rae1).`
     (the example is built from the lowest-square candidate)
+  - `<move> is not a legal move: a pawn reaching the last rank must name its promotion piece (e.g. e7e8q).` (UCI)
   - `<move> is not a legal move: <square> is occupied by your own <piece>.` (UCI)
   - `<move> is not a legal move: your <piece> on <square> cannot move to <square>.` (UCI, the piece cannot make that move)
   - `<move> is not a legal move in this position.` (fallback: SAN moves no other reason covers, and the null move)

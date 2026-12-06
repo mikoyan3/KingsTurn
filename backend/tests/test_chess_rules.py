@@ -246,6 +246,18 @@ def test_a_rejected_move_that_is_not_about_check_does_not_blame_the_king(
     assert raised.value.reason == reason
 
 
+def test_a_uci_promotion_without_a_piece_asks_for_the_promotion_piece() -> None:
+    board = chess.Board("8/4P3/8/8/8/8/7k/K7 w - - 0 1")  # the e7 pawn can promote on e8
+
+    with pytest.raises(MoveRejected) as raised:
+        read_move(board, "e7e8")
+
+    assert raised.value.reason == (
+        "e7e8 is not a legal move: a pawn reaching the last rank must name its promotion piece "
+        "(e.g. e7e8q)."
+    )
+
+
 @given(legal_positions())
 def test_every_legal_move_is_read_from_san_and_uci(board: chess.Board) -> None:
     for move in board.legal_moves:
