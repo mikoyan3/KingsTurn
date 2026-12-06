@@ -491,6 +491,25 @@ def test_a_session_close_error_after_an_accepted_move_keeps_the_move() -> None:
     ]
 
 
+def test_the_bare_tool_set_offers_the_function_definitions_pinned_in_the_experiments_log() -> None:
+    # The Tool descriptions and schemas are part of the Tool set version (docs/thesis/experiments.md):
+    # this pins them byte for byte, so a refactor of the Tools cannot change what the Model is offered.
+    model = FakeModelClient([submit_move("e4")])
+
+    play(model)
+
+    offered = [
+        {"name": f.name, "description": f.description, "parameters": dict(f.parameters)}
+        for f in model.requests[0].functions
+    ]
+    assert json.dumps(offered) == (
+        '[{"name": "submit_move", "description": "Submit your chess move in SAN (e.g. Nf3) or '
+        'UCI (e.g. g1f3). A legal move ends your turn; an illegal one is explained and you may '
+        'try again.", "parameters": {"type": "object", "properties": {"move": {"description": '
+        '"The move in SAN or UCI.", "type": "string"}}, "required": ["move"]}}]'
+    )
+
+
 def test_a_turn_message_is_sent_as_the_user_message_of_every_model_call() -> None:
     model = FakeModelClient([Reply(content="Hmm."), submit_move("e4")])
 
