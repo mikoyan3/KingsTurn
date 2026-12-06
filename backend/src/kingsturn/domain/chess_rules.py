@@ -130,7 +130,19 @@ def _parse_uci(board: chess.Board, text: str, candidate: str) -> chess.Move | No
                 f"on {chess.square_name(move.from_square)} is blocked by the "
                 f"{_describe(board, slide_blocker)} on {chess.square_name(slide_blocker)}.",
             ) from None
-        raise MoveRejected(text, f"{candidate} is not a legal move in this position.") from None
+        occupant = board.piece_at(move.to_square)
+        if occupant is not None and occupant.color == board.turn:
+            raise MoveRejected(
+                text,
+                f"{candidate} is not a legal move: {chess.square_name(move.to_square)} is "
+                f"occupied by your own {chess.piece_name(occupant.piece_type)}.",
+            ) from None
+        raise MoveRejected(
+            text,
+            f"{candidate} is not a legal move: your {chess.piece_name(piece.piece_type)} on "
+            f"{chess.square_name(move.from_square)} cannot move to "
+            f"{chess.square_name(move.to_square)}.",
+        ) from None
 
 
 def _disambiguation_example(board: chess.Board, candidate: str) -> str:

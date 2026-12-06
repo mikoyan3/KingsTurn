@@ -67,7 +67,7 @@ def test_castling_is_read_in_every_common_spelling() -> None:
         ("", "No move was given."),
         ("   ", "No move was given."),
         ("e5", "e5 is not a legal move in this position."),
-        ("e2e5", "e2e5 is not a legal move in this position."),
+        ("e2e5", "e2e5 is not a legal move: your pawn on e2 cannot move to e5."),
         ("Ke2", "Ke2 is not a legal move in this position."),
         ("castle", "castle cannot be read as a move in SAN (e.g. Nf3) or UCI (e.g. g1f3)."),
         ("0000", "0000 is not a legal move in this position."),
@@ -206,6 +206,20 @@ def test_unreadable_text_says_it_is_neither_san_nor_uci() -> None:
     assert raised.value.reason == (
         "xyz cannot be read as a move in SAN (e.g. Nf3) or UCI (e.g. g1f3)."
     )
+
+
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        ("b1d3", "b1d3 is not a legal move: your knight on b1 cannot move to d3."),
+        ("d1d2", "d1d2 is not a legal move: d2 is occupied by your own pawn."),
+    ],
+)
+def test_a_uci_move_the_piece_cannot_make_says_it_cannot_move_there(text: str, reason: str) -> None:
+    with pytest.raises(MoveRejected) as raised:
+        read_move(chess.Board(), text)
+
+    assert raised.value.reason == reason
 
 
 @given(legal_positions())

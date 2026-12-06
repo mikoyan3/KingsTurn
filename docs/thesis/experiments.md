@@ -161,7 +161,9 @@ Applied by `kingsturn.domain.chess_rules` since #44 (python-chess underneath).
   - `<move> is not a legal move: it would leave your king in check.` (SAN and UCI)
   - `<move> is ambiguous: more than one piece can make it. Add the origin file or rank (e.g. Rae1).`
     (the example is built from the lowest-square candidate)
-  - `<move> is not a legal move in this position.` (fallback for every other illegal move)
+  - `<move> is not a legal move: <square> is occupied by your own <piece>.` (UCI)
+  - `<move> is not a legal move: your <piece> on <square> cannot move to <square>.` (UCI, the piece cannot make that move)
+  - `<move> is not a legal move in this position.` (fallback: SAN moves no other reason covers, and the null move)
   - `<move> cannot be read as a move in SAN (e.g. Nf3) or UCI (e.g. g1f3).`
 - **Endings.** Checkmate, stalemate and insufficient material end the Game. Threefold repetition and
   the fifty-move rule end it **as soon as a draw could be claimed**, because Agents have no way to claim
