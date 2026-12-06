@@ -18,6 +18,38 @@ Entry template:
 
 ---
 
+## 2026-12-06 — The log stream is JSON only, one line per record (#78)
+
+**Built:** `configure_logging` now installs its JSON handler on the root logger instead of on
+`kingsturn`, and sets `httpx`, `httpcore` and `azure` to a configurable level
+(`KINGSTURN_THIRD_PARTY_LOG_LEVEL`, default WARNING). `play_recorded_game` returns whether the Game
+was played to its end; the worker logs "is over" only then.
+
+**Why this way:** The first real Game (#69) left a log with every KingsTurn line twice (JSON, then
+plain text), plain `HTTP Request: POST ...` lines from httpx, and, for a Game closed by the sweep, a
+"closed by another worker" warning followed by a false "is over". Log Analytics queries over a
+mixed stream need JSON-only, and counting Games by "is over" needs it to be true.
+
+**Surprises / problems:** The root handler was not uvicorn's (uvicorn's log config only touches its own
+`uvicorn*` loggers) and not `lastResort`. It came from the **MCP library**: `MCPServer.__init__`
+calls `mcp.server.mcpserver.utilities.logging.configure_logging`, which runs
+`logging.basicConfig(level=INFO, format="%(message)s")` with a stderr handler (Rich if installed,
+plain `StreamHandler` here). We build one `MCPServer` per Turn, so the first Turn installs a root
+handler at INFO; our `kingsturn` records propagate to it (the duplicate) and so does httpx INFO. At
+import and at app start the root has no handlers, so it only shows up once play starts. Putting our
+handler on root fixes both: `basicConfig` does nothing when the root already has a handler. In pytest
+this is hidden because pytest's own capture handlers are on root, so the test strips root handlers
+for its duration.
+
+**AI-assisted development notes:** TDD in vertical slices at two agreed seams (stdout of the logging
+configuration, the worker's log lines). The setting's wiring from `Settings` to `create_app` is not
+covered by its own test (no agreed seam).
+
+**Open questions:** Should Uvicorn's access log also become JSON (it is a plain-text line on stdout)?
+Not in scope here.
+
+---
+
 ## 2026-12-06 — Harness native-bare-v2: 5 Illegal move attempts per Turn (#81)
 
 **Built:** `native-bare-v2`, seeded next to v1: identical except `max_illegal_move_attempts` 5 and the prompt
@@ -39,6 +71,8 @@ Games through the API). A slip: a few edits first landed in the shared checkout 
 were moved over and reverted.
 **Open questions:** Will 5 still be too tight? The stored kinds of Illegal move attempts (#79) will show.
 The v1 Experiment stays as a pre-baseline record; whether to export or hide it is undecided.
+
+---
 
 ## 2026-12-04 — First real Game: gpt-4.1-mini self-play (#69)
 

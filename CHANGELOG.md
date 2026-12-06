@@ -97,6 +97,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Fixed
 
+- The log stream is JSON only and one line per record (#78): every line now goes through the JSON
+  handler on the root logger, so the plain-text duplicate of each KingsTurn line (written by the MCP
+  library's `logging.basicConfig()`) and the per-call `httpx`/`azure` INFO lines are gone. Third-party
+  loggers default to WARNING (`KINGSTURN_THIRD_PARTY_LOG_LEVEL`). A Game closed by the sweep while
+  being played no longer also logs "is over".
 - The `internal_error` event stores at most 500 characters of the exception's message, with a marker
   giving its full length; the full text and traceback stay in the log (#59, ADR-0016 amendment).
 - An internal error after the Turn's move was accepted (e.g. the MCP tool session failing to close) no

@@ -74,8 +74,10 @@ async def play_recorded_game(
     tool_server: ToolServer,
     games: GameRepository,
     now: Clock,
-) -> None:
+) -> bool:
     """Play a Game that is already recorded as running (created, or claimed from the queue).
+
+    Returns ``True`` if the Game was played to its end, ``False`` if the sweep closed it first.
 
     Every Turn is stored as soon as it ends. A cancellation (the app shutting down) is not an error:
     it propagates and leaves the Game ``running`` for the stale-Game sweep. If the sweep closes the
@@ -87,6 +89,7 @@ async def play_recorded_game(
         await _play(game_id, setup, board, model_client, tool_server, games, now)
     except GameNoLongerRunning:
         logger.warning("Game %s was closed by another worker (swept); stopping", game_id)
+        return False
     except Exception:
         logger.exception("Game %s failed outside a Turn; marking it aborted", game_id)
         try:
@@ -94,6 +97,7 @@ async def play_recorded_game(
         except Exception:
             logger.exception("Could not mark Game %s aborted", game_id)
         raise
+    return True
 
 
 async def _play(

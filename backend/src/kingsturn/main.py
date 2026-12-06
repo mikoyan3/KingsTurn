@@ -69,7 +69,7 @@ def create_app(
 ) -> FastAPI:
     """Build the FastAPI application. Tests pass their own ``settings`` and ``dependencies``."""
     settings = settings or get_settings()
-    configure_logging(settings.log_level)
+    configure_logging(settings.log_level, settings.third_party_log_level)
     dependencies = dependencies or AppDependencies.from_settings(settings)
 
     @asynccontextmanager

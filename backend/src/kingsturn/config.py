@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     game_poll_interval_seconds: float = 1.0
     # Level for KingsTurn's own loggers (JSON lines on stdout, see kingsturn.observability).
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    # Level for third-party loggers (httpx, httpcore, azure.*). WARNING keeps one line per model
+    # call and token fetch out of the stream; use INFO/DEBUG to see them while debugging.
+    third_party_log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "WARNING"
 
 
 @lru_cache
