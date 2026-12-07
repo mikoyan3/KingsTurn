@@ -2188,3 +2188,46 @@ estimate for planned Game pairs before anything is queued. ADR-0027; migration `
   follow-up.
 - With several workers (#35) another worker could claim the checked Game; the claim would then need the
   Game's id.
+
+## 2026-12-07: Harness versions screen (#28, from #14)
+
+**What was built:** the Harnesses screen and its API. The list shows every Harness version with its
+Change note and the version it was made from. "New version from this" pre-fills a form and saves a new
+version; the old one never changes, and there is no update or delete endpoint at all. The form needs a
+Change note. Preview renders the exact system prompt and Turn message for a sample position. Two versions
+can be compared side by side, and each can be exported as JSON.
+
+**Why it was built this way:**
+
+- **Seams agreed before any test:** the HTTP API against Postgres for the acceptance criteria, one pure
+  domain function for the side-by-side line diff (the pairing of replaced blocks is the only real logic),
+  and the page rendered through `<App>` with a stubbed `fetch`.
+- **Lineage as a link plus a note, not a version number.** The researcher names each version (the form
+  suggests `…-v3` after `…-v2`); the stored `based_on_id` and Change note carry the history. An automatic
+  number would have meant splitting names into a family and a counter, a bigger schema change for no
+  analytical gain.
+- **Preview uses the real Tool server.** Under `text` the system prompt lists the Tools, so the only way
+  to show *exactly* what a Model gets is to open the same MCP server a Game opens. That made preview the
+  natural validator too: a version is saved only if it can be previewed. A typo in a placeholder used to
+  surface only when a Game started (the Game runner's "Turn message cannot be rendered" path); now it is
+  refused at the form.
+- **Preview follows the draft's protocol** rather than rendering both at once. The researcher switches
+  the protocol and previews again. One rendering at a time keeps the panel readable; the long `text`
+  prompt would push the `native` one off screen.
+
+**What was surprising:**
+
+- **The product design's placeholders were never built.** §7 lists `{last_move}`, `{note}` and `{tools}`,
+  but the code since Slice 1 uses `{opponent_last_move}`, appends the Note after the template, and never
+  puts Tools in the Turn message. The design now describes what exists. Writing the preview test with
+  literal expected text is what exposed it.
+- The seeded versions had no recorded reason for existing. Their notes were reconstructed from the seed's
+  docstring in the migration: lineage added after the fact is weaker evidence than a note written at the
+  time, and `experiments.md` says so.
+
+**Open questions:**
+
+- Creating an Agent from a new version (Model × Harness version) is not part of this screen yet; a version
+  can be made but not played until an Agent and Experiment use it.
+- The Tool set list in the form is a copy of the backend's names. A `GET` of the Tool sets would remove
+  the duplication if the sets keep growing.

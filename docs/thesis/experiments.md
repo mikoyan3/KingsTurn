@@ -266,6 +266,24 @@ and as arguments the JSON of the arguments, or for a Malformed block the raw tex
 **Not checked yet:** whether reasoning deployments (o-series) accept the `stop` parameter. The
 calibration Experiment uses gpt-4.1-mini only; check before putting a reasoning Model on `text`.
 
+## Harness versions and their lineage (#28)
+
+New Harness versions are made in the Harnesses screen with "New version from this": the copy is stored as
+a new version and the old one never changes (ADR-0006). Each new version records the version it was made
+from and a required Change note, "what changed and why"; the note is the first place a harness change is
+explained, and the entry for it here should quote it.
+
+| Version | Made from | Change note |
+| --- | --- | --- |
+| `native-bare-v1` | (first) | The first Harness version (Slice 1). |
+| `native-bare-v2` | `native-bare-v1` | Raised the Illegal move attempt limit from 3 to 5, and the system prompt with it, for the baseline. |
+
+The two seeded notes were written after the fact by migration `0013`, from the seed's own description.
+A version can be downloaded as JSON (`GET /api/harness-versions/{id}/export`) for the reproducibility
+appendix; the file's `format` field is `kingsturn.harness-version/1`, and any change to its shape bumps it.
+A version is saved only if its preview renders: the Tool set must exist and the Turn message template may
+use only `{fen}`, `{side_to_move}`, `{move_number}` and `{opponent_last_move}`.
+
 ## Turn budget defaults
 
 See ADR-0010. Each Harness version records its own values; these are the defaults.

@@ -44,6 +44,10 @@ from kingsturn.application.ports.games import (
     RunningGame,
     RunningGameSummary,
 )
+from kingsturn.application.ports.harness_versions import (
+    HarnessVersionEntry,
+    HarnessVersionNameTaken,
+)
 from kingsturn.domain.chess_rules import IllegalMoveKind, Termination
 from kingsturn.domain.evaluations import EvaluatedMove, GameEvaluation
 from kingsturn.domain.games import DecidedEnding, GameEnding, GameSeats, GameStatus
@@ -112,6 +116,15 @@ def harness_from_row(row: HarnessVersionRow) -> HarnessVersion:
     )
 
 
+def harness_entry_from_row(row: HarnessVersionRow) -> HarnessVersionEntry:
+    return HarnessVersionEntry(
+        version=harness_from_row(row),
+        based_on_id=row.based_on_id,
+        change_note=row.change_note,
+        created_at=row.created_at,
+    )
+
+
 def agent_from_row(row: AgentRow) -> Agent:
     return Agent(
         id=row.id, name=row.name, model=row.model, harness=harness_from_row(row.harness_version)
@@ -119,10 +132,54 @@ def agent_from_row(row: AgentRow) -> Agent:
 
 
 class SqlConfigurationRepository:
-    """Experiments and Agents from the database."""
+    """Experiments, Agents and Harness versions from the database."""
 
     def __init__(self, database: Database) -> None:
         self._database = database
+
+    def list_harness_versions(self) -> list[HarnessVersionEntry]:
+        with Session(self._database.engine) as session:
+            statement = select(HarnessVersionRow).order_by(
+                HarnessVersionRow.created_at, HarnessVersionRow.name
+            )
+            return [harness_entry_from_row(row) for row in session.scalars(statement)]
+
+    def get_harness_version(self, version_id: UUID) -> HarnessVersionEntry | None:
+        with Session(self._database.engine) as session:
+            row = session.get(HarnessVersionRow, version_id)
+            return None if row is None else harness_entry_from_row(row)
+
+    def add_harness_version(self, entry: HarnessVersionEntry) -> None:
+        version = entry.version
+        budget = version.turn_budget
+        values = {
+            "id": version.id,
+            "name": version.name,
+            "system_prompt": version.system_prompt,
+            "turn_message_template": version.turn_message_template,
+            "no_tool_call_reminder": version.no_tool_call_reminder,
+            "tool_set": version.tool_set,
+            "tool_call_protocol": str(version.tool_call_protocol),
+            "temperature": version.temperature,
+            "reasoning_effort": version.reasoning_effort,
+            "max_model_calls": budget.max_model_calls,
+            "max_output_tokens": budget.max_output_tokens,
+            "max_illegal_move_attempts": budget.max_illegal_move_attempts,
+            "max_malformed_tool_calls": budget.max_malformed_tool_calls,
+            "max_note_chars": budget.max_note_chars,
+            "created_at": entry.created_at,
+            "based_on_id": entry.based_on_id,
+            "change_note": entry.change_note,
+        }
+        with Session(self._database.engine) as session, session.begin():
+            inserted = session.execute(
+                insert(HarnessVersionRow)
+                .values(**values)
+                .on_conflict_do_nothing(index_elements=[HarnessVersionRow.name])
+                .returning(HarnessVersionRow.id)
+            ).first()
+        if inserted is None:
+            raise HarnessVersionNameTaken(version.name)
 
     def get_agent(self, agent_id: UUID) -> Agent | None:
         with Session(self._database.engine) as session:

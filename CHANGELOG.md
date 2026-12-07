@@ -7,6 +7,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- Harness versions screen (#28, product design §7). The Harnesses page lists every Harness version,
+  oldest first, with its "what changed and why" note and the version it was made from. "New version
+  from this" pre-fills a form with every field (name, system prompt, Turn message template, reminder,
+  Tool-call protocol, Tool set, temperature, reasoning effort, Turn budget) and saves a new version;
+  the form refuses to save without a change note. Preview shows the exact system prompt and Turn
+  message a Model would receive in a sample position (after 1. e4 e5 2. Nf3) under the draft's
+  protocol, `native` or `text`. Two versions can be compared side by side (a line diff for the prompts
+  and template, a table for the settings), and each can be downloaded as JSON. API:
+  `GET /api/harness-versions`, `GET /api/harness-versions/{id}`, `POST /api/harness-versions`
+  (422 without a change note or for a draft that could never be played, 409 for a taken name),
+  `POST /api/harness-versions/preview`, `GET /api/harness-versions/{left}/diff/{right}` and
+  `GET /api/harness-versions/{id}/export`. There is no update or delete: a stored version never changes
+  (ADR-0006). Migration `0013` (expand-only) adds `harness_versions.based_on_id` and `change_note` and
+  writes the notes of the two seeded versions.
 - Spending caps per Experiment and globally (#27, ADR-0027). Before the worker claims a Game it checks
   that the spend so far plus a conservative estimate of that Game stays within the Experiment's
   Spending cap and the global cap (`KINGSTURN_GLOBAL_SPENDING_CAP_USD`, default $60). If not, the Game

@@ -70,6 +70,9 @@ class HarnessVersionRow(Base):
     max_malformed_tool_calls: Mapped[int] = mapped_column(Integer)
     max_note_chars: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Lineage (#28): the version this one was made from, and the "what changed and why" note.
+    based_on_id: Mapped[UUID | None] = mapped_column(ForeignKey("harness_versions.id"))
+    change_note: Mapped[str | None] = mapped_column(Text)
 
 
 class AgentRow(Base):
