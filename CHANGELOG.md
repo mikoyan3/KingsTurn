@@ -108,6 +108,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 - Infrastructure event kinds are one domain enumeration, `InfrastructureEventKind` (#96, spec #93). The
   stored and served strings are unchanged (`provider_unavailable`, `request_rejected`, `not_configured`,
   `transient_failure`, `internal_error`, `orphaned`); no migration.
+- Model-call recording is one application module (`application/model_call_recording.py`, #103, spec
+  #93): it prices a model call with an injected Price table and turns each port failure into its
+  Infrastructure event. The Agent loop keeps only the Turn rules and the conversation. `play_turn` takes
+  an optional Price table, defaulting to the current one; stored costs, versions, events and sequences are
+  unchanged, and the port's failure exceptions share the base class `ModelCallFailure`.
 - `ModelClient.complete` is asynchronous (ADR-0015, #40): the Foundry adapter uses `httpx.AsyncClient`,
   an injectable async sleep for backoff, and fetches Entra tokens in a worker thread. Async code uses anyio.
 - The `ModelClient` port takes typed messages (`SystemMessage`, `UserMessage`, `AssistantMessage`,

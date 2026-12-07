@@ -284,6 +284,40 @@ The seam, from the outside in:
 Function definitions, Tool descriptions, result texts and the stored trace are unchanged, and a test pins
 the definitions offered for the `bare` Tool set (`test_turn_rules.py`).
 
+### Model-call recording (#103, spec #93)
+
+`application/model_call_recording.py` sits next to the `ModelClient` port (`application/ports/model_client.py`).
+It turns the whole outcome of one model call into the trace records of its Turn:
+
+- `record_model_call(sequence, model, outcome, price_table) -> ModelCallRecording` is the one public
+  function. `outcome` is the `ModelResponse` or the `ModelCallFailure` the port raised.
+- `ModelCallRecording` holds `model_call` (the priced `ModelCallRecord`, `None` when the call failed),
+  `transient_failures` (one `transient_failure` event per retried attempt, linked to the call's sequence,
+  the would-be sequence for a failed call, #98) and `final_failure` (the event that aborts the Turn,
+  `None` when the call got a response, ADR-0016).
+- Pricing is injected: the function takes a `PriceTable` (`domain/pricing.py`), and the Agent loop passes
+  the one `play_turn` was given. Cost and `price_table_version` are set together or not at all.
+
+The Agent loop (`agent_loop.py`) calls `complete`, catches `ModelCallFailure`, passes the outcome to the
+module, stores the recording with `_store` and applies the Turn rules: an abort ends the Turn, the empty
+reply rule (#55) and the no-tool-call reminder stay in the loop. The loop contains no field-by-field copy
+of a port exception or a failure (checked by grep in the PR).
+
+**Port failures.** Every exception the `ModelClient` port raises derives from `ModelCallFailure`
+(`ProviderUnavailable`, `ModelRequestRejected` and its subclass `MalformedResponse`,
+`ModelClientNotConfigured`). The loop catches the base class only, so a new failure needs no loop change.
+
+**How to add a port failure kind.** Only in the model-call recording module and the port:
+
+1. Add a `ModelCallFailure` subclass to `ports/model_client.py`, with the fields the trace needs.
+2. Add one value to `InfrastructureEventKind` in `domain/turns.py`. The stored string is the new value,
+   and it never changes once stored.
+3. Add one `case` to `_failure` in `application/model_call_recording.py` that builds the
+   `InfrastructureEvent` of that kind from the exception's fields.
+
+Add a Turn-level test at the `play_turn` seam (`test_turn_rules.py`) that scripts the new failure with the
+fake Model client. Nothing in the Agent loop, the Game runner or the HTTP adapters changes.
+
 ## 8. Cross-cutting concepts
 
 - **Concurrency:** async end to end on anyio (ADR-0015): the HTTP API, the Agent loop, model calls and
