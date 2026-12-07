@@ -1,10 +1,10 @@
 """An in-memory ``GameRepository``: test support, never shipped (#97).
 
 It mirrors the observable behaviour of the PostgreSQL adapter: claims take the oldest queued Game
-first (ties broken by id, as the SQL ``ORDER BY`` does), every write to a Game that is not
-``running`` raises ``GameNoLongerRunning`` and stores nothing, and the orphan sweep's port call is
-idempotent. ``test_game_repository_contract.py`` runs against both adapters and is what shows the
-mirror holds. PostgreSQL-only guarantees (SKIP LOCKED, row locks) are not modelled here.
+first (ties broken by id, as the SQL ``ORDER BY`` does), and every write to a Game that is not
+``running`` raises ``GameNoLongerRunning`` and stores nothing. ``test_game_repository_contract.py``
+runs against both adapters and is what shows the mirror holds. PostgreSQL-only guarantees (SKIP
+LOCKED, row locks) are not modelled here.
 
 ``load_game`` and ``all_games`` are the test-side reads, as on the PostgreSQL adapter. They return
 copies, so a test comparing a Game before and after a write sees the state at each read.
@@ -17,10 +17,9 @@ from datetime import datetime
 from uuid import UUID, uuid4
 
 from kingsturn.application.ports.games import ClaimedGame, GameNoLongerRunning, RunningGame
-from kingsturn.domain.chess_rules import GameOutcome
-from kingsturn.domain.games import GameStatus
+from kingsturn.domain.games import DecidedEnding, GameEnding, GameStatus
 from kingsturn.domain.harness import Agent
-from kingsturn.domain.turns import ForfeitReason, InfrastructureEvent, TurnOutcome, TurnRecord
+from kingsturn.domain.turns import ForfeitReason, TurnOutcome, TurnRecord
 
 
 @dataclass
@@ -78,73 +77,40 @@ class InMemoryGameRepository:
                 start_fen=game.start_fen,
             )
 
-    def create_game(
-        self,
-        *,
-        experiment_id: UUID,
-        white: Agent,
-        black: Agent,
-        start_fen: str,
-        started_at: datetime,
-    ) -> UUID:
-        return self._insert(experiment_id, white, black, start_fen, GameStatus.RUNNING, started_at)
-
     def add_turn(self, game_id: UUID, turn: TurnRecord) -> None:
         with self._lock:
             game = self._running(game_id)
             game.turns.append(copy.deepcopy(turn))
 
-    def finish_game(
+    def close_game(
         self,
         game_id: UUID,
-        outcome: GameOutcome,
+        ending: GameEnding,
         *,
-        forfeit_reason: str | None,
         pgn: str,
         finished_at: datetime,
     ) -> None:
         with self._lock:
             game = self._running(game_id)
-            game.status = GameStatus.FINISHED
-            game.result = outcome.result
-            game.termination = str(outcome.termination)
-            game.forfeit_reason = forfeit_reason
-            game.pgn = pgn
-            game.finished_at = finished_at
-
-    def abort_game(self, game_id: UUID, *, pgn: str, finished_at: datetime) -> None:
-        with self._lock:
-            game = self._running(game_id)
-            game.status = GameStatus.ABORTED
+            if isinstance(ending, DecidedEnding):
+                game.status = GameStatus.FINISHED
+                game.result = ending.outcome.result
+                game.termination = str(ending.outcome.termination)
+                game.forfeit_reason = (
+                    None if ending.forfeit_reason is None else str(ending.forfeit_reason)
+                )
+            else:
+                if ending.turn is not None:
+                    game.turns.append(copy.deepcopy(ending.turn))
+                elif ending.event is not None:
+                    self._by_ply(game)[-1].infrastructure_events.append(copy.deepcopy(ending.event))
+                game.status = GameStatus.ABORTED
             game.pgn = pgn
             game.finished_at = finished_at
 
     def running_games(self) -> list[RunningGame]:
         with self._lock:
             return [self._running_game(game) for game in self._in_order(GameStatus.RUNNING)]
-
-    def abort_orphaned_game(
-        self,
-        game_id: UUID,
-        *,
-        interrupted_turn: TurnRecord | None,
-        event: InfrastructureEvent,
-        pgn: str,
-        finished_at: datetime,
-    ) -> bool:
-        with self._lock:
-            game = self._games[game_id]
-            if game.status != GameStatus.RUNNING:
-                return False
-            if interrupted_turn is not None:
-                game.turns.append(copy.deepcopy(interrupted_turn))
-            else:
-                last_turn = self._by_ply(game)[-1]
-                last_turn.infrastructure_events.append(copy.deepcopy(event))
-            game.status = GameStatus.ABORTED
-            game.pgn = pgn
-            game.finished_at = finished_at
-            return True
 
     # --- test-side reads ---------------------------------------------------------------------
 

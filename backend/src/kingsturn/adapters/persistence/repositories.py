@@ -18,8 +18,7 @@ from kingsturn.adapters.persistence.tables import (
     TurnRow,
 )
 from kingsturn.application.ports.games import ClaimedGame, GameNoLongerRunning, RunningGame
-from kingsturn.domain.chess_rules import GameOutcome
-from kingsturn.domain.games import GameStatus
+from kingsturn.domain.games import DecidedEnding, GameEnding, GameStatus
 from kingsturn.domain.harness import (
     Agent,
     HarnessVersion,
@@ -120,17 +119,6 @@ class SqlGameRepository:
     def __init__(self, database: Database) -> None:
         self._database = database
 
-    def create_game(
-        self,
-        *,
-        experiment_id: UUID,
-        white: Agent,
-        black: Agent,
-        start_fen: str,
-        started_at: datetime,
-    ) -> UUID:
-        return self._insert(experiment_id, white, black, start_fen, GameStatus.RUNNING, started_at)
-
     def _insert(
         self,
         experiment_id: UUID,
@@ -196,28 +184,29 @@ class SqlGameRepository:
             _lock_running_game(session, game_id)
             _add_turn_rows(session, game_id, turn)
 
-    def finish_game(
+    def close_game(
         self,
         game_id: UUID,
-        outcome: GameOutcome,
+        ending: GameEnding,
         *,
-        forfeit_reason: str | None,
         pgn: str,
         finished_at: datetime,
     ) -> None:
         with Session(self._database.engine) as session, session.begin():
             game = _lock_running_game(session, game_id)
-            game.status = str(GameStatus.FINISHED)
-            game.result = outcome.result
-            game.termination = str(outcome.termination)
-            game.forfeit_reason = forfeit_reason
-            game.pgn = pgn
-            game.finished_at = finished_at
-
-    def abort_game(self, game_id: UUID, *, pgn: str, finished_at: datetime) -> None:
-        with Session(self._database.engine) as session, session.begin():
-            game = _lock_running_game(session, game_id)
-            game.status = str(GameStatus.ABORTED)
+            if isinstance(ending, DecidedEnding):
+                game.status = str(GameStatus.FINISHED)
+                game.result = ending.outcome.result
+                game.termination = str(ending.outcome.termination)
+                game.forfeit_reason = (
+                    None if ending.forfeit_reason is None else str(ending.forfeit_reason)
+                )
+            else:
+                if ending.turn is not None:
+                    _add_turn_rows(session, game_id, ending.turn)
+                elif ending.event is not None:
+                    _add_event_to_last_turn(session, game, ending.event)
+                game.status = str(GameStatus.ABORTED)
             game.pgn = pgn
             game.finished_at = finished_at
 
@@ -230,40 +219,6 @@ class SqlGameRepository:
                 .options(selectinload(GameRow.turns))
             )
             return [_running_game(game) for game in session.scalars(statement)]
-
-    def abort_orphaned_game(
-        self,
-        game_id: UUID,
-        *,
-        interrupted_turn: TurnRecord | None,
-        event: InfrastructureEvent,
-        pgn: str,
-        finished_at: datetime,
-    ) -> bool:
-        with Session(self._database.engine) as session, session.begin():
-            # Locked, so two sweeping workers cannot both abort the Game or both add its Turn.
-            game = session.scalars(
-                select(GameRow).where(GameRow.id == game_id).with_for_update(of=GameRow)
-            ).one()
-            if game.status != str(GameStatus.RUNNING):
-                return False
-            if interrupted_turn is not None:
-                _add_turn_rows(session, game_id, interrupted_turn)
-            else:
-                last_turn = game.turns[-1]
-                next_sequence = (
-                    session.scalar(
-                        select(func.max(InfrastructureEventRow.sequence)).where(
-                            InfrastructureEventRow.turn_id == last_turn.id
-                        )
-                    )
-                    or 0
-                ) + 1
-                session.add(_event_row(last_turn.id, next_sequence, event))
-            game.status = str(GameStatus.ABORTED)
-            game.pgn = pgn
-            game.finished_at = finished_at
-            return True
 
     def load_game(self, game_id: UUID) -> GameRow | None:
         """A Game with every Turn and its full trace loaded, for reading."""
@@ -311,6 +266,20 @@ def _lock_running_game(session: Session, game_id: UUID) -> GameRow:
     if game.status != str(GameStatus.RUNNING):
         raise GameNoLongerRunning(game_id)
     return game
+
+
+def _add_event_to_last_turn(session: Session, game: GameRow, event: InfrastructureEvent) -> None:
+    """Append ``event`` to the Game's last stored Turn, after the events it already has."""
+    last_turn = game.turns[-1]
+    next_sequence = (
+        session.scalar(
+            select(func.max(InfrastructureEventRow.sequence)).where(
+                InfrastructureEventRow.turn_id == last_turn.id
+            )
+        )
+        or 0
+    ) + 1
+    session.add(_event_row(last_turn.id, next_sequence, event))
 
 
 def _add_turn_rows(session: Session, game_id: UUID, turn: TurnRecord) -> None:

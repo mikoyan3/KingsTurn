@@ -17,7 +17,7 @@ from game_seats import START, in_memory_seats, postgres_seats
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.repositories import SqlGameRepository
 from kingsturn.adapters.persistence.tables import GameRow
-from kingsturn.application.game_sweep import sweep_orphaned_games
+from kingsturn.application.game_lifecycle import GameLifecycle
 
 
 def now() -> datetime:
@@ -58,7 +58,7 @@ def test_the_in_memory_seats_match_the_seeded_database(database: Database) -> No
 def _wait_until_a_query_waits_for_a_lock(database: Database) -> None:
     """Block until the sweep's locking statement is waiting on the Game's row lock (or give up).
 
-    Scoped to the sweep's statement: the Game select that ``abort_orphaned_game`` locks. Its text
+    Scoped to the sweep's statement: the Game select that ``close_game`` locks. Its text
     starts ``SELECT games.id``; the ``FOR UPDATE`` sits past the 1024 bytes ``pg_stat_activity``
     keeps of a query, so the filter cannot look for it. Another connection waiting on a lock
     therefore cannot satisfy the poll.
@@ -88,13 +88,16 @@ def test_a_sweep_waits_for_the_runner_that_holds_the_game_row(database: Database
     """
     seats = postgres_seats(database)
     games = SqlGameRepository(database)
-    game_id = games.create_game(
+    game_id = games.queue_game(
         experiment_id=seats.experiment_id,
         white=seats.white,
         black=seats.black,
         start_fen=START,
-        started_at=now(),
+        queued_at=now(),
     )
+    claimed = games.claim_next_queued(claimed_at=now())  # the only way a Game starts (ADR-0019)
+    assert claimed is not None
+    assert claimed.game_id == game_id
 
     runner = Session(database.engine)
     runner.begin()
@@ -114,7 +117,7 @@ def test_a_sweep_waits_for_the_runner_that_holds_the_game_row(database: Database
                     finished_at=now(),
                 )
             )
-            sweep = pool.submit(sweep_orphaned_games, games, now)
+            sweep = pool.submit(GameLifecycle(games, now).sweep_orphaned)
             _wait_until_a_query_waits_for_a_lock(database)
         finally:
             runner.commit()  # releases the row lock whatever happened above

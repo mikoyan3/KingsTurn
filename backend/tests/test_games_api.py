@@ -570,13 +570,19 @@ def test_a_game_left_running_by_a_dead_process_is_aborted_when_the_app_starts(
     white, black = (configuration.get_agent(a.id) for a in experiment.agents)
     assert white is not None
     assert black is not None
-    game_id = SqlGameRepository(database).create_game(
+    # Queued, then claimed: the only way a Game starts (ADR-0019), as a worker that died mid-Game
+    # would have left it.
+    games = SqlGameRepository(database)
+    game_id = games.queue_game(
         experiment_id=experiment.id,
         white=white,
         black=black,
         start_fen=chess.STARTING_FEN,
-        started_at=datetime.now(UTC),
+        queued_at=datetime.now(UTC),
     )
+    claimed = games.claim_next_queued(claimed_at=datetime.now(UTC))
+    assert claimed is not None
+    assert claimed.game_id == game_id
     app = create_app(
         Settings(game_poll_interval_seconds=0.01),
         AppDependencies(database=database, model_client=fake),

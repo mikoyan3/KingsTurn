@@ -93,6 +93,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- One Game lifecycle module (#104, spec #92): `application/game_lifecycle.py` claims queued Games, stores
+  Turns, closes a Game for a reason (by the rules, by a Forfeit, aborted with its Turn or event, or
+  orphaned) and builds its PGN. The runner keeps only the play loop; the worker keeps scheduling and
+  logging; the sweep (`game_sweep.py`) is now `GameLifecycle.sweep_orphaned`. The Game repository port has
+  one close operation, `close_game(game, ending, pgn, finished_at)`, in place of `finish_game`,
+  `abort_game` and `abort_orphaned_game`; `GameNoLongerRunning` is still the refusal. The test-only
+  `create_game` (a Game created already `running`) is removed: a Game starts only by being claimed (ADR-0019).
+  Stored and served data are unchanged. An in-memory Game repository (test support) passes the same
+  contract suite as the Postgres adapter.
 - Malformed tool calls are classified by the Turn's Tools (#101, spec #90): a call to an unknown Tool, with
   arguments that are not a JSON object, or refused by the MCP server, becomes a `MalformedToolCall` outcome
   from `run_tool_call` before any Tool runs. The Agent loop no longer classifies calls itself. The stored

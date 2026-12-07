@@ -5,10 +5,9 @@ from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
-from kingsturn.domain.chess_rules import GameOutcome
-from kingsturn.domain.games import GameSeats
+from kingsturn.domain.games import GameEnding, GameSeats
 from kingsturn.domain.harness import Agent
-from kingsturn.domain.turns import ForfeitReason, InfrastructureEvent, TurnOutcome, TurnRecord
+from kingsturn.domain.turns import ForfeitReason, TurnOutcome, TurnRecord
 
 
 class ConfigurationRepository(Protocol):
@@ -59,7 +58,10 @@ class RunningGame(GameSeats):
 
 
 class GameRepository(Protocol):
-    """Stores a Game through its life: queued, running (one Turn at a time), finished or aborted."""
+    """Stores a Game through its life: queued, running (one Turn at a time), finished or aborted.
+
+    Only the Game lifecycle module (``application/game_lifecycle.py``) calls the writes below.
+    """
 
     def queue_game(
         self,
@@ -76,20 +78,9 @@ class GameRepository(Protocol):
     def claim_next_queued(self, *, claimed_at: datetime) -> ClaimedGame | None:
         """Take the oldest queued Game and mark it running, or ``None`` if none is waiting.
 
-        Atomic: two callers, in one process or many, never receive the same Game.
+        Atomic: two callers, in one process or many, never receive the same Game. This is the only
+        way a Game starts (ADR-0019).
         """
-        ...
-
-    def create_game(
-        self,
-        *,
-        experiment_id: UUID,
-        white: Agent,
-        black: Agent,
-        start_fen: str,
-        started_at: datetime,
-    ) -> UUID:
-        """Record a new running Game and return its id."""
         ...
 
     def add_turn(self, game_id: UUID, turn: TurnRecord) -> None:
@@ -99,45 +90,22 @@ class GameRepository(Protocol):
         """
         ...
 
-    def finish_game(
+    def close_game(
         self,
         game_id: UUID,
-        outcome: GameOutcome,
+        ending: GameEnding,
         *,
-        forfeit_reason: str | None,
         pgn: str,
         finished_at: datetime,
     ) -> None:
-        """Record the result of a Game that ended by the rules or by a Forfeit.
+        """Close a ``running`` Game for the reason ``ending`` (#104, ADR-0010, ADR-0016).
 
-        Raises ``GameNoLongerRunning`` (and changes nothing) if the Game is not ``running``.
-        """
-        ...
-
-    def abort_game(self, game_id: UUID, *, pgn: str, finished_at: datetime) -> None:
-        """Record a Game that ended without a result because of an infrastructure failure.
-
-        Raises ``GameNoLongerRunning`` (and changes nothing) if the Game is not ``running``.
+        A ``DecidedEnding`` finishes it with its result. An ``AbortedEnding`` aborts it, storing the
+        Turn or adding the event it carries, in the same transaction. Raises ``GameNoLongerRunning``
+        (and changes nothing) if the Game is not ``running``.
         """
         ...
 
     def running_games(self) -> list[RunningGame]:
         """Every Game stored as ``running``, oldest first (for the stale-Game sweep, #68)."""
-        ...
-
-    def abort_orphaned_game(
-        self,
-        game_id: UUID,
-        *,
-        interrupted_turn: TurnRecord | None,
-        event: InfrastructureEvent,
-        pgn: str,
-        finished_at: datetime,
-    ) -> bool:
-        """Abort a Game still ``running`` whose player is gone, in one transaction (#68).
-
-        Stores ``interrupted_turn`` (the Turn that was under way, ended as aborted) when given;
-        otherwise ``event`` is added to the Game's last stored Turn. Returns ``False`` and changes
-        nothing if the Game is no longer ``running`` (the sweep is idempotent).
-        """
         ...

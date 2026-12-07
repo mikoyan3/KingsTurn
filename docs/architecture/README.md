@@ -69,12 +69,14 @@ plus `web-prod` (the exact nginx image deployed to Azure) under the `prod` profi
 ```
 backend/src/kingsturn/
   domain/        pure, no I/O. chess_rules: reading moves, endings, replay (done);
-                 games: GameStatus, GameSeats (who plays whom, from which position);
+                 games: GameStatus, GameSeats (who plays whom, from which position),
+                 GameEnding (how a Game is closed: decided, or aborted);
                  turns: Turn records, start_turn (the Turn for the side to move);
                  Agent, Harness, metrics                                          (TBD)
-  application/   agent_loop (one Turn), game_runner (one Game), game_worker (plays queued Games),
-                 game_sweep (closes orphaned Games), turn_tools (Tool functions, each returning
-                 a Tool call outcome), tool_call_outcome (the outcome types);
+  application/   agent_loop (one Turn), game_lifecycle (the Game lifecycle: claims, Turns, closing
+                 a Game for a reason, the orphaned-Game sweep, its PGN), game_runner (the play loop of
+                 one Game), game_worker (schedules, polls, logs; plays queued Games), turn_tools (Tool
+                 functions, each returning a Tool call outcome), tool_call_outcome (the outcome types);
                  ports: ModelClient (async, ADR-0015), ToolServer (over the Toolbox abstraction),
                  Configuration- and GameRepository
   adapters/
@@ -116,9 +118,11 @@ frontend/src/
 
 `POST /api/games` only **queues** a Game and returns at once (`201`, status `queued`). A background
 worker plays queued Games, one at a time: `queued` → `running` → `finished` or `aborted`. The Game
-runner (`application/game_runner.py`) asks each side's Agent for a Turn, stores the Turn as soon as it
-ends, applies the move, and checks the chess endings (`domain/chess_rules.py`). `GET /api/games/{id}`
-reads the Game back with every Turn and its trace, also while it is still `running`.
+runner (`application/game_runner.py`) is the play loop: it asks each side's Agent for a Turn, applies
+the move, and checks the chess endings (`domain/chess_rules.py`). Every change of a Game's status goes
+through the **Game lifecycle** (`application/game_lifecycle.py`, #104), which the runner, the worker
+and the sweep all call and nothing else calls. `GET /api/games/{id}` reads the Game back with every
+Turn and its trace, also while it is still `running`.
 
 ```mermaid
 sequenceDiagram
@@ -127,26 +131,51 @@ sequenceDiagram
     participant A as API (POST /api/games)
     participant DB as GameRepository
     participant W as GameWorker<br/>(lifespan task)
+    participant L as Game lifecycle
     participant R as Game runner
 
     C->>A: start a Game (Experiment, two Agents)
     A->>DB: queue_game → status queued
     A-->>C: 201 {id, status: queued}
     loop every poll interval while nothing is queued
-        W->>DB: claim_next_queued
+        W->>L: claim_next
+        L->>DB: claim_next_queued (FOR UPDATE SKIP LOCKED) → status running
     end
-    W->>DB: claim_next_queued (FOR UPDATE SKIP LOCKED) → status running
     W->>R: play_recorded_game under request ID "game-<id>"
     loop each Turn
-        R->>DB: add_turn
+        R->>L: record_turn
+        L->>DB: add_turn
         C->>A: GET /api/games/{id}
         A-->>C: status running + the Turns so far
     end
-    R->>DB: finish_game / abort_game → finished / aborted
+    R->>L: close for a reason (by the rules, by a Forfeit, aborted)
+    L->>DB: close_game (PGN built here) → finished / aborted
 ```
 
+The Game lifecycle (`application/game_lifecycle.py`, `GameLifecycle`, #104) is the one module that
+moves a Game between its statuses. It owns the allowed transitions, the rule that a Game never stays
+`running` once its play has ended (ADR-0016), building the PGN of a closing Game, and the sweep. Its
+interface:
+
+| Call | What it does |
+| --- | --- |
+| `claim_next()` | Takes the oldest queued Game (the only way a Game starts, ADR-0019). |
+| `record_turn(game, turn)` | Stores a Turn of a running Game as it ends. |
+| `finish_by_rules(game, seats, board, outcome)` | Finishes a Game the rules decided: result and termination. |
+| `finish_by_forfeit(game, seats, board, reason)` | Finishes a Game decided by a Forfeit: a loss for the forfeiting side (ADR-0010). |
+| `abort(game, seats, board, ending?)` | Aborts a Game without a result (ADR-0016). The ending may carry the Turn under way or the `orphaned` event. |
+| `abort_after_failure(game, seats, board)` | Best-effort abort of a Game whose play raised (#54). |
+| `sweep_orphaned()` | Closes every Game a dead worker left `running` (#68, #100). |
+
+All of them end in one port operation, `GameRepository.close_game(game, ending, pgn, finished_at)`,
+where `ending` is a `GameEnding`: a `DecidedEnding` (outcome, and the Forfeit reason if any) or an
+`AbortedEnding` (the Turn under way, or the event to add to the last stored Turn). The adapter locks the
+Game row and refuses a Game that is not `running` (`GameNoLongerRunning`), so a Game is closed once.
+The Postgres adapter and the in-memory test double implement it; both pass the same contract suite.
+
 The worker (`application/game_worker.py`, `GameWorker.run_once` / `run_forever`) is a plain class over
-the `GameRepository` port. Today the API process runs `run_forever` as a task of its FastAPI lifespan
+the `GameRepository` port: it schedules, polls and logs, and holds a `GameLifecycle` for the rest.
+Today the API process runs `run_forever` as a task of its FastAPI lifespan
 (only when a database and a Model client are configured); the same class can later run in a Container
 Apps Job (#35). Rules it keeps:
 
@@ -161,7 +190,8 @@ Apps Job (#35). Rules it keeps:
 - **Clean shutdown**: the lifespan cancels the worker task. A Game being played is left `running` with
   its Turns so far.
 - **Stale-Game sweep at start (#68)**: before it claims anything, `run_forever` calls `sweep()`, which
-  closes every Game still `running` (`application/game_sweep.py`; ADR-0016 amendment). The decision
+  asks the lifecycle to close every Game still `running` (`GameLifecycle.sweep_orphaned`; ADR-0016
+  amendment). The decision
   follows the last stored Turn (#100): a Forfeit finishes the Game as a loss for the forfeiting side,
   with its reason and PGN; an aborted Turn gets the `orphaned` event and the Game is aborted; anything
   else gets an interrupted Turn and the Game is aborted. Aborted Games have result `*` and the
@@ -185,6 +215,7 @@ sequenceDiagram
     participant S as KingsTurn MCP server<br/>(in-process)
     participant M as ModelClient<br/>(Foundry / fake)
     participant DB as GameRepository
+    participant G as Game lifecycle
 
     R->>L: play_turn(agent, position, Turn message)
     L->>S: open MCP session over TurnTools (Tool set)
@@ -215,11 +246,12 @@ sequenceDiagram
     end
     Note over L: any other exception → Turn aborted +<br/>internal_error event (trace so far kept);<br/>after an accepted move: move kept, event recorded
     L-->>R: TurnRecord (outcome, move, model calls, tool calls, events)
-    R->>DB: add_turn(game, TurnRecord)
+    R->>G: record_turn(game, TurnRecord)
+    G->>DB: add_turn
     alt Forfeit
-        R->>DB: finish_game(lost by the forfeiting side)
+        R->>G: finish_by_forfeit (lost by the forfeiting side)
     else aborted
-        R->>DB: abort_game (no result)
+        R->>G: abort (no result)
     else move
         R->>R: push move; check mate, stalemate, repetition, 50 moves, material
     end
