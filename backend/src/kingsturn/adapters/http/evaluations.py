@@ -20,7 +20,10 @@ class EvaluateRequest(BaseModel):
     """The search limits for a new Evaluation set. One thread and two lines are always used."""
 
     nodes: int = Field(
-        default=REFEREE_SETTINGS_V1.nodes, ge=1, le=100_000_000, description="Nodes per position."
+        default=REFEREE_SETTINGS_V1.nodes,
+        ge=1_000,
+        le=100_000_000,
+        description="Nodes per position.",
     )
     hash_mb: int = Field(
         default=REFEREE_SETTINGS_V1.hash_mb, ge=1, le=1024, description="Hash table size in MB."

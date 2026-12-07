@@ -113,7 +113,12 @@ class GameWorker:
         Valid only while this is the one worker (see ``GameLifecycle.sweep_orphaned``). Runs before
         any claim, so nothing this worker plays itself is ever swept.
         """
-        return await asyncio.to_thread(self._lifecycle.sweep_orphaned)
+        swept = await asyncio.to_thread(self._lifecycle.sweep_orphaned)
+        for game_id in swept:
+            # A Game the sweep finished is evaluated like one this worker played; an aborted one
+            # is skipped by ``_evaluate`` (#125).
+            await self._evaluate(game_id)
+        return swept
 
     async def run_forever(self) -> None:
         """Sweep stale Games, then play queued Games as they arrive, until cancelled.

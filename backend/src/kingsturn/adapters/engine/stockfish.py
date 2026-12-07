@@ -8,6 +8,7 @@ fixed node count on one thread that makes every Evaluation repeatable (research 
 """
 
 import asyncio
+import contextlib
 import os
 import shutil
 from pathlib import Path
@@ -17,6 +18,10 @@ import chess.engine
 
 from kingsturn.domain.move_quality import EngineLine, Score
 from kingsturn.domain.referee import RefereeSettings
+
+# A bound on one search, far above the ~2 s that 1,000,000 nodes take, so a hung Engine cannot
+# stop the Game worker for good.
+SEARCH_TIMEOUT_SECONDS = 300.0
 
 # Where the Debian ``stockfish`` package installs the binary (not on a non-root PATH).
 DEBIAN_STOCKFISH = Path("/usr/games/stockfish")
@@ -36,8 +41,9 @@ def find_stockfish() -> str | None:
 class StockfishReferee:
     """A ``Referee`` backed by one Stockfish process."""
 
-    def __init__(self, path: str) -> None:
+    def __init__(self, path: str, *, timeout_seconds: float = SEARCH_TIMEOUT_SECONDS) -> None:
         self._path = path
+        self._timeout_seconds = timeout_seconds
         self._engine: chess.engine.UciProtocol | None = None
         self._configured: tuple[int, int] | None = None
         self._lock: asyncio.Lock | None = None
@@ -54,14 +60,23 @@ class StockfishReferee:
         if self._lock is None:
             self._lock = asyncio.Lock()
         async with self._lock:
-            engine = await self._started(settings)
-            infos = await engine.analyse(
-                board,
-                chess.engine.Limit(nodes=settings.nodes),
-                multipv=settings.multipv,
-                game=object(),  # a new game for every search: ucinewgame, a cleared hash
-            )
-        return tuple(_line(info, board.turn) for info in infos if info.get("pv"))
+            try:
+                async with asyncio.timeout(self._timeout_seconds):
+                    engine = await self._started(settings)
+                    infos = await engine.analyse(
+                        board,
+                        chess.engine.Limit(nodes=settings.nodes),
+                        multipv=settings.multipv,
+                        game=object(),  # a new game for every search: ucinewgame, a cleared hash
+                    )
+            except BaseException:
+                # A dead, hung or confused Engine is replaced: the next search starts a new one.
+                await self._discard()
+                raise
+        lines = tuple(_line(info, board.turn) for info in infos if info.get("pv"))
+        if not lines:
+            raise RuntimeError(f"the Engine returned no line for {board.fen()}")
+        return lines
 
     async def aclose(self) -> None:
         """Stop the Engine process, if it was started."""
@@ -69,6 +84,14 @@ class StockfishReferee:
             await self._engine.quit()
             self._engine = None
             self._configured = None
+
+    async def _discard(self) -> None:
+        """Forget the Engine process after a failure, stopping it if it still answers."""
+        engine, self._engine, self._configured = self._engine, None, None
+        if engine is not None:
+            with contextlib.suppress(Exception):
+                async with asyncio.timeout(5):
+                    await engine.quit()
 
     async def _started(self, settings: RefereeSettings) -> chess.engine.UciProtocol:
         if self._engine is None:

@@ -325,8 +325,9 @@ From the outside in:
   request and returns `201` with the new set; `GET` lists every set, oldest first. `404` for an unknown
   Game, `409` for one that is not finished, `503` without a database or a Referee.
 - **Worker (`application/game_worker.py`):** after a Game it played is over, it evaluates it with
-  `referee_settings` (v1 in production) before claiming the next Game. An aborted Game is skipped; a
-  Referee failure is logged (`Game <id> could not be evaluated`) and changes nothing.
+  `referee_settings` (v1 in production) before claiming the next Game, and so does the start-up sweep
+  for each Game it finishes. An aborted Game is skipped; a Referee failure is logged (`Game <id> could
+  not be evaluated`) and changes nothing. Games finished before #125 have no set until a `POST`.
 - **Service (`application/game_evaluation.py`):** `GameEvaluator.evaluate(game_id, settings)` reads the
   Game through the Game repository port, replays its Moves from the start position, asks the `Referee`
   port once per position (none for a position where the Game is over), judges each Move with
@@ -335,7 +336,8 @@ From the outside in:
   Accuracy, centipawn loss, totals) as pure functions; `domain/referee.py` the Referee settings;
   `domain/evaluations.py` the Evaluation set values.
 - **Adapters:** `adapters/engine/stockfish.py` (`StockfishReferee`, python-chess UCI: one process, a
-  lock, `ucinewgame` before every search) and `SqlGameRepository`, which implements both repository
+  lock, `ucinewgame` before every search, a 300 s bound per search, and a new process after any
+  failure) and `SqlGameRepository`, which implements both repository
   ports (tables `evaluations` and `move_evaluations`, migration `0007`). `main.py` finds the binary via
   `KINGSTURN_STOCKFISH_PATH`, the PATH or `/usr/games/stockfish`, and stops the Engine at shutdown.
 

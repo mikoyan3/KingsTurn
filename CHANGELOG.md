@@ -14,7 +14,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   Agent and per Game. Stored as Evaluation sets in the new `evaluations` and `move_evaluations` tables
   (migration `0007`, expand-only). `POST /api/games/{id}/evaluations` adds a set with other nodes and
   hash; `GET /api/games/{id}/evaluations` lists every set, oldest first. Without a Stockfish binary
-  (`KINGSTURN_STOCKFISH_PATH`, the PATH or `/usr/games/stockfish`), Games are not evaluated.
+  (`KINGSTURN_STOCKFISH_PATH`, the PATH or `/usr/games/stockfish`), Games are not evaluated. Games
+  finished before this release are not evaluated until a `POST` is made for them. Games the start-up
+  sweep finishes are evaluated like played ones.
 - Game viewer (#20) at `/games/<id>`: the board (one `GameBoard` wrapper around react-chessboard) with
   the last move highlighted and every Illegal move attempt drawn as a red ghost arrow, the move list
   (← / → step through the Game), and the Turn trace of the selected move: the Turn message, a timeline

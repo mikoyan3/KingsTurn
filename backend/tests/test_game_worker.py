@@ -716,6 +716,21 @@ def test_a_game_whose_last_stored_move_mates_is_finished_by_the_rules(seeded: Se
     assert [e for t in game.turns for e in t.infrastructure_events] == []
 
 
+def test_a_game_the_sweep_finishes_is_evaluated_and_an_aborted_one_is_not(
+    seeded: Seeded,
+) -> None:
+    mated = _running_game_after_moves(seeded, FOOLS_MATE)
+    unfinished = _running_game_after_moves(seeded, ["e4"])
+    worker = seeded.worker(FakeModelClient(), FakeReferee(FOOLS_MATE_LINES))
+
+    asyncio.run(worker.sweep())
+
+    [evaluation] = seeded.games.evaluations(mated)
+    assert len(evaluation.moves) == 4
+    assert seeded.status_of(unfinished) == "aborted"
+    assert seeded.games.evaluations(unfinished) == []
+
+
 # A position in which White's only legal Move, Qc7, leaves Black (Ka8) with no legal move and not
 # in check: a stalemate by the rules. White to move; the Black king is on a8.
 STALEMATE_BY_QC7 = "k7/8/1K6/8/8/8/8/2Q5 w - - 0 1"
