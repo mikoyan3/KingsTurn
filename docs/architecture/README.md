@@ -197,8 +197,8 @@ sequenceDiagram
         L->>M: complete(messages, functions, settings)
         Note over M: transient failures retried inside<br/>(bounded: cap, jitter, deadline)
         alt failed for good
-            M-->>L: ProviderUnavailable / Rejected / NotConfigured
-            L-->>R: Turn aborted + infrastructure event
+            M-->>L: ProviderUnavailable (+ earlier failed attempts) / Rejected / NotConfigured
+            L-->>R: Turn aborted + transient_failure events for the earlier attempts + final infrastructure event (#98)
         else response
             M-->>L: reply + raw request/response + retried failures
             Note over L: record model call;<br/>retried failures → infrastructure events

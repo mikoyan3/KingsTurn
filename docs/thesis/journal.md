@@ -18,6 +18,36 @@ Entry template:
 
 ---
 
+## 2026-12-07 — An aborted Turn keeps its earlier transient failures (#98, spec #93)
+
+**Built:** An aborted Turn now stores every failed attempt of the failing model call before the final one
+as a `transient_failure` event, ahead of the unchanged `provider_unavailable` event. The fix is a shared
+helper in the Agent loop that turns transient failures into events, used by the success path and the
+abort path. The fake Model client can raise a `ProviderUnavailable` with earlier failures, built the way
+the Foundry adapter sets them, and the model-client contract pins that shape for both implementations.
+The regression test is at the `play_turn` seam: a 429 with Retry-After, then a 503 flagged
+`possibly_billed`, then a final 503.
+
+**Why this way:** The Provider adapter has collected these failures since #42, and its tests check it,
+but the Agent loop never read the attribute. So the bug was in the last step only: the adapter was right.
+The earlier events link to the call's would-be sequence, not to a model-call record, because the failed call
+has none. The spec permits that, and the event kind already tells an earlier attempt from the final failure,
+so no field was added. The linking decision and the research-data change are in `experiments.md`.
+
+**Surprises / problems:** `ModelRequestRejected` and `ModelClientNotConfigured` never carry earlier failures:
+the adapter retries only `ProviderUnavailable`, so only that branch needed the change. The red run failed
+for the right reason: the trace held the final event alone. Aborted Games stored before the change are not
+migrated, so their traces will look thinner than the new ones.
+
+**AI-assisted development notes:** Claude Code (Haiku 5.5) worked from the spec and the issue in a worktree,
+test first: the fake and the contract came in their own commit, then the red regression test alone, then
+the fix. The full backend suite, ruff and mypy were run in Docker.
+
+**Open questions:** Whether the would-be sequence convention deserves an ADR, or whether experiments.md is
+enough (it currently is, per the ticket). Whether the final `provider_unavailable` event should also carry
+the would-be sequence, so every event of an aborted call links the same way: left as it is, because the
+ticket asks that it stay exactly as today.
+
 ## 2026-12-07 — Malformed tool calls are classified by the Turn's Tools (#101, spec #90)
 
 **Built:** The last classification the Agent loop did itself is gone. `MalformedToolCall(result, reason)` is

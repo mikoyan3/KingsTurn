@@ -201,7 +201,8 @@ forfeited Turn loses the Game (ADR-0010):
 | any other exception (#54) | a KingsTurn bug, an MCP tool-server fault, an unrenderable Turn message template | nobody: `internal_error` event, Game aborted — unless the Turn's move was already accepted, then the move stands (#58) |
 
 A read timeout is marked `possibly_billed`: the Provider may have run the request, so its tokens may be
-missing from the cost totals.
+missing from the cost totals. The failed attempts before the final failure of an aborted call are kept
+too, from 2026-12-07 on (see "Earlier attempts of an aborted model call" below).
 
 ## Sampling and scheduling defaults
 
@@ -311,6 +312,27 @@ or `0-1`, termination `forfeit`, its Forfeit reason, PGN as a normal Forfeit). *
 Experiment Game exists yet and no stored Game was changed, so any Game already aborted this way keeps
 its `aborted` status and `*` result in the database. Any future analysis that counts such Games as
 Aborted Games (not Forfeit losses) must say so.
+
+### Earlier attempts of an aborted model call (2026-12-07, #98)
+
+**Research-data change.** Before #98 an aborted Game's trace kept only the final failure (one
+`provider_unavailable` event). The failed attempts before it, which the Foundry adapter collected and
+attached to the error, were dropped, although they may have been billed. From this version on, an
+aborted Turn stores each earlier failed attempt of the failing call as a `transient_failure` event (status
+code, Retry-After, latency, raw response, `possibly_billed`), in the order they happened, followed by the
+final `provider_unavailable` event, which is unchanged. This is the same record a successful call's retried
+attempts already had.
+
+**Linking decision.** The failed call produced no response, so it has no model-call record and no
+sequence number. Its earlier `transient_failure` events carry the sequence that call would have had: the
+number of model calls already stored in the Turn, plus one. The final `provider_unavailable` event carries
+no sequence, as before. So in an aborted Turn, `transient_failure` events whose `model_call_sequence` is
+not the sequence of any stored model call are the earlier attempts of the aborted call. The event kind tells
+them from the final failure. No new field or schema change was made.
+
+**Not migrated.** Games aborted before this version keep the trace they were stored with. Counts of
+`transient_failure` events and of `possibly_billed` attempts are therefore not comparable between Games
+aborted before and after 2026-12-07; any analysis that pools them must split on the Game's start date.
 
 ## Harness versions
 

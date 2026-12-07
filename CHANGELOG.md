@@ -130,6 +130,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Fixed
 
+- An aborted Turn keeps the transient failures before its final Provider failure (#98): when a model
+  call fails after its retries and aborts the Game, every earlier failed attempt is stored as a
+  `transient_failure` Infrastructure event (with status code, Retry-After, latency and `possibly_billed`),
+  followed by the final `provider_unavailable` event as before. The earlier events carry the sequence
+  the failed call would have had. Aborted Games stored before this version are not migrated.
+
 - A Game decided by a Forfeit is no longer aborted by the start-up sweep (#100, ADR-0016 amendment):
   if the worker died after the Forfeit Turn was stored but before the Game was closed, the sweep now
   finishes the Game as a loss for the forfeiting side, with the Forfeit's reason and PGN, instead of

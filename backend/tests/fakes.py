@@ -16,6 +16,7 @@ from kingsturn.application.ports.model_client import (
     Message,
     ModelRequest,
     ModelResponse,
+    ProviderUnavailable,
     SystemMessage,
     TokenUsage,
     ToolCall,
@@ -65,6 +66,20 @@ def rate_limited(retry_after_seconds: float = 1.0) -> TransientFailure:
         latency_ms=3,
         raw_response='{"error": {"code": "429"}}',
     )
+
+
+def unavailable_after(
+    earlier: tuple[TransientFailure, ...], message: str, **error: Any
+) -> ProviderUnavailable:
+    """A ``ProviderUnavailable`` as the Foundry adapter raises it once its retries ran out.
+
+    It carries the failed attempts before it (``earlier_failures``) and their count (``retries``).
+    ``error`` holds the keyword arguments of the final failure, as for ``ProviderUnavailable``.
+    """
+    final = ProviderUnavailable(message, **error)
+    final.earlier_failures = earlier
+    final.retries = len(earlier)
+    return final
 
 
 class ScriptExhausted(BaseException):
