@@ -137,31 +137,40 @@ class GameLifecycle:
         swept: list[UUID] = []
         for game in self._games.running_games():
             try:
-                closed_as = self._close_orphaned(game)
+                closed = self._close_orphaned(game)
             except Exception:
                 logger.exception("Could not sweep Game %s; it stays running", game.game_id)
                 continue
-            if closed_as is not None:
-                logger.warning("Swept orphaned Game %s: %s", game.game_id, closed_as)
-                swept.append(game.game_id)
+            if closed is None:
+                continue
+            status, how = closed
+            if status == GameStatus.FINISHED:
+                logger.info("Finished Game %s from its stored Turns: %s", game.game_id, how)
+            else:
+                logger.warning("Swept orphaned Game %s: aborted, %s", game.game_id, how)
+            swept.append(game.game_id)
         return swept
 
-    def _close_orphaned(self, game: RunningGame) -> GameStatus | None:
-        """Close one orphaned Game from what was stored; return its new status, or ``None`` if it
-        was already closed by someone else."""
+    def _close_orphaned(self, game: RunningGame) -> tuple[GameStatus, str] | None:
+        """Close one orphaned Game from what was stored.
+
+        Returns its new status and how it was closed, for the log line, or ``None`` if it was
+        already closed by someone else.
+        """
         board = replay(game.start_fen, game.moves_uci)
         try:
             if game.last_outcome == TurnOutcome.FORFEIT:
                 # The rules already decided the Game (ADR-0010).
                 self.finish_by_forfeit(game.game_id, game, board, game.last_forfeit_reason)
-                return GameStatus.FINISHED
+                reason = game.last_forfeit_reason
+                return GameStatus.FINISHED, "the Forfeit" + (f" ({reason})" if reason else "")
             if game.last_outcome == TurnOutcome.MOVE:
                 # A Move that ended the Game by the rules: the runner would have finished it right
                 # after storing that Move (#119), so the sweep does the same with the same outcome.
                 outcome = game_outcome(board)
                 if outcome is not None:
                     self.finish_by_rules(game.game_id, game, board, outcome)
-                    return GameStatus.FINISHED
+                    return GameStatus.FINISHED, f"the rules ({outcome.termination})"
             event = InfrastructureEvent(
                 kind=InfrastructureEventKind.ORPHANED,
                 message=ORPHANED_MESSAGE,
@@ -171,14 +180,16 @@ class GameLifecycle:
             # lost; an aborted last Turn already is that Turn and only needs the event (ADR-0016).
             if game.last_outcome == TurnOutcome.ABORTED:
                 ending = AbortedEnding(event=event)
+                how = "its last Turn was already aborted"
             else:
                 interrupted_turn = start_turn(game.agent_to_move(board), board)
                 interrupted_turn.abort(event)
                 ending = AbortedEnding(turn=interrupted_turn)
+                how = "the Turn under way was lost"
             self.abort(game.game_id, game, board, ending)
         except GameNoLongerRunning:
             return None
-        return GameStatus.ABORTED
+        return GameStatus.ABORTED, how
 
     def _close(
         self, game_id: UUID, seats: GameSeats, board: chess.Board, ending: GameEnding
