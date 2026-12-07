@@ -18,6 +18,52 @@ Entry template:
 
 ---
 
+## 2026-12-07 — Model-call recording next to the ModelClient port, with an injected Price table (#103, spec #93)
+
+**Built:** A new application module, `application/model_call_recording.py`, with one public function,
+`record_model_call(sequence, model, outcome, price_table)`. Its outcome is the `ModelResponse` or the
+`ModelCallFailure` the port raised. It returns the model-call record (priced with the table given, or
+none for a failed call), the `transient_failure` events of the retried attempts, and the final failure's
+event, which aborts the Turn. The Agent loop now only calls the model, asks the module, stores the result
+and applies the Turn rules and the conversation messages. It has no field-by-field copy of a port exception
+(the grep in the PR is empty). `play_turn` takes an optional `price_table`, defaulting to the current table,
+so the Game runner is unchanged. The three port failure classes share a base class, `ModelCallFailure`, so
+the loop catches one type. Adding a failure kind is one exception subclass, one enumeration value and one
+`case` in the module (documented in `docs/architecture/README.md`).
+
+Red and green went in the order the ticket asks. The first commit is a Turn-level test that passes a test
+Price table (version `test-v1`, 2.00 and 8.00 USD per 1M) and expects the cost `0.006` for 1000 input and
+500 output tokens. It failed with `TypeError: play_turn() got an unexpected keyword argument 'price_table'`.
+The green commit adds the parameter and nothing else. The unpriced case followed as its own test.
+
+**Why this way:** The spec asks for the Turn's trace to stay byte-identical, so the work is a move, not a
+change of rules. The module sits in `application/`, next to `ports/model_client.py`, not inside `ports/`:
+the ports package holds port definitions, and this is a use of them. The loop's `_store` applies the
+recording in one fixed order (model call, transient events, then abort), the order the old code used.
+Setting the price table on the call site, not on the module's default, keeps the production default in one
+place (`play_turn`'s parameter, which is `CURRENT_PRICE_TABLE`).
+
+**Surprises / problems:** The unpriced test passed on its first run. That is correct: the domain already
+returns no cost for an unknown Model, and the old call site already left the version out. It is kept as a
+characterisation test, not as a red step, and the commit message says so. Adding the base class to the
+port made ruff's N818 (exception names need an `Error` suffix) fire on the new base only; the three
+subclasses then carried `noqa` directives that ruff flagged as unused (RUF100). The fix was to keep the
+existing "domain wording" noqa on the base alone. A first edit to the loop failed because the text I
+passed still said `CURRENT_PRICE_TABLE`, which the green step had already replaced, so I re-read the block
+before the second try. No existing test changed: all 304 backend tests pass, and `test_turn_rules.py` has
+only two new tests, and the shared `play` helper is unchanged.
+
+**AI-assisted development notes:** Claude Code (Haiku 5.5) on a worktree branch from up-to-date main,
+test first at the `play_turn` seam with the fake Model client and the real in-process MCP tool server. The
+checks ran in Docker with a separate Compose project and a free Postgres port. Ruff, format, mypy and the
+full pytest suite are green.
+
+**Open questions:** Whether the Game runner should pass `CURRENT_PRICE_TABLE` explicitly. The ticket allows
+it, but the value is the same, so I did not change the runner. Whether the pricing tests in `test_pricing.py`
+should move to the recording module once a second caller needs a non-default table. And whether a port
+failure should carry its own translation into a kind, instead of one `case` per class, once more Providers
+add failure shapes. Those are for later tickets.
+
 ## 2026-12-07 — An aborted Turn keeps its earlier transient failures (#98, spec #93)
 
 **Built:** An aborted Turn now stores every failed attempt of the failing model call before the final one

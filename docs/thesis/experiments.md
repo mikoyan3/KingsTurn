@@ -334,6 +334,20 @@ them from the final failure. No new field or schema change was made.
 `transient_failure` events and of `possibly_billed` attempts are therefore not comparable between Games
 aborted before and after 2026-12-07; any analysis that pools them must split on the Game's start date.
 
+### Model-call recording refactor (2026-12-07, #103)
+
+**No research-data change.** The model-call recording module (`application/model_call_recording.py`) takes
+over the translation of model-call outcomes into the trace. It reproduces the stored trace exactly:
+model-call records (raw request and response, tokens, latency, retries, finish reason, cost, Price table
+version), Infrastructure events (kinds, messages, status codes, Retry-After, latency, `possibly_billed`, raw
+exchange), their `model_call_sequence` links (including the would-be sequence of #98) and the final
+event's unset sequence. Pricing is unchanged: `play_turn` takes the Price table as an optional parameter
+that defaults to the current table (`PRICE_TABLE_V1`, version `v1`). The Game runner does not pass a table,
+so every Game is priced as before. No migration, no schema change, and no change to the `v1` table.
+
+The stored strings of `InfrastructureEventKind` are unchanged, and the aborted-Game earlier attempts keep
+the same linking as the #98 entry above.
+
 ## Harness versions
 
 | Harness id | Version | Date | Change | PR |
