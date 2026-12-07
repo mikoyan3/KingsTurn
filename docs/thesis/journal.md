@@ -2137,3 +2137,54 @@ the stop/resume button. ADR-0026; migration `0011`.
   the model-access check (a few cents). Until then their Games are recorded with a seed that was not sent.
 - Spend in the status line is the global total. The Spending cap checks (per Experiment and global,
   research design §9) are not part of this ticket.
+
+## 2026-12-07: Spending caps per Experiment and globally (#27, from #14)
+
+**Built:** A check before every claim. The spend so far plus a conservative estimate of the next Game
+must stay within the Experiment's Spending cap (stored with it, default $10) and the global cap
+(setting, default $60). If not, the queue is held: nothing starts, `GET /api/queue` says why, and the
+status line shows "Queue held: …". `POST /api/experiments/{id}/game-pairs/estimate` returns the
+estimate for planned Game pairs before anything is queued. ADR-0027; migration `0012`.
+
+**Why this shape:**
+
+- **Seams agreed before any test:** the domain arithmetic (estimate and check, pure functions), the
+  repository contract for the three new reads (next queued Game, spend per Experiment and overall,
+  measured cost per Turn per Agent; both adapters), and the HTTP API for the acceptance criteria. Two
+  more came from what the work turned up: the worker (a race, below) and the status line, since the
+  issue asks for the reason to be *shown*.
+- **Hold the whole queue rather than skip.** Skipping an over-cap Experiment's Games would let other
+  Experiments' Games jump ahead and break the pair order ADR-0026 was written to keep.
+- **The estimate errs high on purpose.** A cap is only a bound if the estimate is not optimistic. The
+  worst-case Turn budget (15 calls) was too high to be usable. Without a fallback ("measured only"),
+  every new Agent would need an override.
+- **Unpriced Models are refused.** Their spend is recorded as unknown, so counting them as free would
+  let real credit leak past the caps.
+
+**What was surprising:**
+
+- **A check-then-claim race, found by test order.** The API test for the Experiment cap passed alone
+  and failed after `test_games_api.py`. The guard looked at an empty queue, found nothing to hold, and
+  the claim a moment later took the Game queued in between, unchecked. It happens in production too.
+  The fix: the worker claims only after a check that saw a Game. It is pinned by a worker test that
+  queues a Game right after the guard looks. A timing-dependent bug, caught only because the suite
+  runs in one process.
+- **The golden Game had to opt out.** The byte-for-byte characterization plays an unpriced Model on
+  purpose, and the new rule refuses exactly that Game. The test now turns the caps off through an
+  explicit app dependency instead of weakening the rule.
+- **The fallback estimate is about 280× the measured cost per Turn** ($0.046 assumed against $0.000162
+  measured for gpt-4.1-mini). Safe, but a new Agent's first Game needs about $4.50 of headroom; after
+  one Game, measured costs take over.
+- Two acceptance tests (never cut off; the global cap blocks every Experiment) passed at once. The
+  guard from the first slice already gave both behaviours. They stay as characterization of the
+  acceptance criteria.
+
+**Open questions:**
+
+- Is 1.5× enough margin on a measured cost per Turn? Turns with Illegal move attempts cost 2–3× a clean
+  one; an Agent measured on easy positions could be underestimated. Revisit after the first comparison
+  Experiment.
+- Caps can only be changed in the database. An endpoint (and a field when creating an Experiment) is a
+  follow-up.
+- With several workers (#35) another worker could claim the checked Game; the claim would then need the
+  Game's id.

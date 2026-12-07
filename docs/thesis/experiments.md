@@ -405,8 +405,8 @@ Azure for Students credit: $100, expires 2027-11-30.
 | Guard | Default |
 | --- | --- |
 | Cost per Turn | Recorded from token counts × Price table version |
-| Spending cap per Experiment | Set at creation; estimate shown before start; checked before each Game |
-| Global spending cap (model tokens) | $60 (proposed) |
+| Spending cap per Experiment | `experiments.spending_cap_usd`, default $10; checked before each Game (#27) |
+| Global spending cap (model tokens) | $60 (`KINGSTURN_GLOBAL_SPENDING_CAP_USD`, #27) |
 | Tests / CI | Fake model, zero tokens |
 | Development | gpt-oss-120b (cheap, 5000K tokens/min quota) |
 | Azure budget alerts | 50 / 75 / 90 % of credit (owner creates in portal) |
@@ -419,6 +419,25 @@ Measured (2026-12-04, #69, Price table v1 **unverified**): one gpt-4.1-mini self
 tokens, so **$0.000162 per Turn** and about **$0.005 per Agent per Game**, 20–100× below the first
 estimate. A Turn with Illegal move attempts costs 2–3× a clean one. Re-estimate each Harness bottom-up
 from tokens per call, since richer Tool sets and reasoning Models will cost more.
+
+### Spend estimate, assumptions v1 (2026-12-07, #27)
+
+The Spending caps compare the spend so far plus a **Spend estimate** of the next Game with each cap
+(`domain/spending.py`, `ESTIMATE_ASSUMPTIONS_V1`). The same estimate is served for planned Game pairs
+by `POST /api/experiments/{id}/game-pairs/estimate`.
+
+| Assumption | v1 | Why |
+| --- | --- | --- |
+| Turns per side | 60 | The one measured Game had 62 Turns in all; 60 per side leaves room for long Games |
+| Agent that has played | its mean cost per fully priced Turn × 1.5 | Measured, with margin for Positions harder than the ones played so far |
+| Agent that has not played | 3 model calls per Turn, each 6,000 input tokens + the Harness's `max_output_tokens`, priced with the current Price table | A typical Turn with a retry or two, never assuming a short reply |
+| Model without a price | estimate unknown, Game not started | Its spend would be invisible to the caps |
+
+With Price table v1 and `max_output_tokens` 8,000, a first Game between the seeded gpt-4.1-mini and
+Llama-3.3-70B-Instruct Agents is estimated at **$4.5252** ($2.736 + $1.7892). That is about 280× the
+measured cost per Turn ($0.000162 against about $0.046 assumed for gpt-4.1-mini), so the first Game of
+a new Agent needs about $4.50 of headroom under its cap; from then on its measured cost is used. A
+change to these numbers is a new version, recorded here.
 
 ### Recorded Games
 

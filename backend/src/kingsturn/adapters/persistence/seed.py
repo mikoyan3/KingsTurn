@@ -13,6 +13,7 @@ Harness version (ADR-0006).
 """
 
 from datetime import UTC, datetime
+from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -27,6 +28,8 @@ AGENT_IDS = {
     "Llama-3.3-70B-Instruct": UUID("00000000-0000-4000-8000-000000000202"),
 }
 SEEDED_AT = datetime(2026, 12, 4, tzinfo=UTC)
+# Each seeded Experiment's Spending cap (#27); the same as the column's default.
+EXPERIMENT_SPENDING_CAP_USD = Decimal(10)
 
 V2_EXPERIMENT_ID = UUID("00000000-0000-4000-8000-000000000002")
 V2_HARNESS_VERSION_ID = UUID("00000000-0000-4000-8000-000000000102")
@@ -137,5 +140,6 @@ def _seed(
                 name=experiment_name,
                 created_at=seeded_at,
                 agents=agents,
+                spending_cap_usd=EXPERIMENT_SPENDING_CAP_USD,
             )
         )

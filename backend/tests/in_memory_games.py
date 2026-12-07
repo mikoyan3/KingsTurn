@@ -14,7 +14,7 @@ write sees the state at each read.
 import copy
 import itertools
 import threading
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
@@ -211,6 +211,43 @@ class InMemoryGameRepository:
                 queued=len(self._in_order(GameStatus.QUEUED)),
                 spend_usd=spend,
                 stop_requested=self._stop_requested,
+            )
+
+    def spend_usd(self, experiment_id: UUID | None = None) -> Decimal:
+        with self._lock:
+            return sum(
+                (
+                    call.cost_usd
+                    for game in self._games.values()
+                    if experiment_id is None or game.experiment_id == experiment_id
+                    for turn in game.turns
+                    for call in turn.model_calls
+                    if call.cost_usd is not None
+                ),
+                Decimal(0),
+            )
+
+    def measured_cost_per_turn(self, agent_ids: Collection[UUID]) -> dict[UUID, Decimal]:
+        with self._lock:
+            costs: dict[UUID, list[Decimal]] = {}
+            for game in self._games.values():
+                for turn in game.turns:
+                    calls = [call.cost_usd for call in turn.model_calls]
+                    if turn.agent_id not in agent_ids or not calls or None in calls:
+                        continue
+                    costs.setdefault(turn.agent_id, []).append(
+                        sum((cost for cost in calls if cost is not None), Decimal(0))
+                    )
+            return {agent_id: sum(c, Decimal(0)) / len(c) for agent_id, c in costs.items()}
+
+    def next_queued(self) -> GameSeats | None:
+        with self._lock:
+            queued = self._in_order(GameStatus.QUEUED)
+            if not queued:
+                return None
+            game = queued[0]
+            return GameSeats(
+                game.experiment_id, game.white, game.black, game.start_fen, seed=game.seed
             )
 
     def stop_requested(self) -> bool:

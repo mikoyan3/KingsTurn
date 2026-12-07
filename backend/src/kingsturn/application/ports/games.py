@@ -1,6 +1,6 @@
 """Persistence ports for configuration (Experiments, Agents) and played Games."""
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -11,6 +11,7 @@ from kingsturn.application.game_read_model import GameReadModel
 from kingsturn.domain.games import GameEnding, GameSeats
 from kingsturn.domain.harness import Agent
 from kingsturn.domain.opening_suite import DEFAULT_OPENING_SUITE
+from kingsturn.domain.spending import DEFAULT_EXPERIMENT_SPENDING_CAP_USD
 from kingsturn.domain.turns import ForfeitReason, TurnOutcome, TurnRecord
 
 
@@ -19,13 +20,15 @@ class ExperimentReadModel:
     """An Experiment as read: its id, name, Opening suite and Agents, with their Harness versions.
 
     The Agents are domain values (``domain/harness.py``), in the order the database returns them.
-    ``opening_suite`` is the version of the Opening suite its Game pairs start from (#26).
+    ``opening_suite`` is the version of the Opening suite its Game pairs start from (#26), and
+    ``spending_cap_usd`` its Spending cap (#27).
     """
 
     id: UUID
     name: str
     agents: tuple[Agent, ...]
     opening_suite: str = DEFAULT_OPENING_SUITE
+    spending_cap_usd: Decimal = DEFAULT_EXPERIMENT_SPENDING_CAP_USD
 
 
 class ConfigurationRepository(Protocol):
@@ -212,4 +215,26 @@ class GameQueue(Protocol):
 
     def resume(self) -> None:
         """Let the worker claim queued Games again. Idempotent."""
+        ...
+
+    def spend_usd(self, experiment_id: UUID | None = None) -> Decimal:
+        """USD of every priced model call stored in the Experiment's Games, or in all Games (#27).
+
+        Unpriced calls add nothing; the Turn being played is not yet stored, so not counted.
+        """
+        ...
+
+    def measured_cost_per_turn(self, agent_ids: Collection[UUID]) -> dict[UUID, Decimal]:
+        """Each Agent's mean USD per stored Turn, over its Turns whose model calls are all priced.
+
+        A Turn with no model call, or with an unpriced one, is not measured. An Agent with no
+        measured Turn is left out (#27: the per-Game estimate then assumes a typical Turn).
+        """
+        ...
+
+    def next_queued(self) -> GameSeats | None:
+        """The seats of the Game the next claim would take, without claiming it (#27).
+
+        What the Spending caps are checked against before the worker claims (ADR-0019 order).
+        """
         ...

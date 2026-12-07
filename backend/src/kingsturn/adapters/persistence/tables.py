@@ -45,6 +45,8 @@ class ExperimentRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     # The version of the Opening suite its Game pairs start from (#26, domain/opening_suite.py).
     opening_suite: Mapped[str] = mapped_column(String(32), server_default="v1")
+    # The Experiment's Spending cap on model-token spend, USD (#27, CONTEXT.md: Spending cap).
+    spending_cap_usd: Mapped[Decimal] = mapped_column(Numeric(12, 2), server_default="10")
     agents: Mapped[list["AgentRow"]] = relationship(
         secondary=experiment_agents, order_by="AgentRow.id"
     )

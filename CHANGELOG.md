@@ -7,6 +7,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- Spending caps per Experiment and globally (#27, ADR-0027). Before the worker claims a Game it checks
+  that the spend so far plus a conservative estimate of that Game stays within the Experiment's
+  Spending cap and the global cap (`KINGSTURN_GLOBAL_SPENDING_CAP_USD`, default $60). If not, the Game
+  and every Game behind it stay queued, and `GET /api/queue` serves the reason as `held_reason`. The
+  app's status line shows it as "Queue held: …" and stops polling a held queue. A Game being played
+  is never cut off. A Game whose Model has no price in the Price table does not start.
+  `POST /api/experiments/{id}/game-pairs/estimate` returns the estimate for a planned set of Game
+  pairs, with the spend so far and both caps, before anything is queued. `GET /api/experiments`
+  serves each Experiment's `spending_cap_usd`. Migration `0012` (expand-only) adds
+  `experiments.spending_cap_usd`, default $10. The estimate's assumptions are in
+  `docs/thesis/experiments.md`.
 - Opening suite, Game pairs and the Game queue (#26, ADR-0026). `POST /api/experiments/{id}/game-pairs`
   queues `pairs` Game pairs for every pairing of the named Agents (all of the Experiment's Agents when
   none are named): pair *i* starts from position *i* of the Experiment's Opening suite, played twice

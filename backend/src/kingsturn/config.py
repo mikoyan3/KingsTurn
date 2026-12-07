@@ -3,11 +3,14 @@
 Every variable is prefixed with ``KINGSTURN_``; e.g. ``KINGSTURN_ENVIRONMENT=production``.
 """
 
+from decimal import Decimal
 from functools import lru_cache
 from typing import Literal
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from kingsturn.domain.spending import DEFAULT_GLOBAL_SPENDING_CAP_USD
 
 Environment = Literal["local", "test", "dev", "production"]
 
@@ -26,6 +29,9 @@ class Settings(BaseSettings):
     foundry_api_key: SecretStr | None = None
     # How long the Game worker waits before looking for queued Games again when there are none.
     game_poll_interval_seconds: float = 1.0
+    # The global Spending cap (#27): no Game starts once all model-token spend plus the next
+    # Game's estimate would exceed it. Each Experiment also has its own cap, stored with it.
+    global_spending_cap_usd: Decimal = DEFAULT_GLOBAL_SPENDING_CAP_USD
     # The Stockfish binary the Referee runs (#125). Unset: ``stockfish`` on the PATH, else the
     # Debian package's /usr/games/stockfish. Without one, Games are not evaluated.
     stockfish_path: str | None = None

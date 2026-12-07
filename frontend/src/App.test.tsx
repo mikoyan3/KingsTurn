@@ -10,7 +10,7 @@ function stubFetch(health: Response) {
     'fetch',
     vi.fn(async (input: RequestInfo | URL) =>
       String(input) === '/api/queue'
-        ? Response.json({ running: null, queued: 0, spend_usd: '0', stop_requested: false })
+        ? Response.json({ running: null, queued: 0, spend_usd: '0', stop_requested: false, held_reason: null })
         : health,
     ),
   )

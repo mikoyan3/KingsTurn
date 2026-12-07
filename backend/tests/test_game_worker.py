@@ -24,8 +24,13 @@ from kingsturn.application.game_evaluation import GameEvaluator
 from kingsturn.application.game_lifecycle import GameLifecycle
 from kingsturn.application.game_read_model import GameReadModel
 from kingsturn.application.game_worker import GameWorker
-from kingsturn.application.ports.games import GameNoLongerRunning, RunningGame
+from kingsturn.application.ports.games import (
+    ExperimentReadModel,
+    GameNoLongerRunning,
+    RunningGame,
+)
 from kingsturn.application.ports.model_client import ModelRequest, ModelResponse
+from kingsturn.application.spending_guard import SpendingGuard
 from kingsturn.domain.chess_rules import GameOutcome, IllegalMoveKind, Termination
 from kingsturn.domain.games import AbortedEnding, DecidedEnding, GameSeats
 from kingsturn.domain.referee import RefereeSettings
@@ -179,6 +184,63 @@ def test_stop_after_current_finishes_the_running_game_and_leaves_the_rest_queued
 
     seeded.games.resume()
     assert asyncio.run(worker.run_once()) == second
+
+
+class OneExperiment:
+    """A ``ConfigurationRepository`` holding the v1 Experiment, with the Spending cap given."""
+
+    def __init__(self, seeded: Seeded, cap: str) -> None:
+        self._experiment = ExperimentReadModel(
+            seeded.experiment_id,
+            "v1",
+            (seeded.white, seeded.black),
+            spending_cap_usd=Decimal(cap),
+        )
+
+    def get_experiment(self, experiment_id: UUID) -> ExperimentReadModel | None:
+        return self._experiment if experiment_id == self._experiment.id else None
+
+
+class QueuedRightAfterTheCheck:
+    """The Game queue, where a Game is queued just after the guard looked and found none."""
+
+    def __init__(self, seeded: Seeded) -> None:
+        self._seeded = seeded
+        self.queued: UUID | None = None
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._seeded.games, name)
+
+    def next_queued(self) -> GameSeats | None:
+        seats = self._seeded.games.next_queued()
+        if self.queued is None:
+            self.queued = self._seeded.queue()
+        return seats
+
+
+def test_a_game_queued_after_the_spending_check_is_not_claimed_unchecked(seeded: Seeded) -> None:
+    queue = QueuedRightAfterTheCheck(seeded)
+    guard = SpendingGuard(
+        queue,  # type: ignore[arg-type]
+        OneExperiment(seeded, cap="4.00"),  # type: ignore[arg-type]
+        global_cap_usd=Decimal(60),
+    )
+    worker = GameWorker(
+        seeded.games,
+        model_client=FakeModelClient(),
+        tool_server=McpToolServer(),
+        now=now,
+        poll_interval_seconds=0.0,
+        queue=seeded.games,
+        spending_guard=guard,
+    )
+
+    first, second = asyncio.run(worker.run_once()), asyncio.run(worker.run_once())
+
+    # The guard saw no Game, so the worker claimed none; then it saw the Game, over its $4 cap.
+    assert (first, second) == (None, None)
+    assert queue.queued is not None
+    assert seeded.status_of(queue.queued) == "queued"
 
 
 def test_every_model_call_of_a_game_carries_its_seed(seeded: Seeded) -> None:
