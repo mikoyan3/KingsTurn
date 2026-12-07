@@ -1,0 +1,316 @@
+{
+  "id": "<game id>",
+  "experiment_id": "00000000-0000-4000-8000-000000000001",
+  "white_agent": {
+    "id": "00000000-0000-4000-8000-000000000201",
+    "name": "gpt-4.1-mini · native-bare-v1",
+    "model": "gpt-4.1-mini"
+  },
+  "black_agent": {
+    "id": "00000000-0000-4000-8000-000000000202",
+    "name": "Llama-3.3-70B-Instruct · native-bare-v1",
+    "model": "unpriced-model"
+  },
+  "start_fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+  "status": "finished",
+  "result": "0-1",
+  "termination": "checkmate",
+  "forfeit_reason": null,
+  "pgn": "[Event \"KingsTurn\"]\n[Site \"?\"]\n[Date \"????.??.??\"]\n[Round \"?\"]\n[White \"gpt-4.1-mini · native-bare-v1\"]\n[Black \"Llama-3.3-70B-Instruct · native-bare-v1\"]\n[Result \"0-1\"]\n[KingsTurnTermination \"checkmate\"]\n\n1. f3 e5 2. g4 Qh4# 0-1",
+  "started_at": "<timestamp>",
+  "finished_at": "<timestamp>",
+  "turns": [
+    {
+      "ply": 1,
+      "color": "white",
+      "agent_id": "00000000-0000-4000-8000-000000000201",
+      "fen_before": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "turn_message": "Position (FEN): rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1\nYou play White. It is move 1.\nYour opponent's last move: none.\nSubmit your move with the submit_move tool.",
+      "outcome": "move",
+      "move_uci": "f2f3",
+      "move_san": "f3",
+      "forfeit_reason": null,
+      "model_call_count": 3,
+      "illegal_move_attempts": 1,
+      "malformed_tool_calls": 1,
+      "input_tokens": 300,
+      "output_tokens": 60,
+      "reasoning_tokens": 0,
+      "model_calls": [
+        {
+          "sequence": 1,
+          "raw_request": "{\"model\": \"gpt-4.1-mini\", \"messages\": [{\"role\": \"system\", \"content\": \"You are playing a game of chess against another AI agent.\\nOn each turn you are told the position. Choose one legal move and submit it by calling the submit_move tool, in SAN (e.g. Nf3) or UCI (e.g. g1f3).\\nIf a move is illegal you are told why and may try again. Three illegal moves in one turn lose the game.\"}, {\"role\": \"user\", \"content\": \"Position (FEN): rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1\\nYou play White. It is move 1.\\nYour opponent's last move: none.\\nSubmit your move with the submit_move tool.\"}], \"tools\": [{\"name\": \"submit_move\", \"description\": \"Submit your chess move in SAN (e.g. Nf3) or UCI (e.g. g1f3). A legal move ends your turn; an illegal one is explained and you may try again.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"move\": {\"description\": \"The move in SAN or UCI.\", \"type\": \"string\"}}, \"required\": [\"move\"]}}], \"temperature\": 1.0, \"max_output_tokens\": 8000}",
+          "raw_response": "{\"content\": null, \"reasoning_content\": null, \"tool_calls\": [{\"id\": \"call_1\", \"name\": \"no_such_tool\", \"arguments\": \"{}\"}], \"usage\": {\"input_tokens\": 100, \"output_tokens\": 20, \"reasoning_tokens\": 0}}",
+          "input_tokens": 100,
+          "output_tokens": 20,
+          "reasoning_tokens": 0,
+          "latency_ms": 5,
+          "retries": 0,
+          "finish_reason": "tool_calls",
+          "nul_replaced": false,
+          "cost_usd": "0.0000720000",
+          "price_table_version": "v1"
+        },
+        {
+          "sequence": 2,
+          "raw_request": "{\"model\": \"gpt-4.1-mini\", \"messages\": [{\"role\": \"system\", \"content\": \"You are playing a game of chess against another AI agent.\\nOn each turn you are told the position. Choose one legal move and submit it by calling the submit_move tool, in SAN (e.g. Nf3) or UCI (e.g. g1f3).\\nIf a move is illegal you are told why and may try again. Three illegal moves in one turn lose the game.\"}, {\"role\": \"user\", \"content\": \"Position (FEN): rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1\\nYou play White. It is move 1.\\nYour opponent's last move: none.\\nSubmit your move with the submit_move tool.\"}, {\"role\": \"assistant\", \"content\": null, \"tool_calls\": [{\"id\": \"call_1\", \"name\": \"no_such_tool\", \"arguments\": \"{}\"}]}, {\"role\": \"tool\", \"tool_call_id\": \"call_1\", \"content\": \"Malformed tool call: there is no tool named no_such_tool. Available tools: submit_move.\"}], \"tools\": [{\"name\": \"submit_move\", \"description\": \"Submit your chess move in SAN (e.g. Nf3) or UCI (e.g. g1f3). A legal move ends your turn; an illegal one is explained and you may try again.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"move\": {\"description\": \"The move in SAN or UCI.\", \"type\": \"string\"}}, \"required\": [\"move\"]}}], \"temperature\": 1.0, \"max_output_tokens\": 8000}",
+          "raw_response": "{\"content\": null, \"reasoning_content\": null, \"tool_calls\": [{\"id\": \"call_1\", \"name\": \"submit_move\", \"arguments\": \"{\\\"move\\\": \\\"e5\\\"}\"}], \"usage\": {\"input_tokens\": 100, \"output_tokens\": 20, \"reasoning_tokens\": 0}}",
+          "input_tokens": 100,
+          "output_tokens": 20,
+          "reasoning_tokens": 0,
+          "latency_ms": 5,
+          "retries": 0,
+          "finish_reason": "tool_calls",
+          "nul_replaced": false,
+          "cost_usd": "0.0000720000",
+          "price_table_version": "v1"
+        },
+        {
+          "sequence": 3,
+          "raw_request": "{\"model\": \"gpt-4.1-mini\", \"messages\": [{\"role\": \"system\", \"content\": \"You are playing a game of chess against another AI agent.\\nOn each turn you are told the position. Choose one legal move and submit it by calling the submit_move tool, in SAN (e.g. Nf3) or UCI (e.g. g1f3).\\nIf a move is illegal you are told why and may try again. Three illegal moves in one turn lose the game.\"}, {\"role\": \"user\", \"content\": \"Position (FEN): rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1\\nYou play White. It is move 1.\\nYour opponent's last move: none.\\nSubmit your move with the submit_move tool.\"}, {\"role\": \"assistant\", \"content\": null, \"tool_calls\": [{\"id\": \"call_1\", \"name\": \"no_such_tool\", \"arguments\": \"{}\"}]}, {\"role\": \"tool\", \"tool_call_id\": \"call_1\", \"content\": \"Malformed tool call: there is no tool named no_such_tool. Available tools: submit_move.\"}, {\"role\": \"assistant\", \"content\": null, \"tool_calls\": [{\"id\": \"call_1\", \"name\": \"submit_move\", \"arguments\": \"{\\\"move\\\": \\\"e5\\\"}\"}]}, {\"role\": \"tool\", \"tool_call_id\": \"call_1\", \"content\": \"Illegal move: e5 is not a legal move in this position.\"}], \"tools\": [{\"name\": \"submit_move\", \"description\": \"Submit your chess move in SAN (e.g. Nf3) or UCI (e.g. g1f3). A legal move ends your turn; an illegal one is explained and you may try again.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"move\": {\"description\": \"The move in SAN or UCI.\", \"type\": \"string\"}}, \"required\": [\"move\"]}}], \"temperature\": 1.0, \"max_output_tokens\": 8000}",
+          "raw_response": "{\"content\": null, \"reasoning_content\": null, \"tool_calls\": [{\"id\": \"call_1\", \"name\": \"submit_move\", \"arguments\": \"{\\\"move\\\": \\\"f3\\\"}\"}], \"usage\": {\"input_tokens\": 100, \"output_tokens\": 20, \"reasoning_tokens\": 0}}",
+          "input_tokens": 100,
+          "output_tokens": 20,
+          "reasoning_tokens": 0,
+          "latency_ms": 5,
+          "retries": 0,
+          "finish_reason": "tool_calls",
+          "nul_replaced": false,
+          "cost_usd": "0.0000720000",
+          "price_table_version": "v1"
+        }
+      ],
+      "tool_calls": [
+        {
+          "sequence": 1,
+          "model_call_sequence": 1,
+          "call_id": "call_1",
+          "name": "no_such_tool",
+          "arguments": "{}",
+          "result": "Malformed tool call: there is no tool named no_such_tool. Available tools: submit_move.",
+          "validity": "malformed",
+          "nul_replaced": false,
+          "illegal_move_kind": null,
+          "notation_mismatch": null
+        },
+        {
+          "sequence": 2,
+          "model_call_sequence": 2,
+          "call_id": "call_1",
+          "name": "submit_move",
+          "arguments": "{\"move\": \"e5\"}",
+          "result": "Illegal move: e5 is not a legal move in this position.",
+          "validity": "illegal_move",
+          "nul_replaced": false,
+          "illegal_move_kind": "piece_cannot_move_there",
+          "notation_mismatch": null
+        },
+        {
+          "sequence": 3,
+          "model_call_sequence": 3,
+          "call_id": "call_1",
+          "name": "submit_move",
+          "arguments": "{\"move\": \"f3\"}",
+          "result": "Move accepted: f3.",
+          "validity": "valid",
+          "nul_replaced": false,
+          "illegal_move_kind": null,
+          "notation_mismatch": false
+        }
+      ],
+      "infrastructure_events": [],
+      "cost_usd": "0.0002160000"
+    },
+    {
+      "ply": 2,
+      "color": "black",
+      "agent_id": "00000000-0000-4000-8000-000000000202",
+      "fen_before": "rnbqkbnr/pppppppp/8/8/8/5P2/PPPPP1PP/RNBQKBNR b KQkq - 0 1",
+      "turn_message": "Position (FEN): rnbqkbnr/pppppppp/8/8/8/5P2/PPPPP1PP/RNBQKBNR b KQkq - 0 1\nYou play Black. It is move 1.\nYour opponent's last move: f3.\nSubmit your move with the submit_move tool.",
+      "outcome": "move",
+      "move_uci": "e7e5",
+      "move_san": "e5",
+      "forfeit_reason": null,
+      "model_call_count": 1,
+      "illegal_move_attempts": 0,
+      "malformed_tool_calls": 0,
+      "input_tokens": 100,
+      "output_tokens": 20,
+      "reasoning_tokens": 0,
+      "model_calls": [
+        {
+          "sequence": 1,
+          "raw_request": "{\"model\": \"unpriced-model\", \"messages\": [{\"role\": \"system\", \"content\": \"You are playing a game of chess against another AI agent.\\nOn each turn you are told the position. Choose one legal move and submit it by calling the submit_move tool, in SAN (e.g. Nf3) or UCI (e.g. g1f3).\\nIf a move is illegal you are told why and may try again. Three illegal moves in one turn lose the game.\"}, {\"role\": \"user\", \"content\": \"Position (FEN): rnbqkbnr/pppppppp/8/8/8/5P2/PPPPP1PP/RNBQKBNR b KQkq - 0 1\\nYou play Black. It is move 1.\\nYour opponent's last move: f3.\\nSubmit your move with the submit_move tool.\"}], \"tools\": [{\"name\": \"submit_move\", \"description\": \"Submit your chess move in SAN (e.g. Nf3) or UCI (e.g. g1f3). A legal move ends your turn; an illegal one is explained and you may try again.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"move\": {\"description\": \"The move in SAN or UCI.\", \"type\": \"string\"}}, \"required\": [\"move\"]}}], \"temperature\": 1.0, \"max_output_tokens\": 8000}",
+          "raw_response": "{\"content\": null, \"reasoning_content\": null, \"tool_calls\": [{\"id\": \"call_1\", \"name\": \"submit_move\", \"arguments\": \"{\\\"move\\\": \\\"e5\\\"}\"}], \"usage\": {\"input_tokens\": 100, \"output_tokens\": 20, \"reasoning_tokens\": 0}}",
+          "input_tokens": 100,
+          "output_tokens": 20,
+          "reasoning_tokens": 0,
+          "latency_ms": 5,
+          "retries": 1,
+          "finish_reason": "tool_calls",
+          "nul_replaced": false,
+          "cost_usd": null,
+          "price_table_version": null
+        }
+      ],
+      "tool_calls": [
+        {
+          "sequence": 1,
+          "model_call_sequence": 1,
+          "call_id": "call_1",
+          "name": "submit_move",
+          "arguments": "{\"move\": \"e5\"}",
+          "result": "Move accepted: e5.",
+          "validity": "valid",
+          "nul_replaced": false,
+          "illegal_move_kind": null,
+          "notation_mismatch": false
+        }
+      ],
+      "infrastructure_events": [
+        {
+          "sequence": 1,
+          "model_call_sequence": 1,
+          "kind": "transient_failure",
+          "message": "HTTP 429: rate␀ limited",
+          "status_code": 429,
+          "retry_after_seconds": 1.0,
+          "latency_ms": 3,
+          "possibly_billed": false,
+          "raw_request": null,
+          "raw_response": "{\"error\": {\"code\": \"429\"}}",
+          "nul_replaced": true
+        }
+      ],
+      "cost_usd": null
+    },
+    {
+      "ply": 3,
+      "color": "white",
+      "agent_id": "00000000-0000-4000-8000-000000000201",
+      "fen_before": "rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2",
+      "turn_message": "Position (FEN): rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2\nYou play White. It is move 2.\nYour opponent's last move: e5.\nSubmit your move with the submit_move tool.",
+      "outcome": "move",
+      "move_uci": "g2g4",
+      "move_san": "g4",
+      "forfeit_reason": null,
+      "model_call_count": 2,
+      "illegal_move_attempts": 1,
+      "malformed_tool_calls": 0,
+      "input_tokens": 200,
+      "output_tokens": 40,
+      "reasoning_tokens": 0,
+      "model_calls": [
+        {
+          "sequence": 1,
+          "raw_request": "{\"model\": \"gpt-4.1-mini\", \"messages\": [{\"role\": \"system\", \"content\": \"You are playing a game of chess against another AI agent.\\nOn each turn you are told the position. Choose one legal move and submit it by calling the submit_move tool, in SAN (e.g. Nf3) or UCI (e.g. g1f3).\\nIf a move is illegal you are told why and may try again. Three illegal moves in one turn lose the game.\"}, {\"role\": \"user\", \"content\": \"Position (FEN): rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2\\nYou play White. It is move 2.\\nYour opponent's last move: e5.\\nSubmit your move with the submit_move tool.\"}], \"tools\": [{\"name\": \"submit_move\", \"description\": \"Submit your chess move in SAN (e.g. Nf3) or UCI (e.g. g1f3). A legal move ends your turn; an illegal one is explained and you may try again.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"move\": {\"description\": \"The move in SAN or UCI.\", \"type\": \"string\"}}, \"required\": [\"move\"]}}], \"temperature\": 1.0, \"max_output_tokens\": 8000}",
+          "raw_response": "{\"content\": null, \"reasoning_content\": null, \"tool_calls\": [{\"id\": \"call_1\", \"name\": \"submit_move\", \"arguments\": \"{\\\"move\\\": \\\"g4\\\\u0000\\\"}\"}], \"usage\": {\"input_tokens\": 100, \"output_tokens\": 20, \"reasoning_tokens\": 0}}",
+          "input_tokens": 100,
+          "output_tokens": 20,
+          "reasoning_tokens": 0,
+          "latency_ms": 5,
+          "retries": 0,
+          "finish_reason": "tool_calls",
+          "nul_replaced": false,
+          "cost_usd": "0.0000720000",
+          "price_table_version": "v1"
+        },
+        {
+          "sequence": 2,
+          "raw_request": "{\"model\": \"gpt-4.1-mini\", \"messages\": [{\"role\": \"system\", \"content\": \"You are playing a game of chess against another AI agent.\\nOn each turn you are told the position. Choose one legal move and submit it by calling the submit_move tool, in SAN (e.g. Nf3) or UCI (e.g. g1f3).\\nIf a move is illegal you are told why and may try again. Three illegal moves in one turn lose the game.\"}, {\"role\": \"user\", \"content\": \"Position (FEN): rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2\\nYou play White. It is move 2.\\nYour opponent's last move: e5.\\nSubmit your move with the submit_move tool.\"}, {\"role\": \"assistant\", \"content\": null, \"tool_calls\": [{\"id\": \"call_1\", \"name\": \"submit_move\", \"arguments\": \"{\\\"move\\\": \\\"g4\\\\u0000\\\"}\"}]}, {\"role\": \"tool\", \"tool_call_id\": \"call_1\", \"content\": \"Illegal move: g4\\u0000 cannot be read as a move in SAN (e.g. Nf3) or UCI (e.g. g1f3).\"}], \"tools\": [{\"name\": \"submit_move\", \"description\": \"Submit your chess move in SAN (e.g. Nf3) or UCI (e.g. g1f3). A legal move ends your turn; an illegal one is explained and you may try again.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"move\": {\"description\": \"The move in SAN or UCI.\", \"type\": \"string\"}}, \"required\": [\"move\"]}}], \"temperature\": 1.0, \"max_output_tokens\": 8000}",
+          "raw_response": "{\"content\": null, \"reasoning_content\": null, \"tool_calls\": [{\"id\": \"call_1\", \"name\": \"submit_move\", \"arguments\": \"{\\\"move\\\": \\\"g4\\\"}\"}], \"usage\": {\"input_tokens\": 100, \"output_tokens\": 20, \"reasoning_tokens\": 0}}",
+          "input_tokens": 100,
+          "output_tokens": 20,
+          "reasoning_tokens": 0,
+          "latency_ms": 5,
+          "retries": 0,
+          "finish_reason": "tool_calls",
+          "nul_replaced": false,
+          "cost_usd": "0.0000720000",
+          "price_table_version": "v1"
+        }
+      ],
+      "tool_calls": [
+        {
+          "sequence": 1,
+          "model_call_sequence": 1,
+          "call_id": "call_1",
+          "name": "submit_move",
+          "arguments": "{\"move\": \"g4\\u0000\"}",
+          "result": "Illegal move: g4␀ cannot be read as a move in SAN (e.g. Nf3) or UCI (e.g. g1f3).",
+          "validity": "illegal_move",
+          "nul_replaced": true,
+          "illegal_move_kind": "unreadable",
+          "notation_mismatch": null
+        },
+        {
+          "sequence": 2,
+          "model_call_sequence": 2,
+          "call_id": "call_1",
+          "name": "submit_move",
+          "arguments": "{\"move\": \"g4\"}",
+          "result": "Move accepted: g4.",
+          "validity": "valid",
+          "nul_replaced": false,
+          "illegal_move_kind": null,
+          "notation_mismatch": false
+        }
+      ],
+      "infrastructure_events": [],
+      "cost_usd": "0.0001440000"
+    },
+    {
+      "ply": 4,
+      "color": "black",
+      "agent_id": "00000000-0000-4000-8000-000000000202",
+      "fen_before": "rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2",
+      "turn_message": "Position (FEN): rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2\nYou play Black. It is move 2.\nYour opponent's last move: g4.\nSubmit your move with the submit_move tool.",
+      "outcome": "move",
+      "move_uci": "d8h4",
+      "move_san": "Qh4#",
+      "forfeit_reason": null,
+      "model_call_count": 1,
+      "illegal_move_attempts": 0,
+      "malformed_tool_calls": 0,
+      "input_tokens": 100,
+      "output_tokens": 20,
+      "reasoning_tokens": 0,
+      "model_calls": [
+        {
+          "sequence": 1,
+          "raw_request": "{\"model\": \"unpriced-model\", \"messages\": [{\"role\": \"system\", \"content\": \"You are playing a game of chess against another AI agent.\\nOn each turn you are told the position. Choose one legal move and submit it by calling the submit_move tool, in SAN (e.g. Nf3) or UCI (e.g. g1f3).\\nIf a move is illegal you are told why and may try again. Three illegal moves in one turn lose the game.\"}, {\"role\": \"user\", \"content\": \"Position (FEN): rnbqkbnr/pppp1ppp/8/4p3/6P1/5P2/PPPPP2P/RNBQKBNR b KQkq - 0 2\\nYou play Black. It is move 2.\\nYour opponent's last move: g4.\\nSubmit your move with the submit_move tool.\"}], \"tools\": [{\"name\": \"submit_move\", \"description\": \"Submit your chess move in SAN (e.g. Nf3) or UCI (e.g. g1f3). A legal move ends your turn; an illegal one is explained and you may try again.\", \"parameters\": {\"type\": \"object\", \"properties\": {\"move\": {\"description\": \"The move in SAN or UCI.\", \"type\": \"string\"}}, \"required\": [\"move\"]}}], \"temperature\": 1.0, \"max_output_tokens\": 8000}",
+          "raw_response": "{\"content\": null, \"reasoning_content\": null, \"tool_calls\": [{\"id\": \"call_1\", \"name\": \"submit_move\", \"arguments\": \"{\\\"move\\\": \\\"Qxh4#\\\"}\"}], \"usage\": {\"input_tokens\": 100, \"output_tokens\": 20, \"reasoning_tokens\": 0}}",
+          "input_tokens": 100,
+          "output_tokens": 20,
+          "reasoning_tokens": 0,
+          "latency_ms": 5,
+          "retries": 0,
+          "finish_reason": "tool_calls",
+          "nul_replaced": false,
+          "cost_usd": null,
+          "price_table_version": null
+        }
+      ],
+      "tool_calls": [
+        {
+          "sequence": 1,
+          "model_call_sequence": 1,
+          "call_id": "call_1",
+          "name": "submit_move",
+          "arguments": "{\"move\": \"Qxh4#\"}",
+          "result": "Move accepted: Qh4#.",
+          "validity": "valid",
+          "nul_replaced": false,
+          "illegal_move_kind": null,
+          "notation_mismatch": true
+        }
+      ],
+      "infrastructure_events": [],
+      "cost_usd": null
+    }
+  ],
+  "cost_usd": null,
+  "price_table_versions": [
+    "v1"
+  ]
+}

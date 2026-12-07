@@ -18,6 +18,7 @@ import time
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import chess
@@ -25,7 +26,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
-from fakes import FakeModelClient, Reply, submit_move, wire_request
+from fakes import FakeModelClient, Reply, submit_move, tool_call, wire_request
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.repositories import (
     SqlConfigurationRepository,
@@ -36,11 +37,13 @@ from kingsturn.application.ports.model_client import (
     ModelRequest,
     ModelResponse,
     ProviderUnavailable,
+    TransientFailure,
 )
 from kingsturn.config import Settings
 from kingsturn.main import AppDependencies, create_app
 
 FOOLS_MATE = ["f3", "e5", "g4", "Qh4#"]
+GOLDEN_GAME = Path(__file__).parent / "fixtures" / "golden" / "game_every_field_family.json"
 
 
 @pytest.fixture
@@ -104,6 +107,63 @@ def start_game(
 ) -> dict[str, Any]:
     """Queue a Game and return it once the worker has played it."""
     return wait_until_over(api, post_game(api, white, black, harness)["id"])
+
+
+def golden_game_json(body: str) -> str:
+    """The served Game JSON as text, with only the values that vary per run replaced.
+
+    The Game's ``id`` and its two timestamps are replaced by placeholders. Everything else is
+    compared as served: the key order, every value, every Turn and call in its order.
+    """
+    game = json.loads(body)
+    game.update(id="<game id>", started_at="<timestamp>", finished_at="<timestamp>")
+    return json.dumps(game, indent=2, ensure_ascii=False) + "\n"
+
+
+# --- the served JSON, byte for byte (characterization, #105) ------------------------------------
+
+
+def test_a_game_covering_every_trace_field_family_is_served_exactly_as_before(
+    api: TestClient, fake: FakeModelClient, database: Database
+) -> None:
+    """Characterization: ``GET /api/games/{id}`` must keep serving this JSON byte for byte (#105).
+
+    The Game covers every field family: a malformed call (T1), an Illegal move attempt with its
+    kind (T1), an accepted move with a Notation mismatch (T4), a transient failure event (T2),
+    a NUL replaced in a tool call and in an event (T3, T2), and an unpriced Model (Black), so its
+    Turns and the Game have no total while White's calls are priced. The only values normalised
+    are the Game's id and timestamps (``golden_game_json``).
+    """
+    with database.engine.begin() as connection:
+        connection.execute(
+            text("UPDATE agents SET model = 'unpriced-model' WHERE model LIKE 'Llama%'")
+        )
+    fake.add(
+        Reply(tool_calls=(tool_call("no_such_tool", {}),)),  # T1 white: malformed
+        submit_move("e5"),  # T1 white: piece cannot move there
+        submit_move("f3"),  # T1 white: accepted
+        Reply(
+            tool_calls=(tool_call("submit_move", {"move": "e5"}),),
+            transient_failures=(
+                TransientFailure(
+                    message="HTTP 429: rate\x00 limited",
+                    status_code=429,
+                    retry_after_seconds=1.0,
+                    latency_ms=3,
+                    raw_response='{"error": {"code": "429"}}',
+                ),
+            ),
+        ),  # T2 black: one transient failure, then accepted
+        submit_move("g4\x00"),  # T3 white: unreadable, NUL in the echoed text
+        submit_move("g4"),  # T3 white: accepted
+        submit_move("Qxh4#"),  # T4 black: accepted, the capture sign is wrong
+    )
+    created = post_game(api)
+    wait_until_over(api, created["id"])
+    body = api.get(f"/api/games/{created['id']}").text
+
+    assert fake.remaining == 0
+    assert golden_game_json(body) == GOLDEN_GAME.read_text(encoding="utf-8")
 
 
 # --- seeded configuration ----------------------------------------------------------------------
