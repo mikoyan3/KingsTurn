@@ -19,7 +19,14 @@ import chess
 import pytest
 from mcp.server.mcpserver import MCPServer
 
-from fakes import FakeModelClient, Reply, rate_limited, submit_move, tool_call
+from fakes import (
+    FakeModelClient,
+    Reply,
+    rate_limited,
+    submit_move,
+    tool_call,
+    unavailable_after,
+)
 from kingsturn.adapters.mcp.server import McpToolServer, Report, bare_tool_set
 from kingsturn.application.agent_loop import play_turn
 from kingsturn.application.ports.model_client import (
@@ -28,6 +35,7 @@ from kingsturn.application.ports.model_client import (
     ProviderUnavailable,
     SystemMessage,
     ToolResultMessage,
+    TransientFailure,
     UserMessage,
 )
 from kingsturn.application.ports.tools import ServerRefusal, Toolbox, ToolServer, ToolSession
@@ -509,6 +517,59 @@ def test_a_provider_that_stays_unavailable_aborts_the_turn_without_a_move_or_a_f
         )
     ]
     assert len(model.requests) == 1
+
+
+def test_an_aborted_turn_keeps_every_transient_failure_before_the_final_one() -> None:
+    earlier_rate_limit = rate_limited(7)
+    earlier_busy = TransientFailure(
+        message="HTTP 503: busy",
+        status_code=503,
+        retry_after_seconds=None,
+        latency_ms=900,
+        raw_response='{"error": {"code": "503"}}',
+        possibly_billed=True,
+    )
+    model = FakeModelClient(
+        [
+            unavailable_after(
+                (earlier_rate_limit, earlier_busy),
+                "HTTP 503: still busy",
+                status_code=503,
+                latency_ms=120,
+            )
+        ]
+    )
+
+    turn = play(model)
+
+    assert turn.outcome == TurnOutcome.ABORTED
+    assert turn.model_calls == []
+    assert turn.infrastructure_events == [
+        InfrastructureEvent(
+            kind=InfrastructureEventKind.TRANSIENT_FAILURE,
+            message="HTTP 429: rate limited",
+            model_call_sequence=1,
+            status_code=429,
+            retry_after_seconds=7,
+            latency_ms=3,
+            raw_response='{"error": {"code": "429"}}',
+        ),
+        InfrastructureEvent(
+            kind=InfrastructureEventKind.TRANSIENT_FAILURE,
+            message="HTTP 503: busy",
+            model_call_sequence=1,
+            status_code=503,
+            latency_ms=900,
+            possibly_billed=True,
+            raw_response='{"error": {"code": "503"}}',
+        ),
+        InfrastructureEvent(
+            kind=InfrastructureEventKind.PROVIDER_UNAVAILABLE,
+            message="HTTP 503: still busy",
+            status_code=503,
+            latency_ms=120,
+        ),
+    ]
 
 
 def test_an_infrastructure_event_kind_on_a_turn_is_a_member_of_the_enumeration() -> None:
