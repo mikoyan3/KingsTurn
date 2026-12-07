@@ -14,6 +14,7 @@ from kingsturn.adapters.persistence.repositories import (
     SqlGameRepository,
 )
 from kingsturn.adapters.persistence.tables import AgentRow, HarnessVersionRow
+from kingsturn.domain.games import GameStatus
 from kingsturn.domain.pricing import total_cost
 
 router = APIRouter(tags=["games"])
@@ -291,7 +292,7 @@ async def start_game(body: StartGameRequest, request: Request) -> GameCreatedRes
         start_fen=chess.STARTING_FEN,
         queued_at=datetime.now(UTC),
     )
-    return GameCreatedResponse(id=game_id, status="queued")
+    return GameCreatedResponse(id=game_id, status=str(GameStatus.QUEUED))
 
 
 @router.get("/games/{game_id}")

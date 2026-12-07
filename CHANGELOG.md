@@ -101,6 +101,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   accepted move (with its Notation mismatch), an Illegal move attempt (with its Illegal move kind) or a
   valid call. The Agent loop records the outcome and no longer reads or resets flags on the Tools. The
   stored trace, the result texts and the Tool descriptions are unchanged (no new Tool set version).
+- Game statuses are one domain enumeration, `GameStatus` (#102, spec #92). The Game's seats (Experiment,
+  Agents and starting position) are one value, `GameSeats`, used by the runner, the worker and the
+  sweep, and the Turn record for the side to move is started by one helper, `start_turn`. The stored
+  and served strings are unchanged (`queued`, `running`, `finished`, `aborted`); no migration.
 - Infrastructure event kinds are one domain enumeration, `InfrastructureEventKind` (#96, spec #93). The
   stored and served strings are unchanged (`provider_unavailable`, `request_rejected`, `not_configured`,
   `transient_failure`, `internal_error`, `orphaned`); no migration.

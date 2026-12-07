@@ -9,7 +9,6 @@ as best it can and re-raises.
 
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
@@ -25,27 +24,18 @@ from kingsturn.domain.chess_rules import (
     game_outcome,
     game_pgn,
 )
+from kingsturn.domain.games import GameSeats
 from kingsturn.domain.harness import Agent, TurnSituation, render_turn_message
-from kingsturn.domain.turns import InfrastructureEvent, TurnOutcome, TurnRecord
+from kingsturn.domain.turns import InfrastructureEvent, TurnOutcome, TurnRecord, start_turn
 
 logger = logging.getLogger(__name__)
-
-
-@dataclass(frozen=True)
-class GameSetup:
-    """Who plays whom, from which position, in which Experiment."""
-
-    experiment_id: UUID
-    white: Agent
-    black: Agent
-    start_fen: str = chess.STARTING_FEN
 
 
 Clock = Callable[[], datetime]
 
 
 async def play_game(
-    setup: GameSetup,
+    seats: GameSeats,
     *,
     model_client: ModelClient,
     tool_server: ToolServer,
@@ -54,21 +44,21 @@ async def play_game(
 ) -> UUID:
     """Record a running Game, play it to its end and return its id."""
     game_id = games.create_game(
-        experiment_id=setup.experiment_id,
-        white=setup.white,
-        black=setup.black,
-        start_fen=setup.start_fen,
+        experiment_id=seats.experiment_id,
+        white=seats.white,
+        black=seats.black,
+        start_fen=seats.start_fen,
         started_at=now(),
     )
     await play_recorded_game(
-        game_id, setup, model_client=model_client, tool_server=tool_server, games=games, now=now
+        game_id, seats, model_client=model_client, tool_server=tool_server, games=games, now=now
     )
     return game_id
 
 
 async def play_recorded_game(
     game_id: UUID,
-    setup: GameSetup,
+    seats: GameSeats,
     *,
     model_client: ModelClient,
     tool_server: ToolServer,
@@ -84,16 +74,16 @@ async def play_recorded_game(
     Game while it is being played (a new revision started during a rollout, #68), the repository
     refuses the next write; the runner then stops quietly, without closing the Game again.
     """
-    board = chess.Board(setup.start_fen)
+    board = chess.Board(seats.start_fen)
     try:
-        await _play(game_id, setup, board, model_client, tool_server, games, now)
+        await _play(game_id, seats, board, model_client, tool_server, games, now)
     except GameNoLongerRunning:
         logger.warning("Game %s was closed by another worker (swept); stopping", game_id)
         return False
     except Exception:
         logger.exception("Game %s failed outside a Turn; marking it aborted", game_id)
         try:
-            games.abort_game(game_id, pgn=game_record_pgn(setup, board, "*"), finished_at=now())
+            games.abort_game(game_id, pgn=game_record_pgn(seats, board, "*"), finished_at=now())
         except Exception:
             logger.exception("Could not mark Game %s aborted", game_id)
         raise
@@ -102,7 +92,7 @@ async def play_recorded_game(
 
 async def _play(
     game_id: UUID,
-    setup: GameSetup,
+    seats: GameSeats,
     board: chess.Board,
     model_client: ModelClient,
     tool_server: ToolServer,
@@ -113,7 +103,7 @@ async def _play(
     outcome: GameOutcome | None = None
     forfeit_reason: str | None = None
     while (outcome := game_outcome(board)) is None:
-        agent = setup.white if board.turn == chess.WHITE else setup.black
+        agent = seats.agent_to_move(board)
         situation = TurnSituation(
             fen=board.fen(),
             side_to_move="White" if board.turn == chess.WHITE else "Black",
@@ -129,7 +119,7 @@ async def _play(
             turn = await play_turn(agent, board, message, model_client, tool_server)
         games.add_turn(game_id, turn)
         if turn.outcome == TurnOutcome.ABORTED:
-            games.abort_game(game_id, pgn=game_record_pgn(setup, board, "*"), finished_at=now())
+            games.abort_game(game_id, pgn=game_record_pgn(seats, board, "*"), finished_at=now())
             return
         if turn.outcome == TurnOutcome.FORFEIT:
             outcome = forfeit_outcome(board.turn)
@@ -142,33 +132,27 @@ async def _play(
         game_id,
         outcome,
         forfeit_reason=forfeit_reason,
-        pgn=game_record_pgn(setup, board, outcome.result, outcome.termination),
+        pgn=game_record_pgn(seats, board, outcome.result, outcome.termination),
         finished_at=now(),
     )
 
 
 def _unplayable_turn(agent: Agent, board: chess.Board, error: Exception) -> TurnRecord:
     """A Turn that never reached the Model: aborted, with an empty Turn message."""
-    turn = TurnRecord(
-        ply=board.ply() + 1,
-        color="white" if board.turn == chess.WHITE else "black",
-        agent_id=agent.id,
-        fen_before=board.fen(),
-        turn_message="",
-    )
+    turn = start_turn(agent, board)
     turn.abort(InfrastructureEvent.internal_error(error))
     return turn
 
 
 def game_record_pgn(
-    setup: GameSetup, board: chess.Board, result: str, termination: str = ""
+    seats: GameSeats, board: chess.Board, result: str, termination: str = ""
 ) -> str:
     """The PGN of the Game so far, with ``result`` ("*" while it has none)."""
     headers = {
         "Event": "KingsTurn",
-        "White": setup.white.name,
-        "Black": setup.black.name,
+        "White": seats.white.name,
+        "Black": seats.black.name,
     }
     if termination:
         headers["KingsTurnTermination"] = termination
-    return game_pgn(setup.start_fen, (m.uci() for m in board.move_stack), result, headers)
+    return game_pgn(seats.start_fen, (m.uci() for m in board.move_stack), result, headers)

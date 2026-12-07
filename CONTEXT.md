@@ -17,7 +17,8 @@ When a term is missing or ambiguous, add or sharpen it here in the same PR (see 
 | **Agent** | A Model *plus* a Harness version. The unit that actually plays and the unit that is compared. Two agents may share a model and differ only in harness. | "player" when you mean the configuration |
 | **Player** | A participant in a single Game. Currently always an Agent: Games are Agent vs Agent. Engines and humans are not Players for now. | — |
 | **Engine** | A traditional chess engine (e.g. Stockfish). Used as the referee that produces Evaluations, not as an opponent. | "AI" |
-| **Game** | One chess game between two Players, from a starting position of the Opening suite to a result. | "match" |
+| **Game** | One chess game between two Players, from a starting position of the Opening suite to a result. Its status is one of `queued`, `running`, `finished`, `aborted` (`GameStatus`); the stored strings never change. | "match" |
+| **Game seats** | Who plays whom in a Game: its Experiment, the Agent in each colour, and the starting position (`GameSeats`). The one value a queued, claimed, played or swept Game is set up from. | "setup" (reserved for the Harness), "pairing" (that is a Game pair) |
 | **Opening suite** | A fixed, published, versioned list of balanced starting positions (the standard initial position is one of them). An Experiment uses one Opening suite. | "opening book" (that is the Knowledge Tool) |
 | **Game pair** | Two Games between the same two Agents from the same starting position, with colours swapped. The standard way Games are scheduled. | "rematch" |
 | **Turn** | One Player's attempt to produce a move in a position, including every model call, tool call and retry it took. A Turn ends in a legal Move or a forfeit. | "step" |

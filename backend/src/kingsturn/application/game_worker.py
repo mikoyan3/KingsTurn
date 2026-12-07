@@ -17,7 +17,7 @@ from collections.abc import Awaitable, Callable
 from contextlib import AbstractContextManager, nullcontext
 from uuid import UUID
 
-from kingsturn.application.game_runner import Clock, GameSetup, play_recorded_game
+from kingsturn.application.game_runner import Clock, play_recorded_game
 from kingsturn.application.game_sweep import sweep_orphaned_games
 from kingsturn.application.ports.games import GameRepository
 from kingsturn.application.ports.model_client import ModelClient
@@ -69,12 +69,7 @@ class GameWorker:
             try:
                 completed = await play_recorded_game(
                     claimed.game_id,
-                    GameSetup(
-                        experiment_id=claimed.experiment_id,
-                        white=claimed.white,
-                        black=claimed.black,
-                        start_fen=claimed.start_fen,
-                    ),
+                    claimed,
                     model_client=self._model_client,
                     tool_server=self._tool_server,
                     games=self._games,
