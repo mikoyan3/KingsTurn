@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest'
+import type { Game } from '@/api/games.ts'
+import {
+  AFTER_E4,
+  AFTER_E5,
+  AFTER_NF3,
+  START_FEN,
+  recordedGame,
+  recordedTurn,
+} from '@/test/fixtures/game.ts'
+import { replayGame } from './replay.ts'
+
+describe('replayGame', () => {
+  it('gives the position after each Turn, and the unchanged position after a Turn with no move', () => {
+    const moves = replayGame(recordedGame)
+
+    expect(moves.map((move) => move.fen)).toEqual([AFTER_E4, AFTER_E5, AFTER_NF3, AFTER_NF3])
+  })
+  it('marks the squares of the move each Turn played, and none when it played none', () => {
+    const moves = replayGame(recordedGame)
+
+    expect(moves.map((move) => move.lastMove)).toEqual([
+      { from: 'e2', to: 'e4' },
+      { from: 'e7', to: 'e5' },
+      { from: 'g1', to: 'f3' },
+      null,
+    ])
+  })
+  it('draws a ghost arrow for each Illegal move attempt it can place on the board', () => {
+    const moves = replayGame(recordedGame)
+
+    expect(moves.map((move) => move.ghostArrows)).toEqual([
+      [{ from: 'e1', to: 'e3' }], // SAN `Ke3`
+      [{ from: 'e7', to: 'e4' }], // UCI `e7e4`
+      [],
+      [{ from: 'd8', to: 'f2' }], // SAN `Qxf2`; the unreadable `zz` has no arrow
+    ])
+  })
+  /** A one-Turn Game for White from the start position whose only tool call is `rawArguments`. */
+  function attemptFromStart(rawArguments: string): Game {
+    const first = recordedTurn(0)
+    const illegal = first.tool_calls.find((call) => call.validity === 'illegal_move')
+    if (!illegal) throw new Error('The first recorded Turn has an Illegal move attempt')
+    const call = { ...illegal, arguments: rawArguments }
+    return { ...recordedGame, turns: [{ ...first, fen_before: START_FEN, tool_calls: [call] }] }
+  }
+
+  it.each([
+    ['O-O', { from: 'e1', to: 'g1' }],
+    ['O-O-O', { from: 'e1', to: 'c1' }],
+    ['exd3', { from: 'e2', to: 'd3' }],
+    ['e5', { from: 'e2', to: 'e5' }],
+    ['Ngd2', { from: 'g1', to: 'd2' }],
+    ['Nd2+', null], // both knights could mean it: no arrow
+    ['Kxe8#', { from: 'e1', to: 'e8' }],
+    ['e2e5', { from: 'e2', to: 'e5' }],
+    ['b1d3q', { from: 'b1', to: 'd3' }],
+  ])('places the attempt %s', (move, arrow) => {
+    const [replayed] = replayGame(attemptFromStart(JSON.stringify({ move })))
+
+    expect(replayed?.ghostArrows).toEqual(arrow ? [arrow] : [])
+  })
+
+  it.each(['not json', '{"square": "e4"}', '{"move": 42}'])(
+    'draws no arrow for arguments it cannot read: %s',
+    (rawArguments) => {
+      const [replayed] = replayGame(attemptFromStart(rawArguments))
+
+      expect(replayed?.ghostArrows).toEqual([])
+    },
+  )
+})

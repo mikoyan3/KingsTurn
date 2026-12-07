@@ -108,6 +108,9 @@
     /* Background glows: none in light mode. */
     --glow-start: transparent;
     --glow-end: transparent;
+    /* Game board marks: the same in both themes, apart from the accent and chart colours. */
+    --board-last-move: oklch(0.85 0.15 95 / 55%);
+    --board-ghost-arrow: oklch(0.6 0.22 25 / 45%);
 }
 
 /* Dark: deep purple-blue (not black), white text, warm orange accent, soft blue and orange glows. */

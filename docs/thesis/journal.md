@@ -18,6 +18,57 @@ Entry template:
 
 ---
 
+## 2026-12-07 — Basic Game viewer with Turn trace (#20)
+
+**Built:** the first screen that shows a Game: `/games/<id>` with the board, the move list, and the Turn
+trace of the selected move (Turn message; model calls, tool calls and Infrastructure events in order,
+each expandable to the raw text; statistics against the Turn budget). A queued or running Game is
+re-fetched every 2.5 s and the newest move stays selected; polling stops when the Game ends. New
+dependencies: react-chessboard 5 (MIT) behind one `GameBoard` wrapper, and chess.js (BSD-2) to apply a
+played move to a FEN and to read the board when placing ghost arrows.
+
+**Seams (agreed before any test):** the viewer screen rendered through `App` with `fetch` faked to
+serve a recorded Game fixture; `lib/replay.ts` as a unit seam for the notation logic; polling through
+the screen with fake timers. Each slice was red first, except the notation edge-case table (castling,
+pawn captures, disambiguation, ambiguity, malformed arguments): the parser written for the ghost-arrow
+slice already covered it, so that table pins behaviour rather than drove it. The polling test was
+checked by mutation: with `refetchInterval` off it fails, and with polling that never stops it fails.
+
+**Why these choices:**
+
+- *Ghost arrows from text.* The API stores what the model submitted, not squares. An illegal move
+  cannot be fed to chess.js (it rejects it), so the origin is worked out from the position before the
+  Turn: UCI gives both squares; SAN gives the target and a piece type, and the origin is the single own
+  piece that fits. When several pieces fit, no arrow is drawn rather than a guessed one, since a wrong
+  arrow would misreport what the model meant. Every attempt stays in the trace either way.
+- *Arrows on the position after the move.* The viewer shows the board after the selected Turn (as a
+  move list normally does), with that Turn's attempts drawn over it. The attempts were made in the
+  position before, so an arrow can start on a square the moved piece has left; the last-move highlight
+  makes this readable. Showing the position before would hide the move actually played.
+- *Turn budget from `/api/experiments`.* The Game endpoint serves only the Agent's id, name and model.
+  Rather than widen the Game response now, the viewer joins the Agent to its Harness version from the
+  Experiments list (statistics show the counts alone until it has loaded). This is the same open
+  question as in the read-model entry: whether a Game should carry its Agents' Harness versions.
+
+**Surprises / problems:**
+
+- react-chessboard renders every piece as a focusable `role="button"` even with dragging off, plus a
+  dnd-kit live region with `role="status"`. The keyboard test tabbed into 32 pieces before reaching the
+  move list. The board is now `inert`, and the position, last move and arrows are repeated as screen-
+  reader text, which is also what the tests assert on instead of react-chessboard's DOM. jsdom does not
+  implement `inert`, so the test checks that every focusable piece sits inside the inert subtree.
+- With all timers faked, a TanStack Query re-fetch resolved but React never re-rendered: query
+  notifications and React's scheduler also run on timers. Faking only `setInterval` (what
+  `refetchInterval` uses) and awaiting the screen with `findBy…` fixed it.
+- The "thinking…" indicator cannot list the current Turn's tool calls: a Turn is stored only when it
+  ends. It names the side to move for now; #123 makes the in-progress Turn readable.
+
+**Open questions:**
+
+- No screen lists Games yet, so the viewer is reached by URL only (the Experiment screens will link to it).
+- Whether the Game response should carry the Agents' Turn budgets (see above), which would remove the
+  second request.
+
 ## 2026-12-07 — The sweep's log line says how it closed a Game (#121, follow-up to #119 / PR #120)
 
 **Built:** The start-up sweep's log line now depends on how the Game was closed. A Game it aborted is still a
