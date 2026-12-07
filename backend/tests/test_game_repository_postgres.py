@@ -124,8 +124,8 @@ def test_a_sweep_waits_for_the_runner_that_holds_the_game_row(database: Database
             runner.close()
         swept = sweep.result(timeout=10)
 
-    game = games.load_game(game_id)
+    game = games.read_game(game_id)
     assert game is not None
     assert swept == []
     assert (game.status, game.result, game.termination) == ("finished", "0-1", "checkmate")
-    assert game.turns == []
+    assert game.turns == ()

@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import Protocol
 from uuid import UUID
 
+from kingsturn.application.game_read_model import GameReadModel
 from kingsturn.domain.games import GameEnding, GameSeats
 from kingsturn.domain.harness import Agent
 from kingsturn.domain.turns import ForfeitReason, TurnOutcome, TurnRecord
@@ -108,4 +109,12 @@ class GameRepository(Protocol):
 
     def running_games(self) -> list[RunningGame]:
         """Every Game stored as ``running``, oldest first (for the stale-Game sweep, #68)."""
+        ...
+
+    def read_game(self, game_id: UUID) -> GameReadModel | None:
+        """A Game with its Agents, result, PGN and every stored Turn with its trace, or ``None``.
+
+        The read model (CONTEXT.md: Game read model): what the HTTP API serves and the Export
+        bundle will be built from. A running Game reads with the Turns stored so far (#105).
+        """
         ...

@@ -4,10 +4,11 @@ It mirrors the observable behaviour of the PostgreSQL adapter: claims take the o
 first (ties broken by id, as the SQL ``ORDER BY`` does), and every write to a Game that is not
 ``running`` raises ``GameNoLongerRunning`` and stores nothing. ``test_game_repository_contract.py``
 runs against both adapters and is what shows the mirror holds. PostgreSQL-only guarantees (SKIP
-LOCKED, row locks) are not modelled here.
+LOCKED, row locks, NUL replacement) are not modelled here.
 
-``load_game`` and ``all_games`` are the test-side reads, as on the PostgreSQL adapter. They return
-copies, so a test comparing a Game before and after a write sees the state at each read.
+``read_game`` is the port's read (the Game read model). ``all_games`` is a test-side read of the
+stored Games, as ``StoredGame``. Both return copies, so a test comparing a Game before and after a
+write sees the state at each read.
 """
 
 import copy
@@ -16,7 +17,15 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from uuid import UUID, uuid4
 
+from kingsturn.application.game_read_model import (
+    GameReadModel,
+    InfrastructureEventReadModel,
+    ModelCallReadModel,
+    ToolCallReadModel,
+    TurnReadModel,
+)
 from kingsturn.application.ports.games import ClaimedGame, GameNoLongerRunning, RunningGame
+from kingsturn.domain.chess_rules import Termination
 from kingsturn.domain.games import DecidedEnding, GameEnding, GameStatus
 from kingsturn.domain.harness import Agent
 from kingsturn.domain.turns import ForfeitReason, TurnOutcome, TurnRecord
@@ -112,12 +121,12 @@ class InMemoryGameRepository:
         with self._lock:
             return [self._running_game(game) for game in self._in_order(GameStatus.RUNNING)]
 
-    # --- test-side reads ---------------------------------------------------------------------
-
-    def load_game(self, game_id: UUID) -> StoredGame | None:
+    def read_game(self, game_id: UUID) -> GameReadModel | None:
         with self._lock:
             game = self._games.get(game_id)
-            return None if game is None else self._snapshot(game)
+            return None if game is None else _read_model(self._snapshot(game))
+
+    # --- test-side reads ---------------------------------------------------------------------
 
     def all_games(self) -> list[StoredGame]:
         """Every stored Game, oldest first (by its start time, then id)."""
@@ -184,3 +193,96 @@ class InMemoryGameRepository:
         copied = copy.deepcopy(game)
         copied.turns = self._by_ply(copied)
         return copied
+
+
+def _read_model(game: StoredGame) -> GameReadModel:
+    """The Game read model of a stored Game, as the PostgreSQL adapter reads it back.
+
+    Rows are numbered from 1 in the order they were given and read back in that order. No text is
+    NUL-replaced here, so every NUL flag is False (the NUL guarantee is PostgreSQL's, ADR-0017).
+    """
+    return GameReadModel(
+        id=game.id,
+        experiment_id=game.experiment_id,
+        white=game.white,
+        black=game.black,
+        start_fen=game.start_fen,
+        status=game.status,
+        result=game.result,
+        termination=None if game.termination is None else Termination(game.termination),
+        forfeit_reason=None if game.forfeit_reason is None else ForfeitReason(game.forfeit_reason),
+        pgn=game.pgn,
+        started_at=game.started_at,
+        finished_at=game.finished_at,
+        turns=tuple(_turn_read_model(turn) for turn in game.turns),
+    )
+
+
+def _turn_read_model(turn: TurnRecord) -> TurnReadModel:
+    calls = sorted(turn.model_calls, key=lambda c: c.sequence)
+    tools = sorted(turn.tool_calls, key=lambda c: c.sequence)
+    return TurnReadModel(
+        ply=turn.ply,
+        color=turn.color,
+        agent_id=turn.agent_id,
+        fen_before=turn.fen_before,
+        turn_message=turn.turn_message,
+        outcome=TurnOutcome(turn.outcome),
+        move_uci=turn.move_uci,
+        move_san=turn.move_san,
+        forfeit_reason=turn.forfeit_reason,
+        model_call_count=len(turn.model_calls),
+        illegal_move_attempts=turn.illegal_move_attempts,
+        malformed_tool_calls=turn.malformed_tool_calls,
+        input_tokens=turn.input_tokens,
+        output_tokens=turn.output_tokens,
+        reasoning_tokens=turn.reasoning_tokens,
+        model_calls=tuple(
+            ModelCallReadModel(
+                sequence=c.sequence,
+                raw_request=c.raw_request,
+                raw_response=c.raw_response,
+                input_tokens=c.input_tokens,
+                output_tokens=c.output_tokens,
+                reasoning_tokens=c.reasoning_tokens,
+                latency_ms=c.latency_ms,
+                retries=c.retries,
+                finish_reason=c.finish_reason,
+                nul_replaced=False,
+                cost_usd=c.cost_usd,
+                price_table_version=c.price_table_version,
+            )
+            for c in calls
+        ),
+        tool_calls=tuple(
+            ToolCallReadModel(
+                sequence=c.sequence,
+                model_call_sequence=c.model_call_sequence,
+                call_id=c.call_id,
+                name=c.name,
+                arguments=c.arguments,
+                result=c.result,
+                validity=c.validity,
+                nul_replaced=False,
+                illegal_move_kind=c.illegal_move_kind,
+                notation_mismatch=c.notation_mismatch,
+            )
+            for c in tools
+        ),
+        infrastructure_events=tuple(
+            InfrastructureEventReadModel(
+                sequence=number,
+                model_call_sequence=e.model_call_sequence,
+                kind=e.kind,
+                message=e.message,
+                status_code=e.status_code,
+                retry_after_seconds=e.retry_after_seconds,
+                latency_ms=e.latency_ms,
+                possibly_billed=e.possibly_billed,
+                raw_request=e.raw_request,
+                raw_response=e.raw_response,
+                nul_replaced=False,
+            )
+            for number, e in enumerate(turn.infrastructure_events, start=1)
+        ),
+    )

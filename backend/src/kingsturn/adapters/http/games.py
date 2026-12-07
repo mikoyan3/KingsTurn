@@ -6,7 +6,7 @@ from uuid import UUID
 
 import chess
 from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import BaseModel, ConfigDict, computed_field
+from pydantic import BaseModel, ConfigDict, PrivateAttr, computed_field
 
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.repositories import (
@@ -14,8 +14,16 @@ from kingsturn.adapters.persistence.repositories import (
     SqlGameRepository,
 )
 from kingsturn.adapters.persistence.tables import AgentRow, HarnessVersionRow
+from kingsturn.application.game_read_model import (
+    GameReadModel,
+    InfrastructureEventReadModel,
+    ModelCallReadModel,
+    ToolCallReadModel,
+    TurnReadModel,
+)
+from kingsturn.application.ports.games import GameRepository
 from kingsturn.domain.games import GameStatus
-from kingsturn.domain.pricing import total_cost
+from kingsturn.domain.harness import Agent
 
 router = APIRouter(tags=["games"])
 
@@ -117,6 +125,23 @@ class ModelCallResponse(_Response):
     price_table_version: str | None
     """Which Price table version priced this call (``null`` exactly when ``cost_usd`` is)."""
 
+    @classmethod
+    def of(cls, call: ModelCallReadModel) -> "ModelCallResponse":
+        return cls(
+            sequence=call.sequence,
+            raw_request=call.raw_request,
+            raw_response=call.raw_response,
+            input_tokens=call.input_tokens,
+            output_tokens=call.output_tokens,
+            reasoning_tokens=call.reasoning_tokens,
+            latency_ms=call.latency_ms,
+            retries=call.retries,
+            finish_reason=call.finish_reason,
+            nul_replaced=call.nul_replaced,
+            cost_usd=call.cost_usd,
+            price_table_version=call.price_table_version,
+        )
+
 
 class ToolCallResponse(_Response):
     """One tool call, in order within the Turn."""
@@ -142,6 +167,23 @@ class ToolCallResponse(_Response):
     move is the one actually played (ADR-0020). ``null`` for rejected moves, other tools, and
     calls recorded before this field existed."""
 
+    @classmethod
+    def of(cls, call: ToolCallReadModel) -> "ToolCallResponse":
+        return cls(
+            sequence=call.sequence,
+            model_call_sequence=call.model_call_sequence,
+            call_id=call.call_id,
+            name=call.name,
+            arguments=call.arguments,
+            result=call.result,
+            validity=str(call.validity),
+            nul_replaced=call.nul_replaced,
+            illegal_move_kind=None
+            if call.illegal_move_kind is None
+            else str(call.illegal_move_kind),
+            notation_mismatch=call.notation_mismatch,
+        )
+
 
 class InfrastructureEventResponse(_Response):
     """A Provider or platform failure, never charged to the Agent."""
@@ -157,6 +199,22 @@ class InfrastructureEventResponse(_Response):
     raw_request: str | None
     raw_response: str | None
     nul_replaced: bool
+
+    @classmethod
+    def of(cls, event: InfrastructureEventReadModel) -> "InfrastructureEventResponse":
+        return cls(
+            sequence=event.sequence,
+            model_call_sequence=event.model_call_sequence,
+            kind=str(event.kind),
+            message=event.message,
+            status_code=event.status_code,
+            retry_after_seconds=event.retry_after_seconds,
+            latency_ms=event.latency_ms,
+            possibly_billed=event.possibly_billed,
+            raw_request=event.raw_request,
+            raw_response=event.raw_response,
+            nul_replaced=event.nul_replaced,
+        )
 
 
 class TurnResponse(_Response):
@@ -180,6 +238,7 @@ class TurnResponse(_Response):
     model_calls: list[ModelCallResponse]
     tool_calls: list[ToolCallResponse]
     infrastructure_events: list[InfrastructureEventResponse]
+    _cost_usd: Decimal | None = PrivateAttr(default=None)
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -189,13 +248,44 @@ class TurnResponse(_Response):
         ``null`` if any model call is unpriced: an incomplete sum is not a total. A Turn with no
         model calls costs ``0``. Money is serialized as a decimal string (no float rounding).
         """
-        return total_cost(call.cost_usd for call in self.model_calls)
+        return self._cost_usd
+
+    @classmethod
+    def of(cls, turn: TurnReadModel) -> "TurnResponse":
+        response = cls(
+            ply=turn.ply,
+            color=turn.color,
+            agent_id=turn.agent_id,
+            fen_before=turn.fen_before,
+            turn_message=turn.turn_message,
+            outcome=str(turn.outcome),
+            move_uci=turn.move_uci,
+            move_san=turn.move_san,
+            forfeit_reason=None if turn.forfeit_reason is None else str(turn.forfeit_reason),
+            model_call_count=turn.model_call_count,
+            illegal_move_attempts=turn.illegal_move_attempts,
+            malformed_tool_calls=turn.malformed_tool_calls,
+            input_tokens=turn.input_tokens,
+            output_tokens=turn.output_tokens,
+            reasoning_tokens=turn.reasoning_tokens,
+            model_calls=[ModelCallResponse.of(call) for call in turn.model_calls],
+            tool_calls=[ToolCallResponse.of(call) for call in turn.tool_calls],
+            infrastructure_events=[
+                InfrastructureEventResponse.of(event) for event in turn.infrastructure_events
+            ],
+        )
+        response._cost_usd = turn.cost_usd
+        return response
 
 
 class GameAgentResponse(_Response):
     id: UUID
     name: str
     model: str
+
+    @classmethod
+    def of(cls, agent: Agent) -> "GameAgentResponse":
+        return cls(id=agent.id, name=agent.name, model=agent.model)
 
 
 class GameResponse(_Response):
@@ -214,6 +304,8 @@ class GameResponse(_Response):
     started_at: datetime
     finished_at: datetime | None
     turns: list[TurnResponse]
+    _cost_usd: Decimal | None = PrivateAttr(default=None)
+    _price_table_versions: list[str] = PrivateAttr(default_factory=list)
 
     @computed_field  # type: ignore[prop-decorator]
     @property
@@ -224,20 +316,35 @@ class GameResponse(_Response):
         so a partial sum is never mistaken for the Game's cost. Per-call and per-Turn costs stay
         readable; ``price_table_versions`` says which versions produced them.
         """
-        return total_cost(turn.cost_usd for turn in self.turns)
+        return self._cost_usd
 
     @computed_field  # type: ignore[prop-decorator]
     @property
     def price_table_versions(self) -> list[str]:
         """The distinct Price table versions used by this Game's priced model calls, sorted."""
-        return sorted(
-            {
-                c.price_table_version
-                for t in self.turns
-                for c in t.model_calls
-                if c.price_table_version
-            }
+        return self._price_table_versions
+
+    @classmethod
+    def of(cls, game: GameReadModel) -> "GameResponse":
+        """The response of a Game read model: every value is the read model's, none is computed."""
+        response = cls(
+            id=game.id,
+            experiment_id=game.experiment_id,
+            white_agent=GameAgentResponse.of(game.white),
+            black_agent=GameAgentResponse.of(game.black),
+            start_fen=game.start_fen,
+            status=str(game.status),
+            result=game.result,
+            termination=None if game.termination is None else str(game.termination),
+            forfeit_reason=None if game.forfeit_reason is None else str(game.forfeit_reason),
+            pgn=game.pgn,
+            started_at=game.started_at,
+            finished_at=game.finished_at,
+            turns=[TurnResponse.of(turn) for turn in game.turns],
         )
+        response._cost_usd = game.cost_usd
+        response._price_table_versions = game.price_table_versions
+        return response
 
 
 def _database(request: Request) -> Database:
@@ -245,6 +352,14 @@ def _database(request: Request) -> Database:
     if database is None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "No database is configured.")
     return database
+
+
+def _game_repository(request: Request) -> GameRepository:
+    """The Game repository the app was built with, or 503 if it has no database (see main.py)."""
+    games: GameRepository | None = request.app.state.game_repository
+    if games is None:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "No database is configured.")
+    return games
 
 
 @router.get("/experiments")
@@ -303,7 +418,7 @@ def get_game(game_id: UUID, request: Request) -> GameResponse:
     each Turn a total, and the Game a total. A total is ``null`` if any model call it covers is
     unpriced. Price table v1 is unverified (docs/thesis/experiments.md).
     """
-    row = SqlGameRepository(_database(request)).load_game(game_id)
-    if row is None:
+    game = _game_repository(request).read_game(game_id)
+    if game is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such Game.")
-    return GameResponse.model_validate(row)
+    return GameResponse.of(game)

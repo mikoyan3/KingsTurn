@@ -1,13 +1,16 @@
 """Slice 1 through the HTTP API: two Agents play a Game with the fake Model (#18).
 
-These are smoke tests: they show that a Game's Turns, tool-call fields and events are served. The
-Turn rules (Illegal move attempts and Forfeits, Malformed tool calls, skipped calls, reminders,
-transient failures, aborts) are tested at the ``play_turn`` seam in ``test_turn_rules.py``.
+These are smoke tests of the HTTP adapter: the served JSON of a Game (pinned byte for byte by the
+golden test, #105), its cost as a decimal string, the lifecycle a client sees, and the error
+statuses. The trace itself (every Turn, model call, tool call and event field, the NUL replacement,
+the totals and the unknown-cost rule) is tested at the Game repository port, in
+``test_game_repository_contract.py`` and ``test_game_read_model_postgres.py`` (#105). The Turn rules
+(Illegal move attempts and Forfeits, Malformed tool calls, skipped calls, reminders, transient
+failures, aborts) are tested at the ``play_turn`` seam in ``test_turn_rules.py``.
 
 Each test starts a Game with ``POST /api/games`` (it is queued; the app's worker plays it, #66),
-waits until the Game is over, and reads it back with ``GET /api/games/{id}``: result, PGN,
-every Turn and its trace. The fake Model is scripted per model
-call; Turns alternate White, Black, so one script serves both Agents.
+waits until the Game is over, and reads it back with ``GET /api/games/{id}``. The fake Model is
+scripted per model call; Turns alternate White, Black, so one script serves both Agents.
 """
 
 import asyncio
@@ -17,7 +20,7 @@ import threading
 import time
 from collections.abc import Iterator
 from datetime import UTC, datetime
-from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import chess
@@ -25,7 +28,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
-from fakes import FakeModelClient, Reply, submit_move, wire_request
+from fakes import FakeModelClient, Reply, submit_move, tool_call
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.repositories import (
     SqlConfigurationRepository,
@@ -35,12 +38,13 @@ from kingsturn.adapters.persistence.seed import seed_slice_one
 from kingsturn.application.ports.model_client import (
     ModelRequest,
     ModelResponse,
-    ProviderUnavailable,
+    TransientFailure,
 )
 from kingsturn.config import Settings
 from kingsturn.main import AppDependencies, create_app
 
 FOOLS_MATE = ["f3", "e5", "g4", "Qh4#"]
+GOLDEN_GAME = Path(__file__).parent / "fixtures" / "golden" / "game_every_field_family.json"
 
 
 @pytest.fixture
@@ -104,6 +108,63 @@ def start_game(
 ) -> dict[str, Any]:
     """Queue a Game and return it once the worker has played it."""
     return wait_until_over(api, post_game(api, white, black, harness)["id"])
+
+
+def golden_game_json(body: str) -> str:
+    """The served Game JSON as text, with only the values that vary per run replaced.
+
+    The Game's ``id`` and its two timestamps are replaced by placeholders. Everything else is
+    compared as served: the key order, every value, every Turn and call in its order.
+    """
+    game = json.loads(body)
+    game.update(id="<game id>", started_at="<timestamp>", finished_at="<timestamp>")
+    return json.dumps(game, indent=2, ensure_ascii=False) + "\n"
+
+
+# --- the served JSON, byte for byte (characterization, #105) ------------------------------------
+
+
+def test_a_game_covering_every_trace_field_family_is_served_exactly_as_before(
+    api: TestClient, fake: FakeModelClient, database: Database
+) -> None:
+    """Characterization: ``GET /api/games/{id}`` must keep serving this JSON byte for byte (#105).
+
+    The Game covers every field family: a malformed call (T1), an Illegal move attempt with its
+    kind (T1), an accepted move with a Notation mismatch (T4), a transient failure event (T2),
+    a NUL replaced in a tool call and in an event (T3, T2), and an unpriced Model (Black), so its
+    Turns and the Game have no total while White's calls are priced. The only values normalised
+    are the Game's id and timestamps (``golden_game_json``).
+    """
+    with database.engine.begin() as connection:
+        connection.execute(
+            text("UPDATE agents SET model = 'unpriced-model' WHERE model LIKE 'Llama%'")
+        )
+    fake.add(
+        Reply(tool_calls=(tool_call("no_such_tool", {}),)),  # T1 white: malformed
+        submit_move("e5"),  # T1 white: piece cannot move there
+        submit_move("f3"),  # T1 white: accepted
+        Reply(
+            tool_calls=(tool_call("submit_move", {"move": "e5"}),),
+            transient_failures=(
+                TransientFailure(
+                    message="HTTP 429: rate\x00 limited",
+                    status_code=429,
+                    retry_after_seconds=1.0,
+                    latency_ms=3,
+                    raw_response='{"error": {"code": "429"}}',
+                ),
+            ),
+        ),  # T2 black: one transient failure, then accepted
+        submit_move("g4\x00"),  # T3 white: unreadable, NUL in the echoed text
+        submit_move("g4"),  # T3 white: accepted
+        submit_move("Qxh4#"),  # T4 black: accepted, the capture sign is wrong
+    )
+    created = post_game(api)
+    wait_until_over(api, created["id"])
+    body = api.get(f"/api/games/{created['id']}").text
+
+    assert fake.remaining == 0
+    assert golden_game_json(body) == GOLDEN_GAME.read_text(encoding="utf-8")
 
 
 # --- seeded configuration ----------------------------------------------------------------------
@@ -244,36 +305,6 @@ def test_two_fake_agents_play_a_scripted_game_to_checkmate(
     assert {turn["outcome"] for turn in game["turns"]} == {"move"}
 
 
-def test_every_turn_has_its_message_and_trace(api: TestClient, fake: FakeModelClient) -> None:
-    fake.add(*(submit_move(move) for move in FOOLS_MATE))
-
-    game = start_game(api)
-
-    second = game["turns"][1]
-    assert second["turn_message"] == (
-        "Position (FEN): rnbqkbnr/pppppppp/8/8/8/5P2/PPPPP1PP/RNBQKBNR b KQkq - 0 1\n"
-        "You play Black. It is move 1.\n"
-        "Your opponent's last move: f3.\n"
-        "Submit your move with the submit_move tool."
-    )
-    assert second["model_call_count"] == 1
-    assert (second["illegal_move_attempts"], second["malformed_tool_calls"]) == (0, 0)
-    assert (second["input_tokens"], second["output_tokens"]) == (100, 20)
-    [call] = second["tool_calls"]
-    assert call == {
-        "sequence": 1,
-        "model_call_sequence": 1,
-        "call_id": "call_1",
-        "name": "submit_move",
-        "arguments": '{"move": "e5"}',
-        "result": "Move accepted: e5.",
-        "validity": "valid",
-        "nul_replaced": False,
-        "illegal_move_kind": None,
-        "notation_mismatch": False,
-    }
-
-
 def test_the_model_is_offered_submit_move_from_the_mcp_server(
     api: TestClient, fake: FakeModelClient
 ) -> None:
@@ -288,116 +319,6 @@ def test_the_model_is_offered_submit_move_from_the_mcp_server(
     assert fake.requests[1].model == "Llama-3.3-70B-Instruct"
     assert request.temperature == 1.0
     assert request.max_output_tokens == 8000
-
-
-def test_raw_requests_and_responses_are_stored_byte_for_byte(
-    api: TestClient, fake: FakeModelClient
-) -> None:
-    fake.add(Reply(content="Let me think… ♞"), *(submit_move(move) for move in FOOLS_MATE))
-
-    game = start_game(api)
-
-    stored = [call for turn in game["turns"] for call in turn["model_calls"]]
-    assert len(stored) == len(fake.requests) == 5
-    # The fake builds raw text from the request it was given; compare with what was stored.
-    assert [call["raw_request"] for call in stored] == [wire_request(r) for r in fake.requests]
-    assert json.loads(stored[0]["raw_response"])["content"] == "Let me think… ♞"
-    assert [call["sequence"] for call in game["turns"][0]["model_calls"]] == [1, 2]
-
-
-# --- Turns, tool-call fields and events served (smoke) ------------------------------------------
-# The Turn rules themselves are tested at play_turn, in test_turn_rules.py.
-
-
-def test_a_forfeit_ends_the_game_and_its_turn_and_game_serve_the_reason(
-    api: TestClient, fake: FakeModelClient
-) -> None:
-    fake.add(submit_move("e5"), submit_move("Ke2"), submit_move("castle"))
-
-    game = start_game(api)
-
-    assert (game["status"], game["result"], game["termination"]) == (
-        "finished",
-        "0-1",
-        "forfeit",
-    )
-    assert game["forfeit_reason"] == "illegal_move_limit"
-    [turn] = game["turns"]
-    assert (turn["outcome"], turn["forfeit_reason"], turn["move_uci"]) == (
-        "forfeit",
-        "illegal_move_limit",
-        None,
-    )
-    assert '[Result "0-1"]' in game["pgn"]
-
-
-def test_the_tool_calls_serve_their_illegal_move_kind_and_notation_mismatch(
-    api: TestClient, fake: FakeModelClient
-) -> None:
-    fake.add(
-        submit_move("e5"),  # white: illegal, piece cannot move there
-        submit_move("f3"),
-        submit_move("e5"),
-        submit_move("g4"),
-        submit_move("Qxh4#"),  # black: accepted, the capture sign is wrong
-    )
-
-    game = start_game(api)
-
-    first, second, *_ = game["turns"]
-    assert [c["illegal_move_kind"] for c in first["tool_calls"]] == [
-        "piece_cannot_move_there",
-        None,
-    ]
-    assert [c["notation_mismatch"] for c in first["tool_calls"]] == [None, False]
-    last = game["turns"][3]
-    assert (last["move_san"], [c["notation_mismatch"] for c in last["tool_calls"]]) == (
-        "Qh4#",
-        [True],
-    )
-    assert second["tool_calls"][0]["illegal_move_kind"] is None
-
-
-# --- NUL characters (#56) -----------------------------------------------------------------------
-
-
-def test_a_nul_character_in_a_tool_call_is_stored_visibly_and_flagged(
-    api: TestClient, fake: FakeModelClient
-) -> None:
-    fake.add(submit_move("e4\x00"), *(submit_move(move) for move in FOOLS_MATE))
-
-    game = start_game(api)
-
-    assert game["result"] == "0-1"
-    illegal, valid = game["turns"][0]["tool_calls"]
-    # The arguments are JSON text, so the NUL arrives already escaped and is kept as it came.
-    assert illegal["arguments"] == '{"move": "e4\\u0000"}'
-    assert "\u2400" in illegal["result"]
-    assert "\x00" not in illegal["result"]
-    assert illegal["nul_replaced"] is True
-    assert valid["nul_replaced"] is False
-    # What was sent stays byte-for-byte: JSON escapes the NUL, so nothing had to be replaced.
-    stored = [call for turn in game["turns"] for call in turn["model_calls"]]
-    assert [call["raw_request"] for call in stored] == [wire_request(r) for r in fake.requests]
-    assert "\\u0000" in stored[1]["raw_request"]
-    assert {call["nul_replaced"] for call in stored} == {False}
-
-
-def test_a_nul_character_in_a_provider_body_is_stored_visibly_and_flagged(
-    api: TestClient, fake: FakeModelClient
-) -> None:
-    fake.add(
-        ProviderUnavailable(
-            "HTTP 502: bad gateway\x00", status_code=502, raw_request="{}", raw_response="<\x00>"
-        )
-    )
-
-    game = start_game(api)
-
-    [event] = game["turns"][0]["infrastructure_events"]
-    assert event["message"] == "HTTP 502: bad gateway\u2400"
-    assert event["raw_response"] == "<\u2400>"
-    assert event["nul_replaced"] is True
 
 
 # --- internal errors (#54) ----------------------------------------------------------------------
@@ -436,18 +357,6 @@ def test_the_full_text_of_a_long_internal_error_is_logged_though_the_trace_keeps
     [logged] = [r for r in caplog.records if r.exc_info and r.name.startswith("kingsturn")]
     assert logged.exc_info is not None
     assert "RuntimeError: " + "x" * 5000 in logging.Formatter().formatException(logged.exc_info)
-
-
-def test_an_internal_error_message_with_a_nul_is_stored(
-    api: TestClient, fake: FakeModelClient
-) -> None:
-    fake.add(RuntimeError("bad" + chr(0) + "byte"))
-
-    game = start_game(api)
-
-    [event] = game["turns"][0]["infrastructure_events"]
-    assert event["message"] == "RuntimeError: bad" + chr(0x2400) + "byte"
-    assert event["nul_replaced"] is True
 
 
 # --- reproducibility ---------------------------------------------------------------------------
@@ -509,55 +418,18 @@ def test_starting_a_game_without_a_model_client_is_503(database: Database) -> No
     assert response.status_code == 503
 
 
-# --- cost (#67) ---------------------------------------------------------------------------------
+# --- cost (#67): the serialization; the totals are tested at the port -------------------------
 
 
-def test_every_model_call_turn_and_the_game_have_a_cost_that_adds_up(
-    api: TestClient, fake: FakeModelClient
-) -> None:
+def test_costs_are_served_as_decimal_strings(api: TestClient, fake: FakeModelClient) -> None:
     fake.add(*(submit_move(move) for move in FOOLS_MATE))  # 100 in / 20 out tokens per call
 
     game = start_game(api)  # White: gpt-4.1-mini, Black: Llama-3.3-70B-Instruct
 
-    white_call_cost = Decimal("0.000072")  # 100 * 0.40/1M + 20 * 1.60/1M
-    black_call_cost = Decimal("0.0000852")  # 120 * 0.71/1M
-    turns = game["turns"]
-    expected = [white_call_cost, black_call_cost, white_call_cost, black_call_cost]
-    assert [Decimal(c["cost_usd"]) for t in turns for c in t["model_calls"]] == expected
-    assert {c["price_table_version"] for t in turns for c in t["model_calls"]} == {"v1"}
-    assert [Decimal(t["cost_usd"]) for t in turns] == expected
-    assert Decimal(game["cost_usd"]) == sum(expected)
+    assert game["cost_usd"] == "0.0003144000"
+    assert [t["cost_usd"] for t in game["turns"]] == ["0.0000720000", "0.0000852000"] * 2
+    assert game["turns"][0]["model_calls"][0]["cost_usd"] == "0.0000720000"
     assert game["price_table_versions"] == ["v1"]
-
-
-def test_a_turn_with_several_model_calls_sums_them(api: TestClient, fake: FakeModelClient) -> None:
-    fake.add(Reply(content="thinking"), *(submit_move(move) for move in FOOLS_MATE))
-
-    game = start_game(api)
-
-    first = game["turns"][0]
-    assert len(first["model_calls"]) == 2
-    assert Decimal(first["cost_usd"]) == sum(Decimal(c["cost_usd"]) for c in first["model_calls"])
-
-
-def test_a_model_missing_from_the_price_table_costs_null_and_does_not_fail_the_turn(
-    api: TestClient, fake: FakeModelClient, database: Database
-) -> None:
-    with database.engine.begin() as connection:
-        connection.execute(
-            text("UPDATE agents SET model = 'unpriced-model' WHERE model LIKE 'Llama%'")
-        )
-    fake.add(*(submit_move(move) for move in FOOLS_MATE))
-
-    game = start_game(api)
-
-    white, black, *_ = game["turns"]
-    assert game["status"] == "finished"
-    assert white["cost_usd"] is not None
-    assert black["model_calls"][0]["cost_usd"] is None
-    assert black["model_calls"][0]["price_table_version"] is None
-    assert black["cost_usd"] is None
-    assert game["cost_usd"] is None
 
 
 def test_a_game_left_running_by_a_dead_process_is_aborted_when_the_app_starts(

@@ -93,6 +93,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- Game read model (#105, ADR-0021): the Game repository port gains `read_game`, which returns the Game
+  read model (the header, its Agents, every Turn with its model calls, tool calls and infrastructure
+  events, the NUL-replaced flags, and the Turn and Game costs with the Price table versions used).
+  `GET /api/games/{id}` is built from it and serves the same JSON; the HTTP adapter no longer reads
+  database rows or computes costs. No schema change.
 - One Game lifecycle module (#104, spec #92): `application/game_lifecycle.py` claims queued Games, stores
   Turns, closes a Game for a reason (by the rules, by a Forfeit, aborted with its Turn or event, or
   orphaned) and builds its PGN. The runner keeps only the play loop; the worker keeps scheduling and

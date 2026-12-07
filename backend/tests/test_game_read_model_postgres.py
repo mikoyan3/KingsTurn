@@ -1,0 +1,258 @@
+"""The Game read model guarantees only the PostgreSQL adapter gives (#105).
+
+PostgreSQL text rejects NUL, so every text field is stored with NUL replaced by the visible symbol
+and flagged on its row (ADR-0017). Rows recorded before a field existed read that field empty.
+The shared read tests are in ``test_game_repository_contract.py``.
+"""
+
+from datetime import UTC, datetime
+from decimal import Decimal
+from typing import Any
+from uuid import UUID
+
+import chess
+import pytest
+from sqlalchemy import text
+
+from game_seats import postgres_seats
+from kingsturn.adapters.persistence import seed
+from kingsturn.adapters.persistence.database import Database
+from kingsturn.adapters.persistence.repositories import SqlGameRepository
+from kingsturn.domain.chess_rules import IllegalMoveKind
+from kingsturn.domain.turns import (
+    InfrastructureEvent,
+    InfrastructureEventKind,
+    ModelCallRecord,
+    ToolCallRecord,
+    ToolCallValidity,
+    TurnOutcome,
+    TurnRecord,
+)
+
+NUL = "\x00"
+SYMBOL = "␀"  # what a NUL is stored as (ADR-0017)
+
+
+def now() -> datetime:
+    return datetime.now(UTC)
+
+
+def running_game(database: Database) -> tuple[SqlGameRepository, UUID]:
+    """A Game stored as running (queued, then claimed), and the repository that holds it."""
+    seats = postgres_seats(database)
+    games = SqlGameRepository(database)
+    game_id = games.queue_game(
+        experiment_id=seats.experiment_id,
+        white=seats.white,
+        black=seats.black,
+        start_fen=chess.STARTING_FEN,
+        queued_at=now(),
+    )
+    claimed = games.claim_next_queued(claimed_at=now())
+    assert claimed is not None
+    assert claimed.game_id == game_id
+    return games, game_id
+
+
+def read_one_turn(database: Database, turn: TurnRecord) -> Any:
+    """Store ``turn`` in a running Game and read that Turn back."""
+    games, game_id = running_game(database)
+    games.add_turn(game_id, turn)
+    game = games.read_game(game_id)
+    assert game is not None
+    [read] = game.turns
+    return read
+
+
+def turn_with(
+    *,
+    model_calls: list[ModelCallRecord] | None = None,
+    tool_calls: list[ToolCallRecord] | None = None,
+    events: list[InfrastructureEvent] | None = None,
+) -> TurnRecord:
+    return TurnRecord(
+        ply=1,
+        color="white",
+        agent_id=seed.AGENT_IDS["gpt-4.1-mini"],
+        fen_before=chess.STARTING_FEN,
+        turn_message="your move",
+        outcome=TurnOutcome.MOVE,
+        move_uci="f2f3",
+        move_san="f3",
+        model_calls=model_calls or [],
+        tool_calls=tool_calls or [],
+        infrastructure_events=events or [],
+    )
+
+
+def model_call(sequence: int, **text_fields: str) -> ModelCallRecord:
+    fields: dict[str, Any] = {
+        "raw_request": "request",
+        "raw_response": "response",
+        "finish_reason": "stop",
+        **text_fields,
+    }
+    return ModelCallRecord(
+        sequence=sequence,
+        input_tokens=1,
+        output_tokens=1,
+        reasoning_tokens=0,
+        latency_ms=1,
+        retries=0,
+        **fields,
+    )
+
+
+def tool_call(sequence: int, **text_fields: str) -> ToolCallRecord:
+    fields: dict[str, Any] = {
+        "call_id": "call_1",
+        "name": "submit_move",
+        "arguments": '{"move": "f3"}',
+        "result": "Move accepted: f3.",
+        **text_fields,
+    }
+    return ToolCallRecord(
+        sequence=sequence,
+        model_call_sequence=1,
+        validity=ToolCallValidity.VALID,
+        notation_mismatch=False,
+        **fields,
+    )
+
+
+def event(sequence: int, **text_fields: str) -> InfrastructureEvent:
+    fields: dict[str, Any] = {"message": "HTTP 429: rate limited", **text_fields}
+    return InfrastructureEvent(kind=InfrastructureEventKind.TRANSIENT_FAILURE, **fields)
+
+
+# --- NUL replacement, per text field (ADR-0017) --------------------------------------------------
+
+
+@pytest.mark.parametrize("field", ["raw_request", "raw_response", "finish_reason"])
+def test_a_nul_in_a_model_call_text_field_reads_as_the_symbol_and_flags_its_row(
+    database: Database, field: str
+) -> None:
+    dirty = model_call(1, **{field: f"a{NUL}b"})
+    clean = model_call(2)
+
+    turn = read_one_turn(database, turn_with(model_calls=[dirty, clean]))
+
+    dirty_read, clean_read = turn.model_calls
+    assert getattr(dirty_read, field) == f"a{SYMBOL}b"
+    assert dirty_read.nul_replaced is True
+    assert getattr(clean_read, field) == getattr(clean, field)
+    assert clean_read.nul_replaced is False
+
+
+@pytest.mark.parametrize("field", ["call_id", "name", "arguments", "result"])
+def test_a_nul_in_a_tool_call_text_field_reads_as_the_symbol_and_flags_its_row(
+    database: Database, field: str
+) -> None:
+    dirty = tool_call(1, **{field: f"a{NUL}b"})
+    clean = tool_call(2, call_id="call_2")
+
+    turn = read_one_turn(database, turn_with(tool_calls=[dirty, clean]))
+
+    dirty_read, clean_read = turn.tool_calls
+    assert getattr(dirty_read, field) == f"a{SYMBOL}b"
+    assert dirty_read.nul_replaced is True
+    assert clean_read.call_id == "call_2"
+    assert clean_read.nul_replaced is False
+
+
+@pytest.mark.parametrize("field", ["message", "raw_request", "raw_response"])
+def test_a_nul_in_an_infrastructure_event_text_field_reads_as_the_symbol_and_flags_its_row(
+    database: Database, field: str
+) -> None:
+    dirty = event(1, **{field: f"a{NUL}b"})
+    clean = event(2, message="clean")
+
+    turn = read_one_turn(database, turn_with(events=[dirty, clean]))
+
+    dirty_read, clean_read = turn.infrastructure_events
+    assert getattr(dirty_read, field) == f"a{SYMBOL}b"
+    assert dirty_read.nul_replaced is True
+    assert clean_read.message == "clean"
+    assert clean_read.nul_replaced is False
+
+
+def test_a_nul_the_sender_escaped_as_text_is_kept_and_not_flagged(database: Database) -> None:
+    """JSON writes a NUL as the six characters backslash-u-0000: nothing is replaced (ADR-0017)."""
+    escaped = '{"move": "e4\\u0000"}'
+
+    turn = read_one_turn(database, turn_with(model_calls=[model_call(1, raw_request=escaped)]))
+
+    [call] = turn.model_calls
+    assert call.raw_request == escaped
+    assert call.nul_replaced is False
+
+
+# --- rows recorded before a field existed (migrations 0004 to 0006) ------------------------------
+
+
+def test_rows_recorded_before_a_field_existed_read_that_field_empty(database: Database) -> None:
+    games, game_id = running_game(database)
+    games.add_turn(
+        game_id,
+        turn_with(
+            model_calls=[
+                ModelCallRecord(
+                    sequence=1,
+                    raw_request="request",
+                    raw_response="response",
+                    input_tokens=100,
+                    output_tokens=20,
+                    reasoning_tokens=0,
+                    latency_ms=1,
+                    retries=0,
+                    finish_reason="stop",
+                    cost_usd=Decimal("0.000072"),
+                    price_table_version="v1",
+                )
+            ],
+            tool_calls=[
+                ToolCallRecord(
+                    sequence=1,
+                    model_call_sequence=1,
+                    call_id="call_1",
+                    name="submit_move",
+                    arguments='{"move": "e5"}',
+                    result="Illegal move",
+                    validity=ToolCallValidity.ILLEGAL_MOVE,
+                    illegal_move_kind=IllegalMoveKind.PIECE_CANNOT_MOVE_THERE,
+                ),
+                ToolCallRecord(
+                    sequence=2,
+                    model_call_sequence=1,
+                    call_id="call_2",
+                    name="submit_move",
+                    arguments='{"move": "Qxh4#"}',
+                    result="Move accepted: Qh4#.",
+                    validity=ToolCallValidity.VALID,
+                    notation_mismatch=True,
+                ),
+            ],
+        ),
+    )
+    # The columns as the migrations left them for rows recorded before these fields existed.
+    with database.engine.begin() as connection:
+        connection.execute(
+            text("UPDATE model_calls SET cost_usd = NULL, price_table_version = NULL")
+        )
+        connection.execute(
+            text("UPDATE tool_calls SET illegal_move_kind = NULL, notation_mismatch = NULL")
+        )
+
+    game = games.read_game(game_id)
+
+    assert game is not None
+    [turn] = game.turns
+    [call] = turn.model_calls
+    assert (call.cost_usd, call.price_table_version) == (None, None)
+    assert turn.cost_usd is None
+    assert game.cost_usd is None
+    assert game.price_table_versions == []
+    assert [(c.illegal_move_kind, c.notation_mismatch) for c in turn.tool_calls] == [
+        (None, None),
+        (None, None),
+    ]
