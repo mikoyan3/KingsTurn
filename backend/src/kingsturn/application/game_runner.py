@@ -78,7 +78,7 @@ async def _play(
             message = render_turn_message(agent.harness.turn_message_template, situation)
         except Exception as error:
             logger.exception("Turn message of %s cannot be rendered", agent.name)
-            turn = _unplayable_turn(agent, board, error)
+            turn = _unplayable_turn(agent, board, error, note)
         else:
             turn = await play_turn(
                 agent,
@@ -103,8 +103,10 @@ async def _play(
     lifecycle.finish_by_rules(game_id, game, board, outcome)
 
 
-def _unplayable_turn(agent: Agent, board: chess.Board, error: Exception) -> TurnRecord:
+def _unplayable_turn(
+    agent: Agent, board: chess.Board, error: Exception, note: str | None
+) -> TurnRecord:
     """A Turn that never reached the Model: aborted, with an empty Turn message."""
-    turn = start_turn(agent, board)
+    turn = start_turn(agent, board, note_received=note)
     turn.abort(InfrastructureEvent.internal_error(error))
     return turn
