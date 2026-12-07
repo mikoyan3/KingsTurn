@@ -16,9 +16,10 @@ import pytest
 
 from fakes import FakeModelClient, Reply, submit_move
 from game_seats import START, in_memory_seats
-from in_memory_games import InMemoryGameRepository, StoredGame
+from in_memory_games import InMemoryGameRepository
 from kingsturn.adapters.mcp.server import McpToolServer
 from kingsturn.application.game_lifecycle import GameLifecycle
+from kingsturn.application.game_read_model import GameReadModel
 from kingsturn.application.game_worker import GameWorker
 from kingsturn.application.ports.games import GameNoLongerRunning, RunningGame
 from kingsturn.application.ports.model_client import ModelRequest, ModelResponse
@@ -79,7 +80,7 @@ class Seeded:
         )
 
     def status_of(self, game_id: UUID) -> str:
-        game = self.games.load_game(game_id)
+        game = self.games.read_game(game_id)
         assert game is not None
         return game.status
 
@@ -106,7 +107,7 @@ def test_two_queued_games_are_both_played_one_after_the_other(seeded: Seeded) ->
 
     assert asyncio.run(drain()) == [first, second, None]
     for game_id in (first, second):
-        game = seeded.games.load_game(game_id)
+        game = seeded.games.read_game(game_id)
         assert game is not None
         assert (game.status, game.result) == ("finished", "0-1")
         assert [t.move_san for t in game.turns] == FOOLS_MATE
@@ -193,7 +194,7 @@ def test_stopping_the_worker_mid_game_leaves_the_game_running(seeded: Seeded) ->
 
     asyncio.run(scenario())
 
-    game = seeded.games.load_game(game_id)
+    game = seeded.games.read_game(game_id)
     assert game is not None
     assert (game.status, game.finished_at) == ("running", None)
 
@@ -241,7 +242,7 @@ def test_a_game_left_running_is_aborted_with_an_orphaned_event(seeded: Seeded) -
     swept = asyncio.run(seeded.worker(FakeModelClient()).sweep())
 
     assert swept == [game_id]
-    game = seeded.games.load_game(game_id)
+    game = seeded.games.read_game(game_id)
     assert game is not None
     assert (game.status, game.result, game.termination) == ("aborted", None, None)
     assert game.finished_at is not None
@@ -283,9 +284,9 @@ def test_the_sweep_leaves_queued_finished_and_aborted_games_alone(seeded: Seeded
     assert seeded.status_of(finished) == "finished"
     assert seeded.status_of(aborted) == "aborted"
     for untouched in (queued, finished, aborted):
-        game = seeded.games.load_game(untouched)
+        game = seeded.games.read_game(untouched)
         assert game is not None
-        assert game.turns == []
+        assert game.turns == ()
 
 
 def test_sweeping_twice_changes_nothing_the_second_time(seeded: Seeded) -> None:
@@ -293,9 +294,9 @@ def test_sweeping_twice_changes_nothing_the_second_time(seeded: Seeded) -> None:
     worker = seeded.worker(FakeModelClient())
 
     first = asyncio.run(worker.sweep())
-    before = seeded.games.load_game(game_id)
+    before = seeded.games.read_game(game_id)
     second = asyncio.run(worker.sweep())
-    after = seeded.games.load_game(game_id)
+    after = seeded.games.read_game(game_id)
 
     assert (first, second) == ([game_id], [])
     assert before is not None
@@ -309,7 +310,7 @@ def test_a_game_with_no_turns_yet_gets_the_event_on_its_first_turn(seeded: Seede
 
     asyncio.run(seeded.worker(FakeModelClient()).sweep())
 
-    game = seeded.games.load_game(game_id)
+    game = seeded.games.read_game(game_id)
     assert game is not None
     [turn] = game.turns
     assert (turn.ply, turn.color, turn.fen_before, turn.outcome) == (1, "white", START, "aborted")
@@ -336,7 +337,7 @@ def test_a_last_turn_that_was_stored_but_never_closed_keeps_its_own_events(
 
     assert asyncio.run(seeded.worker(FakeModelClient()).sweep()) == [game_id]
 
-    game = seeded.games.load_game(game_id)
+    game = seeded.games.read_game(game_id)
     assert game is not None
     assert (game.status, len(game.turns)) == ("aborted", 3)
     assert [e.kind for e in game.turns[2].infrastructure_events] == ["internal_error", "orphaned"]
@@ -369,7 +370,7 @@ def test_a_game_whose_last_turn_was_a_forfeit_is_finished_as_a_loss_for_the_forf
 
     assert asyncio.run(seeded.worker(FakeModelClient()).sweep()) == [game_id]
 
-    game = seeded.games.load_game(game_id)
+    game = seeded.games.read_game(game_id)
     assert game is not None
     assert (game.status, game.result, game.termination, game.forfeit_reason) == (
         "finished",
@@ -400,7 +401,7 @@ def test_a_swept_forfeit_stores_what_a_normally_finished_forfeit_stores(seeded: 
         ]
     )
     asyncio.run(seeded.worker(model).run_once())
-    normal = seeded.games.load_game(played)
+    normal = seeded.games.read_game(played)
     assert normal is not None
     assert (normal.status, normal.termination) == ("finished", "forfeit")
 
@@ -409,7 +410,7 @@ def test_a_swept_forfeit_stores_what_a_normally_finished_forfeit_stores(seeded: 
         seeded.games.add_turn(crashed, turn)
 
     assert asyncio.run(seeded.worker(FakeModelClient()).sweep()) == [crashed]
-    swept = seeded.games.load_game(crashed)
+    swept = seeded.games.read_game(crashed)
     assert swept is not None
     closing = ("status", "result", "termination", "forfeit_reason", "pgn")
     assert [getattr(swept, f) for f in closing] == [getattr(normal, f) for f in closing]
@@ -440,7 +441,7 @@ class ClosedMeanwhile(InMemoryGameRepository):
     """Another sweep closes the Game right after the first sweep has read it as running (#100)."""
 
     racing = False
-    closed_by_other_sweep: list[StoredGame]
+    closed_by_other_sweep: list[GameReadModel]
 
     def running_games(self) -> list[RunningGame]:
         snapshot = super().running_games()
@@ -448,7 +449,7 @@ class ClosedMeanwhile(InMemoryGameRepository):
             self.racing = False
             [game_id] = [g.game_id for g in snapshot]
             assert GameLifecycle(self, now).sweep_orphaned() == [game_id]
-            closed = self.load_game(game_id)
+            closed = self.read_game(game_id)
             assert closed is not None
             self.closed_by_other_sweep = [closed]
         return snapshot
@@ -469,7 +470,7 @@ def test_a_forfeit_closed_by_another_sweep_after_the_read_is_not_closed_again() 
     assert asyncio.run(seeded.worker(FakeModelClient()).sweep()) == []
 
     [first] = games.closed_by_other_sweep
-    after = seeded.games.load_game(game_id)
+    after = seeded.games.read_game(game_id)
     assert after is not None
     closing = ("status", "result", "termination", "forfeit_reason", "pgn", "finished_at")
     assert [getattr(after, f) for f in closing] == [getattr(first, f) for f in closing]
@@ -482,9 +483,9 @@ def test_sweeping_a_forfeit_twice_changes_nothing_the_second_time(seeded: Seeded
     worker = seeded.worker(FakeModelClient())
 
     first = asyncio.run(worker.sweep())
-    before = seeded.games.load_game(game_id)
+    before = seeded.games.read_game(game_id)
     second = asyncio.run(worker.sweep())
-    after = seeded.games.load_game(game_id)
+    after = seeded.games.read_game(game_id)
 
     assert (first, second) == ([game_id], [])
     assert before is not None
@@ -561,7 +562,7 @@ def _swept_game(seeded: Seeded) -> UUID:
 
 def test_an_aborted_game_accepts_no_further_turn_and_no_result(seeded: Seeded) -> None:
     game_id = _swept_game(seeded)
-    before = seeded.games.load_game(game_id)
+    before = seeded.games.read_game(game_id)
     assert before is not None
     late_turn = TurnRecord(
         ply=4,
@@ -586,7 +587,7 @@ def test_an_aborted_game_accepts_no_further_turn_and_no_result(seeded: Seeded) -
     with pytest.raises(GameNoLongerRunning):
         seeded.games.close_game(game_id, AbortedEnding(), pgn="*", finished_at=now())
 
-    after = seeded.games.load_game(game_id)
+    after = seeded.games.read_game(game_id)
     assert after is not None
     assert (after.status, after.result, after.pgn, after.finished_at) == (
         "aborted",
@@ -618,7 +619,7 @@ def test_a_game_swept_while_it_is_played_stays_aborted_and_the_worker_goes_on(
     with caplog.at_level(logging.INFO):
         asyncio.run(two_games())
 
-    game = seeded.games.load_game(swept_during_play)
+    game = seeded.games.read_game(swept_during_play)
     assert game is not None
     assert (game.status, game.result) == ("aborted", None)
     [turn] = game.turns  # only the Turn the sweep stored; nothing after it

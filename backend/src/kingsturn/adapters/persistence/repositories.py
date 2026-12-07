@@ -17,7 +17,15 @@ from kingsturn.adapters.persistence.tables import (
     ToolCallRow,
     TurnRow,
 )
+from kingsturn.application.game_read_model import (
+    GameReadModel,
+    InfrastructureEventReadModel,
+    ModelCallReadModel,
+    ToolCallReadModel,
+    TurnReadModel,
+)
 from kingsturn.application.ports.games import ClaimedGame, GameNoLongerRunning, RunningGame
+from kingsturn.domain.chess_rules import IllegalMoveKind, Termination
 from kingsturn.domain.games import DecidedEnding, GameEnding, GameStatus
 from kingsturn.domain.harness import (
     Agent,
@@ -29,8 +37,10 @@ from kingsturn.domain.harness import (
 from kingsturn.domain.turns import (
     ForfeitReason,
     InfrastructureEvent,
+    InfrastructureEventKind,
     ModelCallRecord,
     ToolCallRecord,
+    ToolCallValidity,
     TurnOutcome,
     TurnRecord,
 )
@@ -220,8 +230,8 @@ class SqlGameRepository:
             )
             return [_running_game(game) for game in session.scalars(statement)]
 
-    def load_game(self, game_id: UUID) -> GameRow | None:
-        """A Game with every Turn and its full trace loaded, for reading."""
+    def read_game(self, game_id: UUID) -> GameReadModel | None:
+        """A Game with every Turn and its full trace, read as the Game read model (#105)."""
         with Session(self._database.engine) as session:
             statement = (
                 select(GameRow)
@@ -232,7 +242,100 @@ class SqlGameRepository:
                     selectinload(GameRow.turns).selectinload(TurnRow.infrastructure_events),
                 )
             )
-            return session.scalars(statement).one_or_none()
+            game = session.scalars(statement).one_or_none()
+            return None if game is None else _game_read_model(game)
+
+
+def _game_read_model(game: GameRow) -> GameReadModel:
+    """The read model of a Game row with its Turns loaded. The only place rows become reads."""
+    return GameReadModel(
+        id=game.id,
+        experiment_id=game.experiment_id,
+        white=agent_from_row(game.white_agent),
+        black=agent_from_row(game.black_agent),
+        start_fen=game.start_fen,
+        status=GameStatus(game.status),
+        result=game.result,
+        termination=None if game.termination is None else Termination(game.termination),
+        forfeit_reason=None if game.forfeit_reason is None else ForfeitReason(game.forfeit_reason),
+        pgn=game.pgn,
+        started_at=game.started_at,
+        finished_at=game.finished_at,
+        turns=tuple(_turn_read_model(turn) for turn in game.turns),
+    )
+
+
+def _turn_read_model(turn: TurnRow) -> TurnReadModel:
+    """A Turn row as read: its stored totals, and its calls and events in their recorded order."""
+    return TurnReadModel(
+        ply=turn.ply,
+        color=turn.color,
+        agent_id=turn.agent_id,
+        fen_before=turn.fen_before,
+        turn_message=turn.turn_message,
+        outcome=TurnOutcome(turn.outcome),
+        move_uci=turn.move_uci,
+        move_san=turn.move_san,
+        forfeit_reason=None if turn.forfeit_reason is None else ForfeitReason(turn.forfeit_reason),
+        model_call_count=turn.model_call_count,
+        illegal_move_attempts=turn.illegal_move_attempts,
+        malformed_tool_calls=turn.malformed_tool_calls,
+        input_tokens=turn.input_tokens,
+        output_tokens=turn.output_tokens,
+        reasoning_tokens=turn.reasoning_tokens,
+        model_calls=tuple(
+            ModelCallReadModel(
+                sequence=call.sequence,
+                raw_request=call.raw_request,
+                raw_response=call.raw_response,
+                input_tokens=call.input_tokens,
+                output_tokens=call.output_tokens,
+                reasoning_tokens=call.reasoning_tokens,
+                latency_ms=call.latency_ms,
+                retries=call.retries,
+                finish_reason=call.finish_reason,
+                nul_replaced=call.nul_replaced,
+                cost_usd=call.cost_usd,
+                price_table_version=call.price_table_version,
+            )
+            for call in turn.model_calls
+        ),
+        tool_calls=tuple(
+            ToolCallReadModel(
+                sequence=call.sequence,
+                model_call_sequence=call.model_call_sequence,
+                call_id=call.call_id,
+                name=call.name,
+                arguments=call.arguments,
+                result=call.result,
+                validity=ToolCallValidity(call.validity),
+                nul_replaced=call.nul_replaced,
+                illegal_move_kind=(
+                    None
+                    if call.illegal_move_kind is None
+                    else IllegalMoveKind(call.illegal_move_kind)
+                ),
+                notation_mismatch=call.notation_mismatch,
+            )
+            for call in turn.tool_calls
+        ),
+        infrastructure_events=tuple(
+            InfrastructureEventReadModel(
+                sequence=event.sequence,
+                model_call_sequence=event.model_call_sequence,
+                kind=InfrastructureEventKind(event.kind),
+                message=event.message,
+                status_code=event.status_code,
+                retry_after_seconds=event.retry_after_seconds,
+                latency_ms=event.latency_ms,
+                possibly_billed=event.possibly_billed,
+                raw_request=event.raw_request,
+                raw_response=event.raw_response,
+                nul_replaced=event.nul_replaced,
+            )
+            for event in turn.infrastructure_events
+        ),
+    )
 
 
 def _running_game(game: GameRow) -> RunningGame:

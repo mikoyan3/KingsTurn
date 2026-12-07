@@ -121,7 +121,7 @@ def test_a_session_close_error_after_an_accepted_move_keeps_the_move() -> None:
         tool_server=FailsOnClose(),
     )
 
-    game = games.load_game(claimed.game_id)
+    game = games.read_game(claimed.game_id)
     assert game is not None
     assert played is True
     assert (game.status, game.result) == ("finished", "0-1")
@@ -147,7 +147,7 @@ def test_a_turn_message_template_that_cannot_be_rendered_aborts_the_game() -> No
 
     play(claimed, games, model_client=model, tool_server=McpToolServer())
 
-    game = games.load_game(claimed.game_id)
+    game = games.read_game(claimed.game_id)
     assert game is not None
     assert game.status == "aborted"
     [turn] = game.turns

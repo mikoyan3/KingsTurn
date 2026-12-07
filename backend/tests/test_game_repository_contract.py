@@ -1,8 +1,8 @@
 """The Game repository contract (#97): every adapter of ``GameRepository`` must pass these tests.
 
 Each test runs once per adapter: the in-memory test double (``in_memory_games.py``) and the
-PostgreSQL adapter. A test calls only the port's public methods, plus ``load_game``, the read both
-adapters offer to tests (the port has no read method). Guarantees that only PostgreSQL can give
+PostgreSQL adapter. A test calls only the port's public methods, the read operation ``read_game``
+included (the Game read model, #105). Guarantees that only PostgreSQL can give
 (SKIP LOCKED, row locks against a sweeping worker) are in ``test_game_repository_postgres.py``.
 
 A Game is started only by claiming a queued one (ADR-0019): the ``start`` helper queues and claims.
@@ -82,7 +82,7 @@ def start(store: Store, started_at: datetime = AT0) -> UUID:
 
 
 def load(store: Store, game_id: UUID) -> Any:
-    game = store.games.load_game(game_id)
+    game = store.games.read_game(game_id)
     assert game is not None
     return game
 
@@ -132,7 +132,7 @@ def checkmate_outcome() -> GameOutcome:
 def test_a_queued_game_is_stored_as_queued_with_no_turns(store: Store) -> None:
     game = load(store, queue(store))
 
-    assert (game.status, game.result, game.finished_at, game.turns) == ("queued", None, None, [])
+    assert (game.status, game.result, game.finished_at, game.turns) == ("queued", None, None, ())
 
 
 def test_claiming_takes_the_oldest_queued_game_and_marks_it_running(store: Store) -> None:
@@ -392,7 +392,7 @@ def test_closing_a_game_that_is_not_running_leaves_it_alone(store: Store) -> Non
             )
 
     assert (load(store, finished).status, load(store, finished).result) == ("finished", "0-1")
-    assert (load(store, queued).status, load(store, queued).turns) == ("queued", [])
+    assert (load(store, queued).status, load(store, queued).turns) == ("queued", ())
 
 
 # --- the Game read model (#105): what a Game reads back as, one field family at a time ------------
@@ -408,7 +408,7 @@ def read(store: Store, game_id: UUID) -> Any:
 def turn_on(
     store: Store, board: chess.Board, outcome: TurnOutcome = TurnOutcome.MOVE, **fields: Any
 ) -> TurnRecord:
-    """A Turn of the side to move on ``board``, carrying ``fields`` as the Agent loop records them."""
+    """A Turn of the side to move on ``board``, carrying ``fields`` as the Agent loop records it."""
     white = board.turn == chess.WHITE
     agent = store.seats.white if white else store.seats.black
     return TurnRecord(
@@ -443,7 +443,7 @@ def test_the_read_model_holds_the_game_header_and_both_agents(store: Store) -> N
         None,
         None,
     )
-    assert list(header.turns) == []
+    assert header.turns == ()
 
     store.games.close_game(
         game_id,
@@ -546,7 +546,9 @@ def test_model_calls_read_back_in_order_with_tokens_retries_and_cost(store: Stor
         retries=0,
         finish_reason=None,
     )
-    store.games.add_turn(game_id, turn_on(store, chess.Board(START), model_calls=[priced, unpriced]))
+    store.games.add_turn(
+        game_id, turn_on(store, chess.Board(START), model_calls=[priced, unpriced])
+    )
 
     [turn] = read(store, game_id).turns
 
@@ -567,9 +569,46 @@ def test_model_calls_read_back_in_order_with_tokens_retries_and_cost(store: Stor
         )
         for c in turn.model_calls
     ] == [
-        (1, "request 1", "response 1", 100, 20, 5, 42, 2, "tool_calls", Decimal("0.000072"), "v1", False),
+        (
+            1,
+            "request 1",
+            "response 1",
+            100,
+            20,
+            5,
+            42,
+            2,
+            "tool_calls",
+            Decimal("0.000072"),
+            "v1",
+            False,
+        ),
         (2, "request 2", "response 2", 7, 3, 0, 9, 0, None, None, None, False),
     ]
+
+
+def test_raw_requests_and_responses_are_read_back_exactly_as_given(store: Store) -> None:
+    """What was sent and received is kept as it was: Unicode and escapes included (ADR-0017)."""
+    game_id = start(store)
+    raw_request = '{"messages": [{"role": "user", "content": "Let me think… ♞ \\u0000"}]}'
+    raw_response = '{"content": "Let me think… ♞"}'
+    call = ModelCallRecord(
+        sequence=1,
+        raw_request=raw_request,
+        raw_response=raw_response,
+        input_tokens=1,
+        output_tokens=1,
+        reasoning_tokens=0,
+        latency_ms=1,
+        retries=0,
+        finish_reason="stop",
+    )
+    store.games.add_turn(game_id, turn_on(store, chess.Board(START), model_calls=[call]))
+
+    [turn] = read(store, game_id).turns
+
+    [stored] = turn.model_calls
+    assert (stored.raw_request, stored.raw_response) == (raw_request, raw_response)
 
 
 def test_tool_calls_read_back_with_their_validity_illegal_move_kind_and_notation_mismatch(
@@ -655,10 +694,50 @@ def test_tool_calls_read_back_with_their_validity_illegal_move_kind_and_notation
             "piece_cannot_move_there",
             None,
         ),
-        (2, 2, "call_2", "no_such_tool", "{}", "Malformed tool call: there is no tool named no_such_tool.", "malformed", None, None),
-        (3, 3, "call_3", "submit_move", '{"move": "f3"}', "Move accepted: f3.", "valid", None, False),
-        (4, 4, "call_4", "submit_move", '{"move": "Qxh4#"}', "Move accepted: Qh4#.", "valid", None, True),
-        (5, 4, "call_5", "submit_move", '{"move": "Nf3"}', "Only one move is played per Turn.", "skipped", None, None),
+        (
+            2,
+            2,
+            "call_2",
+            "no_such_tool",
+            "{}",
+            "Malformed tool call: there is no tool named no_such_tool.",
+            "malformed",
+            None,
+            None,
+        ),
+        (
+            3,
+            3,
+            "call_3",
+            "submit_move",
+            '{"move": "f3"}',
+            "Move accepted: f3.",
+            "valid",
+            None,
+            False,
+        ),
+        (
+            4,
+            4,
+            "call_4",
+            "submit_move",
+            '{"move": "Qxh4#"}',
+            "Move accepted: Qh4#.",
+            "valid",
+            None,
+            True,
+        ),
+        (
+            5,
+            4,
+            "call_5",
+            "submit_move",
+            '{"move": "Nf3"}',
+            "Only one move is played per Turn.",
+            "skipped",
+            None,
+            None,
+        ),
     ]
     assert all(c.nul_replaced is False for c in turn.tool_calls)
 
@@ -707,7 +786,19 @@ def test_infrastructure_events_read_back_with_every_field(store: Store) -> None:
         )
         for e in turn.infrastructure_events
     ] == [
-        (1, 1, "transient_failure", "HTTP 429: rate limited", 429, 1.5, 3, True, "request", '{"error": 429}', False),
+        (
+            1,
+            1,
+            "transient_failure",
+            "HTTP 429: rate limited",
+            429,
+            1.5,
+            3,
+            True,
+            "request",
+            '{"error": 429}',
+            False,
+        ),
         (2, None, "internal_error", "RuntimeError: boom", None, None, 0, False, None, None, False),
     ]
 
@@ -799,7 +890,7 @@ def test_a_turn_reads_back_its_totals_and_the_sum_of_its_call_costs(store: Store
         turn.output_tokens,
         turn.reasoning_tokens,
         turn.cost_usd,
-    ) == (2, 1, 1, 110, 25, 5, Decimal("0.000082"))
+    ) == (2, 1, 1, 200, 40, 5, Decimal("0.000082"))
 
 
 def test_a_game_costs_the_sum_of_its_turns_and_lists_the_price_table_versions_used(

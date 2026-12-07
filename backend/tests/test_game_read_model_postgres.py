@@ -5,7 +5,6 @@ and flagged on its row (ADR-0017). Rows recorded before a field existed read tha
 The shared read tests are in ``test_game_repository_contract.py``.
 """
 
-from dataclasses import replace
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
@@ -175,6 +174,17 @@ def test_a_nul_in_an_infrastructure_event_text_field_reads_as_the_symbol_and_fla
     assert dirty_read.nul_replaced is True
     assert clean_read.message == "clean"
     assert clean_read.nul_replaced is False
+
+
+def test_a_nul_the_sender_escaped_as_text_is_kept_and_not_flagged(database: Database) -> None:
+    """JSON writes a NUL as the six characters backslash-u-0000: nothing is replaced (ADR-0017)."""
+    escaped = '{"move": "e4\\u0000"}'
+
+    turn = read_one_turn(database, turn_with(model_calls=[model_call(1, raw_request=escaped)]))
+
+    [call] = turn.model_calls
+    assert call.raw_request == escaped
+    assert call.nul_replaced is False
 
 
 # --- rows recorded before a field existed (migrations 0004 to 0006) ------------------------------

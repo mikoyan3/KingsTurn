@@ -94,6 +94,9 @@ def create_app(
     )
     app.state.settings = settings
     app.state.dependencies = dependencies
+    app.state.game_repository = (
+        None if dependencies.database is None else SqlGameRepository(dependencies.database)
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
