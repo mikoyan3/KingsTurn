@@ -398,6 +398,11 @@ leaving flags behind. The descriptions, the parameter schema, the result texts a
 byte-for-byte the same, pinned by a test, so there is no new Tool set version and no new Harness version.
 Existing Games read the same.
 
+**Unchanged by #101 (2026-12-07, spec #90):** the classification of malformed calls (unknown Tool, arguments
+that are not a JSON object, a call the server refuses) moved from the Agent loop into the Turns' Tools. The
+Tool descriptions, parameter schema, the `Malformed tool call: ` texts and the stored trace are byte-for-byte
+the same, so the `bare` Tool set stays version 1 and no Harness version changes.
+
 ## Metric definitions
 
 Version 1, decided 2026-12-03. **Winning chances** W ∈ [−1, 1] from an Evaluation in centipawns:

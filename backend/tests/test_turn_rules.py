@@ -10,8 +10,9 @@ Turns in a row feed each Turn's accepted move back into the board, as the Game r
 
 import asyncio
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
+from typing import Any
 from uuid import uuid4
 
 import chess
@@ -22,15 +23,20 @@ from fakes import FakeModelClient, Reply, rate_limited, submit_move, tool_call
 from kingsturn.adapters.mcp.server import McpToolServer, Report, bare_tool_set
 from kingsturn.application.agent_loop import play_turn
 from kingsturn.application.ports.model_client import (
+    FunctionDefinition,
     ModelRequestRejected,
     ProviderUnavailable,
     SystemMessage,
     ToolResultMessage,
     UserMessage,
 )
-from kingsturn.application.ports.tools import Toolbox, ToolServer, ToolSession
-from kingsturn.application.tool_call_outcome import ValidToolCall
-from kingsturn.application.turn_tools import TurnTools
+from kingsturn.application.ports.tools import ServerRefusal, Toolbox, ToolServer, ToolSession
+from kingsturn.application.tool_call_outcome import (
+    MalformedToolCall,
+    ToolCallOutcome,
+    ValidToolCall,
+)
+from kingsturn.application.turn_tools import run_tool_call
 from kingsturn.domain.chess_rules import IllegalMoveKind
 from kingsturn.domain.harness import Agent, HarnessVersion, ToolCallProtocol, TurnBudget
 from kingsturn.domain.turns import (
@@ -281,6 +287,68 @@ def test_malformed_tool_calls_are_recorded_with_their_reasons_and_three_forfeit(
     assert refused.startswith("Malformed tool call: ")
 
 
+class ScriptedSession:
+    """A ToolSession offering submit_move; every call it receives gets the same scripted reply."""
+
+    def __init__(self, reply: ToolCallOutcome | ServerRefusal) -> None:
+        self._reply = reply
+        self.calls: list[str] = []
+
+    @property
+    def functions(self) -> tuple[FunctionDefinition, ...]:
+        return (FunctionDefinition(name="submit_move", description="", parameters={}),)
+
+    async def call(
+        self, name: str, arguments: Mapping[str, Any]
+    ) -> ToolCallOutcome | ServerRefusal:
+        self.calls.append(name)
+        return self._reply
+
+
+def classify(session: ToolSession, name: str, raw_arguments: str) -> ToolCallOutcome:
+    return asyncio.run(run_tool_call(session, name, raw_arguments))
+
+
+def test_a_call_to_an_unknown_tool_is_malformed_names_the_tools_offered_and_runs_nothing() -> None:
+    session = ScriptedSession(ValidToolCall("never"))
+
+    outcome = classify(session, "get_board", "{}")
+
+    reason = "there is no tool named get_board. Available tools: submit_move."
+    assert outcome == MalformedToolCall(result=f"Malformed tool call: {reason}", reason=reason)
+    assert session.calls == []
+
+
+@pytest.mark.parametrize("raw_arguments", ["e4 please", "[1, 2]", '"e4"'])
+def test_arguments_that_are_not_a_json_object_are_malformed_and_nothing_runs(
+    raw_arguments: str,
+) -> None:
+    session = ScriptedSession(ValidToolCall("never"))
+
+    outcome = classify(session, "submit_move", raw_arguments)
+
+    reason = "the arguments are not a JSON object."
+    assert outcome == MalformedToolCall(result=f"Malformed tool call: {reason}", reason=reason)
+    assert session.calls == []
+
+
+def test_a_call_the_server_refuses_is_malformed_and_keeps_the_servers_text() -> None:
+    session = ScriptedSession(ServerRefusal(content="Missing required argument 'move'"))
+
+    outcome = classify(session, "submit_move", "{}")
+
+    assert outcome == MalformedToolCall(
+        result="Malformed tool call: Missing required argument 'move'",
+        reason="Missing required argument 'move'",
+    )
+
+
+def test_the_outcome_of_a_tool_that_ran_passes_through_unchanged() -> None:
+    outcome = ValidToolCall("Probed: hi")
+
+    assert classify(ScriptedSession(outcome), "submit_move", '{"move": "e4"}') == outcome
+
+
 # --- skipped tool calls ------------------------------------------------------------------------
 
 
@@ -512,7 +580,7 @@ class FailingCloseToolServer:
         self._inner = McpToolServer()
 
     @asynccontextmanager
-    async def open(self, tools: TurnTools, tool_set: str) -> AsyncIterator[ToolSession]:
+    async def open(self, tools: Toolbox, tool_set: str) -> AsyncIterator[ToolSession]:
         async with self._inner.open(tools, tool_set) as session:
             yield session
         raise RuntimeError("session close failed")

@@ -1,9 +1,11 @@
 """The Tool call outcome: how the Turn's Tools classify one tool call (CONTEXT.md; spec #90).
 
-Each Tool classifies its own call and returns one of these. Each variant carries the text the
-Model is told, so the result the Agent sees and the result stored on the tool call are the same
-text by construction. The Agent loop records the outcome and applies the Turn budget rules; it
-never reads the Tools' state.
+Each Tool classifies its own call and returns one of these; a call that never reaches a Tool (an
+unknown name, arguments that are not a JSON object, a server refusal) is classified as a
+``MalformedToolCall`` by ``run_tool_call`` (turn_tools.py). Each variant carries the text the Model
+is told, so the result the Agent sees and the result stored on the tool call are the same text by
+construction. The Agent loop records the outcome and applies the Turn budget rules; it never reads
+the Tools' state.
 """
 
 from dataclasses import dataclass
@@ -39,4 +41,13 @@ class AcceptedMove:
     notation_mismatch: bool
 
 
-ToolCallOutcome = ValidToolCall | IllegalMoveAttempt | AcceptedMove
+@dataclass(frozen=True)
+class MalformedToolCall:
+    """A call that is not a Tool call the Turn can run: an unknown Tool, arguments that are not a
+    JSON object, or a call the server refused. Counted against the Turn budget (ADR-0010)."""
+
+    result: str
+    reason: str
+
+
+ToolCallOutcome = ValidToolCall | IllegalMoveAttempt | AcceptedMove | MalformedToolCall
