@@ -508,6 +508,30 @@ def test_a_model_call_is_priced_with_the_price_table_given_to_play_turn() -> Non
     assert call.price_table_version == "test-v1"
 
 
+def test_a_model_the_price_table_does_not_price_is_recorded_with_neither_cost_nor_version() -> None:
+    table = PriceTable(
+        version="test-v2",
+        verified=False,
+        prices=MappingProxyType({"some-other-model": ModelPrice(Decimal("1"), Decimal("1"))}),
+    )
+    model = FakeModelClient([submit_move("e4")])
+
+    turn = asyncio.run(
+        play_turn(
+            make_agent(),
+            chess.Board(),
+            TURN_MESSAGE,
+            model,
+            McpToolServer(),
+            price_table=table,
+        )
+    )
+
+    assert turn.outcome == TurnOutcome.MOVE
+    [call] = turn.model_calls
+    assert (call.cost_usd, call.price_table_version) == (None, None)
+
+
 # --- infrastructure events ---------------------------------------------------------------------
 
 
