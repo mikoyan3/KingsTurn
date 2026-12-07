@@ -1777,3 +1777,44 @@ sets. The viewer part of #21 was split off as #126.
 - A synchronous `POST` at v1 settings for a long Game can take minutes, close to the Container Apps ingress
   timeout. If that becomes a problem, re-evaluation should be queued like Games.
 - Whether Experiment results should cite the Lichess-style game Accuracy instead of the plain mean.
+
+## 2026-12-07: Move quality in the Game viewer (#126, from #21)
+
+**What was built:** the Game viewer now shows what the Referee found. Each judged move carries its class
+symbol in the move list. A Game summary above the board gives the result, how the Game ended and, per Agent,
+Accuracy, average centipawn loss, class counts and Illegal move attempts. A Winning-chances graph for White
+selects a move when one of its points is clicked. A switch draws the Referee's best move, and it is off by
+default. A select picks among the Game's Evaluation sets.
+
+**Why this shape:**
+
+- All tests are at the screen seam: the whole App against a faked API, as for #20. They check what a user
+  sees and hears (move names such as "1… e5 Mistake", the graph's point labels, the board's text caption),
+  not component internals.
+- The best-move arrow shows the Referee's top move **in the position the selected Turn faced**, next to that
+  Turn's ghost arrows. Both say something about the Agent's decision in that Turn, so they belong together.
+  The researcher should not read the Game through the Engine (product design §4), so the switch starts off.
+- The newest Evaluation set is shown, and older sets can be chosen. A re-evaluation with more nodes can then
+  be compared move by move, which matters if the thesis reports how stable the classes are.
+- The Evaluations are polled only after the Game has ended and only for a bounded time (10 s × 30). The
+  worker needs about two minutes per Game, and an unscored Game must not keep the scale-to-zero API awake.
+
+**What was surprising:**
+
+- Recharts renders its points in jsdom, because the shadcn chart passes an initial size. So the clickable
+  graph could be tested like any button, with no layout mocking.
+- jsdom trims a leading space inside a visually hidden span when it computes an accessible name. The
+  space before the class name had to sit outside the span. "1. e4Best move" would have been the name.
+- Looking at a real 61-ply Game showed what the tests could not: the summary table was crushed in the side
+  column, the y-axis label overlapped its ticks, and the graph had 61 Tab stops. The summary moved above the
+  board, the label moved out, and the graph became one Tab stop (← / → already step through moves).
+- On that Game, at 200,000 nodes, the Referee called 12 of White's moves Best and 4 of each side's Blunders.
+  Those are the first move-quality numbers of a recorded Game, but it is pre-baseline and was scored at
+  fewer nodes than v1, so they are not cited.
+
+**Open questions:**
+
+- Recharts makes the production bundle exceed Vite's 500 kB warning. Code-splitting the Game viewer route
+  would fix it; left for a later ticket.
+- Whether chart exports for the thesis (light theme, SVG) should come from this graph or from the analysis
+  notebooks.

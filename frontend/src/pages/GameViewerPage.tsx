@@ -1,12 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router'
 import { useExperiments } from '@/api/experiments.ts'
+import { useEvaluations, type Evaluation } from '@/api/evaluations.ts'
 import { isGameLive, useGame, type Game } from '@/api/games.ts'
 import { GameBoard } from '@/components/game/GameBoard.tsx'
+import { GameSummary } from '@/components/game/GameSummary.tsx'
 import { MoveList } from '@/components/game/MoveList.tsx'
 import { TurnTrace } from '@/components/game/TurnTrace.tsx'
+import { WinningChancesGraph } from '@/components/game/WinningChancesGraph.tsx'
 import { Page } from '@/components/layout/Page.tsx'
-import { moveLabel, replayGame } from '@/lib/replay.ts'
+import { Switch } from '@/components/ui/switch.tsx'
+import { formatDateTime, formatNumber } from '@/lib/format.ts'
+import { moveLabel, replayGame, uciSquares } from '@/lib/replay.ts'
 
 /** Watch and replay one Game, with the trace of each Turn (product design §3–4). */
 export function GameViewerPage() {
@@ -28,6 +33,25 @@ function GameViewer({ game }: { game: Game }) {
   // Selecting the newest move goes back to following it, so new Turns keep it in view.
   const select = (index: number) => setPinned(index >= moves.length - 1 ? null : index)
   const budget = useTurnBudget(game.experiment_id, move?.turn.agent_id)
+  const evaluations = useEvaluations(game.id, !isGameLive(game.status))
+  const sets = evaluations.data ?? []
+  // `null` shows the newest set, so one the worker adds later is shown when it arrives.
+  const [chosenSet, setChosenSet] = useState<string | null>(null)
+  const evaluation: Evaluation | undefined =
+    sets.find((candidate) => candidate.id === chosenSet) ?? sets.at(-1)
+  const classes = useMemo(
+    () => new Map(evaluation?.moves.map((judged) => [judged.ply, judged.move_class])),
+    [evaluation],
+  )
+  const labels = useMemo(
+    () => new Map(moves.map(({ turn }) => [turn.ply, moveLabel(turn)])),
+    [moves],
+  )
+  // Off by default: the researcher should not read the Game through the Engine (product design §4).
+  const [showBestMove, setShowBestMove] = useState(false)
+  const judged = evaluation?.moves.find((candidate) => candidate.ply === move?.turn.ply)
+  const bestMove = showBestMove && judged ? uciSquares(judged.best_move_uci) : null
+  const selectPly = (ply: number) => select(moves.findIndex(({ turn }) => turn.ply === ply))
 
   // ← / → step through the Game from anywhere on the screen, except while typing in a field.
   useEffect(() => {
@@ -44,18 +68,53 @@ function GameViewer({ game }: { game: Game }) {
 
   return (
     <Page title={`${game.white_agent.name} vs ${game.black_agent.name}`}>
+      <GameSummary game={game} evaluation={evaluation} />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,560px)_minmax(0,1fr)]">
         {/* Announces the selected move, so stepping with ← / → is heard, not only seen. */}
         <p aria-live="polite" className="sr-only">
           {move ? `Showing move ${moveLabel(move.turn)}` : ''}
         </p>
-        <GameBoard
-          fen={move?.fen ?? game.start_fen}
-          lastMove={move?.lastMove ?? null}
-          ghostArrows={move?.ghostArrows ?? []}
-        />
+        <div className="flex flex-col gap-3">
+          <GameBoard
+            fen={move?.fen ?? game.start_fen}
+            lastMove={move?.lastMove ?? null}
+            ghostArrows={move?.ghostArrows ?? []}
+            bestMove={bestMove}
+          />
+          {evaluation && (
+            <label className="flex items-center gap-2 text-sm">
+              <Switch checked={showBestMove} onCheckedChange={setShowBestMove} />
+              Referee&apos;s best move
+            </label>
+          )}
+        </div>
         <div className="flex flex-col gap-6">
-          <MoveList moves={moves} selected={selected} onSelect={select} />
+          {evaluation && (
+            <label className="flex flex-col gap-1 text-sm">
+              <span className="text-muted-foreground">Evaluation set</span>
+              <select
+                value={evaluation.id}
+                onChange={(event) => setChosenSet(event.target.value)}
+                className="h-8 rounded-md border bg-background px-2 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+              >
+                {[...sets].reverse().map((set) => (
+                  <option key={set.id} value={set.id}>
+                    {formatDateTime(set.evaluated_at)} · {set.engine} ·{' '}
+                    {formatNumber(set.settings.nodes)} nodes
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <MoveList moves={moves} selected={selected} onSelect={select} classes={classes} />
+          {evaluation && (
+            <WinningChancesGraph
+              evaluation={evaluation}
+              labels={labels}
+              selectedPly={move?.turn.ply}
+              onSelect={selectPly}
+            />
+          )}
           {isGameLive(game.status) && <ThinkingIndicator game={game} />}
           {move ? (
             <TurnTrace turn={move.turn} budget={budget} />

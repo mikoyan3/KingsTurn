@@ -48,7 +48,7 @@ function positionAfter(turn: Turn): string {
 }
 
 /** `e7e8q` → e7 to e8. */
-function uciSquares(uci: string): SquarePair {
+export function uciSquares(uci: string): SquarePair {
   return { from: uci.slice(0, 2), to: uci.slice(2, 4) }
 }
 

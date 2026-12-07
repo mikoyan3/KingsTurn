@@ -7,7 +7,8 @@ import type { SquarePair } from '@/lib/replay.ts'
  * directly. Read-only: pieces cannot be dragged and arrows cannot be drawn by hand.
  *
  * Marks: the last move is a square highlight; each Illegal move attempt is a red translucent
- * "ghost" arrow. Both come from theme tokens (`--board-last-move`, `--board-ghost-arrow`).
+ * "ghost" arrow; the Referee's best move, when shown, is a green arrow. All come from theme tokens
+ * (`--board-last-move`, `--board-ghost-arrow`, `--board-best-arrow`).
  *
  * The board is a picture, so the same facts are repeated as text for screen readers (and tests):
  * the position as FEN, the last move, and every ghost arrow.
@@ -16,12 +17,16 @@ export function GameBoard({
   fen,
   lastMove,
   ghostArrows,
+  bestMove = null,
 }: {
   fen: string
   lastMove: SquarePair | null
   ghostArrows: SquarePair[]
+  /** The Referee's best move to draw, or `null` for none (the default: it is off unless asked). */
+  bestMove?: SquarePair | null
 }) {
   const ghostColor = cssVariable('--board-ghost-arrow', 'rgba(220, 38, 38, 0.45)')
+  const bestColor = cssVariable('--board-best-arrow', 'rgba(22, 163, 74, 0.8)')
   const highlight: CSSProperties = { backgroundColor: 'var(--board-last-move)' }
   const squareStyles = lastMove ? { [lastMove.from]: highlight, [lastMove.to]: highlight } : {}
 
@@ -35,11 +40,16 @@ export function GameBoard({
             id: 'game-board',
             position: fen,
             squareStyles,
-            arrows: ghostArrows.map(({ from, to }) => ({
-              startSquare: from,
-              endSquare: to,
-              color: ghostColor,
-            })),
+            arrows: [
+              ...ghostArrows.map(({ from, to }) => ({
+                startSquare: from,
+                endSquare: to,
+                color: ghostColor,
+              })),
+              ...(bestMove
+                ? [{ startSquare: bestMove.from, endSquare: bestMove.to, color: bestColor }]
+                : []),
+            ],
             allowDragging: false,
             allowDrawingArrows: false,
             clearArrowsOnPositionChange: false,
@@ -59,6 +69,12 @@ export function GameBoard({
             {' '}
             Illegal move attempts:{' '}
             {ghostArrows.map(({ from, to }) => `${from} to ${to}`).join(', ')}.
+          </span>
+        )}
+        {bestMove && (
+          <span>
+            {' '}
+            Referee best move: {bestMove.from} to {bestMove.to}.
           </span>
         )}
       </figcaption>
