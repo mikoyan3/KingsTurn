@@ -35,6 +35,8 @@ class Reply:
     """One scripted answer of the fake Model.
 
     ``transient_failures`` are failed attempts the fake pretends it retried before answering.
+    ``finish_reason`` overrides the default (``tool_calls`` with tool calls, else ``stop``), e.g.
+    ``length`` for a reply cut off at the output-token limit.
     """
 
     content: str | None = None
@@ -45,6 +47,7 @@ class Reply:
     reasoning_tokens: int = 0
     latency_ms: int = 5
     transient_failures: tuple[TransientFailure, ...] = ()
+    finish_reason: str | None = None
 
 
 ScriptItem = Reply | BaseException | Callable[[ModelRequest], "Reply | BaseException"]
@@ -137,6 +140,8 @@ def wire_request(request: ModelRequest) -> str:
         value = getattr(request, key)
         if value is not None:
             body[key] = value
+    if request.stop:
+        body["stop"] = list(request.stop)
     return json.dumps(body, ensure_ascii=False)
 
 
@@ -177,7 +182,7 @@ def _response(request: ModelRequest, reply: Reply) -> ModelResponse:
     return ModelResponse(
         content=reply.content,
         tool_calls=reply.tool_calls,
-        finish_reason="tool_calls" if reply.tool_calls else "stop",
+        finish_reason=reply.finish_reason or ("tool_calls" if reply.tool_calls else "stop"),
         usage=TokenUsage(reply.input_tokens, reply.output_tokens, reply.reasoning_tokens),
         latency_ms=reply.latency_ms,
         raw_request=wire_request(request),

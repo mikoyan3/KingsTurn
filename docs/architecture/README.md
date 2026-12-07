@@ -464,6 +464,18 @@ The seam, from the outside in:
   Turn; an Illegal move attempt or a Malformed tool call is counted against the Turn budget. The loop has
   no classification of its own. A call requested after the Turn ended is
   still recorded as skipped by the loop.
+- **The `text` Tool-call protocol (#24, ADR-0007):** when the Harness version says `text`, the loop sends
+  no function definitions. `application/text_protocol.py` appends the protocol's instructions and the
+  Tools from the session's list (name, description, JSON schema) to the system prompt, and every model
+  call carries the stop sequence `</tool_call>`. The reply goes through the pure parser
+  `domain/text_tool_calls.py` (`parse_reply`), which returns a `TextToolCall`, a `MalformedBlock` (kind
+  `unparseable`, `unknown_tool` or `bad_arguments`, with its reason) or `NoToolCall`. A `TextToolCall` runs
+  through `run_tool_call` like a native call (so a call the server refuses is Malformed the same way); a
+  `MalformedBlock` becomes a `MalformedToolCall` outcome without reaching a Tool; `NoToolCall` (no block,
+  or a block cut off at the output-token limit) gets the Harness's reminder, as a native reply without a
+  tool call does. The reply is kept in the conversation only up to the end of its first block; text after
+  it is logged and stays only in the raw response. The tool result goes back as a user message between
+  `<tool_result>` tags. Tool calls of a `text` Turn have the id `text_<model call>`.
 
 Function definitions, Tool descriptions, result texts and the stored trace are unchanged, and a test pins
 the definitions offered for the `bare` Tool set (`test_turn_rules.py`).

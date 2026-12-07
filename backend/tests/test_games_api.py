@@ -431,20 +431,23 @@ def test_turn_messages_are_identical_for_agents_sharing_a_harness_version(
 # --- Notes (#23) --------------------------------------------------------------------------------
 
 
-def add_memory_experiment(database: Database) -> None:
-    """An Experiment whose two Agents play under a copy of native-bare-v1 with Tool set
-    ``bare+memory``. Test setup only: no seeded Harness version uses the Memory layer yet."""
+def add_test_experiment(
+    database: Database, harness_name: str, *, tool_set: str = "bare", protocol: str = "native"
+) -> None:
+    """An Experiment whose two Agents play under a copy of native-bare-v1 named ``harness_name``,
+    with the given Tool set and Tool-call protocol. Test setup only: no seeded Harness version uses
+    the Memory layer or the ``text`` protocol yet."""
     with Session(database.engine) as session, session.begin():
         bare = session.get(HarnessVersionRow, HARNESS_VERSION_ID)
         assert bare is not None
         harness = HarnessVersionRow(
             id=uuid4(),
-            name="native-bare-memory-test",
+            name=harness_name,
             system_prompt=bare.system_prompt,
             turn_message_template=bare.turn_message_template,
             no_tool_call_reminder=bare.no_tool_call_reminder,
-            tool_set="bare+memory",
-            tool_call_protocol="native",
+            tool_set=tool_set,
+            tool_call_protocol=protocol,
             temperature=1.0,
             reasoning_effort=None,
             max_model_calls=15,
@@ -455,12 +458,14 @@ def add_memory_experiment(database: Database) -> None:
             created_at=datetime.now(UTC),
         )
         agents = [
-            AgentRow(id=uuid4(), name=f"{model} · memory", model=model, harness_version=harness)
+            AgentRow(
+                id=uuid4(), name=f"{model} · {harness_name}", model=model, harness_version=harness
+            )
             for model in ("gpt-4.1-mini", "Llama-3.3-70B-Instruct")
         ]
         session.add(
             ExperimentRow(
-                id=uuid4(), name="Notes test", created_at=datetime.now(UTC), agents=agents
+                id=uuid4(), name=f"{harness_name} test", created_at=datetime.now(UTC), agents=agents
             )
         )
 
@@ -468,7 +473,7 @@ def add_memory_experiment(database: Database) -> None:
 def test_a_note_is_shown_in_the_same_agents_next_turn_and_served_on_both_turns(
     api: TestClient, fake: FakeModelClient, database: Database
 ) -> None:
-    add_memory_experiment(database)
+    add_test_experiment(database, "native-bare-memory-test", tool_set="bare+memory")
     note = "Plan: push the g-pawn next."
     fake.add(
         Reply(tool_calls=(tool_call("write_note", {"text": note}, "call_note"),)),
@@ -492,6 +497,47 @@ def test_a_note_is_shown_in_the_same_agents_next_turn_and_served_on_both_turns(
     for turn in (black_1, white_2, black_2):
         assert turn["note_written"] is None
         assert turn["note_truncated"] is None
+
+
+# --- the ``text`` Tool-call protocol (#24) ------------------------------------------------------
+
+
+def text_block(name: str, arguments: str) -> Reply:
+    """A reply holding one tool call block, unclosed as a Provider honouring the stop returns it."""
+    return Reply(content=f'<tool_call>\n{{"name": "{name}", "arguments": {arguments}}}\n')
+
+
+def test_a_game_plays_under_the_text_protocol_and_three_malformed_calls_forfeit_it(
+    api: TestClient, fake: FakeModelClient, database: Database
+) -> None:
+    add_test_experiment(database, "text-bare-test", protocol="text")
+    broken = Reply(content='<tool_call>\n{"name": "submit_move", "arguments": {"move": \n')
+    fake.add(
+        broken,
+        text_block("submit_move", '{"move": "f3"}'),
+        text_block("submit_move", '{"move": "e5"}'),
+        text_block("submit_move", '{"move": "g4"}'),
+        broken,
+        text_block("get_board", "{}"),
+        text_block("submit_move", '"Qh4#"'),
+    )
+
+    game = start_game(api, harness="text-bare-test")
+
+    assert (game["status"], game["result"]) == ("finished", "1-0")
+    assert game["forfeit_reason"] == "malformed_tool_call_limit"
+    assert [turn["move_san"] for turn in game["turns"]] == ["f3", "e5", "g4", None]
+    white_1, _, _, black_2 = game["turns"]
+    assert [call["validity"] for call in white_1["tool_calls"]] == ["malformed", "valid"]
+    assert white_1["tool_calls"][0]["result"] == (
+        "Malformed tool call: the tool call block is not valid JSON."
+    )
+    assert white_1["malformed_tool_calls"] == 1
+    assert black_2["outcome"] == "forfeit"
+    assert black_2["malformed_tool_calls"] == 3
+    assert [call["name"] for call in black_2["tool_calls"]] == ["", "", "submit_move"]
+    assert all(request.functions == () for request in fake.requests)
+    assert all(request.stop == ("</tool_call>",) for request in fake.requests)
 
 
 # --- API errors ---------------------------------------------------------------------------------

@@ -44,6 +44,17 @@ Rules that keep results comparable:
 | Text for every Model | Throws away a real capability of the OpenAI models and makes `native` impossible to study. |
 | Lenient parsing (repair malformed JSON) | A hidden researcher choice that quietly helps weaker Models. |
 
+## Amendment (2026-12-07, #24): a reply without a block
+
+The `text` protocol was built in #24 (block format and parser version 1 in
+`docs/thesis/experiments.md`). A reply with no tool-call block, or with a block cut off at the
+output-token limit, is **not** a Malformed tool call: it is a wasted model call answered with the
+Harness version's reminder, exactly as a `native` reply without a tool call is. The issue had listed
+"no tool call" among the malformations; the owner chose parity instead, so that the
+gpt-4.1-mini `native` vs `text` Experiment measures the protocol and not a stricter rule on one side.
+Malformed tool calls under `text` are only the blocks that are unparseable, name an unknown Tool or
+carry bad arguments.
+
 ## Consequences
 
 - One exception to the no-leniency principle is recorded in

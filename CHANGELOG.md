@@ -7,6 +7,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- The `text` Tool-call protocol, version 1 (#24, ADR-0007 amended): under a Harness version with
+  protocol `text`, the Tools are described after the system prompt instead of sent as function
+  definitions, every model call carries the stop sequence `</tool_call>`, and the Model writes one
+  `<tool_call>{"name": …, "arguments": {…}}</tool_call>` block per reply. A strict parser classifies a bad
+  block as a Malformed tool call (unparseable, unknown Tool, bad arguments), counted against the Turn
+  budget and stored with its reason; text after the first block is cut off and logged. A reply without a
+  block gets the reminder, as under `native`. No seeded Harness version uses `text` yet; the format and
+  wording are in `docs/thesis/experiments.md`.
 - Notes in the Game viewer (#136, from #23): the Turn trace shows the Note a Turn received, right after
   its Turn message, and the Note it wrote, after the timeline. A Note the API cut to the Note length is
   labelled with the Harness version's limit, e.g. "Cut to 500 characters". Turns without Notes look as
