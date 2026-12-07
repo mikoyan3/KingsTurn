@@ -11,11 +11,27 @@ from kingsturn.domain.harness import Agent
 from kingsturn.domain.turns import ForfeitReason, TurnOutcome, TurnRecord
 
 
+@dataclass(frozen=True)
+class ExperimentReadModel:
+    """An Experiment as read: its id, name and the Agents it includes, with their Harness versions.
+
+    The Agents are domain values (``domain/harness.py``), in the order the database returns them.
+    """
+
+    id: UUID
+    name: str
+    agents: tuple[Agent, ...]
+
+
 class ConfigurationRepository(Protocol):
     """Reads the Experiments and Agents a Game is set up from."""
 
     def get_agent(self, agent_id: UUID) -> Agent | None:
         """The Agent with its Harness version, or ``None``."""
+        ...
+
+    def list_experiments(self) -> list[ExperimentReadModel]:
+        """Every Experiment with its Agents, oldest first."""
         ...
 
     def experiment_agent_ids(self, experiment_id: UUID) -> frozenset[UUID] | None:
