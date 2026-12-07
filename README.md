@@ -4,7 +4,7 @@
 harnesses (system prompts, MCP tools, reasoning settings), records every decision they make, and
 compares them on results, move quality, legality, cost and latency.
 
-Master's thesis project — work in progress.
+Bachelor's thesis project — work in progress.
 
 ## Quick start
 
