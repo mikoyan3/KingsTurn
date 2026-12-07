@@ -87,6 +87,24 @@ protocol P", not Model X's native agentic ability.
 - Text for every Model: wastes a real capability and makes the protocol impossible to study.
 - Lenient parsing: a hidden choice that helps weaker Models.
 
+**Update 2026-12-07 (#24): the `text` protocol, version 1, as built.** Since Phi was dropped, it serves
+only the gpt-4.1-mini `native` vs `text` calibration Experiment.
+
+- **The block is XML-tagged JSON:** `<tool_call>` + `{"name": ..., "arguments": {...}}` + `</tool_call>`.
+  *Why:* the closing tag is an unambiguous stop sequence, and tagged JSON is the format open models
+  were trained on. A fenced code block was rejected: its closing fence collides with other fenced text.
+- **The format example names no real Tool or move** (`tool_name`, `argument_name`), so the prompt does not
+  suggest an opening move.
+- **Text before the block is allowed; text after it is cut off** (and logged, and kept in the raw
+  response). Of two blocks only the first runs.
+- **A reply without a finished block is not a Malformed tool call** (the owner's choice; ADR-0007
+  amendment). It is a wasted model call answered with the reminder, as under `native`, so the two
+  protocols run under the same Turn budget rules. The issue had listed "no tool call" as a malformation;
+  counting it would have made `text` stricter and confounded the protocol effect.
+- **Malformed reasons are stored as text only**, one fixed wording per kind (unparseable, unknown Tool,
+  bad arguments), with no new column. *Why:* the wordings are versioned with the parser, so the kind can be
+  read from the text; a column would have doubled the change for a low-priority Experiment.
+
 ## 4. Tiers and the model lineup
 
 **Question:** What makes Models "the same tier" in a way that survives a thesis defence?

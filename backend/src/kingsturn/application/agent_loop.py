@@ -7,6 +7,12 @@ accepted or a Turn budget limit is reached (a Forfeit). Provider failures are re
 error raised while the Turn is played (a KingsTurn bug, a tool server fault): it is logged and
 stored as an ``internal_error`` event on the Turn, keeping the trace up to that point (#54).
 
+Under the ``text`` Tool-call protocol (#24, ADR-0007) no function definitions are sent: the Tools
+are described after the system prompt, generation stops at ``</tool_call>``, and the one block of
+each reply is read by the strict parser in ``domain/text_tool_calls.py``. A Malformed block counts
+toward the Turn budget like any Malformed tool call; a reply without a finished block is treated
+as a ``native`` reply without a tool call (the reminder, nothing counted).
+
 After every model call and tool call the loop hands the Turn as it stands to ``on_progress``, so a
 reader can follow the Turn in progress before it ends (#123).
 """
@@ -18,16 +24,23 @@ import chess
 
 from kingsturn.application.model_call_recording import ModelCallRecording, record_model_call
 from kingsturn.application.ports.model_client import (
+    AssistantMessage,
     Message,
     ModelCallFailure,
     ModelClient,
     ModelRequest,
+    ModelResponse,
     SystemMessage,
     ToolCall,
     ToolResultMessage,
     UserMessage,
 )
 from kingsturn.application.ports.tools import ToolServer, ToolSession
+from kingsturn.application.text_protocol import (
+    STOP_SEQUENCES,
+    text_system_prompt,
+    tool_result_message,
+)
 from kingsturn.application.tool_call_outcome import (
     AcceptedMove,
     IllegalMoveAttempt,
@@ -36,10 +49,16 @@ from kingsturn.application.tool_call_outcome import (
     ToolCallOutcome,
     ValidToolCall,
 )
-from kingsturn.application.turn_tools import TurnTools, run_tool_call
+from kingsturn.application.turn_tools import MALFORMED, TurnTools, run_tool_call
 from kingsturn.domain.chess_rules import IllegalMoveKind
-from kingsturn.domain.harness import Agent
+from kingsturn.domain.harness import Agent, ToolCallProtocol
 from kingsturn.domain.pricing import CURRENT_PRICE_TABLE, PriceTable
+from kingsturn.domain.text_tool_calls import (
+    MalformedBlock,
+    NoToolCall,
+    TextToolCall,
+    parse_reply,
+)
 from kingsturn.domain.turns import (
     ForfeitReason,
     InfrastructureEvent,
@@ -115,8 +134,12 @@ class _Turn:
         self._model_client = model_client
         self._price_table = price_table
         self._on_progress = on_progress
+        self._text = agent.harness.tool_call_protocol is ToolCallProtocol.TEXT
+        system_prompt = agent.harness.system_prompt
+        if self._text:
+            system_prompt = text_system_prompt(system_prompt, session.functions)
         self._messages: list[Message] = [
-            SystemMessage(agent.harness.system_prompt),
+            SystemMessage(system_prompt),
             UserMessage(record.turn_message),
         ]
 
@@ -134,10 +157,11 @@ class _Turn:
         request = ModelRequest(
             model=self._agent.model,
             messages=tuple(self._messages),
-            functions=self._session.functions,
+            functions=() if self._text else self._session.functions,
             temperature=self._harness.temperature,
             reasoning_effort=self._harness.reasoning_effort,
             max_output_tokens=self._budget.max_output_tokens,
+            stop=STOP_SEQUENCES if self._text else (),
         )
         try:
             response = await self._model_client.complete(request)
@@ -145,6 +169,9 @@ class _Turn:
             self._store(record_model_call(sequence, request.model, failure, self._price_table))
             return
         self._store(record_model_call(sequence, request.model, response, self._price_table))
+        if self._text:
+            await self._text_reply(response, sequence)
+            return
         if response.content or response.tool_calls:
             self._messages.append(response.as_message())
         # An empty reply (e.g. cut off at the output-token limit while reasoning) is not sent back:
@@ -155,6 +182,39 @@ class _Turn:
             return
         for call in response.tool_calls:
             await self._tool_call(call, sequence)
+
+    async def _text_reply(self, response: ModelResponse, sequence: int) -> None:
+        """Read the one tool call block of a reply under the ``text`` protocol (ADR-0007)."""
+        offered = [function.name for function in self._session.functions]
+        stopped = response.finish_reason != "length"
+        parsed = parse_reply(response.content or "", offered, stopped=stopped)
+        if isinstance(parsed, NoToolCall):
+            # As under ``native``: a wasted model call and the reminder, not a Malformed tool call.
+            if parsed.reply:
+                self._messages.append(
+                    AssistantMessage(parsed.reply, reasoning_content=response.reasoning_content)
+                )
+            self._messages.append(UserMessage(self._harness.no_tool_call_reminder))
+            return
+        if parsed.trailing:
+            # The raw response keeps it; the conversation must not (ADR-0007).
+            logger.info(
+                "Turn %d (%s): text after the tool call block was cut off: %r",
+                self._record.ply,
+                self._record.color,
+                parsed.trailing,
+            )
+        self._messages.append(
+            AssistantMessage(content=parsed.reply, reasoning_content=response.reasoning_content)
+        )
+        call_id = f"text_{sequence}"
+        match parsed:
+            case TextToolCall(name=name, arguments=arguments):
+                await self._tool_call(ToolCall(call_id, name, arguments), sequence)
+            case MalformedBlock(name=name, body=body, reason=reason):
+                # Never reaches a Tool; stored with the raw block as its arguments.
+                malformed = MalformedToolCall(result=f"{MALFORMED}{reason}", reason=reason)
+                self._apply(ToolCall(call_id, name, body), sequence, malformed)
 
     async def _tool_call(self, call: ToolCall, model_call_sequence: int) -> None:
         record = self._record
@@ -167,15 +227,25 @@ class _Turn:
             )
             return
         outcome = await run_tool_call(self._session, call.name, call.arguments)
+        self._apply(call, model_call_sequence, outcome)
+
+    def _apply(self, call: ToolCall, model_call_sequence: int, outcome: ToolCallOutcome) -> None:
+        """Record one classified tool call, answer it, and apply the Turn budget rules."""
+        record = self._record
         self._record_outcome(call, model_call_sequence, outcome)
         self._on_progress(record)
-        self._messages.append(ToolResultMessage(call_id=call.id, content=outcome.result))
+        self._messages.append(self._result_message(call, outcome.result))
         if record.outcome is not None:
             return
         if record.illegal_move_attempts >= self._budget.max_illegal_move_attempts:
             self._forfeit(ForfeitReason.ILLEGAL_MOVE_LIMIT)
         elif record.malformed_tool_calls >= self._budget.max_malformed_tool_calls:
             self._forfeit(ForfeitReason.MALFORMED_TOOL_CALL_LIMIT)
+
+    def _result_message(self, call: ToolCall, result: str) -> Message:
+        if self._text:
+            return UserMessage(tool_result_message(result))
+        return ToolResultMessage(call_id=call.id, content=result)
 
     def _record_outcome(
         self, call: ToolCall, model_call_sequence: int, outcome: ToolCallOutcome

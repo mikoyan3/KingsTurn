@@ -2040,3 +2040,50 @@ played. No Harness version uses the new sets yet: that is a new Harness version,
   if `observe` Games are played; the per-Tool call counts in the trace will show which Tools are used at all.
 - `try_move` hands out exact opponent replies, which makes one-ply tactics checkable by hand. Whether that
   moves `calculate` closer to an engine than intended is an empirical question for the RQ2 results.
+
+
+## 2026-12-07: The `text` Tool-call protocol (#24, from #14)
+
+**What was built:** Agents can now play under the `text` protocol of ADR-0007. The Tools from the MCP
+server's list are described after the system prompt, generation stops at `</tool_call>`, and a pure
+domain parser (`domain/text_tool_calls.py`) reads the one block of each reply. Malformed blocks count
+toward the Turn budget like native Malformed tool calls and are stored with their reason. Since Phi was
+dropped, no Model in the lineup needs `text`; it exists for one Experiment only, the gpt-4.1-mini
+`native` vs `text` calibration (RQ2). No Harness version is seeded for it yet.
+
+**Why this shape:**
+
+- **Tested at three agreed seams:** the parser as a pure function (13 tests: every malformation kind,
+  trailing text, two blocks, no block, a block cut off at the token limit); `play_turn` with the fake
+  Model and the real MCP server (what is sent, what goes back, the Forfeit); one HTTP API Game.
+- **The block reuses the native path.** A parsed block becomes an ordinary `ToolCall` and goes through
+  `run_tool_call`, so an argument the server refuses is Malformed in exactly the same way under both
+  protocols, with the same wording. Only failures that native function calling cannot produce
+  (unparseable JSON, a wrong block shape) have their own wording.
+- **Parity over the ticket's wording.** The issue counted "no tool call" as a malformation. Under
+  `native` a reply without a tool call is only a wasted model call plus the reminder. Counting it under
+  `text` would have made the calibration Experiment measure a stricter rule along with the protocol.
+  The owner chose parity, and ADR-0007 is amended. The same reasoning made a block cut off at the
+  output-token limit a wasted call, not a Malformed one.
+- **The format example is deliberately content-free** (`tool_name`, `argument_name`). An example such as
+  `submit_move` with `Nf3` would have nudged every `text` Agent toward one opening move.
+
+**What was surprising:**
+
+- **The stop sequence removes the closing tag.** A Provider that honours `</tool_call>` returns the block
+  without it, so the parser cannot require the tag. It cannot simply accept any unclosed block either, or a
+  block cut off at the token limit would run. The finish reason (`stop` vs `length`) is what tells the two
+  apart, so the parser takes a `stopped` flag.
+- **The API test passed at once.** The HTTP layer, the persistence and the runner already carried the
+  protocol (it has been a stored Harness field since #18). All the work was in the loop, which the
+  `play_turn` tests had already driven. The API test is an integration check, not a driver.
+- **Escapes in scripted edits again:** a `\n` written through a shell heredoc into Python ended up as a
+  real newline inside string literals four times (once in this very entry). Small edits are safer through the editor than through
+  heredoc scripts.
+
+**Open questions:**
+
+- Do reasoning deployments accept `stop`? Not needed for gpt-4.1-mini; check before any reasoning Model
+  plays on `text`.
+- The malformed-call gate (below 10% on 20 fixed positions) needs a runner of its own, and the calibration
+  Experiment needs a seeded `text` Harness version. Neither is in this ticket.

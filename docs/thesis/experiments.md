@@ -206,6 +206,64 @@ Pinned word for word by `backend/tests/test_memory_and_knowledge_tools.py` (`WRI
   `In the opening book; no opening is named for this position yet.`; otherwise `Not in the opening book.`
 - The book has names and moves only: no results, frequencies or win rates (ADR-0009's one exception).
 
+## Tool-call protocols
+
+| Protocol | Version | Since |
+| --- | --- | --- |
+| `native` | 1 | 2026-12-04 (Provider function calling) |
+| `text` | 1 | 2026-12-07 (built, #24; no seeded Harness version uses it yet) |
+
+A Harness version names its protocol; the version of the protocol is fixed by the code, like a Tool set's.
+Any change to the wording, block format or parser rules below makes `text` version 2, a new protocol value.
+
+### `text` version 1 (#24, ADR-0007)
+
+**What the Model is sent.** No function definitions. Every model call carries the stop sequence
+`</tool_call>`. The system prompt is the Harness version's system prompt, a blank line, then this text
+(pinned word for word by `backend/tests/test_text_protocol_turns.py`):
+
+```text
+You call tools by writing a tool call block: a JSON object with the tool's name and its arguments, between <tool_call> and </tool_call> tags, like this:
+<tool_call>
+{"name": "tool_name", "arguments": {"argument_name": "value"}}
+</tool_call>
+Write at most one tool call block per reply and nothing after it: your reply ends at </tool_call>. You may write text before the block. The tool's result is sent back to you between <tool_result> and </tool_result> tags.
+
+Available tools:
+
+submit_move: <the Tool's description, as in the Tool set version>
+Arguments (JSON schema): <the Tool's argument schema as JSON>
+```
+
+One paragraph per Tool of the Harness version's Tool set, in the Tool set's order, separated by blank
+lines. The descriptions and schemas are those of the Tool set version (above).
+
+**What goes back.** The reply, cut after its first block (the closing tag is added when the Provider
+stopped at it), as the assistant message; then the tool result as a user message
+`<tool_result>`, newline, the result text, newline, `</tool_result>`. The result texts are the Tool set version's.
+
+**Parser rules** (`backend/src/kingsturn/domain/text_tool_calls.py`, pinned by
+`backend/tests/test_text_tool_calls.py`):
+
+| Reply | Classified as | Counted |
+| --- | --- | --- |
+| No `<tool_call>` | no tool call: the reminder is sent | no (a wasted model call, as under `native`) |
+| `<tool_call>` without `</tool_call>`, finish reason `length` | no tool call: the reminder is sent | no |
+| `<tool_call>` without `</tool_call>`, any other finish reason | the block runs to the end of the reply | — |
+| Block is not valid JSON | Malformed: `the tool call block is not valid JSON.` | yes |
+| JSON that is not an object with exactly the keys `name` (a string) and `arguments` | Malformed: `the tool call block must be a JSON object with exactly two keys: "name", a string, and "arguments".` | yes |
+| `name` not in the Tool set | Malformed: `there is no tool named <name>. Available tools: <names>.` | yes |
+| `arguments` not a JSON object | Malformed: `the arguments are not a JSON object.` | yes |
+| Arguments the server refuses (e.g. `move` missing) | Malformed: the server's refusal, as under `native` | yes |
+| Text after the first `</tool_call>` (incl. a second block) | cut off and logged; kept only in the raw response | — |
+
+A Malformed text is told to the Model with the prefix `Malformed tool call: `, as under `native`. The
+tool call is stored with id `text_<model call number>`, the Tool's name (empty when the block names none),
+and as arguments the JSON of the arguments, or for a Malformed block the raw text between the tags.
+
+**Not checked yet:** whether reasoning deployments (o-series) accept the `stop` parameter. The
+calibration Experiment uses gpt-4.1-mini only; check before putting a reasoning Model on `text`.
+
 ## Turn budget defaults
 
 See ADR-0010. Each Harness version records its own values; these are the defaults.
