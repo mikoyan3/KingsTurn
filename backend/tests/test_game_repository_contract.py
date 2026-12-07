@@ -23,7 +23,7 @@ from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.repositories import SqlGameRepository
 from kingsturn.application.ports.games import ClaimedGame, GameNoLongerRunning
 from kingsturn.domain.chess_rules import GameOutcome, IllegalMoveKind, Termination, forfeit_outcome
-from kingsturn.domain.games import AbortedEnding, DecidedEnding
+from kingsturn.domain.games import AbortedEnding, DecidedEnding, GameSeats
 from kingsturn.domain.turns import (
     ForfeitReason,
     InfrastructureEvent,
@@ -156,6 +156,81 @@ def test_each_queued_game_is_claimed_exactly_once(store: Store) -> None:
     claims = [store.games.claim_next_queued(claimed_at=at(2)) for _ in range(3)]
 
     assert [c.game_id if c else None for c in claims] == [first, second, None]
+
+
+# --- the Game queue (#26) -----------------------------------------------------------------------
+
+
+def seats_from(store: Store, fen: str, *, swapped: bool = False, seed: int | None = None) -> Any:
+    white, black = store.seats.white, store.seats.black
+    if swapped:
+        white, black = black, white
+    return GameSeats(store.seats.experiment_id, white, black, fen, seed=seed)
+
+
+def test_games_queued_together_are_claimed_in_the_order_given(store: Store) -> None:
+    fens = [chess.Board().fen(), chess.Board("8/8/8/8/8/8/8/K6k w - - 0 1").fen()] * 2
+    batch = [seats_from(store, fen, swapped=i % 2 == 1) for i, fen in enumerate(fens)]
+
+    ids = store.games.queue_games(batch, queued_at=AT0)
+
+    claims = [store.games.claim_next_queued(claimed_at=at(1)) for _ in batch]
+    assert [claim.game_id for claim in claims] == ids
+    assert [(c.white.id, c.start_fen) for c in claims] == [(s.white.id, s.start_fen) for s in batch]
+
+
+def test_a_queued_seed_is_carried_by_the_claim_and_read_with_the_game(store: Store) -> None:
+    [game_id] = store.games.queue_games([seats_from(store, START, seed=1234)], queued_at=AT0)
+
+    claimed = store.games.claim_next_queued(claimed_at=at(1))
+
+    assert claimed is not None
+    assert claimed.seed == 1234
+    assert load(store, game_id).seed == 1234
+
+
+def test_the_queue_status_names_the_running_game_counts_the_queued_and_sums_spend(
+    store: Store,
+) -> None:
+    idle = store.games.queue_status()
+    assert (idle.running, idle.queued, idle.spend_usd, idle.stop_requested) == (
+        None,
+        0,
+        Decimal(0),
+        False,
+    )
+    first = start(store, at(0))
+    store.games.add_turn(
+        first,
+        turn_on(
+            store,
+            chess.Board(START),
+            model_calls=[priced_call(1, "0.25", "v1"), unpriced_call(2)],
+        ),
+    )
+    queue(store, at(1))
+    queue(store, at(2))
+
+    status = store.games.queue_status()
+
+    assert status.running is not None
+    assert (status.running.game_id, status.running.white_name, status.running.black_name) == (
+        first,
+        store.seats.white.name,
+        store.seats.black.name,
+    )
+    assert (status.queued, status.spend_usd) == (2, Decimal("0.25"))
+
+
+def test_stop_after_current_is_stored_until_the_queue_is_resumed(store: Store) -> None:
+    assert store.games.stop_requested() is False
+
+    store.games.stop_after_current()
+    assert store.games.stop_requested() is True
+    assert store.games.queue_status().stop_requested is True
+
+    store.games.resume()
+    assert store.games.stop_requested() is False
 
 
 # --- starting, writing and closing a Game -------------------------------------------------------

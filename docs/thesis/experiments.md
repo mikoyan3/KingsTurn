@@ -364,9 +364,39 @@ too, from 2026-12-07 on (see "Earlier attempts of an aborted model call" below).
 | --- | --- | --- |
 | Temperature | 1.0 for every Model | Only value all Models accept (o4-mini is fixed at 1). Harness setting. |
 | Reasoning effort | `medium` where settable (o4-mini, gpt-oss-120b) | Phi-4-reasoning has no control. |
-| Seed | Sent where the API accepts one; always recorded | Azure does not guarantee determinism. |
-| Starting positions | One versioned Opening suite per Experiment | Concrete suite chosen at implementation; must be published. |
-| Colours | Game pairs, colours swapped | Never chosen by hand. |
+| Seed | One per Game, drawn when it is queued (random 31-bit integer) and stored on the Game; sent with every model call of the Game to deployments known to accept it | Azure does not guarantee determinism. Accepted by: `gpt-4.1-mini` (Azure OpenAI reference). Every other Model gets none until a real check shows it accepts `seed` (ADR-0026). |
+| Starting positions | One versioned Opening suite per Experiment (`experiments.opening_suite`, default `v1`) | Suite `v1` below. |
+| Colours | Game pairs, colours swapped | Never chosen by hand. Pair *i* of a pairing starts from suite position *i* (from the first again after the last); its first Game has the first-named Agent as White. |
+| Queue order | Oldest first; a batch in the order scheduled | Pairings of a round-robin in the order of the Agents, each pairing's pairs in suite order (#26, ADR-0026). |
+
+Temperature 1.0 and `reasoning_effort` are Harness version settings. Both seeded Harness versions use
+temperature 1.0 and no reasoning effort, because their Models (gpt-4.1-mini, Llama-3.3-70B-Instruct)
+have no reasoning control. A Harness version for o4-mini or gpt-oss-120b sets `medium`.
+
+### Opening suite `v1` (2026-12-07, #26)
+
+`kingsturn.domain.opening_suite.OPENING_SUITE_V1`. The standard position plus eleven main lines of
+common openings, chosen by hand because they are well known and level, at most ten plies deep, with equal
+material. **Their balance has not been measured with the Referee yet.** Positions are numbered from 0.
+The FEN is what python-chess reaches by playing the moves.
+
+| # | Name | Moves | FEN |
+| --- | --- | --- | --- |
+| 0 | Standard starting position | — | `rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1` |
+| 1 | Italian Game, Giuoco Piano | `e4 e5 Nf3 Nc6 Bc4 Bc5` | `r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4` |
+| 2 | Ruy Lopez, Morphy Defence | `e4 e5 Nf3 Nc6 Bb5 a6` | `r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4` |
+| 3 | Sicilian Defence, Najdorf | `e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6` | `rnbqkb1r/1p2pppp/p2p1n2/8/3NP3/2N5/PPP2PPP/R1BQKB1R w KQkq - 0 6` |
+| 4 | French Defence, Classical | `e4 e6 d4 d5 Nc3 Nf6` | `rnbqkb1r/ppp2ppp/4pn2/3p4/3PP3/2N5/PPP2PPP/R1BQKBNR w KQkq - 2 4` |
+| 5 | Caro-Kann Defence, Classical | `e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5` | `rn1qkbnr/pp2pppp/2p5/5b2/3PN3/8/PPP2PPP/R1BQKBNR w KQkq - 1 5` |
+| 6 | Queen's Gambit Declined | `d4 d5 c4 e6 Nc3 Nf6` | `rnbqkb1r/ppp2ppp/4pn2/3p4/2PP4/2N5/PP2PPPP/R1BQKBNR w KQkq - 2 4` |
+| 7 | Slav Defence | `d4 d5 c4 c6 Nf3 Nf6` | `rnbqkb1r/pp2pppp/2p2n2/3p4/2PP4/5N2/PP2PPPP/RNBQKB1R w KQkq - 2 4` |
+| 8 | King's Indian Defence | `d4 Nf6 c4 g6 Nc3 Bg7 e4 d6` | `rnbqk2r/ppp1ppbp/3p1np1/8/2PPP3/2N5/PP3PPP/R1BQKBNR w KQkq - 0 5` |
+| 9 | Nimzo-Indian Defence | `d4 Nf6 c4 e6 Nc3 Bb4` | `rnbqk2r/pppp1ppp/4pn2/8/1bPP4/2N5/PP2PPPP/R1BQKBNR w KQkq - 2 4` |
+| 10 | English Opening, Reversed Sicilian | `c4 e5 Nc3 Nf6` | `rnbqkb1r/pppp1ppp/5n2/4p3/2P5/2N5/PP1PPPPP/R1BQKBNR w KQkq - 2 3` |
+| 11 | Réti Opening | `Nf3 d5 g3 Nf6 Bg2` | `rnbqkb1r/ppp1pppp/5n2/3p4/8/5NP1/PPPPPPBP/RNBQK2R b KQkq - 2 3` |
+
+Position 11 has Black to move. Within a pair that does not matter, since both Agents get the same
+position with each colour.
 
 ## Cost and spending caps
 

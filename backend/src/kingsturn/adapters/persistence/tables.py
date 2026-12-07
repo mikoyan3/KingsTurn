@@ -10,10 +10,12 @@ from uuid import UUID
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     Column,
     DateTime,
     Float,
     ForeignKey,
+    Identity,
     Integer,
     Numeric,
     String,
@@ -41,6 +43,8 @@ class ExperimentRow(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(200), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # The version of the Opening suite its Game pairs start from (#26, domain/opening_suite.py).
+    opening_suite: Mapped[str] = mapped_column(String(32), server_default="v1")
     agents: Mapped[list["AgentRow"]] = relationship(
         secondary=experiment_agents, order_by="AgentRow.id"
     )
@@ -93,11 +97,28 @@ class GameRow(Base):
     pgn: Mapped[str | None] = mapped_column(Text)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Insertion order, numbered by the database: breaks ties between Games queued at the same
+    # time, so a batch of Game pairs is claimed in the order it was queued (#26).
+    queue_number: Mapped[int] = mapped_column(BigInteger, Identity(always=True))
+    # The sampling seed drawn when the Game was queued (#26); NULL for Games queued before.
+    seed: Mapped[int | None] = mapped_column(BigInteger)
 
     white_agent: Mapped[AgentRow] = relationship(foreign_keys=[white_agent_id], lazy="joined")
     black_agent: Mapped[AgentRow] = relationship(foreign_keys=[black_agent_id], lazy="joined")
     turns: Mapped[list["TurnRow"]] = relationship(order_by="TurnRow.ply")
     turn_in_progress: Mapped["TurnInProgressRow | None"] = relationship()
+
+
+class QueueControlRow(Base):
+    """The Game queue's one stored control (#26): whether the worker stops after the current Game.
+
+    At most one row (``id`` 1), written on first use. No row reads as "not stopping".
+    """
+
+    __tablename__ = "queue_control"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    stop_requested: Mapped[bool] = mapped_column(Boolean)
 
 
 class TurnInProgressRow(Base):

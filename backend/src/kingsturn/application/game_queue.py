@@ -1,0 +1,81 @@
+"""Queueing Games (#26): Game pairs from the Experiment's Opening suite, each with its own seed.
+
+The one place that turns a request ("N Game pairs among these Agents of this Experiment") into
+queued Games. The seats come from the domain (``schedule_round_robin``); this module checks the
+request against the Experiment, draws a seed per Game and queues the batch in one transaction, so
+the worker plays it in order (ADR-0019).
+"""
+
+import secrets
+from collections.abc import Callable, Sequence
+from dataclasses import replace
+from datetime import datetime
+from uuid import UUID
+
+from kingsturn.application.ports.games import ConfigurationRepository, GameRepository
+from kingsturn.domain.games import GameSeats, schedule_round_robin
+from kingsturn.domain.opening_suite import opening_suite
+
+SeedSource = Callable[[], int]
+
+
+def draw_seed() -> int:
+    """A sampling seed: a random non-negative 31-bit integer, which every Provider API accepts."""
+    return secrets.randbelow(2**31)
+
+
+class NoSuchExperiment(LookupError):  # noqa: N818 - domain wording
+    """The Experiment to queue Games in does not exist."""
+
+
+class CannotSchedule(ValueError):  # noqa: N818 - domain wording
+    """The request names Agents or a count the queue cannot schedule; nothing was queued."""
+
+
+def queue_game_pairs(
+    configuration: ConfigurationRepository,
+    games: GameRepository,
+    *,
+    experiment_id: UUID,
+    agent_ids: Sequence[UUID] | None,
+    pairs: int,
+    queued_at: datetime,
+    seed: SeedSource = draw_seed,
+) -> list[UUID]:
+    """Queue ``pairs`` Game pairs for every pairing of the Agents and return the Games' ids.
+
+    ``agent_ids`` are Agents of the Experiment, at least two and each once, in the order their
+    pairings are queued; ``None`` means all of the Experiment's Agents (a round-robin). Two Agents
+    give just their own pairs. Positions come from the Experiment's Opening suite.
+    """
+    experiment = configuration.get_experiment(experiment_id)
+    if experiment is None:
+        raise NoSuchExperiment(experiment_id)
+    members = {agent.id: agent for agent in experiment.agents}
+    ids = list(members) if agent_ids is None else list(agent_ids)
+    if len(set(ids)) != len(ids):
+        raise CannotSchedule("Each Agent may be named only once.")
+    if not set(ids) <= members.keys():
+        raise CannotSchedule("Every Agent must belong to the Experiment.")
+    try:
+        scheduled = schedule_round_robin(
+            experiment_id,
+            [members[agent_id] for agent_id in ids],
+            opening_suite(experiment.opening_suite),
+            pairs=pairs,
+        )
+    except ValueError as error:
+        raise CannotSchedule(str(error)) from error
+    return games.queue_games(_seeded(scheduled, seed), queued_at=queued_at)
+
+
+def queue_single_game(
+    games: GameRepository, seats: GameSeats, *, queued_at: datetime, seed: SeedSource = draw_seed
+) -> UUID:
+    """Queue one Game with a fresh seed and return its id (``POST /api/games``)."""
+    [game_id] = games.queue_games(_seeded([seats], seed), queued_at=queued_at)
+    return game_id
+
+
+def _seeded(scheduled: Sequence[GameSeats], seed: SeedSource) -> list[GameSeats]:
+    return [replace(seats, seed=seed()) for seats in scheduled]

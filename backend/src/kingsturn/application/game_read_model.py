@@ -155,6 +155,8 @@ class GameReadModel:
     turn_in_progress: TurnInProgressReadModel | None = None
     """The Turn being played, while the Game is ``running`` and a Turn has begun; else ``None``.
     Not counted in ``turns`` or in any total (#123)."""
+    seed: int | None = None
+    """The sampling seed drawn when the Game was queued (#26); ``None`` for older Games."""
 
     @property
     def cost_usd(self) -> Decimal | None:

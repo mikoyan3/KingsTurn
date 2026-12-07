@@ -27,7 +27,7 @@ from kingsturn.application.game_worker import GameWorker
 from kingsturn.application.ports.games import GameNoLongerRunning, RunningGame
 from kingsturn.application.ports.model_client import ModelRequest, ModelResponse
 from kingsturn.domain.chess_rules import GameOutcome, IllegalMoveKind, Termination
-from kingsturn.domain.games import AbortedEnding, DecidedEnding
+from kingsturn.domain.games import AbortedEnding, DecidedEnding, GameSeats
 from kingsturn.domain.referee import RefereeSettings
 from kingsturn.domain.turns import (
     ForfeitReason,
@@ -95,6 +95,7 @@ class Seeded:
             request_context=bound_request_id,
             poll_interval_seconds=0.0,
             evaluator=evaluator,
+            queue=self.games,
             **({} if referee_settings is None else {"referee_settings": referee_settings}),
         )
 
@@ -148,6 +149,47 @@ def test_each_game_is_played_under_its_own_request_id(
 
     errors = [r for r in caplog.records if r.exc_info and r.name.startswith("kingsturn")]
     assert [getattr(r, "request_id", None) for r in errors] == [f"game-{first}", f"game-{second}"]
+
+
+class StopsTheQueueOnItsFirstCall:
+    """A Model that presses "Stop after current Game" while it answers its first call."""
+
+    def __init__(self, games: InMemoryGameRepository, model: FakeModelClient) -> None:
+        self._games = games
+        self._model = model
+
+    async def complete(self, request: ModelRequest) -> ModelResponse:
+        if not self._model.requests:
+            self._games.stop_after_current()
+        return await self._model.complete(request)
+
+
+def test_stop_after_current_finishes_the_running_game_and_leaves_the_rest_queued(
+    seeded: Seeded,
+) -> None:
+    first, second = seeded.queue(), seeded.queue()
+    model = FakeModelClient(submit_move(m) for m in FOOLS_MATE * 2)
+    worker = seeded.worker(StopsTheQueueOnItsFirstCall(seeded.games, model))  # type: ignore[arg-type]
+
+    async def drain() -> list[UUID | None]:
+        return [await worker.run_once() for _ in range(2)]
+
+    assert asyncio.run(drain()) == [first, None]
+    assert (seeded.status_of(first), seeded.status_of(second)) == ("finished", "queued")
+
+    seeded.games.resume()
+    assert asyncio.run(worker.run_once()) == second
+
+
+def test_every_model_call_of_a_game_carries_its_seed(seeded: Seeded) -> None:
+    [game_id] = seeded.games.queue_games(
+        [GameSeats(seeded.experiment_id, seeded.white, seeded.black, START, seed=4242)],
+        queued_at=now(),
+    )
+    model = FakeModelClient(submit_move(m) for m in FOOLS_MATE)
+
+    assert asyncio.run(seeded.worker(model).run_once()) == game_id
+    assert [request.seed for request in model.requests] == [4242] * len(FOOLS_MATE)
 
 
 class StorageFailsOnce(InMemoryGameRepository):

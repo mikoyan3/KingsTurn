@@ -113,6 +113,19 @@ async def test_request_carries_model_messages_functions_and_settings() -> None:
     assert response.raw_request == request.content.decode()
 
 
+async def test_a_seed_is_not_sent_to_a_model_not_known_to_accept_one() -> None:
+    """Seeds are sent where supported (#26): an unknown parameter could make a Provider reject
+    every call and abort the Game, so only Models known to accept ``seed`` get it."""
+    sent: list[httpx.Request] = []
+    client = client_returning(respond_with(200, recorded("Phi-4-plain.json"), sink=sent))
+
+    await client.complete(
+        ModelRequest(model="Llama-3.3-70B-Instruct", messages=(UserMessage("Hi"),), seed=7)
+    )
+
+    assert "seed" not in json.loads(sent[0].content)
+
+
 async def test_unset_settings_are_not_sent() -> None:
     sent: list[httpx.Request] = []
     client = client_returning(respond_with(200, recorded("Phi-4-plain.json"), sink=sent))

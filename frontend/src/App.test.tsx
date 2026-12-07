@@ -4,8 +4,16 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { App } from './App.tsx'
 
-function stubFetch(response: Response) {
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response))
+/** A faked API: `GET /api/health` answers with `health`, `GET /api/queue` with an idle queue. */
+function stubFetch(health: Response) {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL) =>
+      String(input) === '/api/queue'
+        ? Response.json({ running: null, queued: 0, spend_usd: '0', stop_requested: false })
+        : health,
+    ),
+  )
 }
 
 function renderApp() {
@@ -52,6 +60,17 @@ describe('API health indicator', () => {
     renderApp()
 
     expect(await screen.findByText(/API unreachable: .*503/)).toBeInTheDocument()
+  })
+})
+
+describe('Game queue status line', () => {
+  it('is shown in the app shell', async () => {
+    stubFetch(healthy())
+
+    renderApp()
+
+    const queue = await screen.findByRole('region', { name: 'Game queue' })
+    expect(within(queue).getByText('No Game running')).toBeInTheDocument()
   })
 })
 

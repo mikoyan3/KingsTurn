@@ -13,3 +13,10 @@ export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T>
   if (!response.ok) throw new Error(`GET ${path} failed: HTTP ${response.status}`)
   return (await response.json()) as T
 }
+
+/** POST to `path` with no body and parse the JSON response. Throws on a non-2xx response. */
+export async function postJson<T>(path: string): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}`, { method: 'POST' })
+  if (!response.ok) throw new Error(`POST ${path} failed: HTTP ${response.status}`)
+  return (await response.json()) as T
+}

@@ -1,10 +1,10 @@
 """An in-memory ``GameRepository``: test support, never shipped (#97).
 
 It mirrors the observable behaviour of the PostgreSQL adapter: claims take the oldest queued Game
-first (ties broken by id, as the SQL ``ORDER BY`` does), and every write to a Game that is not
-``running`` raises ``GameNoLongerRunning`` and stores nothing. ``test_game_repository_contract.py``
-runs against both adapters and is what shows the mirror holds. PostgreSQL-only guarantees (SKIP
-LOCKED, row locks, NUL replacement) are not modelled here.
+first (ties broken by the order they were queued, as the SQL ``ORDER BY`` does), and every write
+to a Game that is not ``running`` raises ``GameNoLongerRunning`` and stores nothing.
+``test_game_repository_contract.py`` runs against both adapters and is what shows the mirror holds.
+PostgreSQL-only guarantees (SKIP LOCKED, row locks, NUL replacement) are not modelled here.
 
 ``read_game`` is the port's read (the Game read model). ``all_games`` is a test-side read of the
 stored Games, as ``StoredGame``. Both return copies, so a test comparing a Game before and after a
@@ -12,9 +12,12 @@ write sees the state at each read.
 """
 
 import copy
+import itertools
 import threading
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
+from decimal import Decimal
 from uuid import UUID, uuid4
 
 from kingsturn.application.game_read_model import (
@@ -25,10 +28,16 @@ from kingsturn.application.game_read_model import (
     TurnInProgressReadModel,
     TurnReadModel,
 )
-from kingsturn.application.ports.games import ClaimedGame, GameNoLongerRunning, RunningGame
+from kingsturn.application.ports.games import (
+    ClaimedGame,
+    GameNoLongerRunning,
+    QueueStatus,
+    RunningGame,
+    RunningGameSummary,
+)
 from kingsturn.domain.chess_rules import Termination
 from kingsturn.domain.evaluations import GameEvaluation
-from kingsturn.domain.games import DecidedEnding, GameEnding, GameStatus
+from kingsturn.domain.games import DecidedEnding, GameEnding, GameSeats, GameStatus
 from kingsturn.domain.harness import Agent
 from kingsturn.domain.turns import ForfeitReason, TurnOutcome, TurnRecord
 
@@ -44,6 +53,8 @@ class StoredGame:
     start_fen: str
     status: GameStatus
     started_at: datetime
+    queue_number: int = 0
+    seed: int | None = None
     result: str | None = None
     termination: str | None = None
     forfeit_reason: str | None = None
@@ -60,6 +71,8 @@ class InMemoryGameRepository:
         self._games: dict[UUID, StoredGame] = {}
         self._evaluations: dict[UUID, list[GameEvaluation]] = {}
         self._lock = threading.RLock()
+        self._queue_numbers = itertools.count(1)
+        self._stop_requested = False
 
     # --- the port ----------------------------------------------------------------------------
 
@@ -73,6 +86,21 @@ class InMemoryGameRepository:
         queued_at: datetime,
     ) -> UUID:
         return self._insert(experiment_id, white, black, start_fen, GameStatus.QUEUED, queued_at)
+
+    def queue_games(self, games: Sequence[GameSeats], *, queued_at: datetime) -> list[UUID]:
+        with self._lock:
+            return [
+                self._insert(
+                    seats.experiment_id,
+                    seats.white,
+                    seats.black,
+                    seats.start_fen,
+                    GameStatus.QUEUED,
+                    queued_at,
+                    seed=seats.seed,
+                )
+                for seats in games
+            ]
 
     def claim_next_queued(self, *, claimed_at: datetime) -> ClaimedGame | None:
         with self._lock:
@@ -88,6 +116,7 @@ class InMemoryGameRepository:
                 white=game.white,
                 black=game.black,
                 start_fen=game.start_fen,
+                seed=game.seed,
             )
 
     def add_turn(self, game_id: UUID, turn: TurnRecord) -> None:
@@ -157,6 +186,42 @@ class InMemoryGameRepository:
             ordered = sorted(self._games.values(), key=lambda g: (g.started_at, g.id))
             return [self._snapshot(game) for game in ordered]
 
+    # --- the Game queue (#26) ----------------------------------------------------------------
+
+    def queue_status(self) -> QueueStatus:
+        with self._lock:
+            running = self._in_order(GameStatus.RUNNING)
+            spend = sum(
+                (
+                    call.cost_usd
+                    for game in self._games.values()
+                    for turn in game.turns
+                    for call in turn.model_calls
+                    if call.cost_usd is not None
+                ),
+                Decimal(0),
+            )
+            summary = (
+                RunningGameSummary(running[0].id, running[0].white.name, running[0].black.name)
+                if running
+                else None
+            )
+            return QueueStatus(
+                running=summary,
+                queued=len(self._in_order(GameStatus.QUEUED)),
+                spend_usd=spend,
+                stop_requested=self._stop_requested,
+            )
+
+    def stop_requested(self) -> bool:
+        return self._stop_requested
+
+    def stop_after_current(self) -> None:
+        self._stop_requested = True
+
+    def resume(self) -> None:
+        self._stop_requested = False
+
     # --- helpers -----------------------------------------------------------------------------
 
     def _insert(
@@ -167,6 +232,7 @@ class InMemoryGameRepository:
         start_fen: str,
         status: GameStatus,
         started_at: datetime,
+        seed: int | None = None,
     ) -> UUID:
         game_id = uuid4()
         with self._lock:
@@ -178,6 +244,8 @@ class InMemoryGameRepository:
                 start_fen=start_fen,
                 status=status,
                 started_at=started_at,
+                queue_number=next(self._queue_numbers),
+                seed=seed,
             )
         return game_id
 
@@ -189,9 +257,9 @@ class InMemoryGameRepository:
         return game
 
     def _in_order(self, status: GameStatus) -> list[StoredGame]:
-        """Games with ``status``, oldest first, ties broken by id (the SQL ``ORDER BY``)."""
+        """Games with ``status``, oldest first, ties in queue order (the SQL ``ORDER BY``)."""
         games = [game for game in self._games.values() if game.status == status]
-        return sorted(games, key=lambda g: (g.started_at, g.id))
+        return sorted(games, key=lambda g: (g.started_at, g.queue_number))
 
     def _running_game(self, game: StoredGame) -> RunningGame:
         last = self._by_ply(game)[-1] if game.turns else None
@@ -242,6 +310,7 @@ def _read_model(game: StoredGame) -> GameReadModel:
         turn_in_progress=None
         if game.turn_in_progress is None
         else _turn_in_progress_read_model(game.turn_in_progress),
+        seed=game.seed,
     )
 
 

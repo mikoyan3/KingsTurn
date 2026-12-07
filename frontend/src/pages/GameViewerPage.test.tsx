@@ -21,9 +21,11 @@ import {
 // `findBy…` waits are not spent transforming Recharts and react-chessboard under a busy test run.
 beforeAll(() => import('@/pages/GameViewerPage.tsx'))
 
+const idleQueue = { running: null, queued: 0, spend_usd: '0', stop_requested: false }
+
 /**
  * A faked API: `GET /api/games/{id}` answers with `game`, its `/evaluations` with `evaluations`
- * (none by default); anything else is a healthy API.
+ * (none by default), `/api/queue` with an idle queue; anything else is a healthy API.
  */
 function stubApi(game: Game = recordedGame, evaluations: Evaluation[] = []) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
@@ -31,6 +33,7 @@ function stubApi(game: Game = recordedGame, evaluations: Evaluation[] = []) {
     if (url === `/api/games/${game.id}`) return Response.json(game)
     if (url === `/api/games/${game.id}/evaluations`) return Response.json(evaluations)
     if (url === '/api/experiments') return Response.json(experiments)
+    if (url === '/api/queue') return Response.json(idleQueue)
     return Response.json({ status: 'ok', version: '1.0.0', environment: 'test' })
   })
   vi.stubGlobal('fetch', fetchMock)

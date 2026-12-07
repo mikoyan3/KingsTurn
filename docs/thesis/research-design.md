@@ -426,6 +426,17 @@ this way are not migrated (see `experiments.md`).
 - Always the standard position: Agents repeat favourite openings, which reduces variety.
 - Temperature 0 where possible: impossible for o4-mini, so the treatment would be unequal.
 
+**Implemented (2026-12-07, #26, ADR-0026):**
+
+- **Opening suite `v1`:** the standard position plus eleven main lines of common openings, hand-picked
+  and published in `experiments.md`. Its balance is still to be measured with the Referee.
+- **Pairs and positions:** pair *i* of every pairing starts from position *i*, so all pairings of a
+  round-robin meet the same positions in the same order.
+- **One seed per Game, not per Experiment.** The two Games of a pair stay independent samples.
+- **The seed goes only to Models known to accept it** (gpt-4.1-mini for now). A refused parameter would
+  abort every Game of that Model, while a missing seed only costs reproducibility, which Azure does not
+  guarantee anyway.
+
 ## 9. Budget and spending guards
 
 **Question:** How many Games can $100 buy, and what stops the system from overspending?
