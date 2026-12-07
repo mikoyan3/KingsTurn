@@ -8,11 +8,7 @@ error raised while the Turn is played (a KingsTurn bug, a tool server fault): it
 stored as an ``internal_error`` event on the Turn, keeping the trace up to that point (#54).
 """
 
-import json
 import logging
-from collections.abc import Mapping
-from dataclasses import dataclass
-from typing import Any
 
 import chess
 
@@ -28,14 +24,15 @@ from kingsturn.application.ports.model_client import (
     ToolResultMessage,
     UserMessage,
 )
-from kingsturn.application.ports.tools import ServerRefusal, ToolServer, ToolSession
+from kingsturn.application.ports.tools import ToolServer, ToolSession
 from kingsturn.application.tool_call_outcome import (
     AcceptedMove,
     IllegalMoveAttempt,
+    MalformedToolCall,
     ToolCallOutcome,
     ValidToolCall,
 )
-from kingsturn.application.turn_tools import TurnTools
+from kingsturn.application.turn_tools import TurnTools, run_tool_call
 from kingsturn.domain.chess_rules import IllegalMoveKind
 from kingsturn.domain.harness import Agent
 from kingsturn.domain.pricing import CURRENT_PRICE_TABLE
@@ -50,16 +47,7 @@ from kingsturn.domain.turns import (
     TurnRecord,
 )
 
-MALFORMED = "Malformed tool call: "
-
 logger = logging.getLogger(__name__)
-
-
-@dataclass(frozen=True)
-class _Malformed:
-    """A malformed tool call. The loop classifies these itself for now (ticket #101 moves it)."""
-
-    result: str
 
 
 async def play_turn(
@@ -224,7 +212,7 @@ class _Turn:
                 ToolCallValidity.SKIPPED,
             )
             return
-        outcome = await self._run_tool(call)
+        outcome = await run_tool_call(self._session, call.name, call.arguments)
         self._record_outcome(call, model_call_sequence, outcome)
         self._messages.append(ToolResultMessage(call_id=call.id, content=outcome.result))
         if record.outcome is not None:
@@ -234,23 +222,8 @@ class _Turn:
         elif record.malformed_tool_calls >= self._budget.max_malformed_tool_calls:
             self._forfeit(ForfeitReason.MALFORMED_TOOL_CALL_LIMIT)
 
-    async def _run_tool(self, call: ToolCall) -> ToolCallOutcome | _Malformed:
-        offered = [function.name for function in self._session.functions]
-        if call.name not in offered:
-            return _Malformed(
-                f"{MALFORMED}there is no tool named {call.name}. "
-                f"Available tools: {', '.join(offered)}."
-            )
-        arguments = _json_object(call.arguments)
-        if arguments is None:
-            return _Malformed(f"{MALFORMED}the arguments are not a JSON object.")
-        outcome = await self._session.call(call.name, arguments)
-        if isinstance(outcome, ServerRefusal):
-            return _Malformed(f"{MALFORMED}{outcome.content}")
-        return outcome
-
     def _record_outcome(
-        self, call: ToolCall, model_call_sequence: int, outcome: ToolCallOutcome | _Malformed
+        self, call: ToolCall, model_call_sequence: int, outcome: ToolCallOutcome
     ) -> None:
         """Store one classified tool call; an accepted move also ends the Turn with its move."""
         match outcome:
@@ -271,7 +244,7 @@ class _Turn:
                 )
             case ValidToolCall(result=result):
                 self._add_tool_call(call, model_call_sequence, result, ToolCallValidity.VALID)
-            case _Malformed(result=result):
+            case MalformedToolCall(result=result):
                 self._add_tool_call(call, model_call_sequence, result, ToolCallValidity.MALFORMED)
 
     def _add_tool_call(
@@ -303,11 +276,3 @@ class _Turn:
 
     def _abort(self, event: InfrastructureEvent) -> None:
         self._record.abort(event)
-
-
-def _json_object(text: str) -> Mapping[str, Any] | None:
-    try:
-        value = json.loads(text)
-    except json.JSONDecodeError:
-        return None
-    return value if isinstance(value, dict) else None

@@ -18,6 +18,59 @@ Entry template:
 
 ---
 
+## 2026-12-07 — Malformed tool calls are classified by the Turn's Tools (#101, spec #90)
+
+**Built:** The last classification the Agent loop did itself is gone. `MalformedToolCall(result, reason)` is
+a fourth variant of the Tool call outcome (`application/tool_call_outcome.py`). `run_tool_call(session, name,
+raw_arguments)` in `application/turn_tools.py` is the one place that classifies a call which never reaches a
+Tool: a name that is not offered, arguments that are not a JSON object, and a `ServerRefusal` from the
+session, which it maps to the same variant. The loop calls it, records the outcome, and keeps only the budget
+rules and the skipped-after-end rule. The `MALFORMED` prefix and every message text are unchanged. The
+`FailingCloseToolServer` helper now annotates `Toolbox` instead of `TurnTools`.
+
+**Why this way:** The spec allowed three shapes: a variant of the outcome, a session-level function, or a
+component that wraps the session. I took the simplest one that puts the rule in one place. The name check
+needs `session.functions`, the JSON check needs the raw argument text, and the refusal needs the port's
+`ServerRefusal`. Putting all three in the MCP adapter would have made every future session adapter repeat
+them, and the ticket asks for one implementation. Passing the raw argument string through the port instead
+would have made the port parse arguments, which is the Turns' Tools' job. A wrapper function over the
+`ToolSession` port keeps MCP out of the application layer (ADR-0012), keeps the loop free of MCP and JSON
+knowledge, and lets the classifier be tested through its own public function. `ServerRefusal` stays in the
+port as the adapter's signal. The loop no longer sees it, which is the goal the spec sets. No ADR: the
+choice is easy to reverse and the spec covers it.
+
+**Surprises / problems:**
+- The grep the ticket asks for still matches two lines in `agent_loop.py`, and both are correct. Line 223 is
+  the Forfeit rule for `MALFORMED_TOOL_CALL_LIMIT`, which is Turn budget and stays in the loop by design. Line
+  248 maps an already-classified variant to its stored validity `ToolCallValidity.MALFORMED`. That is
+  recording. The pattern was written to catch the old `_Malformed` placeholder and the helper, and neither
+  remains.
+- The red step failed at collection, not per test. The new imports (`MalformedToolCall`, `run_tool_call`) do
+  not exist before the change, so the whole `test_turn_rules.py` module errors. The pinned Turn-level tests
+  (unknown Tool, non-JSON arguments, server refusal, Forfeit at the malformed limit, the skipped second call,
+  the bare-Tool-set pin) were not edited, and they pass unchanged after the change, along with the new
+  classifier tests. A tighter red would have needed a stub for the new names, which would have been
+  scaffolding for its own sake.
+- My working worktree disappeared partway through (the session was resumed), so the work was redone in a new
+  worktree cut from the current `origin/main`. Nothing had been changed in the lost one. The main checkout has
+  an untracked file that belongs to another session, and I left it alone.
+- The ticket asks for the `ServerRefusal` path to be invisible to the loop. It is still visible to
+  `run_tool_call`, which is the only caller, so the loop's import list shrank.
+
+**AI-assisted development notes:** Written by a Claude Code agent (Haiku 5.5) from ticket #101 and spec #90.
+Strict red-green: the new classifier tests were written and collected against the missing names first, then
+`run_tool_call` and the variant were added. The full backend suite (296 tests, 6 of them new), ruff and mypy
+pass in Docker. The ruff fixes were an import sort and two line lengths.
+
+**Open questions:**
+- `test_game_runner.py` still annotates its test server's `open` with `TurnTools`. The ticket limits the
+  cleanup to `test_turn_rules.py`, so I left it. It is the same one-word fix.
+- `ServerRefusal` could become a `MalformedToolCall` inside the adapter, which would remove the port's
+  refusal type entirely. I kept the mapping in `run_tool_call` so the rule lives in one place. Whether a second
+  session adapter would make that choice wrong is an open question for when one exists.
+- Whether the Tool set's function names should be checked once per Turn, not once per call. That would be
+  faster, but it would move the check out of the seam the test covers.
+
 ## 2026-12-07 — The Turn's Tools return a Tool call outcome (#99, spec #90)
 
 **Built:** `submit_move` no longer leaves four public flags on `TurnTools` (the accepted move, the

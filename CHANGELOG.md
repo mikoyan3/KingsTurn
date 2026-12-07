@@ -93,6 +93,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- Malformed tool calls are classified by the Turn's Tools (#101, spec #90): a call to an unknown Tool, with
+  arguments that are not a JSON object, or refused by the MCP server, becomes a `MalformedToolCall` outcome
+  from `run_tool_call` before any Tool runs. The Agent loop no longer classifies calls itself. The stored
+  trace, the result texts and the Tool descriptions are unchanged (no new Tool set version).
 - The Turn's Tools classify each tool call and return a typed Tool call outcome (#99, spec #90): an
   accepted move (with its Notation mismatch), an Illegal move attempt (with its Illegal move kind) or a
   valid call. The Agent loop records the outcome and no longer reads or resets flags on the Tools. The

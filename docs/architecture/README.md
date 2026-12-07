@@ -203,11 +203,10 @@ sequenceDiagram
             alt no tool call
                 L->>L: append reply + reminder message
             else tool calls, in order
-                L->>L: unknown tool / arguments not JSON → Malformed tool call
-                L->>S: call_tool(name, arguments)
+                L->>S: run_tool_call(name, raw arguments): unknown tool or arguments not JSON<br/>→ Malformed tool call, nothing runs
                 S->>T: submit_move(move)
                 T-->>S: Tool call outcome: accepted move, Illegal move attempt<br/>(kind, reason) — its result text is what the Model reads
-                S-->>L: outcome (server refusal → Malformed tool call)
+                S-->>L: outcome (server refusal → Malformed tool call, in run_tool_call)
                 L->>L: record the outcome; append tool result; count Illegal / Malformed;<br/>count = limit → Forfeit; accepted → Turn ends
             end
         end
@@ -254,8 +253,11 @@ ADR-0018): `true`/`false` on that call, `NULL` on every other call and on rows r
 
 Each Tool classifies its own call. `application/tool_call_outcome.py` defines the outcome (CONTEXT.md):
 `ValidToolCall`, `IllegalMoveAttempt` (kind, reason), `AcceptedMove` (UCI and SAN move, Notation
-mismatch), each with the result text the Model is told. The Malformed classification still lives in the
-Agent loop (ticket #101 moves it into the Tools).
+mismatch) and `MalformedToolCall` (reason), each with the result text the Model is told (#101, spec #90).
+The Malformed classification is made by `run_tool_call` in `application/turn_tools.py`, once for every
+session: a call to a Tool that is not offered, arguments that are not a JSON object, and a call the server
+refuses (`ServerRefusal`, mapped to the same variant). None of these calls reaches a Tool. The message texts
+are unchanged, and the `MALFORMED` prefix lives next to `run_tool_call`.
 
 The seam, from the outside in:
 
@@ -263,15 +265,18 @@ The seam, from the outside in:
   Protocol listing the Turn's Tool functions (today `submit_move`). The port does not name `TurnTools`.
   `ToolSession.call` returns a `ToolCallOutcome`, or a `ServerRefusal` when the server refused the call.
 - **Tools (`application/turn_tools.py`):** `TurnTools` holds the Turn's position and nothing else. It has
-  no flags; each call's outcome is its return value.
+  no flags; each call's outcome is its return value. `run_tool_call(session, name, raw_arguments)` is the
+  one entry point the loop uses: it classifies the calls that never reach a Tool as Malformed tool calls
+  and passes every other outcome through.
 - **Adapter (`adapters/mcp/server.py`):** the only code that knows MCP. Each Tool registration receives a
   `report` callable; a Tool passes its outcome to `report`, which keeps it for the session and returns
   its result text as the MCP result. The session returns the kept outcome, so the loop never parses text.
   The Tool set registry (`STANDARD_TOOL_SETS`) is a parameter of `McpToolServer`; tests pass their own
   Tool set to serve a Tool that is not a move.
-- **Loop (`application/agent_loop.py`):** converts each outcome into a `ToolCallRecord` in one place
-  (`_record_outcome`). An accepted move sets the record's move and ends the Turn; an Illegal move attempt
-  or a Malformed tool call is counted against the Turn budget. A call requested after the Turn ended is
+- **Loop (`application/agent_loop.py`):** calls `run_tool_call` and converts each outcome into a
+  `ToolCallRecord` in one place (`_record_outcome`). An accepted move sets the record's move and ends the
+  Turn; an Illegal move attempt or a Malformed tool call is counted against the Turn budget. The loop has
+  no classification of its own. A call requested after the Turn ended is
   still recorded as skipped by the loop.
 
 Function definitions, Tool descriptions, result texts and the stored trace are unchanged, and a test pins
