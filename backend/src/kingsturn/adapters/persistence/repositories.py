@@ -384,6 +384,9 @@ def _turn_read_model(turn: TurnRow) -> TurnReadModel:
         agent_id=turn.agent_id,
         fen_before=turn.fen_before,
         turn_message=turn.turn_message,
+        note_received=turn.note_received,
+        note_written=turn.note_written,
+        note_truncated=turn.note_truncated,
         outcome=TurnOutcome(turn.outcome),
         move_uci=turn.move_uci,
         move_san=turn.move_san,
@@ -516,6 +519,9 @@ def _add_event_to_last_turn(session: Session, game: GameRow, event: Infrastructu
 def _add_turn_rows(session: Session, game_id: UUID, turn: TurnRecord) -> None:
     """Add a Turn and its model calls, tool calls and infrastructure events to ``session``."""
     turn_id = uuid4()
+    # A Note is the Model's own text, so it and the Turn message showing it may hold a NUL
+    # (ADR-0017); the tool call that wrote the Note carries the NUL-replaced flag.
+    safe = _NulSafe()
     session.add(
         TurnRow(
             id=turn_id,
@@ -524,7 +530,10 @@ def _add_turn_rows(session: Session, game_id: UUID, turn: TurnRecord) -> None:
             color=turn.color,
             agent_id=turn.agent_id,
             fen_before=turn.fen_before,
-            turn_message=turn.turn_message,
+            turn_message=safe(turn.turn_message),
+            note_received=safe.optional(turn.note_received),
+            note_written=safe.optional(turn.note_written),
+            note_truncated=turn.note_truncated,
             outcome=str(turn.outcome),
             move_uci=turn.move_uci,
             move_san=turn.move_san,
@@ -620,6 +629,9 @@ def _turn_record_from_json(text: str) -> TurnRecord:
         agent_id=UUID(data["agent_id"]),
         fen_before=data["fen_before"],
         turn_message=data["turn_message"],
+        note_received=data.get("note_received"),
+        note_written=data.get("note_written"),
+        note_truncated=data.get("note_truncated"),
         outcome=None if data["outcome"] is None else TurnOutcome(data["outcome"]),
         move_uci=data["move_uci"],
         move_san=data["move_san"],

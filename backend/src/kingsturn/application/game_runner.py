@@ -62,19 +62,23 @@ async def _play(
     """The play loop: one Turn per side to move, until the rules or a Turn end the Game."""
     game_id = game.game_id
     last_san: str | None = None
+    # The Note each side's last Turn left. It is shown in that side's next Turn only (#23).
+    notes: dict[chess.Color, str | None] = {chess.WHITE: None, chess.BLACK: None}
     while (outcome := game_outcome(board)) is None:
         agent = game.agent_to_move(board)
+        note = notes[board.turn]
         situation = TurnSituation(
             fen=board.fen(),
             side_to_move="White" if board.turn == chess.WHITE else "Black",
             move_number=board.fullmove_number,
             opponent_last_move=last_san,
+            note=note,
         )
         try:
             message = render_turn_message(agent.harness.turn_message_template, situation)
         except Exception as error:
             logger.exception("Turn message of %s cannot be rendered", agent.name)
-            turn = _unplayable_turn(agent, board, error)
+            turn = _unplayable_turn(agent, board, error, note)
         else:
             turn = await play_turn(
                 agent,
@@ -83,6 +87,7 @@ async def _play(
                 model_client,
                 tool_server,
                 on_progress=lambda so_far: lifecycle.record_turn_in_progress(game_id, so_far),
+                note_received=note,
             )
         lifecycle.record_turn(game_id, turn)
         if turn.outcome == TurnOutcome.ABORTED:
@@ -93,12 +98,15 @@ async def _play(
             return
         assert turn.move_uci is not None  # noqa: S101 - a Turn with outcome MOVE has a move
         last_san = turn.move_san
+        notes[board.turn] = turn.note_written
         board.push_uci(turn.move_uci)
     lifecycle.finish_by_rules(game_id, game, board, outcome)
 
 
-def _unplayable_turn(agent: Agent, board: chess.Board, error: Exception) -> TurnRecord:
+def _unplayable_turn(
+    agent: Agent, board: chess.Board, error: Exception, note: str | None
+) -> TurnRecord:
     """A Turn that never reached the Model: aborted, with an empty Turn message."""
-    turn = start_turn(agent, board)
+    turn = start_turn(agent, board, note_received=note)
     turn.abort(InfrastructureEvent.internal_error(error))
     return turn

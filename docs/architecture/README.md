@@ -445,7 +445,17 @@ The seam, from the outside in:
   The Tool set registry (`STANDARD_TOOL_SETS`) is a parameter of `McpToolServer`; tests pass their own
   Tool set to serve a Tool that is not a move. The standard sets are layered by composition (#22):
   `observe_tool_set` registers the `bare` Tools and then the Observe Tools, `calculate_tool_set` the
-  `observe` Tools and then the Calculate Tools, so a set never repeats a lower layer's code.
+  `observe` Tools and then the Calculate Tools, so a set never repeats a lower layer's code. The optional
+  layers (#23) are registered the same way after the base set: `memory_layer` (`write_note`) and
+  `book_layer` (`lookup_opening`), giving the twelve names `bare`, `bare+memory`, …,
+  `calculate+memory+book`.
+- **Notes (#23):** `write_note` returns a `NoteWritten` outcome. The loop records it as a valid call and
+  keeps the last Note on the Turn record (`note_written`, `note_truncated`). The Game runner holds each
+  side's last Note and passes it into the next Turn of that side only: `TurnSituation.note` makes
+  `render_turn_message` append it, and `play_turn(note_received=…)` stores it on that Turn. The Note crosses
+  Turns in the runner, never in the Tools, so a Turn's Tools still see only the Game.
+- **Opening book (#23, ADR-0025):** `domain/opening_book.py` reads the vendored Lichess files once per
+  process and answers `lookup(board)` by EPD. `TurnTools.lookup_opening` formats the answer.
 - **Standalone mode (`adapters/mcp/__main__.py`, #22):** `python -m kingsturn.adapters.mcp` builds the same
   server with `build_server` over a `TurnTools` for one fixed position (FEN plus UCI moves) and runs it over
   stdio. Its `report` just returns the outcome's text, since no Agent loop records outcomes there.

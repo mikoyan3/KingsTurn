@@ -7,6 +7,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- Memory and Knowledge Tools (#23, ADR-0009, ADR-0025): the optional layers `+memory` (`write_note(text)`)
+  and `+book` (`lookup_opening()`) can be added to any Tool set, e.g. `calculate+memory+book`. A Note (at
+  most 500 characters; longer text is cut and flagged) is shown at the end of the same Agent's next Turn
+  message only. `GET /api/games/{id}` serves `note_received`, `note_written` and `note_truncated` on every
+  Turn; they are new nullable columns on `turns` (migration `0010`, expand-only). `lookup_opening` answers
+  from the Lichess chess-openings book (CC0), vendored at commit `48a8c0e`: the opening's name and the book
+  moves, or "not in the opening book".
 - Observe and Calculate Tools and the `observe` and `calculate` Tool sets, version 1 (#22, ADR-0009):
   `get_board`, `get_legal_moves(square?)`, `get_move_history`, `get_game_state`, `try_move(move)` and
   `get_square_info(square)`, all computed from the rules of chess and the current Game, never by an engine.

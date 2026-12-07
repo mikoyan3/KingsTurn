@@ -32,6 +32,7 @@ from kingsturn.application.tool_call_outcome import (
     AcceptedMove,
     IllegalMoveAttempt,
     MalformedToolCall,
+    NoteWritten,
     ToolCallOutcome,
     ValidToolCall,
 )
@@ -67,15 +68,19 @@ async def play_turn(
     tool_server: ToolServer,
     price_table: PriceTable = CURRENT_PRICE_TABLE,
     on_progress: TurnProgress = _no_progress,
+    note_received: str | None = None,
 ) -> TurnRecord:
     """Play one Turn for ``agent`` in ``board``'s position and return its full record.
 
     Model calls are priced with ``price_table``; production uses the current table by default.
     ``on_progress`` is told the record after each model call and tool call (#123).
+    ``note_received`` is the Note shown in ``turn_message``, recorded on the Turn (#23).
     """
-    record = start_turn(agent, board, turn_message)
+    record = start_turn(agent, board, turn_message, note_received)
     try:
-        async with tool_server.open(TurnTools(board), agent.harness.tool_set) as session:
+        async with tool_server.open(
+            TurnTools(board, agent.harness.turn_budget.max_note_chars), agent.harness.tool_set
+        ) as session:
             await _Turn(agent, record, session, model_client, price_table, on_progress).run()
     except Exception as error:
         event = InfrastructureEvent.internal_error(error)
@@ -193,6 +198,11 @@ class _Turn:
                     call, model_call_sequence, result, ToolCallValidity.ILLEGAL_MOVE, kind
                 )
             case ValidToolCall(result=result):
+                self._add_tool_call(call, model_call_sequence, result, ToolCallValidity.VALID)
+            case NoteWritten(result=result, note=note, truncated=truncated):
+                # A later Note in the same Turn replaces an earlier one (#23).
+                self._record.note_written = note
+                self._record.note_truncated = truncated
                 self._add_tool_call(call, model_call_sequence, result, ToolCallValidity.VALID)
             case MalformedToolCall(result=result):
                 self._add_tool_call(call, model_call_sequence, result, ToolCallValidity.MALFORMED)
