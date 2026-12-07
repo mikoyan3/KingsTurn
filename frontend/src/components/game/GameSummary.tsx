@@ -73,9 +73,8 @@ function MoveQualityTable({ game, evaluation }: { game: Game; evaluation: Evalua
                 className="font-normal"
                 title={MOVE_CLASSES[moveClass].name}
               >
-                <abbr title={MOVE_CLASSES[moveClass].name} className="no-underline">
-                  {MOVE_CLASSES[moveClass].symbol}
-                </abbr>
+                <span aria-hidden="true">{MOVE_CLASSES[moveClass].symbol}</span>
+                <span className="sr-only">{MOVE_CLASSES[moveClass].name}</span>
               </th>
             ))}
             <th scope="col" className="font-normal">

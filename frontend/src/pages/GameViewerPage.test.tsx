@@ -306,7 +306,18 @@ describe('Game viewer with the Referee Evaluations', () => {
             .map((cell) => cell.textContent),
         ),
     ).toEqual([
-      ['Agent', 'Accuracy', 'Avg centipawn loss', '!!', '★', '?!', '?', '??', 'Illegal move attempts'],
+      // Each class column shows its symbol and names the class for screen readers.
+      [
+        'Agent',
+        'Accuracy',
+        'Avg centipawn loss',
+        '!!Great move',
+        '★Best move',
+        '?!Inaccuracy',
+        '?Mistake',
+        '??Blunder',
+        'Illegal move attempts',
+      ],
       ['GPT baseline (White)', '100.0', '0', '1', '1', '0', '0', '0', '1'],
       ['Claude baseline (Black)', '41.5', '120', '0', '0', '0', '1', '0', '3'],
     ])
@@ -320,6 +331,17 @@ describe('Game viewer with the Referee Evaluations', () => {
     expect(within(summary).getByText('1-0')).toBeInTheDocument()
     expect(within(summary).getByText('Not evaluated by the Referee yet.')).toBeInTheDocument()
     expect(within(summary).queryByRole('table')).not.toBeInTheDocument()
+  })
+
+  it('does not ask for the Evaluations of an aborted Game, which is never evaluated', async () => {
+    const fetchMock = stubApi({ ...recordedGame, status: 'aborted', result: null, termination: null })
+    openGame()
+
+    await screen.findByRole('region', { name: 'Game summary' })
+
+    expect(fetchMock.mock.calls.map(([input]) => String(input))).not.toContain(
+      `/api/games/${recordedGame.id}/evaluations`,
+    )
   })
 
   it('shows the newest Evaluation set and lets an older one be chosen', async () => {

@@ -53,10 +53,11 @@ export function fetchEvaluations(gameId: string, signal?: AbortSignal): Promise<
 }
 
 /**
- * Every Evaluation set of a Game, fetched once the Game has ended (`enabled`). The worker scores
+ * Every Evaluation set of a Game, fetched once the Game has finished (`enabled`; an aborted Game
+ * is never evaluated). The worker scores
  * a Game shortly after it finishes, so while there is none yet the list is re-fetched every
  * {@link EVALUATION_POLL_INTERVAL_MS}, at most {@link EVALUATION_POLLS} times: a Game that is
- * never scored (no Referee, or aborted) must not keep the scale-to-zero API awake.
+ * never scored (no Referee) must not keep the scale-to-zero API awake.
  */
 export function useEvaluations(gameId: string, enabled: boolean) {
   return useQuery({

@@ -33,7 +33,7 @@ function GameViewer({ game }: { game: Game }) {
   // Selecting the newest move goes back to following it, so new Turns keep it in view.
   const select = (index: number) => setPinned(index >= moves.length - 1 ? null : index)
   const budget = useTurnBudget(game.experiment_id, move?.turn.agent_id)
-  const evaluations = useEvaluations(game.id, !isGameLive(game.status))
+  const evaluations = useEvaluations(game.id, game.status === 'finished')
   const sets = evaluations.data ?? []
   // `null` shows the newest set, so one the worker adds later is shown when it arrives.
   const [chosenSet, setChosenSet] = useState<string | null>(null)
