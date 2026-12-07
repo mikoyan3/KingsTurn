@@ -186,7 +186,9 @@ class _Turn:
     async def _text_reply(self, response: ModelResponse, sequence: int) -> None:
         """Read the one tool call block of a reply under the ``text`` protocol (ADR-0007)."""
         offered = [function.name for function in self._session.functions]
-        stopped = response.finish_reason != "length"
+        # Only a reply that stopped (at the stop sequence or naturally) may end inside its block;
+        # one cut off for any other reason (token limit, content filter) did not finish it.
+        stopped = response.finish_reason == "stop"
         parsed = parse_reply(response.content or "", offered, stopped=stopped)
         if isinstance(parsed, NoToolCall):
             # As under ``native``: a wasted model call and the reminder, not a Malformed tool call.

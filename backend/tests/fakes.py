@@ -140,6 +140,8 @@ def wire_request(request: ModelRequest) -> str:
         value = getattr(request, key)
         if value is not None:
             body[key] = value
+    if request.stop:
+        body["stop"] = list(request.stop)
     return json.dumps(body, ensure_ascii=False)
 
 

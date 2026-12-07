@@ -248,9 +248,10 @@ stopped at it), as the assistant message; then the tool result as a user message
 | Reply | Classified as | Counted |
 | --- | --- | --- |
 | No `<tool_call>` | no tool call: the reminder is sent | no (a wasted model call, as under `native`) |
-| `<tool_call>` without `</tool_call>`, finish reason `length` | no tool call: the reminder is sent | no |
-| `<tool_call>` without `</tool_call>`, any other finish reason | the block runs to the end of the reply | — |
+| `<tool_call>` without `</tool_call>`, finish reason `stop` (the stop sequence, or a natural end) | the block runs to the end of the reply | — |
+| `<tool_call>` without `</tool_call>`, any other finish reason (`length`, `content_filter`, …) | no tool call: the reminder is sent | no |
 | Block is not valid JSON | Malformed: `the tool call block is not valid JSON.` | yes |
+| A JSON object in the block names a key twice (anywhere, arguments included) | Malformed: `the tool call block has a duplicate key.` | yes |
 | JSON that is not an object with exactly the keys `name` (a string) and `arguments` | Malformed: `the tool call block must be a JSON object with exactly two keys: "name", a string, and "arguments".` | yes |
 | `name` not in the Tool set | Malformed: `there is no tool named <name>. Available tools: <names>.` | yes |
 | `arguments` not a JSON object | Malformed: `the arguments are not a JSON object.` | yes |
@@ -258,7 +259,8 @@ stopped at it), as the assistant message; then the tool result as a user message
 | Text after the first `</tool_call>` (incl. a second block) | cut off and logged; kept only in the raw response | — |
 
 A Malformed text is told to the Model with the prefix `Malformed tool call: `, as under `native`. The
-tool call is stored with id `text_<model call number>`, the Tool's name (empty when the block names none),
+tool call is stored with id `text_<model call number>`, the Tool's name (empty unless it names an offered Tool: an
+unknown name may be any length and stays in the result text and the arguments),
 and as arguments the JSON of the arguments, or for a Malformed block the raw text between the tags.
 
 **Not checked yet:** whether reasoning deployments (o-series) accept the `stop` parameter. The

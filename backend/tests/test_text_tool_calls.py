@@ -47,7 +47,9 @@ def test_a_block_that_is_not_json_is_unparseable() -> None:
     )
 
 
-def test_a_block_naming_a_tool_that_is_not_offered_is_an_unknown_tool() -> None:
+def test_a_block_naming_a_tool_that_is_not_offered_is_an_unknown_tool_with_no_name() -> None:
+    # The name the Model wrote stays in the reason and the body only: it may be any length, and a
+    # stored tool call names only a Tool the Turn offers (or none).
     reply = '<tool_call>{"name": "get_evaluation", "arguments": {}}'
 
     parsed = parse_reply(reply, OFFERED, stopped=True)
@@ -55,7 +57,7 @@ def test_a_block_naming_a_tool_that_is_not_offered_is_an_unknown_tool() -> None:
     assert parsed == MalformedBlock(
         kind=MalformedKind.UNKNOWN_TOOL,
         reason="there is no tool named get_evaluation. Available tools: submit_move, get_board.",
-        name="get_evaluation",
+        name="",
         body='{"name": "get_evaluation", "arguments": {}}',
         reply=reply + "</tool_call>",
         trailing="",
@@ -134,5 +136,20 @@ def test_json_that_is_not_a_name_and_arguments_object_is_unparseable(body: str) 
         name="",
         body=body,
         reply=reply + "</tool_call>",
+        trailing="",
+    )
+
+
+def test_a_block_with_a_duplicate_key_is_unparseable() -> None:
+    body = '{"name": "get_board", "name": "submit_move", "arguments": {"move": "e4"}}'
+
+    parsed = parse_reply(f"<tool_call>{body}", OFFERED, stopped=True)
+
+    assert parsed == MalformedBlock(
+        kind=MalformedKind.UNPARSEABLE,
+        reason="the tool call block has a duplicate key.",
+        name="",
+        body=body,
+        reply=f"<tool_call>{body}</tool_call>",
         trailing="",
     )

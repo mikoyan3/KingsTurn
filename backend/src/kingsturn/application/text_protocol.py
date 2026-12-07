@@ -30,7 +30,7 @@ def text_system_prompt(system_prompt: str, functions: Iterable[FunctionDefinitio
     """The Harness version's system prompt followed by the protocol and the offered Tools."""
     tools = "\n\n".join(
         f"{function.name}: {function.description}\n"
-        f"Arguments (JSON schema): {json.dumps(function.parameters)}"
+        f"Arguments (JSON schema): {json.dumps(dict(function.parameters))}"
         for function in functions
     )
     return f"{system_prompt}\n\n{INSTRUCTIONS}\n\nAvailable tools:\n\n{tools}"

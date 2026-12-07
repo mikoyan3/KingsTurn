@@ -535,7 +535,7 @@ def test_a_game_plays_under_the_text_protocol_and_three_malformed_calls_forfeit_
     assert white_1["malformed_tool_calls"] == 1
     assert black_2["outcome"] == "forfeit"
     assert black_2["malformed_tool_calls"] == 3
-    assert [call["name"] for call in black_2["tool_calls"]] == ["", "get_board", "submit_move"]
+    assert [call["name"] for call in black_2["tool_calls"]] == ["", "", "submit_move"]
     assert all(request.functions == () for request in fake.requests)
     assert all(request.stop == ("</tool_call>",) for request in fake.requests)
 

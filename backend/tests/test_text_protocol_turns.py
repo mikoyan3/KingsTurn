@@ -179,7 +179,7 @@ def test_malformed_blocks_are_stored_with_their_reason_and_three_forfeit_the_tur
         ),
         (
             "text_2",
-            "get_board",
+            "",
             '\n{"name": "get_board", "arguments": {}}\n',
             "Malformed tool call: there is no tool named get_board. Available tools: submit_move.",
             ToolCallValidity.MALFORMED,
@@ -202,9 +202,18 @@ def test_malformed_blocks_are_stored_with_their_reason_and_three_forfeit_the_tur
             Reply(content=block("submit_move", '{"move": "e4"}'), finish_reason="length"),
             block("submit_move", '{"move": "e4"}'),
         ),
+        (
+            Reply(content=block("submit_move", '{"move": "e4"}'), finish_reason="content_filter"),
+            block("submit_move", '{"move": "e4"}'),
+        ),
         (Reply(content=None, finish_reason="length"), None),
     ],
-    ids=["no block", "block cut off at the output-token limit", "empty reply"],
+    ids=[
+        "no block",
+        "block cut off at the output-token limit",
+        "block cut off by the content filter",
+        "empty reply",
+    ],
 )
 def test_a_reply_without_a_finished_block_gets_the_reminder_and_is_not_malformed(
     reply: Reply, kept: str | None
