@@ -8,7 +8,7 @@ included (the Game read model, #105). Guarantees that only PostgreSQL can give
 A Game is started only by claiming a queued one (ADR-0019): the ``start`` helper queues and claims.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -19,6 +19,7 @@ import pytest
 
 from game_seats import START, Seats, in_memory_seats, postgres_seats
 from in_memory_games import InMemoryGameRepository
+from kingsturn.adapters.persistence import seed
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.repositories import SqlGameRepository
 from kingsturn.application.ports.games import ClaimedGame, GameNoLongerRunning
@@ -232,6 +233,76 @@ def test_a_whole_dollar_spend_reads_as_a_plain_decimal(store: Store) -> None:
 
     assert spend == Decimal(10)
     assert "E" not in str(spend)  # served as a decimal string, never "1E+1"
+
+
+# --- what the Spending caps read (#27) -----------------------------------------------------------
+
+
+def test_the_next_queued_game_is_read_without_claiming_it(store: Store) -> None:
+    assert store.games.next_queued() is None
+    start(store, at(0))
+    store.games.queue_games(
+        [seats_from(store, START, swapped=True, seed=7), seats_from(store, START)], queued_at=at(1)
+    )
+
+    first = store.games.next_queued()
+    again = store.games.next_queued()
+
+    assert first == again
+    assert first is not None
+    assert (first.experiment_id, first.white.id, first.black.id, first.seed) == (
+        store.seats.experiment_id,
+        store.seats.black.id,
+        store.seats.white.id,
+        7,
+    )
+    assert store.games.queue_status().queued == 2
+
+
+def test_spend_is_summed_per_experiment_and_over_all_games(store: Store) -> None:
+    assert store.games.spend_usd() == Decimal(0)
+    first = start(store, at(0))
+    store.games.add_turn(
+        first,
+        turn_on(
+            store,
+            chess.Board(START),
+            model_calls=[priced_call(1, "0.25", "v1"), unpriced_call(2)],
+        ),
+    )
+    other_experiment = replace(seats_from(store, START), experiment_id=seed.V2_EXPERIMENT_ID)
+    [second] = store.games.queue_games([other_experiment], queued_at=at(1))
+    assert store.games.claim_next_queued(claimed_at=at(1)).game_id == second
+    store.games.add_turn(
+        second, turn_on(store, chess.Board(START), model_calls=[priced_call(1, "0.50", "v1")])
+    )
+
+    assert store.games.spend_usd(store.seats.experiment_id) == Decimal("0.25")
+    assert store.games.spend_usd(seed.V2_EXPERIMENT_ID) == Decimal("0.50")
+    assert store.games.spend_usd() == Decimal("0.75")
+
+
+def test_an_agents_measured_cost_per_turn_is_the_mean_of_its_fully_priced_turns(
+    store: Store,
+) -> None:
+    white, black = store.seats.white.id, store.seats.black.id
+    assert store.games.measured_cost_per_turn([white, black]) == {}
+    game_id = start(store)
+    board = chess.Board(START)
+    turns = [
+        ("e4", [priced_call(1, "0.10", "v1")]),  # White
+        ("e5", [unpriced_call(1)]),  # Black: unpriced, so not measured
+        ("Nf3", [priced_call(1, "0.10", "v1"), priced_call(2, "0.20", "v1")]),  # White
+        ("Nc6", []),  # Black: no model call, nothing to measure
+        ("Bb5", [priced_call(1, "0.05", "v1"), unpriced_call(2)]),  # White: partly unpriced
+    ]
+    for san, calls in turns:
+        store.games.add_turn(game_id, turn_on(store, board, model_calls=calls))
+        board.push_san(san)
+
+    measured = store.games.measured_cost_per_turn([white, black])
+
+    assert measured == {white: Decimal("0.20")}  # (0.10 + 0.30) / 2
 
 
 def test_stop_after_current_is_stored_until_the_queue_is_resumed(store: Store) -> None:

@@ -27,6 +27,7 @@ from kingsturn.application.game_runner import play_recorded_game
 from kingsturn.application.ports.games import GameQueue, GameRepository
 from kingsturn.application.ports.model_client import ModelClient
 from kingsturn.application.ports.tools import ToolServer
+from kingsturn.application.spending_guard import SpendingGuard
 from kingsturn.domain.referee import REFEREE_SETTINGS_V1, RefereeSettings
 
 logger = logging.getLogger(__name__)
@@ -55,6 +56,7 @@ class GameWorker:
         evaluator: GameEvaluator | None = None,
         referee_settings: RefereeSettings = REFEREE_SETTINGS_V1,
         queue: GameQueue | None = None,
+        spending_guard: SpendingGuard | None = None,
     ) -> None:
         self._lifecycle = GameLifecycle(games, now)
         self._model_client = model_client
@@ -65,6 +67,8 @@ class GameWorker:
         self._evaluator = evaluator
         self._referee_settings = referee_settings
         self._queue = queue
+        self._spending_guard = spending_guard
+        self._held_reason: str | None = None
 
     async def run_once(self) -> UUID | None:
         """Claim the oldest queued Game and play it. Return its id, or ``None`` if none waits.
@@ -74,8 +78,13 @@ class GameWorker:
 
         Claims nothing while "Stop after current Game" is requested through ``queue`` (#26): the
         request is read before each claim, so the Game being played is never interrupted.
+
+        Claims nothing either while the next Game could break a Spending cap (#27): checked before
+        each claim too, never during a Game.
         """
         if self._queue is not None and self._queue.stop_requested():
+            return None
+        if self._held_by_spending_cap():
             return None
         claimed = self._lifecycle.claim_next()
         if claimed is None:
@@ -96,6 +105,21 @@ class GameWorker:
                     logger.info("Game %s is over", claimed.game_id)
                     await self._evaluate(claimed.game_id)
         return claimed.game_id
+
+    def _held_by_spending_cap(self) -> bool:
+        """Whether ``spending_guard`` holds the queue; a new reason is logged once, not per poll.
+
+        Also holds when the guard saw no queued Game: a Game queued since then would otherwise be
+        claimed unchecked. It is checked at the next poll.
+        """
+        if self._spending_guard is None:
+            return False
+        check = self._spending_guard.check_next()
+        reason = None if check is None else check.held_reason
+        if reason is not None and reason != self._held_reason:
+            logger.warning("The Game queue is held: %s", reason)
+        self._held_reason = reason
+        return check is None or reason is not None
 
     async def _evaluate(self, game_id: UUID) -> None:
         """Evaluate a Game that is over with the Referee (#125), if this worker has one.

@@ -5,7 +5,8 @@ import { formatSpend } from '@/lib/format.ts'
 
 /**
  * The Game queue at a glance (product design §3, #26): the running Game, how many wait, the spend
- * so far, and the "Stop after current Game" control. Shown in the app shell on every screen.
+ * so far, why the queue is held at a Spending cap (#27), and the "Stop after current Game"
+ * control. Shown in the app shell on every screen.
  */
 export function QueueStatusLine() {
   const status = useQueueStatus()
@@ -15,7 +16,13 @@ export function QueueStatusLine() {
     return <p className="text-xs text-muted-foreground">Queue status unavailable</p>
   }
   if (!status.isSuccess) return null
-  const { running, queued, spend_usd: spend, stop_requested: stopping } = status.data
+  const {
+    running,
+    queued,
+    spend_usd: spend,
+    stop_requested: stopping,
+    held_reason: heldReason,
+  } = status.data
 
   return (
     <section
@@ -35,6 +42,7 @@ export function QueueStatusLine() {
       <span>{`${queued} queued`}</span>
       <span>{`${formatSpend(Number(spend))} spent`}</span>
       {stopping && <span role="status">Stopping after current Game</span>}
+      {heldReason !== null && <span role="status">{`Queue held: ${heldReason}`}</span>}
       <Button
         size="sm"
         variant="ghost"

@@ -57,12 +57,18 @@ def fake() -> FakeModelClient:
     return FakeModelClient()
 
 
-@pytest.fixture
-def api(database: Database, fake: FakeModelClient) -> Iterator[TestClient]:
+def api_client(database: Database, fake: FakeModelClient, **dependencies: Any) -> TestClient:
     seed_slice_one(database)
     settings = Settings(game_poll_interval_seconds=0.01)
-    dependencies = AppDependencies(database=database, model_client=fake, seed_source=lambda: SEED)
-    with TestClient(create_app(settings, dependencies)) as client:
+    built = AppDependencies(
+        database=database, model_client=fake, seed_source=lambda: SEED, **dependencies
+    )
+    return TestClient(create_app(settings, built))
+
+
+@pytest.fixture
+def api(database: Database, fake: FakeModelClient) -> Iterator[TestClient]:
+    with api_client(database, fake) as client:
         yield client
 
 
@@ -130,7 +136,7 @@ def golden_game_json(body: str) -> str:
 
 
 def test_a_game_covering_every_trace_field_family_is_served_exactly_as_before(
-    api: TestClient, fake: FakeModelClient, database: Database
+    fake: FakeModelClient, database: Database
 ) -> None:
     """Characterization: ``GET /api/games/{id}`` must keep serving this JSON byte for byte (#105).
 
@@ -138,38 +144,40 @@ def test_a_game_covering_every_trace_field_family_is_served_exactly_as_before(
     kind (T1), an accepted move with a Notation mismatch (T4), a transient failure event (T2),
     a NUL replaced in a tool call and in an event (T3, T2), and an unpriced Model (Black), so its
     Turns and the Game have no total while White's calls are priced. The only values normalised
-    are the Game's id and timestamps (``golden_game_json``).
+    are the Game's id and timestamps (``golden_game_json``). The Spending caps are off: they
+    refuse a Game whose cost cannot be estimated, as an unpriced Model's cannot (#27).
     """
-    with database.engine.begin() as connection:
-        connection.execute(
-            text("UPDATE agents SET model = 'unpriced-model' WHERE model LIKE 'Llama%'")
-        )
-    fake.add(
-        Reply(tool_calls=(tool_call("no_such_tool", {}),)),  # T1 white: malformed
-        submit_move("e5"),  # T1 white: piece cannot move there
-        submit_move("f3"),  # T1 white: accepted
-        Reply(
-            tool_calls=(tool_call("submit_move", {"move": "e5"}),),
-            transient_failures=(
-                TransientFailure(
-                    message="HTTP 429: rate\x00 limited",
-                    status_code=429,
-                    retry_after_seconds=1.0,
-                    latency_ms=3,
-                    raw_response='{"error": {"code": "429"}}',
+    with api_client(database, fake, spending_caps=False) as api:
+        with database.engine.begin() as connection:
+            connection.execute(
+                text("UPDATE agents SET model = 'unpriced-model' WHERE model LIKE 'Llama%'")
+            )
+        fake.add(
+            Reply(tool_calls=(tool_call("no_such_tool", {}),)),  # T1 white: malformed
+            submit_move("e5"),  # T1 white: piece cannot move there
+            submit_move("f3"),  # T1 white: accepted
+            Reply(
+                tool_calls=(tool_call("submit_move", {"move": "e5"}),),
+                transient_failures=(
+                    TransientFailure(
+                        message="HTTP 429: rate\x00 limited",
+                        status_code=429,
+                        retry_after_seconds=1.0,
+                        latency_ms=3,
+                        raw_response='{"error": {"code": "429"}}',
+                    ),
                 ),
-            ),
-        ),  # T2 black: one transient failure, then accepted
-        submit_move("g4\x00"),  # T3 white: unreadable, NUL in the echoed text
-        submit_move("g4"),  # T3 white: accepted
-        submit_move("Qxh4#"),  # T4 black: accepted, the capture sign is wrong
-    )
-    created = post_game(api)
-    wait_until_over(api, created["id"])
-    body = api.get(f"/api/games/{created['id']}").text
+            ),  # T2 black: one transient failure, then accepted
+            submit_move("g4\x00"),  # T3 white: unreadable, NUL in the echoed text
+            submit_move("g4"),  # T3 white: accepted
+            submit_move("Qxh4#"),  # T4 black: accepted, the capture sign is wrong
+        )
+        created = post_game(api)
+        wait_until_over(api, created["id"])
+        body = api.get(f"/api/games/{created['id']}").text
 
-    assert fake.remaining == 0
-    assert golden_game_json(body) == GOLDEN_GAME.read_text(encoding="utf-8")
+        assert fake.remaining == 0
+        assert golden_game_json(body) == GOLDEN_GAME.read_text(encoding="utf-8")
 
 
 # --- seeded configuration ----------------------------------------------------------------------

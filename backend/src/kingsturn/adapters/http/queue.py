@@ -8,8 +8,14 @@ from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
 from kingsturn.adapters.http.games import GameCreatedResponse, _configuration, _game_repository
-from kingsturn.application.game_queue import CannotSchedule, NoSuchExperiment, queue_game_pairs
+from kingsturn.application.game_queue import (
+    CannotSchedule,
+    NoSuchExperiment,
+    plan_game_pairs,
+    queue_game_pairs,
+)
 from kingsturn.application.ports.games import GameQueue, QueueStatus
+from kingsturn.application.spending_guard import SpendEstimate, SpendingGuard
 from kingsturn.domain.games import GameStatus
 
 router = APIRouter(tags=["queue"])
@@ -56,9 +62,14 @@ class QueueStatusResponse(BaseModel):
     stop_requested: bool = Field(
         description="The worker claims no further Game once the running one is over."
     )
+    held_reason: str | None = Field(
+        description="Why the next queued Game does not start: it could break the Experiment's or "
+        "the global Spending cap. ``null`` when nothing holds the queue. The Games behind it wait "
+        "too, so the queue order is kept."
+    )
 
     @classmethod
-    def of(cls, queue_status: QueueStatus) -> "QueueStatusResponse":
+    def of(cls, queue_status: QueueStatus, held_reason: str | None) -> "QueueStatusResponse":
         running = queue_status.running
         return cls(
             running=None
@@ -69,6 +80,7 @@ class QueueStatusResponse(BaseModel):
             queued=queue_status.queued,
             spend_usd=queue_status.spend_usd,
             stop_requested=queue_status.stop_requested,
+            held_reason=held_reason,
         )
 
 
@@ -78,6 +90,12 @@ def _queue(request: Request) -> GameQueue:
     if queue is None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "No database is configured.")
     return queue
+
+
+def _status(request: Request, queue: GameQueue) -> QueueStatusResponse:
+    guard: SpendingGuard | None = request.app.state.spending_guard
+    held_reason = None if guard is None else guard.held_reason()
+    return QueueStatusResponse.of(queue.queue_status(), held_reason)
 
 
 @router.post("/experiments/{experiment_id}/game-pairs", status_code=status.HTTP_201_CREATED)
@@ -110,10 +128,77 @@ def queue_pairs(
     )
 
 
+class SpendEstimateResponse(BaseModel):
+    """What the planned Game pairs are estimated to cost, against the spend so far and the caps.
+
+    Amounts are USD decimal strings. The estimate is deliberately high: each Game is priced from
+    the Agents' measured cost per Turn x 1.5 where they have played, else from a typical Turn
+    (3 model calls of 6,000 input tokens and the Harness's output-token limit), 60 Turns a side.
+    """
+
+    games: int = Field(description="How many Games the request would queue.")
+    estimate_usd: Decimal | None = Field(
+        description="Their estimated cost, to the micro-dollar. ``null`` when a Model has no "
+        "price in the Price table: such Games are never started."
+    )
+    price_table_version: str = Field(description="The Price table the estimate priced with.")
+    experiment_spend_usd: Decimal = Field(description="Spent so far in this Experiment.")
+    experiment_cap_usd: Decimal = Field(description="The Experiment's Spending cap.")
+    global_spend_usd: Decimal = Field(description="Spent so far across all Games.")
+    global_cap_usd: Decimal = Field(description="The global Spending cap.")
+    within_caps: bool = Field(
+        description="Whether the spend so far plus the estimate stays within both caps. If not, "
+        "the worker holds the queue before the Game that would break a cap."
+    )
+
+    @classmethod
+    def of(cls, estimate: SpendEstimate) -> "SpendEstimateResponse":
+        return cls(
+            games=estimate.games,
+            estimate_usd=None
+            if estimate.estimate_usd is None
+            else estimate.estimate_usd.quantize(_MICRO_DOLLAR),
+            price_table_version=estimate.price_table_version,
+            experiment_spend_usd=estimate.experiment_spend_usd,
+            experiment_cap_usd=estimate.experiment_cap_usd,
+            global_spend_usd=estimate.global_spend_usd,
+            global_cap_usd=estimate.global_cap_usd,
+            within_caps=estimate.within_caps,
+        )
+
+
+_MICRO_DOLLAR = Decimal("0.000001")
+
+
+@router.post("/experiments/{experiment_id}/game-pairs/estimate")
+def estimate_pairs(
+    experiment_id: UUID, body: QueueGamePairsRequest, request: Request
+) -> SpendEstimateResponse:
+    """Estimate what queueing these Game pairs would cost, before queueing anything (#27).
+
+    Takes the same body as ``POST /api/experiments/{id}/game-pairs`` and plans the same Games.
+    """
+    guard: SpendingGuard | None = request.app.state.spending_guard
+    if guard is None:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "No database is configured.")
+    try:
+        experiment, planned = plan_game_pairs(
+            _configuration(request),
+            experiment_id=experiment_id,
+            agent_ids=body.agent_ids,
+            pairs=body.pairs,
+        )
+    except NoSuchExperiment:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such Experiment.") from None
+    except CannotSchedule as error:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
+    return SpendEstimateResponse.of(guard.estimate(experiment, planned))
+
+
 @router.get("/queue")
 def queue_status(request: Request) -> QueueStatusResponse:
     """The running Game, how many Games wait, the spend so far, and whether the queue stops."""
-    return QueueStatusResponse.of(_queue(request).queue_status())
+    return _status(request, _queue(request))
 
 
 @router.post("/queue/stop-after-current")
@@ -124,7 +209,7 @@ def stop_after_current(request: Request) -> QueueStatusResponse:
     """
     queue = _queue(request)
     queue.stop_after_current()
-    return QueueStatusResponse.of(queue.queue_status())
+    return _status(request, queue)
 
 
 @router.post("/queue/resume")
@@ -132,4 +217,4 @@ def resume(request: Request) -> QueueStatusResponse:
     """Play queued Games again, oldest first."""
     queue = _queue(request)
     queue.resume()
-    return QueueStatusResponse.of(queue.queue_status())
+    return _status(request, queue)

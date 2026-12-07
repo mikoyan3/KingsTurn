@@ -3,7 +3,7 @@
 import dataclasses
 import json
 import logging
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
@@ -158,6 +158,7 @@ def _experiment_read_model(row: ExperimentRow) -> ExperimentReadModel:
         name=row.name,
         agents=tuple(agent_from_row(agent) for agent in row.agents),
         opening_suite=row.opening_suite,
+        spending_cap_usd=row.spending_cap_usd,
     )
 
 
@@ -353,6 +354,56 @@ class SqlGameRepository:
                 # The column's scale: a plain decimal, never "1E+1".
                 spend_usd=Decimal(spend or 0),
                 stop_requested=control is not None and control.stop_requested,
+            )
+
+    def spend_usd(self, experiment_id: UUID | None = None) -> Decimal:
+        statement = select(func.coalesce(func.sum(ModelCallRow.cost_usd), 0))
+        if experiment_id is not None:
+            statement = (
+                statement.join(TurnRow, ModelCallRow.turn_id == TurnRow.id)
+                .join(GameRow, TurnRow.game_id == GameRow.id)
+                .where(GameRow.experiment_id == experiment_id)
+            )
+        with Session(self._database.engine) as session:
+            # The column's scale: a plain decimal, never "1E+1".
+            return Decimal(session.scalar(statement) or 0)
+
+    def measured_cost_per_turn(self, agent_ids: Collection[UUID]) -> dict[UUID, Decimal]:
+        # One row per Turn whose model calls are all priced (COUNT(cost) skips NULLs).
+        priced_turns = (
+            select(
+                ModelCallRow.turn_id,
+                func.sum(ModelCallRow.cost_usd).label("cost"),
+            )
+            .group_by(ModelCallRow.turn_id)
+            .having(func.count() == func.count(ModelCallRow.cost_usd))
+            .subquery()
+        )
+        statement = (
+            select(TurnRow.agent_id, func.avg(priced_turns.c.cost))
+            .join(priced_turns, priced_turns.c.turn_id == TurnRow.id)
+            .where(TurnRow.agent_id.in_(list(agent_ids)))
+            .group_by(TurnRow.agent_id)
+        )
+        with Session(self._database.engine) as session:
+            return {agent_id: Decimal(cost) for agent_id, cost in session.execute(statement)}
+
+    def next_queued(self) -> GameSeats | None:
+        with Session(self._database.engine) as session:
+            game = session.scalars(
+                select(GameRow)
+                .where(GameRow.status == str(GameStatus.QUEUED))
+                .order_by(GameRow.started_at, GameRow.queue_number)
+                .limit(1)
+            ).one_or_none()
+            if game is None:
+                return None
+            return GameSeats(
+                experiment_id=game.experiment_id,
+                white=agent_from_row(game.white_agent),
+                black=agent_from_row(game.black_agent),
+                start_fen=game.start_fen,
+                seed=game.seed,
             )
 
     def stop_requested(self) -> bool:

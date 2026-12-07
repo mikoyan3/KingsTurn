@@ -17,9 +17,21 @@ const busy: QueueStatus = {
   queued: 3,
   spend_usd: '12.3456789',
   stop_requested: false,
+  held_reason: null,
 }
 
-const idle: QueueStatus = { running: null, queued: 0, spend_usd: '0', stop_requested: false }
+const idle: QueueStatus = {
+  running: null,
+  queued: 0,
+  spend_usd: '0',
+  stop_requested: false,
+  held_reason: null,
+}
+
+const HELD_REASON =
+  "The Experiment's Spending cap would be exceeded: $6.00 spent + $4.53 estimated for the next Game > $10.00."
+
+const held: QueueStatus = { ...idle, queued: 2, spend_usd: '6', held_reason: HELD_REASON }
 
 /**
  * A faked API: `GET /api/queue` answers with `status`; the stop and resume controls answer with
@@ -121,6 +133,29 @@ describe('the Game queue status line', () => {
     expect(
       await screen.findByRole('button', { name: 'Stop after current Game' }),
     ).toBeInTheDocument()
+  })
+
+  it('says why the queue is held at a Spending cap', async () => {
+    stubQueueApi(held)
+
+    renderStatusLine()
+
+    expect(await screen.findByRole('status')).toHaveTextContent(`Queue held: ${HELD_REASON}`)
+  })
+
+  it('does not re-read a queue held at a Spending cap: nothing changes while it waits', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const fetchMock = stubQueueApi(held)
+    renderStatusLine()
+    await screen.findByText('2 queued')
+    const before = fetchMock.mock.calls.length
+
+    await act(() => vi.advanceTimersByTimeAsync(QUEUE_POLL_MS * 5))
+
+    expect(fetchMock.mock.calls.length - before).toBe(0)
   })
 
   it('says so when the queue status cannot be read', async () => {

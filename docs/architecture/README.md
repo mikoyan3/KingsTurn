@@ -175,6 +175,20 @@ request. The app shell's status line (`components/layout/QueueStatusLine.tsx`) s
 every model request of its Turns. The Foundry adapter puts it on the wire only for deployments in
 `SEED_ACCEPTED_BY`.
 
+### Spending caps (#27, ADR-0027)
+
+Before each claim the worker asks `SpendingGuard` (`application/spending_guard.py`) about the next
+queued Game. The guard reads the Game's seats (`GameQueue.next_queued`), the spend of its Experiment
+and of all Games (`spend_usd`), its Agents' measured cost per Turn (`measured_cost_per_turn`) and the
+Experiment's cap (configuration port). It leaves the arithmetic to `domain/spending.py`
+(`estimate_game_cost`, `check_spending_caps`). A reason means the worker claims nothing, and so does an
+empty queue at the moment of the check, so a Game queued in between is never claimed unchecked.
+`GET /api/queue` asks the same guard and serves the reason as `held_reason`; the status line shows it
+and stops polling. `POST /api/experiments/{id}/game-pairs/estimate` plans the Games with the same
+`plan_game_pairs` that queueing uses and asks the guard for their estimate. The global cap comes from
+`Settings.global_spending_cap_usd`. `AppDependencies.spending_caps=False` turns the worker's check off,
+for tests that must play an unpriced Model.
+
 ### A Game (Slice 1, #18; background worker, #66)
 
 `POST /api/games` only **queues** a Game and returns at once (`201`, status `queued`). A background
@@ -251,6 +265,9 @@ Apps Job (#35). Rules it keeps:
 - **Stop after current Game (#26, ADR-0026)**: before each claim the worker reads the stored stop
   request through the `GameQueue` port and claims nothing while it is set. The running Game always
   finishes; queued Games stay queued until `POST /api/queue/resume`.
+- **Spending caps (#27, ADR-0027)**: then it asks the `SpendingGuard` whether the next queued Game may
+  start. While the Game could break the Experiment's or the global cap, nothing is claimed and the
+  reason is logged once. The running Game is never interrupted.
 - **Clean shutdown**: the lifespan cancels the worker task. A Game being played is left `running` with
   its Turns so far.
 - **Stale-Game sweep at start (#68)**: before it claims anything, `run_forever` calls `sweep()`, which

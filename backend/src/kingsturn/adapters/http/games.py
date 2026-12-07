@@ -106,6 +106,10 @@ class ExperimentResponse(_Response):
         description="The version of the Opening suite its Game pairs start from "
         "(docs/thesis/experiments.md)."
     )
+    spending_cap_usd: Decimal = Field(
+        description="The Experiment's Spending cap on model-token spend, USD (a decimal string). "
+        "No Game of it starts if its spend so far plus the Game's estimate would exceed it."
+    )
     agents: list[AgentResponse]
 
 
@@ -457,6 +461,7 @@ def list_experiments(request: Request) -> list[ExperimentResponse]:
             id=experiment.id,
             name=experiment.name,
             opening_suite=experiment.opening_suite,
+            spending_cap_usd=experiment.spending_cap_usd,
             agents=[AgentResponse.of(agent) for agent in experiment.agents],
         )
         for experiment in experiments

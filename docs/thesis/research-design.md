@@ -463,6 +463,20 @@ this way are not migrated (see `experiments.md`).
 - **Costs stay correct after price changes.** Storing the Price table version with every cost lets past
   results be recomputed or explained if prices change.
 
+**Implementation (2026-12-07, #27, ADR-0027):**
+
+- **A refused Game holds the whole queue.** Games behind it wait too, so the queue order of §8 holds.
+  The reason is shown in the status line. Skipping to other Experiments was rejected because it would
+  reorder Game pairs.
+- **The per-Game estimate is deliberately high.** An Agent that has played is estimated from its
+  measured mean cost per Turn × 1.5. One that has not is estimated from a typical Turn: 3 model calls
+  of 6,000 input tokens plus the Harness's output limit. Both use 60 Turns per side. The worst-case
+  Turn budget was rejected because it would refuse almost every first Game under a $10 cap; "measured
+  only" was rejected because it would need an override for every new Agent.
+- **A Game whose Model has no price does not start.** Its spend would be invisible to the caps.
+- **Each Experiment's cap is stored with it (default $10); the global cap is a setting (default $60).**
+  The pre-start estimate is an API endpoint; a screen for it is not part of #27.
+
 **Open infrastructure risk:** PostgreSQL Flexible Server storage costs about $4.40/month even while the
 server is stopped (32 GB minimum at $0.137/GB). That is about $50 over the credit's lifetime unless
 Azure for Students free services cover it. To be checked in Cost Management. If it is charged, running

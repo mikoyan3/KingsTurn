@@ -26,6 +26,7 @@ from kingsturn.application.game_worker import GameWorker
 from kingsturn.application.ports.model_client import ModelClient
 from kingsturn.application.ports.referee import Referee
 from kingsturn.application.ports.tools import ToolServer
+from kingsturn.application.spending_guard import SpendingGuard
 from kingsturn.config import Settings, get_settings
 from kingsturn.domain.referee import REFEREE_SETTINGS_V1, RefereeSettings
 from kingsturn.observability import RequestIdMiddleware, bound_request_id, configure_logging
@@ -47,6 +48,10 @@ class AppDependencies:
     referee_settings: RefereeSettings = REFEREE_SETTINGS_V1
     # Draws each queued Game's sampling seed (#26); tests pin it so served JSON is reproducible.
     seed_source: SeedSource = draw_seed
+    # Whether the worker holds the queue at the Spending caps (#27). Always on in production; off
+    # only in tests that must play a Model missing from the Price table, whose cost the caps
+    # cannot estimate.
+    spending_caps: bool = True
 
     @classmethod
     def from_settings(cls, settings: Settings) -> "AppDependencies":
@@ -85,6 +90,20 @@ def _game_worker(settings: Settings, dependencies: AppDependencies) -> GameWorke
         evaluator=evaluator,
         referee_settings=dependencies.referee_settings,
         queue=games,
+        spending_guard=_spending_guard(settings, dependencies.database)
+        if dependencies.spending_caps
+        else None,
+    )
+
+
+def _spending_guard(settings: Settings, database: Database | None) -> SpendingGuard | None:
+    """The Spending caps' check (#27), if there is a database to read the spend from."""
+    if database is None:
+        return None
+    return SpendingGuard(
+        SqlGameRepository(database),
+        SqlConfigurationRepository(database),
+        global_cap_usd=settings.global_spending_cap_usd,
     )
 
 
@@ -130,6 +149,8 @@ def create_app(
     )
     app.state.evaluation_repository = app.state.game_repository
     app.state.game_queue = app.state.game_repository
+    # The caps' reads and estimate; whether the worker enforces them is ``spending_caps``.
+    app.state.spending_guard = _spending_guard(settings, dependencies.database)
     app.state.now = _now
     app.state.configuration_repository = (
         None if dependencies.database is None else SqlConfigurationRepository(dependencies.database)

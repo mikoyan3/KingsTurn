@@ -12,7 +12,11 @@ from dataclasses import replace
 from datetime import datetime
 from uuid import UUID
 
-from kingsturn.application.ports.games import ConfigurationRepository, GameRepository
+from kingsturn.application.ports.games import (
+    ConfigurationRepository,
+    ExperimentReadModel,
+    GameRepository,
+)
 from kingsturn.domain.games import GameSeats, schedule_round_robin
 from kingsturn.domain.opening_suite import UnknownOpeningSuite, opening_suite
 
@@ -48,6 +52,23 @@ def queue_game_pairs(
     pairings are queued; ``None`` means all of the Experiment's Agents (a round-robin). Two Agents
     give just their own pairs. Positions come from the Experiment's Opening suite.
     """
+    _, scheduled = plan_game_pairs(
+        configuration, experiment_id=experiment_id, agent_ids=agent_ids, pairs=pairs
+    )
+    return games.queue_games(_seeded(scheduled, seed), queued_at=queued_at)
+
+
+def plan_game_pairs(
+    configuration: ConfigurationRepository,
+    *,
+    experiment_id: UUID,
+    agent_ids: Sequence[UUID] | None,
+    pairs: int,
+) -> tuple[ExperimentReadModel, list[GameSeats]]:
+    """The Experiment and the seats ``queue_game_pairs`` would queue, in order, without seeds.
+
+    Also what the pre-start estimate is made for (#27). Raises like ``queue_game_pairs``.
+    """
     experiment = configuration.get_experiment(experiment_id)
     if experiment is None:
         raise NoSuchExperiment(experiment_id)
@@ -69,7 +90,7 @@ def queue_game_pairs(
         )
     except ValueError as error:
         raise CannotSchedule(str(error)) from error
-    return games.queue_games(_seeded(scheduled, seed), queued_at=queued_at)
+    return experiment, scheduled
 
 
 def queue_single_game(

@@ -21,7 +21,7 @@ import {
 // `findBy…` waits are not spent transforming Recharts and react-chessboard under a busy test run.
 beforeAll(() => import('@/pages/GameViewerPage.tsx'))
 
-const idleQueue = { running: null, queued: 0, spend_usd: '0', stop_requested: false }
+const idleQueue = { running: null, queued: 0, spend_usd: '0', stop_requested: false, held_reason: null }
 
 /**
  * A faked API: `GET /api/games/{id}` answers with `game`, its `/evaluations` with `evaluations`
