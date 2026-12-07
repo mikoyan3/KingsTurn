@@ -167,6 +167,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   aborting it with an `orphaned` event. Games already swept as aborted in this situation are not
   migrated.
 
+- A Game ended by the rules on its last Move is no longer aborted by the start-up sweep (#119, ADR-0016
+  amendment): if the worker died after storing a mating, stalemating or otherwise rules-ended Move and
+  before closing the Game, the sweep now finishes it with the result, termination and PGN the runner
+  would have written, instead of aborting it with an `orphaned` event. Games not ended by the rules are
+  still aborted. Games already swept as aborted in this situation are not migrated.
+
 - The log stream has no plain-text lines left (#85): uvicorn's access log is off and each HTTP request
   is logged as one JSON line (`kingsturn.http`: method, path without the query string, status code,
   duration, request ID); uvicorn's startup and error lines are JSON too.

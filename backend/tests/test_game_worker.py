@@ -483,6 +483,24 @@ def test_a_forfeit_closed_by_another_sweep_after_the_read_is_not_closed_again() 
     assert [t.outcome for t in after.turns] == ["move", "move", "forfeit"]
 
 
+def test_a_game_ended_by_its_last_move_closed_by_another_sweep_is_not_closed_again() -> None:
+    """The same race as for a Forfeit (#100), for a Game whose last Move mated (#119)."""
+    games = ClosedMeanwhile()
+    seeded = Seeded(games)
+    game_id = _running_game_after_moves(seeded, FOOLS_MATE)
+    games.racing = True
+
+    assert asyncio.run(seeded.worker(FakeModelClient()).sweep()) == []
+
+    [first] = games.closed_by_other_sweep
+    after = seeded.games.read_game(game_id)
+    assert after is not None
+    closing = ("status", "result", "termination", "pgn", "finished_at")
+    assert [getattr(after, f) for f in closing] == [getattr(first, f) for f in closing]
+    assert (after.status, after.result) == ("finished", "0-1")
+    assert [t.outcome for t in after.turns] == ["move"] * 4
+
+
 def test_sweeping_a_forfeit_twice_changes_nothing_the_second_time(seeded: Seeded) -> None:
     game_id = _stored_forfeit_after_f3_e5(seeded)
     worker = seeded.worker(FakeModelClient())
@@ -606,6 +624,27 @@ def test_a_game_whose_last_stored_move_stalemates_is_finished_as_a_draw(seeded: 
     assert game.pgn.rstrip().endswith("1. Qc7 1/2-1/2")
     assert [t.outcome for t in game.turns] == ["move"]
     assert [e for t in game.turns for e in t.infrastructure_events] == []
+
+
+def test_a_swept_mate_stores_what_a_normally_finished_mate_stores(seeded: Seeded) -> None:
+    """The same stored Turns, closed by the runner or by the sweep, give the same Game (#119)."""
+    played = seeded.queue()
+    model = FakeModelClient(submit_move(m) for m in FOOLS_MATE)
+    asyncio.run(seeded.worker(model).run_once())
+    normal = seeded.games.read_game(played)
+    assert normal is not None
+    assert (normal.status, normal.termination) == ("finished", "checkmate")
+
+    crashed = _create_running(seeded)  # the same Turns, but the process died before closing
+    for turn in normal.turns:
+        seeded.games.add_turn(crashed, turn)
+
+    assert asyncio.run(seeded.worker(FakeModelClient()).sweep()) == [crashed]
+    swept = seeded.games.read_game(crashed)
+    assert swept is not None
+    closing = ("status", "result", "termination", "forfeit_reason", "pgn")
+    assert [getattr(swept, f) for f in closing] == [getattr(normal, f) for f in closing]
+    assert [t.outcome for t in swept.turns] == [t.outcome for t in normal.turns]
 
 
 def test_a_game_whose_last_stored_move_does_not_end_it_is_still_aborted(seeded: Seeded) -> None:

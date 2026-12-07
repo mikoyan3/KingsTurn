@@ -18,6 +18,46 @@ Entry template:
 
 ---
 
+## 2026-12-07 — A Game its last Move ended is finished by the sweep, not aborted (#119, spec #92)
+
+**Built:** The start-up sweep, when a `running` Game's last stored Turn is a Move, replays the stored moves
+from the start FEN and asks the runner's own question: is the position over by the rules? If so the Game is
+finished through the lifecycle's `finish_by_rules`, with the same result, termination and PGN the runner
+writes. If not, it is aborted as before. The decision is `game_outcome`, the function the runner's loop
+calls after each Move, so the two paths cannot disagree. Tests are at the `GameWorker.sweep` seam with the
+in-memory repository: a mate, a stalemate, a Move that does not end the Game (still aborted), a swept Game
+equal to a normally played one, a second sweep, and a race with another sweep.
+
+**Why this way:** #100 solved the Forfeit case by reading the last Turn's outcome. A Move that ends a Game
+is the same kind of loss, and the owner decided to mirror #100 and to make "over" mean exactly what the
+runner checks, so a swept Game and a normal one cannot differ. Reusing `finish_by_rules` rather than writing
+a sweep-only close keeps one path for the closing PGN and result. The repository port did not need a new
+read or write: `RunningGame` already carried the stored moves and the last Turn's outcome from #100, so the
+replay has what it needs. No migration, no schema change, no new event kind; a Game ended by the rules has
+no lost model call to flag as `possibly_billed`, so no `orphaned` event is added.
+
+**Surprises / problems:** The fix was smaller than the ticket suggested. The contract suite and both
+adapters needed no change, because the port already reported enough. The guard test for a Move that does
+not end the Game passed on main before the fix, as it should: it pins behaviour that must not move.
+The red commit held three tests (mate, stalemate, and the second-sweep idempotence on a finished Game), all
+failing with `ABORTED` where `FINISHED` was expected. The idempotence test failed on main for the trivial
+reason that the first sweep aborted the Game, so it is weaker evidence than the other two. The sweep's log
+line still says "Swept orphaned Game ...: finished" for a Game that was not orphaned in the old sense. That
+wording is the #100 wording and was left alone.
+
+**AI-assisted development notes:** Test first at the worker seam, following #100's pattern. The regression
+commit was red before any code change; the fix is one branch in `_close_orphaned`. The shell refused one
+compound command that appended to the ADR, so that edit was made with the file editor instead. No
+Co-Authored-By trailers were added, per the repo rules.
+
+**Open questions:** Should the sweep also finish a Game whose start position is already over by the rules,
+with no Turn stored? That case cannot arise from the runner, since it checks before the first Turn, so it was
+left out. Should the sweep log line say "finished by the rules" rather than "orphaned"? The Games already
+aborted this way are not migrated; any thesis analysis that pools them must count them as aborted, as
+`experiments.md` says.
+
+---
+
 ## 2026-12-07 — The HTTP adapter reads the configuration through the ports, and the Illegal move kind docs are generated (#106, spec #91)
 
 **Built:** The configuration port gained `list_experiments()`, which returns `ExperimentReadModel` values

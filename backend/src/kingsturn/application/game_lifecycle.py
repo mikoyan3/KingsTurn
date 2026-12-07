@@ -22,8 +22,9 @@ owner id or a heartbeat before the sweep may run in more than one process.
 
 What the sweep does with an orphaned Game is decided by how its last stored Turn ended (#100):
 a Forfeit (stored before the Game was closed, ADR-0010) finishes the Game as a loss for the
-forfeiting side; an aborted Turn gets the ``orphaned`` event and the Game is aborted; anything else
-gets an interrupted Turn and the Game is aborted.
+forfeiting side; a Move after which the rules have ended the Game finishes it by the rules, exactly
+as the runner would have (#119); an aborted Turn gets the ``orphaned`` event and the Game is
+aborted; anything else gets an interrupted Turn and the Game is aborted.
 """
 
 import logging
@@ -39,7 +40,13 @@ from kingsturn.application.ports.games import (
     GameRepository,
     RunningGame,
 )
-from kingsturn.domain.chess_rules import GameOutcome, forfeit_outcome, game_pgn, replay
+from kingsturn.domain.chess_rules import (
+    GameOutcome,
+    forfeit_outcome,
+    game_outcome,
+    game_pgn,
+    replay,
+)
 from kingsturn.domain.games import (
     AbortedEnding,
     DecidedEnding,
@@ -148,6 +155,13 @@ class GameLifecycle:
                 # The rules already decided the Game (ADR-0010).
                 self.finish_by_forfeit(game.game_id, game, board, game.last_forfeit_reason)
                 return GameStatus.FINISHED
+            if game.last_outcome == TurnOutcome.MOVE:
+                # A Move that ended the Game by the rules: the runner would have finished it right
+                # after storing that Move (#119), so the sweep does the same with the same outcome.
+                outcome = game_outcome(board)
+                if outcome is not None:
+                    self.finish_by_rules(game.game_id, game, board, outcome)
+                    return GameStatus.FINISHED
             event = InfrastructureEvent(
                 kind=InfrastructureEventKind.ORPHANED,
                 message=ORPHANED_MESSAGE,

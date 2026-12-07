@@ -320,6 +320,15 @@ this section and the system prompt promise one. In triage the researcher decided
    Experiment that already has Games. If v1 vs v2 is ever wanted head-to-head, it is a new Experiment with
    both.
 
+**Update 2026-12-07, a Game its last Move ended (#119):** a worker that dies after storing the Move that
+ends a Game by the rules, and before closing it, leaves a Game the rules have already decided. The start-up
+sweep now finishes such a Game with the result, termination and PGN the runner would write, the same
+way a Forfeit is finished (#100). The reasoning is the same: the decision is the rules' (ADR-0010 for
+Forfeits; the rules themselves here), and a Game decided on the board should not be recorded as aborted
+just because the process died at the wrong moment. "Over by the rules" is exactly the check the runner
+makes after each Move, so a swept Game and a normally finished Game cannot differ. Games already aborted
+this way are not migrated (see `experiments.md`).
+
 ## 8. Variety between Games and colour assignment
 
 **Question:** How do Games differ from each other, and who plays White?

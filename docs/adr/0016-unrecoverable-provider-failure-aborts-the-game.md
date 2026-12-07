@@ -121,7 +121,27 @@ forever would hang the Game.
   racing another one, changes nothing.
 - **Not covered:** a Game whose last stored Move ended it (mate, or a draw by the rules) and whose
   worker died before closing it is still aborted by the third case. The #100 ticket does not cover it;
-  it is the same kind of loss and is left open for a decision.
+  it is the same kind of loss and is left open for a decision. **Resolved by the #119 amendment below.**
 - **No migration:** Games already swept as aborted in this situation keep their stored state. No
   schema change; `GameRepository.running_games` now reports the last stored Turn's outcome and Forfeit
   reason instead of a count of stored Turns.
+
+### Amendment (2026-12-07, #119): a Move that ended the Game finishes it
+
+- **Why:** the runner checks the rules after every Move and finishes the Game at once. A process that
+  died after storing a Move that ended the Game (mate, stalemate, insufficient material, the 75-move or
+  fivefold rule, or a threefold or fifty-move claim) and before closing it left a Game the rules had
+  already decided. The #100 amendment left that case open; the sweep aborted it, so it dropped out of
+  Experiment results like a Forfeit did before #100.
+- **The rule:** the sweep reads the last stored Turn's outcome as before. When it is a **Move**, the
+  sweep replays the stored moves from the Game's start FEN and asks the same question the runner asks
+  after each Move, through the same function (`game_outcome`, which claims draws as the runner does). If
+  the position is over by the rules, the Game is **finished** with that result, termination and winner,
+  and the PGN the runner writes, through the same `finish_by_rules` call. No `orphaned` event is added:
+  the Move is complete. If the position is not over, the sweep aborts the Game exactly as before.
+- **Still idempotent:** the close goes through the repository's locked `close_game`, which refuses a Game
+  that is no longer `running` (`GameNoLongerRunning`); the sweep reads that refusal as "already closed",
+  so a second sweep, or a sweep racing another one, changes nothing.
+- **No migration and no port change:** Games already aborted this way keep their stored state.
+  `RunningGame` already reports the stored moves and the last Turn's outcome, so the repository port and
+  both adapters are unchanged.

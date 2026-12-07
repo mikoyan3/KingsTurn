@@ -169,7 +169,7 @@ interface:
 | `finish_by_forfeit(game, seats, board, reason)` | Finishes a Game decided by a Forfeit: a loss for the forfeiting side (ADR-0010). |
 | `abort(game, seats, board, ending?)` | Aborts a Game without a result (ADR-0016). The ending may carry the Turn under way or the `orphaned` event. |
 | `abort_after_failure(game, seats, board)` | Best-effort abort of a Game whose play raised (#54). |
-| `sweep_orphaned()` | Closes every Game a dead worker left `running` (#68, #100). |
+| `sweep_orphaned()` | Closes every Game a dead worker left `running` (#68, #100, #119). |
 
 All of them end in one port operation, `GameRepository.close_game(game, ending, pgn, finished_at)`,
 where `ending` is a `GameEnding`: a `DecidedEnding` (outcome, and the Forfeit reason if any) or an
@@ -197,8 +197,10 @@ Apps Job (#35). Rules it keeps:
   asks the lifecycle to close every Game still `running` (`GameLifecycle.sweep_orphaned`; ADR-0016
   amendment). The decision
   follows the last stored Turn (#100): a Forfeit finishes the Game as a loss for the forfeiting side,
-  with its reason and PGN; an aborted Turn gets the `orphaned` event and the Game is aborted; anything
-  else gets an interrupted Turn and the Game is aborted. Aborted Games have result `*` and the
+  with its reason and PGN; a Move after which the rules end the Game (the stored moves replayed from the
+  start FEN, the same check the runner makes) finishes it by the rules, with the result, termination and
+  PGN the runner would write (#119); an aborted Turn gets the `orphaned` event and the Game is aborted;
+  anything else gets an interrupted Turn and the Game is aborted. Aborted Games have result `*` and the
   interrupted Turn stored as an aborted Turn carrying an `orphaned` infrastructure event (visible in
   `GET /api/games/{id}`). `queued` Games are untouched. Valid only
   while there is one worker: with several, "running at start-up" no longer proves a Game is orphaned
