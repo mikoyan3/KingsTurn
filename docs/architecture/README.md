@@ -87,7 +87,8 @@ backend/src/kingsturn/
                  Repositories come from app.state only; no persistence tables are imported (ADR-0022)
     providers/   Foundry ModelClient (one OpenAI-compatible endpoint for all Models)
                  + model-access check command
-    mcp/         KingsTurn MCP server (MCP SDK v2), one per Turn, served in-process
+    mcp/         KingsTurn MCP server (MCP SDK v2), one per Turn, served in-process;
+                 also runs standalone over stdio (`python -m kingsturn.adapters.mcp`)
     persistence/ SQLAlchemy engine, tables, repositories, Alembic migrations (in-package),
                  seeded Slice 1 configuration (run after every migration)
     engines/     Stockfish via python-chess UCI                                 (TBD)
@@ -442,7 +443,12 @@ The seam, from the outside in:
   `report` callable; a Tool passes its outcome to `report`, which keeps it for the session and returns
   its result text as the MCP result. The session returns the kept outcome, so the loop never parses text.
   The Tool set registry (`STANDARD_TOOL_SETS`) is a parameter of `McpToolServer`; tests pass their own
-  Tool set to serve a Tool that is not a move.
+  Tool set to serve a Tool that is not a move. The standard sets are layered by composition (#22):
+  `observe_tool_set` registers the `bare` Tools and then the Observe Tools, `calculate_tool_set` the
+  `observe` Tools and then the Calculate Tools, so a set never repeats a lower layer's code.
+- **Standalone mode (`adapters/mcp/__main__.py`, #22):** `python -m kingsturn.adapters.mcp` builds the same
+  server with `build_server` over a `TurnTools` for one fixed position (FEN plus UCI moves) and runs it over
+  stdio. Its `report` just returns the outcome's text, since no Agent loop records outcomes there.
 - **Loop (`application/agent_loop.py`):** calls `run_tool_call` and converts each outcome into a
   `ToolCallRecord` in one place (`_record_outcome`). An accepted move sets the record's move and ends the
   Turn; an Illegal move attempt or a Malformed tool call is counted against the Turn budget. The loop has

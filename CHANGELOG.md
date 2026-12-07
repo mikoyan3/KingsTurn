@@ -7,6 +7,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- Observe and Calculate Tools and the `observe` and `calculate` Tool sets, version 1 (#22, ADR-0009):
+  `get_board`, `get_legal_moves(square?)`, `get_move_history`, `get_game_state`, `try_move(move)` and
+  `get_square_info(square)`, all computed from the rules of chess and the current Game, never by an engine.
+  A Harness version naming `observe` or `calculate` is offered exactly those Tools; a call to any other is a
+  Malformed tool call. The descriptions and result texts are pinned in `docs/thesis/experiments.md`.
+- The KingsTurn MCP server runs standalone over stdio for an external MCP client:
+  `python -m kingsturn.adapters.mcp --tool-set calculate --fen "<FEN>" --moves e2e4 e7e5` (#22).
 - An Orphaned Game keeps what its interrupted Turn had done (#131, ADR-0024 amended): the snapshot of the
   Turn in progress now also holds the full Turn record (Turn message, model calls with raw request,
   response, tokens and cost, tool calls, events), as JSON text in the new nullable column

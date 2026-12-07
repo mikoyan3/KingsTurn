@@ -28,6 +28,30 @@ class Toolbox(Protocol):
         """Submit a move; a legal one ends the Turn."""
         ...
 
+    def get_board(self) -> ToolCallOutcome:
+        """The board as a labelled diagram."""
+        ...
+
+    def get_legal_moves(self, square: str = "") -> ToolCallOutcome:
+        """The legal moves in SAN, or only those from ``square``."""
+        ...
+
+    def get_move_history(self) -> ToolCallOutcome:
+        """The moves played so far, in SAN."""
+        ...
+
+    def get_game_state(self) -> ToolCallOutcome:
+        """Check, castling rights, repetitions and material of the position."""
+        ...
+
+    def try_move(self, move: str) -> ToolCallOutcome:
+        """The position after ``move``, without playing it."""
+        ...
+
+    def get_square_info(self, square: str) -> ToolCallOutcome:
+        """The attackers and defenders of ``square``."""
+        ...
+
 
 class ToolSession(Protocol):
     """The Tools of one Turn, open for calls."""

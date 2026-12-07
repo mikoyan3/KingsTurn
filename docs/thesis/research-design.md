@@ -204,6 +204,23 @@ experiment variable?
 The catalogue is in [`experiments.md`](experiments.md). See
 [ADR-0009](../adr/0009-tools-never-expose-engine-judgement.md).
 
+**Update 2026-12-07 (#22): how the Observe and Calculate Tools talk to the Model.**
+
+- **Plain labelled text, not JSON.** Every result is short text with labelled lines (`In check: no`,
+  `Castling rights: White O-O and O-O-O; Black none`); `get_board` is a labelled diagram. Moves are SAN,
+  sorted, comma-separated. *Why:* the Models read prose and SAN natively; JSON costs more tokens and adds
+  quoting the Model might copy into `submit_move`. The text is part of the Tool set version and pinned.
+- **Looking is free.** A `try_move` with an illegal move, or a square that is not a square, is a valid call
+  that explains itself; it is never an Illegal move attempt. *Why:* nothing was submitted, and the same
+  information is available from `get_legal_moves` anyway; the model-call limit still bounds the Turn.
+- **Pins and en passant are made explicit** in `get_square_info`: a pinned piece is still listed (it
+  attacks the square geometrically) but marked `(pinned to its king)`, and a pawn that can take en passant
+  is listed as an attacker. *Why:* these are exactly the cases where "who attacks this square" by geometry
+  differs from what can legally capture; both are rules facts, not judgement, so the giveaway rule holds.
+- **Standalone mode serves one fixed position** (FEN plus moves, so history and repetitions are real);
+  `submit_move` only reports whether the move would be accepted. *Why:* it exists so an external MCP
+  client can inspect the Tools, not to play Games outside the platform.
+
 **Why:**
 
 - **Without the rule, the thesis measures Stockfish.** If an Agent can call an engine, the experiment
