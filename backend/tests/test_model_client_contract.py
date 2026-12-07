@@ -12,7 +12,7 @@ from typing import Any, Protocol
 import httpx
 import pytest
 
-from fakes import FakeModelClient, Reply, rate_limited, tool_call
+from fakes import FakeModelClient, Reply, rate_limited, tool_call, unavailable_after
 from kingsturn.adapters.providers.foundry import FoundryModelClient
 from kingsturn.application.ports.model_client import (
     ModelClient,
@@ -34,6 +34,7 @@ class Scenarios(Protocol):
     def tool_call(self, name: str, arguments: str) -> ModelClient: ...
     def unavailable(self) -> ModelClient: ...
     def retried_once_then_text(self, content: str) -> ModelClient: ...
+    def unavailable_after_a_retry(self) -> ModelClient: ...
 
 
 class FakeScenarios:
@@ -48,6 +49,9 @@ class FakeScenarios:
 
     def retried_once_then_text(self, content: str) -> ModelClient:
         return FakeModelClient([Reply(content=content, transient_failures=(rate_limited(),))])
+
+    def unavailable_after_a_retry(self) -> ModelClient:
+        return FakeModelClient([unavailable_after((rate_limited(),), "HTTP 503", status_code=503)])
 
 
 def _completion(message: dict[str, Any], finish_reason: str) -> dict[str, Any]:
@@ -99,6 +103,12 @@ class FoundryScenarios:
         return self._client(
             httpx.Response(429, json={"error": {}}, headers={"retry-after": "1"}),
             httpx.Response(200, json=body),
+        )
+
+    def unavailable_after_a_retry(self) -> ModelClient:
+        return self._client(
+            httpx.Response(429, json={"error": {}}, headers={"retry-after": "1"}),
+            httpx.Response(503, json={"error": {}}),
         )
 
 
@@ -154,3 +164,11 @@ async def test_retried_failures_are_reported_with_the_response(scenarios: Scenar
     assert response.content == "e4"
     assert response.retries == 1
     assert [failure.status_code for failure in response.transient_failures] == [429]
+
+
+async def test_a_final_failure_carries_the_failed_attempts_before_it(scenarios: Scenarios) -> None:
+    with pytest.raises(ProviderUnavailable) as raised:
+        await scenarios.unavailable_after_a_retry().complete(REQUEST)
+
+    assert [failure.status_code for failure in raised.value.earlier_failures] == [429]
+    assert raised.value.retries == 1
