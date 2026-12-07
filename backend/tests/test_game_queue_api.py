@@ -15,6 +15,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 
 from fakes import FakeModelClient, submit_move
 from kingsturn.adapters.persistence.database import Database
@@ -123,6 +124,22 @@ def test_a_request_the_queue_cannot_schedule_is_refused(
 
     assert response.status_code == status, response.text
     assert queue_status(api)["queued"] == 0
+
+
+def test_an_experiment_naming_an_unknown_opening_suite_is_refused(
+    api: TestClient, database: Database
+) -> None:
+    experiment = seeded(api)
+    with database.engine.begin() as connection:
+        connection.execute(
+            text("UPDATE experiments SET opening_suite = 'v0' WHERE id = :id"),
+            {"id": experiment["id"]},
+        )
+
+    response = api.post(f"/api/experiments/{experiment['id']}/game-pairs", json={"pairs": 1})
+
+    assert response.status_code == 422
+    assert "v0" in response.json()["detail"]
 
 
 def test_queueing_in_an_unknown_experiment_is_404(api: TestClient) -> None:

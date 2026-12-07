@@ -14,7 +14,7 @@ from uuid import UUID
 
 from kingsturn.application.ports.games import ConfigurationRepository, GameRepository
 from kingsturn.domain.games import GameSeats, schedule_round_robin
-from kingsturn.domain.opening_suite import opening_suite
+from kingsturn.domain.opening_suite import UnknownOpeningSuite, opening_suite
 
 SeedSource = Callable[[], int]
 
@@ -58,11 +58,14 @@ def queue_game_pairs(
     if not set(ids) <= members.keys():
         raise CannotSchedule("Every Agent must belong to the Experiment.")
     try:
+        suite = opening_suite(experiment.opening_suite)
+    except UnknownOpeningSuite:
+        raise CannotSchedule(
+            f"The Experiment's Opening suite {experiment.opening_suite!r} does not exist."
+        ) from None
+    try:
         scheduled = schedule_round_robin(
-            experiment_id,
-            [members[agent_id] for agent_id in ids],
-            opening_suite(experiment.opening_suite),
-            pairs=pairs,
+            experiment_id, [members[agent_id] for agent_id in ids], suite, pairs=pairs
         )
     except ValueError as error:
         raise CannotSchedule(str(error)) from error

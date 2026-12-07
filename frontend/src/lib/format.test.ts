@@ -4,6 +4,7 @@ import {
   formatDateTime,
   formatGameCost,
   formatNumber,
+  formatSpend,
   formatTime,
   formatTurnCost,
 } from './format.ts'
@@ -51,6 +52,16 @@ describe('formatTurnCost', () => {
 
   it('groups thousands', () => {
     expect(formatTurnCost(1234.5)).toBe('$1,234.5000')
+  })
+})
+
+describe('formatSpend', () => {
+  it('shows fractions of a cent below one dollar', () => {
+    expect(formatSpend(0.00072)).toBe('$0.0007')
+  })
+
+  it('shows cents from one dollar on', () => {
+    expect(formatSpend(12.3456789)).toBe('$12.35')
   })
 })
 

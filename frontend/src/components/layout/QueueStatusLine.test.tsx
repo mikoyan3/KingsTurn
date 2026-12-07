@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
-import type { QueueStatus } from '@/api/queue.ts'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { QUEUE_POLL_MS, type QueueStatus } from '@/api/queue.ts'
 import { QueueStatusLine } from './QueueStatusLine.tsx'
 
 const RUNNING_GAME_ID = '7acd8aa7-192a-42f2-8490-11110714eb34'
@@ -54,6 +54,32 @@ function renderStatusLine() {
 }
 
 describe('the Game queue status line', () => {
+  it('re-reads the status while a Game runs, but not while a stopped queue waits', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    stubQueueApi(busy)
+    renderStatusLine()
+    await screen.findByText('3 queued')
+    // Counts the reads of whichever faked API is current.
+    const reads = () => vi.mocked(globalThis.fetch).mock.calls.length
+    const readsAfter = async (ms: number) => {
+      const before = reads()
+      await act(() => vi.advanceTimersByTimeAsync(ms))
+      return reads() - before
+    }
+
+    expect(await readsAfter(QUEUE_POLL_MS)).toBe(1)
+
+    const stopped = { ...busy, running: null, stop_requested: true }
+    stubQueueApi(stopped)
+    await act(() => vi.advanceTimersByTimeAsync(QUEUE_POLL_MS))
+    await screen.findByText('Stopping after current Game')
+
+    expect(await readsAfter(QUEUE_POLL_MS * 5)).toBe(0)
+  })
+
   it('shows the running Game, the number queued and the spend so far', async () => {
     stubQueueApi(busy)
 
@@ -74,7 +100,7 @@ describe('the Game queue status line', () => {
 
     expect(await screen.findByText('No Game running')).toBeInTheDocument()
     expect(screen.getByText('0 queued')).toBeInTheDocument()
-    expect(screen.getByText('$0.00 spent')).toBeInTheDocument()
+    expect(screen.getByText('$0.0000 spent')).toBeInTheDocument()
   })
 
   it('asks the queue to stop after the current Game, and can resume it', async () => {

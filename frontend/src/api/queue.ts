@@ -23,8 +23,9 @@ export function fetchQueueStatus(signal?: AbortSignal): Promise<QueueStatus> {
 }
 
 /**
- * The Game queue's status for the status line. Polled only while a Game is running or queued:
- * an idle queue is re-read when the window regains focus, so the scale-to-zero API can sleep.
+ * The Game queue's status for the status line. Polled only while a Game is running, or waits in a
+ * queue that is not stopped: an idle or stopped queue is re-read when the window regains focus, so
+ * the scale-to-zero API can sleep.
  */
 export function useQueueStatus() {
   return useQuery({
@@ -32,7 +33,10 @@ export function useQueueStatus() {
     queryFn: ({ signal }) => fetchQueueStatus(signal),
     refetchInterval: (query) => {
       const status = query.state.data
-      return status && (status.running !== null || status.queued > 0) ? QUEUE_POLL_MS : false
+      const busy =
+        status !== undefined &&
+        (status.running !== null || (status.queued > 0 && !status.stop_requested))
+      return busy ? QUEUE_POLL_MS : false
     },
   })
 }

@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import { useQueueControl, useQueueStatus } from '@/api/queue.ts'
 import { Button } from '@/components/ui/button.tsx'
-import { formatGameCost } from '@/lib/format.ts'
+import { formatSpend } from '@/lib/format.ts'
 
 /**
  * The Game queue at a glance (product design §3, #26): the running Game, how many wait, the spend
@@ -33,7 +33,7 @@ export function QueueStatusLine() {
         <span>No Game running</span>
       )}
       <span>{`${queued} queued`}</span>
-      <span>{`${formatGameCost(Number(spend))} spent`}</span>
+      <span>{`${formatSpend(Number(spend))} spent`}</span>
       {stopping && <span role="status">Stopping after current Game</span>}
       <Button
         size="sm"

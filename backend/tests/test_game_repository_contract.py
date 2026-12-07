@@ -222,6 +222,18 @@ def test_the_queue_status_names_the_running_game_counts_the_queued_and_sums_spen
     assert (status.queued, status.spend_usd) == (2, Decimal("0.25"))
 
 
+def test_a_whole_dollar_spend_reads_as_a_plain_decimal(store: Store) -> None:
+    game_id = start(store)
+    store.games.add_turn(
+        game_id, turn_on(store, chess.Board(START), model_calls=[priced_call(1, "10", "v1")])
+    )
+
+    spend = store.games.queue_status().spend_usd
+
+    assert spend == Decimal(10)
+    assert "E" not in str(spend)  # served as a decimal string, never "1E+1"
+
+
 def test_stop_after_current_is_stored_until_the_queue_is_resumed(store: Store) -> None:
     assert store.games.stop_requested() is False
 

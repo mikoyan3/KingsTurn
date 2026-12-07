@@ -350,7 +350,7 @@ class SqlGameRepository:
                     running.id, running.white_agent.name, running.black_agent.name
                 ),
                 queued=queued or 0,
-                spend_usd=Decimal(spend).normalize() if spend else Decimal(0),
+                spend_usd=Decimal(spend),  # the column's scale: a plain decimal, never "1E+1"
                 stop_requested=control is not None and control.stop_requested,
             )
 
