@@ -73,6 +73,26 @@ describe('navigation', () => {
     },
   )
 
+  it('shows a loading state inside the app frame while the Game viewer loads on demand', async () => {
+    // The Game itself never arrives, so what follows the loading state is the viewer's own wait.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) =>
+        String(input).startsWith('/api/games/') ? new Promise(() => {}) : Promise.resolve(healthy()),
+      ),
+    )
+    window.history.pushState({}, '', '/games/g-1')
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+    render(<App queryClient={queryClient} />)
+
+    const main = screen.getByRole('main')
+    expect(within(main).getByRole('status')).toHaveTextContent('Loading…')
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
+    expect(await within(main).findByText('Loading the Game…')).toBeInTheDocument()
+    expect(within(main).queryByText('Loading…')).not.toBeInTheDocument()
+  })
+
   it('shows "To come..." on the Compare screen', async () => {
     stubFetch(healthy())
     const user = userEvent.setup()

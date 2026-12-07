@@ -1,12 +1,16 @@
 import { QueryClient } from '@tanstack/react-query'
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { App } from '@/App.tsx'
 import type { Evaluation } from '@/api/evaluations.ts'
 import type { Game, ToolCall, Turn } from '@/api/games.ts'
 import { latestEvaluation, olderEvaluation } from '@/test/fixtures/evaluation.ts'
 import { AFTER_E4, AFTER_E5, AFTER_NF3, experiments, recordedGame, recordedTurn } from '@/test/fixtures/game.ts'
+
+// The App loads the Game viewer on demand (issue #129). Load it once up front, so the first test's
+// `findBy…` waits are not spent transforming Recharts and react-chessboard under a busy test run.
+beforeAll(() => import('@/pages/GameViewerPage.tsx'))
 
 /**
  * A faked API: `GET /api/games/{id}` answers with `game`, its `/evaluations` with `evaluations`

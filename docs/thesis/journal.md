@@ -1887,3 +1887,37 @@ tool calls and events, followed by the `orphaned` event. Its model calls count i
 
 - A model call that was in flight when the worker died is still lost (it had no response to save). Its cost
   is unknowable from our side anyway; the Provider's billing would be the only source.
+
+## 2026-12-07: Splitting the frontend bundle (#129)
+
+**What was built:** the production build was one 826 kB JavaScript chunk (255 kB gzip), over Vite's 500 kB
+warning, ever since Recharts arrived for the Winning-chances graph (#126). The Game viewer is now loaded on
+demand, and Recharts sits in its own chunk. Every screen except the viewer now downloads 324 kB (105 kB
+gzip): 61 % less. Opening a Game adds the viewer (151 kB) and `charts` (353 kB).
+
+**Why this shape:**
+
+- **Only the Game viewer is lazy.** It is the one screen with heavy libraries (Recharts, react-chessboard,
+  chess.js). The other screens are small, and making them lazy would have meant rewriting the navigation
+  tests to wait for each screen, for no measurable gain.
+- **Split the vendor code, don't raise the limit.** Lazy loading alone left the viewer chunk at 503.5 kB,
+  just over the warning. Raising `chunkSizeWarningLimit` would only silence the signal for the next library.
+  A Rolldown `codeSplitting` group for Recharts and its own dependencies brought it to 151 kB.
+
+**What was surprising:**
+
+- **The first split made things worse in a way the size table didn't show.** With only a `charts` group,
+  Rolldown pulled React, react-dom and clsx into `charts` too (a group takes its modules' dependencies with
+  it by default), so the entry imported `charts` and every screen preloaded Recharts again. The sizes looked
+  fine; only `dist/index.html`'s `modulepreload` links gave it away. A higher-priority `react` group fixed it.
+  Lesson: after a chunking change, check the import graph, not just the sizes.
+- **Lazy loading made an untouched test flaky.** The first Game viewer test failed in the full parallel run
+  (it passed alone): transforming Recharts and react-chessboard for the lazy import now happened inside the
+  test's 1 s `findBy` window instead of at file import. The test file now preloads the screen in a
+  `beforeAll`; no test body changed.
+
+**Open questions:**
+
+- None for the thesis itself. If the Compare screen (#22) charts results with Recharts too, it should be lazy
+  as well and will share the `charts` chunk.
+

@@ -101,7 +101,8 @@ A React SPA (ADR-0002, ADR-0014); conventions in the `kingsturn-ui` project skil
 
 ```
 frontend/src/
-  App.tsx              providers (TanStack Query) + client-side routes (React Router)
+  App.tsx              providers (TanStack Query) + client-side routes (React Router); the Game
+                       viewer is loaded on demand (React.lazy)
   api/                 fetch client + one TanStack Query hook per endpoint
                        (useHealth, useExperiments, useGame: polls while the Game is queued or running;
                        useEvaluations: the Game's Evaluation sets once it has ended)
@@ -123,6 +124,16 @@ frontend/src/
   default Button variant is the accent-tinted glass button.
 - **Routing:** nginx falls back to `index.html` for unknown paths, so client routes such as `/compare`
   load directly.
+- **Code splitting (#129):** the Game viewer is the only screen that needs Recharts, react-chessboard and
+  chess.js, so `App.tsx` loads it with `React.lazy` inside a `Suspense` whose fallback is a "Loading…"
+  status in the app frame (header stays). The other screens stay in the entry chunk: they are small, and the
+  navigation tests expect them at once. `vite.config.ts` adds two Rolldown `codeSplitting` groups: `charts`
+  (Recharts and the libraries only it uses), so the viewer's chunk stays under Vite's 500 kB warning, and
+  `react` (React, react-dom, scheduler, clsx) at a higher priority, because Rolldown otherwise pulls those
+  into `charts` as Recharts' dependencies and the entry would then preload all of `charts`. A screen first
+  opened at `/games/<id>` downloads the entry, `react`, the viewer chunk and `charts`; every other screen
+  only the first two (plus the Rolldown runtime). A new library used by one heavy screen belongs in a group
+  of its own the same way; check `dist/index.html`'s `modulepreload` links after a build.
 - **Game viewer (#20):** reads `GET /api/games/{id}` and `GET /api/experiments` (for the Turn budget).
   `lib/replay.ts` turns the Game into one entry per Turn: the position after it (chess.js applies the
   played move to the Turn's FEN), the last move's squares, and one ghost arrow per Illegal move attempt
