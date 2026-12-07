@@ -152,6 +152,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   adapter and an in-memory test double (`backend/tests/in_memory_games.py`, test support, not shipped).
   Worker and runner lifecycle tests run with no database; the Postgres-only guarantees (SKIP LOCKED
   claims, the row lock against a sweep) stay in `test_game_repository_postgres.py`. No production code changed.
+- The start-up sweep's log line says how it closed each Game (#121): a Game it aborted is still logged at
+  WARNING as "Swept orphaned Game <id>: aborted, ..."; a Game it finished from its stored Turns (a Forfeit,
+  or a Move that ended the Game by the rules) is logged at INFO as "Finished Game <id> from its stored
+  Turns: ..." with the reason. Nothing stored or served changes.
 
 ### Fixed
 
