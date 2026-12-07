@@ -131,7 +131,15 @@ class ModelResponse:
         )
 
 
-class ProviderUnavailable(Exception):  # noqa: N818 - domain wording, not "...Error"
+class ModelCallFailure(Exception):  # noqa: N818 - domain wording, not "...Error"
+    """A model call that got no response: the base of every failure the ``ModelClient`` raises.
+
+    The Agent loop does not catch the subclasses one by one. The model-call recording module
+    (``application/model_call_recording.py``) translates each subclass into an Infrastructure event.
+    """
+
+
+class ProviderUnavailable(ModelCallFailure):
     """The Provider failed for reasons outside the Model's control (rate limit, 5xx, timeout).
 
     Never charged to the Agent: the Agent loop records it as an infrastructure event.
@@ -166,7 +174,7 @@ class ProviderUnavailable(Exception):  # noqa: N818 - domain wording, not "...Er
         self.retries = 0
 
 
-class ModelClientNotConfigured(Exception):  # noqa: N818 - domain wording, not "...Error"
+class ModelClientNotConfigured(ModelCallFailure):
     """KingsTurn's side is misconfigured: no credentials, no access, unknown deployment.
 
     Not retryable and never charged to the Agent: it is an operator fault, not the Model's.
@@ -181,7 +189,7 @@ class ModelClientNotConfigured(Exception):  # noqa: N818 - domain wording, not "
         self.raw_response = raw_response
 
 
-class ModelRequestRejected(Exception):  # noqa: N818 - domain wording, not "...Error"
+class ModelRequestRejected(ModelCallFailure):
     """The Provider refused the request itself (e.g. an unsupported parameter). Not retryable."""
 
     def __init__(

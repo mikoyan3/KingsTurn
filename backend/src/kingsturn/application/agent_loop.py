@@ -12,17 +12,15 @@ import logging
 
 import chess
 
+from kingsturn.application.model_call_recording import ModelCallRecording, record_model_call
 from kingsturn.application.ports.model_client import (
     Message,
+    ModelCallFailure,
     ModelClient,
-    ModelClientNotConfigured,
     ModelRequest,
-    ModelRequestRejected,
-    ProviderUnavailable,
     SystemMessage,
     ToolCall,
     ToolResultMessage,
-    TransientFailure,
     UserMessage,
 )
 from kingsturn.application.ports.tools import ToolServer, ToolSession
@@ -40,8 +38,6 @@ from kingsturn.domain.pricing import CURRENT_PRICE_TABLE, PriceTable
 from kingsturn.domain.turns import (
     ForfeitReason,
     InfrastructureEvent,
-    InfrastructureEventKind,
-    ModelCallRecord,
     ToolCallRecord,
     ToolCallValidity,
     TurnOutcome,
@@ -81,25 +77,6 @@ async def play_turn(
         )
         record.infrastructure_events.append(event)
     return record
-
-
-def _transient_failure_events(
-    failures: tuple[TransientFailure, ...], model_call_sequence: int
-) -> list[InfrastructureEvent]:
-    """One ``transient_failure`` event per failed attempt, in the order they happened."""
-    return [
-        InfrastructureEvent(
-            kind=InfrastructureEventKind.TRANSIENT_FAILURE,
-            message=failure.message,
-            model_call_sequence=model_call_sequence,
-            status_code=failure.status_code,
-            retry_after_seconds=failure.retry_after_seconds,
-            latency_ms=failure.latency_ms,
-            possibly_billed=failure.possibly_billed,
-            raw_response=failure.raw_response,
-        )
-        for failure in failures
-    ]
 
 
 class _Turn:
@@ -144,69 +121,10 @@ class _Turn:
         )
         try:
             response = await self._model_client.complete(request)
-        except ProviderUnavailable as error:
-            # The attempts before the final failure may have been billed: they are kept too, linked
-            # to the sequence this call would have had (#98, docs/thesis/experiments.md).
-            self._record.infrastructure_events.extend(
-                _transient_failure_events(error.earlier_failures, sequence)
-            )
-            self._abort(
-                InfrastructureEvent(
-                    kind=InfrastructureEventKind.PROVIDER_UNAVAILABLE,
-                    message=str(error),
-                    status_code=error.status_code,
-                    retry_after_seconds=error.retry_after_seconds,
-                    latency_ms=error.latency_ms,
-                    possibly_billed=error.possibly_billed,
-                    raw_request=error.raw_request,
-                    raw_response=error.raw_response,
-                )
-            )
+        except ModelCallFailure as failure:
+            self._store(record_model_call(sequence, request.model, failure, self._price_table))
             return
-        except ModelRequestRejected as error:
-            self._abort(
-                InfrastructureEvent(
-                    kind=InfrastructureEventKind.REQUEST_REJECTED,
-                    message=str(error),
-                    status_code=error.status_code,
-                    raw_request=error.raw_request,
-                    raw_response=error.raw_response,
-                )
-            )
-            return
-        except ModelClientNotConfigured as error:
-            self._abort(
-                InfrastructureEvent(
-                    kind=InfrastructureEventKind.NOT_CONFIGURED,
-                    message=str(error),
-                    status_code=error.status_code,
-                    raw_response=error.raw_response,
-                )
-            )
-            return
-
-        usage = response.usage
-        cost = self._price_table.cost(
-            self._agent.model, usage.input_tokens, usage.output_tokens, usage.reasoning_tokens
-        )
-        record.model_calls.append(
-            ModelCallRecord(
-                sequence=sequence,
-                raw_request=response.raw_request,
-                raw_response=response.raw_response,
-                input_tokens=response.usage.input_tokens,
-                output_tokens=response.usage.output_tokens,
-                reasoning_tokens=response.usage.reasoning_tokens,
-                latency_ms=response.latency_ms,
-                retries=response.retries,
-                finish_reason=response.finish_reason,
-                cost_usd=cost,
-                price_table_version=None if cost is None else self._price_table.version,
-            )
-        )
-        record.infrastructure_events.extend(
-            _transient_failure_events(response.transient_failures, sequence)
-        )
+        self._store(record_model_call(sequence, request.model, response, self._price_table))
         if response.content or response.tool_calls:
             self._messages.append(response.as_message())
         # An empty reply (e.g. cut off at the output-token limit while reasoning) is not sent back:
@@ -290,5 +208,11 @@ class _Turn:
         self._record.outcome = TurnOutcome.FORFEIT
         self._record.forfeit_reason = reason
 
-    def _abort(self, event: InfrastructureEvent) -> None:
-        self._record.abort(event)
+    def _store(self, recording: ModelCallRecording) -> None:
+        """Keep what one model call recorded; a final failure aborts the Turn (ADR-0016)."""
+        record = self._record
+        if recording.model_call is not None:
+            record.model_calls.append(recording.model_call)
+        record.infrastructure_events.extend(recording.transient_failures)
+        if recording.final_failure is not None:
+            record.abort(recording.final_failure)
