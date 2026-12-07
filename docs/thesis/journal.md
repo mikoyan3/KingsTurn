@@ -18,6 +18,30 @@ Entry template:
 
 ---
 
+## 2026-12-07 — Notes in the Game viewer (#136, follow-up to #23)
+
+**Built:** the Turn trace shows two optional blocks: "Note received" after the Turn message and "Note
+written" after the timeline. A truncated Note says "Cut to N characters", with N taken from the Agent's
+Turn budget (`max_note_chars`). The Turn type in `api/games.ts` gains the three Note fields.
+
+**Seams (agreed before any test):** the viewer screen only, through `App` with `fetch` faked, as before.
+A separate fixture, `gameWithNotes`, derives from the recorded Game (ply 1 writes a cut Note, ply 3
+receives it), so no existing test changes. The test was red first: no "Note written" region existed.
+
+**Why this way:**
+
+- *The Note received is shown although the Turn message already ends with it.* The block makes it
+  findable at a glance and does not depend on the Turn message's wording, which belongs to the `+memory`
+  layer version.
+- *The limit comes from the Turn budget, not a literal 500.* The review of #23 noted that the tool
+  description says 500 even if a Harness version set another limit. The viewer at least reports the limit
+  that was actually applied. Until the Experiments load it says "Cut to the Note length".
+- *Each block is a labelled `section` region*, so screen readers and tests find it by name.
+
+**AI-assisted development notes:** `/tdd` and the `kingsturn-ui` conventions, in the same session as #23.
+
+**Open questions:** none.
+
 ## 2026-12-07 — Memory and Knowledge Tools: Notes and the opening book (#23)
 
 **Built:** the optional Tool layers `+memory` (`write_note`) and `+book` (`lookup_opening`), which can be
