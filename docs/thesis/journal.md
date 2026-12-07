@@ -2229,5 +2229,10 @@ can be compared side by side, and each can be exported as JSON.
 
 - Creating an Agent from a new version (Model × Harness version) is not part of this screen yet; a version
   can be made but not played until an Agent and Experiment use it.
+  **Answered (2026-12-07):** already in scope of #30, which picks Model × Harness version pairs when an
+  Experiment is created. Clarified there: the Agent for a pair is reused or created, one per pair
+  (product design §7, follow-up decisions).
 - The Tool set list in the form is a copy of the backend's names. A `GET` of the Tool sets would remove
   the duplication if the sets keep growing.
+  **Answered (2026-12-07):** no open issue covered it; #143 serves the Tool sets from the API and deletes
+  the copy.
