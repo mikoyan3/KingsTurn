@@ -1,0 +1,120 @@
+"""Evaluating a finished Game with the Referee (#125, research design §11).
+
+``GameEvaluator.evaluate`` searches every position of a finished Game once, judges each Move with
+the move quality metrics (``domain/move_quality.py``) and stores the result as a new Evaluation
+set. A Game can be evaluated again with other Referee settings without replaying it; an earlier set
+is never changed.
+
+Positions where the Game is over need no search: checkmate scores mate 0 for the side to move; a
+draw by the rules (stalemate, insufficient material, or a draw that can be claimed, which KingsTurn
+ends the Game on) scores 0 centipawns.
+"""
+
+from collections.abc import Callable
+from datetime import datetime
+from uuid import UUID, uuid4
+
+import chess
+
+from kingsturn.application.ports.evaluations import EvaluationRepository
+from kingsturn.application.ports.games import GameRepository
+from kingsturn.application.ports.referee import Referee
+from kingsturn.domain.evaluations import EvaluatedMove, GameEvaluation
+from kingsturn.domain.games import GameStatus
+from kingsturn.domain.move_quality import (
+    METRIC_DEFINITIONS_VERSION,
+    EngineLine,
+    Score,
+    judge_move,
+)
+from kingsturn.domain.referee import REFEREE_SETTINGS_V1, RefereeSettings
+
+Clock = Callable[[], datetime]
+
+
+class GameNotEvaluable(Exception):  # noqa: N818 - domain wording
+    """The Game does not exist or is not finished, so it has no Moves to judge yet."""
+
+
+class GameEvaluator:
+    """Evaluates finished Games and stores each Evaluation set."""
+
+    def __init__(
+        self,
+        games: GameRepository,
+        evaluations: EvaluationRepository,
+        referee: Referee,
+        now: Clock,
+    ) -> None:
+        self._games = games
+        self._evaluations = evaluations
+        self._referee = referee
+        self._now = now
+
+    async def evaluate(
+        self, game_id: UUID, settings: RefereeSettings = REFEREE_SETTINGS_V1
+    ) -> GameEvaluation:
+        """Evaluate a finished Game with ``settings``, store it and return it.
+
+        Raises ``GameNotEvaluable`` for an unknown Game or one that is not finished.
+        """
+        game = self._games.read_game(game_id)
+        if game is None or game.status != GameStatus.FINISHED:
+            raise GameNotEvaluable(game_id)
+        board = chess.Board(game.start_fen)
+        played = [(turn.ply, turn.color, turn.move_uci) for turn in game.turns if turn.move_uci]
+        lines = await self._lines(board.copy(), [move for _, _, move in played], settings)
+        moves = []
+        for index, (ply, color, move_uci) in enumerate(played):
+            before, after = lines[index], lines[index + 1]
+            score_after = after[0].score
+            moves.append(
+                EvaluatedMove(
+                    ply=ply,
+                    color=color,
+                    move_uci=move_uci,
+                    best_move_uci=before[0].move_uci,
+                    best_score=before[0].score,
+                    second_move_uci=before[1].move_uci if len(before) > 1 else None,
+                    second_score=before[1].score if len(before) > 1 else None,
+                    score_after=score_after,
+                    judgement=judge_move(lines=before, played_uci=move_uci, after=score_after),
+                )
+            )
+        evaluation = GameEvaluation(
+            id=uuid4(),
+            game_id=game_id,
+            engine=self._referee.engine,
+            settings=settings,
+            metric_definitions_version=METRIC_DEFINITIONS_VERSION,
+            evaluated_at=self._now(),
+            moves=tuple(moves),
+        )
+        self._evaluations.add_evaluation(game_id, evaluation)
+        return evaluation
+
+    async def _lines(
+        self, board: chess.Board, moves: list[str], settings: RefereeSettings
+    ) -> list[tuple[EngineLine, ...]]:
+        """The Referee's lines for the start position and the position after each Move."""
+        lines = [await self._search(board, settings)]
+        for move in moves:
+            board.push_uci(move)
+            lines.append(await self._search(board, settings))
+        return lines
+
+    async def _search(
+        self, board: chess.Board, settings: RefereeSettings
+    ) -> tuple[EngineLine, ...]:
+        if board.is_checkmate():
+            return (_game_over_line(Score(mate=0)),)
+        if board.is_game_over(claim_draw=True):
+            # Stalemate, insufficient material, or a draw that can be claimed: KingsTurn ends the
+            # Game as soon as one can (experiments.md, "Chess rules"), so it is a draw.
+            return (_game_over_line(Score(centipawns=0)),)
+        return await self._referee.analyse(board.copy(), settings)
+
+
+def _game_over_line(score: Score) -> EngineLine:
+    """The line of a position where the Game is over: no move, only its Score."""
+    return EngineLine("", score)

@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     foundry_api_key: SecretStr | None = None
     # How long the Game worker waits before looking for queued Games again when there are none.
     game_poll_interval_seconds: float = 1.0
+    # The Stockfish binary the Referee runs (#125). Unset: ``stockfish`` on the PATH, else the
+    # Debian package's /usr/games/stockfish. Without one, Games are not evaluated.
+    stockfish_path: str | None = None
     # Level for KingsTurn's own loggers (JSON lines on stdout, see kingsturn.observability).
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     # Level for third-party loggers (httpx, httpcore, azure.*). WARNING keeps one line per model

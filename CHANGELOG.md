@@ -7,6 +7,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- Referee (#125, from #21, ADR-0023): every finished Game is evaluated by Stockfish 15.1 (Debian's
+  pinned package, in the image) with Referee settings v1 (1 thread, 1,000,000 nodes, 64 MB hash,
+  MultiPV 2). Each Move is judged with move quality metrics v1: Winning chances, its loss, a class
+  (Blunder, Mistake, Inaccuracy, Good, Best, Great), Lichess Accuracy and centipawn loss, with totals per
+  Agent and per Game. Stored as Evaluation sets in the new `evaluations` and `move_evaluations` tables
+  (migration `0007`, expand-only). `POST /api/games/{id}/evaluations` adds a set with other nodes and
+  hash; `GET /api/games/{id}/evaluations` lists every set, oldest first. Without a Stockfish binary
+  (`KINGSTURN_STOCKFISH_PATH`, the PATH or `/usr/games/stockfish`), Games are not evaluated.
 - Game viewer (#20) at `/games/<id>`: the board (one `GameBoard` wrapper around react-chessboard) with
   the last move highlighted and every Illegal move attempt drawn as a red ghost arrow, the move list
   (← / → step through the Game), and the Turn trace of the selected move: the Turn message, a timeline

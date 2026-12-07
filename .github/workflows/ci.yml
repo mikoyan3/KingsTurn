@@ -42,6 +42,10 @@ jobs:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
       - run: uv sync --locked
+      # The Referee's Engine for the real-Stockfish API tests (#125). The runner's Ubuntu package;
+      # the tests check repeatability and behaviour, not the pinned version's exact scores (ADR-0023).
+      - name: Install Stockfish
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends stockfish
       - name: Lint
         run: uv run ruff check --output-format=github .
       - name: Format

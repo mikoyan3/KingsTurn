@@ -451,9 +451,11 @@ the same, so the `bare` Tool set stays version 1 and no Harness version changes.
 
 ## Metric definitions
 
-Version 1, decided 2026-12-03. **Winning chances** W ∈ [−1, 1] from an Evaluation in centipawns:
-W = 2 / (1 + exp(−0.00368208 · cp)) − 1 (Lichess). Mate scores map to W = ±1. Δ = the mover's loss in W
-between the position before the move and after it.
+Version 1, decided 2026-12-03, implemented 2026-12-07 (#125, `backend/src/kingsturn/domain/move_quality.py`;
+stored with every Evaluation set as `metric_definitions_version = "v1"`). **Winning chances** W ∈ [−1, 1]
+from an Evaluation in centipawns: W = 2 / (1 + exp(−0.00368208 · cp)) − 1 (Lichess), with cp capped at
+±1000 first (as Lichess does). Mate scores map to W = ±1. Δ = the mover's loss in W between the position
+before the move (the Referee's best line) and after it (the Referee's best line there, negated).
 
 | Metric | Definition | Origin | Since |
 | --- | --- | --- | --- |
@@ -469,16 +471,53 @@ between the position before the move and after it.
 | Illegal move attempts | Count per Turn and per Game | KingsTurn | v1 |
 | Malformed tool calls | Count per Turn and per Game | KingsTurn | v1 |
 
+### How v1 is applied (2026-12-07, #125)
+
+Details the table above leaves open, fixed when v1 was implemented. Exact values come from the
+Lichess source (`lila/modules/analyse/.../AccuracyPercent.scala`, `scalachess/.../eval.scala`, read on
+2026-12-07):
+
+- **Class of the top move.** A Move equal to the Referee's top move (MultiPV 1) is **Best**, or **Great**,
+  whatever its Δ. The search of the next position can disagree with the search before it, so a top
+  move can show Δ ≥ 0.10; it is still Best (researcher's decision, 2026-12-07). Δ is stored as measured.
+  Every other Move is classed by Δ alone.
+- **Great.** The top move, where the second line loses at least 0.20 W against it:
+  W(line 1) − W(line 2) ≥ 0.20 (at cp 0 vs −111 it is Great, at 0 vs −110 it is not). With only one
+  legal move there is no second line, and the move is Best, never Great (a forced move is not a find).
+- **Negative Δ.** A Move can turn out better than the Referee expected; Δ is then negative and the Move
+  is Good (if it is not the top move).
+- **Accuracy per move** (Lichess, verbatim): with win% = 50 + 50·W for the mover, 100 if the win% did not
+  drop, otherwise 103.1668100711649 · exp(−0.04354415386753951 · drop) − 3.166924740191411, **plus 1**
+  (Lichess's "uncertainty bonus"), clamped to [0, 100].
+- **Accuracy per Game and per Agent** is the plain mean of the per-move Accuracy. **Difference from
+  Lichess:** Lichess's game Accuracy is the mean of a volatility-weighted mean and a harmonic mean.
+  v1 keeps the plain mean decided on 2026-12-03; analysis can recompute Lichess's from the stored
+  per-move values.
+- **Mate. Difference from Lichess:** Lichess converts a mate to ±1000 cp (W = ±0.951); v1 maps it to
+  W = ±1, as decided on 2026-12-03. Checkmate on the board is mate 0 for the side to move (W = −1).
+- **Centipawn loss** per move = max(0, cp before − cp after) for the mover, each capped at ±1000 and a
+  mate counted as ±1000, then capped at 1000. The average is over the Agent's (or the Game's) Moves.
+- **Positions not searched:** checkmate (mate 0); stalemate, insufficient material and any position where
+  a draw can be claimed (0 cp), since KingsTurn ends the Game there. Every other position is searched with
+  its move history, so the Engine knows earlier repetitions.
+- **Forfeited Turns** have no Move and are not judged; an aborted Game is not evaluated.
+
 ## Referee settings
 
 | Setting | Value |
 | --- | --- |
-| Engine | Stockfish, version pinned at implementation and recorded with every Evaluation |
+| Engine | Stockfish 15.1, Debian bookworm package `stockfish=15.1-4` (ADR-0023); the name it reports is stored with every Evaluation set |
 | Threads | 1 |
-| Search limit | Fixed node count (proposed 1,000,000 per position); no time limit |
-| Hash | Fixed (set at implementation, recorded) |
+| Search limit | 1,000,000 nodes per position; no time limit |
+| Hash | 64 MB, cleared before every position (`ucinewgame`) |
 | MultiPV | 2 |
-| When | After the Game, offline; can be re-run without replaying Games |
+| When | After the Game: the worker evaluates every finished Game; `POST /api/games/{id}/evaluations` adds a set with other nodes / hash |
+
+**Referee settings v1** (`REFEREE_SETTINGS_V1`, `backend/src/kingsturn/domain/referee.py`), decided
+2026-12-07 (#125). Each Evaluation set stores its nodes, hash, threads and MultiPV, so sets with other
+settings stay distinguishable. Measured: about 2 s per position in the dev container, and the same lines
+on repeated searches. CI runs the real-Engine tests on Ubuntu's own `stockfish` package; only the image's
+pinned version produces numbers for the thesis.
 
 ## Experiments cited in the thesis
 

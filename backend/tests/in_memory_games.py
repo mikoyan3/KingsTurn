@@ -26,6 +26,7 @@ from kingsturn.application.game_read_model import (
 )
 from kingsturn.application.ports.games import ClaimedGame, GameNoLongerRunning, RunningGame
 from kingsturn.domain.chess_rules import Termination
+from kingsturn.domain.evaluations import GameEvaluation
 from kingsturn.domain.games import DecidedEnding, GameEnding, GameStatus
 from kingsturn.domain.harness import Agent
 from kingsturn.domain.turns import ForfeitReason, TurnOutcome, TurnRecord
@@ -55,6 +56,7 @@ class InMemoryGameRepository:
 
     def __init__(self) -> None:
         self._games: dict[UUID, StoredGame] = {}
+        self._evaluations: dict[UUID, list[GameEvaluation]] = {}
         self._lock = threading.RLock()
 
     # --- the port ----------------------------------------------------------------------------
@@ -125,6 +127,17 @@ class InMemoryGameRepository:
         with self._lock:
             game = self._games.get(game_id)
             return None if game is None else _read_model(self._snapshot(game))
+
+    # --- the Evaluation repository port ------------------------------------------------------
+
+    def add_evaluation(self, game_id: UUID, evaluation: GameEvaluation) -> None:
+        with self._lock:
+            self._evaluations.setdefault(game_id, []).append(evaluation)
+
+    def evaluations(self, game_id: UUID) -> list[GameEvaluation]:
+        with self._lock:
+            stored = self._evaluations.get(game_id, [])
+            return sorted(stored, key=lambda e: (e.evaluated_at, e.id))
 
     # --- test-side reads ---------------------------------------------------------------------
 

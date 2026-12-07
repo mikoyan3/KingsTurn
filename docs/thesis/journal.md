@@ -1730,3 +1730,50 @@ recorded before a field existed. Before the port had `read_game`, 29 of them fai
   model carries it, the Game endpoint serves only the Agent's id, name and model) is open.
 - `POST /api/games` still uses the SQL repository directly to queue a Game. Moving it onto the port is part
   of B6 with the rest of the HTTP adapter's imports.
+
+## 2026-12-07: The Referee: Stockfish Evaluations and move classes (#125, from #21)
+
+**What was built:** every finished Game is now evaluated by Stockfish 15.1 with Referee settings v1 (one
+thread, 1,000,000 nodes, 64 MB hash, MultiPV 2). Each Move gets its Winning chances before and after, its
+loss Δ, a class (Blunder, Mistake, Inaccuracy, Good, Best, Great), Lichess's per-move Accuracy and its
+centipawn loss; totals are per Agent and per Game. The sets are stored (migration `0007`), and a Game can be
+evaluated again with other settings through `POST /api/games/{id}/evaluations` without touching earlier
+sets. The viewer part of #21 was split off as #126.
+
+**Why this shape:**
+
+- The move quality rules are pure functions (`domain/move_quality.py`), tested with hand-worked numbers,
+  because they are what the thesis cites. The service, the storage and the Engine sit behind ports, so the
+  rules were tested without Stockfish and Stockfish without the rules' edge cases.
+- The Referee is asked once per position, not per Move. The Evaluation after a Move is the best line of the
+  next position, which is also the "before" of the opponent's Move. Each Engine search starts with a cleared
+  hash, so a position's numbers do not depend on what was searched before it. That costs speed but is what
+  makes "re-run without replaying" mean "the same numbers".
+- I chose Debian's pinned Stockfish package over the newest release binary: apt verifies it, and version 15.1
+  is still much stronger than any Model it judges (ADR-0023).
+
+**What was surprising:**
+
+- The Lichess source differs from what the 2026-12-03 design wrote down in two places. Lichess turns a mate
+  into ±1000 cp (W = ±0.951), not ±1. Its game Accuracy is the mean of a volatility-weighted mean and a
+  harmonic mean, not a plain mean. Lichess also adds a flat +1 "uncertainty bonus" to every per-move Accuracy
+  below 100. v1 keeps the design's ±1 and plain mean, takes the +1 and the ±1000 cap from Lichess, and states
+  both differences in `experiments.md`. The per-move values are stored, so Lichess's aggregate can be
+  recomputed.
+- The Engine's top move can still show a Δ of 0.10 or more, because the next position's search sees more.
+  Calling the Engine's own first choice an Inaccuracy would measure Engine noise, so the researcher decided
+  the top move is always Best or Great.
+- Hand-working the numbers caught my own mistakes, not the code's. The first literals for W(100) and the
+  Great boundary (cp −110 vs −111) were off in the fourth decimal, and an expected average centipawn loss
+  forgot that a "Best" move still loses 10 cp to the next search.
+- A Game ended because a draw could be claimed ends where it ends, so its last position is scored 0 cp,
+  without asking the Engine, like stalemate. The test for it showed that a knight shuffle ends after the 7th
+  Move, not the 8th: python-chess allows the claim when the next move would repeat the position a third time.
+- At 1,000,000 nodes a position takes about 2 s in the dev container, so a 60-ply Game needs about two
+  minutes of Engine time, which delays the next Game in the one-worker queue.
+
+**Open questions:**
+
+- A synchronous `POST` at v1 settings for a long Game can take minutes, close to the Container Apps ingress
+  timeout. If that becomes a problem, re-evaluation should be queued like Games.
+- Whether Experiment results should cite the Lichess-style game Accuracy instead of the plain mean.

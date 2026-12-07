@@ -465,6 +465,24 @@ See [ADR-0012](../adr/0012-own-agent-loop-with-in-process-mcp-tools.md).
 **Rejected:** chess.com-style labels; raw centipawn thresholds; time-limited engine analysis; evaluating
 during the Game.
 
+**Update 2026-12-07, implementing the Referee (#125):**
+
+- **The top move is always Best or Great.** The class of a Move that equals the Referee's top move is
+  decided by which move was played, not by its Δ. Why: the next position's search can disagree with the
+  search before it, and calling the Engine's own first choice an Inaccuracy would measure the Engine's
+  noise, not the Agent. Rejected: letting Δ win.
+- **The worker evaluates, the API re-evaluates.** Every finished Game is evaluated with Referee settings
+  v1 by the worker right after it finishes; `POST /api/games/{id}/evaluations` adds a set with other
+  settings. Why: every Game has Evaluations without a manual step, and better settings can be applied
+  later. Rejected: evaluating only on request.
+- **Settings v1:** Stockfish 15.1 (Debian's pinned package, ADR-0023), 1 thread, 1,000,000 nodes, 64 MB
+  hash cleared before each position, MultiPV 2.
+- **Two stated differences from Lichess** are kept from the 2026-12-03 design: mate is W = ±1 (Lichess:
+  ±1000 cp), and game Accuracy is the plain mean of per-move Accuracy (Lichess: a blend of a
+  volatility-weighted and a harmonic mean). The per-move values are stored, so Lichess's aggregate can be
+  recomputed in analysis. Details in `experiments.md`, "How v1 is applied".
+- **The work was split** into the backend (#125) and the viewer (#126), one PR each.
+
 ## 12. Ratings
 
 **Question:** How are Ratings calculated?
