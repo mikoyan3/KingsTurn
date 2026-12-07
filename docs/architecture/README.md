@@ -77,10 +77,12 @@ backend/src/kingsturn/
                  a Game for a reason, the orphaned-Game sweep, its PGN), game_runner (the play loop of
                  one Game), game_worker (schedules, polls, logs; plays queued Games), turn_tools (Tool
                  functions, each returning a Tool call outcome), tool_call_outcome (the outcome types);
+                 game_read_model (the Game read model: a Game with its Turns and their trace, read
+                 back with its totals, #105);
                  ports: ModelClient (async, ADR-0015), ToolServer (over the Toolbox abstraction),
-                 Configuration- and GameRepository
+                 Configuration- and GameRepository (the writes, and read_game returning the read model)
   adapters/
-    http/        FastAPI routers: health, experiments + games (start, read with trace)
+    http/        FastAPI routers: health, experiments + games (start; read: the Game read model as JSON)
     providers/   Foundry ModelClient (one OpenAI-compatible endpoint for all Models)
                  + model-access check command
     mcp/         KingsTurn MCP server (MCP SDK v2), one per Turn, served in-process
@@ -257,6 +259,40 @@ sequenceDiagram
     end
 ```
 
+### The Game read model: write record → storage → read model → JSON (#105)
+
+A Game's trace is written once and read in one shape. The data path, from the record the Agent loop
+builds to the JSON a client reads:
+
+```mermaid
+flowchart LR
+    loop[Agent loop] -->|TurnRecord<br/>write side| life[Game lifecycle]
+    life -->|add_turn, close_game| store[(Storage<br/>games, turns, model_calls,<br/>tool_calls, infrastructure_events)]
+    store -->|read_game| read[Game read model<br/>GameReadModel<br/>totals, costs, NUL flags]
+    read -->|GameResponse.of| json[GET /api/games/id<br/>JSON]
+```
+
+- **Write.** The Agent loop builds a `TurnRecord` (`domain/turns.py`); the Game lifecycle stores it through
+  `GameRepository.add_turn` or `close_game`. The Postgres adapter maps the record to rows in
+  `adapters/persistence/repositories.py`. Every text field passes NUL replacement (ADR-0017), and the row
+  carries its `nul_replaced` flag. The Turn totals (model call count, attempt counts, token sums) are stored
+  as columns, as before; ADR-0021 keeps them.
+- **Storage to read model.** `GameRepository.read_game(game_id)` returns a `GameReadModel`
+  (`application/game_read_model.py`): the Game header, its two Agents, status, result, termination, PGN,
+  timestamps, and its Turns in ply order, each with its model calls, tool calls and infrastructure events
+  in sequence order. Rows become the read model in one place (`_game_read_model` in `repositories.py`).
+  The read model computes the derived values once: each Turn's cost (the sum of its model calls, unknown
+  if any call is unpriced), the Game's cost (the sum of its Turns, with the same rule), and the sorted Price
+  table versions used. The in-memory test double builds the same read model from its stored records.
+  A running Game reads with the Turns stored so far.
+- **Read model to JSON.** `adapters/http/games.py` builds `GameResponse.of(read_model)`. It copies values
+  and enum strings and does no arithmetic, so the HTTP adapter imports no rows and computes no totals. The
+  served JSON, its key order and the OpenAPI document are unchanged; the golden test
+  `test_a_game_covering_every_trace_field_family_is_served_exactly_as_before` pins the JSON byte for byte.
+- **Adding a trace field** touches, in order: the domain record, the table and migration, the mapping in
+  `repositories.py` (with NUL replacement if it is text), the read model, and one line of the HTTP response.
+  No logic lives in the HTTP adapter.
+
 ## 7. Deployment view
 
 See [deployment guide](../guides/deployment.md), [Azure portal setup](../guides/azure-portal-setup.md)
@@ -350,9 +386,11 @@ the definitions offered for the `bare` Tool set (`test_turn_rules.py`).
   support) with no database (`test_game_runner.py`, `test_game_worker.py`); the Game repository port
   as one contract suite that runs against both that in-memory adapter and PostgreSQL
   (`test_game_repository_contract.py`), with the PostgreSQL-only guarantees (SKIP LOCKED claims, the
-  row lock against a sweep) in `test_game_repository_postgres.py`; the HTTP API through
-  `create_app(settings, AppDependencies(...))` as smoke tests that Games, Turns, tool-call fields
-  and events are served (`test_games_api.py`), with fakes injected for external services and a real
+  row lock against a sweep) in `test_game_repository_postgres.py`. The Game read model is round-tripped
+  there field family by field family (`test_game_repository_contract.py`, on both adapters) and its
+  NUL replacement and legacy rows on PostgreSQL (`test_game_read_model_postgres.py`). The HTTP API
+  through `create_app(settings, AppDependencies(...))` has a golden test of the served JSON and smoke
+  tests for the lifecycle, the cost serialization and the error statuses (`test_games_api.py`), with fakes injected for external services and a real
   PostgreSQL (a throwaway database per test session); pure domain functions where edge cases are
   many; a few Playwright end-to-end tests. Shared support in `backend/tests/`: `fakes.py`
   (`FakeModelClient`, `FakeClock`), a contract suite every `ModelClient` must pass

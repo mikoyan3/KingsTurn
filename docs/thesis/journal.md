@@ -1441,3 +1441,62 @@ and the adapters; it goes in a later ticket, and the runner tests still start Ga
 ways to close a Game (`finish_game`, `abort_game`, `abort_orphaned_game`) are unchanged here. Whether
 `ClaimedGame` should stay a subclass of `GameSeats` or be a separate wrapper, if the port grows a second
 claim shape, is open.
+
+## 2026-12-07 — The Game read model behind the Game repository port (#105, spec #91)
+
+**Built:** The Game repository port has a read operation, `read_game(game_id)`, that returns a Game read
+model (`application/game_read_model.py`): the Game header with its two Agents, status, result,
+termination, PGN and timestamps; its Turns in ply order; and each Turn's model calls, tool calls and
+infrastructure events in sequence order, each with its NUL-replaced flag. The read model computes the
+Turn cost and the Game cost (unknown if any part is unknown) and the sorted Price table versions, once.
+The Postgres adapter builds it from rows in one mapping function, which is where NUL flags come from. The
+in-memory test double builds the same shape from its stored records. `GET /api/games/{id}` is built with
+`GameResponse.of(read_model)`: the HTTP adapter copies values, computes no cost totals and imports no rows
+for the Game endpoint. The cost code that lived in the HTTP adapter is gone. The experiment listing is
+unchanged (B6, #106).
+
+**Why this way:** The spec wants the HTTP adapter to stop reading rows, and wants the Export bundle to
+reuse the same read. A read model in the application layer, built by each adapter, is the one shape both
+can use, and it is what the contract suite can check on both adapters. The write-side `TurnRecord` was not
+reused: it does not carry the NUL flags, and it is what the Agent loop writes rather than what research
+reads. The stored Turn totals are kept as columns and read as stored (ADR-0021). That is the conservative
+option: no migration, and a Game reads with the numbers it was recorded with.
+
+**Golden first:** Before any production change, a characterization test played one Game through HTTP that
+covers every field family the endpoint serves: a malformed call, an Illegal move attempt with its kind, a
+Notation mismatch, a transient failure event, a NUL in a tool call and in an event, a priced Model and an
+unpriced one. Its fixture was captured from main and committed alone (`test: characterize the served JSON
+of a whole Game byte for byte`). Only the Game's id and its two timestamps are normalised; key order, every
+value and the order of Turns and calls are compared. It passed on main and after the change without edits.
+The OpenAPI document was dumped from main and diffed afterwards: byte-identical.
+
+**Red first:** Round-trip tests for each field family went in first, both in the contract suite (run on the
+in-memory adapter and on PostgreSQL) and in a PostgreSQL-only file for NUL replacement per text field and rows
+recorded before a field existed. Before the port had `read_game`, 29 of them failed with `AttributeError`
+(9 in-memory, 9 PostgreSQL contract, 11 PostgreSQL-only); the other 30 passed. That red commit is kept.
+
+**Surprises / problems:**
+
+- A `Numeric(18,10)` column reads back with ten decimal places, so a stored cost serializes as
+  `"0.0000720000"`. The read model keeps the column's `Decimal` as it is, so the JSON string is unchanged. An
+  in-memory double would have to quantize the same way, and the contract suite is what would catch it if not.
+- Pydantic computed fields keep their OpenAPI schema when the value comes from a private attribute set in
+  `of()`. That was the way to keep `cost_usd` and `price_table_versions` as computed fields without changing
+  the document. Turning them into plain fields would have added `readOnly` changes to the spec.
+- Two HTTP tests that I had planned to move were not really about the trace: the internal-error abort and
+  the long-error logging test concern the worker and the log. They stay at HTTP.
+- The Illegal move kind list in the API docs was not generated from the enumeration. The docs text is part
+  of the served OpenAPI, and generating it would change that text (the per-kind explanations are written
+  by hand). The spec says to report that case, so it is reported and not done here.
+- `turn_message` and the Turn's FEN and move fields are stored without NUL replacement, as before. They are
+  built by KingsTurn from the position, so they cannot carry a NUL; a model-supplied text field can, and all
+  of those go through replacement.
+
+**Open questions:**
+
+- Whether the read side should derive the Turn totals from the stored calls, and then drop the columns. That
+  is a schema change and was left for a later ticket (ADR-0021 keeps the columns for now).
+- The Export bundle will read the same model; whether its JSON needs the Agent's Harness version (the read
+  model carries it, the Game endpoint serves only the Agent's id, name and model) is open.
+- `POST /api/games` still uses the SQL repository directly to queue a Game. Moving it onto the port is part
+  of B6 with the rest of the HTTP adapter's imports.
