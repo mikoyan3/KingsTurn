@@ -528,6 +528,60 @@ def test_each_swept_game_is_logged_with_its_id(
     assert [r for r in caplog.records if str(game_id) in r.getMessage()]
 
 
+def _sweep_log_records(caplog: pytest.LogCaptureFixture, game_id: UUID) -> list[logging.LogRecord]:
+    return [r for r in caplog.records if str(game_id) in r.getMessage()]
+
+
+def test_an_aborted_orphan_is_logged_as_a_warning_saying_orphaned_and_aborted(
+    seeded: Seeded, caplog: pytest.LogCaptureFixture
+) -> None:
+    game_id = _running_game_after_f3_e5(seeded)
+
+    with caplog.at_level(logging.INFO):
+        asyncio.run(seeded.worker(FakeModelClient()).sweep())
+
+    [record] = _sweep_log_records(caplog, game_id)
+    message = record.getMessage().lower()
+    assert record.levelno == logging.WARNING
+    assert "orphaned" in message
+    assert "aborted" in message
+
+
+def test_a_forfeit_finished_by_the_sweep_is_logged_as_info_naming_the_forfeit(
+    seeded: Seeded, caplog: pytest.LogCaptureFixture
+) -> None:
+    game_id = _stored_forfeit_after_f3_e5(seeded)
+
+    with caplog.at_level(logging.INFO):
+        asyncio.run(seeded.worker(FakeModelClient()).sweep())
+
+    [record] = _sweep_log_records(caplog, game_id)
+    message = record.getMessage().lower()
+    assert record.levelno == logging.INFO
+    assert "finished" in message
+    assert "from its stored turns" in message
+    assert "forfeit" in message
+    assert "model_call_limit" in message
+    assert "orphaned" not in message
+
+
+def test_a_mate_finished_by_the_sweep_is_logged_as_info_naming_the_checkmate(
+    seeded: Seeded, caplog: pytest.LogCaptureFixture
+) -> None:
+    game_id = _running_game_after_moves(seeded, FOOLS_MATE)
+
+    with caplog.at_level(logging.INFO):
+        asyncio.run(seeded.worker(FakeModelClient()).sweep())
+
+    [record] = _sweep_log_records(caplog, game_id)
+    message = record.getMessage().lower()
+    assert record.levelno == logging.INFO
+    assert "finished" in message
+    assert "from its stored turns" in message
+    assert "checkmate" in message
+    assert "orphaned" not in message
+
+
 def test_the_worker_sweeps_before_it_claims_and_still_plays_queued_games(seeded: Seeded) -> None:
     orphan = _running_game_after_f3_e5(seeded)
     queued = seeded.queue()

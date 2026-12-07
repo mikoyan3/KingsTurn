@@ -18,6 +18,42 @@ Entry template:
 
 ---
 
+## 2026-12-07 — The sweep's log line says how it closed a Game (#121, follow-up to #119 / PR #120)
+
+**Built:** The start-up sweep's log line now depends on how the Game was closed. A Game it aborted is still a
+WARNING, worded "Swept orphaned Game <id>: aborted, the Turn under way was lost" (or "its last Turn was
+already aborted"). A Game it finished from its stored Turns is an INFO line, "Finished Game <id> from its
+stored Turns: the Forfeit (model_call_limit)" for a Forfeit, or "the rules (checkmate)" / "(stalemate)" for a
+Move that ended the Game. `_close_orphaned` now returns the new status with a short reason, and the sweep logs
+it. Nothing stored or served changed, and `sweep`'s return value and signatures are the same. Tests are at the
+`GameWorker.sweep` seam with `caplog`: an aborted orphan, a Forfeit finished by the sweep, and a mate finished
+by the sweep, each pinning the level and the key words.
+
+**Why this way:** #119 made the sweep finish Games the rules had decided, but it kept the old "Swept orphaned
+Game ...: finished" WARNING. A WARNING that calls a complete Game "orphaned" reads as lost data, and an operator
+scanning the logs cannot tell a finished Game from an aborted one. The fix is wording and level only, so it
+stayed inside the lifecycle module and did not widen any port. Returning the reason from `_close_orphaned` keeps
+the log decision next to the branch that knows the reason, so no second function has to re-derive it.
+
+**Surprises / problems:** The aborted-orphan test passed on main. That is correct: its wording already said
+orphaned and aborted, and the ticket asks that it stays WARNING, so it is a guard, not a red test. The two
+finished-by-sweep tests were red on main for the right reason: the level was 30 (WARNING) where 20 (INFO) was
+expected, and the line did not name the reason. The first Docker run failed because the default Postgres port
+5432 was already held by another stack; a unique project name alone did not avoid it, so `POSTGRES_HOST_PORT`
+has to be set on every compose command.
+
+**AI-assisted development notes:** Test first at the worker seam. The red tests went in as their own commit
+before the change, then the change went in as a second commit. The worker logs were checked against the
+existing `caplog` tests, which still pass unchanged.
+
+**Open questions:** Log lines from before this change still read "Swept orphaned Game ...: finished" at WARNING,
+so any log search written against the old wording has to match both. The ADR-0016 amendment (#68) quotes the
+old opening words "Swept orphaned Game <id>"; it still holds for the aborted case, and the ticket asked for no
+ADR change. Should the INFO line also be written to a structured log field, so a thesis analysis of sweeps can
+count finished and aborted Games from the logs instead of the database?
+
+---
+
 ## 2026-12-07 — A Game its last Move ended is finished by the sweep, not aborted (#119, spec #92)
 
 **Built:** The start-up sweep, when a `running` Game's last stored Turn is a Move, replays the stored moves
