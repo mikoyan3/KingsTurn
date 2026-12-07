@@ -7,6 +7,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- Notes in the Game viewer (#136, from #23): the Turn trace shows the Note a Turn received, right after
+  its Turn message, and the Note it wrote, after the timeline. A Note the API cut to the Note length is
+  labelled with the Harness version's limit, e.g. "Cut to 500 characters". Turns without Notes look as
+  before.
 - Memory and Knowledge Tools (#23, ADR-0009, ADR-0025): the optional layers `+memory` (`write_note(text)`)
   and `+book` (`lookup_opening()`) can be added to any Tool set, e.g. `calculate+memory+book`. A Note (at
   most 500 characters; longer text is cut and flagged) is shown at the end of the same Agent's next Turn

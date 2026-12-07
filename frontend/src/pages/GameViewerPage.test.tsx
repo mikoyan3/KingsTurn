@@ -6,7 +6,16 @@ import { App } from '@/App.tsx'
 import type { Evaluation } from '@/api/evaluations.ts'
 import type { Game, ToolCall, Turn } from '@/api/games.ts'
 import { latestEvaluation, olderEvaluation } from '@/test/fixtures/evaluation.ts'
-import { AFTER_E4, AFTER_E5, AFTER_NF3, experiments, recordedGame, recordedTurn } from '@/test/fixtures/game.ts'
+import {
+  AFTER_E4,
+  AFTER_E5,
+  AFTER_NF3,
+  WHITE_NOTE,
+  experiments,
+  gameWithNotes,
+  recordedGame,
+  recordedTurn,
+} from '@/test/fixtures/game.ts'
 
 // The App loads the Game viewer on demand (issue #129). Load it once up front, so the first test's
 // `findBy…` waits are not spent transforming Recharts and react-chessboard under a busy test run.
@@ -123,6 +132,30 @@ describe('Game viewer', () => {
     await user.click(within(timeline).getByRole('button', { name: /^submit_move Ke3/ }))
 
     expect(within(trace).getByText('Illegal move: the king cannot move there.')).toBeInTheDocument()
+  })
+
+  it('shows the Note a Turn wrote, marked when cut, and the Note the next Turn received', async () => {
+    stubApi(gameWithNotes)
+    const user = userEvent.setup()
+    openGame(gameWithNotes.id)
+
+    await user.click(await screen.findByRole('button', { name: '1. e4' }))
+    const written = within(screen.getByRole('region', { name: 'Turn trace' })).getByRole('region', {
+      name: 'Note written',
+    })
+    expect(written).toHaveTextContent(WHITE_NOTE)
+    // The limit is the Harness version's Turn budget, which arrives with the Experiments.
+    expect(await within(written).findByText('Cut to 500 characters')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Note received' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '1… e5' }))
+    expect(screen.queryByRole('region', { name: 'Note written' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Note received' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '2. Nf3' }))
+    const received = screen.getByRole('region', { name: 'Note received' })
+    expect(received).toHaveTextContent(WHITE_NOTE)
+    expect(screen.queryByRole('region', { name: 'Note written' })).not.toBeInTheDocument()
   })
 
   it('shows the Turn statistics against the Turn budget', async () => {

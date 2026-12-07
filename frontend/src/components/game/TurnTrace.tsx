@@ -21,6 +21,9 @@ export function TurnTrace({ turn, budget }: { turn: Turn; budget: TurnBudget | u
           <h3 className="text-sm font-medium text-muted-foreground">Turn message</h3>
           <RawText>{turn.turn_message}</RawText>
         </div>
+        {turn.note_received !== null && (
+          <NoteBlock title="Note received">{turn.note_received}</NoteBlock>
+        )}
         <ol aria-label="Timeline" className="flex flex-col gap-1">
           {timeline(turn).map((entry) => (
             <li key={entry.key}>
@@ -28,6 +31,15 @@ export function TurnTrace({ turn, budget }: { turn: Turn; budget: TurnBudget | u
             </li>
           ))}
         </ol>
+        {turn.note_written !== null && (
+          <NoteBlock
+            title="Note written"
+            truncated={turn.note_truncated === true}
+            limit={budget?.max_note_chars}
+          >
+            {turn.note_written}
+          </NoteBlock>
+        )}
       </section>
     </div>
   )
@@ -153,6 +165,38 @@ function TimelineEntry({ summary, children }: { summary: string; children: React
       </CollapsibleTrigger>
       <CollapsibleContent className="flex flex-col gap-2 px-3 pb-3">{children}</CollapsibleContent>
     </Collapsible>
+  )
+}
+
+/**
+ * A Note (#23, #136): the one this Turn received from the same Agent's previous Turn, or the one it
+ * wrote for its next Turn. A Note the API cut to the Turn budget's length says so in words.
+ */
+function NoteBlock({
+  title,
+  truncated = false,
+  limit,
+  children,
+}: {
+  title: string
+  truncated?: boolean
+  /** The Turn budget's Note length; `undefined` until the Harness version has loaded. */
+  limit?: number | undefined
+  children: string
+}) {
+  const id = `note-${title.toLowerCase().replaceAll(' ', '-')}`
+  return (
+    <section aria-labelledby={id}>
+      <h3 id={id} className="text-sm font-medium text-muted-foreground">
+        {title}
+      </h3>
+      {truncated && (
+        <p className="text-xs text-muted-foreground">
+          {limit === undefined ? 'Cut to the Note length' : `Cut to ${formatNumber(limit)} characters`}
+        </p>
+      )}
+      <RawText>{children}</RawText>
+    </section>
   )
 }
 

@@ -48,6 +48,12 @@ export interface Turn {
   agent_id: string
   fen_before: string
   turn_message: string
+  /** The Note shown at the end of this Turn message, left by the same Agent's previous Turn (#23). */
+  note_received: string | null
+  /** The Note this Turn left for the Agent's next Turn, after any truncation; `null` if none. */
+  note_written: string | null
+  /** Whether `note_written` was cut to the Note length; `null` when this Turn wrote no Note. */
+  note_truncated: boolean | null
   outcome: 'move' | 'forfeit' | 'aborted'
   move_uci: string | null
   move_san: string | null

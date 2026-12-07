@@ -57,6 +57,9 @@ function turn(fields: Partial<Turn> & Pick<Turn, 'ply' | 'color' | 'fen_before'>
   return {
     agent_id: fields.color === 'white' ? WHITE.id : BLACK.id,
     turn_message: `Position: ${fields.fen_before}. Submit your move.`,
+    note_received: null,
+    note_written: null,
+    note_truncated: null,
     outcome: 'move',
     move_uci: null,
     move_san: null,
@@ -148,6 +151,29 @@ export const recordedGame: Game = {
       ],
     }),
   ],
+}
+
+/** The Note White leaves on ply 1 (already cut to 500 characters by the API) and is shown on ply 3. */
+export const WHITE_NOTE = 'Plan: develop the kingside knight, then castle.'
+
+/**
+ * The recorded Game played under a `+memory` Tool set (#136): White writes a Note on ply 1, which
+ * the API cut to its limit, and receives it at the end of its Turn message on ply 3.
+ */
+export const gameWithNotes: Game = {
+  ...recordedGame,
+  id: 'game-notes',
+  turns: recordedGame.turns.map((played) => {
+    if (played.ply === 1) return { ...played, note_written: WHITE_NOTE, note_truncated: true }
+    if (played.ply === 3) {
+      return {
+        ...played,
+        note_received: WHITE_NOTE,
+        turn_message: `${played.turn_message}\n\nYour note from your previous turn:\n${WHITE_NOTE}`,
+      }
+    }
+    return played
+  }),
 }
 
 /** `GET /api/experiments` for the recorded Game: both Agents share one Turn budget. */
