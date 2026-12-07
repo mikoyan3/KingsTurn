@@ -158,6 +158,22 @@ does each Turn tell it?
 
 See [ADR-0008](../adr/0008-fresh-conversation-per-turn.md).
 
+**Update 2026-12-07 (#23): how a Note lives.**
+
+- **A Note lasts one Turn.** It is shown in the same Agent's next Turn message only. To carry it further
+  the Agent must write it again. If it writes several in one Turn, the last one counts. *Why:* the issue's
+  wording ("its next Turn message") taken literally, and it keeps memory a deliberate act we can count:
+  every Note in a Turn message was written in the Turn just before it, so "how often does the Agent keep
+  its plan alive" is directly measurable. A Note that persists until replaced would blur that. It would
+  also show stale plans the Agent never chose to repeat.
+- **Shown at the end of the Turn message**, after a blank line, under `Your note from your previous turn:`.
+  Turns without a Note get exactly the template, so Harness versions without `+memory` are unchanged.
+  *Why:* the Turn message template is part of the Harness version and is never edited. A fixed wording
+  owned by the `+memory` layer works with every template and is versioned with the layer.
+- **500 characters, cut and flagged.** Longer text is cut to its first 500 characters. The tool result says
+  so, and the Turn stores `note_truncated`. *Why:* the Agent should learn the limit from the result rather
+  than lose its Note silently, and analysis can count how often Models overrun it.
+
 **Why:**
 
 - **Bounded and comparable cost.** Tokens per Turn stay bounded and do not grow with Game length, so
@@ -220,6 +236,19 @@ The catalogue is in [`experiments.md`](experiments.md). See
 - **Standalone mode serves one fixed position** (FEN plus moves, so history and repetitions are real);
   `submit_move` only reports whether the move would be accepted. *Why:* it exists so an external MCP
   client can inspect the Tools, not to play Games outside the platform.
+
+**Update 2026-12-07 (#23): the opening book.**
+
+- **The book is the Lichess chess-openings dataset** (CC0), vendored unchanged at commit `48a8c0e`
+  ([ADR-0025](../adr/0025-the-opening-book-is-the-lichess-openings-dataset.md)). *Why:* it is published,
+  citable (Zenodo), versioned by commit and freely licensed. It holds only names and moves, so it stays
+  within ADR-0009's single exception. Polyglot books were rejected: they have no names, and their move
+  weights come from game results, which the giveaway rule forbids.
+- **"In book" means on any book line**, compared by position (EPD), so transpositions count. The answer is
+  the opening's name and every book move from the position. *Why:* this is what a human gets from an
+  opening reference, and it is fully determined by the book file, so the result text is reproducible.
+- **Named after the last named position** when the position lies inside a line but no line ends there.
+  *Why:* the Agent is still in that opening. "No name" would wrongly suggest it had left the book.
 
 **Why:**
 

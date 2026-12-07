@@ -151,12 +151,18 @@ class TurnRecord:
     fen_before: str
     turn_message: str
     outcome: TurnOutcome | None = None
+    note_received: str | None = None
+    """The Note the Agent's previous Turn left, shown in this Turn message (#23)."""
     move_uci: str | None = None
     move_san: str | None = None
     forfeit_reason: ForfeitReason | None = None
     model_calls: list[ModelCallRecord] = field(default_factory=list)
     tool_calls: list[ToolCallRecord] = field(default_factory=list)
     infrastructure_events: list[InfrastructureEvent] = field(default_factory=list)
+    note_written: str | None = None
+    """The Note this Turn left for the Agent's next Turn (the last one written), if any (#23)."""
+    note_truncated: bool | None = None
+    """Whether ``note_written`` was cut to the Turn budget's Note length; ``None`` without one."""
 
     def abort(self, event: InfrastructureEvent) -> None:
         """End the Turn without a move or a Forfeit, because of ``event`` (ADR-0016)."""
@@ -190,7 +196,9 @@ class TurnRecord:
         return sum(1 for call in self.tool_calls if call.validity == validity)
 
 
-def start_turn(agent: Agent, board: chess.Board, turn_message: str = "") -> TurnRecord:
+def start_turn(
+    agent: Agent, board: chess.Board, turn_message: str = "", note_received: str | None = None
+) -> TurnRecord:
     """A Turn record for ``agent``, the side to move in ``board``, before anything has happened.
 
     The one place that says which ply and colour a Turn is, and from which position (the Agent loop,
@@ -202,4 +210,5 @@ def start_turn(agent: Agent, board: chess.Board, turn_message: str = "") -> Turn
         agent_id=agent.id,
         fen_before=board.fen(),
         turn_message=turn_message,
+        note_received=note_received,
     )

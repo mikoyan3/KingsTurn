@@ -22,12 +22,16 @@ from kingsturn.application.tool_call_outcome import (
     AcceptedMove,
     IllegalMoveAttempt,
     MalformedToolCall,
+    NoteWritten,
     ToolCallOutcome,
     ValidToolCall,
 )
 from kingsturn.domain.chess_rules import MoveRejected, read_move
+from kingsturn.domain.harness import TurnBudget
+from kingsturn.domain.opening_book import lichess_opening_book
 
 MALFORMED = "Malformed tool call: "
+NOTE_SHOWN = "It will be shown in your next turn message."
 
 
 async def run_tool_call(session: ToolSession, name: str, raw_arguments: str) -> ToolCallOutcome:
@@ -64,8 +68,11 @@ def _json_object(text: str) -> Mapping[str, Any] | None:
 class TurnTools:
     """Tool functions bound to the position of one Turn."""
 
-    def __init__(self, board: chess.Board) -> None:
+    def __init__(
+        self, board: chess.Board, max_note_chars: int = TurnBudget().max_note_chars
+    ) -> None:
         self._board = board.copy()
+        self._max_note_chars = max_note_chars
 
     def submit_move(self, move: str) -> ToolCallOutcome:
         """Submit a move in SAN or UCI. A legal move ends the Turn."""
@@ -187,6 +194,35 @@ class TurnTools:
                 ]
             )
         )
+
+    def write_note(self, text: str) -> ToolCallOutcome:
+        """Leave a Note for the Agent's next Turn, cut to ``max_note_chars`` if longer."""
+        limit = self._max_note_chars
+        if len(text) <= limit:
+            return NoteWritten(
+                result=f"Note saved ({len(text)} characters). {NOTE_SHOWN}",
+                note=text,
+                truncated=False,
+            )
+        return NoteWritten(
+            result=f"Note saved, but cut to its first {limit} of {len(text)} characters. "
+            f"{NOTE_SHOWN}",
+            note=text[:limit],
+            truncated=True,
+        )
+
+    def lookup_opening(self) -> ToolCallOutcome:
+        """The opening book's name for this position and its book moves (ADR-0009 exception)."""
+        found = lichess_opening_book().lookup(self._board)
+        if found is None:
+            return ValidToolCall("Not in the opening book.")
+        if found.opening is None:
+            heading = "In the opening book; no opening is named for this position yet."
+        else:
+            heading = f"In the opening book: {found.opening.eco} {found.opening.name}."
+        if not found.book_moves:
+            return ValidToolCall(f"{heading}\nBook moves: none, the book ends here.")
+        return ValidToolCall(f"{heading}\nBook moves {_san_list(self._board, found.book_moves)}")
 
 
 def _side(color: chess.Color) -> str:

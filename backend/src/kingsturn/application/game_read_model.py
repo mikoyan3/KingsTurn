@@ -106,6 +106,12 @@ class TurnReadModel:
     model_calls: tuple[ModelCallReadModel, ...]
     tool_calls: tuple[ToolCallReadModel, ...]
     infrastructure_events: tuple[InfrastructureEventReadModel, ...]
+    note_received: str | None = None
+    """The Note shown in this Turn message, left by the Agent's previous Turn (#23)."""
+    note_written: str | None = None
+    """The Note this Turn left for the Agent's next Turn, after any truncation (#23)."""
+    note_truncated: bool | None = None
+    """Whether ``note_written`` was cut to the Note length; ``None`` without a Note."""
 
     @property
     def cost_usd(self) -> Decimal | None:

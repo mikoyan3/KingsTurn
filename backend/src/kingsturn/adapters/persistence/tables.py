@@ -135,6 +135,10 @@ class TurnRow(Base):
     agent_id: Mapped[UUID] = mapped_column(ForeignKey("agents.id"))
     fen_before: Mapped[str] = mapped_column(String(100))
     turn_message: Mapped[str] = mapped_column(Text)
+    # The Note shown in this Turn message, and the one it left (#23); NULL without one.
+    note_received: Mapped[str | None] = mapped_column(Text)
+    note_written: Mapped[str | None] = mapped_column(Text)
+    note_truncated: Mapped[bool | None] = mapped_column()
     # move | forfeit | aborted
     outcome: Mapped[str] = mapped_column(String(16))
     move_uci: Mapped[str | None] = mapped_column(String(8))

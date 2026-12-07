@@ -52,6 +52,14 @@ class Toolbox(Protocol):
         """The attackers and defenders of ``square``."""
         ...
 
+    def write_note(self, text: str) -> ToolCallOutcome:
+        """Leave a Note for the Agent's next Turn."""
+        ...
+
+    def lookup_opening(self) -> ToolCallOutcome:
+        """The position's opening name and book moves, or that it is not in the book."""
+        ...
+
 
 class ToolSession(Protocol):
     """The Tools of one Turn, open for calls."""

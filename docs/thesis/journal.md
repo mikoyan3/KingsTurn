@@ -18,6 +18,54 @@ Entry template:
 
 ---
 
+## 2026-12-07 — Memory and Knowledge Tools: Notes and the opening book (#23)
+
+**Built:** the optional Tool layers `+memory` (`write_note`) and `+book` (`lookup_opening`), which can be
+added to any base Tool set (`calculate+memory+book` …). A Note of at most 500 characters is cut and flagged
+if longer. It is shown at the end of the same Agent's next Turn message and stored on both Turns
+(`note_written`/`note_truncated` and `note_received`, migration `0010`). `lookup_opening` answers from
+the Lichess chess-openings book, vendored at commit `48a8c0e` (ADR-0025).
+
+**Seams (agreed before any test):** `play_turn` with the fake Model and the real in-process MCP server for
+the Tool texts, the truncation flag and which Tools each layered set offers; the HTTP API (`POST
+/api/games`, `GET /api/games/{id}`) for a Note crossing from Turn 1 to the same Agent's Turn 3. The book
+loader has no tests of its own; it is tested through `lookup_opening`.
+
+**Why this way:**
+
+- *A Note lasts one Turn* (decided with the owner): memory stays a deliberate, countable act. See
+  research-design §5.
+- *The Note crosses Turns in the Game runner, not in the Tools.* The runner already carries the opponent's
+  last move between Turns, so it carries each side's Note the same way. The Turn's Tools stay a function of
+  the Game alone, and `render_turn_message` stays pure.
+- *The book lives in the domain as data* (ADR-0025): a port and adapter would have needed wiring through
+  four layers for a file that never varies between deployments.
+- *Expected book texts were read off the TSV by hand* (grep for the lines through a position), never
+  recomputed by the code under test. For the "not in book" position, a grep for every line combining
+  `Bb5`, `Nxe4` and `Re1` first ruled out a transposition back into the book.
+
+**Surprises / problems:**
+
+- The red → green rhythm slipped twice. The truncation and "last Note wins" tests passed on first run:
+  writing the minimal `write_note` already settled both cases. Likewise, the five book-text tests went red
+  together, because a missing Tool set fails them all the same way. They pin behaviour rather than
+  having driven it.
+- Parsing the book takes ~3.6 s, once per process, on the first `lookup_opening`. EPD for ~40k positions
+  is the cost. That is acceptable for one in-process worker, but it blocks the event loop once (see
+  ADR-0025).
+- The Turn message can now contain the Model's own text, so it goes through the NUL replacement too
+  (ADR-0017). Before, the template made that unnecessary.
+
+**AI-assisted development notes:** `/tdd` skill; the seams and the two design questions (Note lifetime, book
+source) were put to the owner before the first test. Docker ran the backend checks.
+
+**Open questions:**
+
+- The Game viewer does not show Notes yet. The API serves them, but `frontend/src/api/games.ts` does not
+  type them.
+- Should a Harness version with `+memory` mention the Note in its system prompt, or is the Tool description
+  enough? This needs a decision when the first `+memory` Harness version is seeded.
+
 ## 2026-12-07 — Basic Game viewer with Turn trace (#20)
 
 **Built:** the first screen that shows a Game: `/games/<id>` with the board, the move list, and the Turn

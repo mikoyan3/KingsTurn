@@ -109,8 +109,12 @@ Rule (ADR-0009): a Tool's output must be computable from the rules of chess and 
 | `bare` | 1 | Core | 2026-12-03 (design) |
 | `observe` | 1 | Core + Observe | 2026-12-07 (built, #22) |
 | `calculate` | 1 | Core + Observe + Calculate | 2026-12-07 (built, #22) |
-| `+memory` | 1 | adds Memory to any set | 2026-12-03 (design) |
-| `+book` | 1 | adds Knowledge to any set | 2026-12-03 (design) |
+| `+memory` | 1 | adds Memory to any set | 2026-12-07 (built, #23) |
+| `+book` | 1 | adds Knowledge to any set | 2026-12-07 (built, #23) |
+
+A Tool set's name is its base set followed by its optional layers, Memory first: `bare`, `bare+memory`,
+`observe+book`, `calculate+memory+book`, and so on (twelve names). The layers' Tools come after the base
+set's, in that order.
 
 ### Tool set version 1: what the Model is offered and told (#22)
 
@@ -159,6 +163,48 @@ the Harness version's Tool set is a Malformed tool call, as any unknown tool is.
 **Standalone mode.** `python -m kingsturn.adapters.mcp --tool-set calculate --fen "<FEN>" --moves e2e4 …`
 serves the same Tools over stdio for one fixed position (the moves give history and repetitions). The
 position never changes there: `submit_move` only says whether the move would be accepted.
+
+### Layers `+memory` and `+book`, version 1 (#23)
+
+Pinned word for word by `backend/tests/test_memory_and_knowledge_tools.py` (`WRITE_NOTE_V1`,
+`LOOKUP_OPENING_V1`).
+
+| Tool | Description offered | Arguments |
+| --- | --- | --- |
+| `write_note` | Leave a note of at most 500 characters for your next turn: it is shown in your next turn message, and only there. A later note in the same turn replaces it. Longer text is cut to its first 500 characters. | `text` (required): "The note." |
+| `lookup_opening` | Look up the current position in a fixed, published opening book: the name of the opening and the book moves from here, or that the position is not in the book. | none |
+
+**`+memory` (decided 2026-12-07, research-design §7):**
+
+- `write_note` returns `Note saved (22 characters). It will be shown in your next turn message.`, or, for
+  longer text, `Note saved, but cut to its first 500 of 734 characters. It will be shown in your next turn
+  message.` It is a valid tool call. The limit is the Harness version's Turn budget `max_note_chars`
+  (500 in every version so far; the description says 500, so another limit needs a new layer version).
+- The **last** Note written in a Turn counts. It is shown in the same Agent's **next Turn only**: a Note
+  that is not written again is gone. The Turn message then ends with a blank line,
+  `Your note from your previous turn:` and the Note. Without a Note the Turn message is unchanged.
+- Stored on both Turns: `note_written` and `note_truncated` on the Turn that wrote it, `note_received` on
+  the Turn that was shown it (migration `0010`). A NUL in a Note is stored as `␀` (ADR-0017); the tool call
+  that wrote it carries the flag.
+
+**`+book`: the opening book (ADR-0025).**
+
+| | |
+| --- | --- |
+| Source | [Lichess chess-openings](https://github.com/lichess-org/chess-openings), CC0-1.0 |
+| Version | commit `48a8c0e733facfdc9a3723fe882e51ec28014074` (2026-11-20), files `a.tsv` to `e.tsv` vendored unchanged in `backend/src/kingsturn/domain/opening_book_data/` |
+| Size | 3,865 named lines (ECO code, name, moves in SAN) |
+| In code | `OPENING_BOOK_VERSION` in `kingsturn/domain/opening_book.py` |
+
+- A position is in the book if it lies on any book line, at its end or on the way there. Positions are
+  compared by EPD, so transpositions count. Book moves are the legal moves to another position in the book.
+- A line names the position it ends in. A position on the way is named after the last named position of the
+  Game so far. The starting position has no name.
+- Result texts: `In the opening book: C67 Ruy Lopez: Berlin Defense, l'Hermet Variation.` then
+  `Book moves (3): Ba4, Bxc6, dxe5` (sorted as `get_legal_moves` sorts), or
+  `Book moves: none, the book ends here.`; without a name
+  `In the opening book; no opening is named for this position yet.`; otherwise `Not in the opening book.`
+- The book has names and moves only: no results, frequencies or win rates (ADR-0009's one exception).
 
 ## Turn budget defaults
 

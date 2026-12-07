@@ -50,4 +50,15 @@ class MalformedToolCall:
     reason: str
 
 
-ToolCallOutcome = ValidToolCall | IllegalMoveAttempt | AcceptedMove | MalformedToolCall
+@dataclass(frozen=True)
+class NoteWritten:
+    """A ``write_note``: the Note the Agent leaves for its next Turn, after any truncation."""
+
+    result: str
+    note: str
+    truncated: bool
+
+
+ToolCallOutcome = (
+    ValidToolCall | IllegalMoveAttempt | AcceptedMove | MalformedToolCall | NoteWritten
+)

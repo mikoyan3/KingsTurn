@@ -107,11 +107,59 @@ def calculate_tool_set(server: MCPServer, tools: Toolbox, report: Report) -> Non
         return report(tools.get_square_info(square))
 
 
-STANDARD_TOOL_SETS: Mapping[str, ToolSet] = {
+WRITE_NOTE_DESCRIPTION = (
+    "Leave a note of at most 500 characters for your next turn: it is shown in your next turn "
+    "message, and only there. A later note in the same turn replaces it. Longer text is cut to its "
+    "first 500 characters."
+)
+
+
+def memory_layer(server: MCPServer, tools: Toolbox, report: Report) -> None:
+    @server.tool(name="write_note", description=WRITE_NOTE_DESCRIPTION)
+    def write_note(text: Annotated[str, Field(description="The note.")]) -> str:
+        return report(tools.write_note(text))
+
+
+LOOKUP_OPENING_DESCRIPTION = (
+    "Look up the current position in a fixed, published opening book: the name of the opening and "
+    "the book moves from here, or that the position is not in the book."
+)
+
+
+def book_layer(server: MCPServer, tools: Toolbox, report: Report) -> None:
+    @server.tool(name="lookup_opening", description=LOOKUP_OPENING_DESCRIPTION)
+    def lookup_opening() -> str:
+        return report(tools.lookup_opening())
+
+
+def _with_layers(base: ToolSet, *layers: ToolSet) -> ToolSet:
+    """``base`` with the optional ``layers`` added after its Tools, in the order given."""
+
+    def register(server: MCPServer, tools: Toolbox, report: Report) -> None:
+        base(server, tools, report)
+        for layer in layers:
+            layer(server, tools, report)
+
+    return register
+
+
+BASE_TOOL_SETS: Mapping[str, ToolSet] = {
     "bare": bare_tool_set,
     "observe": observe_tool_set,
     "calculate": calculate_tool_set,
 }
+OPTIONAL_LAYERS: Mapping[str, tuple[ToolSet, ...]] = {
+    "": (),
+    "+memory": (memory_layer,),
+    "+book": (book_layer,),
+    "+memory+book": (memory_layer, book_layer),
+}
+STANDARD_TOOL_SETS: Mapping[str, ToolSet] = {
+    f"{name}{suffix}": _with_layers(base, *layers)
+    for name, base in BASE_TOOL_SETS.items()
+    for suffix, layers in OPTIONAL_LAYERS.items()
+}
+"""Every Tool set: each base set alone, and with the optional layers (ADR-0009)."""
 
 
 def build_server(

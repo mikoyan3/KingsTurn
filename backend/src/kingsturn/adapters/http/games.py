@@ -253,6 +253,18 @@ class TurnResponse(_Response):
     agent_id: UUID
     fen_before: str
     turn_message: str
+    note_received: str | None = Field(
+        description="The Note shown at the end of this Turn message: the one the same Agent's "
+        "previous Turn left with write_note (#23). Null without one."
+    )
+    note_written: str | None = Field(
+        description="The Note this Turn left for the Agent's next Turn (the last write_note), "
+        "after any truncation. Null if it wrote none."
+    )
+    note_truncated: bool | None = Field(
+        description="Whether note_written was cut to the Turn budget's Note length. Null if this "
+        "Turn wrote no Note."
+    )
     outcome: str
     move_uci: str | None
     move_san: str | None
@@ -286,6 +298,9 @@ class TurnResponse(_Response):
             agent_id=turn.agent_id,
             fen_before=turn.fen_before,
             turn_message=turn.turn_message,
+            note_received=turn.note_received,
+            note_written=turn.note_written,
+            note_truncated=turn.note_truncated,
             outcome=str(turn.outcome),
             move_uci=turn.move_uci,
             move_san=turn.move_san,

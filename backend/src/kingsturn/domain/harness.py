@@ -64,16 +64,26 @@ class TurnSituation:
     side_to_move: str
     move_number: int
     opponent_last_move: str | None
+    note: str | None = None
+    """The Note the Agent's previous Turn left, if it wrote one (#23)."""
+
+
+NOTE_HEADING = "Your note from your previous turn:"
 
 
 def render_turn_message(template: str, situation: TurnSituation) -> str:
     """The Turn message for ``situation``: a pure function of the template and the position.
 
     Placeholders: ``{fen}``, ``{side_to_move}``, ``{move_number}``, ``{opponent_last_move}``.
+    A Note, if there is one, follows the rendered template after a blank line under
+    ``NOTE_HEADING``; its wording is part of the ``+memory`` layer's version (experiments.md).
     """
-    return template.format(
+    message = template.format(
         fen=situation.fen,
         side_to_move=situation.side_to_move,
         move_number=situation.move_number,
         opponent_last_move=situation.opponent_last_move or "none",
     )
+    if situation.note is None:
+        return message
+    return f"{message}\n\n{NOTE_HEADING}\n{situation.note}"
