@@ -36,7 +36,7 @@ from kingsturn.application.tool_call_outcome import (
 from kingsturn.application.turn_tools import TurnTools, run_tool_call
 from kingsturn.domain.chess_rules import IllegalMoveKind
 from kingsturn.domain.harness import Agent
-from kingsturn.domain.pricing import CURRENT_PRICE_TABLE
+from kingsturn.domain.pricing import CURRENT_PRICE_TABLE, PriceTable
 from kingsturn.domain.turns import (
     ForfeitReason,
     InfrastructureEvent,
@@ -58,12 +58,16 @@ async def play_turn(
     turn_message: str,
     model_client: ModelClient,
     tool_server: ToolServer,
+    price_table: PriceTable = CURRENT_PRICE_TABLE,
 ) -> TurnRecord:
-    """Play one Turn for ``agent`` in ``board``'s position and return its full record."""
+    """Play one Turn for ``agent`` in ``board``'s position and return its full record.
+
+    Model calls are priced with ``price_table``; production uses the current table by default.
+    """
     record = start_turn(agent, board, turn_message)
     try:
         async with tool_server.open(TurnTools(board), agent.harness.tool_set) as session:
-            await _Turn(agent, record, session, model_client).run()
+            await _Turn(agent, record, session, model_client, price_table).run()
     except Exception as error:
         event = InfrastructureEvent.internal_error(error)
         if record.outcome != TurnOutcome.MOVE:
@@ -105,6 +109,7 @@ class _Turn:
         record: TurnRecord,
         session: ToolSession,
         model_client: ModelClient,
+        price_table: PriceTable,
     ) -> None:
         self._agent = agent
         self._harness = agent.harness
@@ -112,6 +117,7 @@ class _Turn:
         self._record = record
         self._session = session
         self._model_client = model_client
+        self._price_table = price_table
         self._messages: list[Message] = [
             SystemMessage(agent.harness.system_prompt),
             UserMessage(record.turn_message),
@@ -180,7 +186,7 @@ class _Turn:
             return
 
         usage = response.usage
-        cost = CURRENT_PRICE_TABLE.cost(
+        cost = self._price_table.cost(
             self._agent.model, usage.input_tokens, usage.output_tokens, usage.reasoning_tokens
         )
         record.model_calls.append(
@@ -195,7 +201,7 @@ class _Turn:
                 retries=response.retries,
                 finish_reason=response.finish_reason,
                 cost_usd=cost,
-                price_table_version=None if cost is None else CURRENT_PRICE_TABLE.version,
+                price_table_version=None if cost is None else self._price_table.version,
             )
         )
         record.infrastructure_events.extend(
