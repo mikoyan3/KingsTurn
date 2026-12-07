@@ -344,6 +344,19 @@ them from the final failure. No new field or schema change was made.
 `transient_failure` events and of `possibly_billed` attempts are therefore not comparable between Games
 aborted before and after 2026-12-07; any analysis that pools them must split on the Game's start date.
 
+### Interrupted Turn of an Orphaned Game (2026-12-07, #131)
+
+**Research-data change.** Before #131 an Orphaned Game (its worker died mid-Turn) was aborted with an empty
+interrupted Turn carrying only the `orphaned` event. The model calls that Turn had made were lost from the
+trace and from the cost, although they were billed. From this version on, the interrupted Turn is the
+Turn in progress as last saved (after its last model call or tool call): its Turn message, model calls with
+tokens and cost, tool calls and events, then the `orphaned` event. A Turn that had already accepted a move or
+reached a Forfeit is still stored as aborted, with no move: a Turn never stored never counts as played.
+
+**Not migrated.** Games aborted before this version keep their empty interrupted Turn. The cost of aborted
+Games is therefore understated before 2026-12-07 (by at most one Turn per Game). Aborted Games are not
+counted in Experiment results (ADR-0016), so this affects spend accounting only, not move-quality results.
+
 ### Model-call recording refactor (2026-12-07, #103)
 
 **No research-data change.** The model-call recording module (`application/model_call_recording.py`) takes

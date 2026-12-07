@@ -117,6 +117,11 @@ class TurnInProgressRow(Base):
     model_call_count: Mapped[int] = mapped_column(Integer)
     # One object per tool call, with the ToolCallRow fields; text is NUL-replaced (ADR-0017).
     tool_calls: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    # The whole Turn record as JSON text, for the stale-Game sweep to store as the aborted Turn
+    # (#131). Text, not JSONB: JSON writes NUL as an escape sequence, which text accepts, so NUL
+    # survives until the Turn is stored, and is replaced and flagged there (ADR-0017). NULL in rows
+    # written by the #123 release.
+    turn_record: Mapped[str | None] = mapped_column(Text)
 
 
 class TurnRow(Base):

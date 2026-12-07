@@ -206,6 +206,7 @@ class InMemoryGameRepository:
             last_forfeit_reason=None
             if last is None or last.forfeit_reason is None
             else ForfeitReason(last.forfeit_reason),
+            turn_in_progress=copy.deepcopy(game.turn_in_progress),
         )
 
     @staticmethod

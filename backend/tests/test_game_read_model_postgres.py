@@ -18,6 +18,7 @@ from game_seats import postgres_seats
 from kingsturn.adapters.persistence import seed
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.repositories import SqlGameRepository
+from kingsturn.application.game_lifecycle import GameLifecycle
 from kingsturn.domain.chess_rules import IllegalMoveKind
 from kingsturn.domain.turns import (
     InfrastructureEvent,
@@ -276,3 +277,66 @@ def test_a_nul_in_a_tool_call_in_progress_reads_as_the_symbol_and_flags_it(
     assert dirty_read.nul_replaced is True
     assert clean_read.call_id == "call_2"
     assert clean_read.nul_replaced is False
+
+
+def test_a_nul_in_a_turn_the_sweep_stores_reads_as_the_symbol_and_flags_its_row(
+    database: Database,
+) -> None:
+    # The snapshot keeps the real NUL (#131); storing the interrupted Turn replaces and flags it.
+    games, game_id = running_game(database)
+    in_progress = turn_with(
+        model_calls=[model_call(1, raw_response=f"a{NUL}b")],
+        tool_calls=[tool_call(1, arguments=f"a{NUL}b")],
+    )
+    in_progress.outcome = None
+    games.save_turn_in_progress(game_id, in_progress)
+
+    GameLifecycle(games, now).sweep_orphaned()
+
+    game = games.read_game(game_id)
+    assert game is not None
+    [turn] = game.turns
+    [call] = turn.model_calls
+    [tool] = turn.tool_calls
+    assert (call.raw_response, call.nul_replaced) == (f"a{SYMBOL}b", True)
+    assert (tool.arguments, tool.nul_replaced) == (f"a{SYMBOL}b", True)
+
+
+def test_a_turn_in_progress_saved_without_its_full_record_is_swept_as_an_empty_turn(
+    database: Database,
+) -> None:
+    # A row written by the #123 release has no ``turn_record``: the sweep falls back to an empty
+    # interrupted Turn, as before #131.
+    games, game_id = running_game(database)
+    games.save_turn_in_progress(game_id, turn_with(model_calls=[model_call(1)]))
+    with database.engine.begin() as connection:
+        connection.execute(text("UPDATE turns_in_progress SET turn_record = NULL"))
+
+    [running] = games.running_games()
+    GameLifecycle(games, now).sweep_orphaned()
+
+    assert running.turn_in_progress is None
+    game = games.read_game(game_id)
+    assert game is not None
+    [turn] = game.turns
+    assert (turn.outcome, turn.model_calls) == ("aborted", ())
+    assert [e.kind for e in turn.infrastructure_events] == ["orphaned"]
+
+
+def test_an_unreadable_turn_in_progress_record_is_swept_as_an_empty_turn(
+    database: Database,
+) -> None:
+    # One bad record (corrupt, or written before a record field was renamed) must not stop the
+    # sweep from closing its Game, or any other.
+    games, game_id = running_game(database)
+    games.save_turn_in_progress(game_id, turn_with(model_calls=[model_call(1)]))
+    with database.engine.begin() as connection:
+        connection.execute(text("""UPDATE turns_in_progress SET turn_record = '{"ply": 1}'"""))
+
+    swept = GameLifecycle(games, now).sweep_orphaned()
+
+    assert swept == [game_id]
+    game = games.read_game(game_id)
+    assert game is not None
+    [turn] = game.turns
+    assert (turn.outcome, turn.model_calls) == ("aborted", ())

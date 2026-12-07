@@ -114,7 +114,7 @@ forever would hang the Game.
   - last Turn **aborted** → as before: the `orphaned` event is added to that Turn and the Game is
     aborted;
   - otherwise (a Move, or no Turn yet) → as before: an interrupted aborted Turn is stored and the Game
-    is aborted.
+    is aborted. Since #131 that Turn is the Turn in progress as last saved, with its calls (ADR-0024).
 - **One transaction, still idempotent:** the Forfeit case closes the Game with the repository's
   `finish_game`, which locks the row, refuses a Game that is not `running` (`GameNoLongerRunning`) and
   writes nothing then. The sweep reads that refusal as "already closed", so a second sweep, or a sweep

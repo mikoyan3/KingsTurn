@@ -164,6 +164,7 @@ class TurnRecord:
         self.outcome = TurnOutcome.ABORTED
         self.move_uci = None
         self.move_san = None
+        self.forfeit_reason = None
 
     @property
     def illegal_move_attempts(self) -> int:

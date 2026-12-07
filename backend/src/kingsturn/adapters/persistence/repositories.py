@@ -1,6 +1,10 @@
 """SQLAlchemy implementations of the configuration and Game repositories, plus read queries."""
 
+import dataclasses
+import json
+import logging
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -57,6 +61,8 @@ from kingsturn.domain.turns import (
     TurnOutcome,
     TurnRecord,
 )
+
+logger = logging.getLogger(__name__)
 
 NUL = "\x00"
 # SYMBOL FOR NULL: what a NUL character is stored as, since Postgres text rejects NUL (ADR-0017).
@@ -229,6 +235,7 @@ class SqlGameRepository:
                     agent_id=turn.agent_id,
                     model_call_count=len(turn.model_calls),
                     tool_calls=[_tool_call_json(call) for call in turn.tool_calls],
+                    turn_record=_turn_record_json(turn),
                 )
             )
 
@@ -265,7 +272,7 @@ class SqlGameRepository:
                 select(GameRow)
                 .where(GameRow.status == str(GameStatus.RUNNING))
                 .order_by(GameRow.started_at, GameRow.id)
-                .options(selectinload(GameRow.turns))
+                .options(selectinload(GameRow.turns), selectinload(GameRow.turn_in_progress))
             )
             return [_running_game(game) for game in session.scalars(statement)]
 
@@ -458,7 +465,24 @@ def _running_game(game: GameRow) -> RunningGame:
             if last is None or last.forfeit_reason is None
             else ForfeitReason(last.forfeit_reason)
         ),
+        turn_in_progress=_saved_turn_record(game),
     )
+
+
+def _saved_turn_record(game: GameRow) -> TurnRecord | None:
+    """The full record of the Game's Turn in progress, or ``None`` without a readable one (#131).
+
+    A record that cannot be read (corrupt, or written before a record field was renamed) is logged
+    and treated as missing, so the sweep still closes the Game with an empty interrupted Turn.
+    """
+    saved = game.turn_in_progress
+    if saved is None or saved.turn_record is None:
+        return None
+    try:
+        return _turn_record_from_json(saved.turn_record)
+    except (ValueError, TypeError, KeyError):
+        logger.warning("Unreadable Turn in progress of Game %s; ignored", game.id, exc_info=True)
+        return None
 
 
 def _lock_running_game(session: Session, game_id: UUID) -> GameRow:
@@ -580,6 +604,54 @@ def _tool_call_json(call: ToolCallRecord) -> dict[str, Any]:
         else str(call.illegal_move_kind),
         "notation_mismatch": call.notation_mismatch,
     }
+
+
+def _turn_record_json(turn: TurnRecord) -> str:
+    """The whole Turn record as JSON text (#131). JSON writes a NUL as an escape, so it stays."""
+    return json.dumps(dataclasses.asdict(turn), default=str)
+
+
+def _turn_record_from_json(text: str) -> TurnRecord:
+    """The Turn record ``_turn_record_json`` wrote, with its enums, UUID and Decimals restored."""
+    data = json.loads(text)
+    return TurnRecord(
+        ply=data["ply"],
+        color=data["color"],
+        agent_id=UUID(data["agent_id"]),
+        fen_before=data["fen_before"],
+        turn_message=data["turn_message"],
+        outcome=None if data["outcome"] is None else TurnOutcome(data["outcome"]),
+        move_uci=data["move_uci"],
+        move_san=data["move_san"],
+        forfeit_reason=None
+        if data["forfeit_reason"] is None
+        else ForfeitReason(data["forfeit_reason"]),
+        model_calls=[
+            ModelCallRecord(
+                **{
+                    **call,
+                    "cost_usd": None if call["cost_usd"] is None else Decimal(call["cost_usd"]),
+                }
+            )
+            for call in data["model_calls"]
+        ],
+        tool_calls=[
+            ToolCallRecord(
+                **{
+                    **call,
+                    "validity": ToolCallValidity(call["validity"]),
+                    "illegal_move_kind": None
+                    if call["illegal_move_kind"] is None
+                    else IllegalMoveKind(call["illegal_move_kind"]),
+                }
+            )
+            for call in data["tool_calls"]
+        ],
+        infrastructure_events=[
+            InfrastructureEvent(**{**event, "kind": InfrastructureEventKind(event["kind"])})
+            for event in data["infrastructure_events"]
+        ],
+    )
 
 
 def _delete_turn_in_progress(session: Session, game_id: UUID) -> None:

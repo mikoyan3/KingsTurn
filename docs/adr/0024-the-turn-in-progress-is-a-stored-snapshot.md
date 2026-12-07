@@ -45,3 +45,28 @@ a Container Apps Job), and an API restart would lose anything held only in memor
 - The snapshot is transient: it is never exported or analysed. The stored Turn remains the record.
 - Migration `0008` is expand-only (ADR-0018): the previous release neither reads nor writes the table.
 - Model calls of a Turn interrupted by a dead worker are still lost from the trace (see above).
+
+## Amendment (2026-12-07, #131): the sweep keeps the interrupted Turn
+
+The decision "the sweep discards it" is replaced. The snapshot now also holds the full Turn record (Turn
+message, model calls with raw request, response, tokens and cost, tool calls, infrastructure events) in a
+nullable `turn_record` column (migration `0009`, expand-only). `running_games()` returns it as
+`RunningGame.turn_in_progress`, and when the sweep aborts an Orphaned Game it stores that record as the
+interrupted Turn, followed by the `orphaned` event. The model calls made before the worker died, which may
+have been billed, now stay in the trace and in the Game's cost.
+
+- **Text, not JSONB.** `json.dumps` writes a NUL as an escape sequence, which a text column accepts. The real
+  NUL therefore survives until the Turn is stored, where it is replaced and flagged like any other (ADR-0017).
+  JSONB would have needed the replacement up front and lost the flag.
+- **Still aborted.** A record that had already accepted a move or reached a Forfeit is stored as aborted, with
+  no move: the worker died within milliseconds of storing it, and a Turn that was never stored never counts
+  as played. Honouring the recorded ending would add sweep branches for that tiny window.
+  Aborting clears the move and any Forfeit reason, so the stored Turn never claims either.
+- **Fallback.** With no saved record (no model call yet, or a row from the #123 release), the interrupted
+  Turn is empty, as before. So is a record that cannot be read (corrupt, or written before a record field
+  was renamed): it is logged and ignored, so one bad row never stops the sweep from closing its Game.
+- The last saved state is after the last model call or tool call, so a model call in flight when the
+  worker died is still lost.
+
+The alternative "store the interrupted Turn's calls" listed above is thereby adopted, and the consequence
+"model calls of a Turn interrupted by a dead worker are still lost" no longer holds.

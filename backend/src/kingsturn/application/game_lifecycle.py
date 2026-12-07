@@ -24,7 +24,10 @@ What the sweep does with an orphaned Game is decided by how its last stored Turn
 a Forfeit (stored before the Game was closed, ADR-0010) finishes the Game as a loss for the
 forfeiting side; a Move after which the rules have ended the Game finishes it by the rules, exactly
 as the runner would have (#119); an aborted Turn gets the ``orphaned`` event and the Game is
-aborted; anything else gets an interrupted Turn and the Game is aborted.
+aborted; anything else gets an interrupted Turn and the Game is aborted. The interrupted Turn is the
+Turn in progress as last saved, with every model call, tool call and event it had made (#131), or
+an empty Turn when none was saved. It is aborted even if it had already accepted a move or reached
+a Forfeit: a Turn that was never stored never counts as played.
 """
 
 import logging
@@ -193,7 +196,7 @@ class GameLifecycle:
                 ending = AbortedEnding(event=event)
                 how = "its last Turn was already aborted"
             else:
-                interrupted_turn = start_turn(game.agent_to_move(board), board)
+                interrupted_turn = _turn_under_way(game, board)
                 interrupted_turn.abort(event)
                 ending = AbortedEnding(turn=interrupted_turn)
                 how = "the Turn under way was lost"
@@ -211,6 +214,13 @@ class GameLifecycle:
             pgn=game_record_pgn(seats, board, ending),
             finished_at=self._now(),
         )
+
+
+def _turn_under_way(game: RunningGame, board: chess.Board) -> TurnRecord:
+    """The Turn that was under way in an orphaned Game: as last saved (#131), else an empty one."""
+    if game.turn_in_progress is not None:
+        return game.turn_in_progress
+    return start_turn(game.agent_to_move(board), board)
 
 
 def game_record_pgn(seats: GameSeats, board: chess.Board, ending: GameEnding) -> str:
