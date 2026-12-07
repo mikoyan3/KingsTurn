@@ -12,6 +12,30 @@ export default defineConfig({
   resolve: {
     alias: { '@': path.resolve(import.meta.dirname, './src') },
   },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            // React and what both the main screens and Recharts use: claimed first, so the charts
+            // group below does not drag them out of the entry's reach.
+            {
+              name: 'react',
+              test: /node_modules[\\/](react|react-dom|scheduler|clsx)[\\/]/,
+              priority: 2,
+            },
+            // Recharts and the libraries only it uses: their own chunk, so the lazily loaded
+            // Game viewer stays under the 500 kB warning (issue #129). Only the viewer imports it.
+            {
+              name: 'charts',
+              test: /node_modules[\\/](recharts|victory-vendor|d3-[^\\/]+|internmap|@reduxjs|redux|react-redux|redux-thunk|reselect|immer|decimal\.js-light|es-toolkit|eventemitter3)[\\/]/,
+              priority: 1,
+            },
+          ],
+        },
+      },
+    },
+  },
   server: {
     host: true,
     port: 5173,
