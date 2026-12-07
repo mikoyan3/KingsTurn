@@ -9,6 +9,7 @@ PostgreSQL-only guarantees are in ``test_game_repository_postgres.py``.
 import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
@@ -25,12 +26,16 @@ from kingsturn.application.game_read_model import GameReadModel
 from kingsturn.application.game_worker import GameWorker
 from kingsturn.application.ports.games import GameNoLongerRunning, RunningGame
 from kingsturn.application.ports.model_client import ModelRequest, ModelResponse
-from kingsturn.domain.chess_rules import GameOutcome, Termination
+from kingsturn.domain.chess_rules import GameOutcome, IllegalMoveKind, Termination
 from kingsturn.domain.games import AbortedEnding, DecidedEnding
 from kingsturn.domain.referee import RefereeSettings
 from kingsturn.domain.turns import (
     ForfeitReason,
     InfrastructureEvent,
+    InfrastructureEventKind,
+    ModelCallRecord,
+    ToolCallRecord,
+    ToolCallValidity,
     TurnOutcome,
     TurnRecord,
 )
@@ -908,3 +913,106 @@ def test_a_game_swept_while_it_is_played_is_not_reported_as_over(
     messages = [r.getMessage() for r in caplog.records if str(swept_during_play) in r.getMessage()]
     assert f"Game {swept_during_play} was closed by another worker (swept); stopping" in messages
     assert f"Game {swept_during_play} is over" not in messages
+
+
+def _turn_under_way(seeded: Seeded, game_id: UUID, **fields: Any) -> TurnRecord:
+    """White's third Turn as the Agent loop had saved it when the worker died (#131): one priced
+    model call after a retried failure, and an Illegal move attempt."""
+    board = chess.Board(START)
+    for san in ["f3", "e5"]:
+        board.push_san(san)
+    turn = TurnRecord(
+        ply=3,
+        color="white",
+        agent_id=seeded.white.id,
+        fen_before=board.fen(),
+        turn_message="your move, ply 3",
+        model_calls=[
+            ModelCallRecord(
+                sequence=1,
+                raw_request='{"messages": []}',
+                raw_response='{"choices": []}',
+                input_tokens=120,
+                output_tokens=30,
+                reasoning_tokens=10,
+                latency_ms=900,
+                retries=1,
+                finish_reason="tool_calls",
+                cost_usd=Decimal("0.000123"),
+                price_table_version="v1",
+            )
+        ],
+        tool_calls=[
+            ToolCallRecord(
+                sequence=1,
+                model_call_sequence=1,
+                call_id="call_1",
+                name="submit_move",
+                arguments='{"move": "Ke3"}',
+                result="Illegal move: the king cannot move there.",
+                validity=ToolCallValidity.ILLEGAL_MOVE,
+                illegal_move_kind=IllegalMoveKind.PIECE_CANNOT_MOVE_THERE,
+            )
+        ],
+        infrastructure_events=[
+            InfrastructureEvent(
+                kind=InfrastructureEventKind.TRANSIENT_FAILURE,
+                message="HTTP 429: rate limited",
+                model_call_sequence=1,
+                status_code=429,
+                latency_ms=3,
+            )
+        ],
+        **fields,
+    )
+    seeded.games.save_turn_in_progress(game_id, turn)
+    return turn
+
+
+def test_an_orphan_keeps_the_calls_its_turn_under_way_had_made(seeded: Seeded) -> None:
+    game_id = _running_game_after_f3_e5(seeded)
+    _turn_under_way(seeded, game_id)
+
+    asyncio.run(seeded.worker(FakeModelClient()).sweep())
+
+    game = seeded.games.read_game(game_id)
+    assert game is not None
+    assert (game.status, game.turn_in_progress) == ("aborted", None)
+    interrupted = game.turns[2]
+    assert (interrupted.ply, interrupted.outcome, interrupted.turn_message) == (
+        3,
+        "aborted",
+        "your move, ply 3",
+    )
+    assert [(c.sequence, c.cost_usd) for c in interrupted.model_calls] == [(1, Decimal("0.000123"))]
+    assert [(c.name, c.validity) for c in interrupted.tool_calls] == [
+        ("submit_move", "illegal_move")
+    ]
+    assert [e.kind for e in interrupted.infrastructure_events] == ["transient_failure", "orphaned"]
+    assert interrupted.cost_usd == Decimal("0.000123")
+    assert game.cost_usd == Decimal("0.000123")
+
+
+def test_an_orphan_whose_turn_had_its_move_accepted_is_still_aborted_without_the_move(
+    seeded: Seeded,
+) -> None:
+    # The worker died between accepting the move and storing the Turn: a Turn that was never
+    # stored never counts as played (#131).
+    game_id = _running_game_after_f3_e5(seeded)
+    _turn_under_way(seeded, game_id, outcome=TurnOutcome.MOVE, move_uci="g2g4", move_san="g4")
+
+    asyncio.run(seeded.worker(FakeModelClient()).sweep())
+
+    game = seeded.games.read_game(game_id)
+    assert game is not None
+    assert game.status == "aborted"
+    interrupted = game.turns[2]
+    assert (interrupted.outcome, interrupted.move_uci, interrupted.move_san) == (
+        "aborted",
+        None,
+        None,
+    )
+    assert [c.cost_usd for c in interrupted.model_calls] == [Decimal("0.000123")]
+    assert interrupted.infrastructure_events[-1].kind == "orphaned"
+    assert game.pgn is not None
+    assert "g4" not in game.pgn

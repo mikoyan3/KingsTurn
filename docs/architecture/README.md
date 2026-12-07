@@ -341,8 +341,10 @@ adapter locks the Game row and, if the Game is still `running`, upserts its one 
 `close_game` delete that row in their own transaction, so a reader sees the Turn in progress or the stored
 Turn, never both. `read_game` returns it as `GameReadModel.turn_in_progress` (`TurnInProgressReadModel`),
 and the HTTP adapter serves it as `turn_in_progress`. Saving is best effort: the lifecycle logs a failure
-and never raises it into the Turn. The stale-Game sweep closes an orphaned Game as before, which deletes
-its snapshot. The Game viewer's "thinking…" indicator lists the snapshot's tool calls with the same
+and never raises it into the Turn. The row also keeps the whole `TurnRecord` as JSON text (`turn_record`,
+#131), returned by `running_games()` as `RunningGame.turn_in_progress`. When the stale-Game sweep aborts an
+orphaned Game, it stores that record (or an empty Turn, without one) as the interrupted Turn with the
+`orphaned` event; closing the Game deletes the snapshot. The Game viewer's "thinking…" indicator lists the snapshot's tool calls with the same
 one-line summary the Turn trace uses (`lib/toolCalls.ts`).
 
 ### The Referee: evaluating a finished Game (#125, ADR-0023)

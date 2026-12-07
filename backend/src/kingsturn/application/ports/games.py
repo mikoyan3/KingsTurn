@@ -65,13 +65,16 @@ class RunningGame(GameSeats):
     ``moves_uci`` are the moves of its stored Turns that ended in a move. ``last_outcome`` is how
     its last stored Turn ended (``None`` if it has none), and ``last_forfeit_reason`` the reason
     when that Turn was a Forfeit: a Forfeit stored before its Game was closed means the rules have
-    already decided the Game (ADR-0010).
+    already decided the Game (ADR-0010). ``turn_in_progress`` is the full record of the Turn that
+    was under way, as last saved (#131). It is ``None`` if none was saved since the last stored
+    Turn, or if it was saved by a release that kept only the viewer's part.
     """
 
     game_id: UUID
     moves_uci: tuple[str, ...]
     last_outcome: TurnOutcome | None
     last_forfeit_reason: ForfeitReason | None
+    turn_in_progress: TurnRecord | None = None
 
 
 class GameRepository(Protocol):

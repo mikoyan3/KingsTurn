@@ -7,6 +7,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- An Orphaned Game keeps what its interrupted Turn had done (#131, ADR-0024 amended): the snapshot of the
+  Turn in progress now also holds the full Turn record (Turn message, model calls with raw request,
+  response, tokens and cost, tool calls, events), as JSON text in the new nullable column
+  `turns_in_progress.turn_record` (migration `0009`, expand-only). When the start-up sweep aborts an Orphaned
+  Game, it stores that record as the aborted Turn, followed by the `orphaned` event, so its possibly billed
+  model calls count in the Game's cost. A Turn that had already accepted a move or reached a Forfeit is still
+  aborted. Without a saved record (none yet, or saved by the previous release) the Turn is empty, as before.
 - The Turn in progress (#123, ADR-0024): while a Game is running, `GET /api/games/{id}` serves a new
   `turn_in_progress` field with the ply, colour, Agent, model calls made and tool calls so far (name,
   arguments, result, validity, Illegal move kind) of the Turn being played; `null` otherwise. Finished

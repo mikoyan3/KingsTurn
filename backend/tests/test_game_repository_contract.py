@@ -1027,3 +1027,62 @@ def test_a_closed_game_has_no_turn_in_progress_and_gains_none(store: Store) -> N
 
     game = read(store, game_id)
     assert (game.status, game.turn_in_progress) == ("aborted", None)
+
+
+def interrupted_turn(store: Store, board: chess.Board) -> TurnRecord:
+    """A Turn under way, as the Agent loop has built it so far: a priced model call after a retried
+    failure, an Illegal move attempt, and a second (unpriced) model call."""
+    return turn_on(
+        store,
+        board,
+        outcome=None,
+        model_calls=[priced_call(1, "0.000072", "v1"), unpriced_call(2)],
+        tool_calls=[
+            ToolCallRecord(
+                sequence=1,
+                model_call_sequence=1,
+                call_id="call_1",
+                name="submit_move",
+                arguments='{"move": "e4"}',
+                result="Illegal move: e4 is not a legal move in this position.",
+                validity=ToolCallValidity.ILLEGAL_MOVE,
+                illegal_move_kind=IllegalMoveKind.PIECE_CANNOT_MOVE_THERE,
+            )
+        ],
+        infrastructure_events=[
+            InfrastructureEvent(
+                kind=InfrastructureEventKind.TRANSIENT_FAILURE,
+                message="HTTP 429: rate limited",
+                model_call_sequence=1,
+                status_code=429,
+                retry_after_seconds=1.5,
+                latency_ms=3,
+                possibly_billed=False,
+                raw_response='{"error": {"code": "429"}}',
+            )
+        ],
+    )
+
+
+def test_running_games_carry_the_full_record_of_their_turn_in_progress(store: Store) -> None:
+    """What the sweep stores when the worker died mid-Turn (#131)."""
+    game_id = start(store)
+    board = chess.Board(START)
+    play(store, game_id, board, "f3")
+    in_progress = interrupted_turn(store, board)
+    store.games.save_turn_in_progress(game_id, in_progress)
+
+    [running] = store.games.running_games()
+
+    assert running.turn_in_progress == in_progress
+
+
+def test_running_games_without_a_turn_in_progress_carry_none(store: Store) -> None:
+    game_id = start(store)
+    board = chess.Board(START)
+    store.games.save_turn_in_progress(game_id, interrupted_turn(store, board))
+    play(store, game_id, board, "f3")
+
+    [running] = store.games.running_games()
+
+    assert running.turn_in_progress is None

@@ -1856,3 +1856,34 @@ Agent, number of model calls and the tool calls so far of the Turn being played.
   thesis count that spend? Left as a follow-up.
 - The indicator shows tool calls only. Showing each model call's tokens or reasoning as it arrives would
   need the snapshot to carry the model calls too.
+
+## 2026-12-07: An Orphaned Game keeps its interrupted Turn (#131, follow-up to #123)
+
+**What was built:** when the start-up sweep aborts a Game whose worker died mid-Turn, the interrupted Turn is
+no longer empty. It is the Turn in progress as last saved: its Turn message, model calls with tokens and cost,
+tool calls and events, followed by the `orphaned` event. Its model calls count in the Game's cost.
+
+**Why this shape (ADR-0024 amendment):**
+
+- The snapshot from #123 already existed and was saved after every model call and tool call. Extending it to
+  the full record was cheaper than a second mechanism, and it reuses the one write path for Turns: the sweep
+  hands the record to `close_game` exactly as the runner would hand a finished Turn to `add_turn`.
+- **Text, not JSONB.** This was the one real design choice. A JSONB column rejects NUL, so the snapshot would
+  have had to replace NUL up front, and the stored Turn could then no longer say that a NUL was replaced
+  (ADR-0017). As JSON *text*, a NUL is just an escape sequence; the real character comes back on load and
+  is replaced and flagged when the Turn is stored. A Postgres test pins this, and I checked that it fails
+  when the snapshot drops the NUL.
+- **A Turn that had already ended is still aborted.** The worker can die between accepting a move and storing
+  the Turn. We chose to abort that Turn too: a Turn that was never stored never counts as played, and the
+  window is milliseconds.
+
+**What was surprising:**
+
+- Writing the NUL-related comments was harder than the code: twice, an escaped NUL (backslash, u, 0000) in a Python string
+  became a real NUL in the file, and once a mutation meant to break the test silently did nothing. The fix was
+  to write about "an escape sequence" in prose and to make the mutation with an editor, not a shell heredoc.
+
+**Open questions:**
+
+- A model call that was in flight when the worker died is still lost (it had no response to save). Its cost
+  is unknowable from our side anyway; the Provider's billing would be the only source.
