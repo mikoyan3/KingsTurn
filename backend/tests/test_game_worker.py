@@ -18,11 +18,12 @@ from fakes import FakeModelClient, Reply, submit_move
 from game_seats import START, in_memory_seats
 from in_memory_games import InMemoryGameRepository, StoredGame
 from kingsturn.adapters.mcp.server import McpToolServer
-from kingsturn.application.game_sweep import sweep_orphaned_games
+from kingsturn.application.game_lifecycle import GameLifecycle
 from kingsturn.application.game_worker import GameWorker
 from kingsturn.application.ports.games import GameNoLongerRunning, RunningGame
 from kingsturn.application.ports.model_client import ModelRequest, ModelResponse
 from kingsturn.domain.chess_rules import GameOutcome, Termination
+from kingsturn.domain.games import AbortedEnding, DecidedEnding
 from kingsturn.domain.turns import (
     ForfeitReason,
     InfrastructureEvent,
@@ -201,13 +202,13 @@ def test_stopping_the_worker_mid_game_leaves_the_game_running(seeded: Seeded) ->
 
 
 def _create_running(seeded: Seeded) -> UUID:
-    return seeded.games.create_game(
-        experiment_id=seeded.experiment_id,
-        white=seeded.white,
-        black=seeded.black,
-        start_fen=START,
-        started_at=now(),
-    )
+    """A Game a worker has claimed (ADR-0019): queued, then claimed. The claim takes the oldest
+    queued Game, so no other Game may be waiting when this is called."""
+    game_id = seeded.queue()
+    claimed = seeded.games.claim_next_queued(claimed_at=now())
+    assert claimed is not None
+    assert claimed.game_id == game_id
+    return game_id
 
 
 def _running_game_after_f3_e5(seeded: Seeded) -> UUID:
@@ -261,18 +262,19 @@ def test_a_game_left_running_is_aborted_with_an_orphaned_event(seeded: Seeded) -
 
 
 def test_the_sweep_leaves_queued_finished_and_aborted_games_alone(seeded: Seeded) -> None:
-    queued = seeded.queue()
     finished = _create_running(seeded)
-    seeded.games.finish_game(
+    seeded.games.close_game(
         finished,
-        GameOutcome(result="1/2-1/2", termination=Termination.STALEMATE, winner=None),
-        forfeit_reason=None,
+        DecidedEnding(
+            GameOutcome(result="1/2-1/2", termination=Termination.STALEMATE, winner=None)
+        ),
         pgn="1/2-1/2",
         finished_at=now(),
     )
     aborted = _create_running(seeded)
-    seeded.games.abort_game(aborted, pgn="*", finished_at=now())
+    seeded.games.close_game(aborted, AbortedEnding(), pgn="*", finished_at=now())
     orphan = _create_running(seeded)
+    queued = seeded.queue()  # queued last: the claims above must not take it
 
     swept = asyncio.run(seeded.worker(FakeModelClient()).sweep())
 
@@ -317,7 +319,7 @@ def test_a_game_with_no_turns_yet_gets_the_event_on_its_first_turn(seeded: Seede
 def test_a_last_turn_that_was_stored_but_never_closed_keeps_its_own_events(
     seeded: Seeded,
 ) -> None:
-    """The process died between ``add_turn`` of an aborted Turn and ``abort_game``."""
+    """The process died between ``add_turn`` of an aborted Turn and ``close_game``."""
     game_id = _running_game_after_f3_e5(seeded)
     seeded.games.add_turn(
         game_id,
@@ -445,7 +447,7 @@ class ClosedMeanwhile(InMemoryGameRepository):
         if self.racing:
             self.racing = False
             [game_id] = [g.game_id for g in snapshot]
-            assert sweep_orphaned_games(self, now) == [game_id]
+            assert GameLifecycle(self, now).sweep_orphaned() == [game_id]
             closed = self.load_game(game_id)
             assert closed is not None
             self.closed_by_other_sweep = [closed]
@@ -453,10 +455,10 @@ class ClosedMeanwhile(InMemoryGameRepository):
 
 
 def test_a_forfeit_closed_by_another_sweep_after_the_read_is_not_closed_again() -> None:
-    """The Game is finished between ``running_games`` and ``finish_game`` (#100).
+    """The Game is finished between ``running_games`` and ``close_game`` (#100).
 
     The sweep reads a snapshot in which the Game is running; another sweep closes it before this
-    sweep's ``finish_game``, which is refused with ``GameNoLongerRunning``. That refusal counts as
+    sweep's ``close_game``, which is refused with ``GameNoLongerRunning``. That refusal counts as
     already closed: this sweep returns nothing and the Game keeps what the other sweep stored.
     """
     games = ClosedMeanwhile()
@@ -553,7 +555,7 @@ def test_a_failing_sweep_does_not_stop_the_worker() -> None:
 
 def _swept_game(seeded: Seeded) -> UUID:
     game_id = _running_game_after_f3_e5(seeded)
-    assert sweep_orphaned_games(seeded.games, now) == [game_id]
+    assert GameLifecycle(seeded.games, now).sweep_orphaned() == [game_id]
     return game_id
 
 
@@ -573,15 +575,16 @@ def test_an_aborted_game_accepts_no_further_turn_and_no_result(seeded: Seeded) -
     with pytest.raises(GameNoLongerRunning):
         seeded.games.add_turn(game_id, late_turn)
     with pytest.raises(GameNoLongerRunning):
-        seeded.games.finish_game(
+        seeded.games.close_game(
             game_id,
-            GameOutcome(result="0-1", termination=Termination.CHECKMATE, winner=chess.BLACK),
-            forfeit_reason=None,
+            DecidedEnding(
+                GameOutcome(result="0-1", termination=Termination.CHECKMATE, winner=chess.BLACK)
+            ),
             pgn="0-1",
             finished_at=now(),
         )
     with pytest.raises(GameNoLongerRunning):
-        seeded.games.abort_game(game_id, pgn="*", finished_at=now())
+        seeded.games.close_game(game_id, AbortedEnding(), pgn="*", finished_at=now())
 
     after = seeded.games.load_game(game_id)
     assert after is not None
@@ -602,7 +605,7 @@ def test_a_game_swept_while_it_is_played_stays_aborted_and_the_worker_goes_on(
 
     def sweep_then_move(_: ModelRequest) -> Reply:
         # What a new revision's worker does while this (old) worker is mid-call.
-        sweep_orphaned_games(seeded.games, now)
+        GameLifecycle(seeded.games, now).sweep_orphaned()
         return submit_move("f3")
 
     model = FakeModelClient([sweep_then_move, *(submit_move(m) for m in FOOLS_MATE)])
@@ -634,7 +637,7 @@ def test_a_game_swept_while_it_is_played_is_not_reported_as_over(
     swept_during_play = seeded.queue()
 
     def sweep_then_move(_: ModelRequest) -> Reply:
-        sweep_orphaned_games(seeded.games, now)
+        GameLifecycle(seeded.games, now).sweep_orphaned()
         return submit_move("f3")
 
     worker = seeded.worker(FakeModelClient([sweep_then_move]))

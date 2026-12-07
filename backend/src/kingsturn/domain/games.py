@@ -10,7 +10,9 @@ from uuid import UUID
 
 import chess
 
+from kingsturn.domain.chess_rules import GameOutcome
 from kingsturn.domain.harness import Agent
+from kingsturn.domain.turns import ForfeitReason, InfrastructureEvent, TurnRecord
 
 
 class GameStatus(StrEnum):
@@ -42,3 +44,31 @@ class GameSeats:
     def agent_to_move(self, board: chess.Board) -> Agent:
         """The Agent whose Turn it is in ``board``."""
         return self.white if board.turn == chess.WHITE else self.black
+
+
+@dataclass(frozen=True)
+class DecidedEnding:
+    """A Game ended with a result: by the rules, or by a Forfeit (ADR-0010).
+
+    ``forfeit_reason`` is set when the Game was decided by a Forfeit.
+    """
+
+    outcome: GameOutcome
+    forfeit_reason: ForfeitReason | None = None
+
+
+@dataclass(frozen=True)
+class AbortedEnding:
+    """A Game ended without a result by an infrastructure failure (ADR-0016).
+
+    ``turn``, when given, is the Turn under way and is stored with the closing. Otherwise ``event``,
+    when given, is added to the Game's last stored Turn (a Game whose last Turn was already
+    aborted). With neither, the Game is aborted as it stands.
+    """
+
+    turn: TurnRecord | None = None
+    event: InfrastructureEvent | None = None
+
+
+GameEnding = DecidedEnding | AbortedEnding
+"""How a Game ends: the reason it is closed and what is stored with it (CONTEXT.md: Game ending)."""

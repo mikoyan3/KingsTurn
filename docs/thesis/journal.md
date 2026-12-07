@@ -1307,6 +1307,64 @@ bootstrap script installs the remaining CLIs.
 **Open questions:** Final Azure topology needs approval (ADR-0003 is *Proposed*). Product scope is
 defined in the planning phase (`/grill-me` → `/to-spec` → `/to-tickets`).
 
+## 2026-12-07 — One Game lifecycle module and one close operation (#104, spec #92)
+
+**Built:** The fourth and last ticket of the Game lifecycle spec (#92). The rules for moving a Game
+between its statuses now live in one application module, `application/game_lifecycle.py`
+(`GameLifecycle`): it claims the next queued Game, stores each Turn, closes a Game for a reason (by the
+rules, by a Forfeit, aborted with the Turn under way or the `orphaned` event), builds the PGN of the
+closing Game, applies "a Game never stays running" (a failed play is aborted, best effort), and sweeps
+the orphaned Games. The runner (`game_runner.py`) keeps only the play loop; the worker keeps scheduling,
+polling and logging; `game_sweep.py` is deleted.
+
+The Game repository port has one close operation, `close_game(game, ending, pgn, finished_at)`, where the
+ending is a domain value: `DecidedEnding` (an outcome, and the Forfeit reason if any) or `AbortedEnding`
+(the Turn under way, or the event for the last stored Turn). It replaces `finish_game`, `abort_game` and
+`abort_orphaned_game`. Both adapters implement it, and the contract suite covers each ending reason. The
+test-only `create_game`, which made a Game already `running`, is gone from the port and both adapters.
+`CONTEXT.md` gains "Game lifecycle" and "Game ending".
+
+**Why this way:** Each close used to repeat the row lock and the refusal. One operation keeps the lock,
+the status check and the write in one place per adapter, and the lifecycle decides only which ending to
+pass. The ending is a value rather than a flag list, so a new reason (for example a spending cap stop)
+adds one class in the domain and one branch in each adapter, and touches no caller's control flow. The
+sweep no longer counts stored Turns against moves. It reads the stored outcome of the last Turn, as #100
+decided, and that decision now sits inside the lifecycle. `start_turn` stays in `domain/turns.py`: it is
+a pure function over a position, and the lifecycle calls it. The spec says the module "starts a Turn
+record", so this is a small deviation in where the function lives, not in who calls it. The stored and
+served data are unchanged (status, result, termination, forfeit reason, PGN, `finished_at`, Turns and
+events), so no migration and no `experiments.md` entry. ADR-0019 is kept: `claim_next_queued` is the only
+way a Game starts, and the tests now get there by queueing and claiming. No ADR changed.
+
+**Surprises / problems:** The contract suite's `start` helper claims the oldest queued Game, so any test
+that has an older queued Game waiting would start the wrong one. Two contract tests and four worker tests
+had their setup reordered (the queued Game is created last), and the helper asserts that the claimed Game
+is the one it queued, so a wrong order fails loudly rather than silently. The Postgres test that proves a
+sweep waits for the runner's row lock matches the locking statement by its text (`SELECT games.id`); the
+merged close operation keeps that text, so the test is unchanged apart from its setup.
+
+Red evidence: after the new contract tests were written and before `close_game` existed, the run failed
+with `AttributeError: ... has no attribute 'close_game'` for all ten new close tests on both adapters. Then
+the adapters were implemented one ending at a time (decided by the rules; the Forfeit reason; the aborted
+Turn; the aborted event), and each step turned its tests green on both adapters. Setup-only changes, all
+listed in the PR: `test_game_runner.py` (every test now queues and claims, then calls
+`play_recorded_game`), `test_game_worker.py` (`_create_running` queues and claims; the setup of
+`test_the_sweep_leaves_queued_finished_and_aborted_games_alone` is reordered), `test_game_repository_postgres.py`
+(the sweep-waits test), `test_games_api.py` (the orphan-at-start test). No assertion in a scenario test
+changed. The contract's refusal assertions for the old orphan sweep now expect a raised
+`GameNoLongerRunning` where they expected `False`, because the close operation signals refusal that way.
+
+**AI-assisted development notes:** Implemented by Claude Code on a worktree branch, test first at the port
+seam. The Docker stack ran on its own Compose project with a separate Postgres port. The first full run
+was started before the edits had finished, so it failed at collection and says nothing; the suite was
+then run once more on the finished tree (305 passed), with ruff and mypy green.
+
+**Open questions:** A Game whose last stored Move ended it (mate or a rules draw), with a worker that died
+before closing it, is still aborted by the sweep. That is the open case from #100, and this ticket keeps it
+unchanged. ADR-0016 still names the removed operations in its amendment text; the decision it records has
+not changed, so the ADR was left as it is. Whether the spending cap (out of scope here) belongs in
+`GameEnding` or beside it is open until that feature is designed.
+
 ## 2026-12-07 — Game statuses and one "who plays whom" value (#102, spec #92)
 
 **Built:** A behaviour-preserving refactor, the third ticket of the Game lifecycle spec (#92, after the

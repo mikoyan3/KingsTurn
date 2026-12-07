@@ -1,8 +1,10 @@
-"""``play_game`` when storing the Game itself fails (#54), or the tool session fails to close (#58).
+"""``play_recorded_game`` when storing the Game fails (#54), or the session fails to close (#58).
 
 Errors while a Turn is played are recorded on that Turn (``test_games_api.py``). An error while
-storing cannot be trusted to be recorded the same way, so the runner marks the Game aborted as best
-it can and lets the error propagate. These tests run on the in-memory Game repository (#97).
+storing cannot be trusted to be recorded the same way, so the lifecycle marks the Game aborted as
+best it can and the error propagates. These tests run on the in-memory Game repository (#97).
+
+Every Game here is queued and claimed first, the only way a Game starts (ADR-0019, #104).
 """
 
 import asyncio
@@ -15,13 +17,15 @@ from uuid import UUID
 import pytest
 
 from fakes import FakeModelClient, submit_move
-from game_seats import in_memory_seats
+from game_seats import START, in_memory_seats
 from in_memory_games import InMemoryGameRepository
 from kingsturn.adapters.mcp.server import McpToolServer
-from kingsturn.application.game_runner import play_game
-from kingsturn.application.ports.tools import ToolSession
+from kingsturn.application.game_lifecycle import GameLifecycle
+from kingsturn.application.game_runner import play_recorded_game
+from kingsturn.application.ports.games import ClaimedGame
+from kingsturn.application.ports.tools import ToolServer, ToolSession
 from kingsturn.application.turn_tools import TurnTools
-from kingsturn.domain.games import GameSeats
+from kingsturn.domain.harness import Agent
 from kingsturn.domain.turns import TurnRecord
 
 
@@ -36,25 +40,54 @@ class FailingTurnStorage(InMemoryGameRepository):
         raise StorageFailedError("database went away")
 
 
-def setup() -> GameSeats:
+def now() -> datetime:
+    return datetime.now(UTC)
+
+
+def queue_and_claim(games: InMemoryGameRepository, white: Agent | None = None) -> ClaimedGame:
+    """Queue the v1 Game (with ``white``, if given) and claim it, as the worker does."""
     seats = in_memory_seats()
-    return GameSeats(experiment_id=seats.experiment_id, white=seats.white, black=seats.black)
+    games.queue_game(
+        experiment_id=seats.experiment_id,
+        white=white or seats.white,
+        black=seats.black,
+        start_fen=START,
+        queued_at=now(),
+    )
+    claimed = GameLifecycle(games, now).claim_next()
+    assert claimed is not None
+    return claimed
+
+
+def play(
+    claimed: ClaimedGame,
+    games: InMemoryGameRepository,
+    *,
+    model_client: FakeModelClient,
+    tool_server: ToolServer,
+) -> bool:
+    return asyncio.run(
+        play_recorded_game(
+            claimed,
+            model_client=model_client,
+            tool_server=tool_server,
+            lifecycle=GameLifecycle(games, now),
+        )
+    )
 
 
 def test_a_storage_failure_aborts_the_game_and_propagates(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     games = FailingTurnStorage()
+    claimed = queue_and_claim(games)
 
     with pytest.raises(StorageFailedError):
-        asyncio.run(
-            play_game(
-                setup(),
-                model_client=FakeModelClient([submit_move("e4")]),
-                tool_server=McpToolServer(),
-                games=games,
-                now=lambda: datetime.now(UTC),
-            )
+        play(
+            claimed,
+            games,
+            model_client=FakeModelClient([submit_move("e4")]),
+            tool_server=McpToolServer(),
         )
 
     [game] = games.all_games()
@@ -79,19 +112,18 @@ class FailsOnClose:
 
 def test_a_session_close_error_after_an_accepted_move_keeps_the_move() -> None:
     games = InMemoryGameRepository()
+    claimed = queue_and_claim(games)
 
-    game_id = asyncio.run(
-        play_game(
-            setup(),
-            model_client=FakeModelClient(submit_move(m) for m in ["f3", "e5", "g4", "Qh4#"]),
-            tool_server=FailsOnClose(),
-            games=games,
-            now=lambda: datetime.now(UTC),
-        )
+    played = play(
+        claimed,
+        games,
+        model_client=FakeModelClient(submit_move(m) for m in ["f3", "e5", "g4", "Qh4#"]),
+        tool_server=FailsOnClose(),
     )
 
-    game = games.load_game(game_id)
+    game = games.load_game(claimed.game_id)
     assert game is not None
+    assert played is True
     assert (game.status, game.result) == ("finished", "0-1")
     assert [turn.outcome for turn in game.turns] == ["move"] * 4
     assert [turn.move_san for turn in game.turns] == ["f3", "e5", "g4", "Qh4#"]
@@ -104,26 +136,18 @@ def test_a_session_close_error_after_an_accepted_move_keeps_the_move() -> None:
 def test_a_turn_message_template_that_cannot_be_rendered_aborts_the_game() -> None:
     # Rendering happens in the Game runner, before play_turn. The Harness version is changed in
     # memory, for this Game only (ADR-0006): the stored Harness version is left as it is.
-    seeded = setup()
+    seeded = in_memory_seats()
     broken_white = replace(
         seeded.white,
         harness=replace(seeded.white.harness, turn_message_template="Play {nonsense}."),
     )
-    broken = replace(seeded, white=broken_white)
-    model = FakeModelClient()
     games = InMemoryGameRepository()
+    claimed = queue_and_claim(games, white=broken_white)
+    model = FakeModelClient()
 
-    game_id = asyncio.run(
-        play_game(
-            broken,
-            model_client=model,
-            tool_server=McpToolServer(),
-            games=games,
-            now=lambda: datetime.now(UTC),
-        )
-    )
+    play(claimed, games, model_client=model, tool_server=McpToolServer())
 
-    game = games.load_game(game_id)
+    game = games.load_game(claimed.game_id)
     assert game is not None
     assert game.status == "aborted"
     [turn] = game.turns

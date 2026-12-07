@@ -1,14 +1,15 @@
 """Plays queued Games, one at a time (#66).
 
-``POST /api/games`` only queues a Game; a ``GameWorker`` claims queued Games from the repository and
-plays each with ``play_recorded_game``. The worker knows nothing about FastAPI or how it is hosted:
-today the API process runs ``run_forever`` as a background task of its lifespan; later the same
-class can run in a Container Apps Job (#35). Several workers are safe, because
-``claim_next_queued`` hands each Game to exactly one of them.
+``POST /api/games`` only queues a Game; a ``GameWorker`` claims queued Games through the Game
+lifecycle (``game_lifecycle.py``) and plays each with ``play_recorded_game``. The worker keeps
+scheduling, polling and logging context; the lifecycle owns every change of a Game's status. The
+worker knows nothing about FastAPI or how it is hosted: today the API process runs ``run_forever``
+as a background task of its lifespan; later the same class can run in a Container Apps Job (#35).
+Several workers are safe, because ``claim_next_queued`` hands each Game to exactly one of them.
 
 Stopping: cancel the task running ``run_forever``. A Game being played is not touched on the way
 out (its Turns so far stay stored, its status stays ``running``); the next worker's start-up sweep
-(#68, ``game_sweep``) aborts it.
+(#68, ``GameLifecycle.sweep_orphaned``) aborts or finishes it.
 """
 
 import asyncio
@@ -17,8 +18,8 @@ from collections.abc import Awaitable, Callable
 from contextlib import AbstractContextManager, nullcontext
 from uuid import UUID
 
-from kingsturn.application.game_runner import Clock, play_recorded_game
-from kingsturn.application.game_sweep import sweep_orphaned_games
+from kingsturn.application.game_lifecycle import Clock, GameLifecycle
+from kingsturn.application.game_runner import play_recorded_game
 from kingsturn.application.ports.games import GameRepository
 from kingsturn.application.ports.model_client import ModelClient
 from kingsturn.application.ports.tools import ToolServer
@@ -47,10 +48,9 @@ class GameWorker:
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         request_context: RequestContext = _no_request_context,
     ) -> None:
-        self._games = games
+        self._lifecycle = GameLifecycle(games, now)
         self._model_client = model_client
         self._tool_server = tool_server
-        self._now = now
         self._poll_interval_seconds = poll_interval_seconds
         self._sleep = sleep
         self._request_context = request_context
@@ -61,19 +61,17 @@ class GameWorker:
         A Game that fails is already marked aborted and its cause logged; it still counts as played,
         so the next one is claimed at once. Only a failure to claim raises.
         """
-        claimed = self._games.claim_next_queued(claimed_at=self._now())
+        claimed = self._lifecycle.claim_next()
         if claimed is None:
             return None
         with self._request_context(f"game-{claimed.game_id}"):
             logger.info("Playing Game %s", claimed.game_id)
             try:
                 completed = await play_recorded_game(
-                    claimed.game_id,
                     claimed,
                     model_client=self._model_client,
                     tool_server=self._tool_server,
-                    games=self._games,
-                    now=self._now,
+                    lifecycle=self._lifecycle,
                 )
             except Exception:
                 logger.error("Game %s failed and was not completed", claimed.game_id)
@@ -83,12 +81,12 @@ class GameWorker:
         return claimed.game_id
 
     async def sweep(self) -> list[UUID]:
-        """Abort every Game left ``running`` by a worker that died (#68); return their ids.
+        """Close every Game left ``running`` by a worker that died (#68); return their ids.
 
-        Valid only while this is the one worker (see ``game_sweep``). Runs before any claim, so
-        nothing this worker plays itself is ever swept.
+        Valid only while this is the one worker (see ``GameLifecycle.sweep_orphaned``). Runs before
+        any claim, so nothing this worker plays itself is ever swept.
         """
-        return await asyncio.to_thread(sweep_orphaned_games, self._games, self._now)
+        return await asyncio.to_thread(self._lifecycle.sweep_orphaned)
 
     async def run_forever(self) -> None:
         """Sweep stale Games, then play queued Games as they arrive, until cancelled.

@@ -4,6 +4,8 @@ Each test runs once per adapter: the in-memory test double (``in_memory_games.py
 PostgreSQL adapter. A test calls only the port's public methods, plus ``load_game``, the read both
 adapters offer to tests (the port has no read method). Guarantees that only PostgreSQL can give
 (SKIP LOCKED, row locks against a sweeping worker) are in ``test_game_repository_postgres.py``.
+
+A Game is started only by claiming a queued one (ADR-0019): the ``start`` helper queues and claims.
 """
 
 from dataclasses import dataclass
@@ -20,6 +22,7 @@ from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.repositories import SqlGameRepository
 from kingsturn.application.ports.games import ClaimedGame, GameNoLongerRunning
 from kingsturn.domain.chess_rules import GameOutcome, Termination, forfeit_outcome
+from kingsturn.domain.games import AbortedEnding, DecidedEnding
 from kingsturn.domain.turns import ForfeitReason, InfrastructureEvent, TurnOutcome, TurnRecord
 
 ADAPTERS = ["in_memory", "postgres"]
@@ -59,13 +62,13 @@ def queue(store: Store, queued_at: datetime = AT0) -> UUID:
 
 
 def start(store: Store, started_at: datetime = AT0) -> UUID:
-    return store.games.create_game(
-        experiment_id=store.seats.experiment_id,
-        white=store.seats.white,
-        black=store.seats.black,
-        start_fen=START,
-        started_at=started_at,
-    )
+    """A running Game: queued, then claimed. Claiming takes the oldest queued Game, so no other
+    Game may be waiting that is older than this one."""
+    game_id = queue(store, started_at)
+    claimed = store.games.claim_next_queued(claimed_at=started_at)
+    assert isinstance(claimed, ClaimedGame)
+    assert claimed.game_id == game_id
+    return game_id
 
 
 def load(store: Store, game_id: UUID) -> Any:
@@ -107,6 +110,10 @@ def aborted_turn(store: Store, board: chess.Board) -> TurnRecord:
 
 def decisive_outcome() -> GameOutcome:
     return forfeit_outcome(chess.WHITE)  # White forfeits, so Black wins: "0-1"
+
+
+def checkmate_outcome() -> GameOutcome:
+    return GameOutcome(result="0-1", termination=Termination.CHECKMATE, winner=chess.BLACK)
 
 
 # --- queueing and the claim ---------------------------------------------------------------------
@@ -159,14 +166,14 @@ def test_turns_are_stored_in_ply_order_with_their_moves(store: Store) -> None:
     assert game.status == "running"
 
 
-def test_finishing_a_game_records_its_result_termination_and_pgn(store: Store) -> None:
+def test_closing_a_game_by_forfeit_records_its_result_termination_reason_and_pgn(
+    store: Store,
+) -> None:
     game_id = start(store)
-    outcome = decisive_outcome()
 
-    store.games.finish_game(
+    store.games.close_game(
         game_id,
-        outcome,
-        forfeit_reason="illegal_move_limit",
+        DecidedEnding(decisive_outcome(), ForfeitReason.ILLEGAL_MOVE_LIMIT),
         pgn='[Result "0-1"]\n\n0-1',
         finished_at=at(5),
     )
@@ -181,10 +188,30 @@ def test_finishing_a_game_records_its_result_termination_and_pgn(store: Store) -
     assert (game.pgn, game.finished_at) == ('[Result "0-1"]\n\n0-1', at(5))
 
 
+def test_closing_a_game_by_the_rules_records_its_result_termination_and_pgn(store: Store) -> None:
+    game_id = start(store)
+
+    store.games.close_game(
+        game_id,
+        DecidedEnding(checkmate_outcome()),
+        pgn='[Result "0-1"]\n\n0-1',
+        finished_at=at(5),
+    )
+
+    game = load(store, game_id)
+    assert (game.status, game.result, game.termination, game.forfeit_reason) == (
+        "finished",
+        "0-1",
+        str(Termination.CHECKMATE),
+        None,
+    )
+    assert (game.pgn, game.finished_at) == ('[Result "0-1"]\n\n0-1', at(5))
+
+
 def test_aborting_a_game_records_no_result(store: Store) -> None:
     game_id = start(store)
 
-    store.games.abort_game(game_id, pgn="*", finished_at=at(5))
+    store.games.close_game(game_id, AbortedEnding(), pgn="*", finished_at=at(5))
 
     game = load(store, game_id)
     assert (game.status, game.result, game.termination, game.pgn, game.finished_at) == (
@@ -196,16 +223,41 @@ def test_aborting_a_game_records_no_result(store: Store) -> None:
     )
 
 
+def test_an_aborted_game_stores_the_turn_under_way_with_its_event(store: Store) -> None:
+    game_id = start(store)
+    board = chess.Board(START)
+    play(store, game_id, board, "f3")
+    turn_under_way = aborted_turn(store, board)  # board is after 1. f3: Black's Turn
+
+    store.games.close_game(game_id, AbortedEnding(turn=turn_under_way), pgn="*", finished_at=at(5))
+
+    game = load(store, game_id)
+    assert (game.status, len(game.turns)) == ("aborted", 2)
+    assert [t.outcome for t in game.turns] == ["move", "aborted"]
+    assert [e.kind for e in game.turns[1].infrastructure_events] == ["orphaned"]
+
+
+def test_an_aborted_game_adds_its_event_to_the_last_stored_turn(store: Store) -> None:
+    game_id = start(store)
+    play(store, game_id, chess.Board(START), "f3")
+
+    store.games.close_game(game_id, AbortedEnding(event=ORPHANED), pgn="*", finished_at=at(5))
+
+    game = load(store, game_id)
+    assert (game.status, len(game.turns)) == ("aborted", 1)
+    assert [e.kind for e in game.turns[0].infrastructure_events] == ["orphaned"]
+
+
 def test_a_game_that_is_not_running_refuses_turns_and_closing_and_keeps_its_state(
     store: Store,
 ) -> None:
-    queued = queue(store, at(0))
     finished = start(store, at(1))
-    store.games.finish_game(
-        finished, decisive_outcome(), forfeit_reason=None, pgn="0-1", finished_at=at(2)
+    store.games.close_game(
+        finished, DecidedEnding(decisive_outcome()), pgn="0-1", finished_at=at(2)
     )
     aborted = start(store, at(3))
-    store.games.abort_game(aborted, pgn="*", finished_at=at(4))
+    store.games.close_game(aborted, AbortedEnding(), pgn="*", finished_at=at(4))
+    queued = queue(store, at(0))  # queued last: a claim above would have taken it
     late_turn = aborted_turn(store, chess.Board(START))
 
     for game_id in (queued, finished, aborted):
@@ -213,11 +265,11 @@ def test_a_game_that_is_not_running_refuses_turns_and_closing_and_keeps_its_stat
         with pytest.raises(GameNoLongerRunning):
             store.games.add_turn(game_id, late_turn)
         with pytest.raises(GameNoLongerRunning):
-            store.games.finish_game(
-                game_id, decisive_outcome(), forfeit_reason=None, pgn="0-1", finished_at=at(9)
+            store.games.close_game(
+                game_id, DecidedEnding(decisive_outcome()), pgn="0-1", finished_at=at(9)
             )
         with pytest.raises(GameNoLongerRunning):
-            store.games.abort_game(game_id, pgn="*", finished_at=at(9))
+            store.games.close_game(game_id, AbortedEnding(), pgn="*", finished_at=at(9))
         after = load(store, game_id)
         assert (after.status, after.result, after.pgn, after.finished_at, len(after.turns)) == (
             before.status,
@@ -272,7 +324,7 @@ def test_running_games_report_how_their_last_stored_turn_ended(store: Store) -> 
     )
 
 
-def test_an_orphaned_game_is_aborted_once_and_the_second_abort_changes_nothing(
+def test_an_orphaned_game_is_aborted_once_and_the_second_close_is_refused(
     store: Store,
 ) -> None:
     game_id = start(store)
@@ -280,23 +332,21 @@ def test_an_orphaned_game_is_aborted_once_and_the_second_abort_changes_nothing(
     play(store, game_id, board, "f3")
     play(store, game_id, board, "e5")
 
-    first = store.games.abort_orphaned_game(
+    store.games.close_game(
         game_id,
-        interrupted_turn=aborted_turn(store, board),
-        event=ORPHANED,
+        AbortedEnding(turn=aborted_turn(store, board)),
         pgn="*",
         finished_at=at(5),
     )
-    second = store.games.abort_orphaned_game(
-        game_id,
-        interrupted_turn=aborted_turn(store, board),
-        event=ORPHANED,
-        pgn="*",
-        finished_at=at(6),
-    )
+    with pytest.raises(GameNoLongerRunning):
+        store.games.close_game(
+            game_id,
+            AbortedEnding(turn=aborted_turn(store, board)),
+            pgn="*",
+            finished_at=at(6),
+        )
 
     game = load(store, game_id)
-    assert (first, second) == (True, False)
     assert (game.status, game.finished_at, len(game.turns)) == ("aborted", at(5), 3)
     assert store.games.running_games() == []
 
@@ -307,33 +357,29 @@ def test_an_orphan_abort_without_an_interrupted_turn_adds_the_event_to_the_last_
     game_id = start(store)
     play(store, game_id, chess.Board(START), "f3")
 
-    swept = store.games.abort_orphaned_game(
-        game_id, interrupted_turn=None, event=ORPHANED, pgn="*", finished_at=at(5)
-    )
+    store.games.close_game(game_id, AbortedEnding(event=ORPHANED), pgn="*", finished_at=at(5))
 
     game = load(store, game_id)
-    assert swept is True
     assert game.status == "aborted"
     [turn] = game.turns
     assert [e.kind for e in turn.infrastructure_events] == ["orphaned"]
 
 
-def test_an_orphan_abort_leaves_a_game_that_is_not_running_alone(store: Store) -> None:
+def test_closing_a_game_that_is_not_running_leaves_it_alone(store: Store) -> None:
     finished = start(store)
-    store.games.finish_game(
-        finished, decisive_outcome(), forfeit_reason=None, pgn="0-1", finished_at=at(2)
+    store.games.close_game(
+        finished, DecidedEnding(decisive_outcome()), pgn="0-1", finished_at=at(2)
     )
     queued = queue(store, at(0))
 
     for game_id in (finished, queued):
-        swept = store.games.abort_orphaned_game(
-            game_id,
-            interrupted_turn=aborted_turn(store, chess.Board(START)),
-            event=ORPHANED,
-            pgn="*",
-            finished_at=at(9),
-        )
-        assert swept is False
+        with pytest.raises(GameNoLongerRunning):
+            store.games.close_game(
+                game_id,
+                AbortedEnding(turn=aborted_turn(store, chess.Board(START))),
+                pgn="*",
+                finished_at=at(9),
+            )
 
     assert (load(store, finished).status, load(store, finished).result) == ("finished", "0-1")
     assert (load(store, queued).status, load(store, queued).turns) == ("queued", [])
