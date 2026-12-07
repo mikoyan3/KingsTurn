@@ -313,6 +313,16 @@ Experiment Game exists yet and no stored Game was changed, so any Game already a
 its `aborted` status and `*` result in the database. Any future analysis that counts such Games as
 Aborted Games (not Forfeit losses) must say so.
 
+### Sweep of a Game ended by its last Move (2026-12-07, #119)
+
+**Research-data change.** Before #119 the start-up sweep aborted a Game whose worker died after storing a
+Move that ended it by the rules (checkmate, stalemate, insufficient material, the 75-move or fivefold
+rule, a threefold or fifty-move claim). That Game is now **finished** by the rules, with the result,
+termination and PGN the runner would have written, so it counts in Experiment results as a win or a draw.
+Games not ended by the rules are aborted as before. **Not migrated:** no stored Game was changed, so any
+Game already aborted this way keeps its `aborted` status and `*` result in the database. Any future analysis
+that counts such Games as Aborted Games (not decided over the board) must say so.
+
 ### Earlier attempts of an aborted model call (2026-12-07, #98)
 
 **Research-data change.** Before #98 an aborted Game's trace kept only the final failure (one
