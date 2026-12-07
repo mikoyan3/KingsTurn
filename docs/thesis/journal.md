@@ -1926,3 +1926,45 @@ gzip): 60 % less. Opening a Game adds the viewer (148 kB) and `charts` (353 kB).
 - None for the thesis itself. If the Compare screen (#22) charts results with Recharts too, it should be lazy
   as well and will share the `charts` chunk.
 
+
+## 2026-12-07: Observe and Calculate Tools, Tool sets `observe` and `calculate` (#22, from #14)
+
+**What was built:** the six Tools of the Observe and Calculate layers (`get_board`, `get_legal_moves`,
+`get_move_history`, `get_game_state`, `try_move`, `get_square_info`) as methods of `TurnTools`, the `observe`
+and `calculate` Tool sets (version 1) in the MCP adapter, and a standalone stdio mode of the KingsTurn MCP
+server. Until now every Game ran on `bare`; RQ2's ladder (`bare` → `observe` → `calculate`) can now be
+played. No Harness version uses the new sets yet: that is a new Harness version, recorded when it is seeded.
+
+**Why this shape:**
+
+- **Tests at two seams only.** Every Tool result is asserted through `play_turn` with the fake Model and
+  the real in-process MCP server, as the text stored on the tool call, which is by construction what the
+  Model read. The standalone server is driven by the standard MCP client over stdio. No test touches
+  `TurnTools` directly, so the text can be refactored freely as long as the Model sees the same thing.
+- **Results are plain labelled text, decided with the owner** (research-design §6 update): cheaper in
+  tokens than JSON, and nothing for the Model to copy wrongly into `submit_move`.
+- **Tool sets compose.** `calculate_tool_set` calls `observe_tool_set`, which calls `bare_tool_set`, so a
+  layer's Tools are written once and the order in which they are offered is fixed.
+- **Lists are sorted.** python-chess generates moves in an internal order; sorting the SANs makes the text
+  a function of the position only, which matters when the text is part of a versioned experiment setting.
+
+**What was surprising:**
+
+- **"Who attacks this square" is not one question.** `Board.attackers` is geometric: it lists a pinned
+  knight as a defender (it is one, until it moves) and misses a pawn that can capture en passant (the
+  pawn does not attack the square the victim stands on). The Tool now marks pins and adds en passant
+  captures, the two cases the issue named as tricky. A Model reasoning from the raw geometric answer would
+  have been misled in exactly the positions where tactics happen.
+- **The en passant square is shown only when the capture is legal** (`has_legal_en_passant`), as in FEN
+  output: after `1. e4 d5` there is no en passant square, though `ep_square` is set internally.
+- **Repetitions have no direct python-chess API.** `is_repetition(n)` answers yes/no; the count is computed
+  by popping a copy of the board and comparing EPDs, which compare what the repetition rule compares.
+- **Writing files through Python on Windows produced CRLF** (`Path.write_text` translates newlines); Git
+  warned, and they were normalised before commit. Minor, but worth knowing when scripting edits.
+
+**Open questions:**
+
+- Does `get_board` help a Model more than the FEN already in the Turn message? The ladder can answer it only
+  if `observe` Games are played; the per-Tool call counts in the trace will show which Tools are used at all.
+- `try_move` hands out exact opponent replies, which makes one-ply tactics checkable by hand. Whether that
+  moves `calculate` closer to an engine than intended is an empirical question for the RQ2 results.

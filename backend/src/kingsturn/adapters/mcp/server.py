@@ -4,6 +4,10 @@ One server per Turn, bound to that Turn's Tools. The loop talks to it as an MCP 
 list it gets back becomes the native function definitions offered to the Model. Tool descriptions
 are part of the Tool set's version (docs/thesis/experiments.md).
 
+The Tool sets are layers (ADR-0009): ``bare`` is Core, ``observe`` adds the Observe Tools and
+``calculate`` adds the Calculate Tools to those. The same server can also run standalone over stdio
+(``python -m kingsturn.adapters.mcp``) for an external MCP client.
+
 MCP carries only text, so each served Tool hands its Tool call outcome to ``report``, which keeps
 the outcome for the session and returns its text as the MCP result. The session then returns the
 outcome itself, so the Agent loop never parses result text.
@@ -40,7 +44,74 @@ def bare_tool_set(server: MCPServer, tools: Toolbox, report: Report) -> None:
         return report(tools.submit_move(move))
 
 
-STANDARD_TOOL_SETS: Mapping[str, ToolSet] = {"bare": bare_tool_set}
+GET_BOARD_DESCRIPTION = "Show the current board as a diagram, White at the bottom."
+GET_LEGAL_MOVES_DESCRIPTION = (
+    "List the legal moves in SAN. "
+    "Give a square (e.g. e2) to list only the moves of the piece on it."
+)
+SQUARE_FILTER_DESCRIPTION = "Optional square such as e2; leave empty for all legal moves."
+GET_MOVE_HISTORY_DESCRIPTION = (
+    "List the moves played so far in this game, in SAN with move numbers."
+)
+GET_GAME_STATE_DESCRIPTION = (
+    "Show the side to move, whether it is in check, castling rights, the en passant square, "
+    "how often this position has occurred, the halfmove clock and material."
+)
+
+
+def observe_tool_set(server: MCPServer, tools: Toolbox, report: Report) -> None:
+    bare_tool_set(server, tools, report)
+
+    @server.tool(name="get_board", description=GET_BOARD_DESCRIPTION)
+    def get_board() -> str:
+        return report(tools.get_board())
+
+    @server.tool(name="get_legal_moves", description=GET_LEGAL_MOVES_DESCRIPTION)
+    def get_legal_moves(
+        square: Annotated[str, Field(description=SQUARE_FILTER_DESCRIPTION)] = "",
+    ) -> str:
+        return report(tools.get_legal_moves(square))
+
+    @server.tool(name="get_move_history", description=GET_MOVE_HISTORY_DESCRIPTION)
+    def get_move_history() -> str:
+        return report(tools.get_move_history())
+
+    @server.tool(name="get_game_state", description=GET_GAME_STATE_DESCRIPTION)
+    def get_game_state() -> str:
+        return report(tools.get_game_state())
+
+
+TRY_MOVE_DESCRIPTION = (
+    "Try a move in SAN or UCI without playing it: shows the resulting position as FEN, whether it "
+    "gives check or mate, and the opponent's legal replies. Does not end your turn."
+)
+
+
+GET_SQUARE_INFO_DESCRIPTION = (
+    "Show which pieces of each side attack a square (e.g. e4): the attackers and defenders of the "
+    "piece on it, or who controls it if empty. Pinned pieces and en passant captures are marked."
+)
+
+
+def calculate_tool_set(server: MCPServer, tools: Toolbox, report: Report) -> None:
+    observe_tool_set(server, tools, report)
+
+    @server.tool(name="try_move", description=TRY_MOVE_DESCRIPTION)
+    def try_move(move: Annotated[str, Field(description="The move in SAN or UCI.")]) -> str:
+        return report(tools.try_move(move))
+
+    @server.tool(name="get_square_info", description=GET_SQUARE_INFO_DESCRIPTION)
+    def get_square_info(
+        square: Annotated[str, Field(description="The square, e.g. e4.")],
+    ) -> str:
+        return report(tools.get_square_info(square))
+
+
+STANDARD_TOOL_SETS: Mapping[str, ToolSet] = {
+    "bare": bare_tool_set,
+    "observe": observe_tool_set,
+    "calculate": calculate_tool_set,
+}
 
 
 def build_server(

@@ -107,10 +107,57 @@ Rule (ADR-0009): a Tool's output must be computable from the rules of chess and 
 | Tool set | Version | Layers | Since |
 | --- | --- | --- | --- |
 | `bare` | 1 | Core | 2026-12-03 (design) |
-| `observe` | 1 | Core + Observe | 2026-12-03 (design) |
-| `calculate` | 1 | Core + Observe + Calculate | 2026-12-03 (design) |
+| `observe` | 1 | Core + Observe | 2026-12-07 (built, #22) |
+| `calculate` | 1 | Core + Observe + Calculate | 2026-12-07 (built, #22) |
 | `+memory` | 1 | adds Memory to any set | 2026-12-03 (design) |
 | `+book` | 1 | adds Knowledge to any set | 2026-12-03 (design) |
+
+### Tool set version 1: what the Model is offered and told (#22)
+
+A Tool set's version covers the Tool names, descriptions and argument schemas the Model is offered **and**
+the exact text each Tool returns. Changing any of them makes a new version. The function definitions are
+pinned word for word by `backend/tests/test_tool_sets.py` (`CALCULATE_V1`; `observe` v1 is its first five
+entries, `bare` v1 is the first) and `test_turn_rules.py` (`bare`). Tools are offered in this order:
+
+| Tool | Description offered | Arguments |
+| --- | --- | --- |
+| `submit_move` | Submit your chess move in SAN (e.g. Nf3) or UCI (e.g. g1f3). A legal move ends your turn; an illegal one is explained and you may try again. | `move` (required): "The move in SAN or UCI." |
+| `get_board` | Show the current board as a diagram, White at the bottom. | none |
+| `get_legal_moves` | List the legal moves in SAN. Give a square (e.g. e2) to list only the moves of the piece on it. | `square` (optional, default `""`): "Optional square such as e2; leave empty for all legal moves." |
+| `get_move_history` | List the moves played so far in this game, in SAN with move numbers. | none |
+| `get_game_state` | Show the side to move, whether it is in check, castling rights, the en passant square, how often this position has occurred, the halfmove clock and material. | none |
+| `try_move` | Try a move in SAN or UCI without playing it: shows the resulting position as FEN, whether it gives check or mate, and the opponent's legal replies. Does not end your turn. | `move` (required): "The move in SAN or UCI." |
+| `get_square_info` | Show which pieces of each side attack a square (e.g. e4): the attackers and defenders of the piece on it, or who controls it if empty. Pinned pieces and en passant captures are marked. | `square` (required): "The square, e.g. e4." |
+
+Result texts (plain labelled text, decided 2026-12-07; examples are the test positions):
+
+- `get_board`: an 8×8 diagram with rank and file labels on all sides, White at the bottom, then
+  `Black to move. Uppercase is White, lowercase is Black, . is empty.`
+- `get_legal_moves`: `Legal moves (20): Na3, Nc3, …, h4`; with a square: `Legal moves from e2 (2): e3, e4`,
+  or `No legal moves from e4.` SANs are **sorted** (by character code, so piece moves come before pawn
+  moves), so the text never depends on move-generation order.
+- `get_move_history`: `1. e4 e5 2. Nf3`, or `No moves have been played yet.`
+- `get_game_state`: eight lines: `Side to move`, `Move number`, `In check: yes|no`,
+  `Castling rights: White O-O and O-O-O; Black none`, `En passant square: d6|none` (only when the capture is
+  legal), `Times this position has occurred: 2` (positions compared by EPD, as the repetition rule does),
+  `Halfmove clock (50-move rule): 4`, `Material (P=1, N=3, B=3, R=5, Q=9): White 39, Black 38`.
+- `try_move`: `After Nf3:`, `FEN: …`, a status line (`Status: Black to move, not in check.` /
+  `…, in check.` / `Status: checkmate. Black wins.` / `Status: stalemate. The game is drawn.`, likewise for
+  insufficient material, the 75-move rule and fivefold repetition), then
+  `Black's legal replies (20): …` or `White has no legal replies.`
+- `get_square_info`: `e5: Black pawn`, `Attacked by White (1): knight f3`,
+  `Defended by Black (2): knight c6 (pinned to its king), pawn d6`; an empty square gets
+  `Controlled by White …` / `Controlled by Black: none`. A pawn that can legally take the pawn on the square
+  en passant is listed as an attacker, marked `(en passant)`.
+
+Calls that change nothing and are never counted against the Turn budget: a `try_move` with an illegal move
+(`Not a legal move: <reason>`) and a square that is not a square (`Not a square: e9. Give a square such as
+e2.`). Both are valid tool calls, not Illegal move attempts: no move was submitted. A call to a Tool outside
+the Harness version's Tool set is a Malformed tool call, as any unknown tool is.
+
+**Standalone mode.** `python -m kingsturn.adapters.mcp --tool-set calculate --fen "<FEN>" --moves e2e4 …`
+serves the same Tools over stdio for one fixed position (the moves give history and repetitions). The
+position never changes there: `submit_move` only says whether the move would be accepted.
 
 ## Turn budget defaults
 
