@@ -18,6 +18,7 @@ from uuid import UUID, uuid4
 
 from kingsturn.application.ports.games import ClaimedGame, GameNoLongerRunning, RunningGame
 from kingsturn.domain.chess_rules import GameOutcome
+from kingsturn.domain.games import GameStatus
 from kingsturn.domain.harness import Agent
 from kingsturn.domain.turns import ForfeitReason, InfrastructureEvent, TurnOutcome, TurnRecord
 
@@ -31,7 +32,7 @@ class StoredGame:
     white: Agent
     black: Agent
     start_fen: str
-    status: str
+    status: GameStatus
     started_at: datetime
     result: str | None = None
     termination: str | None = None
@@ -59,15 +60,15 @@ class InMemoryGameRepository:
         start_fen: str,
         queued_at: datetime,
     ) -> UUID:
-        return self._insert(experiment_id, white, black, start_fen, "queued", queued_at)
+        return self._insert(experiment_id, white, black, start_fen, GameStatus.QUEUED, queued_at)
 
     def claim_next_queued(self, *, claimed_at: datetime) -> ClaimedGame | None:
         with self._lock:
-            queued = self._in_order("queued")
+            queued = self._in_order(GameStatus.QUEUED)
             if not queued:
                 return None
             game = queued[0]
-            game.status = "running"
+            game.status = GameStatus.RUNNING
             game.started_at = claimed_at
             return ClaimedGame(
                 game_id=game.id,
@@ -86,7 +87,7 @@ class InMemoryGameRepository:
         start_fen: str,
         started_at: datetime,
     ) -> UUID:
-        return self._insert(experiment_id, white, black, start_fen, "running", started_at)
+        return self._insert(experiment_id, white, black, start_fen, GameStatus.RUNNING, started_at)
 
     def add_turn(self, game_id: UUID, turn: TurnRecord) -> None:
         with self._lock:
@@ -104,7 +105,7 @@ class InMemoryGameRepository:
     ) -> None:
         with self._lock:
             game = self._running(game_id)
-            game.status = "finished"
+            game.status = GameStatus.FINISHED
             game.result = outcome.result
             game.termination = str(outcome.termination)
             game.forfeit_reason = forfeit_reason
@@ -114,13 +115,13 @@ class InMemoryGameRepository:
     def abort_game(self, game_id: UUID, *, pgn: str, finished_at: datetime) -> None:
         with self._lock:
             game = self._running(game_id)
-            game.status = "aborted"
+            game.status = GameStatus.ABORTED
             game.pgn = pgn
             game.finished_at = finished_at
 
     def running_games(self) -> list[RunningGame]:
         with self._lock:
-            return [self._running_game(game) for game in self._in_order("running")]
+            return [self._running_game(game) for game in self._in_order(GameStatus.RUNNING)]
 
     def abort_orphaned_game(
         self,
@@ -133,14 +134,14 @@ class InMemoryGameRepository:
     ) -> bool:
         with self._lock:
             game = self._games[game_id]
-            if game.status != "running":
+            if game.status != GameStatus.RUNNING:
                 return False
             if interrupted_turn is not None:
                 game.turns.append(copy.deepcopy(interrupted_turn))
             else:
                 last_turn = self._by_ply(game)[-1]
                 last_turn.infrastructure_events.append(copy.deepcopy(event))
-            game.status = "aborted"
+            game.status = GameStatus.ABORTED
             game.pgn = pgn
             game.finished_at = finished_at
             return True
@@ -166,7 +167,7 @@ class InMemoryGameRepository:
         white: Agent,
         black: Agent,
         start_fen: str,
-        status: str,
+        status: GameStatus,
         started_at: datetime,
     ) -> UUID:
         game_id = uuid4()
@@ -185,11 +186,11 @@ class InMemoryGameRepository:
     def _running(self, game_id: UUID) -> StoredGame:
         """The Game, if it is ``running``; otherwise the refusal every write gets."""
         game = self._games[game_id]
-        if game.status != "running":
+        if game.status != GameStatus.RUNNING:
             raise GameNoLongerRunning(game_id)
         return game
 
-    def _in_order(self, status: str) -> list[StoredGame]:
+    def _in_order(self, status: GameStatus) -> list[StoredGame]:
         """Games with ``status``, oldest first, ties broken by id (the SQL ``ORDER BY``)."""
         games = [game for game in self._games.values() if game.status == status]
         return sorted(games, key=lambda g: (g.started_at, g.id))

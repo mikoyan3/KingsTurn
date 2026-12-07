@@ -45,6 +45,7 @@ from kingsturn.domain.turns import (
     ToolCallValidity,
     TurnOutcome,
     TurnRecord,
+    start_turn,
 )
 
 logger = logging.getLogger(__name__)
@@ -58,13 +59,7 @@ async def play_turn(
     tool_server: ToolServer,
 ) -> TurnRecord:
     """Play one Turn for ``agent`` in ``board``'s position and return its full record."""
-    record = TurnRecord(
-        ply=board.ply() + 1,
-        color="white" if board.turn == chess.WHITE else "black",
-        agent_id=agent.id,
-        fen_before=board.fen(),
-        turn_message=turn_message,
-    )
+    record = start_turn(agent, board, turn_message)
     try:
         async with tool_server.open(TurnTools(board), agent.harness.tool_set) as session:
             await _Turn(agent, record, session, model_client).run()

@@ -6,6 +6,7 @@ from typing import Protocol
 from uuid import UUID
 
 from kingsturn.domain.chess_rules import GameOutcome
+from kingsturn.domain.games import GameSeats
 from kingsturn.domain.harness import Agent
 from kingsturn.domain.turns import ForfeitReason, InfrastructureEvent, TurnOutcome, TurnRecord
 
@@ -34,20 +35,16 @@ class GameNoLongerRunning(Exception):  # noqa: N818 - domain wording, not an err
         self.game_id = game_id
 
 
-@dataclass(frozen=True)
-class ClaimedGame:
-    """A queued Game a worker has taken: who plays whom, from which position."""
+@dataclass(frozen=True, kw_only=True)
+class ClaimedGame(GameSeats):
+    """A queued Game a worker has taken: its id and its seats (who plays whom, from where)."""
 
     game_id: UUID
-    experiment_id: UUID
-    white: Agent
-    black: Agent
-    start_fen: str
 
 
-@dataclass(frozen=True)
-class RunningGame:
-    """A Game stored as ``running``, with what was stored of it: enough to close it (#68, #100).
+@dataclass(frozen=True, kw_only=True)
+class RunningGame(GameSeats):
+    """A Game stored as ``running``, with its seats and what was stored of it (#68, #100).
 
     ``moves_uci`` are the moves of its stored Turns that ended in a move. ``last_outcome`` is how
     its last stored Turn ended (``None`` if it has none), and ``last_forfeit_reason`` the reason
@@ -56,10 +53,6 @@ class RunningGame:
     """
 
     game_id: UUID
-    experiment_id: UUID
-    white: Agent
-    black: Agent
-    start_fen: str
     moves_uci: tuple[str, ...]
     last_outcome: TurnOutcome | None
     last_forfeit_reason: ForfeitReason | None

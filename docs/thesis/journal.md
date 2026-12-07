@@ -1306,3 +1306,50 @@ bootstrap script installs the remaining CLIs.
 
 **Open questions:** Final Azure topology needs approval (ADR-0003 is *Proposed*). Product scope is
 defined in the planning phase (`/grill-me` → `/to-spec` → `/to-tickets`).
+
+## 2026-12-07 — Game statuses and one "who plays whom" value (#102, spec #92)
+
+**Built:** A behaviour-preserving refactor, the third ticket of the Game lifecycle spec (#92, after the
+sweep fix #100 and the event-kind enumeration #96). Three changes:
+
+- `GameStatus` (`domain/games.py`): `queued`, `running`, `finished`, `aborted`, a `StrEnum` with the
+  strings already stored. The Postgres adapter and the in-memory test double write `str(status)`, so the
+  database holds byte-identical values. The HTTP schema stays `status: str`.
+- `GameSeats` (`domain/games.py`): the one value of who plays whom, in which Experiment, from which
+  position. It replaces the runner's `GameSetup`. `ClaimedGame` and `RunningGame` are now `GameSeats`
+  plus their own fields (`game_id`, and for a running Game what was stored of it), so the worker and the
+  sweep pass the claimed or running Game straight to the runner, with no field-by-field copy.
+- `start_turn(agent, board, turn_message)` (`domain/turns.py`): the one place that gives a Turn record its
+  ply, colour, Agent and FEN from a position. The Agent loop, the runner (for an unplayable Turn) and the
+  sweep (for the interrupted Turn) all call it. `GameSeats.agent_to_move(board)` is the one colour check.
+
+The sweep now replays stored moves with `chess_rules.replay` instead of pushing them onto a board by hand.
+
+**Why this way:** The ticket asks for "one value type", but the contract suite reads `claimed.white`,
+`claimed.experiment_id` and `claimed.start_fen` directly. Those assertions are the safety net for the
+refactor and must not change. A `ClaimedGame` that held a `GameSeats` field would have broken them, so
+the one value is the base class and the two Game types extend it. Naming: "Game seats" is the term added to
+`CONTEXT.md`. It was chosen over "Pairing", which collides with Game pair (two Games with colours
+swapped), and over "setup", which the glossary reserves for the Harness.
+
+**Red first:** Two new tests were written before any code: `test_game_status.py` (the enum values) and
+`test_start_turn.py` (a known-good position after 1. e4 e5 2. Nf3: ply 4, black, the Agent's id, and the
+FEN). Both failed at import (`No module named kingsturn.domain.games`, `cannot import name 'start_turn'`)
+before the change. The full suite (291 tests, including the contract suite on both adapters) is green after
+it.
+
+**Surprises / problems:** `StrEnum` compares equal to its string, so the existing assertions such as
+`game.status == "running"` pass unchanged on the enum. That is convenient, but it means the tests cannot
+tell an enum from a bare string; only the grep and the `str()` at the storage boundary keep the stored
+values honest. The sweep's new `start_turn(...).abort(event)` gives the same record as the old inline
+`TurnRecord(outcome=ABORTED, infrastructure_events=[event])`, because `abort` also clears the move fields,
+which were already empty. No test needed to change except the runner test's constructor rename.
+
+**AI-assisted development notes:** Implemented by Claude Code on a worktree branch. The red tests were run
+in Docker against the untouched source and the import errors recorded before the source change.
+
+**Open questions:** The spec's test-only "create a running Game" path (`create_game`) is still on the port
+and the adapters; it goes in a later ticket, and the runner tests still start Games that way. The three
+ways to close a Game (`finish_game`, `abort_game`, `abort_orphaned_game`) are unchanged here. Whether
+`ClaimedGame` should stay a subclass of `GameSeats` or be a separate wrapper, if the port grows a second
+claim shape, is open.

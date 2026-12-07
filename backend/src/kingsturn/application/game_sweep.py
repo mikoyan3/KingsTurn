@@ -19,16 +19,16 @@ gets an interrupted Turn and the Game is aborted.
 import logging
 from uuid import UUID
 
-import chess
-
-from kingsturn.application.game_runner import Clock, GameSetup, game_record_pgn
+from kingsturn.application.game_runner import Clock, game_record_pgn
 from kingsturn.application.ports.games import GameNoLongerRunning, GameRepository, RunningGame
-from kingsturn.domain.chess_rules import forfeit_outcome
+from kingsturn.domain.chess_rules import forfeit_outcome, replay
+from kingsturn.domain.games import GameStatus
 from kingsturn.domain.turns import (
     InfrastructureEvent,
     InfrastructureEventKind,
     TurnOutcome,
     TurnRecord,
+    start_turn,
 )
 
 logger = logging.getLogger(__name__)
@@ -59,18 +59,10 @@ def sweep_orphaned_games(games: GameRepository, now: Clock) -> list[UUID]:
     return swept
 
 
-def _close(games: GameRepository, game: RunningGame, now: Clock) -> str | None:
+def _close(games: GameRepository, game: RunningGame, now: Clock) -> GameStatus | None:
     """Close one orphaned Game from what was stored; return its new status, or ``None`` if it was
     already closed by someone else."""
-    board = chess.Board(game.start_fen)
-    for move in game.moves_uci:
-        board.push_uci(move)
-    setup = GameSetup(
-        experiment_id=game.experiment_id,
-        white=game.white,
-        black=game.black,
-        start_fen=game.start_fen,
-    )
+    board = replay(game.start_fen, game.moves_uci)
     if game.last_outcome == TurnOutcome.FORFEIT:
         # The rules already decided the Game (ADR-0010): the forfeiting side's Turn is the
         # side to move in the position after the moves, exactly as the Game runner finishes it.
@@ -80,12 +72,12 @@ def _close(games: GameRepository, game: RunningGame, now: Clock) -> str | None:
                 game.game_id,
                 outcome,
                 forfeit_reason=game.last_forfeit_reason,
-                pgn=game_record_pgn(setup, board, outcome.result, outcome.termination),
+                pgn=game_record_pgn(game, board, outcome.result, outcome.termination),
                 finished_at=now(),
             )
         except GameNoLongerRunning:
             return None
-        return "finished"
+        return GameStatus.FINISHED
 
     event = InfrastructureEvent(
         kind=InfrastructureEventKind.ORPHANED, message=ORPHANED_MESSAGE, possibly_billed=True
@@ -94,21 +86,13 @@ def _close(games: GameRepository, game: RunningGame, now: Clock) -> str | None:
     # A last Turn that is not aborted (a move, or none yet) means the Turn under way was lost; an
     # aborted last Turn already is that Turn and only needs the event (ADR-0016).
     if game.last_outcome != TurnOutcome.ABORTED:
-        agent = game.white if board.turn == chess.WHITE else game.black
-        interrupted_turn = TurnRecord(
-            ply=board.ply() + 1,
-            color="white" if board.turn == chess.WHITE else "black",
-            agent_id=agent.id,
-            fen_before=board.fen(),
-            turn_message="",
-            outcome=TurnOutcome.ABORTED,
-            infrastructure_events=[event],
-        )
+        interrupted_turn = start_turn(game.agent_to_move(board), board)
+        interrupted_turn.abort(event)
     aborted = games.abort_orphaned_game(
         game.game_id,
         interrupted_turn=interrupted_turn,
         event=event,
-        pgn=game_record_pgn(setup, board, "*"),
+        pgn=game_record_pgn(game, board, "*"),
         finished_at=now(),
     )
-    return "aborted" if aborted else None
+    return GameStatus.ABORTED if aborted else None

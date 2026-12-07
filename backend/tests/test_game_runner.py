@@ -18,9 +18,10 @@ from fakes import FakeModelClient, submit_move
 from game_seats import in_memory_seats
 from in_memory_games import InMemoryGameRepository
 from kingsturn.adapters.mcp.server import McpToolServer
-from kingsturn.application.game_runner import GameSetup, play_game
+from kingsturn.application.game_runner import play_game
 from kingsturn.application.ports.tools import ToolSession
 from kingsturn.application.turn_tools import TurnTools
+from kingsturn.domain.games import GameSeats
 from kingsturn.domain.turns import TurnRecord
 
 
@@ -35,9 +36,9 @@ class FailingTurnStorage(InMemoryGameRepository):
         raise StorageFailedError("database went away")
 
 
-def setup() -> GameSetup:
+def setup() -> GameSeats:
     seats = in_memory_seats()
-    return GameSetup(experiment_id=seats.experiment_id, white=seats.white, black=seats.black)
+    return GameSeats(experiment_id=seats.experiment_id, white=seats.white, black=seats.black)
 
 
 def test_a_storage_failure_aborts_the_game_and_propagates(

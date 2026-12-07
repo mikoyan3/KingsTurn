@@ -8,7 +8,10 @@ from decimal import Decimal
 from enum import StrEnum
 from uuid import UUID
 
+import chess
+
 from kingsturn.domain.chess_rules import IllegalMoveKind
+from kingsturn.domain.harness import Agent
 
 
 class TurnOutcome(StrEnum):
@@ -184,3 +187,18 @@ class TurnRecord:
 
     def _count(self, validity: ToolCallValidity) -> int:
         return sum(1 for call in self.tool_calls if call.validity == validity)
+
+
+def start_turn(agent: Agent, board: chess.Board, turn_message: str = "") -> TurnRecord:
+    """A Turn record for ``agent``, the side to move in ``board``, before anything has happened.
+
+    The one place that says which ply and colour a Turn is, and from which position (the Agent loop,
+    the Game runner and the stale-Game sweep all start their records here).
+    """
+    return TurnRecord(
+        ply=board.ply() + 1,
+        color="white" if board.turn == chess.WHITE else "black",
+        agent_id=agent.id,
+        fen_before=board.fen(),
+        turn_message=turn_message,
+    )

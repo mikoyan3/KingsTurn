@@ -19,6 +19,7 @@ from kingsturn.adapters.persistence.tables import (
 )
 from kingsturn.application.ports.games import ClaimedGame, GameNoLongerRunning, RunningGame
 from kingsturn.domain.chess_rules import GameOutcome
+from kingsturn.domain.games import GameStatus
 from kingsturn.domain.harness import (
     Agent,
     HarnessVersion,
@@ -128,7 +129,7 @@ class SqlGameRepository:
         start_fen: str,
         started_at: datetime,
     ) -> UUID:
-        return self._insert(experiment_id, white, black, start_fen, "running", started_at)
+        return self._insert(experiment_id, white, black, start_fen, GameStatus.RUNNING, started_at)
 
     def _insert(
         self,
@@ -136,7 +137,7 @@ class SqlGameRepository:
         white: Agent,
         black: Agent,
         start_fen: str,
-        status: str,
+        status: GameStatus,
         started_at: datetime,
     ) -> UUID:
         game_id = uuid4()
@@ -148,7 +149,7 @@ class SqlGameRepository:
                     white_agent_id=white.id,
                     black_agent_id=black.id,
                     start_fen=start_fen,
-                    status=status,
+                    status=str(status),
                     started_at=started_at,
                 )
             )
@@ -163,7 +164,7 @@ class SqlGameRepository:
         start_fen: str,
         queued_at: datetime,
     ) -> UUID:
-        return self._insert(experiment_id, white, black, start_fen, "queued", queued_at)
+        return self._insert(experiment_id, white, black, start_fen, GameStatus.QUEUED, queued_at)
 
     def claim_next_queued(self, *, claimed_at: datetime) -> ClaimedGame | None:
         # FOR UPDATE SKIP LOCKED: a concurrent claimer skips the row this transaction has locked
@@ -171,7 +172,7 @@ class SqlGameRepository:
         # ``of=GameRow`` because the Agents are joined in and only the Game row is to be locked.
         statement = (
             select(GameRow)
-            .where(GameRow.status == "queued")
+            .where(GameRow.status == str(GameStatus.QUEUED))
             .order_by(GameRow.started_at, GameRow.id)
             .limit(1)
             .with_for_update(skip_locked=True, of=GameRow)
@@ -180,7 +181,7 @@ class SqlGameRepository:
             game = session.scalars(statement).one_or_none()
             if game is None:
                 return None
-            game.status = "running"
+            game.status = str(GameStatus.RUNNING)
             game.started_at = claimed_at
             return ClaimedGame(
                 game_id=game.id,
@@ -206,7 +207,7 @@ class SqlGameRepository:
     ) -> None:
         with Session(self._database.engine) as session, session.begin():
             game = _lock_running_game(session, game_id)
-            game.status = "finished"
+            game.status = str(GameStatus.FINISHED)
             game.result = outcome.result
             game.termination = str(outcome.termination)
             game.forfeit_reason = forfeit_reason
@@ -216,7 +217,7 @@ class SqlGameRepository:
     def abort_game(self, game_id: UUID, *, pgn: str, finished_at: datetime) -> None:
         with Session(self._database.engine) as session, session.begin():
             game = _lock_running_game(session, game_id)
-            game.status = "aborted"
+            game.status = str(GameStatus.ABORTED)
             game.pgn = pgn
             game.finished_at = finished_at
 
@@ -224,7 +225,7 @@ class SqlGameRepository:
         with Session(self._database.engine) as session:
             statement = (
                 select(GameRow)
-                .where(GameRow.status == "running")
+                .where(GameRow.status == str(GameStatus.RUNNING))
                 .order_by(GameRow.started_at, GameRow.id)
                 .options(selectinload(GameRow.turns))
             )
@@ -244,7 +245,7 @@ class SqlGameRepository:
             game = session.scalars(
                 select(GameRow).where(GameRow.id == game_id).with_for_update(of=GameRow)
             ).one()
-            if game.status != "running":
+            if game.status != str(GameStatus.RUNNING):
                 return False
             if interrupted_turn is not None:
                 _add_turn_rows(session, game_id, interrupted_turn)
@@ -259,7 +260,7 @@ class SqlGameRepository:
                     or 0
                 ) + 1
                 session.add(_event_row(last_turn.id, next_sequence, event))
-            game.status = "aborted"
+            game.status = str(GameStatus.ABORTED)
             game.pgn = pgn
             game.finished_at = finished_at
             return True
@@ -307,7 +308,7 @@ def _lock_running_game(session: Session, game_id: UUID) -> GameRow:
     game = session.scalars(
         select(GameRow).where(GameRow.id == game_id).with_for_update(of=GameRow)
     ).one()
-    if game.status != "running":
+    if game.status != str(GameStatus.RUNNING):
         raise GameNoLongerRunning(game_id)
     return game
 

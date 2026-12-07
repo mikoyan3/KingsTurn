@@ -69,10 +69,12 @@ plus `web-prod` (the exact nginx image deployed to Azure) under the `prod` profi
 ```
 backend/src/kingsturn/
   domain/        pure, no I/O. chess_rules: reading moves, endings, replay (done);
-                 Game, Turn, Agent, Harness, metrics                             (TBD)
+                 games: GameStatus, GameSeats (who plays whom, from which position);
+                 turns: Turn records, start_turn (the Turn for the side to move);
+                 Agent, Harness, metrics                                          (TBD)
   application/   agent_loop (one Turn), game_runner (one Game), game_worker (plays queued Games),
-                 turn_tools (Tool functions, each returning a Tool call outcome),
-                 tool_call_outcome (the outcome types);
+                 game_sweep (closes orphaned Games), turn_tools (Tool functions, each returning
+                 a Tool call outcome), tool_call_outcome (the outcome types);
                  ports: ModelClient (async, ADR-0015), ToolServer (over the Toolbox abstraction),
                  Configuration- and GameRepository
   adapters/
