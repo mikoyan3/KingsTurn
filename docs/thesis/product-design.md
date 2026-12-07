@@ -213,6 +213,20 @@ See [ADR-0014](../adr/0014-frontend-component-stack.md).
 - Raw JSON editing: error-prone and hard to review.
 - Per-model prompt variants: they break the comparison within an Experiment.
 
+**Follow-up decisions (2026-12-07, after #28 was built):**
+
+- **Agents are made when an Experiment is created (#30), not on the Harnesses screen.** The researcher
+  picks Model × Harness version pairs; the API reuses the Agent for a pair or creates it, named
+  `<model> · <harness version name>`. Why: an Agent only matters once it plays, and an Experiment is
+  where it plays. One Agent per pair keeps its Games together across Experiments, while Ratings stay
+  per Experiment. Rejected: a separate Agents screen (one more step between a new version and its first
+  Game, for no extra information); a new Agent per Experiment (duplicate Agents with identical
+  configuration).
+- **The Tool sets come from the API (#143).** The form lists what the Tool server actually serves, with
+  each set's Tools. Why: a list copied into the frontend drifts the first time a layer is added, and
+  the Models screen already follows the same rule (no hard-coded lineup, #29). Rejected: keeping the
+  copy with a test that compares it to the backend (catches drift late, still two places to edit).
+
 ## 8. Exports for analysis and the thesis
 
 **Question:** What can be exported?
