@@ -22,6 +22,7 @@ from kingsturn.application.ports.model_client import (
     SystemMessage,
     ToolCall,
     ToolResultMessage,
+    TransientFailure,
     UserMessage,
 )
 from kingsturn.application.ports.tools import ToolServer, ToolSession
@@ -83,6 +84,25 @@ async def play_turn(
     return record
 
 
+def _transient_failure_events(
+    failures: tuple[TransientFailure, ...], model_call_sequence: int
+) -> list[InfrastructureEvent]:
+    """One ``transient_failure`` event per failed attempt, in the order they happened."""
+    return [
+        InfrastructureEvent(
+            kind=InfrastructureEventKind.TRANSIENT_FAILURE,
+            message=failure.message,
+            model_call_sequence=model_call_sequence,
+            status_code=failure.status_code,
+            retry_after_seconds=failure.retry_after_seconds,
+            latency_ms=failure.latency_ms,
+            possibly_billed=failure.possibly_billed,
+            raw_response=failure.raw_response,
+        )
+        for failure in failures
+    ]
+
+
 class _Turn:
     def __init__(
         self,
@@ -124,6 +144,11 @@ class _Turn:
         try:
             response = await self._model_client.complete(request)
         except ProviderUnavailable as error:
+            # The attempts before the final failure may have been billed: they are kept too, linked
+            # to the sequence this call would have had (#98, docs/thesis/experiments.md).
+            self._record.infrastructure_events.extend(
+                _transient_failure_events(error.earlier_failures, sequence)
+            )
             self._abort(
                 InfrastructureEvent(
                     kind=InfrastructureEventKind.PROVIDER_UNAVAILABLE,
@@ -179,17 +204,7 @@ class _Turn:
             )
         )
         record.infrastructure_events.extend(
-            InfrastructureEvent(
-                kind=InfrastructureEventKind.TRANSIENT_FAILURE,
-                message=failure.message,
-                model_call_sequence=sequence,
-                status_code=failure.status_code,
-                retry_after_seconds=failure.retry_after_seconds,
-                latency_ms=failure.latency_ms,
-                possibly_billed=failure.possibly_billed,
-                raw_response=failure.raw_response,
-            )
-            for failure in response.transient_failures
+            _transient_failure_events(response.transient_failures, sequence)
         )
         if response.content or response.tool_calls:
             self._messages.append(response.as_message())
