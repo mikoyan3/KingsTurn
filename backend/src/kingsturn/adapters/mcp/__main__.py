@@ -27,9 +27,15 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--moves", nargs="*", default=[], help="UCI moves played from the FEN.")
     arguments = parser.parse_args(argv)
 
-    board = chess.Board(arguments.fen)
+    try:
+        board = chess.Board(arguments.fen)
+    except ValueError as error:
+        parser.error(f"--fen: {error}")
     for move in arguments.moves:
-        board.push_uci(move)
+        try:
+            board.push_uci(move)
+        except ValueError:
+            parser.error(f"--moves: {move} is not a legal UCI move in {board.fen()}")
 
     def report(outcome: ToolCallOutcome) -> str:
         return outcome.result

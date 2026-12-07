@@ -148,7 +148,8 @@ Result texts (plain labelled text, decided 2026-12-07; examples are the test pos
 - `get_square_info`: `e5: Black pawn`, `Attacked by White (1): knight f3`,
   `Defended by Black (2): knight c6 (pinned to its king), pawn d6`; an empty square gets
   `Controlled by White …` / `Controlled by Black: none`. A pawn that can legally take the pawn on the square
-  en passant is listed as an attacker, marked `(en passant)`.
+  en passant is listed as an attacker, marked `(en passant)`. Everything else is geometric: a king is
+  listed even where it could not legally capture because the square is covered.
 
 Calls that change nothing and are never counted against the Turn budget: a `try_move` with an illegal move
 (`Not a legal move: <reason>`) and a square that is not a square (`Not a square: e9. Give a square such as

@@ -347,3 +347,12 @@ def test_the_calculate_tool_set_offers_the_function_definitions_pinned_for_versi
 
 def test_the_observe_tool_set_offers_the_core_and_observe_tools_only() -> None:
     assert offered_functions("observe") == CALCULATE_V1[:5]
+
+
+def test_get_legal_moves_reads_a_square_in_any_case_and_names_it_in_lowercase() -> None:
+    assert call_tool("observe", "get_legal_moves", {"square": " E2 "}).result == (
+        "Legal moves from e2 (2): e3, e4"
+    )
+    assert call_tool("observe", "get_legal_moves", {"square": " "}).result.startswith(
+        "Legal moves (20): "
+    )

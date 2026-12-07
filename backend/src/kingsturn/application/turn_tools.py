@@ -102,15 +102,16 @@ class TurnTools:
 
     def get_legal_moves(self, square: str = "") -> ToolCallOutcome:
         """The legal moves in SAN, sorted; only those from ``square`` if one is given."""
-        if not square:
+        if not square.strip():
             return ValidToolCall(f"Legal moves {_san_list(self._board, self._board.legal_moves)}")
         origin = _parse_square(square)
         if origin is None:
             return _not_a_square(square)
+        name = chess.square_name(origin)
         moves = [move for move in self._board.legal_moves if move.from_square == origin]
         if not moves:
-            return ValidToolCall(f"No legal moves from {square}.")
-        return ValidToolCall(f"Legal moves from {square} {_san_list(self._board, moves)}")
+            return ValidToolCall(f"No legal moves from {name}.")
+        return ValidToolCall(f"Legal moves from {name} {_san_list(self._board, moves)}")
 
     def get_move_history(self) -> ToolCallOutcome:
         """The moves played so far in this Game, in SAN with move numbers."""
