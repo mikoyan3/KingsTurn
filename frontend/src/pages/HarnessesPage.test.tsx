@@ -226,4 +226,47 @@ describe('Harnesses', () => {
       '5',
     ])
   })
+
+  it('names the field the API refused', async () => {
+    stubApi([v1, v2], {
+      'POST /api/harness-versions': () =>
+        Response.json(
+          {
+            detail: [
+              {
+                loc: ['body', 'turn_budget', 'max_model_calls'],
+                msg: 'Input should be greater than or equal to 1',
+              },
+            ],
+          },
+          { status: 422 },
+        ),
+    })
+    const user = userEvent.setup()
+    openHarnesses()
+    await user.click(await screen.findByRole('button', { name: 'New version from native-bare-v2' }))
+
+    await user.type(screen.getByLabelText('What changed and why'), 'No calls.')
+    await user.click(screen.getByRole('button', { name: 'Save new version' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'turn_budget.max_model_calls: Input should be greater than or equal to 1',
+    )
+  })
+
+  it('hides a preview once the draft changes', async () => {
+    stubApi([v1, v2], {
+      'POST /api/harness-versions/preview': () =>
+        Response.json({ fen: 'x', system_prompt: 'S', turn_message: 'T', function_names: [] }),
+    })
+    const user = userEvent.setup()
+    openHarnesses()
+    await user.click(await screen.findByRole('button', { name: 'New version from native-bare-v2' }))
+    await user.click(screen.getByRole('button', { name: 'Preview' }))
+    await screen.findByRole('region', { name: 'Preview' })
+
+    await user.selectOptions(screen.getByLabelText('Tool-call protocol'), 'text')
+
+    expect(screen.queryByRole('region', { name: 'Preview' })).not.toBeInTheDocument()
+  })
 })

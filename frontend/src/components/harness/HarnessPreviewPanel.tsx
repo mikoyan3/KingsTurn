@@ -11,7 +11,8 @@ export function HarnessPreviewPanel({ draft }: { draft: HarnessDraft }) {
   const headingId = useId()
   const systemId = useId()
   const turnId = useId()
-  const shown = preview.data
+  // A preview shows only the draft it was made from: any edit makes a new draft object.
+  const shown = preview.variables === draft ? preview.data : undefined
 
   return (
     <div className="flex flex-col gap-3">
@@ -25,7 +26,7 @@ export function HarnessPreviewPanel({ draft }: { draft: HarnessDraft }) {
           Preview
         </Button>
       </div>
-      {preview.isError && (
+      {preview.isError && preview.variables === draft && (
         <p role="alert" className="text-sm text-destructive">
           {preview.error.message}
         </p>

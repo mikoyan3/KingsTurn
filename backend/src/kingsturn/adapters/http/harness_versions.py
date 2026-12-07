@@ -6,12 +6,12 @@ version made from an existing one, with a required "what changed and why" note (
 
 import re
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, HTTPException, Request, status
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 from kingsturn.adapters.http.games import HarnessVersionResponse
 from kingsturn.application.harness_versions import (
@@ -51,6 +51,14 @@ class HarnessVersionEntryResponse(HarnessVersionResponse):
         )
 
 
+class HarnessVersionExportResponse(HarnessVersionEntryResponse):
+    """An exported Harness version: the version with its lineage, and the export's shape."""
+
+    format: Literal["kingsturn.harness-version/1"] = Field(
+        description="The shape of the export; bumped if it changes."
+    )
+
+
 def _versions(request: Request) -> HarnessVersionRepository:
     """The Harness version repository the app was built with, or 503 without a database."""
     versions: HarnessVersionRepository | None = request.app.state.harness_versions
@@ -83,7 +91,7 @@ def get_harness_version(version_id: UUID, request: Request) -> HarnessVersionEnt
 @router.get(
     "/harness-versions/{version_id}/export",
     responses={200: {"content": {"application/json": {}}}},
-    response_model=HarnessVersionEntryResponse,
+    response_model=HarnessVersionExportResponse,
 )
 def export_harness_version(version_id: UUID, request: Request) -> JSONResponse:
     """The version as a JSON file to download, for a reproducibility appendix.
@@ -165,7 +173,7 @@ class TurnBudgetRequest(BaseModel):
 class HarnessDraftRequest(BaseModel):
     """A Harness version's whole configuration, as the form sends it (for preview or saving)."""
 
-    name: str = Field(min_length=1, max_length=200)
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
     system_prompt: str = Field(min_length=1)
     turn_message_template: str = Field(
         min_length=1,
@@ -181,7 +189,7 @@ class HarnessDraftRequest(BaseModel):
     def to_version(self) -> HarnessVersion:
         return HarnessVersion(
             id=uuid4(),
-            name=self.name.strip(),
+            name=self.name,
             system_prompt=self.system_prompt,
             turn_message_template=self.turn_message_template,
             no_tool_call_reminder=self.no_tool_call_reminder,

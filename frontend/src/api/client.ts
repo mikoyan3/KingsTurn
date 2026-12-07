@@ -36,9 +36,22 @@ export async function sendJson<T>(method: string, path: string, body: unknown): 
       .json()
       .then((payload: { detail?: unknown }) => payload.detail)
       .catch(() => undefined)
-    throw new Error(
-      typeof detail === 'string' ? detail : `${method} ${path} failed: HTTP ${response.status}`,
-    )
+    throw new Error(describeDetail(detail) ?? `${method} ${path} failed: HTTP ${response.status}`)
   }
   return (await response.json()) as T
+}
+
+/**
+ * The API's `detail` as one line: a string as it is, a FastAPI validation list as
+ * `field.path: message` entries (the leading `body` dropped), anything else as `null`.
+ */
+function describeDetail(detail: unknown): string | null {
+  if (typeof detail === 'string') return detail
+  if (!Array.isArray(detail)) return null
+  const entries = detail.flatMap((entry: { loc?: unknown; msg?: unknown }) => {
+    if (typeof entry.msg !== 'string') return []
+    const loc = Array.isArray(entry.loc) ? entry.loc.filter((part) => part !== 'body') : []
+    return [loc.length > 0 ? `${loc.join('.')}: ${entry.msg}` : entry.msg]
+  })
+  return entries.length > 0 ? entries.join('; ') : null
 }

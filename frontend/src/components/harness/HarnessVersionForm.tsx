@@ -30,8 +30,11 @@ function Field({ label, children }: { label: string; children: (id: string) => R
   )
 }
 
-function numberOrNull(text: string): number | null {
-  return text.trim() === '' ? null : Number(text)
+/** An empty field is `null` ("Provider default"); text that is not a number is `undefined`. */
+function numberOrNull(text: string): number | null | undefined {
+  if (text.trim() === '') return null
+  const value = Number(text)
+  return Number.isFinite(value) ? value : undefined
 }
 
 /**
@@ -151,7 +154,11 @@ export function HarnessVersionForm({
               step={0.1}
               placeholder="Provider default"
               value={draft.temperature ?? ''}
-              onChange={(e) => set('temperature', numberOrNull(e.target.value))}
+              onChange={(e) => {
+                const value = numberOrNull(e.target.value)
+                // Text that is not a number keeps the last valid temperature, never a silent null.
+                if (value !== undefined) set('temperature', value)
+              }}
             />
           )}
         </Field>

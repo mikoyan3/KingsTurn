@@ -96,7 +96,7 @@ def _render(template: str, situation: TurnSituation) -> str:
         raise InvalidHarnessVersion(
             f"The Turn message template has an unknown placeholder: {{{error.args[0]}}}"
         ) from error
-    except ValueError as error:
+    except (ValueError, AttributeError) as error:
         raise InvalidHarnessVersion(
             f"The Turn message template cannot be rendered: {error}"
         ) from error

@@ -191,6 +191,10 @@ def test_preview_with_a_memory_tool_set_shows_a_sample_note(api: TestClient) -> 
             "The Turn message template has an unknown placeholder: {position}",
         ),
         (
+            {"turn_message_template": "Position: {fen.nothing}"},
+            "The Turn message template cannot be rendered: 'str' object has no attribute 'nothing'",
+        ),
+        (
             {"turn_message_template": "Position: {fen"},
             "The Turn message template cannot be rendered: expected '}' before end of string",
         ),
@@ -266,3 +270,19 @@ def test_diff_and_export_of_an_unknown_version_are_not_found(api: TestClient) ->
 
     assert api.get(f"/api/harness-versions/{unknown}/export").status_code == 404
     assert api.get(f"/api/harness-versions/{v1['id']}/diff/{unknown}").status_code == 404
+
+
+def test_a_new_version_needs_a_name_that_is_not_only_spaces(api: TestClient) -> None:
+    response = api.post("/api/harness-versions", json=draft_from(versions(api)[0], name="   "))
+
+    assert response.status_code == 422
+    assert len(versions(api)) == 2
+
+
+def test_the_export_schema_names_its_format_field(api: TestClient) -> None:
+    schema = api.get("/openapi.json").json()
+    export = schema["paths"]["/api/harness-versions/{version_id}/export"]["get"]
+    reference = export["responses"]["200"]["content"]["application/json"]["schema"]["$ref"]
+
+    exported = schema["components"]["schemas"][reference.rsplit("/", 1)[-1]]
+    assert "format" in exported["properties"]
