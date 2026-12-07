@@ -3,12 +3,14 @@
 import dataclasses
 import json
 import logging
+from collections.abc import Sequence
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid4
 
 from sqlalchemy import delete, func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, selectinload
 
 from kingsturn.adapters.persistence.database import Database
@@ -21,6 +23,7 @@ from kingsturn.adapters.persistence.tables import (
     InfrastructureEventRow,
     ModelCallRow,
     MoveEvaluationRow,
+    QueueControlRow,
     ToolCallRow,
     TurnInProgressRow,
     TurnRow,
@@ -37,11 +40,13 @@ from kingsturn.application.ports.games import (
     ClaimedGame,
     ExperimentReadModel,
     GameNoLongerRunning,
+    QueueStatus,
     RunningGame,
+    RunningGameSummary,
 )
 from kingsturn.domain.chess_rules import IllegalMoveKind, Termination
 from kingsturn.domain.evaluations import EvaluatedMove, GameEvaluation
-from kingsturn.domain.games import DecidedEnding, GameEnding, GameStatus
+from kingsturn.domain.games import DecidedEnding, GameEnding, GameSeats, GameStatus
 from kingsturn.domain.harness import (
     Agent,
     HarnessVersion,
@@ -131,6 +136,11 @@ class SqlConfigurationRepository:
             row = session.get(ExperimentRow, experiment_id)
             return None if row is None else frozenset(agent.id for agent in row.agents)
 
+    def get_experiment(self, experiment_id: UUID) -> ExperimentReadModel | None:
+        with Session(self._database.engine) as session:
+            row = session.get(ExperimentRow, experiment_id)
+            return None if row is None else _experiment_read_model(row)
+
     def list_experiments(self) -> list[ExperimentReadModel]:
         """Every Experiment with its Agents and their Harness versions, oldest first."""
         with Session(self._database.engine) as session:
@@ -139,14 +149,16 @@ class SqlConfigurationRepository:
                 .options(selectinload(ExperimentRow.agents))
                 .order_by(ExperimentRow.created_at)
             )
-            return [
-                ExperimentReadModel(
-                    id=row.id,
-                    name=row.name,
-                    agents=tuple(agent_from_row(agent) for agent in row.agents),
-                )
-                for row in session.scalars(statement)
-            ]
+            return [_experiment_read_model(row) for row in session.scalars(statement)]
+
+
+def _experiment_read_model(row: ExperimentRow) -> ExperimentReadModel:
+    return ExperimentReadModel(
+        id=row.id,
+        name=row.name,
+        agents=tuple(agent_from_row(agent) for agent in row.agents),
+        opening_suite=row.opening_suite,
+    )
 
 
 class SqlGameRepository:
@@ -190,6 +202,29 @@ class SqlGameRepository:
     ) -> UUID:
         return self._insert(experiment_id, white, black, start_fen, GameStatus.QUEUED, queued_at)
 
+    def queue_games(self, games: Sequence[GameSeats], *, queued_at: datetime) -> list[UUID]:
+        rows = [
+            GameRow(
+                id=uuid4(),
+                experiment_id=seats.experiment_id,
+                white_agent_id=seats.white.id,
+                black_agent_id=seats.black.id,
+                start_fen=seats.start_fen,
+                status=str(GameStatus.QUEUED),
+                started_at=queued_at,
+                seed=seats.seed,
+            )
+            for seats in games
+        ]
+        ids = [row.id for row in rows]
+        with Session(self._database.engine) as session, session.begin():
+            # One flush per row: the database numbers ``queue_number`` in insertion order, which
+            # a batched insert does not promise.
+            for row in rows:
+                session.add(row)
+                session.flush()
+        return ids
+
     def claim_next_queued(self, *, claimed_at: datetime) -> ClaimedGame | None:
         # FOR UPDATE SKIP LOCKED: a concurrent claimer skips the row this transaction has locked
         # and takes the next one, so no Game is claimed twice and no claimer waits for another.
@@ -197,7 +232,7 @@ class SqlGameRepository:
         statement = (
             select(GameRow)
             .where(GameRow.status == str(GameStatus.QUEUED))
-            .order_by(GameRow.started_at, GameRow.id)
+            .order_by(GameRow.started_at, GameRow.queue_number)
             .limit(1)
             .with_for_update(skip_locked=True, of=GameRow)
         )
@@ -213,6 +248,7 @@ class SqlGameRepository:
                 white=agent_from_row(game.white_agent),
                 black=agent_from_row(game.black_agent),
                 start_fen=game.start_fen,
+                seed=game.seed,
             )
 
     def add_turn(self, game_id: UUID, turn: TurnRecord) -> None:
@@ -292,6 +328,53 @@ class SqlGameRepository:
             game = session.scalars(statement).one_or_none()
             return None if game is None else _game_read_model(game)
 
+    # --- the Game queue port (#26) -------------------------------------------------------------
+
+    def queue_status(self) -> QueueStatus:
+        with Session(self._database.engine) as session:
+            running = session.scalars(
+                select(GameRow)
+                .where(GameRow.status == str(GameStatus.RUNNING))
+                .order_by(GameRow.started_at, GameRow.queue_number)
+                .limit(1)
+            ).one_or_none()
+            queued = session.scalar(
+                select(func.count()).where(GameRow.status == str(GameStatus.QUEUED))
+            )
+            spend = session.scalar(select(func.coalesce(func.sum(ModelCallRow.cost_usd), 0)))
+            control = session.get(QueueControlRow, _QUEUE_CONTROL_ID)
+            return QueueStatus(
+                running=None
+                if running is None
+                else RunningGameSummary(
+                    running.id, running.white_agent.name, running.black_agent.name
+                ),
+                queued=queued or 0,
+                # The column's scale: a plain decimal, never "1E+1".
+                spend_usd=Decimal(spend or 0),
+                stop_requested=control is not None and control.stop_requested,
+            )
+
+    def stop_requested(self) -> bool:
+        with Session(self._database.engine) as session:
+            control = session.get(QueueControlRow, _QUEUE_CONTROL_ID)
+            return control is not None and control.stop_requested
+
+    def stop_after_current(self) -> None:
+        self._set_stop_requested(True)
+
+    def resume(self) -> None:
+        self._set_stop_requested(False)
+
+    def _set_stop_requested(self, value: bool) -> None:
+        statement = (
+            insert(QueueControlRow)
+            .values(id=_QUEUE_CONTROL_ID, stop_requested=value)
+            .on_conflict_do_update(index_elements=["id"], set_={"stop_requested": value})
+        )
+        with Session(self._database.engine) as session, session.begin():
+            session.execute(statement)
+
     # --- the Evaluation repository port (#125) --------------------------------------------------
 
     def add_evaluation(self, game_id: UUID, evaluation: GameEvaluation) -> None:
@@ -326,6 +409,10 @@ class SqlGameRepository:
             return [_game_evaluation(row) for row in session.scalars(statement)]
 
 
+_QUEUE_CONTROL_ID = 1
+"""The one row of ``queue_control``."""
+
+
 def _game_read_model(game: GameRow) -> GameReadModel:
     """The read model of a Game row with its Turns loaded. The only place rows become reads."""
     return GameReadModel(
@@ -345,6 +432,7 @@ def _game_read_model(game: GameRow) -> GameReadModel:
         turn_in_progress=None
         if game.turn_in_progress is None
         else _turn_in_progress_read_model(game.turn_in_progress),
+        seed=game.seed,
     )
 
 

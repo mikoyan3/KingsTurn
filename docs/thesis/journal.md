@@ -2087,3 +2087,53 @@ dropped, no Model in the lineup needs `text`; it exists for one Experiment only,
   plays on `text`.
 - The malformed-call gate (below 10% on 20 fixed positions) needs a runner of its own, and the calibration
   Experiment needs a seeded `text` Harness version. Neither is in this ticket.
+
+## 2026-12-07: Opening suite, Game pairs and the Game queue (#26, from #14)
+
+**Built:** Opening suite `v1` (the standard position plus eleven hand-picked main lines) and the
+scheduling of Game pairs in the domain. `POST /api/experiments/{id}/game-pairs` queues *N* pairs for two
+Agents, or a round-robin over an Experiment's Agents. `GET /api/queue` returns the running Game, the
+number queued and the spend. A stored "Stop after current Game" request is honoured by the worker
+before each claim. Each Game gets a seed when it is queued, and the app shell has a status line with
+the stop/resume button. ADR-0026; migration `0011`.
+
+**Why this shape:**
+
+- **Tested at the seams the issue names, test-first and one slice at a time:** the scheduler as pure
+  functions, the repository contract (both adapters: batch order, seed, status, stop flag), the
+  `GameWorker` (stop after current, seed on every request), the HTTP API (the acceptance tests) and the
+  status line component with a faked API.
+- **Queue order needed its own column.** Four Games queued in one request share one queue time, and the
+  claim broke ties by random UUID. That was harmless while Games were queued one per request; with
+  batches it would have shuffled pairs. An identity column keeps the real queue time and makes
+  insertion order explicit.
+- **The stop request is stored, not held in memory.** The same reasoning as ADR-0024: the worker is
+  meant to move into its own process (#35), and a flag in memory would not survive a restart.
+  Cancelling the worker task was not an option, since the sweep would then abort the running Game,
+  the opposite of "after current".
+- **Seeds are cautious.** Only gpt-4.1-mini is documented to accept `seed` on the Foundry endpoint.
+  Sending it to Llama untested risked a `request_rejected` abort of every Game it plays. The seed is
+  still stored for every Game, so the record is complete. Whether it was *sent* shows in each raw request.
+- **Polling only while busy.** The status line polls every 3 s while a Game runs or waits, and
+  otherwise only when the window regains focus. Constant polling would keep the scale-to-zero API
+  awake, the same reason the health check does not poll.
+
+**What was surprising:**
+
+- **The first ordering test hung, not failed.** Pair 2 starts from the Italian Game, where Fool's Mate is
+  not legal, so the scripted Game never ended. The fix was a script that ends in any position: three
+  Illegal move attempts forfeit White's Turn. The suite reaches into every API test that queues more
+  than one pair.
+- **The golden Game JSON caught the seed twice:** once as a new header field, and again inside every raw
+  request, because the fake Model writes the request as it got it. Normalising it away would have hidden
+  a real change in what is sent. The seed source became an app dependency instead, pinned to 7 in the
+  API tests, and the fixture now shows exactly where the seed goes.
+
+**Open questions:**
+
+- Is suite `v1` actually balanced? Score each position with the Referee (Winning chances near 0)
+  before the first comparison Experiment, and publish `v2` if any is lopsided.
+- Which other lineup Models accept `seed`? Llama-3.3-70B-Instruct and gpt-oss-120b could be probed with
+  the model-access check (a few cents). Until then their Games are recorded with a seed that was not sent.
+- Spend in the status line is the global total. The Spending cap checks (per Experiment and global,
+  research design §9) are not part of this ticket.

@@ -250,6 +250,13 @@ class FoundryModelClient:
         return headers
 
 
+SEED_ACCEPTED_BY = frozenset({"gpt-4.1-mini"})
+"""Deployments known to accept ``seed`` (#26): it is in the Azure OpenAI chat-completions
+reference. Any other Model gets no seed, since an unknown parameter could make the Provider reject
+every call. A Game's seed is stored with the Game either way; the raw request shows if it was sent.
+Add a Model here once a check against the real deployment shows it accepts the parameter."""
+
+
 def _request_body(request: ModelRequest) -> dict[str, Any]:
     body: dict[str, Any] = {
         "model": request.model,
@@ -272,7 +279,7 @@ def _request_body(request: ModelRequest) -> dict[str, Any]:
         "reasoning_effort": request.reasoning_effort,
         "max_completion_tokens": request.max_output_tokens,
         "stop": list(request.stop) or None,
-        "seed": request.seed,
+        "seed": request.seed if request.model in SEED_ACCEPTED_BY else None,
     }
     body.update({key: value for key, value in optional.items() if value is not None})
     return body

@@ -7,6 +7,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- Opening suite, Game pairs and the Game queue (#26, ADR-0026). `POST /api/experiments/{id}/game-pairs`
+  queues `pairs` Game pairs for every pairing of the named Agents (all of the Experiment's Agents when
+  none are named): pair *i* starts from position *i* of the Experiment's Opening suite, played twice
+  with colours swapped. Opening suite `v1` is the standard position plus eleven main lines, published in
+  `docs/thesis/experiments.md`; `GET /api/experiments` names each Experiment's `opening_suite`. Games
+  queued together are played in the order queued. `GET /api/queue` serves the running Game, the number
+  queued and the spend so far, and `POST /api/queue/stop-after-current` / `POST /api/queue/resume`
+  stop and restart the worker between Games. The app shell shows all of this as a status line with a
+  "Stop after current Game" button. Every newly queued Game gets a sampling seed, served as `seed` by
+  `GET /api/games/{id}` and sent with its model calls to `gpt-4.1-mini` (the one deployment known to
+  accept it). Migration `0011` (expand-only) adds `experiments.opening_suite`, `games.queue_number`,
+  `games.seed` and the `queue_control` table.
 - The `text` Tool-call protocol, version 1 (#24, ADR-0007 amended): under a Harness version with
   protocol `text`, the Tools are described after the system prompt instead of sent as function
   definitions, every model call carries the stop sequence `</tool_call>`, and the Model writes one

@@ -1,26 +1,31 @@
 """Persistence ports for configuration (Experiments, Agents) and played Games."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from decimal import Decimal
 from typing import Protocol
 from uuid import UUID
 
 from kingsturn.application.game_read_model import GameReadModel
 from kingsturn.domain.games import GameEnding, GameSeats
 from kingsturn.domain.harness import Agent
+from kingsturn.domain.opening_suite import DEFAULT_OPENING_SUITE
 from kingsturn.domain.turns import ForfeitReason, TurnOutcome, TurnRecord
 
 
 @dataclass(frozen=True)
 class ExperimentReadModel:
-    """An Experiment as read: its id, name and the Agents it includes, with their Harness versions.
+    """An Experiment as read: its id, name, Opening suite and Agents, with their Harness versions.
 
     The Agents are domain values (``domain/harness.py``), in the order the database returns them.
+    ``opening_suite`` is the version of the Opening suite its Game pairs start from (#26).
     """
 
     id: UUID
     name: str
     agents: tuple[Agent, ...]
+    opening_suite: str = DEFAULT_OPENING_SUITE
 
 
 class ConfigurationRepository(Protocol):
@@ -28,6 +33,10 @@ class ConfigurationRepository(Protocol):
 
     def get_agent(self, agent_id: UUID) -> Agent | None:
         """The Agent with its Harness version, or ``None``."""
+        ...
+
+    def get_experiment(self, experiment_id: UUID) -> ExperimentReadModel | None:
+        """The Experiment with its Agents, or ``None``."""
         ...
 
     def list_experiments(self) -> list[ExperimentReadModel]:
@@ -77,6 +86,31 @@ class RunningGame(GameSeats):
     turn_in_progress: TurnRecord | None = None
 
 
+@dataclass(frozen=True)
+class RunningGameSummary:
+    """The running Game as the queue status names it: its id and who plays it."""
+
+    game_id: UUID
+    white_name: str
+    black_name: str
+
+
+@dataclass(frozen=True)
+class QueueStatus:
+    """The Game queue at a glance (#26, product design §3).
+
+    ``running`` is the Game being played (``None`` if none), ``queued`` how many wait, and
+    ``spend_usd`` the sum of every priced model call stored so far, across all Games (unpriced
+    calls add nothing; the Turn in progress is not yet stored). ``stop_requested`` says the worker
+    claims no further Game once the running one is over.
+    """
+
+    running: RunningGameSummary | None
+    queued: int
+    spend_usd: Decimal
+    stop_requested: bool
+
+
 class GameRepository(Protocol):
     """Stores a Game through its life: queued, running (one Turn at a time), finished or aborted.
 
@@ -95,8 +129,18 @@ class GameRepository(Protocol):
         """Record a new queued Game, waiting for a worker, and return its id."""
         ...
 
+    def queue_games(self, games: Sequence[GameSeats], *, queued_at: datetime) -> list[UUID]:
+        """Record queued Games in one transaction and return their ids, in the order given.
+
+        Workers claim them in that order (#26), after every Game queued before them.
+        """
+        ...
+
     def claim_next_queued(self, *, claimed_at: datetime) -> ClaimedGame | None:
         """Take the oldest queued Game and mark it running, or ``None`` if none is waiting.
+
+        Oldest by queue time; Games queued at the same time are taken in the order they were
+        queued (#26).
 
         Atomic: two callers, in one process or many, never receive the same Game. This is the only
         way a Game starts (ADR-0019).
@@ -145,4 +189,27 @@ class GameRepository(Protocol):
         The read model (CONTEXT.md: Game read model): what the HTTP API serves and the Export
         bundle will be built from. A running Game reads with the Turns stored so far (#105).
         """
+        ...
+
+
+class GameQueue(Protocol):
+    """The Game queue's controls and status (#26): what the status line shows and changes.
+
+    Stored, not held in memory, so it holds whichever process runs the worker (ADR-0019).
+    """
+
+    def queue_status(self) -> QueueStatus:
+        """The running Game, the number queued, the spend so far and the stop request."""
+        ...
+
+    def stop_requested(self) -> bool:
+        """Whether the worker should claim no further Game."""
+        ...
+
+    def stop_after_current(self) -> None:
+        """Ask the worker to finish the running Game, if any, and then claim none. Idempotent."""
+        ...
+
+    def resume(self) -> None:
+        """Let the worker claim queued Games again. Idempotent."""
         ...

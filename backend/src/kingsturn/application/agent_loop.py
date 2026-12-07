@@ -88,19 +88,21 @@ async def play_turn(
     price_table: PriceTable = CURRENT_PRICE_TABLE,
     on_progress: TurnProgress = _no_progress,
     note_received: str | None = None,
+    seed: int | None = None,
 ) -> TurnRecord:
     """Play one Turn for ``agent`` in ``board``'s position and return its full record.
 
     Model calls are priced with ``price_table``; production uses the current table by default.
     ``on_progress`` is told the record after each model call and tool call (#123).
     ``note_received`` is the Note shown in ``turn_message``, recorded on the Turn (#23).
+    ``seed`` is the Game's sampling seed, put on every model request (#26).
     """
     record = start_turn(agent, board, turn_message, note_received)
     try:
         async with tool_server.open(
             TurnTools(board, agent.harness.turn_budget.max_note_chars), agent.harness.tool_set
         ) as session:
-            await _Turn(agent, record, session, model_client, price_table, on_progress).run()
+            await _Turn(agent, record, session, model_client, price_table, on_progress, seed).run()
     except Exception as error:
         event = InfrastructureEvent.internal_error(error)
         if record.outcome != TurnOutcome.MOVE:
@@ -125,8 +127,10 @@ class _Turn:
         model_client: ModelClient,
         price_table: PriceTable,
         on_progress: TurnProgress,
+        seed: int | None,
     ) -> None:
         self._agent = agent
+        self._seed = seed
         self._harness = agent.harness
         self._budget = agent.harness.turn_budget
         self._record = record
@@ -162,6 +166,7 @@ class _Turn:
             reasoning_effort=self._harness.reasoning_effort,
             max_output_tokens=self._budget.max_output_tokens,
             stop=STOP_SEQUENCES if self._text else (),
+            seed=self._seed,
         )
         try:
             response = await self._model_client.complete(request)

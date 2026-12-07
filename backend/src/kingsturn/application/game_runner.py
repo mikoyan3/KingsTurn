@@ -88,6 +88,7 @@ async def _play(
                 tool_server,
                 on_progress=lambda so_far: lifecycle.record_turn_in_progress(game_id, so_far),
                 note_received=note,
+                seed=game.seed,
             )
         lifecycle.record_turn(game_id, turn)
         if turn.outcome == TurnOutcome.ABORTED:

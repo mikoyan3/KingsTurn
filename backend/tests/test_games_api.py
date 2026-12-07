@@ -47,6 +47,8 @@ from kingsturn.config import Settings
 from kingsturn.main import AppDependencies, create_app
 
 FOOLS_MATE = ["f3", "e5", "g4", "Qh4#"]
+SEED = 7
+"""Every Game these tests queue gets this sampling seed, so the served JSON is reproducible."""
 GOLDEN_GAME = Path(__file__).parent / "fixtures" / "golden" / "game_every_field_family.json"
 
 
@@ -59,8 +61,8 @@ def fake() -> FakeModelClient:
 def api(database: Database, fake: FakeModelClient) -> Iterator[TestClient]:
     seed_slice_one(database)
     settings = Settings(game_poll_interval_seconds=0.01)
-    app = create_app(settings, AppDependencies(database=database, model_client=fake))
-    with TestClient(app) as client:
+    dependencies = AppDependencies(database=database, model_client=fake, seed_source=lambda: SEED)
+    with TestClient(create_app(settings, dependencies)) as client:
         yield client
 
 

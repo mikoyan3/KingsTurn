@@ -53,6 +53,14 @@ const turnCost = usd(4)
 const gameCost = usd(2)
 const grouped = new Intl.NumberFormat('en-US')
 
+/**
+ * Money spent so far (the Game queue's status line): 4 decimals below one dollar, where the first
+ * Turns cost fractions of a cent, then 2. `0.00072` → `$0.0007`, `12.345` → `$12.35`.
+ */
+export function formatSpend(amountUsd: number): string {
+  return (amountUsd < 1 ? turnCost : gameCost).format(amountUsd)
+}
+
 /** Cost of one Turn: `0.00123` → `$0.0012`. */
 export function formatTurnCost(amountUsd: number): string {
   return turnCost.format(amountUsd)

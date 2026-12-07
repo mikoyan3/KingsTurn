@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from kingsturn import __version__
 from kingsturn.adapters.engine.stockfish import StockfishReferee, find_stockfish
-from kingsturn.adapters.http import evaluations, games, health
+from kingsturn.adapters.http import evaluations, games, health, queue
 from kingsturn.adapters.mcp.server import McpToolServer
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.repositories import (
@@ -21,6 +21,7 @@ from kingsturn.adapters.persistence.repositories import (
 )
 from kingsturn.adapters.providers.foundry import FoundryModelClient, entra_token_provider
 from kingsturn.application.game_evaluation import GameEvaluator
+from kingsturn.application.game_queue import SeedSource, draw_seed
 from kingsturn.application.game_worker import GameWorker
 from kingsturn.application.ports.model_client import ModelClient
 from kingsturn.application.ports.referee import Referee
@@ -44,6 +45,8 @@ class AppDependencies:
     referee: Referee | None = None
     # The settings the worker evaluates every finished Game with (#125).
     referee_settings: RefereeSettings = REFEREE_SETTINGS_V1
+    # Draws each queued Game's sampling seed (#26); tests pin it so served JSON is reproducible.
+    seed_source: SeedSource = draw_seed
 
     @classmethod
     def from_settings(cls, settings: Settings) -> "AppDependencies":
@@ -81,6 +84,7 @@ def _game_worker(settings: Settings, dependencies: AppDependencies) -> GameWorke
         request_context=bound_request_id,
         evaluator=evaluator,
         referee_settings=dependencies.referee_settings,
+        queue=games,
     )
 
 
@@ -125,6 +129,7 @@ def create_app(
         None if dependencies.database is None else SqlGameRepository(dependencies.database)
     )
     app.state.evaluation_repository = app.state.game_repository
+    app.state.game_queue = app.state.game_repository
     app.state.now = _now
     app.state.configuration_repository = (
         None if dependencies.database is None else SqlConfigurationRepository(dependencies.database)
@@ -141,6 +146,7 @@ def create_app(
     app.include_router(health.router, prefix="/api")
     app.include_router(games.router, prefix="/api")
     app.include_router(evaluations.router, prefix="/api")
+    app.include_router(queue.router, prefix="/api")
     return app
 
 

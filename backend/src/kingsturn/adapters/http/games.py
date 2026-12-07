@@ -8,6 +8,7 @@ import chess
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, computed_field
 
+from kingsturn.application.game_queue import queue_single_game
 from kingsturn.application.game_read_model import (
     GameReadModel,
     InfrastructureEventReadModel,
@@ -18,7 +19,7 @@ from kingsturn.application.game_read_model import (
 )
 from kingsturn.application.ports.games import ConfigurationRepository, GameRepository
 from kingsturn.domain.chess_rules import IllegalMoveKind
-from kingsturn.domain.games import GameStatus
+from kingsturn.domain.games import GameSeats, GameStatus
 from kingsturn.domain.harness import Agent, HarnessVersion, TurnBudget
 
 router = APIRouter(tags=["games"])
@@ -101,6 +102,10 @@ class ExperimentResponse(_Response):
 
     id: UUID
     name: str
+    opening_suite: str = Field(
+        description="The version of the Opening suite its Game pairs start from "
+        "(docs/thesis/experiments.md)."
+    )
     agents: list[AgentResponse]
 
 
@@ -371,6 +376,10 @@ class GameResponse(_Response):
     pgn: str | None
     started_at: datetime
     finished_at: datetime | None
+    seed: int | None = Field(
+        description="The sampling seed drawn when the Game was queued, sent with its model calls "
+        "where the Provider accepts one. ``null`` for Games queued before seeds existed."
+    )
     turns: list[TurnResponse]
     turn_in_progress: TurnInProgressResponse | None = Field(
         description="The Turn being played while the Game is ``running``, with its tool calls so "
@@ -412,6 +421,7 @@ class GameResponse(_Response):
             pgn=game.pgn,
             started_at=game.started_at,
             finished_at=game.finished_at,
+            seed=game.seed,
             turns=[TurnResponse.of(turn) for turn in game.turns],
             turn_in_progress=None
             if game.turn_in_progress is None
@@ -446,6 +456,7 @@ def list_experiments(request: Request) -> list[ExperimentResponse]:
         ExperimentResponse(
             id=experiment.id,
             name=experiment.name,
+            opening_suite=experiment.opening_suite,
             agents=[AgentResponse.of(agent) for agent in experiment.agents],
         )
         for experiment in experiments
@@ -477,12 +488,11 @@ async def start_game(body: StartGameRequest, request: Request) -> GameCreatedRes
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "Both Agents must belong to the Experiment."
         )
-    game_id = _game_repository(request).queue_game(
-        experiment_id=body.experiment_id,
-        white=white,
-        black=black,
-        start_fen=chess.STARTING_FEN,
+    game_id = queue_single_game(
+        _game_repository(request),
+        GameSeats(body.experiment_id, white, black, chess.STARTING_FEN),
         queued_at=datetime.now(UTC),
+        seed=dependencies.seed_source,
     )
     return GameCreatedResponse(id=game_id, status=str(GameStatus.QUEUED))
 

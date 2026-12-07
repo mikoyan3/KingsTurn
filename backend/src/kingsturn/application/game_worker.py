@@ -24,7 +24,7 @@ from uuid import UUID
 from kingsturn.application.game_evaluation import GameEvaluator, GameNotEvaluable
 from kingsturn.application.game_lifecycle import Clock, GameLifecycle
 from kingsturn.application.game_runner import play_recorded_game
-from kingsturn.application.ports.games import GameRepository
+from kingsturn.application.ports.games import GameQueue, GameRepository
 from kingsturn.application.ports.model_client import ModelClient
 from kingsturn.application.ports.tools import ToolServer
 from kingsturn.domain.referee import REFEREE_SETTINGS_V1, RefereeSettings
@@ -54,6 +54,7 @@ class GameWorker:
         request_context: RequestContext = _no_request_context,
         evaluator: GameEvaluator | None = None,
         referee_settings: RefereeSettings = REFEREE_SETTINGS_V1,
+        queue: GameQueue | None = None,
     ) -> None:
         self._lifecycle = GameLifecycle(games, now)
         self._model_client = model_client
@@ -63,13 +64,19 @@ class GameWorker:
         self._request_context = request_context
         self._evaluator = evaluator
         self._referee_settings = referee_settings
+        self._queue = queue
 
     async def run_once(self) -> UUID | None:
         """Claim the oldest queued Game and play it. Return its id, or ``None`` if none waits.
 
         A Game that fails is already marked aborted and its cause logged; it still counts as played,
         so the next one is claimed at once. Only a failure to claim raises.
+
+        Claims nothing while "Stop after current Game" is requested through ``queue`` (#26): the
+        request is read before each claim, so the Game being played is never interrupted.
         """
+        if self._queue is not None and self._queue.stop_requested():
+            return None
         claimed = self._lifecycle.claim_next()
         if claimed is None:
             return None

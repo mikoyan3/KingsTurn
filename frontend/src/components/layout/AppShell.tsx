@@ -1,6 +1,7 @@
 import { NavLink, Outlet } from 'react-router'
 import { buttonVariants } from '@/components/ui/button.tsx'
 import { ApiStatus } from './ApiStatus.tsx'
+import { QueueStatusLine } from './QueueStatusLine.tsx'
 
 /** Top-level screens (product design §2), in navigation order. */
 const SCREENS = [
@@ -11,7 +12,10 @@ const SCREENS = [
   { to: '/compare', label: 'Compare' },
 ] as const
 
-/** App frame: header with the main navigation and API status, then the current screen. */
+/**
+ * App frame: header with the main navigation and API status, the Game queue's status line, then the
+ * current screen.
+ */
 export function AppShell() {
   return (
     <div className="flex min-h-svh flex-col">
@@ -39,6 +43,9 @@ export function AppShell() {
           <div className="ml-auto">
             <ApiStatus />
           </div>
+        </div>
+        <div className="mx-auto w-full max-w-7xl px-6 pb-2">
+          <QueueStatusLine />
         </div>
       </header>
       <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-8">
