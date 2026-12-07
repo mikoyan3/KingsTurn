@@ -20,3 +20,38 @@ export async function postJson<T>(path: string): Promise<T> {
   if (!response.ok) throw new Error(`POST ${path} failed: HTTP ${response.status}`)
   return (await response.json()) as T
 }
+
+/**
+ * Send `body` as JSON with `method` and parse the JSON response. Throws on a non-2xx response,
+ * with the API's `detail` as the message when it gives one as text (422, 404, 409).
+ */
+export async function sendJson<T>(method: string, path: string, body: unknown): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!response.ok) {
+    const detail: unknown = await response
+      .json()
+      .then((payload: { detail?: unknown }) => payload.detail)
+      .catch(() => undefined)
+    throw new Error(describeDetail(detail) ?? `${method} ${path} failed: HTTP ${response.status}`)
+  }
+  return (await response.json()) as T
+}
+
+/**
+ * The API's `detail` as one line: a string as it is, a FastAPI validation list as
+ * `field.path: message` entries (the leading `body` dropped), anything else as `null`.
+ */
+function describeDetail(detail: unknown): string | null {
+  if (typeof detail === 'string') return detail
+  if (!Array.isArray(detail)) return null
+  const entries = detail.flatMap((entry: { loc?: unknown; msg?: unknown }) => {
+    if (typeof entry.msg !== 'string') return []
+    const loc = Array.isArray(entry.loc) ? entry.loc.filter((part) => part !== 'body') : []
+    return [loc.length > 0 ? `${loc.join('.')}: ${entry.msg}` : entry.msg]
+  })
+  return entries.length > 0 ? entries.join('; ') : null
+}

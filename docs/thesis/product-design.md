@@ -178,7 +178,9 @@ See [ADR-0014](../adr/0014-frontend-component-stack.md).
   - name;
   - system prompt;
   - Turn message template, with placeholders `{fen}`, `{side_to_move}`, `{move_number}`,
-    `{last_move}`, `{note}`, `{tools}`;
+    `{opponent_last_move}` (as built in #28: the Note, if any, always follows the rendered template,
+    and the Tools are not a placeholder: `native` sends them as function definitions, `text` describes
+    them after the system prompt);
   - Tool-call protocol;
   - Tool set;
   - temperature;
@@ -188,7 +190,8 @@ See [ADR-0014](../adr/0014-frontend-component-stack.md).
   old one.
 - **Every new version requires a "what changed and why" note.**
 - **Preview:** shows the exact system prompt and Turn message a Model would receive for a sample
-  position, in both protocols.
+  position (after 1. e4 e5 2. Nf3), under the draft's protocol; switching the protocol and previewing
+  again shows the other (#28). A Tool set with `+memory` shows a sample Note.
 - **Compare:** a side-by-side diff of two versions (text diff for prompts and templates, a table for
   settings).
 - **Export:** a version can be exported as JSON.

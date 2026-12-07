@@ -59,6 +59,12 @@ TURN_MESSAGE_TEMPLATE = (
 
 V2_SYSTEM_PROMPT = SYSTEM_PROMPT.replace("Three illegal moves", "Five illegal moves")
 
+V1_CHANGE_NOTE = "The first Harness version (Slice 1)."
+V2_CHANGE_NOTE = (
+    "Raised the Illegal move attempt limit from 3 to 5, and the system prompt with it, "
+    "for the baseline."
+)
+
 NO_TOOL_CALL_REMINDER = "You did not call a tool. Submit your move by calling the submit_move tool."
 
 
@@ -75,6 +81,8 @@ def seed_slice_one(database: Database) -> None:
             system_prompt=SYSTEM_PROMPT,
             max_illegal_move_attempts=3,
             agent_ids=AGENT_IDS,
+            change_note=V1_CHANGE_NOTE,
+            based_on_id=None,
         )
         _seed(
             session,
@@ -86,6 +94,8 @@ def seed_slice_one(database: Database) -> None:
             system_prompt=V2_SYSTEM_PROMPT,
             max_illegal_move_attempts=5,
             agent_ids=V2_AGENT_IDS,
+            change_note=V2_CHANGE_NOTE,
+            based_on_id=HARNESS_VERSION_ID,
         )
 
 
@@ -100,6 +110,8 @@ def _seed(
     system_prompt: str,
     max_illegal_move_attempts: int,
     agent_ids: dict[str, UUID],
+    change_note: str,
+    based_on_id: UUID | None,
 ) -> None:
     harness = session.get(HarnessVersionRow, harness_id)
     if harness is None:
@@ -119,6 +131,8 @@ def _seed(
             max_malformed_tool_calls=3,
             max_note_chars=500,
             created_at=seeded_at,
+            based_on_id=based_on_id,
+            change_note=change_note,
         )
         session.add(harness)
     agents = []

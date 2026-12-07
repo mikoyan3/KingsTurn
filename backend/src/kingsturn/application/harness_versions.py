@@ -1,0 +1,133 @@
+"""Making a new Harness version from an existing one (#28, product design §7, ADR-0006).
+
+A stored version never changes. "New version from this" sends the whole changed configuration with
+a "what changed and why" note; it is stored as a new version linked to the one it came from.
+
+Preview renders exactly what a Model would receive for a sample position: the system prompt (under
+``text``, followed by the protocol and the Tools, as the Agent loop builds it) and the Turn message.
+A draft is stored only if it can be previewed, so a version that could never be played (an unknown
+Tool set, a template that does not render) is refused before it exists.
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass, replace
+from datetime import datetime
+from uuid import UUID, uuid4
+
+import chess
+
+from kingsturn.application.ports.harness_versions import (
+    HarnessVersionEntry,
+    HarnessVersionRepository,
+)
+from kingsturn.application.ports.tools import ToolServer
+from kingsturn.application.text_protocol import text_system_prompt
+from kingsturn.application.turn_tools import TurnTools
+from kingsturn.domain.harness import (
+    HarnessVersion,
+    ToolCallProtocol,
+    TurnSituation,
+    render_turn_message,
+)
+
+SAMPLE_MOVES = ("e4", "e5", "Nf3")
+"""The preview's sample position: after 1. e4 e5 2. Nf3, Black to move."""
+SAMPLE_NOTE = "Plan: develop the kingside and castle."
+"""The Note shown in the preview when the Tool set lets the Agent write one (``write_note``)."""
+
+
+class InvalidHarnessVersion(Exception):  # noqa: N818 - domain wording
+    """The draft cannot be stored as a Harness version; the message says why."""
+
+
+class UnknownHarnessVersion(Exception):  # noqa: N818 - domain wording
+    """There is no Harness version with this id."""
+
+
+@dataclass(frozen=True)
+class HarnessPreview:
+    """What a Model would receive in the sample position under a Harness version.
+
+    ``function_names`` are the Tools sent as native function definitions (none under ``text``,
+    where they are described in the system prompt instead).
+    """
+
+    fen: str
+    system_prompt: str
+    turn_message: str
+    function_names: tuple[str, ...]
+
+
+def sample_board() -> chess.Board:
+    board = chess.Board()
+    for san in SAMPLE_MOVES:
+        board.push_san(san)
+    return board
+
+
+async def preview_harness_version(draft: HarnessVersion, tool_server: ToolServer) -> HarnessPreview:
+    """The exact prompts of ``draft`` in the sample position. Raises ``InvalidHarnessVersion``."""
+    board = sample_board()
+    try:
+        async with tool_server.open(TurnTools(board), draft.tool_set) as session:
+            functions = session.functions
+    except ValueError as error:  # the Tool server knows no such Tool set
+        raise InvalidHarnessVersion(str(error)) from error
+    names = tuple(function.name for function in functions)
+    situation = TurnSituation(
+        fen=board.fen(),
+        side_to_move="Black",
+        move_number=board.fullmove_number,
+        opponent_last_move=SAMPLE_MOVES[-1],
+        note=SAMPLE_NOTE if "write_note" in names else None,
+    )
+    turn_message = _render(draft.turn_message_template, situation)
+    if draft.tool_call_protocol is ToolCallProtocol.TEXT:
+        return HarnessPreview(
+            board.fen(), text_system_prompt(draft.system_prompt, functions), turn_message, ()
+        )
+    return HarnessPreview(board.fen(), draft.system_prompt, turn_message, names)
+
+
+def _render(template: str, situation: TurnSituation) -> str:
+    try:
+        return render_turn_message(template, situation)
+    except (KeyError, IndexError) as error:
+        raise InvalidHarnessVersion(
+            f"The Turn message template has an unknown placeholder: {{{error.args[0]}}}"
+        ) from error
+    except (ValueError, AttributeError) as error:
+        raise InvalidHarnessVersion(
+            f"The Turn message template cannot be rendered: {error}"
+        ) from error
+
+
+async def create_harness_version(
+    versions: HarnessVersionRepository,
+    tool_server: ToolServer,
+    draft: HarnessVersion,
+    *,
+    based_on_id: UUID,
+    change_note: str,
+    now: Callable[[], datetime],
+) -> HarnessVersionEntry:
+    """Store ``draft`` as a new version made from ``based_on_id``, under a fresh id.
+
+    Raises ``InvalidHarnessVersion`` without a change note or if the draft cannot be previewed,
+    ``UnknownHarnessVersion`` if ``based_on_id`` names no version, and the repository's
+    ``HarnessVersionNameTaken``.
+    """
+    note = change_note.strip()
+    if not note:
+        raise InvalidHarnessVersion("A new Harness version needs a note on what changed and why.")
+    await preview_harness_version(draft, tool_server)
+    if versions.get_harness_version(based_on_id) is None:
+        raise UnknownHarnessVersion(f"No Harness version {based_on_id}")
+    entry = HarnessVersionEntry(
+        version=replace(draft, id=uuid4()),
+        based_on_id=based_on_id,
+        change_note=note,
+        created_at=now(),
+    )
+    versions.add_harness_version(entry)
+    return entry

@@ -1,0 +1,49 @@
+import { type HarnessVersion, harnessExportUrl } from '@/api/harnessVersions.ts'
+import { Button, buttonVariants } from '@/components/ui/button.tsx'
+import { formatDate } from '@/lib/format.ts'
+
+/** Every Harness version, oldest first, with its change note and the version it was made from. */
+export function HarnessVersionList({
+  versions,
+  onNewVersion,
+}: {
+  versions: HarnessVersion[]
+  onNewVersion: (version: HarnessVersion) => void
+}) {
+  const names = new Map(versions.map((version) => [version.id, version.name]))
+  return (
+    <ul aria-label="Harness versions" className="flex flex-col gap-3">
+      {versions.map((version) => (
+        <li key={version.id} className="rounded-lg border p-4">
+          <h2 className="font-heading text-lg font-medium">{version.name}</h2>
+          <p className="text-sm text-muted-foreground">
+            {version.based_on_id === null
+              ? `First version, ${formatDate(version.created_at)}`
+              : `Made from ${names.get(version.based_on_id) ?? 'an unknown version'} on ${formatDate(version.created_at)}`}
+            {' · '}
+            {version.tool_call_protocol} · Tool set {version.tool_set}
+          </p>
+          {version.change_note && <p className="mt-2 text-sm">{version.change_note}</p>}
+          <div className="mt-3 flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label={`New version from ${version.name}`}
+              onClick={() => onNewVersion(version)}
+            >
+              New version from this
+            </Button>
+            <a
+              href={harnessExportUrl(version.id)}
+              download
+              aria-label={`Export ${version.name} as JSON`}
+              className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+            >
+              Export JSON
+            </a>
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+}
