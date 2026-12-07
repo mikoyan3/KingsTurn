@@ -6,14 +6,8 @@ from uuid import UUID
 
 import chess
 from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import BaseModel, ConfigDict, PrivateAttr, computed_field
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, computed_field
 
-from kingsturn.adapters.persistence.database import Database
-from kingsturn.adapters.persistence.repositories import (
-    SqlConfigurationRepository,
-    SqlGameRepository,
-)
-from kingsturn.adapters.persistence.tables import AgentRow, HarnessVersionRow
 from kingsturn.application.game_read_model import (
     GameReadModel,
     InfrastructureEventReadModel,
@@ -21,9 +15,10 @@ from kingsturn.application.game_read_model import (
     ToolCallReadModel,
     TurnReadModel,
 )
-from kingsturn.application.ports.games import GameRepository
+from kingsturn.application.ports.games import ConfigurationRepository, GameRepository
+from kingsturn.domain.chess_rules import IllegalMoveKind
 from kingsturn.domain.games import GameStatus
-from kingsturn.domain.harness import Agent
+from kingsturn.domain.harness import Agent, HarnessVersion, TurnBudget
 
 router = APIRouter(tags=["games"])
 
@@ -41,6 +36,16 @@ class TurnBudgetResponse(_Response):
     max_malformed_tool_calls: int
     max_note_chars: int
 
+    @classmethod
+    def of(cls, budget: TurnBudget) -> "TurnBudgetResponse":
+        return cls(
+            max_model_calls=budget.max_model_calls,
+            max_output_tokens=budget.max_output_tokens,
+            max_illegal_move_attempts=budget.max_illegal_move_attempts,
+            max_malformed_tool_calls=budget.max_malformed_tool_calls,
+            max_note_chars=budget.max_note_chars,
+        )
+
 
 class HarnessVersionResponse(_Response):
     """A frozen Harness version."""
@@ -57,12 +62,18 @@ class HarnessVersionResponse(_Response):
     turn_budget: TurnBudgetResponse
 
     @classmethod
-    def of(cls, row: HarnessVersionRow) -> "HarnessVersionResponse":
-        return cls.model_validate(
-            {
-                **{name: getattr(row, name) for name in cls.model_fields if name != "turn_budget"},
-                "turn_budget": TurnBudgetResponse.model_validate(row),
-            }
+    def of(cls, version: HarnessVersion) -> "HarnessVersionResponse":
+        return cls(
+            id=version.id,
+            name=version.name,
+            system_prompt=version.system_prompt,
+            turn_message_template=version.turn_message_template,
+            no_tool_call_reminder=version.no_tool_call_reminder,
+            tool_set=version.tool_set,
+            tool_call_protocol=str(version.tool_call_protocol),
+            temperature=version.temperature,
+            reasoning_effort=version.reasoning_effort,
+            turn_budget=TurnBudgetResponse.of(version.turn_budget),
         )
 
 
@@ -75,12 +86,12 @@ class AgentResponse(_Response):
     harness_version: HarnessVersionResponse
 
     @classmethod
-    def of(cls, row: AgentRow) -> "AgentResponse":
+    def of(cls, agent: Agent) -> "AgentResponse":
         return cls(
-            id=row.id,
-            name=row.name,
-            model=row.model,
-            harness_version=HarnessVersionResponse.of(row.harness_version),
+            id=agent.id,
+            name=agent.name,
+            model=agent.model,
+            harness_version=HarnessVersionResponse.of(agent.harness),
         )
 
 
@@ -143,6 +154,27 @@ class ModelCallResponse(_Response):
         )
 
 
+_ILLEGAL_MOVE_KIND_NOTES = {
+    IllegalMoveKind.ALREADY_PLAYED: "names a move already played in this Game; takes precedence",
+}
+"""What the API docs add to a kind's name where it needs more than the name (#106)."""
+
+
+def _illegal_move_kind_description() -> str:
+    """The Illegal move kind field's OpenAPI description, listing every value of the enumeration."""
+    names = [
+        f"``{kind}``"
+        + (f" ({_ILLEGAL_MOVE_KIND_NOTES[kind]})" if kind in _ILLEGAL_MOVE_KIND_NOTES else "")
+        for kind in IllegalMoveKind
+    ]
+    listed = ", ".join(names[:-1]) + " or " + names[-1]
+    return (
+        "Why the move was rejected, when ``validity`` is ``illegal_move``: one of "
+        f"{listed}. ``null`` for accepted moves, other tools, and calls recorded before this field "
+        "existed."
+    )
+
+
 class ToolCallResponse(_Response):
     """One tool call, in order within the Turn."""
 
@@ -154,12 +186,7 @@ class ToolCallResponse(_Response):
     result: str
     validity: str
     nul_replaced: bool
-    illegal_move_kind: str | None
-    """Why the move was rejected, when ``validity`` is ``illegal_move``: one of ``already_played``
-    (names a move already played in this Game; takes precedence), ``no_own_piece``,
-    ``piece_cannot_move_there``, ``path_blocked``, ``leaves_king_in_check``, ``ambiguous`` or
-    ``unreadable``. ``null`` for accepted moves, other tools, and calls recorded before this field
-    existed."""
+    illegal_move_kind: str | None = Field(description=_illegal_move_kind_description())
     notation_mismatch: bool | None
     """On the call that submitted an accepted move: ``true`` when a SAN capture (``x``), check
     (``+``) or mate (``#``) sign in the text contradicts the board, ``false`` when none does (an
@@ -347,11 +374,12 @@ class GameResponse(_Response):
         return response
 
 
-def _database(request: Request) -> Database:
-    database: Database | None = request.app.state.dependencies.database
-    if database is None:
+def _configuration(request: Request) -> ConfigurationRepository:
+    """The configuration repository the app was built with, or 503 without a database (main.py)."""
+    configuration: ConfigurationRepository | None = request.app.state.configuration_repository
+    if configuration is None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "No database is configured.")
-    return database
+    return configuration
 
 
 def _game_repository(request: Request) -> GameRepository:
@@ -365,12 +393,14 @@ def _game_repository(request: Request) -> GameRepository:
 @router.get("/experiments")
 def list_experiments(request: Request) -> list[ExperimentResponse]:
     """Every Experiment with its Agents and their Harness versions."""
-    rows = SqlConfigurationRepository(_database(request)).list_experiments()
+    experiments = _configuration(request).list_experiments()
     return [
         ExperimentResponse(
-            id=row.id, name=row.name, agents=[AgentResponse.of(a) for a in row.agents]
+            id=experiment.id,
+            name=experiment.name,
+            agents=[AgentResponse.of(agent) for agent in experiment.agents],
         )
-        for row in rows
+        for experiment in experiments
     ]
 
 
@@ -384,11 +414,10 @@ async def start_game(body: StartGameRequest, request: Request) -> GameCreatedRes
     forfeited by exceeding its Turn budget loses the Game; a Provider that stays unavailable, or an
     internal error while a Turn is played, aborts it without a result.
     """
-    database = _database(request)
+    configuration = _configuration(request)
     dependencies = request.app.state.dependencies
     if dependencies.model_client is None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "No model client is configured.")
-    configuration = SqlConfigurationRepository(database)
     members = configuration.experiment_agent_ids(body.experiment_id)
     if members is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such Experiment.")
@@ -400,7 +429,7 @@ async def start_game(body: StartGameRequest, request: Request) -> GameCreatedRes
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_CONTENT, "Both Agents must belong to the Experiment."
         )
-    game_id = SqlGameRepository(database).queue_game(
+    game_id = _game_repository(request).queue_game(
         experiment_id=body.experiment_id,
         white=white,
         black=black,

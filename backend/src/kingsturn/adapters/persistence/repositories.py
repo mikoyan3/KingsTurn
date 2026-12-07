@@ -24,7 +24,12 @@ from kingsturn.application.game_read_model import (
     ToolCallReadModel,
     TurnReadModel,
 )
-from kingsturn.application.ports.games import ClaimedGame, GameNoLongerRunning, RunningGame
+from kingsturn.application.ports.games import (
+    ClaimedGame,
+    ExperimentReadModel,
+    GameNoLongerRunning,
+    RunningGame,
+)
 from kingsturn.domain.chess_rules import IllegalMoveKind, Termination
 from kingsturn.domain.games import DecidedEnding, GameEnding, GameStatus
 from kingsturn.domain.harness import (
@@ -112,7 +117,7 @@ class SqlConfigurationRepository:
             row = session.get(ExperimentRow, experiment_id)
             return None if row is None else frozenset(agent.id for agent in row.agents)
 
-    def list_experiments(self) -> list[ExperimentRow]:
+    def list_experiments(self) -> list[ExperimentReadModel]:
         """Every Experiment with its Agents and their Harness versions, oldest first."""
         with Session(self._database.engine) as session:
             statement = (
@@ -120,7 +125,14 @@ class SqlConfigurationRepository:
                 .options(selectinload(ExperimentRow.agents))
                 .order_by(ExperimentRow.created_at)
             )
-            return list(session.scalars(statement))
+            return [
+                ExperimentReadModel(
+                    id=row.id,
+                    name=row.name,
+                    agents=tuple(agent_from_row(agent) for agent in row.agents),
+                )
+                for row in session.scalars(statement)
+            ]
 
 
 class SqlGameRepository:

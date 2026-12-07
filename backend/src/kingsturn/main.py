@@ -14,7 +14,10 @@ from kingsturn import __version__
 from kingsturn.adapters.http import games, health
 from kingsturn.adapters.mcp.server import McpToolServer
 from kingsturn.adapters.persistence.database import Database
-from kingsturn.adapters.persistence.repositories import SqlGameRepository
+from kingsturn.adapters.persistence.repositories import (
+    SqlConfigurationRepository,
+    SqlGameRepository,
+)
 from kingsturn.adapters.providers.foundry import FoundryModelClient, entra_token_provider
 from kingsturn.application.game_worker import GameWorker
 from kingsturn.application.ports.model_client import ModelClient
@@ -94,8 +97,12 @@ def create_app(
     )
     app.state.settings = settings
     app.state.dependencies = dependencies
+    # The HTTP adapter reads its repositories from here, never from the database (#106).
     app.state.game_repository = (
         None if dependencies.database is None else SqlGameRepository(dependencies.database)
+    )
+    app.state.configuration_repository = (
+        None if dependencies.database is None else SqlConfigurationRepository(dependencies.database)
     )
     app.add_middleware(
         CORSMiddleware,
