@@ -1016,3 +1016,23 @@ def test_an_orphan_whose_turn_had_its_move_accepted_is_still_aborted_without_the
     assert interrupted.infrastructure_events[-1].kind == "orphaned"
     assert game.pgn is not None
     assert "g4" not in game.pgn
+
+
+def test_an_orphan_whose_turn_had_reached_a_forfeit_is_aborted_without_its_reason(
+    seeded: Seeded,
+) -> None:
+    game_id = _running_game_after_f3_e5(seeded)
+    _turn_under_way(
+        seeded,
+        game_id,
+        outcome=TurnOutcome.FORFEIT,
+        forfeit_reason=ForfeitReason.ILLEGAL_MOVE_LIMIT,
+    )
+
+    asyncio.run(seeded.worker(FakeModelClient()).sweep())
+
+    game = seeded.games.read_game(game_id)
+    assert game is not None
+    assert (game.status, game.result, game.forfeit_reason) == ("aborted", None, None)
+    interrupted = game.turns[2]
+    assert (interrupted.outcome, interrupted.forfeit_reason) == ("aborted", None)

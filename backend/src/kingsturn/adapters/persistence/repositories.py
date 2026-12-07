@@ -2,6 +2,7 @@
 
 import dataclasses
 import json
+import logging
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
@@ -60,6 +61,8 @@ from kingsturn.domain.turns import (
     TurnOutcome,
     TurnRecord,
 )
+
+logger = logging.getLogger(__name__)
 
 NUL = "\x00"
 # SYMBOL FOR NULL: what a NUL character is stored as, since Postgres text rejects NUL (ADR-0017).
@@ -462,10 +465,24 @@ def _running_game(game: GameRow) -> RunningGame:
             if last is None or last.forfeit_reason is None
             else ForfeitReason(last.forfeit_reason)
         ),
-        turn_in_progress=None
-        if game.turn_in_progress is None or game.turn_in_progress.turn_record is None
-        else _turn_record_from_json(game.turn_in_progress.turn_record),
+        turn_in_progress=_saved_turn_record(game),
     )
+
+
+def _saved_turn_record(game: GameRow) -> TurnRecord | None:
+    """The full record of the Game's Turn in progress, or ``None`` without a readable one (#131).
+
+    A record that cannot be read (corrupt, or written before a record field was renamed) is logged
+    and treated as missing, so the sweep still closes the Game with an empty interrupted Turn.
+    """
+    saved = game.turn_in_progress
+    if saved is None or saved.turn_record is None:
+        return None
+    try:
+        return _turn_record_from_json(saved.turn_record)
+    except (ValueError, TypeError, KeyError):
+        logger.warning("Unreadable Turn in progress of Game %s; ignored", game.id, exc_info=True)
+        return None
 
 
 def _lock_running_game(session: Session, game_id: UUID) -> GameRow:

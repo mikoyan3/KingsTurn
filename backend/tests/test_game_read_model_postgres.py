@@ -321,3 +321,22 @@ def test_a_turn_in_progress_saved_without_its_full_record_is_swept_as_an_empty_t
     [turn] = game.turns
     assert (turn.outcome, turn.model_calls) == ("aborted", ())
     assert [e.kind for e in turn.infrastructure_events] == ["orphaned"]
+
+
+def test_an_unreadable_turn_in_progress_record_is_swept_as_an_empty_turn(
+    database: Database,
+) -> None:
+    # One bad record (corrupt, or written before a record field was renamed) must not stop the
+    # sweep from closing its Game, or any other.
+    games, game_id = running_game(database)
+    games.save_turn_in_progress(game_id, turn_with(model_calls=[model_call(1)]))
+    with database.engine.begin() as connection:
+        connection.execute(text("""UPDATE turns_in_progress SET turn_record = '{"ply": 1}'"""))
+
+    swept = GameLifecycle(games, now).sweep_orphaned()
+
+    assert swept == [game_id]
+    game = games.read_game(game_id)
+    assert game is not None
+    [turn] = game.turns
+    assert (turn.outcome, turn.model_calls) == ("aborted", ())

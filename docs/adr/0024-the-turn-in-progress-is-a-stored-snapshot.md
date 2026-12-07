@@ -61,8 +61,10 @@ have been billed, now stay in the trace and in the Game's cost.
 - **Still aborted.** A record that had already accepted a move or reached a Forfeit is stored as aborted, with
   no move: the worker died within milliseconds of storing it, and a Turn that was never stored never counts
   as played. Honouring the recorded ending would add sweep branches for that tiny window.
+  Aborting clears the move and any Forfeit reason, so the stored Turn never claims either.
 - **Fallback.** With no saved record (no model call yet, or a row from the #123 release), the interrupted
-  Turn is empty, as before.
+  Turn is empty, as before. So is a record that cannot be read (corrupt, or written before a record field
+  was renamed): it is logged and ignored, so one bad row never stops the sweep from closing its Game.
 - The last saved state is after the last model call or tool call, so a model call in flight when the
   worker died is still lost.
 
