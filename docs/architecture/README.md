@@ -126,7 +126,9 @@ frontend/src/
   load directly.
 - **Code splitting (#129):** the Game viewer is the only screen that needs Recharts, react-chessboard and
   chess.js, so `App.tsx` loads it with `React.lazy` inside a `Suspense` whose fallback is a "Loading…"
-  status in the app frame (header stays). The other screens stay in the entry chunk: they are small, and the
+  status in the app frame (header stays). A `ScreenErrorBoundary` around it catches a chunk that cannot be
+  downloaded (a tab left open across a deploy asks for a file that no longer exists): instead of React
+  unmounting the whole app, the header stays and the screen offers a Reload. The other screens stay in the entry chunk: they are small, and the
   navigation tests expect them at once. `vite.config.ts` adds two Rolldown `codeSplitting` groups: `charts`
   (Recharts and the libraries only it uses), so the viewer's chunk stays under Vite's 500 kB warning, and
   `react` (React, react-dom, scheduler, clsx) at a higher priority, because Rolldown otherwise pulls those

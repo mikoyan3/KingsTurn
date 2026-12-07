@@ -1892,8 +1892,8 @@ tool calls and events, followed by the `orphaned` event. Its model calls count i
 
 **What was built:** the production build was one 826 kB JavaScript chunk (255 kB gzip), over Vite's 500 kB
 warning, ever since Recharts arrived for the Winning-chances graph (#126). The Game viewer is now loaded on
-demand, and Recharts sits in its own chunk. Every screen except the viewer now downloads 324 kB (105 kB
-gzip): 61 % less. Opening a Game adds the viewer (151 kB) and `charts` (353 kB).
+demand, and Recharts sits in its own chunk. Every screen except the viewer now downloads 328 kB (107 kB
+gzip): 60 % less. Opening a Game adds the viewer (148 kB) and `charts` (353 kB).
 
 **Why this shape:**
 
@@ -1915,6 +1915,11 @@ gzip): 61 % less. Opening a Game adds the viewer (151 kB) and `charts` (353 kB).
   (it passed alone): transforming Recharts and react-chessboard for the lazy import now happened inside the
   test's 1 s `findBy` window instead of at file import. The test file now preloads the screen in a
   `beforeAll`; no test body changed.
+- **Lazy loading adds a failure mode a static import never had.** The code review caught it: a tab left
+  open across a deploy asks for a viewer chunk that no longer exists, the import fails, and with nothing to
+  catch it React unmounts the whole app. A small error boundary now keeps the header and offers a Reload.
+  The test mocks the module to throw and loads a fresh `App` (`vi.resetModules`), which also stops the
+  loading-state test depending on being the first to open a Game.
 
 **Open questions:**
 

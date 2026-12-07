@@ -131,9 +131,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 ### Changed
 
 - The frontend bundle is split (#129): the Game viewer loads on demand (`React.lazy`, with a "Loading…"
-  status while it downloads), and Recharts gets its own chunk (Rolldown `codeSplitting` groups in
-  `vite.config.ts`). The entry download falls from one 826.23 kB chunk (254.95 kB gzip) to 324.40 kB
-  (105.33 kB gzip) across the entry, `react` and runtime chunks; no chunk is over Vite's 500 kB warning.
+  status while it downloads, and "Could not load this screen." with a Reload button if the download fails), and Recharts gets its own chunk (Rolldown `codeSplitting` groups in
+  `vite.config.ts`). The entry download falls from one 826.23 kB chunk (254.95 kB gzip) to 328.19 kB
+  (106.74 kB gzip) across the entry, `react` and runtime chunks; no chunk is over Vite's 500 kB warning.
   Recharts, react-chessboard and chess.js are downloaded only when a Game is opened.
 - HTTP adapter reads through the ports (#106, ADR-0022): `GET /api/experiments` and the Agent and Harness
   version responses are built from the configuration repository's `ExperimentReadModel` and the domain

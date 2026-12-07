@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { App } from './App.tsx'
 
 function stubFetch(response: Response) {
@@ -14,6 +14,15 @@ function renderApp() {
   // No retries in tests: a failed health check should show its error at once.
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(<App queryClient={queryClient} />)
+}
+
+/**
+ * The App from a fresh module registry: its lazily loaded screens have not been loaded yet, whatever
+ * earlier tests rendered, and modules mocked with `vi.doMock` apply.
+ */
+async function freshApp() {
+  vi.resetModules()
+  return (await import('./App.tsx')).App
 }
 
 const healthy = () => Response.json({ status: 'ok', version: '1.2.3', environment: 'test' })
@@ -81,16 +90,39 @@ describe('navigation', () => {
         String(input).startsWith('/api/games/') ? new Promise(() => {}) : Promise.resolve(healthy()),
       ),
     )
+    const FreshApp = await freshApp()
     window.history.pushState({}, '', '/games/g-1')
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
-    render(<App queryClient={queryClient} />)
+    render(<FreshApp queryClient={queryClient} />)
 
     const main = screen.getByRole('main')
     expect(within(main).getByRole('status')).toHaveTextContent('Loading…')
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
     expect(await within(main).findByText('Loading the Game…')).toBeInTheDocument()
     expect(within(main).queryByText('Loading…')).not.toBeInTheDocument()
+  })
+
+  it('keeps the app frame and offers a reload when the Game viewer cannot be downloaded', async () => {
+    // E.g. a tab left open across a deploy asks for a chunk that no longer exists.
+    vi.doMock('@/pages/GameViewerPage.tsx', () => {
+      throw new Error('Failed to fetch dynamically imported module')
+    })
+    onTestFinished(() => vi.doUnmock('@/pages/GameViewerPage.tsx'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    stubFetch(healthy())
+    const FreshApp = await freshApp()
+    window.history.pushState({}, '', '/games/g-1')
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+    render(<FreshApp queryClient={queryClient} />)
+
+    const main = screen.getByRole('main')
+    expect(await within(main).findByRole('alert')).toHaveTextContent(
+      'Could not load this screen.',
+    )
+    expect(within(main).getByRole('button', { name: 'Reload' })).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
   })
 
   it('shows "To come..." on the Compare screen', async () => {

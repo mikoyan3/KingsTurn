@@ -2,6 +2,7 @@ import { type QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router'
 import { AppShell } from '@/components/layout/AppShell.tsx'
+import { ScreenErrorBoundary } from '@/components/layout/ScreenErrorBoundary.tsx'
 import { ComparePage } from '@/pages/ComparePage.tsx'
 import { ExperimentsPage } from '@/pages/ExperimentsPage.tsx'
 import { HarnessesPage } from '@/pages/HarnessesPage.tsx'
@@ -41,9 +42,11 @@ export function App({ queryClient }: { queryClient: QueryClient }) {
             <Route
               path="games/:gameId"
               element={
-                <Suspense fallback={<ScreenLoading />}>
-                  <GameViewerPage />
-                </Suspense>
+                <ScreenErrorBoundary>
+                  <Suspense fallback={<ScreenLoading />}>
+                    <GameViewerPage />
+                  </Suspense>
+                </ScreenErrorBoundary>
               }
             />
           </Route>
