@@ -273,6 +273,54 @@ def test_a_game_is_queued_then_runs_then_finishes_and_its_turns_are_readable_mea
         assert [turn["move_san"] for turn in game["turns"]] == FOOLS_MATE
 
 
+def test_a_running_game_serves_the_tool_calls_of_its_turn_in_progress(
+    database: Database, fake: FakeModelClient
+) -> None:
+    seed_slice_one(database)
+    gated = GatedModelClient(fake)
+    fake.add(submit_move("e5"), *(submit_move(move) for move in FOOLS_MATE))
+    app = create_app(
+        Settings(game_poll_interval_seconds=0.01),
+        AppDependencies(database=database, model_client=gated),
+    )
+    with TestClient(app) as api:
+        created = post_game(api)
+        gated.wait_for_call()
+        assert read_game(api, created["id"])["turn_in_progress"] is None
+
+        gated.release()
+        gated.wait_for_call()  # White's second model call: its Illegal move attempt is stored
+        game = read_game(api, created["id"])
+
+        assert game["turns"] == []
+        [attempt] = game["turn_in_progress"]["tool_calls"]
+        assert attempt.pop("result").startswith("Illegal move")
+        assert game["turn_in_progress"] == {
+            "ply": 1,
+            "color": "white",
+            "agent_id": game["white_agent"]["id"],
+            "model_call_count": 1,
+            "tool_calls": [
+                {
+                    "sequence": 1,
+                    "model_call_sequence": 1,
+                    "call_id": "call_1",
+                    "name": "submit_move",
+                    "arguments": '{"move": "e5"}',
+                    "validity": "illegal_move",
+                    "nul_replaced": False,
+                    "illegal_move_kind": "piece_cannot_move_there",
+                    "notation_mismatch": None,
+                }
+            ],
+        }
+
+        gated.release(len(FOOLS_MATE))
+        game = wait_until_over(api, created["id"])
+        assert game["turn_in_progress"] is None
+        assert [turn["move_san"] for turn in game["turns"]] == FOOLS_MATE
+
+
 def test_two_games_are_played_one_after_the_other(api: TestClient, fake: FakeModelClient) -> None:
     fake.add(*(submit_move(move) for move in FOOLS_MATE * 2))
     first, second = post_game(api), post_game(api, white=1, black=0)

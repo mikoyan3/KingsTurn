@@ -309,6 +309,7 @@
       "cost_usd": null
     }
   ],
+  "turn_in_progress": null,
   "cost_usd": null,
   "price_table_versions": [
     "v1"

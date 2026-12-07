@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { useParams } from 'react-router'
 import { useExperiments } from '@/api/experiments.ts'
 import { useEvaluations, type Evaluation } from '@/api/evaluations.ts'
@@ -12,6 +12,7 @@ import { Page } from '@/components/layout/Page.tsx'
 import { Switch } from '@/components/ui/switch.tsx'
 import { formatDateTime, formatNumber } from '@/lib/format.ts'
 import { moveLabel, replayGame, uciSquares } from '@/lib/replay.ts'
+import { toolCallSummary } from '@/lib/toolCalls.ts'
 
 /** Watch and replay one Game, with the trace of each Turn (product design §3–4). */
 export function GameViewerPage() {
@@ -143,19 +144,30 @@ function useTurnBudget(experimentId: string, agentId: string | undefined) {
 }
 
 /**
- * Who is to move in a running Game. The API stores a Turn only when it ends, so the tool calls of
- * the Turn in progress cannot be listed yet (follow-up issue); the indicator names the Agent only.
+ * Who is to move in a running Game, and the tool calls of the Turn in progress so far (#123), as
+ * the API serves them in `turn_in_progress` on every poll.
  */
 function ThinkingIndicator({ game }: { game: Game }) {
+  const labelId = useId()
   // Turns alternate from the side to move in the start position (the FEN's second field).
   const whiteStarts = game.start_fen.split(' ')[1] !== 'b'
   const whiteToMove = (game.turns.length % 2 === 0) === whiteStarts
   const agent = whiteToMove ? game.white_agent : game.black_agent
+  const toolCalls = game.turn_in_progress?.tool_calls ?? []
   return (
-    <p role="status" className="text-sm text-muted-foreground">
-      {game.status === 'queued'
-        ? 'Waiting for the Game to start…'
-        : `${agent.name} (${whiteToMove ? 'White' : 'Black'}) is thinking…`}
-    </p>
+    <div role="status" aria-labelledby={labelId} className="text-sm text-muted-foreground">
+      <p id={labelId}>
+        {game.status === 'queued'
+          ? 'Waiting for the Game to start…'
+          : `${agent.name} (${whiteToMove ? 'White' : 'Black'}) is thinking…`}
+      </p>
+      {toolCalls.length > 0 && (
+        <ol aria-label="Tool calls so far" className="mt-1 list-decimal pl-5">
+          {toolCalls.map((call) => (
+            <li key={call.sequence}>{toolCallSummary(call)}</li>
+          ))}
+        </ol>
+      )}
+    </div>
   )
 }

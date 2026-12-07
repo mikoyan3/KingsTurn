@@ -1,9 +1,10 @@
 """SQLAlchemy implementations of the configuration and Game repositories, plus read queries."""
 
 from datetime import datetime
+from typing import Any
 from uuid import UUID, uuid4
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from kingsturn.adapters.persistence.database import Database
@@ -17,6 +18,7 @@ from kingsturn.adapters.persistence.tables import (
     ModelCallRow,
     MoveEvaluationRow,
     ToolCallRow,
+    TurnInProgressRow,
     TurnRow,
 )
 from kingsturn.application.game_read_model import (
@@ -24,6 +26,7 @@ from kingsturn.application.game_read_model import (
     InfrastructureEventReadModel,
     ModelCallReadModel,
     ToolCallReadModel,
+    TurnInProgressReadModel,
     TurnReadModel,
 )
 from kingsturn.application.ports.games import (
@@ -210,6 +213,24 @@ class SqlGameRepository:
         with Session(self._database.engine) as session, session.begin():
             _lock_running_game(session, game_id)
             _add_turn_rows(session, game_id, turn)
+            _delete_turn_in_progress(session, game_id)
+
+    def save_turn_in_progress(self, game_id: UUID, turn: TurnRecord) -> None:
+        with Session(self._database.engine) as session, session.begin():
+            try:
+                _lock_running_game(session, game_id)
+            except GameNoLongerRunning:
+                return  # closed meanwhile (by the sweep): a closed Game has no Turn in progress
+            session.merge(
+                TurnInProgressRow(
+                    game_id=game_id,
+                    ply=turn.ply,
+                    color=turn.color,
+                    agent_id=turn.agent_id,
+                    model_call_count=len(turn.model_calls),
+                    tool_calls=[_tool_call_json(call) for call in turn.tool_calls],
+                )
+            )
 
     def close_game(
         self,
@@ -236,6 +257,7 @@ class SqlGameRepository:
                 game.status = str(GameStatus.ABORTED)
             game.pgn = pgn
             game.finished_at = finished_at
+            _delete_turn_in_progress(session, game_id)
 
     def running_games(self) -> list[RunningGame]:
         with Session(self._database.engine) as session:
@@ -257,6 +279,7 @@ class SqlGameRepository:
                     selectinload(GameRow.turns).selectinload(TurnRow.model_calls),
                     selectinload(GameRow.turns).selectinload(TurnRow.tool_calls),
                     selectinload(GameRow.turns).selectinload(TurnRow.infrastructure_events),
+                    selectinload(GameRow.turn_in_progress),
                 )
             )
             game = session.scalars(statement).one_or_none()
@@ -312,6 +335,37 @@ def _game_read_model(game: GameRow) -> GameReadModel:
         started_at=game.started_at,
         finished_at=game.finished_at,
         turns=tuple(_turn_read_model(turn) for turn in game.turns),
+        turn_in_progress=None
+        if game.turn_in_progress is None
+        else _turn_in_progress_read_model(game.turn_in_progress),
+    )
+
+
+def _turn_in_progress_read_model(row: TurnInProgressRow) -> TurnInProgressReadModel:
+    return TurnInProgressReadModel(
+        ply=row.ply,
+        color=row.color,
+        agent_id=row.agent_id,
+        model_call_count=row.model_call_count,
+        tool_calls=tuple(
+            ToolCallReadModel(
+                sequence=call["sequence"],
+                model_call_sequence=call["model_call_sequence"],
+                call_id=call["call_id"],
+                name=call["name"],
+                arguments=call["arguments"],
+                result=call["result"],
+                validity=ToolCallValidity(call["validity"]),
+                nul_replaced=call["nul_replaced"],
+                illegal_move_kind=(
+                    None
+                    if call["illegal_move_kind"] is None
+                    else IllegalMoveKind(call["illegal_move_kind"])
+                ),
+                notation_mismatch=call["notation_mismatch"],
+            )
+            for call in row.tool_calls
+        ),
     )
 
 
@@ -507,6 +561,29 @@ def _tool_call_row(turn_id: UUID, call: ToolCallRecord) -> ToolCallRow:
         illegal_move_kind=None if call.illegal_move_kind is None else str(call.illegal_move_kind),
         notation_mismatch=call.notation_mismatch,
     )
+
+
+def _tool_call_json(call: ToolCallRecord) -> dict[str, Any]:
+    """A tool call of the Turn in progress as one JSON object (the ``ToolCallRow`` fields)."""
+    safe = _NulSafe()
+    return {
+        "sequence": call.sequence,
+        "model_call_sequence": call.model_call_sequence,
+        "call_id": safe(call.call_id),
+        "name": safe(call.name),
+        "arguments": safe(call.arguments),
+        "result": safe(call.result),
+        "validity": str(call.validity),
+        "nul_replaced": safe.replaced,
+        "illegal_move_kind": None
+        if call.illegal_move_kind is None
+        else str(call.illegal_move_kind),
+        "notation_mismatch": call.notation_mismatch,
+    }
+
+
+def _delete_turn_in_progress(session: Session, game_id: UUID) -> None:
+    session.execute(delete(TurnInProgressRow).where(TurnInProgressRow.game_id == game_id))
 
 
 def _event_row(turn_id: UUID, sequence: int, event: InfrastructureEvent) -> InfrastructureEventRow:

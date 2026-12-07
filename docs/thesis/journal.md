@@ -1818,3 +1818,41 @@ default. A select picks among the Game's Evaluation sets.
   would fix it; left for a later ticket.
 - Whether chart exports for the thesis (light theme, SVG) should come from this graph or from the analysis
   notebooks.
+
+## 2026-12-07: The Turn in progress in the Game viewer (#123, from #14)
+
+**What was built:** while a Game runs, `GET /api/games/{id}` now serves `turn_in_progress`: the ply, colour,
+Agent, number of model calls and the tool calls so far of the Turn being played. The Game viewer's
+"thinking…" indicator lists those tool calls in the same one-line form as the Turn trace (for example
+"submit_move Ke3 · Illegal move (piece cannot move there)").
+
+**Why this shape (ADR-0024):**
+
+- **A stored snapshot, not worker memory.** The worker shares the API process today, but #35 plans to move it
+  out. A view held in memory would stop working then, and would vanish on every restart. One row per running
+  Game, replaced after each model call and tool call, keeps the viewer's single data path: it polls the
+  database as it already does (product design §3).
+- **A separate field, not a partial Turn.** A row in `turns` always means a finished Turn. The sweep, the read
+  model, the totals and the future Export bundle all rely on that. So the Turn in progress lives in its own
+  table and its own response field, and the transaction that stores the Turn deletes it.
+- **Best effort.** The snapshot only serves a reader, so a failure to save it is logged and the Game goes on.
+  A test pins this: without the guard, a failing save would abort a healthy Game through the Agent loop's
+  internal-error handler.
+- **The sweep discards it.** We kept the orphaned Game's interrupted Turn as it was, with the `orphaned`
+  event only.
+
+**What was surprising:**
+
+- Saving after each step made the Agent loop's error handling relevant in a new way. Anything the callback
+  raises becomes an `internal_error` that aborts the Game, so the guard had to sit in the lifecycle and not
+  in the adapter.
+- The golden JSON test (#105) failed as designed: the only change was the added `"turn_in_progress": null`.
+  The fixture was updated for that one line.
+
+**Open questions:**
+
+- A Turn interrupted by a dead worker loses its model calls from the trace, even though they may have been
+  billed. The snapshot could carry them, so the sweep could store them as the aborted Turn. Should the
+  thesis count that spend? Left as a follow-up.
+- The indicator shows tool calls only. Showing each model call's tokens or reasoning as it arrives would
+  need the snapshot to carry the model calls too.

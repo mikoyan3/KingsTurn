@@ -8,21 +8,23 @@ Every Game here is queued and claimed first, the only way a Game starts (ADR-001
 """
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID
 
 import pytest
 
-from fakes import FakeModelClient, submit_move
+from fakes import FakeModelClient, Reply, submit_move
 from game_seats import START, in_memory_seats
 from in_memory_games import InMemoryGameRepository
 from kingsturn.adapters.mcp.server import McpToolServer
 from kingsturn.application.game_lifecycle import GameLifecycle
 from kingsturn.application.game_runner import play_recorded_game
 from kingsturn.application.ports.games import ClaimedGame
+from kingsturn.application.ports.model_client import ModelRequest
 from kingsturn.application.ports.tools import ToolServer, ToolSession
 from kingsturn.application.turn_tools import TurnTools
 from kingsturn.domain.harness import Agent
@@ -37,6 +39,13 @@ class FailingTurnStorage(InMemoryGameRepository):
     """Stores Games normally but fails to store any Turn."""
 
     def add_turn(self, game_id: UUID, turn: TurnRecord) -> None:
+        raise StorageFailedError("database went away")
+
+
+class FailingProgressStorage(InMemoryGameRepository):
+    """Stores Games and Turns normally but fails to save any Turn in progress."""
+
+    def save_turn_in_progress(self, game_id: UUID, turn: TurnRecord) -> None:
         raise StorageFailedError("database went away")
 
 
@@ -155,3 +164,63 @@ def test_a_turn_message_template_that_cannot_be_rendered_aborts_the_game() -> No
     [event] = turn.infrastructure_events
     assert (event.kind, event.message) == ("internal_error", "KeyError: 'nonsense'")
     assert model.requests == []
+
+
+def test_while_a_turn_is_played_the_game_reads_with_its_tool_calls_so_far() -> None:
+    # The fake Model looks at the stored Game just before it answers (#123): what a reader of
+    # ``GET /api/games/{id}`` would see at that moment.
+    games = InMemoryGameRepository()
+    claimed = queue_and_claim(games)
+    seen: list[Any] = []
+
+    def looking(reply: Reply) -> Callable[[ModelRequest], Reply]:
+        def answer(request: ModelRequest) -> Reply:
+            game = games.read_game(claimed.game_id)
+            assert game is not None
+            seen.append(game.turn_in_progress)
+            return reply
+
+        return answer
+
+    play(
+        claimed,
+        games,
+        model_client=FakeModelClient(
+            looking(submit_move(m)) for m in ["e5", "f3", "e5", "g4", "Qh4#"]
+        ),
+        tool_server=McpToolServer(),
+    )
+
+    at_start, after_illegal_attempt, at_blacks_turn = seen[:3]
+    assert at_start is None
+    assert (after_illegal_attempt.ply, after_illegal_attempt.color) == (1, "white")
+    assert after_illegal_attempt.model_call_count == 1
+    assert [
+        (c.name, c.arguments, c.validity, c.illegal_move_kind)
+        for c in after_illegal_attempt.tool_calls
+    ] == [("submit_move", '{"move": "e5"}', "illegal_move", "piece_cannot_move_there")]
+    assert at_blacks_turn is None
+    game = games.read_game(claimed.game_id)
+    assert game is not None
+    assert (game.status, game.turn_in_progress) == ("finished", None)
+
+
+def test_a_failure_to_save_the_turn_in_progress_does_not_change_how_the_game_is_played(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    games = FailingProgressStorage()
+    claimed = queue_and_claim(games)
+
+    played = play(
+        claimed,
+        games,
+        model_client=FakeModelClient(submit_move(m) for m in ["f3", "e5", "g4", "Qh4#"]),
+        tool_server=McpToolServer(),
+    )
+
+    game = games.read_game(claimed.game_id)
+    assert game is not None
+    assert played is True
+    assert (game.status, game.result) == ("finished", "0-1")
+    assert all(turn.infrastructure_events == () for turn in game.turns)
+    assert "Could not save the Turn in progress" in caplog.text

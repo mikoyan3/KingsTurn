@@ -948,3 +948,82 @@ def test_an_unpriced_call_makes_its_turn_and_the_game_cost_unknown(store: Store)
     assert [t.cost_usd for t in game.turns] == [Decimal("0.000072"), None]
     assert game.cost_usd is None
     assert game.price_table_versions == ["v1"]
+
+
+# --- the Turn in progress (#123) ----------------------------------------------------------------
+
+
+def test_a_running_game_reads_with_the_tool_calls_of_its_turn_in_progress(store: Store) -> None:
+    game_id = start(store)
+    board = chess.Board(START)
+    play(store, game_id, board, "f3")
+    in_progress = turn_on(
+        store,
+        board,
+        outcome=None,
+        model_calls=[unpriced_call(1), unpriced_call(2)],
+        tool_calls=[
+            ToolCallRecord(
+                sequence=1,
+                model_call_sequence=1,
+                call_id="call_1",
+                name="submit_move",
+                arguments='{"move": "e4"}',
+                result="Illegal move: e4 is not a legal move in this position.",
+                validity=ToolCallValidity.ILLEGAL_MOVE,
+                illegal_move_kind=IllegalMoveKind.PIECE_CANNOT_MOVE_THERE,
+            ),
+            ToolCallRecord(
+                sequence=2,
+                model_call_sequence=2,
+                call_id="call_2",
+                name="list_legal_moves",
+                arguments="{}",
+                result="a6 a5 b6 b5",
+                validity=ToolCallValidity.VALID,
+            ),
+        ],
+    )
+
+    store.games.save_turn_in_progress(game_id, in_progress)
+
+    game = read(store, game_id)
+    assert [t.move_san for t in game.turns] == ["f3"]
+    progress = game.turn_in_progress
+    assert (progress.ply, progress.color, progress.agent_id, progress.model_call_count) == (
+        2,
+        "black",
+        store.seats.black.id,
+        2,
+    )
+    assert [
+        (c.sequence, c.name, c.arguments, c.validity, c.illegal_move_kind)
+        for c in progress.tool_calls
+    ] == [
+        (1, "submit_move", '{"move": "e4"}', "illegal_move", "piece_cannot_move_there"),
+        (2, "list_legal_moves", "{}", "valid", None),
+    ]
+
+
+def test_storing_the_turn_replaces_its_turn_in_progress(store: Store) -> None:
+    game_id = start(store)
+    board = chess.Board(START)
+    store.games.save_turn_in_progress(game_id, turn_on(store, board, outcome=None))
+
+    play(store, game_id, board, "f3")
+
+    game = read(store, game_id)
+    assert game.turn_in_progress is None
+    assert [t.move_san for t in game.turns] == ["f3"]
+
+
+def test_a_closed_game_has_no_turn_in_progress_and_gains_none(store: Store) -> None:
+    game_id = start(store)
+    board = chess.Board(START)
+    store.games.save_turn_in_progress(game_id, turn_on(store, board, outcome=None))
+    store.games.close_game(game_id, AbortedEnding(), pgn="*", finished_at=at(1))
+
+    store.games.save_turn_in_progress(game_id, turn_on(store, board, outcome=None))
+
+    game = read(store, game_id)
+    assert (game.status, game.turn_in_progress) == ("aborted", None)

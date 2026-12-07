@@ -76,7 +76,14 @@ async def _play(
             logger.exception("Turn message of %s cannot be rendered", agent.name)
             turn = _unplayable_turn(agent, board, error)
         else:
-            turn = await play_turn(agent, board, message, model_client, tool_server)
+            turn = await play_turn(
+                agent,
+                board,
+                message,
+                model_client,
+                tool_server,
+                on_progress=lambda so_far: lifecycle.record_turn_in_progress(game_id, so_far),
+            )
         lifecycle.record_turn(game_id, turn)
         if turn.outcome == TurnOutcome.ABORTED:
             lifecycle.abort(game_id, game, board)  # the aborted Turn is stored with its event

@@ -4,7 +4,7 @@ import type { TurnBudget } from '@/api/experiments.ts'
 import type { InfrastructureEvent, ModelCall, ToolCall, Turn } from '@/api/games.ts'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible.tsx'
 import { formatNumber, formatTurnCost } from '@/lib/format.ts'
-import { submittedMove } from '@/lib/replay.ts'
+import { toolCallSummary } from '@/lib/toolCalls.ts'
 
 /**
  * Everything recorded about one Turn: the Turn message the Agent saw, a timeline of its model calls
@@ -112,19 +112,10 @@ function modelCallEntry(call: ModelCall): Entry {
   }
 }
 
-const VALIDITY: Record<ToolCall['validity'], string> = {
-  valid: 'Valid',
-  illegal_move: 'Illegal move',
-  malformed: 'Malformed',
-  skipped: 'Skipped',
-}
-
 function toolCallEntry(call: ToolCall): Entry {
-  const move = call.name === 'submit_move' ? submittedMove(call.arguments) : null
-  const kind = call.illegal_move_kind ? ` (${call.illegal_move_kind.replaceAll('_', ' ')})` : ''
   return {
     key: `tool-${call.sequence}`,
-    summary: `${call.name}${move ? ` ${move}` : ''} · ${VALIDITY[call.validity]}${kind}`,
+    summary: toolCallSummary(call),
     details: (
       <>
         <RawBlock label="Arguments">{call.arguments}</RawBlock>

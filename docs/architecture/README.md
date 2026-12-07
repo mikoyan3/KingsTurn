@@ -331,6 +331,20 @@ flowchart LR
   `app.state` in `main.py`; `tests/test_dependency_rule.py` keeps the HTTP adapter off the persistence
   tables and SQL repositories (ADR-0022).
 
+### The Turn in progress (#123, ADR-0024)
+
+While a Turn is played, the Agent loop calls its `on_progress` callback with the `TurnRecord` as it
+stands, after every model call and after every tool call. The Game runner passes it to
+`GameLifecycle.record_turn_in_progress`, which calls `GameRepository.save_turn_in_progress`. The Postgres
+adapter locks the Game row and, if the Game is still `running`, upserts its one `turns_in_progress` row
+(ply, colour, Agent, model call count, and the tool calls as one NUL-replaced JSONB list). `add_turn` and
+`close_game` delete that row in their own transaction, so a reader sees the Turn in progress or the stored
+Turn, never both. `read_game` returns it as `GameReadModel.turn_in_progress` (`TurnInProgressReadModel`),
+and the HTTP adapter serves it as `turn_in_progress`. Saving is best effort: the lifecycle logs a failure
+and never raises it into the Turn. The stale-Game sweep closes an orphaned Game as before, which deletes
+its snapshot. The Game viewer's "thinking…" indicator lists the snapshot's tool calls with the same
+one-line summary the Turn trace uses (`lib/toolCalls.ts`).
+
 ### The Referee: evaluating a finished Game (#125, ADR-0023)
 
 From the outside in:
