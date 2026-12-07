@@ -12,6 +12,8 @@ import asyncio
 import json
 from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
+from decimal import Decimal
+from types import MappingProxyType
 from typing import Any
 from uuid import uuid4
 
@@ -47,6 +49,7 @@ from kingsturn.application.tool_call_outcome import (
 from kingsturn.application.turn_tools import run_tool_call
 from kingsturn.domain.chess_rules import IllegalMoveKind
 from kingsturn.domain.harness import Agent, HarnessVersion, ToolCallProtocol, TurnBudget
+from kingsturn.domain.pricing import ModelPrice, PriceTable
 from kingsturn.domain.turns import (
     ForfeitReason,
     InfrastructureEvent,
@@ -472,6 +475,37 @@ def test_an_empty_truncated_reply_is_not_sent_back_and_the_turn_plays_on() -> No
         "UserMessage",
     ]
     assert model.requests[1].messages[-1] == UserMessage(REMINDER)
+
+
+# --- pricing -----------------------------------------------------------------------------------
+
+# A Price table built in the test: 2.00 USD per 1M input tokens and 8.00 per 1M output tokens for
+# the Model of ``make_agent``. Its version is not the production one, so a test can tell them apart.
+TEST_PRICE_TABLE = PriceTable(
+    version="test-v1",
+    verified=False,
+    prices=MappingProxyType({"gpt-4.1-mini": ModelPrice(Decimal("2.00"), Decimal("8.00"))}),
+)
+
+
+def test_a_model_call_is_priced_with_the_price_table_given_to_play_turn() -> None:
+    # 1000 input tokens at 2.00 per 1M is 0.002; 500 output tokens at 8.00 per 1M is 0.004.
+    model = FakeModelClient([submit_move("e4", input_tokens=1000, output_tokens=500)])
+
+    turn = asyncio.run(
+        play_turn(
+            make_agent(),
+            chess.Board(),
+            TURN_MESSAGE,
+            model,
+            McpToolServer(),
+            price_table=TEST_PRICE_TABLE,
+        )
+    )
+
+    [call] = turn.model_calls
+    assert call.cost_usd == Decimal("0.006")
+    assert call.price_table_version == "test-v1"
 
 
 # --- infrastructure events ---------------------------------------------------------------------
