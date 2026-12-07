@@ -9,15 +9,17 @@ PostgreSQL-only guarantees are in ``test_game_repository_postgres.py``.
 import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import UUID
 
 import chess
 import pytest
 
-from fakes import FakeModelClient, Reply, submit_move
+from fakes import FakeModelClient, FakeReferee, Reply, submit_move
 from game_seats import START, in_memory_seats
 from in_memory_games import InMemoryGameRepository
 from kingsturn.adapters.mcp.server import McpToolServer
+from kingsturn.application.game_evaluation import GameEvaluator
 from kingsturn.application.game_lifecycle import GameLifecycle
 from kingsturn.application.game_read_model import GameReadModel
 from kingsturn.application.game_worker import GameWorker
@@ -25,6 +27,7 @@ from kingsturn.application.ports.games import GameNoLongerRunning, RunningGame
 from kingsturn.application.ports.model_client import ModelRequest, ModelResponse
 from kingsturn.domain.chess_rules import GameOutcome, Termination
 from kingsturn.domain.games import AbortedEnding, DecidedEnding
+from kingsturn.domain.referee import RefereeSettings
 from kingsturn.domain.turns import (
     ForfeitReason,
     InfrastructureEvent,
@@ -32,6 +35,7 @@ from kingsturn.domain.turns import (
     TurnRecord,
 )
 from kingsturn.observability import bound_request_id
+from test_game_evaluation import FOOLS_MATE_LINES
 
 FOOLS_MATE = ["f3", "e5", "g4", "Qh4#"]
 
@@ -69,7 +73,15 @@ class Seeded:
             queued_at=now(),
         )
 
-    def worker(self, model: FakeModelClient) -> GameWorker:
+    def worker(
+        self,
+        model: FakeModelClient,
+        referee: Any = None,
+        referee_settings: RefereeSettings | None = None,
+    ) -> GameWorker:
+        evaluator = (
+            None if referee is None else GameEvaluator(self.games, self.games, referee, now=now)
+        )
         return GameWorker(
             self.games,
             model_client=model,
@@ -77,6 +89,8 @@ class Seeded:
             now=now,
             request_context=bound_request_id,
             poll_interval_seconds=0.0,
+            evaluator=evaluator,
+            **({} if referee_settings is None else {"referee_settings": referee_settings}),
         )
 
     def status_of(self, game_id: UUID) -> str:
@@ -197,6 +211,53 @@ def test_stopping_the_worker_mid_game_leaves_the_game_running(seeded: Seeded) ->
     game = seeded.games.read_game(game_id)
     assert game is not None
     assert (game.status, game.finished_at) == ("running", None)
+
+
+# --- the Referee (#125) -------------------------------------------------------------------------
+
+
+class BrokenReferee:
+    """A Referee whose Engine fails on every search."""
+
+    engine = "Broken 0"
+
+    async def analyse(self, board: chess.Board, settings: RefereeSettings) -> Any:
+        raise RuntimeError("the engine process died")
+
+
+def test_a_finished_game_is_evaluated_with_the_workers_referee_settings(seeded: Seeded) -> None:
+    game_id = seeded.queue()
+    referee = FakeReferee(FOOLS_MATE_LINES)
+    settings = RefereeSettings(nodes=5_000, hash_mb=16)
+
+    asyncio.run(
+        seeded.worker(
+            FakeModelClient(submit_move(m) for m in FOOLS_MATE), referee, settings
+        ).run_once()
+    )
+
+    [evaluation] = seeded.games.evaluations(game_id)
+    assert evaluation.settings == settings
+    assert len(evaluation.moves) == 4
+
+
+def test_a_failing_referee_leaves_the_game_finished_and_the_worker_going(
+    seeded: Seeded, caplog: pytest.LogCaptureFixture
+) -> None:
+    first, second = seeded.queue(), seeded.queue()
+    worker = seeded.worker(FakeModelClient(submit_move(m) for m in FOOLS_MATE * 2), BrokenReferee())
+
+    async def drain() -> list[UUID | None]:
+        return [await worker.run_once() for _ in range(2)]
+
+    with caplog.at_level(logging.ERROR, logger="kingsturn"):
+        assert asyncio.run(drain()) == [first, second]
+
+    assert seeded.status_of(first) == "finished"
+    assert seeded.games.evaluations(first) == []
+    assert any(
+        f"Game {first} could not be evaluated" in record.getMessage() for record in caplog.records
+    )
 
 
 # --- the stale-Game sweep (#68) -----------------------------------------------------------------
@@ -653,6 +714,21 @@ def test_a_game_whose_last_stored_move_mates_is_finished_by_the_rules(seeded: Se
     assert game.pgn.rstrip().endswith("1. f3 e5 2. g4 Qh4# 0-1")
     assert [t.outcome for t in game.turns] == ["move"] * 4
     assert [e for t in game.turns for e in t.infrastructure_events] == []
+
+
+def test_a_game_the_sweep_finishes_is_evaluated_and_an_aborted_one_is_not(
+    seeded: Seeded,
+) -> None:
+    mated = _running_game_after_moves(seeded, FOOLS_MATE)
+    unfinished = _running_game_after_moves(seeded, ["e4"])
+    worker = seeded.worker(FakeModelClient(), FakeReferee(FOOLS_MATE_LINES))
+
+    asyncio.run(worker.sweep())
+
+    [evaluation] = seeded.games.evaluations(mated)
+    assert len(evaluation.moves) == 4
+    assert seeded.status_of(unfinished) == "aborted"
+    assert seeded.games.evaluations(unfinished) == []
 
 
 # A position in which White's only legal Move, Qc7, leaves Black (Ka8) with no legal move and not

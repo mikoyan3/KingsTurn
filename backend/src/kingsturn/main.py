@@ -11,7 +11,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from kingsturn import __version__
-from kingsturn.adapters.http import games, health
+from kingsturn.adapters.engine.stockfish import StockfishReferee, find_stockfish
+from kingsturn.adapters.http import evaluations, games, health
 from kingsturn.adapters.mcp.server import McpToolServer
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.repositories import (
@@ -19,10 +20,13 @@ from kingsturn.adapters.persistence.repositories import (
     SqlGameRepository,
 )
 from kingsturn.adapters.providers.foundry import FoundryModelClient, entra_token_provider
+from kingsturn.application.game_evaluation import GameEvaluator
 from kingsturn.application.game_worker import GameWorker
 from kingsturn.application.ports.model_client import ModelClient
+from kingsturn.application.ports.referee import Referee
 from kingsturn.application.ports.tools import ToolServer
 from kingsturn.config import Settings, get_settings
+from kingsturn.domain.referee import REFEREE_SETTINGS_V1, RefereeSettings
 from kingsturn.observability import RequestIdMiddleware, bound_request_id, configure_logging
 
 
@@ -37,6 +41,9 @@ class AppDependencies:
     database: Database | None = None
     model_client: ModelClient | None = None
     tool_server: ToolServer = field(default_factory=McpToolServer)
+    referee: Referee | None = None
+    # The settings the worker evaluates every finished Game with (#125).
+    referee_settings: RefereeSettings = REFEREE_SETTINGS_V1
 
     @classmethod
     def from_settings(cls, settings: Settings) -> "AppDependencies":
@@ -50,21 +57,35 @@ class AppDependencies:
                 api_key=api_key.get_secret_value() if api_key else None,
                 token_provider=None if api_key else entra_token_provider(),
             )
-        return cls(database=database, model_client=model_client)
+        stockfish = settings.stockfish_path or find_stockfish()
+        referee = StockfishReferee(stockfish) if stockfish else None
+        return cls(database=database, model_client=model_client, referee=referee)
 
 
 def _game_worker(settings: Settings, dependencies: AppDependencies) -> GameWorker | None:
     """The worker that plays queued Games, if there is a database and a Model to play them with."""
     if dependencies.database is None or dependencies.model_client is None:
         return None
+    games = SqlGameRepository(dependencies.database)
+    evaluator = (
+        None
+        if dependencies.referee is None
+        else GameEvaluator(games, games, dependencies.referee, now=_now)
+    )
     return GameWorker(
-        SqlGameRepository(dependencies.database),
+        games,
         model_client=dependencies.model_client,
         tool_server=dependencies.tool_server,
-        now=lambda: datetime.now(UTC),
+        now=_now,
         poll_interval_seconds=settings.game_poll_interval_seconds,
         request_context=bound_request_id,
+        evaluator=evaluator,
+        referee_settings=dependencies.referee_settings,
     )
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
 
 
 def create_app(
@@ -88,6 +109,8 @@ def create_app(
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
                     await task
+            if isinstance(dependencies.referee, StockfishReferee):
+                await dependencies.referee.aclose()
 
     app = FastAPI(
         lifespan=lifespan,
@@ -101,6 +124,8 @@ def create_app(
     app.state.game_repository = (
         None if dependencies.database is None else SqlGameRepository(dependencies.database)
     )
+    app.state.evaluation_repository = app.state.game_repository
+    app.state.now = _now
     app.state.configuration_repository = (
         None if dependencies.database is None else SqlConfigurationRepository(dependencies.database)
     )
@@ -115,6 +140,7 @@ def create_app(
     app.add_middleware(RequestIdMiddleware)
     app.include_router(health.router, prefix="/api")
     app.include_router(games.router, prefix="/api")
+    app.include_router(evaluations.router, prefix="/api")
     return app
 
 

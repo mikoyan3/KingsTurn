@@ -8,6 +8,7 @@ from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import (
+    BigInteger,
     Column,
     DateTime,
     Float,
@@ -190,3 +191,53 @@ class InfrastructureEventRow(Base):
     raw_response: Mapped[str | None] = mapped_column(Text)
     # NUL characters (Postgres text rejects them) were replaced by U+2400 before storage (ADR-0017).
     nul_replaced: Mapped[bool] = mapped_column(server_default=false())
+
+
+class EvaluationRow(Base):
+    """One Evaluation set of a Game (#125): the Referee settings and Engine it was made with.
+
+    A set is only ever inserted; re-evaluating a Game adds a new set (research design §11).
+    """
+
+    __tablename__ = "evaluations"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    game_id: Mapped[UUID] = mapped_column(ForeignKey("games.id"), index=True)
+    engine: Mapped[str] = mapped_column(String(100))
+    nodes: Mapped[int] = mapped_column(BigInteger)
+    hash_mb: Mapped[int] = mapped_column(Integer)
+    threads: Mapped[int] = mapped_column(Integer)
+    multipv: Mapped[int] = mapped_column(Integer)
+    metric_definitions_version: Mapped[str] = mapped_column(String(16))
+    evaluated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+    moves: Mapped[list["MoveEvaluationRow"]] = relationship(order_by="MoveEvaluationRow.ply")
+
+
+class MoveEvaluationRow(Base):
+    """One judged Move of an Evaluation set. Scores are split into centipawns or mate (one set).
+
+    ``best_*``/``second_*`` are the Referee's lines before the Move (mover's view); ``after_*`` is
+    the Score after it (opponent's view). Winning chances are from the mover's view.
+    """
+
+    __tablename__ = "move_evaluations"
+
+    evaluation_id: Mapped[UUID] = mapped_column(ForeignKey("evaluations.id"), primary_key=True)
+    ply: Mapped[int] = mapped_column(Integer, primary_key=True)
+    color: Mapped[str] = mapped_column(String(5))
+    move_uci: Mapped[str] = mapped_column(String(5))
+    best_move_uci: Mapped[str] = mapped_column(String(5))
+    best_centipawns: Mapped[int | None] = mapped_column(Integer)
+    best_mate: Mapped[int | None] = mapped_column(Integer)
+    second_move_uci: Mapped[str | None] = mapped_column(String(5))
+    second_centipawns: Mapped[int | None] = mapped_column(Integer)
+    second_mate: Mapped[int | None] = mapped_column(Integer)
+    after_centipawns: Mapped[int | None] = mapped_column(Integer)
+    after_mate: Mapped[int | None] = mapped_column(Integer)
+    move_class: Mapped[str] = mapped_column(String(16))
+    winning_chances_before: Mapped[float] = mapped_column(Float)
+    winning_chances_after: Mapped[float] = mapped_column(Float)
+    loss: Mapped[float] = mapped_column(Float)
+    centipawn_loss: Mapped[int] = mapped_column(Integer)
+    accuracy: Mapped[float] = mapped_column(Float)

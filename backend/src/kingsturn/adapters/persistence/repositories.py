@@ -9,11 +9,13 @@ from sqlalchemy.orm import Session, selectinload
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.tables import (
     AgentRow,
+    EvaluationRow,
     ExperimentRow,
     GameRow,
     HarnessVersionRow,
     InfrastructureEventRow,
     ModelCallRow,
+    MoveEvaluationRow,
     ToolCallRow,
     TurnRow,
 )
@@ -31,6 +33,7 @@ from kingsturn.application.ports.games import (
     RunningGame,
 )
 from kingsturn.domain.chess_rules import IllegalMoveKind, Termination
+from kingsturn.domain.evaluations import EvaluatedMove, GameEvaluation
 from kingsturn.domain.games import DecidedEnding, GameEnding, GameStatus
 from kingsturn.domain.harness import (
     Agent,
@@ -39,6 +42,8 @@ from kingsturn.domain.harness import (
     ToolCallProtocol,
     TurnBudget,
 )
+from kingsturn.domain.move_quality import MoveClass, MoveJudgement, Score
+from kingsturn.domain.referee import RefereeSettings
 from kingsturn.domain.turns import (
     ForfeitReason,
     InfrastructureEvent,
@@ -256,6 +261,39 @@ class SqlGameRepository:
             )
             game = session.scalars(statement).one_or_none()
             return None if game is None else _game_read_model(game)
+
+    # --- the Evaluation repository port (#125) --------------------------------------------------
+
+    def add_evaluation(self, game_id: UUID, evaluation: GameEvaluation) -> None:
+        """Insert a new Evaluation set of the Game with its judged Moves, in one transaction."""
+        settings = evaluation.settings
+        with Session(self._database.engine) as session, session.begin():
+            session.add(
+                EvaluationRow(
+                    id=evaluation.id,
+                    game_id=game_id,
+                    engine=evaluation.engine,
+                    nodes=settings.nodes,
+                    hash_mb=settings.hash_mb,
+                    threads=settings.threads,
+                    multipv=settings.multipv,
+                    metric_definitions_version=evaluation.metric_definitions_version,
+                    evaluated_at=evaluation.evaluated_at,
+                )
+            )
+            session.flush()
+            session.add_all(_move_evaluation_row(evaluation.id, move) for move in evaluation.moves)
+
+    def evaluations(self, game_id: UUID) -> list[GameEvaluation]:
+        """Every Evaluation set of the Game, oldest first."""
+        with Session(self._database.engine) as session:
+            statement = (
+                select(EvaluationRow)
+                .where(EvaluationRow.game_id == game_id)
+                .order_by(EvaluationRow.evaluated_at, EvaluationRow.id)
+                .options(selectinload(EvaluationRow.moves))
+            )
+            return [_game_evaluation(row) for row in session.scalars(statement)]
 
 
 def _game_read_model(game: GameRow) -> GameReadModel:
@@ -487,4 +525,74 @@ def _event_row(turn_id: UUID, sequence: int, event: InfrastructureEvent) -> Infr
         raw_request=safe.optional(event.raw_request),
         raw_response=safe.optional(event.raw_response),
         nul_replaced=safe.replaced,
+    )
+
+
+def _move_evaluation_row(evaluation_id: UUID, move: EvaluatedMove) -> MoveEvaluationRow:
+    judgement = move.judgement
+    second = move.second_score
+    return MoveEvaluationRow(
+        evaluation_id=evaluation_id,
+        ply=move.ply,
+        color=move.color,
+        move_uci=move.move_uci,
+        best_move_uci=move.best_move_uci,
+        best_centipawns=move.best_score.centipawns,
+        best_mate=move.best_score.mate,
+        second_move_uci=move.second_move_uci,
+        second_centipawns=None if second is None else second.centipawns,
+        second_mate=None if second is None else second.mate,
+        after_centipawns=move.score_after.centipawns,
+        after_mate=move.score_after.mate,
+        move_class=str(judgement.move_class),
+        winning_chances_before=judgement.winning_chances_before,
+        winning_chances_after=judgement.winning_chances_after,
+        loss=judgement.loss,
+        centipawn_loss=judgement.centipawn_loss,
+        accuracy=judgement.accuracy,
+    )
+
+
+def _score(centipawns: int | None, mate: int | None) -> Score | None:
+    if centipawns is None and mate is None:
+        return None
+    return Score(centipawns=centipawns, mate=mate)
+
+
+def _game_evaluation(row: EvaluationRow) -> GameEvaluation:
+    return GameEvaluation(
+        id=row.id,
+        game_id=row.game_id,
+        engine=row.engine,
+        settings=RefereeSettings(
+            nodes=row.nodes, hash_mb=row.hash_mb, threads=row.threads, multipv=row.multipv
+        ),
+        metric_definitions_version=row.metric_definitions_version,
+        evaluated_at=row.evaluated_at,
+        moves=tuple(_evaluated_move(move) for move in row.moves),
+    )
+
+
+def _evaluated_move(row: MoveEvaluationRow) -> EvaluatedMove:
+    best = _score(row.best_centipawns, row.best_mate)
+    after = _score(row.after_centipawns, row.after_mate)
+    if best is None or after is None:
+        raise ValueError(f"move_evaluations row {row.evaluation_id}/{row.ply} has no Score")
+    return EvaluatedMove(
+        ply=row.ply,
+        color=row.color,
+        move_uci=row.move_uci,
+        best_move_uci=row.best_move_uci,
+        best_score=best,
+        second_move_uci=row.second_move_uci,
+        second_score=_score(row.second_centipawns, row.second_mate),
+        score_after=after,
+        judgement=MoveJudgement(
+            move_class=MoveClass(row.move_class),
+            winning_chances_before=row.winning_chances_before,
+            winning_chances_after=row.winning_chances_after,
+            loss=row.loss,
+            centipawn_loss=row.centipawn_loss,
+            accuracy=row.accuracy,
+        ),
     )

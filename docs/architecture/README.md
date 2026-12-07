@@ -316,6 +316,37 @@ flowchart LR
   `app.state` in `main.py`; `tests/test_dependency_rule.py` keeps the HTTP adapter off the persistence
   tables and SQL repositories (ADR-0022).
 
+### The Referee: evaluating a finished Game (#125, ADR-0023)
+
+From the outside in:
+
+- **HTTP (`adapters/http/evaluations.py`):** `POST /api/games/{id}/evaluations` (body: `nodes`,
+  `hash_mb`; defaults are Referee settings v1; one thread and MultiPV 2 always) evaluates during the
+  request and returns `201` with the new set; `GET` lists every set, oldest first. `404` for an unknown
+  Game, `409` for one that is not finished, `503` without a database or a Referee.
+- **Worker (`application/game_worker.py`):** after a Game it played is over, it evaluates it with
+  `referee_settings` (v1 in production) before claiming the next Game, and so does the start-up sweep
+  for each Game it finishes. An aborted Game is skipped; a Referee failure is logged (`Game <id> could
+  not be evaluated`) and changes nothing. Games finished before #125 have no set until a `POST`.
+- **Service (`application/game_evaluation.py`):** `GameEvaluator.evaluate(game_id, settings)` reads the
+  Game through the Game repository port, replays its Moves from the start position, asks the `Referee`
+  port once per position (none for a position where the Game is over), judges each Move with
+  `judge_move` and stores a new `GameEvaluation` through the `EvaluationRepository` port.
+- **Domain:** `domain/move_quality.py` holds the metric definitions v1 (Winning chances, classes,
+  Accuracy, centipawn loss, totals) as pure functions; `domain/referee.py` the Referee settings;
+  `domain/evaluations.py` the Evaluation set values.
+- **Adapters:** `adapters/engine/stockfish.py` (`StockfishReferee`, python-chess UCI: one process, a
+  lock, `ucinewgame` before every search, a 300 s bound per search, and a new process after any
+  failure) and `SqlGameRepository`, which implements both repository
+  ports (tables `evaluations` and `move_evaluations`, migration `0007`). `main.py` finds the binary via
+  `KINGSTURN_STOCKFISH_PATH`, the PATH or `/usr/games/stockfish`, and stops the Engine at shutdown.
+
+Tests, at the seams agreed for #125: `test_move_quality.py` (seam 2, hand-worked values),
+`test_game_evaluation.py` (the service with a scripted `FakeReferee` on the in-memory repository),
+`test_evaluation_repository_contract.py` (both adapters), worker tests in `test_game_worker.py`, and
+`test_evaluations_api.py` (seam 1, the real Stockfish and PostgreSQL; skipped locally without a binary,
+required in CI).
+
 ## 7. Deployment view
 
 See [deployment guide](../guides/deployment.md), [Azure portal setup](../guides/azure-portal-setup.md)

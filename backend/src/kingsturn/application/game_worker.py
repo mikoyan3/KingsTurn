@@ -7,6 +7,9 @@ worker knows nothing about FastAPI or how it is hosted: today the API process ru
 as a background task of its lifespan; later the same class can run in a Container Apps Job (#35).
 Several workers are safe, because ``claim_next_queued`` hands each Game to exactly one of them.
 
+A finished Game is then evaluated by the Referee (#125), when the worker has one, before the next
+Game is claimed: Evaluations are made one at a time, like Games.
+
 Stopping: cancel the task running ``run_forever``. A Game being played is not touched on the way
 out (its Turns so far stay stored, its status stays ``running``); the next worker's start-up sweep
 (#68, ``GameLifecycle.sweep_orphaned``) aborts or finishes it.
@@ -18,11 +21,13 @@ from collections.abc import Awaitable, Callable
 from contextlib import AbstractContextManager, nullcontext
 from uuid import UUID
 
+from kingsturn.application.game_evaluation import GameEvaluator, GameNotEvaluable
 from kingsturn.application.game_lifecycle import Clock, GameLifecycle
 from kingsturn.application.game_runner import play_recorded_game
 from kingsturn.application.ports.games import GameRepository
 from kingsturn.application.ports.model_client import ModelClient
 from kingsturn.application.ports.tools import ToolServer
+from kingsturn.domain.referee import REFEREE_SETTINGS_V1, RefereeSettings
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +52,8 @@ class GameWorker:
         poll_interval_seconds: float = 1.0,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         request_context: RequestContext = _no_request_context,
+        evaluator: GameEvaluator | None = None,
+        referee_settings: RefereeSettings = REFEREE_SETTINGS_V1,
     ) -> None:
         self._lifecycle = GameLifecycle(games, now)
         self._model_client = model_client
@@ -54,6 +61,8 @@ class GameWorker:
         self._poll_interval_seconds = poll_interval_seconds
         self._sleep = sleep
         self._request_context = request_context
+        self._evaluator = evaluator
+        self._referee_settings = referee_settings
 
     async def run_once(self) -> UUID | None:
         """Claim the oldest queued Game and play it. Return its id, or ``None`` if none waits.
@@ -78,7 +87,25 @@ class GameWorker:
             else:
                 if completed:
                     logger.info("Game %s is over", claimed.game_id)
+                    await self._evaluate(claimed.game_id)
         return claimed.game_id
+
+    async def _evaluate(self, game_id: UUID) -> None:
+        """Evaluate a Game that is over with the Referee (#125), if this worker has one.
+
+        An aborted Game is not evaluated. A Referee failure is logged and changes nothing: the
+        Game stays finished and can be evaluated later through the API.
+        """
+        if self._evaluator is None:
+            return
+        try:
+            await self._evaluator.evaluate(game_id, self._referee_settings)
+        except GameNotEvaluable:
+            return
+        except Exception:
+            logger.exception("Game %s could not be evaluated", game_id)
+        else:
+            logger.info("Game %s was evaluated", game_id)
 
     async def sweep(self) -> list[UUID]:
         """Close every Game left ``running`` by a worker that died (#68); return their ids.
@@ -86,7 +113,12 @@ class GameWorker:
         Valid only while this is the one worker (see ``GameLifecycle.sweep_orphaned``). Runs before
         any claim, so nothing this worker plays itself is ever swept.
         """
-        return await asyncio.to_thread(self._lifecycle.sweep_orphaned)
+        swept = await asyncio.to_thread(self._lifecycle.sweep_orphaned)
+        for game_id in swept:
+            # A Game the sweep finished is evaluated like one this worker played; an aborted one
+            # is skipped by ``_evaluate`` (#125).
+            await self._evaluate(game_id)
+        return swept
 
     async def run_forever(self) -> None:
         """Sweep stale Games, then play queued Games as they arrive, until cancelled.

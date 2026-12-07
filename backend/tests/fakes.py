@@ -7,9 +7,11 @@ Foundry adapter (``test_model_client_contract.py``), so tests built on it hold f
 
 import json
 from collections import deque
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
+
+import chess
 
 from kingsturn.application.ports.model_client import (
     AssistantMessage,
@@ -24,6 +26,8 @@ from kingsturn.application.ports.model_client import (
     TransientFailure,
     UserMessage,
 )
+from kingsturn.domain.move_quality import EngineLine
+from kingsturn.domain.referee import RefereeSettings
 
 
 @dataclass(frozen=True)
@@ -200,3 +204,29 @@ class FakeClock:
     async def sleep(self, seconds: float) -> None:
         self.slept.append(seconds)
         self.now += seconds
+
+
+class FakeReferee:
+    """A ``Referee`` that answers from scripted lines per position (by FEN) and records each search.
+
+    An unscripted position fails the test: the code under test searched a position it should not.
+    """
+
+    ENGINE = "FakeFish 1"
+
+    def __init__(self, lines_by_fen: Mapping[str, tuple[EngineLine, ...]]) -> None:
+        self._lines = dict(lines_by_fen)
+        self.analysed: list[tuple[str, RefereeSettings]] = []
+
+    @property
+    def engine(self) -> str:
+        return self.ENGINE
+
+    async def analyse(
+        self, board: chess.Board, settings: RefereeSettings
+    ) -> tuple[EngineLine, ...]:
+        fen = board.fen()
+        self.analysed.append((fen, settings))
+        if fen not in self._lines:
+            raise ScriptExhausted(f"no scripted Referee lines for {fen}")
+        return self._lines[fen]
