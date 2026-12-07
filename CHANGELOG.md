@@ -93,6 +93,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- HTTP adapter reads through the ports (#106, ADR-0022): `GET /api/experiments` and the Agent and Harness
+  version responses are built from the configuration repository's `ExperimentReadModel` and the domain
+  Harness version, not from database rows. The HTTP adapter gets its repositories from the application,
+  imports no persistence tables, and the Illegal move kind description in the OpenAPI document is generated
+  from the `IllegalMoveKind` enumeration. The served JSON is unchanged; the only OpenAPI difference is that
+  one description.
 - Game read model (#105, ADR-0021): the Game repository port gains `read_game`, which returns the Game
   read model (the header, its Agents, every Turn with its model calls, tool calls and infrastructure
   events, the NUL-replaced flags, and the Turn and Game costs with the Price table versions used).

@@ -80,9 +80,11 @@ backend/src/kingsturn/
                  game_read_model (the Game read model: a Game with its Turns and their trace, read
                  back with its totals, #105);
                  ports: ModelClient (async, ADR-0015), ToolServer (over the Toolbox abstraction),
-                 Configuration- and GameRepository (the writes, and read_game returning the read model)
+                 Configuration- and GameRepository (the writes, and read_game returning the read model;
+                 list_experiments returning ExperimentReadModel, #106)
   adapters/
-    http/        FastAPI routers: health, experiments + games (start; read: the Game read model as JSON)
+    http/        FastAPI routers: health, experiments + games (start; read: the Game read model as JSON).
+                 Repositories come from app.state only; no persistence tables are imported (ADR-0022)
     providers/   Foundry ModelClient (one OpenAI-compatible endpoint for all Models)
                  + model-access check command
     mcp/         KingsTurn MCP server (MCP SDK v2), one per Turn, served in-process
@@ -292,6 +294,13 @@ flowchart LR
 - **Adding a trace field** touches, in order: the domain record, the table and migration, the mapping in
   `repositories.py` (with NUL replacement if it is text), the read model, and one line of the HTTP response.
   No logic lives in the HTTP adapter.
+- **Configuration.** The same shape serves the configuration. `ConfigurationRepository.list_experiments()`
+  returns `ExperimentReadModel` values (an Experiment's id, name and its Agents, which are domain values
+  with their domain Harness version), oldest Experiment first. `GET /api/experiments` and the Agent and
+  Harness version responses are built from them (`HarnessVersionResponse.of(version)`), so the HTTP
+  adapter holds no rows. The two repositories the HTTP adapter uses (configuration and Game) are set on
+  `app.state` in `main.py`; `tests/test_dependency_rule.py` keeps the HTTP adapter off the persistence
+  tables and SQL repositories (ADR-0022).
 
 ## 7. Deployment view
 
@@ -308,7 +317,9 @@ stable snake_case values, see `docs/thesis/experiments.md`). `TurnTools.submit_m
 `ToolCallRecord` of an `illegal_move` call, and the repository writes it to `tool_calls.illegal_move_kind`
 (nullable `text`, added by the expand-only migration `0005`, ADR-0018; `NULL` for every other call and
 for rows recorded earlier, which are not backfilled). `GET /api/games/{id}` returns it as
-`illegal_move_kind` on each tool call.
+`illegal_move_kind` on each tool call. The OpenAPI description of that field is generated from the
+enumeration (`_illegal_move_kind_description` in `adapters/http/games.py`, #106, ADR-0022), so the list
+in the docs cannot drift from the code.
 
 ### Notation mismatch (#77, ADR-0020)
 

@@ -18,6 +18,55 @@ Entry template:
 
 ---
 
+## 2026-12-07 — The HTTP adapter reads the configuration through the ports, and the Illegal move kind docs are generated (#106, spec #91)
+
+**Built:** The configuration port gained `list_experiments()`, which returns `ExperimentReadModel` values
+(id, name, and the Agents as domain values with their domain Harness version). The Postgres adapter maps
+its rows once. `GET /api/experiments` and the Agent and Harness version responses are built from those
+values, so the HTTP adapter imports no persistence tables and no SQL repository. The configuration and
+Game repositories both reach it through `app.state`, set in `main.py` the way the Game repository already
+was (B5). The Illegal move kind property now has an OpenAPI `description` generated from the
+`IllegalMoveKind` enumeration. ADR-0022 records the decision and supersedes the last line of ADR-0021.
+
+**Why this way:** Spec #91 says the HTTP adapter should be a mapper and nothing else. The configuration
+listing was the last place it still held rows. Harness version data now comes from the domain value, so
+the next field a Harness version gets is one line in the response and one in the mapping, not a second
+row read. The generated description is there so that a new Illegal move kind shows up in the API docs
+without someone remembering to edit them.
+
+The order was the ticket's. Before any production change, a characterization test pinned the served
+`GET /api/experiments` JSON, captured from `main` into `tests/fixtures/golden/experiments_slice_one.json`
+(two Experiments, two Agents each, both Harness versions, 503 without a database). It passed on `main`
+and it passed unchanged at the end. Then three red tests: the port returns `ExperimentReadModel`
+(red: `ImportError: cannot import name 'ExperimentReadModel'`), the OpenAPI description (red:
+`KeyError: 'description'`), and an architecture check that the HTTP package imports no persistence rows
+or SQL repositories (red: it found `games.py` importing both). Each went green with the least code
+that made it pass. The OpenAPI dump before and after was taken from the app object in the API image.
+
+**Surprises / problems:** ADR-0021 said that generating the Illegal move kind list would change the
+served OpenAPI text. Measured on `main`, it does not change anything that was there, because pydantic
+never put the attribute docstring into the document: the hand-written list was in the Python source only.
+So the one real change is one added `description` key on that property. The wording is the old docstring's
+word for word. Its one annotation, that a move already played takes precedence, cannot come from the enum,
+so it sits in a small mapping beside the generator. The configuration port has no in-memory double, so
+there is no contract suite for it; the listing is tested on Postgres alone.
+
+**AI-assisted development notes:** Worked as a single agent in a worktree, following the ticket's TDD
+order. Ruff's line-length check caught two long test lines after the first green run. `ruff format` was run
+once in the container, which touched two production files.
+
+**Open questions:**
+- `health.py` still imports `DatabaseStatus` and `NOT_CONFIGURED` from `persistence/database.py`. They are
+  not rows or repositories, so the rule as written allows it, but a later ticket could move them to the
+  application if the HTTP adapter should import nothing from persistence at all.
+- `main.py`'s game worker still builds its own `SqlGameRepository`, not the one on `app.state`. Two
+  instances of the same stateless adapter, so no behaviour depends on it; the composition root could share
+  one.
+- Whether the annotations for each Illegal move kind belong with the enumeration in the domain, where a
+  future reader would look first, or in the API layer, where the wording is. Kept in the API layer for now.
+
+---
+
 ## 2026-12-07 — Model-call recording next to the ModelClient port, with an injected Price table (#103, spec #93)
 
 **Built:** A new application module, `application/model_call_recording.py`, with one public function,
