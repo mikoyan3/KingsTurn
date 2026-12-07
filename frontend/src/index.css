@@ -111,6 +111,8 @@
     /* Game board marks: the same in both themes, apart from the accent and chart colours. */
     --board-last-move: oklch(0.85 0.15 95 / 55%);
     --board-ghost-arrow: oklch(0.6 0.22 25 / 45%);
+    /* The Referee's best move (#126): green, opaque enough to read over both square colours. */
+    --board-best-arrow: oklch(0.6 0.17 145 / 80%);
 }
 
 /* Dark: deep purple-blue (not black), white text, warm orange accent, soft blue and orange glows. */

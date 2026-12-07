@@ -7,6 +7,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- Move quality in the Game viewer (#126, from #21): judged moves carry their class symbol in the move list
+  (`!!` Great, `★` Best, `?!` Inaccuracy, `?` Mistake, `??` Blunder; Good is unmarked, and a screen reader
+  hears the class name); a Game summary gives the result, how the Game ended (with the Forfeit reason) and
+  each Agent's Accuracy, average centipawn loss, class counts and Illegal move attempts; a Winning-chances
+  graph for White, where clicking a point selects its move; a switch, off by default, draws the Referee's
+  best move as a green arrow; and a select chooses among a Game's Evaluation sets (newest first). Adds
+  Recharts through the shadcn chart component (ADR-0014).
 - Referee (#125, from #21, ADR-0023): every finished Game is evaluated by Stockfish 15.1 (Debian's
   pinned package, in the image) with Referee settings v1 (1 thread, 1,000,000 nodes, 64 MB hash,
   MultiPV 2). Each Move is judged with move quality metrics v1: Winning chances, its loss, a class

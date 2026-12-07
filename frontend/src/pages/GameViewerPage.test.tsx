@@ -3,14 +3,20 @@ import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from '@/App.tsx'
+import type { Evaluation } from '@/api/evaluations.ts'
 import type { Game, ToolCall, Turn } from '@/api/games.ts'
+import { latestEvaluation, olderEvaluation } from '@/test/fixtures/evaluation.ts'
 import { AFTER_E4, AFTER_E5, AFTER_NF3, experiments, recordedGame, recordedTurn } from '@/test/fixtures/game.ts'
 
-/** A faked API: `GET /api/games/{id}` answers with `game`; anything else is a healthy API. */
-function stubApi(game: Game = recordedGame) {
+/**
+ * A faked API: `GET /api/games/{id}` answers with `game`, its `/evaluations` with `evaluations`
+ * (none by default); anything else is a healthy API.
+ */
+function stubApi(game: Game = recordedGame, evaluations: Evaluation[] = []) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
     if (url === `/api/games/${game.id}`) return Response.json(game)
+    if (url === `/api/games/${game.id}/evaluations`) return Response.json(evaluations)
     if (url === '/api/experiments') return Response.json(experiments)
     return Response.json({ status: 'ok', version: '1.0.0', environment: 'test' })
   })
@@ -211,6 +217,152 @@ describe('Game viewer', () => {
   })
 })
 
+describe('Game viewer with the Referee Evaluations', () => {
+  it('marks each judged move with its class symbol, named for screen readers', async () => {
+    stubApi(recordedGame, [olderEvaluation, latestEvaluation])
+
+    openGame()
+
+    const moves = await screen.findByRole('list', { name: 'Moves' })
+    await within(moves).findByRole('button', { name: '1. e4 Best move' })
+    // The latest set is shown: it calls e5 a Mistake (the older one an Inaccuracy).
+    const buttons = ['1. e4 Best move', '1… e5 Mistake', '2. Nf3 Great move', '2… Forfeit'].map(
+      (name) => within(moves).getByRole('button', { name }),
+    )
+    // The symbols are what is seen; the names are hidden from sight.
+    expect(buttons.map((button) => button.querySelector('[aria-hidden="true"]')?.textContent)).toEqual(
+      ['★', '?', '!!', undefined],
+    )
+  })
+
+  it('selects a move by clicking its point on the Winning-chances graph', async () => {
+    stubApi(recordedGame, [latestEvaluation])
+    const user = userEvent.setup()
+    openGame()
+
+    const graph = await screen.findByRole('figure', { name: 'Winning chances for White' })
+    // One point per judged move, from White's view: after e5 Black stands at −0.30, White +0.30.
+    expect(
+      within(graph)
+        .getAllByRole('button')
+        .map((point) => point.getAttribute('aria-label')),
+    ).toEqual([
+      '1. e4: White +0.05',
+      '1… e5: White +0.30',
+      '2. Nf3: White +0.30',
+    ])
+
+    await user.click(within(graph).getByRole('button', { name: '1… e5: White +0.30' }))
+
+    expect(screen.getByRole('figure', { name: 'Board' })).toHaveTextContent(`FEN: ${AFTER_E5}`)
+    // The graph is one Tab stop: the selected point.
+    expect(
+      within(graph)
+        .getAllByRole('button')
+        .filter((point) => point.getAttribute('tabindex') === '0')
+        .map((point) => point.getAttribute('aria-label')),
+    ).toEqual(['1… e5: White +0.30'])
+    expect(screen.getByRole('button', { name: '1… e5 Mistake' })).toHaveAttribute(
+      'aria-current',
+      'true',
+    )
+  })
+
+  it("draws the Referee's best move as an arrow only when it is switched on", async () => {
+    stubApi(recordedGame, [latestEvaluation])
+    const user = userEvent.setup()
+    openGame()
+    await user.click(await screen.findByRole('button', { name: '1… e5 Mistake' }))
+    const board = screen.getByRole('figure', { name: 'Board' })
+    const toggle = screen.getByRole('switch', { name: "Referee's best move" })
+
+    expect(toggle).not.toBeChecked()
+    expect(board).not.toHaveTextContent('Referee best move')
+
+    await user.click(toggle)
+
+    // The move the Referee preferred where Black played e5.
+    expect(board).toHaveTextContent('Referee best move: c7 to c5.')
+
+    await user.click(screen.getByRole('button', { name: '2… Forfeit' }))
+
+    expect(board).not.toHaveTextContent('Referee best move') // a Forfeit has no judged move
+  })
+
+  it('sums the Game up: its result, how it ended and the totals of each Agent', async () => {
+    stubApi(recordedGame, [latestEvaluation])
+    openGame()
+
+    const summary = await screen.findByRole('region', { name: 'Game summary' })
+    expect(within(summary).getByText('1-0')).toBeInTheDocument()
+    expect(within(summary).getByText('Forfeit: illegal move limit')).toBeInTheDocument()
+    const table = await within(summary).findByRole('table', { name: 'Move quality by Agent' })
+    expect(
+      within(table)
+        .getAllByRole('row')
+        .map((row) =>
+          within(row)
+            .getAllByRole(row.querySelector('th[scope="col"]') ? 'columnheader' : 'cell')
+            .map((cell) => cell.textContent),
+        ),
+    ).toEqual([
+      // Each class column shows its symbol and names the class for screen readers.
+      [
+        'Agent',
+        'Accuracy',
+        'Avg centipawn loss',
+        '!!Great move',
+        '★Best move',
+        '?!Inaccuracy',
+        '?Mistake',
+        '??Blunder',
+        'Illegal move attempts',
+      ],
+      ['GPT baseline (White)', '100.0', '0', '1', '1', '0', '0', '0', '1'],
+      ['Claude baseline (Black)', '41.5', '120', '0', '0', '0', '1', '0', '3'],
+    ])
+  })
+
+  it('sums up a Game the Referee has not judged with its result alone', async () => {
+    stubApi(recordedGame, [])
+    openGame()
+
+    const summary = await screen.findByRole('region', { name: 'Game summary' })
+    expect(within(summary).getByText('1-0')).toBeInTheDocument()
+    expect(within(summary).getByText('Not evaluated by the Referee yet.')).toBeInTheDocument()
+    expect(within(summary).queryByRole('table')).not.toBeInTheDocument()
+  })
+
+  it('does not ask for the Evaluations of an aborted Game, which is never evaluated', async () => {
+    const fetchMock = stubApi({ ...recordedGame, status: 'aborted', result: null, termination: null })
+    openGame()
+
+    await screen.findByRole('region', { name: 'Game summary' })
+
+    expect(fetchMock.mock.calls.map(([input]) => String(input))).not.toContain(
+      `/api/games/${recordedGame.id}/evaluations`,
+    )
+  })
+
+  it('shows the newest Evaluation set and lets an older one be chosen', async () => {
+    stubApi(recordedGame, [olderEvaluation, latestEvaluation])
+    const user = userEvent.setup()
+    openGame()
+    const picker = await screen.findByRole('combobox', { name: 'Evaluation set' })
+
+    expect(
+      within(picker)
+        .getAllByRole('option')
+        .map((option) => option.textContent?.replace(/^\S+ \S+ · /, '')),
+    ).toEqual(['Stockfish 15.1 · 1,000,000 nodes', 'Stockfish 15.1 · 20,000 nodes'])
+    expect(screen.getByRole('button', { name: '1… e5 Mistake' })).toBeInTheDocument()
+
+    await user.selectOptions(picker, 'evaluation-1')
+
+    expect(screen.getByRole('button', { name: '1… e5 Inaccuracy' })).toBeInTheDocument()
+  })
+})
+
 describe('Game viewer polling', () => {
   afterEach(() => {
     vi.useRealTimers()
@@ -261,6 +413,7 @@ describe('Game viewer polling', () => {
             ? new Response(null, { status: snapshot })
             : Response.json(snapshot)
         }
+        if (url === `/api/games/${recordedGame.id}/evaluations`) return Response.json([])
         if (url === '/api/experiments') return Response.json(experiments)
         return Response.json({ status: 'ok', version: '1.0.0', environment: 'test' })
       }),
