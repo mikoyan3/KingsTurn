@@ -6,9 +6,13 @@ accepted or a Turn budget limit is reached (a Forfeit). Provider failures are re
 ``ModelClient``; one that still fails aborts the Turn without charging the Agent. So does any other
 error raised while the Turn is played (a KingsTurn bug, a tool server fault): it is logged and
 stored as an ``internal_error`` event on the Turn, keeping the trace up to that point (#54).
+
+After every model call and tool call the loop hands the Turn as it stands to ``on_progress``, so a
+reader can follow the Turn in progress before it ends (#123).
 """
 
 import logging
+from collections.abc import Callable
 
 import chess
 
@@ -47,6 +51,13 @@ from kingsturn.domain.turns import (
 
 logger = logging.getLogger(__name__)
 
+TurnProgress = Callable[[TurnRecord], None]
+"""Told the Turn as it stands after each model call and tool call. Must not raise."""
+
+
+def _no_progress(turn: TurnRecord) -> None:
+    pass
+
 
 async def play_turn(
     agent: Agent,
@@ -55,15 +66,17 @@ async def play_turn(
     model_client: ModelClient,
     tool_server: ToolServer,
     price_table: PriceTable = CURRENT_PRICE_TABLE,
+    on_progress: TurnProgress = _no_progress,
 ) -> TurnRecord:
     """Play one Turn for ``agent`` in ``board``'s position and return its full record.
 
     Model calls are priced with ``price_table``; production uses the current table by default.
+    ``on_progress`` is told the record after each model call and tool call (#123).
     """
     record = start_turn(agent, board, turn_message)
     try:
         async with tool_server.open(TurnTools(board), agent.harness.tool_set) as session:
-            await _Turn(agent, record, session, model_client, price_table).run()
+            await _Turn(agent, record, session, model_client, price_table, on_progress).run()
     except Exception as error:
         event = InfrastructureEvent.internal_error(error)
         if record.outcome != TurnOutcome.MOVE:
@@ -87,6 +100,7 @@ class _Turn:
         session: ToolSession,
         model_client: ModelClient,
         price_table: PriceTable,
+        on_progress: TurnProgress,
     ) -> None:
         self._agent = agent
         self._harness = agent.harness
@@ -95,6 +109,7 @@ class _Turn:
         self._session = session
         self._model_client = model_client
         self._price_table = price_table
+        self._on_progress = on_progress
         self._messages: list[Message] = [
             SystemMessage(agent.harness.system_prompt),
             UserMessage(record.turn_message),
@@ -148,6 +163,7 @@ class _Turn:
             return
         outcome = await run_tool_call(self._session, call.name, call.arguments)
         self._record_outcome(call, model_call_sequence, outcome)
+        self._on_progress(record)
         self._messages.append(ToolResultMessage(call_id=call.id, content=outcome.result))
         if record.outcome is not None:
             return
@@ -216,3 +232,4 @@ class _Turn:
         record.infrastructure_events.extend(recording.transient_failures)
         if recording.final_failure is not None:
             record.abort(recording.final_failure)
+        self._on_progress(record)

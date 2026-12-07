@@ -427,10 +427,9 @@ describe('Game viewer polling', () => {
     openGame()
     const main = screen.getByRole('main')
 
-    expect(await within(main).findByText('GPT baseline (White) is thinking…')).toHaveAttribute(
-      'role',
-      'status',
-    )
+    expect(
+      await within(main).findByRole('status', { name: 'GPT baseline (White) is thinking…' }),
+    ).toBeInTheDocument()
     expect(gameRequests()).toBe(1)
 
     await poll(2500)
@@ -440,10 +439,9 @@ describe('Game viewer polling', () => {
       'true',
     )
     expect(gameRequests()).toBe(2)
-    expect(within(main).getByText('Claude baseline (Black) is thinking…')).toHaveAttribute(
-      'role',
-      'status',
-    )
+    expect(
+      within(main).getByRole('status', { name: 'Claude baseline (Black) is thinking…' }),
+    ).toBeInTheDocument()
 
     await poll(2500)
 
@@ -457,6 +455,50 @@ describe('Game viewer polling', () => {
     await poll(10_000)
 
     expect(gameRequests()).toBe(3)
+  })
+
+  it('lists the tool calls of the Turn in progress under the thinking indicator', async () => {
+    stubApi({
+      ...runningAfter(2),
+      turn_in_progress: {
+        ply: 3,
+        color: 'white',
+        agent_id: recordedGame.white_agent.id,
+        model_call_count: 2,
+        tool_calls: [
+          {
+            sequence: 1,
+            model_call_sequence: 1,
+            call_id: 'call_1',
+            name: 'list_legal_moves',
+            arguments: '{}',
+            result: 'Nf3 Nc3 d4',
+            validity: 'valid',
+            illegal_move_kind: null,
+          },
+          {
+            sequence: 2,
+            model_call_sequence: 2,
+            call_id: 'call_2',
+            name: 'submit_move',
+            arguments: '{"move": "Ke3"}',
+            result: 'Illegal move.',
+            validity: 'illegal_move',
+            illegal_move_kind: 'piece_cannot_move_there',
+          },
+        ],
+      },
+    })
+    openGame()
+
+    const indicator = await screen.findByRole('status', {
+      name: 'GPT baseline (White) is thinking…',
+    })
+    const calls = within(indicator).getByRole('list', { name: 'Tool calls so far' })
+    expect(within(calls).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'list_legal_moves · Valid',
+      'submit_move Ke3 · Illegal move (piece cannot move there)',
+    ])
   })
 
   it('does not poll a Game that has already ended', async () => {

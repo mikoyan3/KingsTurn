@@ -64,6 +64,19 @@ export interface Turn {
   infrastructure_events: InfrastructureEvent[]
 }
 
+/**
+ * The Turn being played in a running Game, as far as it has got (#123): who plays it, how many
+ * model calls it has made and its tool calls so far. `null` before a Turn's first model call and
+ * once the Game is over; the finished Turn then appears in `turns` with its full trace.
+ */
+export interface TurnInProgress {
+  ply: number
+  color: 'white' | 'black'
+  agent_id: string
+  model_call_count: number
+  tool_calls: ToolCall[]
+}
+
 export interface GameAgent {
   id: string
   name: string
@@ -85,6 +98,7 @@ export interface Game {
   finished_at: string | null
   cost_usd: string | null
   turns: Turn[]
+  turn_in_progress: TurnInProgress | null
 }
 
 /** How often an unfinished Game is re-fetched (product design §3: every 2–3 s). */

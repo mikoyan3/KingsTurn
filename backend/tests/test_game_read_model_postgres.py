@@ -256,3 +256,23 @@ def test_rows_recorded_before_a_field_existed_read_that_field_empty(database: Da
         (None, None),
         (None, None),
     ]
+
+
+@pytest.mark.parametrize("field", ["call_id", "name", "arguments", "result"])
+def test_a_nul_in_a_tool_call_in_progress_reads_as_the_symbol_and_flags_it(
+    database: Database, field: str
+) -> None:
+    games, game_id = running_game(database)
+    dirty = tool_call(1, **{field: f"a{NUL}b"})
+    clean = tool_call(2, call_id="call_2")
+
+    games.save_turn_in_progress(game_id, turn_with(tool_calls=[dirty, clean]))
+
+    game = games.read_game(game_id)
+    assert game is not None
+    assert game.turn_in_progress is not None
+    dirty_read, clean_read = game.turn_in_progress.tool_calls
+    assert getattr(dirty_read, field) == f"a{SYMBOL}b"
+    assert dirty_read.nul_replaced is True
+    assert clean_read.call_id == "call_2"
+    assert clean_read.nul_replaced is False

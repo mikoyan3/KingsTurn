@@ -13,6 +13,7 @@ from kingsturn.application.game_read_model import (
     InfrastructureEventReadModel,
     ModelCallReadModel,
     ToolCallReadModel,
+    TurnInProgressReadModel,
     TurnReadModel,
 )
 from kingsturn.application.ports.games import ConfigurationRepository, GameRepository
@@ -305,6 +306,31 @@ class TurnResponse(_Response):
         return response
 
 
+class TurnInProgressResponse(_Response):
+    """The Turn being played in a running Game, as far as it has got.
+
+    Who is playing it, how many model calls it has made and its tool calls so far, as the Game
+    viewer lists them while it waits. Not a Turn: it is not in ``turns`` or any total, and once the
+    Turn ends it is served there in full, with its model calls.
+    """
+
+    ply: int
+    color: str
+    agent_id: UUID
+    model_call_count: int
+    tool_calls: list[ToolCallResponse]
+
+    @classmethod
+    def of(cls, turn: TurnInProgressReadModel) -> "TurnInProgressResponse":
+        return cls(
+            ply=turn.ply,
+            color=turn.color,
+            agent_id=turn.agent_id,
+            model_call_count=turn.model_call_count,
+            tool_calls=[ToolCallResponse.of(call) for call in turn.tool_calls],
+        )
+
+
 class GameAgentResponse(_Response):
     id: UUID
     name: str
@@ -331,6 +357,10 @@ class GameResponse(_Response):
     started_at: datetime
     finished_at: datetime | None
     turns: list[TurnResponse]
+    turn_in_progress: TurnInProgressResponse | None = Field(
+        description="The Turn being played while the Game is ``running``, with its tool calls so "
+        "far; ``null`` before the first model call of a Turn and once the Game is over."
+    )
     _cost_usd: Decimal | None = PrivateAttr(default=None)
     _price_table_versions: list[str] = PrivateAttr(default_factory=list)
 
@@ -368,6 +398,9 @@ class GameResponse(_Response):
             started_at=game.started_at,
             finished_at=game.finished_at,
             turns=[TurnResponse.of(turn) for turn in game.turns],
+            turn_in_progress=None
+            if game.turn_in_progress is None
+            else TurnInProgressResponse.of(game.turn_in_progress),
         )
         response._cost_usd = game.cost_usd
         response._price_table_versions = game.price_table_versions

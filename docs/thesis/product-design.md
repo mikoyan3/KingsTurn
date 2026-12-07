@@ -60,7 +60,9 @@ spend the Azure credit. Built-in sign-in needs no login code and nothing extra t
 
 - **Live viewing by polling.** The Game viewer re-fetches an in-progress Game every 2–3 seconds. One
   viewer component serves both live viewing and replay.
-- While a Turn is in progress, a "thinking…" indicator shows the tool calls made so far.
+- While a Turn is in progress, a "thinking…" indicator shows the tool calls made so far. Built in #123:
+  the Turn in progress is stored as a snapshot after every model call and tool call, so the poll reads it
+  like any other data, even once the worker runs in another process (ADR-0024).
 - **One Game at a time, globally, in order.** A status line shows the running Game, the number queued
   and the spend so far.
 - A **"Stop after current Game"** control.

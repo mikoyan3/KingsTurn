@@ -107,6 +107,15 @@ class GameRepository(Protocol):
         """
         ...
 
+    def save_turn_in_progress(self, game_id: UUID, turn: TurnRecord) -> None:
+        """Replace the stored view of the Turn being played with ``turn`` as it stands (#123).
+
+        What ``read_game`` serves as the Turn in progress. ``add_turn`` and ``close_game`` remove
+        it in their own transaction. Does nothing if the Game is not ``running``: the view only
+        serves a reader, and the next ``add_turn`` reports the closed Game.
+        """
+        ...
+
     def close_game(
         self,
         game_id: UUID,

@@ -114,6 +114,22 @@ class TurnReadModel:
 
 
 @dataclass(frozen=True)
+class TurnInProgressReadModel:
+    """The Turn being played in a running Game, as far as it has got (#123).
+
+    Only what the Game viewer lists while it waits: who is playing, how many model calls were made
+    and the tool calls so far. It is not a Turn yet: when the Turn ends it is stored as one, and
+    this view is gone. The model calls themselves are read from the Turn once it ends.
+    """
+
+    ply: int
+    color: str
+    agent_id: UUID
+    model_call_count: int
+    tool_calls: tuple[ToolCallReadModel, ...]
+
+
+@dataclass(frozen=True)
 class GameReadModel:
     """A Game: its header, result, PGN and every stored Turn (CONTEXT.md: Game)."""
 
@@ -130,6 +146,9 @@ class GameReadModel:
     started_at: datetime
     finished_at: datetime | None
     turns: tuple[TurnReadModel, ...]
+    turn_in_progress: TurnInProgressReadModel | None = None
+    """The Turn being played, while the Game is ``running`` and a Turn has begun; else ``None``.
+    Not counted in ``turns`` or in any total (#123)."""
 
     @property
     def cost_usd(self) -> Decimal | None:

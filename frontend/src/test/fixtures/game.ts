@@ -89,6 +89,7 @@ export const recordedGame: Game = {
   started_at: '2026-12-03T10:15:00Z',
   finished_at: '2026-12-03T10:17:00Z',
   cost_usd: '0.00875',
+  turn_in_progress: null,
   turns: [
     turn({
       ply: 1,

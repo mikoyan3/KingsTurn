@@ -7,6 +7,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- The Turn in progress (#123, ADR-0024): while a Game is running, `GET /api/games/{id}` serves a new
+  `turn_in_progress` field with the ply, colour, Agent, model calls made and tool calls so far (name,
+  arguments, result, validity, Illegal move kind) of the Turn being played; `null` otherwise. Finished
+  `turns` are unchanged. The Game viewer's "thinking…" indicator lists those tool calls. Stored in the new
+  `turns_in_progress` table (migration `0008`, expand-only), replaced after every model call and tool call
+  and removed when the Turn is stored or the Game closes.
 - Move quality in the Game viewer (#126, from #21): judged moves carry their class symbol in the move list
   (`!!` Great, `★` Best, `?!` Inaccuracy, `?` Mistake, `??` Blunder; Good is unmarked, and a screen reader
   hears the class name); a Game summary gives the result, how the Game ended (with the Forfeit reason) and

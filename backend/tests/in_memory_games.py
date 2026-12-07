@@ -22,6 +22,7 @@ from kingsturn.application.game_read_model import (
     InfrastructureEventReadModel,
     ModelCallReadModel,
     ToolCallReadModel,
+    TurnInProgressReadModel,
     TurnReadModel,
 )
 from kingsturn.application.ports.games import ClaimedGame, GameNoLongerRunning, RunningGame
@@ -49,6 +50,7 @@ class StoredGame:
     pgn: str | None = None
     finished_at: datetime | None = None
     turns: list[TurnRecord] = field(default_factory=list)
+    turn_in_progress: TurnRecord | None = None
 
 
 class InMemoryGameRepository:
@@ -92,6 +94,13 @@ class InMemoryGameRepository:
         with self._lock:
             game = self._running(game_id)
             game.turns.append(copy.deepcopy(turn))
+            game.turn_in_progress = None
+
+    def save_turn_in_progress(self, game_id: UUID, turn: TurnRecord) -> None:
+        with self._lock:
+            game = self._games[game_id]
+            if game.status == GameStatus.RUNNING:
+                game.turn_in_progress = copy.deepcopy(turn)
 
     def close_game(
         self,
@@ -118,6 +127,7 @@ class InMemoryGameRepository:
                 game.status = GameStatus.ABORTED
             game.pgn = pgn
             game.finished_at = finished_at
+            game.turn_in_progress = None
 
     def running_games(self) -> list[RunningGame]:
         with self._lock:
@@ -228,12 +238,42 @@ def _read_model(game: StoredGame) -> GameReadModel:
         started_at=game.started_at,
         finished_at=game.finished_at,
         turns=tuple(_turn_read_model(turn) for turn in game.turns),
+        turn_in_progress=None
+        if game.turn_in_progress is None
+        else _turn_in_progress_read_model(game.turn_in_progress),
+    )
+
+
+def _turn_in_progress_read_model(turn: TurnRecord) -> TurnInProgressReadModel:
+    return TurnInProgressReadModel(
+        ply=turn.ply,
+        color=turn.color,
+        agent_id=turn.agent_id,
+        model_call_count=len(turn.model_calls),
+        tool_calls=_turn_read_model_tool_calls(turn),
+    )
+
+
+def _turn_read_model_tool_calls(turn: TurnRecord) -> tuple[ToolCallReadModel, ...]:
+    return tuple(
+        ToolCallReadModel(
+            sequence=c.sequence,
+            model_call_sequence=c.model_call_sequence,
+            call_id=c.call_id,
+            name=c.name,
+            arguments=c.arguments,
+            result=c.result,
+            validity=c.validity,
+            nul_replaced=False,
+            illegal_move_kind=c.illegal_move_kind,
+            notation_mismatch=c.notation_mismatch,
+        )
+        for c in sorted(turn.tool_calls, key=lambda c: c.sequence)
     )
 
 
 def _turn_read_model(turn: TurnRecord) -> TurnReadModel:
     calls = sorted(turn.model_calls, key=lambda c: c.sequence)
-    tools = sorted(turn.tool_calls, key=lambda c: c.sequence)
     return TurnReadModel(
         ply=turn.ply,
         color=turn.color,
@@ -267,21 +307,7 @@ def _turn_read_model(turn: TurnRecord) -> TurnReadModel:
             )
             for c in calls
         ),
-        tool_calls=tuple(
-            ToolCallReadModel(
-                sequence=c.sequence,
-                model_call_sequence=c.model_call_sequence,
-                call_id=c.call_id,
-                name=c.name,
-                arguments=c.arguments,
-                result=c.result,
-                validity=c.validity,
-                nul_replaced=False,
-                illegal_move_kind=c.illegal_move_kind,
-                notation_mismatch=c.notation_mismatch,
-            )
-            for c in tools
-        ),
+        tool_calls=_turn_read_model_tool_calls(turn),
         infrastructure_events=tuple(
             InfrastructureEventReadModel(
                 sequence=number,

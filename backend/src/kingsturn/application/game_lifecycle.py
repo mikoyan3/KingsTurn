@@ -4,7 +4,7 @@ A Game goes ``queued`` -> ``running`` -> ``finished`` or ``aborted`` (CONTEXT.md
 This module is the only caller of the Game repository's writes. It owns:
 
 - claiming the next queued Game (the only way a Game starts, ADR-0019);
-- storing each Turn of a running Game;
+- storing each Turn of a running Game, and the Turn in progress as it goes (#123);
 - closing a Game for a reason: by the rules, by a Forfeit, by an infrastructure abort (with the
   Turn or the event that caused it), or as an orphan. It builds the PGN of the closing Game;
 - the rule that a Game never stays ``running`` once its play has ended (ADR-0016): a failure while
@@ -90,6 +90,17 @@ class GameLifecycle:
         Raises ``GameNoLongerRunning`` if the sweep closed the Game meanwhile (#68).
         """
         self._games.add_turn(game_id, turn)
+
+    def record_turn_in_progress(self, game_id: UUID, turn: TurnRecord) -> None:
+        """Save the Turn being played as it stands, for readers of the running Game (#123).
+
+        Best effort: the view only serves a reader, so a failure to save it is logged and never
+        raised into the Turn (it must not abort a Game that is playing well).
+        """
+        try:
+            self._games.save_turn_in_progress(game_id, turn)
+        except Exception:
+            logger.warning("Could not save the Turn in progress of Game %s", game_id, exc_info=True)
 
     def finish_by_rules(
         self, game_id: UUID, seats: GameSeats, board: chess.Board, outcome: GameOutcome

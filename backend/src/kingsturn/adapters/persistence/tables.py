@@ -5,6 +5,7 @@ Raw model requests and responses are ``Text`` columns, stored exactly as sent an
 
 from datetime import datetime
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import (
@@ -21,6 +22,7 @@ from sqlalchemy import (
     UniqueConstraint,
     false,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from kingsturn.adapters.persistence.orm import Base
@@ -95,6 +97,26 @@ class GameRow(Base):
     white_agent: Mapped[AgentRow] = relationship(foreign_keys=[white_agent_id], lazy="joined")
     black_agent: Mapped[AgentRow] = relationship(foreign_keys=[black_agent_id], lazy="joined")
     turns: Mapped[list["TurnRow"]] = relationship(order_by="TurnRow.ply")
+    turn_in_progress: Mapped["TurnInProgressRow | None"] = relationship()
+
+
+class TurnInProgressRow(Base):
+    """The Turn being played in a running Game, as far as it has got (#123).
+
+    At most one per Game, replaced after every model call and tool call, and deleted in the same
+    transaction that stores the Turn or closes the Game. Transient: never exported or analysed (the
+    stored Turn is the record), so its tool calls are one JSON list rather than rows.
+    """
+
+    __tablename__ = "turns_in_progress"
+
+    game_id: Mapped[UUID] = mapped_column(ForeignKey("games.id"), primary_key=True)
+    ply: Mapped[int] = mapped_column(Integer)
+    color: Mapped[str] = mapped_column(String(5))
+    agent_id: Mapped[UUID] = mapped_column(ForeignKey("agents.id"))
+    model_call_count: Mapped[int] = mapped_column(Integer)
+    # One object per tool call, with the ToolCallRow fields; text is NUL-replaced (ADR-0017).
+    tool_calls: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
 
 
 class TurnRow(Base):
