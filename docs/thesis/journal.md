@@ -63,6 +63,14 @@ checked by mutation: with `refetchInterval` off it fails, and with polling that 
 - The "thinking…" indicator cannot list the current Turn's tool calls: a Turn is stored only when it
   ends. It names the side to move for now; #123 makes the in-progress Turn readable.
 
+**Review (PR #124):** the code review found three real bugs, each fixed test-first. (1) A model call
+that finally fails has no model call record, but its transient failures carry its sequence, so the
+timeline dropped them; it now lists every event. (2) TanStack Query keeps the data when a background
+poll fails but sets `isError`, and the page checked `isError` first, so one 502 blanked the viewer; it
+now renders whenever data exists. (3) A Game that never loaded (wrong id) was polled forever; polling
+now stops on an error with no data. Smaller fixes: a move chess.js refuses no longer crashes the
+screen, and Infrastructure events expand to their raw request and response.
+
 **Open questions:**
 
 - No screen lists Games yet, so the viewer is reached by URL only (the Experiment screens will link to it).

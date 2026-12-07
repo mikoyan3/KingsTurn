@@ -13,10 +13,10 @@ export function GameViewerPage() {
   const { gameId = '' } = useParams()
   const game = useGame(gameId)
 
-  if (game.isPending) return <Page title="Game">Loading the Game…</Page>
+  // A failed poll keeps the data it had: keep showing it, the next poll may succeed.
+  if (game.data) return <GameViewer key={game.data.id} game={game.data} />
   if (game.isError) return <Page title="Game">Could not load the Game: {game.error.message}</Page>
-
-  return <GameViewer key={game.data.id} game={game.data} />
+  return <Page title="Game">Loading the Game…</Page>
 }
 
 function GameViewer({ game }: { game: Game }) {

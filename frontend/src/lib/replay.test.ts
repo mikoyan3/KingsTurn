@@ -8,7 +8,7 @@ import {
   recordedGame,
   recordedTurn,
 } from '@/test/fixtures/game.ts'
-import { replayGame } from './replay.ts'
+import { moveLabel, replayGame } from './replay.ts'
 
 describe('replayGame', () => {
   it('gives the position after each Turn, and the unchanged position after a Turn with no move', () => {
@@ -69,4 +69,25 @@ describe('replayGame', () => {
       expect(replayed?.ghostArrows).toEqual([])
     },
   )
+
+  it('keeps the position before a Turn whose move chess.js refuses, instead of failing', () => {
+    // Castling as king-takes-rook (Chess960 style) from the start position.
+    const odd = { ...recordedTurn(0), move_uci: 'e1h1', move_san: 'O-O' }
+
+    const [replayed] = replayGame({ ...recordedGame, turns: [odd] })
+
+    expect(replayed?.fen).toBe(START_FEN)
+    expect(replayed?.lastMove).toEqual({ from: 'e1', to: 'h1' })
+  })
+})
+
+describe('moveLabel', () => {
+  it.each([
+    [{ move_san: 'e4' }, '1. e4'],
+    [{ move_san: null, move_uci: 'e2e4' }, '1. e2e4'],
+    [{ move_san: null, move_uci: null, outcome: 'forfeit' as const }, '1. Forfeit'],
+    [{ move_san: null, move_uci: null, outcome: 'aborted' as const }, '1. Aborted'],
+  ])('labels %o as %s', (fields, label) => {
+    expect(moveLabel({ ...recordedTurn(0), ...fields })).toBe(label)
+  })
 })

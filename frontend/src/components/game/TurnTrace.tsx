@@ -67,9 +67,14 @@ interface Entry {
   details: ReactNode
 }
 
-/** Model calls in order, each followed by the tool calls and Infrastructure events it led to. */
+/**
+ * Model calls in order, each followed by the tool calls and Infrastructure events it led to. A model
+ * call that failed has no record, but its transient failures carry its sequence: those, and the
+ * events linked to no call, follow in their own order so that no event is left out.
+ */
 function timeline(turn: Turn): Entry[] {
   const entries: Entry[] = []
+  const recorded = new Set(turn.model_calls.map((call) => call.sequence))
   for (const call of turn.model_calls) {
     entries.push(modelCallEntry(call))
     for (const tool of turn.tool_calls.filter((t) => t.model_call_sequence === call.sequence)) {
@@ -81,7 +86,9 @@ function timeline(turn: Turn): Entry[] {
       entries.push(infrastructureEntry(event))
     }
   }
-  for (const event of turn.infrastructure_events.filter((e) => e.model_call_sequence === null)) {
+  for (const event of turn.infrastructure_events.filter(
+    (e) => e.model_call_sequence === null || !recorded.has(e.model_call_sequence),
+  )) {
     entries.push(infrastructureEntry(event))
   }
   return entries
@@ -131,7 +138,15 @@ function infrastructureEntry(event: InfrastructureEvent): Entry {
   return {
     key: `infrastructure-${event.sequence}`,
     summary: `Infrastructure event · ${event.kind.replaceAll('_', ' ')}`,
-    details: <RawBlock label="Message">{event.message}</RawBlock>,
+    details: (
+      <>
+        <RawBlock label="Message">{event.message}</RawBlock>
+        {event.raw_request !== null && <RawBlock label="Raw request">{event.raw_request}</RawBlock>}
+        {event.raw_response !== null && (
+          <RawBlock label="Raw response">{event.raw_response}</RawBlock>
+        )}
+      </>
+    ),
   }
 }
 

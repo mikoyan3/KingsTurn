@@ -38,6 +38,8 @@ export interface InfrastructureEvent {
   kind: string
   message: string
   latency_ms: number
+  raw_request: string | null
+  raw_response: string | null
 }
 
 export interface Turn {
@@ -99,14 +101,17 @@ export function fetchGame(gameId: string, signal?: AbortSignal): Promise<Game> {
 
 /**
  * One Game with every Turn's trace. Re-fetched every {@link GAME_POLL_INTERVAL_MS} while it is
- * queued or running (and while its first response is still awaited); polling stops for good once
- * it has finished or been aborted.
+ * queued or running (and while its first response is still awaited). Polling stops for good once
+ * it has finished or been aborted, and when it could not be loaded at all (a wrong id): an endless
+ * poll would keep the scale-to-zero API awake. A failed poll of a loaded Game is retried.
  */
 export function useGame(gameId: string) {
   return useQuery({
     queryKey: ['games', gameId],
     queryFn: ({ signal }) => fetchGame(gameId, signal),
-    refetchInterval: (query) =>
-      query.state.data && !isGameLive(query.state.data.status) ? false : GAME_POLL_INTERVAL_MS,
+    refetchInterval: ({ state }) => {
+      if (state.data) return isGameLive(state.data.status) ? GAME_POLL_INTERVAL_MS : false
+      return state.status === 'error' ? false : GAME_POLL_INTERVAL_MS
+    },
   })
 }

@@ -32,11 +32,19 @@ export function replayGame(game: Game): ReplayedMove[] {
   }))
 }
 
+/**
+ * The position after the Turn's move. A move chess.js refuses (it would throw while rendering)
+ * leaves the position as it was before the Turn; the move itself is still in the move list.
+ */
 function positionAfter(turn: Turn): string {
   if (!turn.move_uci) return turn.fen_before
-  const board = new Chess(turn.fen_before)
-  board.move(turn.move_uci)
-  return board.fen()
+  try {
+    const board = new Chess(turn.fen_before)
+    board.move(turn.move_uci)
+    return board.fen()
+  } catch {
+    return turn.fen_before
+  }
 }
 
 /** `e7e8q` → e7 to e8. */
@@ -45,7 +53,12 @@ function uciSquares(uci: string): SquarePair {
 }
 
 function ghostArrows(turn: Turn): SquarePair[] {
-  const board = new Chess(turn.fen_before)
+  let board: Chess
+  try {
+    board = new Chess(turn.fen_before)
+  } catch {
+    return [] // a FEN chess.js cannot read: the attempts stay in the Turn trace, without arrows
+  }
   const color: Color = turn.color === 'white' ? 'w' : 'b'
   return turn.tool_calls
     .filter((call) => call.validity === 'illegal_move')
@@ -117,6 +130,6 @@ export function moveLabel(turn: Turn): string {
   const number = Math.ceil(turn.ply / 2)
   const prefix = turn.color === 'white' ? `${number}.` : `${number}…`
   const ending = turn.outcome === 'forfeit' ? 'Forfeit' : 'Aborted'
-  const text = turn.move_san ?? ending
+  const text = turn.move_san ?? turn.move_uci ?? ending
   return `${prefix} ${text}`
 }

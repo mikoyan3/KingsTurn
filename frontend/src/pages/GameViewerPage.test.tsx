@@ -3,7 +3,7 @@ import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from '@/App.tsx'
-import type { Game } from '@/api/games.ts'
+import type { Game, ToolCall, Turn } from '@/api/games.ts'
 import { AFTER_E4, AFTER_E5, AFTER_NF3, experiments, recordedGame, recordedTurn } from '@/test/fixtures/game.ts'
 
 /** A faked API: `GET /api/games/{id}` answers with `game`; anything else is a healthy API. */
@@ -158,6 +158,57 @@ describe('Game viewer', () => {
     expect(modelCall).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getByText('{"request": 1}')).toBeInTheDocument()
   })
+  it('lists every Infrastructure event, also those of a model call that failed', async () => {
+    // Model call 1 answered; model call 2 failed after one transient failure, aborting the Turn.
+    // A failed call has no model call record, but its transient failures carry its sequence.
+    const aborted: Turn = {
+      ...recordedTurn(0),
+      outcome: 'aborted',
+      move_uci: null,
+      move_san: null,
+      tool_calls: [recordedTurn(0).tool_calls[0] as ToolCall],
+      model_calls: recordedTurn(0).model_calls.slice(0, 1),
+      infrastructure_events: [
+        {
+          sequence: 1,
+          model_call_sequence: 2,
+          kind: 'transient_failure',
+          message: 'HTTP 429: rate limited',
+          latency_ms: 300,
+          raw_request: null,
+          raw_response: '{"error": "rate limited"}',
+        },
+        {
+          sequence: 2,
+          model_call_sequence: null,
+          kind: 'provider_unavailable',
+          message: 'Provider unavailable after retries',
+          latency_ms: 30_000,
+          raw_request: '{"request": "retry"}',
+          raw_response: null,
+        },
+      ],
+    }
+    stubApi({ ...recordedGame, status: 'aborted', turns: [aborted] })
+    const user = userEvent.setup()
+    openGame()
+    const timeline = await screen.findByRole('list', { name: 'Timeline' })
+
+    expect(
+      within(timeline)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual([
+      'Model call 1 · 1,200 in · 80 out · 900 ms',
+      'submit_move Ke3 · Illegal move (piece cannot move there)',
+      'Infrastructure event · transient failure',
+      'Infrastructure event · provider unavailable',
+    ])
+
+    await user.click(within(timeline).getByRole('button', { name: /transient failure/ }))
+
+    expect(screen.getByText('{"error": "rate limited"}')).toBeInTheDocument()
+  })
 })
 
 describe('Game viewer polling', () => {
@@ -192,8 +243,11 @@ describe('Game viewer polling', () => {
     }
   }
 
-  /** A faked API whose `GET /api/games/{id}` answers with `snapshots` in turn, then the last. */
-  function stubSnapshots(...snapshots: Game[]) {
+  /**
+   * A faked API whose `GET /api/games/{id}` answers with `snapshots` in turn, then the last. A
+   * number is an HTTP error status instead of a Game.
+   */
+  function stubSnapshots(...snapshots: (Game | number)[]) {
     let served = 0
     const gameRequests = () => served
     vi.stubGlobal(
@@ -203,7 +257,9 @@ describe('Game viewer polling', () => {
         if (url === `/api/games/${recordedGame.id}`) {
           const snapshot = snapshots[Math.min(served, snapshots.length - 1)]
           served += 1
-          return Response.json(snapshot)
+          return typeof snapshot === 'number'
+            ? new Response(null, { status: snapshot })
+            : Response.json(snapshot)
         }
         if (url === '/api/experiments') return Response.json(experiments)
         return Response.json({ status: 'ok', version: '1.0.0', environment: 'test' })
@@ -260,5 +316,34 @@ describe('Game viewer polling', () => {
 
     expect(gameRequests()).toBe(1)
     expect(screen.queryByText(/is thinking…/)).not.toBeInTheDocument()
+  })
+
+  it('keeps showing the Game when one poll fails, and polls on', async () => {
+    fakePollingClock()
+    const gameRequests = stubSnapshots(runningAfter(2), 502, runningAfter(3))
+    openGame()
+    await screen.findByRole('button', { name: '1… e5' })
+
+    await poll(2500)
+    await vi.waitFor(() => expect(gameRequests()).toBe(2))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50))) // let the 502 settle
+
+    expect(screen.getByRole('button', { name: '1… e5' })).toBeInTheDocument()
+    expect(screen.queryByText(/Could not load the Game/)).not.toBeInTheDocument()
+
+    await poll(2500)
+
+    expect(await screen.findByRole('button', { name: '2. Nf3' })).toBeInTheDocument()
+  })
+
+  it('stops polling a Game it could not load', async () => {
+    fakePollingClock()
+    const gameRequests = stubSnapshots(404)
+    openGame()
+    expect(await screen.findByText(/Could not load the Game: .*404/)).toBeInTheDocument()
+
+    await poll(10_000)
+
+    expect(gameRequests()).toBe(1)
   })
 })
