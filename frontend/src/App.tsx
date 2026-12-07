@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes } from 'react-router'
 import { AppShell } from '@/components/layout/AppShell.tsx'
 import { ComparePage } from '@/pages/ComparePage.tsx'
 import { ExperimentsPage } from '@/pages/ExperimentsPage.tsx'
+import { GameViewerPage } from '@/pages/GameViewerPage.tsx'
 import { HarnessesPage } from '@/pages/HarnessesPage.tsx'
 import { ModelsPage } from '@/pages/ModelsPage.tsx'
 import { SpendingPage } from '@/pages/SpendingPage.tsx'
@@ -22,6 +23,7 @@ export function App({ queryClient }: { queryClient: QueryClient }) {
             <Route path="models" element={<ModelsPage />} />
             <Route path="spending" element={<SpendingPage />} />
             <Route path="compare" element={<ComparePage />} />
+            <Route path="games/:gameId" element={<GameViewerPage />} />
           </Route>
         </Routes>
       </BrowserRouter>

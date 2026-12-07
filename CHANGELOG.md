@@ -7,6 +7,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- Game viewer (#20) at `/games/<id>`: the board (one `GameBoard` wrapper around react-chessboard) with
+  the last move highlighted and every Illegal move attempt drawn as a red ghost arrow, the move list
+  (← / → step through the Game), and the Turn trace of the selected move: the Turn message, a timeline
+  of model calls and tool calls that expand to the raw request and response, and the Turn's statistics
+  against its Turn budget. A queued or running Game is re-fetched every 2.5 s, with a "thinking…"
+  indicator for the side to move; polling stops when the Game ends. Listing the in-progress Turn's
+  tool calls needs the API to expose them (#123).
 - Notation mismatch (#77, ADR-0020): a SAN move whose `x`, `+` or `#` sign contradicts the board (e.g.
   `Bxf6` onto an empty f6) is accepted and played as named, and flagged in the new nullable
   `tool_calls.notation_mismatch` column (migration `0006`, expand-only), returned as
