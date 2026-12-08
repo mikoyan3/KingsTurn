@@ -53,6 +53,9 @@ check was done by hand as the ticket asks, and it is what exposed the misleading
 `test_game_repository_postgres.py`). They cannot pass wrongly, only time out. Replacing the first two
 with poll waits means passing the counter into every app the tests build (27 `create_app` calls);
 the lock wait has no event to wait on at all.
+
+---
+
 ## 2026-12-08 — Frontend CI gates: strict tsconfig, jsx-a11y, type-aware lint (#158, from #146)
 
 **Built:** both tsconfigs carry `strict`, `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`;
