@@ -7,6 +7,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- `.claude/settings.json` allows `gh pr create`, `gh pr checks`, `gh pr view` and the CI monitor
+  without a permission prompt, so agents can open and watch PRs on their own (retrospective item 8;
+  the owner added the rules).
+
 - Development guardrails from the 2026-12-08 retrospective of 20 agent sessions:
   `scripts/check.sh` runs every CI check on the host (`--fast` for the new `.githooks/pre-commit`
   hook); `scripts/check_text_hygiene.py` fails on NUL bytes in tracked files (also in CI); Claude
