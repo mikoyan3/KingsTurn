@@ -292,6 +292,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   worker shares. `POST /api/games` is now a plain handler, and Harness version creation and the
   Referee's evaluation call the repositories through `anyio.to_thread.run_sync`. The worker announces
   each poll (`AppDependencies.worker_polled`), so tests wait for real polls instead of sleeping.
+
 - The Tools announce the draws the Game claims (#147): `try_move` into a threefold repetition or the
   fifty-move rule now says `Status: threefold repetition. The game is drawn.` (or `the fifty-move
   rule`) instead of "<side> to move", and `get_game_state` adds that status line when the Game is over
