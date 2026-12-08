@@ -21,21 +21,21 @@ The project is built incrementally: features are discovered as we go, so prefer 
 
 ## Commands
 
-Everything runs in Docker; host installs are optional conveniences.
-
 ```bash
 docker compose up --build            # full local stack: web :5173, api :8000, postgres
-docker compose run --rm api uv run pytest            # backend tests
-docker compose run --rm api uv run ruff check .      # backend lint
-docker compose run --rm api uv run mypy              # backend types
-cd frontend && npm run lint && npm run typecheck && npm test   # frontend checks
+scripts/check.sh                     # what CI runs, on the host; --fast skips the test suites
+docker compose up -d db && (cd backend && uv run pytest)   # backend tests, fast loop (no URL needed)
+docker compose run --rm api uv run pytest                  # backend tests in the container (+ Stockfish)
 uv run scripts/gh/frontier.py        # list GitHub issues that are ready and unblocked
 ```
+
+Shell, Docker, gh/az and CI-watching gotchas on these Windows machines: `docs/agents/shell-and-tools.md`.
 
 ## Working rules
 
 1. **Every change starts from a GitHub issue.** Branch name: `<type>/<issue>-<slug>` (e.g. `feat/12-move-validation`).
-   PR body contains `Closes #<issue>`. One issue → one PR.
+   PR body contains `Closes #<issue>`. One issue → one PR. Before filing an issue, search the existing
+   ones and write new ones with `/to-spec` / `/to-tickets` (see `docs/agents/issue-tracker.md`).
 2. **Test first** (`/tdd`): red → green → refactor at the public seam of the module. No untested domain logic.
 3. **Conventional Commits** (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`, `ci:`, `build:`).
 4. **Dependency rule (backend):** `domain` imports nothing from `application` or `adapters`;
@@ -46,7 +46,8 @@ uv run scripts/gh/frontier.py        # list GitHub issues that are ready and unb
 7. A decision that is hard to reverse or that a future reader would question gets an ADR in `docs/adr/`.
 8. **No AI attribution anywhere**: no `Co-Authored-By: Claude` trailers in commits, no "Generated with
    Claude Code" lines in PRs or squash messages. The repo owner is the sole author.
-9. **Pull requests**: Claude reviews (`/code-review`) and squash-merges a PR once every CI check is green,
+9. **Pull requests**: Claude reviews (`/code-review high`), watches CI itself
+   (`gh pr checks <n> --watch`), and squash-merges once every check on the head commit is green,
    writing a clean squash message (no AI trailers) and deleting the branch.
 10. **Azure: the owner builds every *new kind* of resource by hand in the portal** (learning goal); Claude
     writes the step-by-step portal guide in `docs/guides/`. Once the owner has built a kind of resource
@@ -74,9 +75,8 @@ gets them from `git clone`.
   Credit is limited: never pick a SKU larger than B1ms for the database, prefer scale-to-zero, use GHCR
   instead of ACR, and **state the cost before provisioning anything**. Create Container Apps environments
   with the CLI (`--environment-mode WorkloadProfiles`); the portal wizard makes Express ones.
-- **Editing files on Windows:** do not edit files through `python - <<'EOF'` heredocs in Git Bash when the
-  text contains backslash escapes (`\n` turns into a real newline) — use the Edit/Write tools. After any
-  scripted edit, check that line endings are still LF.
+- **Editing files:** use the Edit/Write tools for source and docs; inline-script edits have corrupted
+  files here (see `docs/agents/shell-and-tools.md`).
 
 ## Definition of Done (documentation is part of done)
 
@@ -109,3 +109,7 @@ See `docs/agents/triage-labels.md`.
 ### Domain docs
 
 Single-context: `CONTEXT.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Orchestrating subagents
+
+Each ticket subagent gets the brief in `docs/agents/subagent-brief.md`.

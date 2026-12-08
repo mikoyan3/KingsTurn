@@ -7,6 +7,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- Development guardrails from the 2026-12-08 retrospective of 20 agent sessions:
+  `scripts/check.sh` runs every CI check on the host (`--fast` for the new `.githooks/pre-commit`
+  hook); `scripts/check_text_hygiene.py` fails on NUL bytes in tracked files (also in CI); Claude
+  Code hooks run ruff on every edited backend file and warn on inline-script file edits; mypy checks
+  the backend tests; ruff bans `print` outside command-line modules; the frontend is formatted by
+  Prettier (`npm run format`, `format:check` in CI); `CHANGELOG.md` and the journal merge by union;
+  the test database default follows `POSTGRES_HOST_PORT`; `.claude/launch.json` starts the stack for
+  the browser pane. New agent docs: `docs/agents/shell-and-tools.md`, `docs/agents/subagent-brief.md`.
+
 - Portable Claude Code setup (#175). `.claude/settings.json` declares every plugin and marketplace the
   project uses and turns off AI attribution in commits and PRs. The standing rules from Claude's
   per-machine memory now live in `CLAUDE.md`. `scripts/bootstrap-dev.ps1` also installs the Claude Code

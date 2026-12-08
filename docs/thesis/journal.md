@@ -18,6 +18,54 @@ Entry template:
 
 ---
 
+## 2026-12-08 — Retrospective over 20 agent sessions: fixing the environment, not the code
+
+**Built:** a retrospective over the 20 Claude Code sessions of 2026-12-03 to 12-08 (about 3,400 tool
+calls), run with Matt Pocock's `retro` skill (still "in-progress" in the plugin, followed by hand). It
+looks for where the agent struggled and changes the *environment* so the next run goes better. The owner
+accepted eight of nine candidates; they landed together, without issues, at the owner's request:
+
+- inline-script edits (`python - <<EOF`, `node -e`) had corrupted files more than ten times (NUL bytes,
+  `\n` turned into line breaks, backticks run as commands) although `CLAUDE.md` warned against them.
+  Now a PreToolUse hook warns when a command writes files that way, and CI fails on NUL bytes
+  (`scripts/check_text_hygiene.py`);
+- a mypy failure piped into `tail` once let a broken commit through, and ruff findings surfaced only
+  after the fact. Now `scripts/check.sh` runs every CI check locally with `pipefail`, a git pre-commit
+  hook runs its fast half, and a PostToolUse hook runs ruff on every edited backend file;
+- parallel PRs collided on `CHANGELOG.md` and this journal in at least 14 rebases: both now merge by
+  union (`.gitattributes`);
+- mypy now checks the tests too (24 errors fixed: stale annotations and string literals where an enum
+  is expected), ruff bans `print` outside the two command-line modules, and the frontend has Prettier
+  with a CI check (one formatting-only commit, 20 files);
+- the host test loop is documented; the test database default follows `POSTGRES_HOST_PORT`;
+  worktrees get their own Compose project; `CLAUDE.md` rule 9 says Claude watches CI itself and
+  reviews at `high`; issues are searched before new ones are filed; the gotchas went into
+  `docs/agents/shell-and-tools.md`, and a subagent brief into `docs/agents/subagent-brief.md`.
+
+**Why this way:** the retro skill's rule is that a *mechanical* mistake gets a deterministic check and
+only a *judgement* call gets prose. The heredoc rule is the proof: it sat in `CLAUDE.md` for days and
+the corruption kept happening, because a prohibition in an always-loaded file competes with everything
+else in context. A hook that fires at the moment of the mistake, and a CI check behind it, do not
+depend on attention. `CLAUDE.md` itself got shorter in places: details moved into docs behind
+pointers.
+
+**Surprises / problems:** the strongest signal was not a tool error but the owner's own messages:
+about 16 turns across 9 sessions just said "green" or "merge it", because the sessions believed they
+could not watch CI, while one session simply ran `gh pr checks --watch` and merged alone. The test
+database URL that agents typed 14 times by hand was already the default in `conftest.py`; nothing
+documented it. Two candidates were declined or limited: branch protection (skipped by the owner), and
+permission allow rules for `gh pr create` and the CI monitor, which Claude may not add to its own
+settings, so the owner adds them. The frontend suite has a flaky timing test (the lazy Game viewer's
+loading state, 1 failure in 4 runs), which #161 already covers.
+
+**AI-assisted development notes:** four read-only subagents each read five compacted transcripts
+(a script cut 75 MB of JSONL to 1 MB), and their claims were checked against the repo before the
+report: several fixes they proposed already existed (`.gitattributes` LF normalisation, the
+attribution setting), so they were dropped.
+
+**Open questions:** does GitHub's web merge honour `merge=union`, or only local merges and rebases?
+Should a fake-model mode let the UI be exercised end to end without Foundry (it is not built yet)?
+
 ## 2026-12-08 — Portable Claude Code setup for a second machine (#175)
 
 **Built:** development continues on a second Windows machine, signed in to a different Claude

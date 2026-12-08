@@ -5,8 +5,15 @@ Use the `gh` CLI for all operations. Helper scripts live in `scripts/gh/` (run w
 
 ## Conventions
 
-- **Create an issue**: `gh issue create --title "..." --body "..." --label "..."`. Use a heredoc / body file for multi-line bodies.
-- **Read an issue**: `gh issue view <number> --comments`.
+- **Before creating an issue, search the open and closed ones** (`gh issue list --state all --search
+  "<words>" --json number,title,state`) and name in your answer every existing issue that already
+  covers the work. File only what nothing covers, and link the related ones in the new body.
+- **Specs and tickets are written with `/to-spec` and `/to-tickets`** (mattpocock-skills), so every
+  issue has the same shape: Parent, What to build, Acceptance criteria, Blocked by. Link them with
+  `scripts/gh/link.py` (below).
+- **Create an issue**: `gh issue create --title "..." --body-file <file> --label "..."`.
+- **Read an issue**: `gh issue view <number> --json title,body,state,labels,comments`. Plain
+  `gh issue view` has printed nothing in agent sessions; `--json` output is reliable.
 - **List issues**: `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` with `--label` / `--state` / `--milestone` filters.
 - **Comment**: `gh issue comment <number> --body "..."`
 - **Labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`. Label set: `.github/labels.json` (sync with `uv run scripts/gh/sync_labels.py`).

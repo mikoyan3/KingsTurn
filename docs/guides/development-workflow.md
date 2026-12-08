@@ -64,7 +64,9 @@ two agents on tickets that touch the same files; the graph's edges and area labe
 
 ### 5. Verify & merge
 
-- CI must be green: lint, types, tests, Docker build, Compose smoke test, **docs gate**.
+- CI must be green: lint, format, types, tests, text hygiene, Docker build, Compose smoke test,
+  **docs gate**. `scripts/check.sh` runs the same checks locally first. Claude watches the run
+  itself (`gh pr checks <n> --watch`), so there is no need to tell it the checks are green.
 - Review the PR yourself (you are the tech lead; Claude is the team). Ask for `/security-review`
   when the change touches secrets, auth, input handling or infra.
 - **Squash-merge.** The issue closes, its dependents unblock, the frontier moves.

@@ -36,9 +36,10 @@ this deletes all local data).
 
 | What | Command |
 | --- | --- |
-| Backend tests | `docker compose exec api pytest` (stack running) or `cd backend; uv run pytest` (needs `docker compose up -d db`) |
-| Backend lint/format/types | `uv run ruff check .` · `uv run ruff format .` · `uv run mypy` (in `backend/`) |
-| Frontend | `cd frontend; npm run lint; npm run typecheck; npm test; npm run build` |
+| Everything CI checks, on the host | `bash scripts/check.sh` (`--fast` skips the test suites; the pre-commit hook runs that) |
+| Backend tests | `cd backend; uv run pytest` (needs `docker compose up -d db`; 6 Stockfish tests skip without the binary) or `docker compose exec api pytest` (stack running, runs them all) |
+| Backend lint/format/types | `uv run ruff check .` · `uv run ruff format .` · `uv run mypy` (in `backend/`; mypy covers `src` and `tests`) |
+| Frontend | `cd frontend; npm run lint; npm run format:check; npm run typecheck; npm test; npm run build` (`npm run format` applies Prettier) |
 | Production images | `docker build --target runtime -t kingsturn-api backend` (same for `frontend`) |
 | What CI runs | `.github/workflows/ci.yml` — same commands, plus a Compose smoke test |
 
@@ -63,7 +64,8 @@ this deletes all local data).
   touches the database, so a stopped database cannot make the API restart.
 
 **Tests use a real PostgreSQL.** Each test session creates its own throwaway database on the server
-named by `KINGSTURN_TEST_DATABASE_URL` (default: the Compose `db` on 127.0.0.1:5432), migrates it to
+named by `KINGSTURN_TEST_DATABASE_URL` (default: the Compose `db` on 127.0.0.1, port
+`POSTGRES_HOST_PORT` or 5432, so a worktree that moved the port needs no URL), migrates it to
 the newest revision, empties all tables before every test that uses the `database` fixture, and drops
 the database at the end. Development data is never touched. CI runs the same tests against a
 Postgres service container.
@@ -78,6 +80,15 @@ cd frontend; npm ci;    npm run test:watch
 ```
 
 `uv` manages its own Python 3.13 — an older Python on your PATH (e.g. 3.9) is not used.
+
+**Several worktrees at once** (parallel sessions or subagents): give each its own Compose project and
+database port, and remove it when done, or the second one fails on port 5432:
+
+```powershell
+$env:POSTGRES_HOST_PORT = 5172          # e.g. 5 + the issue number
+docker compose -p kt172 up -d db        # pytest in this terminal now uses port 5172
+docker compose -p kt172 down -v         # when the ticket is done
+```
 
 ## Troubleshooting
 
