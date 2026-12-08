@@ -39,7 +39,7 @@ from kingsturn.domain.chess_rules import Termination
 from kingsturn.domain.evaluations import GameEvaluation
 from kingsturn.domain.games import DecidedEnding, GameEnding, GameSeats, GameStatus
 from kingsturn.domain.harness import Agent
-from kingsturn.domain.turns import ForfeitReason, TurnOutcome, TurnRecord
+from kingsturn.domain.turns import ForfeitReason, TurnRecord
 
 
 @dataclass
@@ -307,7 +307,7 @@ class InMemoryGameRepository:
             black=game.black,
             start_fen=game.start_fen,
             moves_uci=tuple(t.move_uci for t in self._by_ply(game) if t.move_uci),
-            last_outcome=None if last is None else TurnOutcome(last.outcome),
+            last_outcome=None if last is None else last.outcome,
             last_forfeit_reason=None
             if last is None or last.forfeit_reason is None
             else ForfeitReason(last.forfeit_reason),
@@ -380,6 +380,7 @@ def _turn_read_model_tool_calls(turn: TurnRecord) -> tuple[ToolCallReadModel, ..
 
 
 def _turn_read_model(turn: TurnRecord) -> TurnReadModel:
+    assert turn.outcome is not None, "only a Turn in progress has no outcome"
     calls = sorted(turn.model_calls, key=lambda c: c.sequence)
     return TurnReadModel(
         ply=turn.ply,
@@ -390,7 +391,7 @@ def _turn_read_model(turn: TurnRecord) -> TurnReadModel:
         note_received=turn.note_received,
         note_written=turn.note_written,
         note_truncated=turn.note_truncated,
-        outcome=TurnOutcome(turn.outcome),
+        outcome=turn.outcome,
         move_uci=turn.move_uci,
         move_san=turn.move_san,
         forfeit_reason=turn.forfeit_reason,

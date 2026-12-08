@@ -74,11 +74,8 @@ def api(database: Database, fake: FakeModelClient) -> Iterator[TestClient]:
 
 def seeded(api: TestClient, harness: str = "native-bare-v1") -> dict[str, Any]:
     """The seeded Experiment whose Agents use the named Harness version."""
-    [experiment] = [
-        experiment
-        for experiment in api.get("/api/experiments").json()
-        if experiment["agents"][0]["harness_version"]["name"] == harness
-    ]
+    experiments: list[dict[str, Any]] = api.get("/api/experiments").json()
+    [experiment] = [e for e in experiments if e["agents"][0]["harness_version"]["name"] == harness]
     return experiment
 
 
