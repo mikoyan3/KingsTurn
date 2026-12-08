@@ -212,6 +212,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- Typed HTTP dependencies and one injected clock (#150, audit PY-11, ARCH-1, GEN-9). Every route gets
+  its repositories, the clock, the Model client and the Referee through typed FastAPI `Depends`
+  providers in `adapters/http/dependencies.py`, the only module that reads `app.state`. The queue
+  routes no longer import the games module's private helpers, and both queueing routes stamp a Game
+  with the injected clock instead of `datetime.now`. Tests swap a dependency with
+  `app.dependency_overrides`. The API is unchanged.
+
 - The frontend is organised by feature (#155): `src/app/`, `src/features/{games, harness-versions,
   queue, experiments}/` (each with an `index.ts` entry point), `src/shared/` and `src/test/`.
   `TurnBudget` belongs to harness-versions. ESLint's `no-restricted-imports` rejects imports into

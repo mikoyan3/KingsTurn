@@ -18,6 +18,50 @@ Entry template:
 
 ---
 
+## 2026-12-08 — Typed HTTP dependencies and one injected clock (#150, from #146)
+
+**What:** every route now declares what it needs (`games: GamesDep`, `now: ClockDep`, …) through
+typed FastAPI `Depends` providers in one public module, `adapters/http/dependencies.py`. It is the
+only module that reads `app.state`; `main.py` still builds everything once. The queue routes had
+imported `_configuration` and `_game_repository` from the games module; they now ask the providers.
+The two queueing routes took `datetime.now(UTC)` themselves, while the Evaluation and Harness
+version routes already used the app's clock; all four now take `ClockDep`.
+
+**Why this way:** it is a prefactor for the error-shape and thin-handler tickets. Those will change
+what routes raise and call, and a route whose collaborators are explicit parameters is easier to
+move. It also gives tests one way to swap a collaborator, `app.dependency_overrides[provider]`,
+instead of overwriting attributes on `app.state`. The #148 never-block tests moved to it, as their
+journal entry asked. The 503 for a missing database, Model client or Referee moved into the
+providers, so a route never sees `None`.
+
+**How it is tested:** the refactor relies on the existing API suite staying green. The one new
+behaviour test queues a Game through each queueing route with the clock overridden to a fixed time,
+and reads the queued Game's timestamp back from `GET /api/games/{id}`. Before the change it showed
+the wall-clock time. The dependency-rule test also gained two AST checks: no HTTP module except the
+providers mentions `.state`, and none calls `datetime.now` or imports another module's `_private`
+name.
+
+**What was surprising:**
+
+- **Which error wins changed in one corner case.** FastAPI resolves dependencies before it validates
+  the body. A request with an invalid body to an app *without a database* used to get 422, and now
+  gets 503. With a database, nothing changes. No test covered the corner, and 503 is arguably the
+  more useful answer.
+- **`start_game` needs a Model client it never calls.** It only refuses to queue a Game nobody could
+  play. It takes `_model_client: ModelClientDep` as a parameter, placed after the configuration
+  repository, so a request to an app with neither still gets "No database is configured." first,
+  as before.
+
+**AI-assisted development notes:** implemented by a ticket subagent following the spec brief; the
+TDD skill's seam was the HTTP API against real PostgreSQL.
+
+**Open questions:**
+
+- `Clock` is imported from `application/game_lifecycle.py`, one of its three declarations; #168 is
+  to settle on one alias.
+- The providers are plain `def`s, so FastAPI runs each in its threadpool. They do no I/O, so `async
+  def` would avoid the hops; it has not mattered at this request rate.
+
 ## 2026-12-08 — API requests never block a Game in progress (#148, from #146)
 
 **What:** three `async def` paths did synchronous SQLAlchemy work on the event loop that the Game
