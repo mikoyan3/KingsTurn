@@ -69,6 +69,7 @@ API tests in the `api` container).
 logging tests could also go through the builder if `create_app`'s settings handling ever moves.
 
 ---
+
 ## 2026-12-08 — The Provider's reply is validated by a schema; the ports carry JSON (#153, spec #146)
 
 **Built:** the Foundry adapter reads a 200 reply with a strict, frozen Pydantic model of the
