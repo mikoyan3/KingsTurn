@@ -5,8 +5,9 @@ loop would stall the worker, and so the Game it plays, for as long as the databa
 
 Each test holds one request open inside a repository call (a gated wrapper around the real
 PostgreSQL repository) and then waits for the worker to poll the queue a few more times. The worker
-announces each poll (``AppDependencies.worker_polled``), so the test waits on real polls and never
-sleeps: if the request blocked the loop, the polls would never come and the wait would time out.
+announces each poll (``AppDependencies.worker_polled``, counted by ``worker_polls.Polls``), so the
+test waits on real polls and never sleeps: if the request blocked the loop, the polls would never
+come and the wait would time out.
 
 The gate replaces one repository provider through ``app.dependency_overrides`` (#150); the worker
 has its own repository, so it is never held.
@@ -37,29 +38,11 @@ from kingsturn.adapters.persistence.seed import seed_slice_one
 from kingsturn.config import Settings
 from kingsturn.main import AppDependencies, create_app
 from test_game_evaluation import FOOLS_MATE_LINES
-from test_games_api import FOOLS_MATE, post_game, wait_until_over
+from test_games_api import FOOLS_MATE, HARNESS_DRAFT_FIELDS, post_game, wait_until_over
+from worker_polls import POLL_TIMEOUT_SECONDS, Polls
 
-TIMEOUT_SECONDS = 10
+TIMEOUT_SECONDS = POLL_TIMEOUT_SECONDS
 POLLS_WHILE_HELD = 3
-
-
-class Polls:
-    """Counts the worker's polls; a test waits for a number of polls after a given moment."""
-
-    def __init__(self) -> None:
-        self._count = 0
-        self._changed = threading.Condition()
-
-    def __call__(self) -> None:
-        with self._changed:
-            self._count += 1
-            self._changed.notify_all()
-
-    def wait_for_more(self, polls: int) -> bool:
-        """Whether the worker polled ``polls`` more times within the timeout."""
-        with self._changed:
-            target = self._count + polls
-            return self._changed.wait_for(lambda: self._count >= target, TIMEOUT_SECONDS)
 
 
 class Gated:
@@ -85,11 +68,6 @@ class Gated:
             return attribute(*args, **kwargs)
 
         return gated
-
-
-@pytest.fixture
-def polls() -> Polls:
-    return Polls()
 
 
 @pytest.fixture
@@ -181,17 +159,7 @@ def test_the_worker_keeps_polling_while_a_harness_version_is_being_created(
         SqlConfigurationRepository(database),
         "get_harness_version",
     )
-    fields = [
-        "system_prompt",
-        "turn_message_template",
-        "no_tool_call_reminder",
-        "tool_set",
-        "tool_call_protocol",
-        "temperature",
-        "reasoning_effort",
-        "turn_budget",
-    ]
-    draft = {field: v1[field] for field in fields}
+    draft = {field: v1[field] for field in HARNESS_DRAFT_FIELDS}
 
     response = assert_worker_polls_while_held(
         api,

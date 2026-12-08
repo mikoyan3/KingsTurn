@@ -58,6 +58,43 @@ Foundry client with `httpx.MockTransport` and the recorded fixtures, recording e
 
 **Open questions:** `_parameters` in the MCP adapter still returns `dict[str, Any]`, because it reads the
 MCP SDK's schema dictionary; it is adapter-internal, not a port signature.
+## 2026-12-08 — "Claimed nothing" tests wait for worker polls, not the clock (#160, from #146)
+
+**Built:** the stop-after-current test and the two Spending-cap tests used to prove a negative with
+`time.sleep(0.2)` ("many worker polls: none of them may claim a Game"). They now wait for three more
+polls of the Game worker, counted through the `AppDependencies.worker_polled` hook that #148 added.
+The counter moved from #148's test into `tests/worker_polls.py`, with a `polls` fixture in
+`conftest.py`, so all four files share one. The worker tests no longer share one module-level fake
+clock: each test gets a fresh `Ticks` from a function-scoped fixture. The note and `text`-protocol
+tests create their Harness version through `POST /api/harness-versions` instead of building the ORM
+row column by column.
+
+**Why this way:** a sleep proves nothing on a slow runner: if no poll happens in 0.2 s, the test
+passes without the worker ever having looked at the queue. Waiting for counted polls makes "the
+worker looked three times and claimed nothing" true by construction. The hook fires after a poll's
+claim attempt has returned, Game played or not, so of three polls at least two began after the wait
+started, and a Game claimed by any of them has been played (or has failed) before the wait returns.
+
+**Surprises / problems:**
+
+- The first version asserted the polls first. With the claim guard removed by hand, all three tests
+  failed, but with "the worker stopped polling": the wrongly claimed Game asked the fake Model for a
+  reply it did not have, `ScriptExhausted` (deliberately not an `Exception`) ended the worker, and
+  no poll came. A true failure with a misleading message. The tests now read the Game statuses
+  before asserting the polls, so the failure says what happened (`'running' != 'queued'`).
+- No endpoint creates an Experiment or its Agents yet, so `add_test_experiment` still writes those
+  two rows directly; only the Harness version, the row with the many columns, goes through the API.
+
+**AI-assisted development notes:** implemented by a subagent under spec #146. The guard-removal
+check was done by hand as the ticket asks, and it is what exposed the misleading failure message.
+
+**Open questions:** `time.sleep` is still used in three bounded polling loops that wait for a
+*positive* condition (`wait_until_over`, `wait_for_evaluations`, and the PostgreSQL lock wait in
+`test_game_repository_postgres.py`). They cannot pass wrongly, only time out. Replacing the first two
+with poll waits means passing the counter into every app the tests build (27 `create_app` calls);
+the lock wait has no event to wait on at all.
+
+---
 
 ## 2026-12-08 — Frontend CI gates: strict tsconfig, jsx-a11y, type-aware lint (#158, from #146)
 

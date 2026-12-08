@@ -61,18 +61,20 @@ class Ticks:
         return datetime(2026, 12, 7, tzinfo=UTC) + timedelta(seconds=self._readings)
 
 
-now = Ticks()
-
-
 class Seeded:
-    """The v1 Experiment and its two Agents, with a way to queue Games between them."""
+    """The v1 Experiment and its two Agents, with a way to queue Games between them.
 
-    def __init__(self, games: InMemoryGameRepository | None = None) -> None:
+    ``now`` is the test's own clock, shared by everything the test builds from this object, so a
+    test's timestamps never depend on which tests ran before it (#160).
+    """
+
+    def __init__(self, now: Ticks, games: InMemoryGameRepository | None = None) -> None:
         seats = in_memory_seats()
         self.experiment_id = seats.experiment_id
         self.white = seats.white
         self.black = seats.black
         self.games = games or InMemoryGameRepository()
+        self.now = now
 
     def queue(self, start_fen: str = START) -> UUID:
         return queue_one(
@@ -81,7 +83,7 @@ class Seeded:
             white=self.white,
             black=self.black,
             start_fen=start_fen,
-            queued_at=now(),
+            queued_at=self.now(),
         )
 
     def worker(
@@ -91,13 +93,15 @@ class Seeded:
         referee_settings: RefereeSettings = REFEREE_SETTINGS_V1,
     ) -> GameWorker:
         evaluator = (
-            None if referee is None else GameEvaluator(self.games, self.games, referee, now=now)
+            None
+            if referee is None
+            else GameEvaluator(self.games, self.games, referee, now=self.now)
         )
         return GameWorker(
             self.games,
             model_client=model,
             tool_server=McpToolServer(),
-            now=now,
+            now=self.now,
             request_context=bound_request_id,
             poll_interval_seconds=0.0,
             evaluator=evaluator,
@@ -112,8 +116,14 @@ class Seeded:
 
 
 @pytest.fixture
-def seeded() -> Seeded:
-    return Seeded()
+def now() -> Ticks:
+    """A fresh clock for each test."""
+    return Ticks()
+
+
+@pytest.fixture
+def seeded(now: Ticks) -> Seeded:
+    return Seeded(now)
 
 
 # --- the worker ---------------------------------------------------------------------------------
@@ -230,7 +240,7 @@ def test_a_game_queued_after_the_spending_check_is_not_claimed_unchecked(seeded:
         seeded.games,
         model_client=FakeModelClient(),
         tool_server=McpToolServer(),
-        now=now,
+        now=seeded.now,
         poll_interval_seconds=0.0,
         queue=seeded.games,
         spending_guard=guard,
@@ -247,7 +257,7 @@ def test_a_game_queued_after_the_spending_check_is_not_claimed_unchecked(seeded:
 def test_every_model_call_of_a_game_carries_its_seed(seeded: Seeded) -> None:
     [game_id] = seeded.games.queue_games(
         [GameSeats(seeded.experiment_id, seeded.white, seeded.black, START, seed=4242)],
-        queued_at=now(),
+        queued_at=seeded.now(),
     )
     model = FakeModelClient(submit_move(m) for m in FOOLS_MATE)
 
@@ -268,9 +278,9 @@ class StorageFailsOnce(InMemoryGameRepository):
 
 
 def test_a_game_that_fails_does_not_stop_the_worker(
-    caplog: pytest.LogCaptureFixture,
+    caplog: pytest.LogCaptureFixture, now: Ticks
 ) -> None:
-    seeded = Seeded(StorageFailsOnce())
+    seeded = Seeded(now, StorageFailsOnce())
     broken, fine = seeded.queue(), seeded.queue()
 
     async def stop_when_idle(_: float) -> None:
@@ -280,7 +290,7 @@ def test_a_game_that_fails_does_not_stop_the_worker(
         seeded.games,
         model_client=FakeModelClient(submit_move(m) for m in ["e4", *FOOLS_MATE]),  # e4: lost
         tool_server=McpToolServer(),
-        now=now,
+        now=seeded.now,
         poll_interval_seconds=1.0,
         sleep=stop_when_idle,
     )
@@ -377,7 +387,7 @@ def _create_running(seeded: Seeded, start_fen: str = START) -> UUID:
     """A Game a worker has claimed (ADR-0019): queued, then claimed. The claim takes the oldest
     queued Game, so no other Game may be waiting when this is called."""
     game_id = seeded.queue(start_fen)
-    claimed = seeded.games.claim_next_queued(claimed_at=now())
+    claimed = seeded.games.claim_next_queued(claimed_at=seeded.now())
     assert claimed is not None
     assert claimed.game_id == game_id
     return game_id
@@ -446,10 +456,10 @@ def test_the_sweep_leaves_queued_finished_and_aborted_games_alone(seeded: Seeded
             GameOutcome(result=GameResult.DRAW, termination=Termination.STALEMATE, winner=None)
         ),
         pgn="1/2-1/2",
-        finished_at=now(),
+        finished_at=seeded.now(),
     )
     aborted = _create_running(seeded)
-    seeded.games.close_game(aborted, AbortedEnding(), pgn="*", finished_at=now())
+    seeded.games.close_game(aborted, AbortedEnding(), pgn="*", finished_at=seeded.now())
     orphan = _create_running(seeded)
     queued = seeded.queue()  # queued last: the claims above must not take it
 
@@ -622,27 +632,31 @@ class ClosedMeanwhile(InMemoryGameRepository):
     racing = False
     closed_by_other_sweep: list[GameReadModel]
 
+    def __init__(self, now: Ticks) -> None:
+        super().__init__()
+        self.now = now  # the test's clock, which the other sweep reads too
+
     def running_games(self) -> list[RunningGame]:
         snapshot = super().running_games()
         if self.racing:
             self.racing = False
             [game_id] = [g.game_id for g in snapshot]
-            assert GameLifecycle(self, now).sweep_orphaned() == [game_id]
+            assert GameLifecycle(self, self.now).sweep_orphaned() == [game_id]
             closed = self.read_game(game_id)
             assert closed is not None
             self.closed_by_other_sweep = [closed]
         return snapshot
 
 
-def test_a_forfeit_closed_by_another_sweep_after_the_read_is_not_closed_again() -> None:
+def test_a_forfeit_closed_by_another_sweep_after_the_read_is_not_closed_again(now: Ticks) -> None:
     """The Game is finished between ``running_games`` and ``close_game`` (#100).
 
     The sweep reads a snapshot in which the Game is running; another sweep closes it before this
     sweep's ``close_game``, which is refused with ``GameNoLongerRunning``. That refusal counts as
     already closed: this sweep returns nothing and the Game keeps what the other sweep stored.
     """
-    games = ClosedMeanwhile()
-    seeded = Seeded(games)
+    games = ClosedMeanwhile(now)
+    seeded = Seeded(now, games)
     game_id = _stored_forfeit_after_f3_e5(seeded)
     games.racing = True
 
@@ -657,10 +671,12 @@ def test_a_forfeit_closed_by_another_sweep_after_the_read_is_not_closed_again() 
     assert [t.outcome for t in after.turns] == ["move", "move", "forfeit"]
 
 
-def test_a_game_ended_by_its_last_move_closed_by_another_sweep_is_not_closed_again() -> None:
+def test_a_game_ended_by_its_last_move_closed_by_another_sweep_is_not_closed_again(
+    now: Ticks,
+) -> None:
     """The same race as for a Forfeit (#100), for a Game whose last Move mated (#119)."""
-    games = ClosedMeanwhile()
-    seeded = Seeded(games)
+    games = ClosedMeanwhile(now)
+    seeded = Seeded(now, games)
     game_id = _running_game_after_moves(seeded, FOOLS_MATE)
     games.racing = True
 
@@ -767,7 +783,7 @@ def test_the_worker_sweeps_before_it_claims_and_still_plays_queued_games(seeded:
         seeded.games,
         model_client=FakeModelClient(submit_move(m) for m in FOOLS_MATE),
         tool_server=McpToolServer(),
-        now=now,
+        now=seeded.now,
         poll_interval_seconds=1.0,
         sleep=stop_when_idle,
     )
@@ -778,7 +794,7 @@ def test_the_worker_sweeps_before_it_claims_and_still_plays_queued_games(seeded:
     assert (seeded.status_of(orphan), seeded.status_of(queued)) == ("aborted", "finished")
 
 
-def test_a_failing_sweep_does_not_stop_the_worker() -> None:
+def test_a_failing_sweep_does_not_stop_the_worker(now: Ticks) -> None:
     class SweepFails(InMemoryGameRepository):
         def running_games(self) -> list[RunningGame]:
             raise ConnectionError("database went away")
@@ -786,13 +802,13 @@ def test_a_failing_sweep_does_not_stop_the_worker() -> None:
     async def stop_when_idle(_: float) -> None:
         raise asyncio.CancelledError
 
-    seeded = Seeded(SweepFails())
+    seeded = Seeded(now, SweepFails())
     queued = seeded.queue()
     worker = GameWorker(
         seeded.games,
         model_client=FakeModelClient(submit_move(m) for m in FOOLS_MATE),
         tool_server=McpToolServer(),
-        now=now,
+        now=seeded.now,
         sleep=stop_when_idle,
     )
 
@@ -929,7 +945,7 @@ def test_sweeping_a_game_ended_by_its_last_move_twice_changes_nothing(seeded: Se
 
 def _swept_game(seeded: Seeded) -> UUID:
     game_id = _running_game_after_f3_e5(seeded)
-    assert GameLifecycle(seeded.games, now).sweep_orphaned() == [game_id]
+    assert GameLifecycle(seeded.games, seeded.now).sweep_orphaned() == [game_id]
     return game_id
 
 
@@ -959,10 +975,10 @@ def test_an_aborted_game_accepts_no_further_turn_and_no_result(seeded: Seeded) -
                 )
             ),
             pgn="0-1",
-            finished_at=now(),
+            finished_at=seeded.now(),
         )
     with pytest.raises(GameNoLongerRunning):
-        seeded.games.close_game(game_id, AbortedEnding(), pgn="*", finished_at=now())
+        seeded.games.close_game(game_id, AbortedEnding(), pgn="*", finished_at=seeded.now())
 
     after = seeded.games.read_game(game_id)
     assert after is not None
@@ -983,7 +999,7 @@ def test_a_game_swept_while_it_is_played_stays_aborted_and_the_worker_goes_on(
 
     def sweep_then_move(_: ModelRequest) -> Reply:
         # What a new revision's worker does while this (old) worker is mid-call.
-        GameLifecycle(seeded.games, now).sweep_orphaned()
+        GameLifecycle(seeded.games, seeded.now).sweep_orphaned()
         return submit_move("f3")
 
     model = FakeModelClient([sweep_then_move, *(submit_move(m) for m in FOOLS_MATE)])
@@ -1015,7 +1031,7 @@ def test_a_game_swept_while_it_is_played_is_not_reported_as_over(
     swept_during_play = seeded.queue()
 
     def sweep_then_move(_: ModelRequest) -> Reply:
-        GameLifecycle(seeded.games, now).sweep_orphaned()
+        GameLifecycle(seeded.games, seeded.now).sweep_orphaned()
         return submit_move("f3")
 
     worker = seeded.worker(FakeModelClient([sweep_then_move]))
