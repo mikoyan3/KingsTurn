@@ -597,3 +597,25 @@ during the Game.
   cannot be compared.
 
 **Rejected:** Elo; Glicko-2.
+
+## 13. Repository visibility
+
+**Question:** How does the project keep its CI/CD running when the private repository runs out of
+GitHub Actions minutes?
+
+**Decision:** Make the repository public (ADR-0028, #177). GitHub-hosted runners are free and
+unlimited for public repositories, so CI, CD and the issue-graph workflow stay as they are.
+
+**Why:**
+
+- **The quota was nearly used up.** By 2026-12-08, 1,800 of the 2,000 monthly minutes were gone, with
+  25 days left. The issue-graph schedule alone bills about 1,440 minutes a month, because every job
+  counts as at least a full minute.
+- **The workflow depends on Actions.** PRs are merged only on green checks, and every push to `main`
+  deploys.
+- **Nothing secret is in the repository.** A scan of the full history found only the documented
+  development and CI placeholders, and Azure signs in through OIDC.
+- **Openness helps a thesis.** Reviewers and the mentor can read the code, docs and history directly.
+
+**Rejected:** staying private and trimming workflows (less coverage, constant budget watching); a
+self-hosted runner on the owner's PC (runs only while the PC is on); paying for extra minutes.
