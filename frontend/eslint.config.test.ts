@@ -48,3 +48,16 @@ describe('feature entry points (ARCH-1, ARCH-6)', { timeout: 30_000 }, () => {
     expect(rules).not.toContain('no-restricted-imports')
   })
 })
+
+describe('accessibility (R-14)', { timeout: 30_000 }, () => {
+  it('rejects a clickable element that is not a control', async () => {
+    const rules = await lintAt(
+      'src/features/games/components/Example.tsx',
+      'export function Example({ onOpen }: { onOpen: () => void }) {\n' +
+        '  return <div onClick={onOpen}>Open</div>\n' +
+        '}\n',
+    )
+
+    expect(rules).toContain('jsx-a11y-x/click-events-have-key-events')
+  })
+})

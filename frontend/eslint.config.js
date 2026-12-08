@@ -1,4 +1,5 @@
 import js from '@eslint/js'
+import jsxA11y from 'eslint-plugin-jsx-a11y-x'
 import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import globals from 'globals'
@@ -62,6 +63,12 @@ export default tseslint.config(
       ...reactHooks.configs.recommended.rules,
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
     },
+  },
+  {
+    // Accessibility (CODING_STANDARDS R-14). `eslint-plugin-jsx-a11y-x` is the eslint-community fork
+    // of `eslint-plugin-jsx-a11y`, whose releases don't support ESLint 10. Same rules, `-x` prefix.
+    files: ['**/*.tsx'],
+    ...jsxA11y.configs.recommended,
   },
   ...featureBoundaries,
   {
