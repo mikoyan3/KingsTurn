@@ -18,6 +18,42 @@ Entry template:
 
 ---
 
+## 2026-12-08 — Named values, one Turn-message render helper, no test-only code in src (#154, spec #146)
+
+**Built:** `render_turn_message` now raises one domain `TurnMessageTemplateError` for every error
+`str.format` can raise, with the reason preview has always shown. Preview maps it to 422 and the Game
+runner aborts the Turn with it, catching only that exception. `GameResult` (PGN results, `*` for an
+aborted Game) and `FinishReason` enums, Tool-name constants beside the Tools port, named
+`<tool_result>` tags and named truncation and timeout limits replace the literals the audit listed.
+`queue_game` left the Games port and both adapters; tests queue through `queue_games` with a
+`queue_one` helper in `tests/game_seats.py`. The table-emptying helper moved to `tests/conftest.py`
+and quotes each table name with the dialect's identifier preparer. Every `# type: ignore` in `src`
+says why.
+
+**Why this way:** the two render call sites had already drifted (preview caught four exception types,
+the runner caught everything), which is the audit's PY-7 finding. Moving the catch into the domain
+function itself, rather than a wrapper beside it, leaves no way to render a Turn message without the
+check. `FinishReason` names only `stop`, the one value KingsTurn acts on: the Provider's finish
+reason is still stored as sent, so an enum-typed field would have rejected values like
+`content_filter` that the research data must keep. Tool names are plain `Final` strings, not a
+`StrEnum`, because they are handed to the MCP server's registration and any change in how that
+serializes would change a golden Tool text.
+
+**Surprises / problems:** the drift was a real bug, not only style. A template such as `{fen[x]}`
+raises `TypeError`, which preview did not catch: the request answered 500, while the same template in
+a Game produced an aborted Turn with a bare `TypeError: string indices must be integers` event. Both
+now give "The Turn message template cannot be rendered: string indices must be integers, not 'str'".
+The runner's event keeps its `internal_error` kind, so its message carries the exception name in
+front of the reason; a new event kind would have been a schema change for one rare case.
+
+**AI-assisted development notes:** implemented by a subagent under the spec's brief, test first at the
+two agreed seams (the HTTP API for preview, the Game runner with fakes); the rest relied on the
+existing suite and the golden Tool texts staying byte-identical.
+
+**Open questions:** the preview now derives the sample side's colour name from the board with
+`chess.COLOR_NAMES`, one more copy of colour naming until #168 brings the one colour helper. The frontend's literal `'submit_move'`
+(`lib/toolCalls.ts`) is left to the generated-client work.
+
 ## 2026-12-08 — Retrospective over 20 agent sessions: fixing the environment, not the code
 
 **Built:** a retrospective over the 20 Claude Code sessions of 2026-12-03 to 12-08 (about 3,400 tool

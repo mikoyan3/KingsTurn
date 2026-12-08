@@ -212,6 +212,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- Named values and no test-only code in `src` (#154). `GameResult` and `FinishReason` enums, Tool-name
+  constants, the `<tool_result>` tags and the truncation and timeout limits replace their literals.
+  The test-only `queue_game` port method and `truncate_all_tables` left `src` (tests queue through
+  `queue_games`; the table-emptying helper lives in `tests/conftest.py` and quotes table names with
+  the dialect), and every `# type: ignore` in `src` states its reason. The Tool texts are unchanged.
+
 - The repository is public (#177, ADR-0028), so GitHub Actions minutes on standard runners are free
   and unlimited. The private repository had used 90% of its 2,000 monthly minutes, mostly on the
   30-minute issue-graph schedule.
@@ -286,6 +292,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   Turns: ..." with the reason. Nothing stored or served changes.
 
 ### Fixed
+
+- A Turn message template is refused the same way at preview and at Game start (#154). One render
+  helper turns every error `str.format` can raise into the same reason; a template such as
+  `{fen[x]}` made preview answer 500 instead of 422, and a Game playing it recorded a bare
+  `TypeError` instead of the reason preview gives.
 
 - The Tools announce the draws the Game claims (#147): `try_move` into a threefold repetition or the
   fifty-move rule now says `Status: threefold repetition. The game is drawn.` (or `the fifty-move
