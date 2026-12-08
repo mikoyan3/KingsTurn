@@ -15,11 +15,12 @@ out (its Turns so far stay stored, its status stays ``running``); the next worke
 (#68, ``GameLifecycle.sweep_orphaned``) aborts or finishes it.
 """
 
-import anyio
 import logging
 from collections.abc import Awaitable, Callable
 from contextlib import AbstractContextManager, nullcontext
 from uuid import UUID
+
+import anyio
 
 from kingsturn.application.game_evaluation import GameEvaluator, GameNotEvaluable
 from kingsturn.application.game_lifecycle import Clock, GameLifecycle
