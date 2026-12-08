@@ -51,6 +51,10 @@ class ConfigurationRepository(Protocol):
         ...
 
 
+class NoSuchGame(LookupError):  # noqa: N818 - domain wording
+    """There is no Game with this id."""
+
+
 class GameNoLongerRunning(Exception):  # noqa: N818 - domain wording, not an error of this worker
     """The Game was closed (aborted by the stale-Game sweep, #68) while this process plays it.
 

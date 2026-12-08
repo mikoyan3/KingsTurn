@@ -219,6 +219,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   failing field. Only azure-identity's named credential errors become `not_configured`; any other
   token-provider error is recorded as `internal_error`. The ports type Tool arguments and parameter
   schemas as a recursive `JsonValue`, not `Any`.
+- Every API error is RFC 9457 Problem Details (`application/problem+json`) with a stable `code`
+  (#151, ADR-0029, audit API-2, PY-8). A refused request body keeps its field list in `errors`.
+  Exceptions are mapped to HTTP errors in one table (`adapters/http/problems.py`); no route raises an
+  `HTTPException`. The OpenAPI document shows the `Problem` and `ValidationProblem` schemas and the
+  codes each route can answer. The UI shows a sentence per code (e.g. "There is no Game with this ID.
+  Check the link.") and the wrong fields for `validation_failed`.
 
 - Stricter frontend gates (#158). Both tsconfigs add `exactOptionalPropertyTypes` (and the node one
   `noUncheckedIndexedAccess`). ESLint runs `typescript-eslint` `strictTypeChecked`, type-aware, and

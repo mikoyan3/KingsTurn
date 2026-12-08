@@ -16,6 +16,7 @@ import {
   recordedGame,
   recordedTurn,
 } from '@/test/fixtures/game.ts'
+import { problem } from '@/test/fixtures/problems.ts'
 import { nth } from '@/test/nth.ts'
 import { recordRequests, server } from '@/test/server.ts'
 
@@ -250,6 +251,22 @@ describe('Game viewer', () => {
     await user.click(within(timeline).getByRole('button', { name: /transient failure/ }))
 
     expect(screen.getByText('{"error": "rate limited"}')).toBeInTheDocument()
+  })
+
+  it('says so when there is no Game with this ID', async () => {
+    server.use(
+      http.get(`/api/games/${recordedGame.id}`, () =>
+        problem(404, 'no_such_game', 'No Game has this id.'),
+      ),
+    )
+
+    openGame()
+
+    expect(
+      await screen.findByText(
+        'Could not load the Game: There is no Game with this ID. Check the link.',
+      ),
+    ).toBeInTheDocument()
   })
 })
 
