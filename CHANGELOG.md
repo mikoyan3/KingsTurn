@@ -212,9 +212,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- Stricter frontend gates (#158). Both tsconfigs add `exactOptionalPropertyTypes` (and the node one
+  `noUncheckedIndexedAccess`). ESLint runs `typescript-eslint` `strictTypeChecked`, type-aware, and
+  the `jsx-a11y` recommended rules (new devDependency `eslint-plugin-jsx-a11y-x`, the eslint-community
+  fork that supports ESLint 10). Every new finding is fixed, none is disabled; the Game viewer's
+  "Referee's best move" label now names its switch with `htmlFor`. `npm run lint`, `typecheck` and
+  `format:check` run in CI. Nothing changes for the user.
+
 - The Game worker sleeps and runs the stale-Game sweep with anyio, not asyncio (#149). The
   dependency-rule test fails if the application layer imports `asyncio`; ADR-0015 is amended to
   allow asyncio only in the lifespan's background task and the python-chess engine adapter.
+
 - Typed HTTP dependencies and one injected clock (#150, audit PY-11, ARCH-1, GEN-9). Every route gets
   its repositories, the clock, the Model client and the Referee through typed FastAPI `Depends`
   providers in `adapters/http/dependencies.py`, the only module that reads `app.state`. The queue

@@ -139,6 +139,13 @@ frontend/src/
   `harness-versions`. `games` is loaded only by `App.tsx`'s dynamic `import('@/features/games')`
   (code splitting below); other code may take its types (`import type`) but not its values. Code moves to `shared/` only once two
   features need it (ARCH-6). New screens (models, spending, compare) become features of their own.
+- **Frontend gates** (#158): both tsconfigs are `strict` with `noUncheckedIndexedAccess` and
+  `exactOptionalPropertyTypes` (`npm run typecheck`); ESLint runs `typescript-eslint`
+  `strictTypeChecked` (type-aware, through the TypeScript project service) and the `jsx-a11y`
+  recommended rules (`npm run lint`); Prettier checks the formatting (`npm run format:check`). CI and
+  `scripts/check.sh` run all three. Two `strictTypeChecked` options are loosened in
+  `eslint.config.js`, each with its reason: numbers in template strings, and void calls in arrow
+  shorthands. `eslint.config.test.ts` checks that the a11y and type-aware rules fire.
 
 - **Theme:** light and dark token sets in `index.css`; dark applies under `prefers-color-scheme: dark`,
   so the UI follows the system setting. Buttons are glass (`glass` / `glass-primary` utilities); the

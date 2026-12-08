@@ -50,6 +50,7 @@ function GameViewer({ game }: { game: Game }) {
   )
   // Off by default: the researcher should not read the Game through the Engine (product design §4).
   const [showBestMove, setShowBestMove] = useState(false)
+  const bestMoveSwitchId = useId()
   const judged = evaluation?.moves.find((candidate) => candidate.ply === move?.turn.ply)
   const bestMove = showBestMove && judged ? uciSquares(judged.best_move_uci) : null
   const selectPly = (ply: number) => select(moves.findIndex(({ turn }) => turn.ply === ply))
@@ -83,8 +84,12 @@ function GameViewer({ game }: { game: Game }) {
             bestMove={bestMove}
           />
           {evaluation && (
-            <label className="flex items-center gap-2 text-sm">
-              <Switch checked={showBestMove} onCheckedChange={setShowBestMove} />
+            <label htmlFor={bestMoveSwitchId} className="flex items-center gap-2 text-sm">
+              <Switch
+                id={bestMoveSwitchId}
+                checked={showBestMove}
+                onCheckedChange={setShowBestMove}
+              />
               Referee&apos;s best move
             </label>
           )}

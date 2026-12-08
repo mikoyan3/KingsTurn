@@ -10,7 +10,7 @@ const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? ''
 
 /** GET `path` and parse the JSON body. Throws on a non-2xx response. */
 export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, { signal })
+  const response = await fetch(`${API_BASE_URL}${path}`, { signal: signal ?? null })
   if (!response.ok) throw new Error(`GET ${path} failed: HTTP ${response.status}`)
   return (await response.json()) as T
 }

@@ -184,7 +184,7 @@ describe('Game viewer', () => {
     for (const piece of board.querySelectorAll<HTMLElement>('[tabindex]'))
       expect(inert).toContainElement(piece)
     const tabTo = async (name: RegExp) => {
-      for (let i = 0; i < 100 && !document.activeElement?.textContent?.match(name); i += 1) {
+      for (let i = 0; i < 100 && !document.activeElement?.textContent.match(name); i += 1) {
         await user.tab()
       }
       return document.activeElement
@@ -390,7 +390,7 @@ describe('Game viewer with the Referee Evaluations', () => {
     expect(
       within(picker)
         .getAllByRole('option')
-        .map((option) => option.textContent?.replace(/^\S+ \S+ · /, '')),
+        .map((option) => option.textContent.replace(/^\S+ \S+ · /, '')),
     ).toEqual(['Stockfish 15.1 · 1,000,000 nodes', 'Stockfish 15.1 · 20,000 nodes'])
     expect(screen.getByRole('button', { name: '1… e5 Mistake' })).toBeInTheDocument()
 

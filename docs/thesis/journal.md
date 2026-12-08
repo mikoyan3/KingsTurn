@@ -53,6 +53,51 @@ check was done by hand as the ticket asks, and it is what exposed the misleading
 `test_game_repository_postgres.py`). They cannot pass wrongly, only time out. Replacing the first two
 with poll waits means passing the counter into every app the tests build (27 `create_app` calls);
 the lock wait has no event to wait on at all.
+## 2026-12-08 — Frontend CI gates: strict tsconfig, jsx-a11y, type-aware lint (#158, from #146)
+
+**Built:** both tsconfigs carry `strict`, `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`;
+ESLint moves from `typescript-eslint` `strict` to `strictTypeChecked` (type-aware, through the
+TypeScript project service) and adds the `jsx-a11y` recommended rules. Prettier and its CI step were
+already in place from the retrospective, so no formatting commit was needed. Each gate was turned on
+first and its findings recorded before they were fixed: `tsc` found 1 (the `fetch` signal the audit
+predicted), jsx-a11y 1 (the best-move switch's `<label>`), `strictTypeChecked` 65.
+`eslint.config.test.ts` gained two tests that the a11y and the type-aware rules actually fire.
+
+**Why this way:**
+
+- Two `strictTypeChecked` options are loosened rather than "fixed" 46 times:
+  `restrict-template-expressions` allows numbers (a number in a template string is deliberate
+  formatting) and `no-confusing-void-expression` ignores arrow shorthands (`onClick={() =>
+  setOpen(true)}` is the React idiom; braces everywhere add noise, not safety). Every other option
+  stays strict, and the rule's own defaults are spelled out, because they would quietly allow `null`,
+  `any` and booleans in templates too (the first attempt did exactly that and hid three findings).
+- The fixes avoid casts: `skipToken` instead of `enabled` for the Harness diff query (the ids are then
+  narrowed to strings), destructuring with a `?? []` for the regex groups in `nextVersionName`, a
+  `fillOf()` guard instead of reading `.fill` off `any` in the vendored chart tooltip.
+- The jsx-a11y plugin is `eslint-plugin-jsx-a11y-x`, the eslint-community fork. The original package
+  declares ESLint ≤ 9 as its peer, and its "Support for ESLint v10" issue is still open; the fork has
+  the same rules under a `jsx-a11y-x/` prefix.
+
+**Surprises / problems:**
+
+- The ESLint config tests lint text that is not on disk, which the project service refuses ("was not
+  found by the project service"). The test's ESLint instance lets those paths fall back to a default
+  project, `tsconfig.app.json`; the rules themselves come from the real config.
+- The vendored shadcn chart tooltip passed `item.payload` as the formatter's fifth argument, which
+  Recharts types as the whole payload list. It now passes the list. Our only formatter reads just the
+  value, so nothing on screen changes.
+- jsx-a11y cannot see that a shadcn `Switch` is a control, so a `<label>` wrapping it fails
+  `label-has-associated-control`. `htmlFor` plus the switch's `id` gives the same accessible name.
+- Two of about eight full-suite runs had one test time out on a `findBy…` (once in
+  `GameViewerPage.test.tsx`, once the lazy-viewer test in `App.test.tsx`); each file alone passed, with
+  and without this change, and the next runs were green. The machine was also running other sessions'
+  backend suites, so it looks load-dependent; #161's fix for the lazy-viewer test may not cover it all.
+
+**AI-assisted development notes:** Claude Code implemented the ticket under the #146 brief; the red
+output of each gate is in the PR body.
+
+**Open questions:** type-aware lint is noticeably slower (it builds both TypeScript programs). If the
+pre-commit hook's `--fast` run starts to drag, lint could move out of it and stay in CI.
 
 ---
 
@@ -85,6 +130,9 @@ agreed seams (the dependency-rule test red first, the worker tests with fakes un
 
 **Open questions:** the tests themselves still use `asyncio.run` and `asyncio.Event`; ADR-0015 governs
 `src`, and moving the tests to `pytest.mark.anyio` is left to whoever next touches them.
+
+---
+
 ## 2026-12-08 — Typed HTTP dependencies and one injected clock (#150, from #146)
 
 **What:** every route now declares what it needs (`games: GamesDep`, `now: ClockDep`, …) through
@@ -128,6 +176,8 @@ TDD skill's seam was the HTTP API against real PostgreSQL.
   to settle on one alias.
 - The providers are plain `def`s, so FastAPI runs each in its threadpool. They do no I/O, so `async
   def` would avoid the hops; it has not mattered at this request rate.
+
+---
 
 ## 2026-12-08 — Frontend tests on MSW, shared fixtures and no real timers (#161, from #146)
 

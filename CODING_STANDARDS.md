@@ -91,7 +91,7 @@ These standards apply to every change in this repo. Reviewers (human or agent) c
 - **R-11 (SHOULD)** Forms: use React 19 Actions (`useActionState`, `useFormStatus`) or React Hook Form with a Zod schema. Validate on the server too.
 - **R-12 (MUST)** Every async UI handles loading, error and empty states. Use Suspense and error boundaries where the framework supports them.
 - **R-13 (MUST)** In Server Components / Server Actions: never pass secrets or full DB records to the client, and treat every Server Action as a public endpoint (check auth and validate input).
-- **R-14 (MUST)** **Accessibility:** semantic HTML first (`button`, not clickable `div`); every input has a label; images have `alt`; interactive elements work by keyboard and have a visible focus style. `eslint-plugin-jsx-a11y` passes.
+- **R-14 (MUST)** **Accessibility:** semantic HTML first (`button`, not clickable `div`); every input has a label; images have `alt`; interactive elements work by keyboard and have a visible focus style. `eslint-plugin-jsx-a11y` passes (in this repo its eslint-community fork, `eslint-plugin-jsx-a11y-x`, which supports ESLint 10).
 - **R-15 (MUST)** No `dangerouslySetInnerHTML` unless the content is sanitized (e.g. DOMPurify), with a comment.
 - **R-16 (SHOULD)** Lazy-load heavy, below-the-fold or route-level code. Don't import a whole library for one function.
 
@@ -152,7 +152,7 @@ These standards apply to every change in this repo. Reviewers (human or agent) c
 
 ## 10. Tooling & commits
 
-- **TOOL-1 (MUST) [tool]** CI is green: lint (ESLint + `typescript-eslint` strict, Ruff), format (Prettier / Biome, Ruff format), type check (`tsc --noEmit`, mypy/pyright), tests.
+- **TOOL-1 (MUST) [tool]** CI is green: lint (ESLint + `typescript-eslint` `strictTypeChecked`, Ruff), format (Prettier / Biome, Ruff format), type check (`tsc --noEmit`, mypy/pyright), tests.
 - **TOOL-2 (MUST)** Don't disable a lint rule for a whole file to get a diff through.
 - **TOOL-3 (SHOULD)** Commits follow Conventional Commits (`feat:`, `fix:`, `refactor:`...). A PR does one thing; refactors are separate from behaviour changes.
 - **TOOL-4 (SHOULD)** Public functions, modules and non-obvious decisions are documented: docstrings / TSDoc for the *why* and the contract, ADRs for architectural decisions.
