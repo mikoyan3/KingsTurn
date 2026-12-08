@@ -12,6 +12,7 @@ from typing import Final, Protocol
 from kingsturn.application.ports.json_value import JsonObject
 from kingsturn.application.ports.model_client import FunctionDefinition
 from kingsturn.application.tool_call_outcome import ToolCallOutcome
+from kingsturn.domain.opening_book import OpeningBook
 
 # The Tool names the Model sees, one per ``Toolbox`` method. Part of the Tool set's version
 # (docs/thesis/experiments.md): renaming one changes what every Agent is offered.
@@ -68,8 +69,11 @@ class Toolbox(Protocol):
         """Leave a Note for the Agent's next Turn."""
         ...
 
-    def lookup_opening(self) -> ToolCallOutcome:
-        """The position's opening name and book moves, or that it is not in the book."""
+    def lookup_opening(self, book: OpeningBook) -> ToolCallOutcome:
+        """The position's opening name and book moves in ``book``, or that it is not in it.
+
+        The ``ToolServer`` passes the book it was given at the edge; the Model passes nothing.
+        """
         ...
 
 

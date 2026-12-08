@@ -7,6 +7,8 @@ repositories, clock and Model client by ``main.py``, through the typed ``Depends
 The application layer imports no ``asyncio`` (#149, ADR-0015): it is written against anyio, and
 asyncio is allowed only at the hosting edge (the lifespan's background task in ``main.py``) and
 inside the python-chess engine adapter.
+
+The domain performs no file I/O (ADR-0002, #168): data such as the Opening book is read at the edge.
 """
 
 import ast
@@ -81,3 +83,24 @@ def test_no_http_module_reads_the_wall_clock_or_another_modules_private_names() 
                     if name.startswith("_") and not name.startswith("__")
                 ]
                 assert private == [], f"{path.name} imports {private} from {node.module}"
+
+
+FILE_READING_MODULES = {"importlib", "pathlib", "io", "os", "shutil", "tempfile"}
+"""Top-level modules that reach the file system; the domain imports none of them."""
+FILE_READING_CALLS = {"open", "read_text", "read_bytes", "write_text", "write_bytes"}
+
+
+def test_the_domain_performs_no_file_io() -> None:
+    """The domain has no I/O (ADR-0002): data such as the Opening book is loaded at the edge."""
+    for path in sorted((PACKAGE / "domain").rglob("*.py")):
+        name = path.relative_to(PACKAGE).as_posix()
+        offending = sorted(
+            m for m in imported_modules(path) if m.split(".")[0] in FILE_READING_MODULES
+        )
+        assert offending == [], f"{name} imports {offending}"
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.Call):
+                continue
+            called = node.func
+            callee = called.attr if isinstance(called, ast.Attribute) else getattr(called, "id", "")
+            assert callee not in FILE_READING_CALLS, f"{name} calls {callee}()"

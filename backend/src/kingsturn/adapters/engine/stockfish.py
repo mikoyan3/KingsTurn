@@ -9,7 +9,6 @@ fixed node count on one thread that makes every Evaluation repeatable (research 
 
 import asyncio
 import contextlib
-import os
 import shutil
 from pathlib import Path
 
@@ -31,10 +30,11 @@ DEBIAN_STOCKFISH = Path("/usr/games/stockfish")
 
 
 def find_stockfish() -> str | None:
-    """The Stockfish binary: ``KINGSTURN_STOCKFISH_PATH``, else on the PATH, else Debian's."""
-    configured = os.environ.get("KINGSTURN_STOCKFISH_PATH")
-    if configured:
-        return configured
+    """The Stockfish binary when none is configured: on the PATH, else Debian's.
+
+    A configured path is ``Settings.stockfish_path`` (``KINGSTURN_STOCKFISH_PATH``), which the
+    composition root prefers; this adapter never reads the environment itself (audit ARCH-8).
+    """
     on_path = shutil.which("stockfish")
     if on_path:
         return on_path

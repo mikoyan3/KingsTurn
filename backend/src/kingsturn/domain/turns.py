@@ -12,6 +12,7 @@ import chess
 
 from kingsturn.domain.chess_rules import IllegalMoveKind
 from kingsturn.domain.harness import Agent
+from kingsturn.domain.sides import color_name
 
 
 class TurnOutcome(StrEnum):
@@ -206,7 +207,7 @@ def start_turn(
     """
     return TurnRecord(
         ply=board.ply() + 1,
-        color="white" if board.turn == chess.WHITE else "black",
+        color=color_name(board.turn),
         agent_id=agent.id,
         fen_before=board.fen(),
         turn_message=turn_message,

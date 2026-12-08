@@ -23,8 +23,9 @@ from uuid import UUID
 import anyio
 
 from kingsturn.application.game_evaluation import GameEvaluator, GameNotEvaluable
-from kingsturn.application.game_lifecycle import Clock, GameLifecycle
+from kingsturn.application.game_lifecycle import GameLifecycle
 from kingsturn.application.game_runner import play_recorded_game
+from kingsturn.application.ports.clock import Clock
 from kingsturn.application.ports.games import GameQueue, GameRepository
 from kingsturn.application.ports.model_client import ModelClient
 from kingsturn.application.ports.tools import ToolServer

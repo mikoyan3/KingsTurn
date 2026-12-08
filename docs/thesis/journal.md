@@ -18,6 +18,88 @@ Entry template:
 
 ---
 
+## 2026-12-08 — The frontend API client is generated from OpenAPI (#156, spec #146)
+
+**What:** `npm run generate:api` dumps FastAPI's OpenAPI document (`scripts/dump_openapi.py`, no
+database needed) to `frontend/openapi.json` and generates a Zod schema with its inferred TypeScript
+type for every API schema (Hey API's `openapi-ts`, zod plugin; ADR-0030). Both are committed;
+`scripts/check_api_contract.sh` regenerates them in CI and in `scripts/check.sh` and fails on a
+difference. `getJson`, `postJson` and `sendJson` take a schema and return what it parsed. A response
+that breaks the contract becomes a `ContractError` that the screen's error state shows, naming the
+request and the wrong field. The hand-written response types are gone.
+
+**Why:** The audit found every response typed by hand and cast with `as T`, so a backend change could
+make the UI show wrong data without any error. For the thesis that is the worst kind of failure: a
+screenshot of wrong numbers looks exactly like a screenshot of right ones.
+
+**What was surprising:**
+
+- **The generated contract was weaker than the hand-written one.** The Pydantic response models
+  declared `status`, `outcome`, `validity`, `tool_call_protocol` and `reasoning_effort` as `str`,
+  while the hand-written frontend types had the literal unions. So the first generated contract would
+  have accepted a Game with status `"paused"`. The fix was in the backend: the response models now use
+  the domain enums, so OpenAPI lists the values. Generating the contract showed that the backend had
+  been under-declaring it. `color` stays a string, because the domain's `color_name` (#168)
+  returns `str`.
+- **Two generated artefacts can disagree.** Hey API's TypeScript types declare a computed field
+  `readonly price_table_versions: Array<string>`, while its Zod schema returns a frozen
+  `readonly string[]`, and the two don't type-check against each other. Using the types inferred from
+  the schemas leaves one artefact, so the compiler's promise is exactly what the runtime checks.
+- **The test fixtures broke the contract.** IDs like `game-1` aren't UUIDs, and several fixtures
+  lacked fields the API has always sent (`nul_replaced`, `seed`, `price_table_versions`). Because MSW
+  responses now go through the same schemas, a fixture that drifts from the API fails its test. The
+  fixtures now use UUIDs and have builders for tool calls and Infrastructure events.
+- **Validation needs a skew policy.** A newer API with an extra Problem `code` should still show its
+  `detail`, so the Problem schema's `code` is widened to any string when the client reads an error.
+  The sentence table is keyed by the generated code enum, so a new code fails the type check until it
+  has a sentence. Unknown response fields are stripped, so adding a field is never a breaking change.
+
+**Open questions:**
+
+- Should request bodies be validated with the generated schemas before sending? Today the API
+  validates them and answers `validation_failed`, which the form already shows. Client-side checks
+  would mostly duplicate it, except for the bounds #152 adds.
+- `@hey-api/openapi-ts` is pre-1.0. An upgrade will show up as a diff in `zod.gen.ts`, which the
+  staleness check forces us to review. Is that enough protection, or should it be pinned exactly?
+
+## 2026-12-08 — Domain helpers in the domain; the Opening book is read at the edge (#168, spec #146)
+
+**Built:** the pure chess facts the Tools report (`material`, `occurrences`, `attackers`) moved from
+`application/turn_tools.py` to `domain/board_facts.py`; `attackers` now returns `Attacker` values
+(piece, square, pinned, en passant) and the Tools only word them. Side names come from
+`domain/sides.py`: `color_name` ("white", how Turns and Evaluated moves are recorded) and `side_name`
+("White", how texts name a side), replacing five copies. The wall-clock type is one `Clock` alias in
+`application/ports/clock.py`; the Foundry client's monotonic one is renamed `MonotonicClock`. The
+Harness comparison's frozen dataclasses hold tuples. The Opening book's file reading moved to
+`adapters/opening_book.py`, with the vendored files; `McpToolServer` holds the book and the `+book`
+layer passes it to `lookup_opening` (ADR-0025 amended).
+
+**Why this way:** the audit found the domain reading package files (against ADR-0002) and the Tools
+doing domain work. The open question was how the book reaches the Tools. Passing it to `TurnTools`'s
+constructor would have meant threading it through `play_turn`, the Game runner, the Game worker, the
+preview and about twenty test call sites: exactly the wiring ADR-0025 rejected, and a conflict magnet
+for the parallel test-support ticket (#162). The MCP adapter already owns the Tool set layers, so the
+`+book` layer is the natural holder: `book_layer(book)` registers `lookup_opening` and calls
+`tools.lookup_opening(book)`. The cost is that the `Toolbox` port's method takes an argument the Model
+never sees. Two side-name helpers rather than a `Side` enum: the recorded colour is a plain `str` in
+the read model, the API and the database, and an enum there is the Primitive Obsession smell the audit
+lists separately, a wider change than this ticket.
+
+**Surprises / problems:** the first draft of the no-file-I/O test used `str.startswith` on module
+names, which would also have flagged any module whose name begins with `io` or `os`; it now compares
+the top-level package. The standalone MCP server needs the Tool set names before it knows which book
+to load, so `TOOL_SET_NAMES` is built over an empty book (the names do not depend on it). Making the
+book eager in `McpToolServer()` means the API pays the 3–4 s parse at start-up rather than inside the
+first Turn that calls `lookup_opening`, the warm-up ADR-0025 already suggested.
+
+**AI-assisted development notes:** implemented by a subagent under spec #146's brief, test first: the
+dependency-rule test was red on `domain/opening_book.py imports ['importlib.resources']`, and the
+board-facts tests on the missing module. The golden Tool-text tests were the safety net for the
+moves and passed without edits.
+
+**Open questions:** should the recorded colour become a `Side` `StrEnum` across the read model and API
+(the audit's Primitive Obsession smell)? Should the `Toolbox` port take the book at construction
+instead, if a later change threads a Turn context through the runner anyway?
 ## 2026-12-08 — Backend test support modules, builders, and one behaviour per test (#162, from #146)
 
 **Built:** the helpers that test modules copied or imported from each other moved into support
@@ -67,6 +149,36 @@ API tests in the `api` container).
 
 **Open questions:** the frontend half of the audit's GEN-5/TEST-6 items is #161's. The health and
 logging tests could also go through the builder if `create_app`'s settings handling ever moves.
+## 2026-12-08 — Route handlers are thin; queueing rules live in the application (#164, spec #146)
+
+**Built:** `queue_single_game` takes the configuration repository and the request's ids and checks the
+Experiment's members and both Agents itself, raising `NoSuchExperiment`, `NoSuchAgent` or
+`AgentNotInExperiment`, as `queue_game_pairs` already did for Game pairs; `POST /api/games` only calls
+it. `GameRepository` gained `game_status(game_id)`, a one-column query, which the two evaluation
+routes use to answer 404 instead of the full `read_game`. `FoundryModelClient.aclose()` closes its
+`httpx.AsyncClient`, and the lifespan calls it next to the Referee's. `find_stockfish` no longer reads
+`KINGSTURN_STOCKFISH_PATH`; `Settings.stockfish_path` is the one reader.
+
+**Why this way:** the membership rule was the one place where the HTTP adapter decided a domain
+question; with it in the application, the rule is tested on in-memory repositories in milliseconds and
+both queueing paths read the same. The rule keeps its two lookups (`experiment_agent_ids`, then
+`get_agent`) rather than switching to `get_experiment`: the #148 non-blocking test gates exactly that
+call, and the API tests had to pass unchanged. A status query rather than a bare `exists` was chosen
+because it answers more for the same cost (a future 409 check could use it). The evaluation service
+itself still raises `GameNotEvaluable` for an unknown Game, so the existence check stays in the route,
+now a light query; moving it into the service would have changed `test_game_evaluation.py`'s contract.
+
+**Surprises / problems:** the #148 test "the worker keeps polling while an evaluation request looks up
+its Game" gated `read_game` for an unknown Game, which is exactly the call this ticket removes; it now
+gates `game_status`. That is the only existing test edited besides `test_evaluations_api.py`, whose
+binary lookup now goes through `Settings` the way the app's does.
+
+**AI-assisted development notes:** implemented by a subagent under the spec's brief, one red test per
+slice (application rules, repository contract plus an HTTP spy, lifespan, Stockfish path).
+
+**Open questions:** `evaluate_game` still makes two calls (existence, then the evaluator). Folding the
+404/409 split into `GameEvaluator` would make the route a single call, at the cost of changing the
+evaluator's exception contract; left for the owner to decide.
 
 ---
 
@@ -2910,46 +3022,3 @@ test value were found.
 - Are the GHCR image packages still private? They keep their own visibility, but the CLI token lacked
   `read:packages`, so this was not checked. Check under GitHub → Packages.
 - Should the issue-graph schedule become less frequent anyway, to be a good citizen on free runners?
-
-## 2026-12-08: The frontend API client is generated from OpenAPI (#156, from #146)
-
-**What:** `npm run generate:api` dumps FastAPI's OpenAPI document (`scripts/dump_openapi.py`, no
-database needed) to `frontend/openapi.json` and generates a Zod schema with its inferred TypeScript
-type for every API schema (Hey API's `openapi-ts`, zod plugin; ADR-0030). Both are committed;
-`scripts/check_api_contract.sh` regenerates them in CI and in `scripts/check.sh` and fails on a
-difference. `getJson`, `postJson` and `sendJson` take a schema and return what it parsed. A response
-that breaks the contract becomes a `ContractError` that the screen's error state shows, naming the
-request and the wrong field. The hand-written response types are gone.
-
-**Why:** The audit found every response typed by hand and cast with `as T`, so a backend change could
-make the UI show wrong data without any error. For the thesis that is the worst kind of failure: a
-screenshot of wrong numbers looks exactly like a screenshot of right ones.
-
-**What was surprising:**
-
-- **The generated contract was weaker than the hand-written one.** The Pydantic response models
-  declared `status`, `outcome`, `validity`, `tool_call_protocol` and `reasoning_effort` as `str`,
-  while the hand-written frontend types had the literal unions. So the first generated contract would
-  have accepted a Game with status `"paused"`. The fix was in the backend: the response models now use
-  the domain enums, so OpenAPI lists the values. Generating the contract showed that the backend had
-  been under-declaring it. `color` stays a string until #168 gives the domain one side type.
-- **Two generated artefacts can disagree.** Hey API's TypeScript types declare a computed field
-  `readonly price_table_versions: Array<string>`, while its Zod schema returns a frozen
-  `readonly string[]`, and the two don't type-check against each other. Using the types inferred from
-  the schemas leaves one artefact, so the compiler's promise is exactly what the runtime checks.
-- **The test fixtures broke the contract.** IDs like `game-1` aren't UUIDs, and several fixtures
-  lacked fields the API has always sent (`nul_replaced`, `seed`, `price_table_versions`). Because MSW
-  responses now go through the same schemas, a fixture that drifts from the API fails its test. The
-  fixtures now use UUIDs and have builders for tool calls and Infrastructure events.
-- **Validation needs a skew policy.** A newer API with an extra Problem `code` should still show its
-  `detail`, so the Problem schema's `code` is widened to any string when the client reads an error.
-  The sentence table is keyed by the generated code enum, so a new code fails the type check until it
-  has a sentence. Unknown response fields are stripped, so adding a field is never a breaking change.
-
-**Open questions:**
-
-- Should request bodies be validated with the generated schemas before sending? Today the API
-  validates them and answers `validation_failed`, which the form already shows. Client-side checks
-  would mostly duplicate it, except for the bounds #152 adds.
-- `@hey-api/openapi-ts` is pre-1.0. An upgrade will show up as a diff in `zod.gen.ts`, which the
-  staleness check forces us to review. Is that enough protection, or should it be pinned exactly?

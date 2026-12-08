@@ -49,7 +49,8 @@ and `date-time`, and the `Problem` / `ValidationProblem` schemas of ADR-0029 wit
 - **The backend declares its enums.** A contract is only as precise as the Pydantic models: the
   Game, Turn, tool-call and Harness-version responses now type `status`, `outcome`, `validity`,
   `tool_call_protocol` and `reasoning_effort` with their domain enums instead of `str` (the JSON is
-  unchanged). `color` stays a string until the domain has one side type (#168).
+  unchanged). `color` stays a string: the domain names a side with `color_name(...) -> str`
+  (#168), and a side type would be its own change.
 - Generated files are not linted (ESLint ignores `generated/`); Prettier and `tsc` still check them.
 
 ## Alternatives considered

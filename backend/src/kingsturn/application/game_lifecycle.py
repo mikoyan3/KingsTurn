@@ -31,12 +31,11 @@ a Forfeit: a Turn that was never stored never counts as played.
 """
 
 import logging
-from collections.abc import Callable
-from datetime import datetime
 from uuid import UUID
 
 import chess
 
+from kingsturn.application.ports.clock import Clock
 from kingsturn.application.ports.games import (
     ClaimedGame,
     GameNoLongerRunning,
@@ -69,7 +68,6 @@ from kingsturn.domain.turns import (
 
 logger = logging.getLogger(__name__)
 
-Clock = Callable[[], datetime]
 
 ORPHANED_MESSAGE = (
     "The Game was still running when the Game worker started: the process that was playing it "
