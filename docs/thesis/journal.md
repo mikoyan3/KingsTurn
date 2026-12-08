@@ -18,6 +18,47 @@ Entry template:
 
 ---
 
+## 2026-12-08 — The Provider's reply is validated by a schema; the ports carry JSON (#153, spec #146)
+
+**Built:** the Foundry adapter reads a 200 reply with a strict, frozen Pydantic model of the
+chat-completion fields KingsTurn uses (choices, message, tool calls, finish reason, usage) and
+`model_validate_json` on the raw text, replacing the hand-written `_object`/`_text`/`_count` checks.
+One parse decides both failure kinds: a `json_invalid` error means a gateway page
+(`provider_unavailable`), any other schema error a malformed reply (`request_rejected`, raw response
+kept, message naming the first failing field). The token provider's errors are caught by name only; the
+catch-all `except Exception` is gone. A recursive `JsonValue`/`JsonObject` type
+(`application/ports/json_value.py`, a PEP 695 `type` alias) replaces `Any` in the Tools and Model-client
+ports.
+
+**Why this way:** strict mode matters more than the schema itself. Pydantic's default lax mode would
+turn a token count of `"12"` into 12 and `true` into 1, so a schema "upgrade" would have silently
+accepted replies the old checks rejected; strict mode keeps every old rejection. JSON mode is needed
+because strict Python mode will not take a JSON array for a tuple field. The JSON type uses read-only
+`Sequence`/`Mapping`, so it is covariant and existing `dict[str, str]` schemas type-check without
+casts. azure-identity's `CredentialUnavailableError` and `AuthenticationRequiredError` both subclass
+azure-core's `ClientAuthenticationError` (checked in the installed 1.27.1 and the SDK's
+troubleshooting guide), so the existing named except already covered every credential failure: the
+catch-all only ever caught bugs, and labelled them "sign in with `az login`".
+
+**Surprises / problems:** the old checks had a real gap. `body.get("usage") or {}` treated any falsy
+value (`0`, `""`, `false`, `[]`) as "no usage", so such a reply was recorded as a free call; the same
+for `message` and `completion_tokens_details`. The red test for wrongly typed usage caught three of
+its six cases; the other three (a count as text, a fraction, a boolean) were already rejected. The
+"reply missing `choices`" test passed on its first run: the old code already rejected it, so it is a
+characterization test that pins the behaviour through the schema swap. Removing the catch-all meant
+rewriting the old `test_missing_credentials_are_a_configuration_error`, which simulated missing
+credentials with a `RuntimeError`; it now raises `CredentialUnavailableError`, what
+`DefaultAzureCredential` actually raises, and a new test pins that a `RuntimeError` is no longer
+disguised as missing credentials. The small research-data differences are in `experiments.md`
+("Provider-reply schema").
+
+**AI-assisted development notes:** implemented by a subagent under the spec's brief, test first at the
+Foundry client with `httpx.MockTransport` and the recorded fixtures, recording each failure through
+`record_model_call` so the tests assert the stored event kind, not only the exception class.
+
+**Open questions:** `_parameters` in the MCP adapter still returns `dict[str, Any]`, because it reads the
+MCP SDK's schema dictionary; it is adapter-internal, not a port signature.
+
 ## 2026-12-08 — Frontend CI gates: strict tsconfig, jsx-a11y, type-aware lint (#158, from #146)
 
 **Built:** both tsconfigs carry `strict`, `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`;

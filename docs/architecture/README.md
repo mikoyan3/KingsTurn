@@ -583,6 +583,18 @@ of a port exception or a failure (checked by grep in the PR).
 (`ProviderUnavailable`, `ModelRequestRejected` and its subclass `MalformedResponse`,
 `ModelClientNotConfigured`). The loop catches the base class only, so a new failure needs no loop change.
 
+**Provider replies are validated by a schema** (#153). The Foundry adapter reads a 200 reply with a strict
+Pydantic model of the chat-completion fields it uses (`_Completion` in `adapters/providers/foundry.py`):
+a wrong JSON type is never coerced (a token count of `"12"`, `true` or `3.5`, a `usage` of `0`), unread
+fields are ignored and `null` counts as absent. A body that is not JSON is `ProviderUnavailable` (a
+gateway page); JSON that fails the schema is `MalformedResponse` (`request_rejected`), whose message names
+the first failing field, with the raw request and response kept. Token errors are caught by name only:
+azure-core's `ClientAuthenticationError` (which azure-identity's `CredentialUnavailableError` subclasses)
+is `not_configured`, its transport errors and `OSError` are retried as `ProviderUnavailable`, and anything
+else is a bug that reaches the Turn's fault boundary as `internal_error`. The ports carry Tool arguments
+and parameter schemas as `JsonObject` (`application/ports/json_value.py`, a recursive `JsonValue`), not
+`Any`.
+
 **How to add a port failure kind.** Only in the model-call recording module and the port:
 
 1. Add a `ModelCallFailure` subclass to `ports/model_client.py`, with the fields the trace needs.

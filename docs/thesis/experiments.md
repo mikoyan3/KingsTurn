@@ -404,7 +404,7 @@ forfeited Turn loses the Game (ADR-0010):
 | Outcome | Cause | Charged to |
 | --- | --- | --- |
 | `ProviderUnavailable` | 408, 429, 5xx, timeouts, connection errors, non-JSON 200, token endpoint outage | nobody: infrastructure event |
-| `ModelClientNotConfigured` | 401, 403, 404, Entra authentication failure | nobody: operator fault, the run stops |
+| `ModelClientNotConfigured` | 401, 403, 404, Entra authentication failure (azure-core `ClientAuthenticationError`, incl. `CredentialUnavailableError`; #153) | nobody: operator fault, the run stops |
 | `ModelRequestRejected` | 400, 422: the Provider refused this request | decided by the Agent loop (#18) |
 | `MalformedResponse` (a `ModelRequestRejected`) | 200 whose body is not a well-formed completion; raw body kept | decided by the Agent loop (#18) |
 | any other exception (#54) | a KingsTurn bug, an MCP tool-server fault, an unrenderable Turn message template | nobody: `internal_error` event, Game aborted — unless the Turn's move was already accepted, then the move stands (#58) |
@@ -628,6 +628,26 @@ so every Game is priced as before. No migration, no schema change, and no change
 
 The stored strings of `InfrastructureEventKind` are unchanged, and the aborted-Game earlier attempts keep
 the same linking as the #98 entry above.
+
+### Provider-reply schema (2026-12-08, #153)
+
+**Small research-data change, at the edges only.** The Foundry adapter now reads a 200 reply through a
+strict schema instead of hand-written checks. Every recorded Foundry reply (`tests/fixtures/foundry`) is
+read to the same model-call record as before, and every event kind, status code and raw request/response
+that a real reply can produce is unchanged. What differs:
+
+- The message of a `request_rejected` event for a malformed 200 reply now names the first field that
+  failed, e.g. `HTTP 200 with a body that is not a chat completion (choices: Field required): …` where it
+  used to say `HTTP 200 without choices: …`. Analyses must not match on that message text.
+- A reply whose `usage` is a falsy non-object (`0`, `""`, `false`, `[]`), or whose `message` or
+  `completion_tokens_details` is, was read as zero tokens; it is now a malformed reply
+  (`request_rejected`, raw body kept). No such reply has been seen from Foundry.
+- A token-provider error that is not one of azure-identity's named errors (`ClientAuthenticationError`,
+  which `CredentialUnavailableError` and `AuthenticationRequiredError` subclass) was recorded as
+  `not_configured`; it is now a KingsTurn bug and recorded as `internal_error`. azure-identity raises
+  only the named errors, so no stored Game is affected.
+
+No migration and no schema change.
 
 ## Harness versions
 

@@ -212,6 +212,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- The Foundry client validates the Provider's chat-completion reply with a strict Pydantic schema
+  (#153). The event kinds and the raw-response recording are unchanged; a `usage` that is not an
+  object (`0`, `""`) or a `completion_tokens_details` that is not one is now a malformed reply
+  (`request_rejected`) instead of a call read as zero tokens. The malformed-reply message names the
+  failing field. Only azure-identity's named credential errors become `not_configured`; any other
+  token-provider error is recorded as `internal_error`. The ports type Tool arguments and parameter
+  schemas as a recursive `JsonValue`, not `Any`.
+
 - Stricter frontend gates (#158). Both tsconfigs add `exactOptionalPropertyTypes` (and the node one
   `noUncheckedIndexedAccess`). ESLint runs `typescript-eslint` `strictTypeChecked`, type-aware, and
   the `jsx-a11y` recommended rules (new devDependency `eslint-plugin-jsx-a11y-x`, the eslint-community
