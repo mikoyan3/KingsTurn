@@ -1,6 +1,5 @@
 """The Game queue (#26): queue Game pairs, read the queue status, stop after the current Game."""
 
-from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -8,6 +7,7 @@ from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 
 from kingsturn.adapters.http.dependencies import (
+    ClockDep,
     ConfigurationDep,
     GamesDep,
     OptionalSpendingGuardDep,
@@ -104,6 +104,7 @@ def queue_pairs(
     configuration: ConfigurationDep,
     games: GamesDep,
     seed: SeedSourceDep,
+    now: ClockDep,
 ) -> QueuedGamesResponse:
     """Queue Game pairs among Agents of an Experiment and return at once.
 
@@ -118,7 +119,7 @@ def queue_pairs(
             experiment_id=experiment_id,
             agent_ids=body.agent_ids,
             pairs=body.pairs,
-            queued_at=datetime.now(UTC),
+            queued_at=now(),
             seed=seed,
         )
     except NoSuchExperiment:

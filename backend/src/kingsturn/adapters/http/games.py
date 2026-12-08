@@ -1,6 +1,6 @@
 """Experiments and Games: list the configuration, start a Game, read a Game with its trace."""
 
-from datetime import UTC, datetime
+from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, computed_field
 
 from kingsturn.adapters.http.dependencies import (
+    ClockDep,
     ConfigurationDep,
     GamesDep,
     ModelClientDep,
@@ -466,6 +467,7 @@ def start_game(
     _model_client: ModelClientDep,
     games: GamesDep,
     seed: SeedSourceDep,
+    now: ClockDep,
 ) -> GameCreatedResponse:
     """Queue a Game between two Agents of an Experiment and return at once.
 
@@ -489,7 +491,7 @@ def start_game(
     game_id = queue_single_game(
         games,
         GameSeats(body.experiment_id, white, black, chess.STARTING_FEN),
-        queued_at=datetime.now(UTC),
+        queued_at=now(),
         seed=seed,
     )
     return GameCreatedResponse(id=game_id, status=str(GameStatus.QUEUED))

@@ -1,7 +1,8 @@
 """The HTTP adapter reaches persistence only through application ports (#106, CLAUDE.md rule 4).
 
 The HTTP adapter imports no persistence table types and no SQL repository; it is given its
-repositories by the application (``app.state``, built in ``main.py``).
+repositories, clock and Model client by ``main.py``, through the typed ``Depends`` providers of
+``adapters/http/dependencies.py`` (#150).
 """
 
 import ast
@@ -32,3 +33,38 @@ def test_the_http_adapter_imports_no_persistence_rows_or_repositories() -> None:
     for path in sorted((PACKAGE / "adapters" / "http").glob("*.py")):
         offending = sorted(m for m in imported_modules(path) if m.startswith(FORBIDDEN_FOR_HTTP))
         assert offending == [], f"{path.name} imports {offending}"
+
+
+HTTP_PROVIDERS = "dependencies.py"
+"""The one HTTP module that reads ``app.state`` (#150); every route asks it through ``Depends``."""
+WALL_CLOCK = {
+    ("datetime", "now"),
+    ("datetime", "utcnow"),
+    ("datetime", "today"),
+    ("date", "today"),
+    ("time", "time"),
+}
+
+
+def test_only_the_providers_module_reads_app_state() -> None:
+    for path in sorted((PACKAGE / "adapters" / "http").glob("*.py")):
+        if path.name == HTTP_PROVIDERS:
+            continue
+        assert ".state" not in path.read_text(encoding="utf-8"), f"{path.name} reads app.state"
+
+
+def test_no_http_module_reads_the_wall_clock_or_another_modules_private_names() -> None:
+    for path in sorted((PACKAGE / "adapters" / "http").glob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+                assert (node.value.id, node.attr) not in WALL_CLOCK, (
+                    f"{path.name} reads the wall clock; take ClockDep"
+                )
+            if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("kingsturn"):
+                private = [
+                    name
+                    for name in (alias.name for alias in node.names)
+                    if name.startswith("_") and not name.startswith("__")
+                ]
+                assert private == [], f"{path.name} imports {private} from {node.module}"
