@@ -237,6 +237,8 @@ class FoundryModelClient:
                 # azure-identity's provider is synchronous and may refresh over the network.
                 token = await anyio.to_thread.run_sync(self._token_provider)
             except ClientAuthenticationError as error:
+                # Also azure-identity's CredentialUnavailableError (no credential in the chain could
+                # sign in) and AuthenticationRequiredError, which subclass it.
                 raise ModelClientNotConfigured(
                     f"Could not get a Microsoft Entra token ({error}). {CREDENTIAL_HINT}"
                 ) from error
@@ -246,10 +248,6 @@ class FoundryModelClient:
                 raise ProviderUnavailable(
                     f"could not reach the Microsoft Entra token endpoint: {error}",
                     raw_request=raw_request,
-                ) from error
-            except Exception as error:
-                raise ModelClientNotConfigured(
-                    f"Could not get a Microsoft Entra token ({error}). {CREDENTIAL_HINT}"
                 ) from error
             headers["Authorization"] = f"Bearer {token}"
         return headers

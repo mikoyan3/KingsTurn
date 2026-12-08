@@ -7,12 +7,14 @@ No test spends tokens.
 
 import json
 import re
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 from azure.core.exceptions import ClientAuthenticationError, ServiceRequestError
+from azure.identity import CredentialUnavailableError
 
 from fakes import FakeClock
 from kingsturn.adapters.providers.foundry import FoundryModelClient
@@ -301,18 +303,35 @@ async def test_ok_status_with_a_non_json_body_is_provider_unavailable() -> None:
         await client.complete(ModelRequest(model="Phi-4", messages=()))
 
 
-async def test_missing_credentials_are_a_configuration_error() -> None:
-    def no_token() -> str:
-        raise RuntimeError("no Azure CLI sign-in")
-
-    client = FoundryModelClient(
+def client_with_token_provider(token_provider: Callable[[], str]) -> FoundryModelClient:
+    return FoundryModelClient(
         endpoint=ENDPOINT,
-        token_provider=no_token,
+        token_provider=token_provider,
         http_client=httpx.AsyncClient(transport=respond_with(200, recorded("Phi-4-plain.json"))),
+        max_attempts=1,
     )
 
-    with pytest.raises(ModelClientNotConfigured):
-        await client.complete(ModelRequest(model="Phi-4", messages=()))
+
+async def test_missing_credentials_are_recorded_as_not_configured() -> None:
+    def no_token() -> str:
+        # What DefaultAzureCredential raises when no credential in its chain can sign in.
+        raise CredentialUnavailableError("DefaultAzureCredential failed to retrieve a token")
+
+    event = await final_event(client_with_token_provider(no_token), model="Phi-4")
+
+    assert event.kind == "not_configured"
+    assert "az login" in event.message
+    assert (event.status_code, event.raw_response) == (None, None)
+
+
+async def test_a_bug_in_the_token_provider_is_not_disguised_as_missing_credentials() -> None:
+    # Only azure-identity's named errors are configuration faults; anything else is a bug, which
+    # the Turn's fault boundary records as an internal error.
+    def broken() -> str:
+        raise RuntimeError("unexpected")
+
+    with pytest.raises(RuntimeError):
+        await client_with_token_provider(broken).complete(ModelRequest(model="Phi-4", messages=()))
 
 
 async def test_typed_conversation_serialises_to_the_openai_wire_format() -> None:
@@ -655,7 +674,9 @@ async def test_every_recorded_foundry_response_is_read(path: Path) -> None:
         assert response.content
 
 
-async def final_event(client: FoundryModelClient, model: str = "gpt-4.1-mini") -> InfrastructureEvent:
+async def final_event(
+    client: FoundryModelClient, model: str = "gpt-4.1-mini"
+) -> InfrastructureEvent:
     """The Infrastructure event a failed call is recorded as, the way the Agent loop records it."""
     with pytest.raises(ModelCallFailure) as raised:
         await client.complete(ModelRequest(model=model, messages=()))
@@ -684,7 +705,11 @@ WRONGLY_TYPED_USAGE = {
     "a count as text": {"prompt_tokens": "12", "completion_tokens": 3},
     "a count as a fraction": {"prompt_tokens": 12, "completion_tokens": 3.5},
     "a count as a boolean": {"prompt_tokens": True, "completion_tokens": 3},
-    "details as a list": {"prompt_tokens": 1, "completion_tokens": 1, "completion_tokens_details": []},
+    "details as a list": {
+        "prompt_tokens": 1,
+        "completion_tokens": 1,
+        "completion_tokens_details": [],
+    },
 }
 
 
