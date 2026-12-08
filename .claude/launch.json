@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web",
+      "runtimeExecutable": "docker",
+      "runtimeArgs": ["compose", "up", "--build"],
+      "port": 5173
+    },
+    {
+      "name": "web-prod",
+      "runtimeExecutable": "docker",
+      "runtimeArgs": ["compose", "--profile", "prod", "up", "--build"],
+      "port": 8080
+    }
+  ]
+}

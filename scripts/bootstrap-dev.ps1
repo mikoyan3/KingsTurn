@@ -170,6 +170,16 @@ Write-Step 'Bicep (via Azure CLI)'
 az bicep install
 az bicep version
 
+# Extensions the Azure commands in docs/guides use; installed up front so az never stops to prompt.
+Write-Step 'Azure CLI extensions'
+foreach ($extension in 'containerapp', 'log-analytics', 'resource-graph') {
+    az extension add --name $extension --upgrade --only-show-errors
+}
+
+# --- Git hooks ---------------------------------------------------------------------------------
+Write-Step 'Git pre-commit hook (scripts/check.sh --fast)'
+git -C $RepoRoot config core.hooksPath .githooks
+
 # --- Sign-ins (interactive: only you can do these) --------------------------------------------
 Write-Step 'GitHub sign-in'
 gh auth status 2>$null
