@@ -47,6 +47,7 @@ agreed seams (the dependency-rule test red first, the worker tests with fakes un
 
 **Open questions:** the tests themselves still use `asyncio.run` and `asyncio.Event`; ADR-0015 governs
 `src`, and moving the tests to `pytest.mark.anyio` is left to whoever next touches them.
+
 ## 2026-12-08 — Frontend tests on MSW, shared fixtures and no real timers (#161, from #146)
 
 **Built:** the frontend tests now mock the network with MSW instead of four hand-written `fetch`
