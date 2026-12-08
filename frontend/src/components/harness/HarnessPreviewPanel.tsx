@@ -32,7 +32,10 @@ export function HarnessPreviewPanel({ draft }: { draft: HarnessDraft }) {
         </p>
       )}
       {shown && (
-        <section aria-labelledby={headingId} className="flex flex-col gap-2 rounded-md bg-muted/50 p-3">
+        <section
+          aria-labelledby={headingId}
+          className="flex flex-col gap-2 rounded-md bg-muted/50 p-3"
+        >
           <h3 id={headingId} className="text-sm font-medium">
             Preview
           </h3>

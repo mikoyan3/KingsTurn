@@ -6,7 +6,13 @@ import { App } from '@/App.tsx'
 import type { HarnessVersion } from '@/api/harnessVersions.ts'
 import { v1, v2 } from '@/test/fixtures/harnessVersions.ts'
 
-const idleQueue = { running: null, queued: 0, spend_usd: '0', stop_requested: false, held_reason: null }
+const idleQueue = {
+  running: null,
+  queued: 0,
+  spend_usd: '0',
+  stop_requested: false,
+  held_reason: null,
+}
 
 type Handler = (init: RequestInit | undefined) => Response | Promise<Response>
 
@@ -42,7 +48,9 @@ describe('Harnesses', () => {
     const list = await screen.findByRole('list', { name: 'Harness versions' })
     const items = within(list).getAllByRole('listitem')
     expect(items).toHaveLength(2)
-    expect(within(items[1] as HTMLElement).getByRole('heading', { name: 'native-bare-v2' })).toBeInTheDocument()
+    expect(
+      within(items[1] as HTMLElement).getByRole('heading', { name: 'native-bare-v2' }),
+    ).toBeInTheDocument()
     expect(items[1]).toHaveTextContent('Raised the Illegal move attempt limit from 3 to 5.')
     expect(items[1]).toHaveTextContent('Made from native-bare-v1 on 06-12-2026')
     expect(items[0]).toHaveTextContent('First version, 04-12-2026')
@@ -211,20 +219,24 @@ describe('Harnesses', () => {
     await user.selectOptions(await screen.findByLabelText('Compare'), v1.id)
     await user.selectOptions(screen.getByLabelText('with'), v2.id)
 
-    const comparison = await screen.findByRole('region', { name: 'native-bare-v1 → native-bare-v2' })
+    const comparison = await screen.findByRole('region', {
+      name: 'native-bare-v1 → native-bare-v2',
+    })
     const prompt = within(comparison).getByRole('table', { name: 'System prompt' })
     const changedRow = within(prompt).getAllByRole('row')[2] as HTMLElement
-    expect(within(changedRow).getAllByRole('cell').map((cell) => cell.textContent)).toEqual([
-      '− Three illegal moves lose the game.',
-      '+ Five illegal moves lose the game.',
-    ])
+    expect(
+      within(changedRow)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent),
+    ).toEqual(['− Three illegal moves lose the game.', '+ Five illegal moves lose the game.'])
     expect(comparison).toHaveTextContent('Turn message template: unchanged')
     const settings = within(comparison).getByRole('table', { name: 'Settings' })
     const attempts = within(settings).getByRole('row', { name: /Illegal move attempts/ })
-    expect(within(attempts).getAllByRole('cell').map((cell) => cell.textContent)).toEqual([
-      '3',
-      '5',
-    ])
+    expect(
+      within(attempts)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent),
+    ).toEqual(['3', '5'])
   })
 
   it('names the field the API refused', async () => {

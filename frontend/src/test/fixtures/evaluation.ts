@@ -21,7 +21,9 @@ function totals(fields: Partial<MoveQualityTotals>): MoveQualityTotals {
   }
 }
 
-function move(fields: Partial<EvaluatedMove> & Pick<EvaluatedMove, 'ply' | 'color' | 'move_uci'>): EvaluatedMove {
+function move(
+  fields: Partial<EvaluatedMove> & Pick<EvaluatedMove, 'ply' | 'color' | 'move_uci'>,
+): EvaluatedMove {
   return {
     move_class: 'good',
     best_move_uci: fields.move_uci,

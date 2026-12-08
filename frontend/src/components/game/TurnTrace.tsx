@@ -2,7 +2,11 @@ import { ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { TurnBudget } from '@/api/experiments.ts'
 import type { InfrastructureEvent, ModelCall, ToolCall, Turn } from '@/api/games.ts'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible.tsx'
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible.tsx'
 import { formatNumber, formatTurnCost } from '@/lib/format.ts'
 import { toolCallSummary } from '@/lib/toolCalls.ts'
 
@@ -55,7 +59,10 @@ function TurnStatistics({ turn, budget }: { turn: Turn; budget: TurnBudget | und
     ['Latency', `${formatNumber(latency)} ms`],
     ['Cost', turn.cost_usd === null ? 'Unpriced' : formatTurnCost(Number(turn.cost_usd))],
     ['Model calls', against(turn.model_call_count, budget?.max_model_calls)],
-    ['Illegal move attempts', against(turn.illegal_move_attempts, budget?.max_illegal_move_attempts)],
+    [
+      'Illegal move attempts',
+      against(turn.illegal_move_attempts, budget?.max_illegal_move_attempts),
+    ],
     ['Malformed tool calls', against(turn.malformed_tool_calls, budget?.max_malformed_tool_calls)],
   ]
   return (
@@ -192,7 +199,9 @@ function NoteBlock({
       </h3>
       {truncated && (
         <p className="text-xs text-muted-foreground">
-          {limit === undefined ? 'Cut to the Note length' : `Cut to ${formatNumber(limit)} characters`}
+          {limit === undefined
+            ? 'Cut to the Note length'
+            : `Cut to ${formatNumber(limit)} characters`}
         </p>
       )}
       <RawText>{children}</RawText>

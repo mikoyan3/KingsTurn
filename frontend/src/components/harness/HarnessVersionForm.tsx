@@ -71,14 +71,16 @@ export function HarnessVersionForm({
       setNoteMissing(true)
       return
     }
-    create.mutate(
-      { ...draft, based_on_id: source.id, change_note: note },
-      { onSuccess: onSaved },
-    )
+    create.mutate({ ...draft, based_on_id: source.id, change_note: note }, { onSuccess: onSaved })
   }
 
   return (
-    <form aria-label={title} onSubmit={save} noValidate className="flex flex-col gap-4 rounded-lg border p-4">
+    <form
+      aria-label={title}
+      onSubmit={save}
+      noValidate
+      className="flex flex-col gap-4 rounded-lg border p-4"
+    >
       <h2 className="font-heading text-lg font-medium">{title}</h2>
       <Field label="Name">
         {(id) => <Input id={id} value={draft.name} onChange={(e) => set('name', e.target.value)} />}
@@ -106,8 +108,8 @@ export function HarnessVersionForm({
         )}
       </Field>
       <p className="-mt-2 text-xs text-muted-foreground">
-        Placeholders: {'{fen}'}, {'{side_to_move}'}, {'{move_number}'}, {'{opponent_last_move}'}.
-        A Note, if the Agent wrote one, follows the message.
+        Placeholders: {'{fen}'}, {'{side_to_move}'}, {'{move_number}'}, {'{opponent_last_move}'}. A
+        Note, if the Agent wrote one, follows the message.
       </p>
       <Field label="Reminder when no tool is called">
         {(id) => (
@@ -126,7 +128,9 @@ export function HarnessVersionForm({
             <NativeSelect
               id={id}
               value={draft.tool_call_protocol}
-              onChange={(e) => set('tool_call_protocol', e.target.value as HarnessDraft['tool_call_protocol'])}
+              onChange={(e) =>
+                set('tool_call_protocol', e.target.value as HarnessDraft['tool_call_protocol'])
+              }
             >
               <NativeSelectOption value="native">native</NativeSelectOption>
               <NativeSelectOption value="text">text</NativeSelectOption>
@@ -135,7 +139,11 @@ export function HarnessVersionForm({
         </Field>
         <Field label="Tool set">
           {(id) => (
-            <NativeSelect id={id} value={draft.tool_set} onChange={(e) => set('tool_set', e.target.value)}>
+            <NativeSelect
+              id={id}
+              value={draft.tool_set}
+              onChange={(e) => set('tool_set', e.target.value)}
+            >
               {TOOL_SETS.map((name) => (
                 <NativeSelectOption key={name} value={name}>
                   {name}
@@ -168,7 +176,10 @@ export function HarnessVersionForm({
               id={id}
               value={draft.reasoning_effort ?? ''}
               onChange={(e) =>
-                set('reasoning_effort', (e.target.value || null) as HarnessDraft['reasoning_effort'])
+                set(
+                  'reasoning_effort',
+                  (e.target.value || null) as HarnessDraft['reasoning_effort'],
+                )
               }
             >
               <NativeSelectOption value="">Not sent</NativeSelectOption>
@@ -217,7 +228,9 @@ export function HarnessVersionForm({
       </Field>
       <p
         id={noteHintId}
-        className={noteMissing ? '-mt-2 text-xs text-destructive' : '-mt-2 text-xs text-muted-foreground'}
+        className={
+          noteMissing ? '-mt-2 text-xs text-destructive' : '-mt-2 text-xs text-muted-foreground'
+        }
       >
         {noteMissing
           ? 'Write what changed and why before saving.'

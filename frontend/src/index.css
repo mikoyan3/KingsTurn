@@ -1,7 +1,7 @@
-@import "tailwindcss";
-@import "tw-animate-css";
-@import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+@import '@fontsource-variable/geist';
 
 /*
  * KingsTurn theme (product design §9). Every colour lives here as a shadcn CSS variable;
@@ -22,168 +22,168 @@
 @custom-variant dark (@media (prefers-color-scheme: dark));
 
 @theme inline {
-    --font-heading: var(--font-sans);
-    --font-sans: 'Geist Variable', sans-serif;
-    --color-sidebar-ring: var(--sidebar-ring);
-    --color-sidebar-border: var(--sidebar-border);
-    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-    --color-sidebar-accent: var(--sidebar-accent);
-    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-    --color-sidebar-primary: var(--sidebar-primary);
-    --color-sidebar-foreground: var(--sidebar-foreground);
-    --color-sidebar: var(--sidebar);
-    --color-chart-5: var(--chart-5);
-    --color-chart-4: var(--chart-4);
-    --color-chart-3: var(--chart-3);
-    --color-chart-2: var(--chart-2);
-    --color-chart-1: var(--chart-1);
-    --color-ring: var(--ring);
-    --color-input: var(--input);
-    --color-border: var(--border);
-    --color-destructive: var(--destructive);
-    --color-accent-foreground: var(--accent-foreground);
-    --color-accent: var(--accent);
-    --color-muted-foreground: var(--muted-foreground);
-    --color-muted: var(--muted);
-    --color-secondary-foreground: var(--secondary-foreground);
-    --color-secondary: var(--secondary);
-    --color-primary-foreground: var(--primary-foreground);
-    --color-primary: var(--primary);
-    --color-popover-foreground: var(--popover-foreground);
-    --color-popover: var(--popover);
-    --color-card-foreground: var(--card-foreground);
-    --color-card: var(--card);
-    --color-foreground: var(--foreground);
-    --color-background: var(--background);
-    --color-glass: var(--glass);
-    --color-glass-border: var(--glass-border);
-    --radius-sm: calc(var(--radius) * 0.6);
-    --radius-md: calc(var(--radius) * 0.8);
-    --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) * 1.4);
-    --radius-2xl: calc(var(--radius) * 1.8);
-    --radius-3xl: calc(var(--radius) * 2.2);
-    --radius-4xl: calc(var(--radius) * 2.6);
+  --font-heading: var(--font-sans);
+  --font-sans: 'Geist Variable', sans-serif;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --color-glass: var(--glass);
+  --color-glass-border: var(--glass-border);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
 /* Light: off-white background, near-black text, royal-blue accent. */
 :root {
-    color-scheme: light;
-    --background: #fafaf7;
-    --foreground: #111114;
-    --card: #ffffff;
-    --card-foreground: #111114;
-    --popover: #ffffff;
-    --popover-foreground: #111114;
-    --primary: #2f5bea;
-    --primary-foreground: #ffffff;
-    --secondary: #efefea;
-    --secondary-foreground: #111114;
-    --muted: #efefea;
-    --muted-foreground: #55586a;
-    --accent: #e8edfd;
-    --accent-foreground: #111114;
-    --destructive: #c62828;
-    --border: oklch(0 0 0 / 10%);
-    --input: oklch(0 0 0 / 15%);
-    --ring: #2f5bea;
-    /* Chart series stay apart from the accent colours (skill: chart tokens). Tuned with the first chart. */
-    --chart-1: oklch(0.6 0.13 200);
-    --chart-2: oklch(0.55 0.15 150);
-    --chart-3: oklch(0.6 0.16 330);
-    --chart-4: oklch(0.65 0.14 90);
-    --chart-5: oklch(0.5 0.1 260);
-    --radius: 0.625rem;
-    --sidebar: #f4f4ef;
-    --sidebar-foreground: #111114;
-    --sidebar-primary: #2f5bea;
-    --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #e8edfd;
-    --sidebar-accent-foreground: #111114;
-    --sidebar-border: oklch(0 0 0 / 10%);
-    --sidebar-ring: #2f5bea;
-    /* Glass surfaces (buttons): translucent white, thin dark border. */
-    --glass: oklch(1 0 0 / 60%);
-    --glass-border: oklch(0 0 0 / 10%);
-    /* Background glows: none in light mode. */
-    --glow-start: transparent;
-    --glow-end: transparent;
-    /* Game board marks: the same in both themes, apart from the accent and chart colours. */
-    --board-last-move: oklch(0.85 0.15 95 / 55%);
-    --board-ghost-arrow: oklch(0.6 0.22 25 / 45%);
-    /* The Referee's best move (#126): green, opaque enough to read over both square colours. */
-    --board-best-arrow: oklch(0.6 0.17 145 / 80%);
+  color-scheme: light;
+  --background: #fafaf7;
+  --foreground: #111114;
+  --card: #ffffff;
+  --card-foreground: #111114;
+  --popover: #ffffff;
+  --popover-foreground: #111114;
+  --primary: #2f5bea;
+  --primary-foreground: #ffffff;
+  --secondary: #efefea;
+  --secondary-foreground: #111114;
+  --muted: #efefea;
+  --muted-foreground: #55586a;
+  --accent: #e8edfd;
+  --accent-foreground: #111114;
+  --destructive: #c62828;
+  --border: oklch(0 0 0 / 10%);
+  --input: oklch(0 0 0 / 15%);
+  --ring: #2f5bea;
+  /* Chart series stay apart from the accent colours (skill: chart tokens). Tuned with the first chart. */
+  --chart-1: oklch(0.6 0.13 200);
+  --chart-2: oklch(0.55 0.15 150);
+  --chart-3: oklch(0.6 0.16 330);
+  --chart-4: oklch(0.65 0.14 90);
+  --chart-5: oklch(0.5 0.1 260);
+  --radius: 0.625rem;
+  --sidebar: #f4f4ef;
+  --sidebar-foreground: #111114;
+  --sidebar-primary: #2f5bea;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e8edfd;
+  --sidebar-accent-foreground: #111114;
+  --sidebar-border: oklch(0 0 0 / 10%);
+  --sidebar-ring: #2f5bea;
+  /* Glass surfaces (buttons): translucent white, thin dark border. */
+  --glass: oklch(1 0 0 / 60%);
+  --glass-border: oklch(0 0 0 / 10%);
+  /* Background glows: none in light mode. */
+  --glow-start: transparent;
+  --glow-end: transparent;
+  /* Game board marks: the same in both themes, apart from the accent and chart colours. */
+  --board-last-move: oklch(0.85 0.15 95 / 55%);
+  --board-ghost-arrow: oklch(0.6 0.22 25 / 45%);
+  /* The Referee's best move (#126): green, opaque enough to read over both square colours. */
+  --board-best-arrow: oklch(0.6 0.17 145 / 80%);
 }
 
 /* Dark: deep purple-blue (not black), white text, warm orange accent, soft blue and orange glows. */
 @media (prefers-color-scheme: dark) {
-    :root {
-        color-scheme: dark;
-        --background: #141833;
-        --foreground: #ffffff;
-        --card: #1b2044;
-        --card-foreground: #ffffff;
-        --popover: #1b2044;
-        --popover-foreground: #ffffff;
-        --primary: #f97316;
-        --primary-foreground: #141833;
-        --secondary: #232a55;
-        --secondary-foreground: #ffffff;
-        --muted: #232a55;
-        --muted-foreground: #b6bbdb;
-        --accent: #2a2f5c;
-        --accent-foreground: #ffffff;
-        --destructive: #ff8a80;
-        --border: oklch(1 0 0 / 12%);
-        --input: oklch(1 0 0 / 15%);
-        --ring: #f97316;
-        --chart-1: oklch(0.75 0.12 200);
-        --chart-2: oklch(0.75 0.14 150);
-        --chart-3: oklch(0.72 0.15 330);
-        --chart-4: oklch(0.82 0.13 90);
-        --chart-5: oklch(0.7 0.1 260);
-        --sidebar: #181d3d;
-        --sidebar-foreground: #ffffff;
-        --sidebar-primary: #f97316;
-        --sidebar-primary-foreground: #141833;
-        --sidebar-accent: #2a2f5c;
-        --sidebar-accent-foreground: #ffffff;
-        --sidebar-border: oklch(1 0 0 / 12%);
-        --sidebar-ring: #f97316;
-        --glass: oklch(1 0 0 / 8%);
-        --glass-border: oklch(1 0 0 / 15%);
-        --glow-start: oklch(0.6 0.2 265 / 22%);
-        --glow-end: oklch(0.7 0.19 45 / 14%);
-    }
+  :root {
+    color-scheme: dark;
+    --background: #141833;
+    --foreground: #ffffff;
+    --card: #1b2044;
+    --card-foreground: #ffffff;
+    --popover: #1b2044;
+    --popover-foreground: #ffffff;
+    --primary: #f97316;
+    --primary-foreground: #141833;
+    --secondary: #232a55;
+    --secondary-foreground: #ffffff;
+    --muted: #232a55;
+    --muted-foreground: #b6bbdb;
+    --accent: #2a2f5c;
+    --accent-foreground: #ffffff;
+    --destructive: #ff8a80;
+    --border: oklch(1 0 0 / 12%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: #f97316;
+    --chart-1: oklch(0.75 0.12 200);
+    --chart-2: oklch(0.75 0.14 150);
+    --chart-3: oklch(0.72 0.15 330);
+    --chart-4: oklch(0.82 0.13 90);
+    --chart-5: oklch(0.7 0.1 260);
+    --sidebar: #181d3d;
+    --sidebar-foreground: #ffffff;
+    --sidebar-primary: #f97316;
+    --sidebar-primary-foreground: #141833;
+    --sidebar-accent: #2a2f5c;
+    --sidebar-accent-foreground: #ffffff;
+    --sidebar-border: oklch(1 0 0 / 12%);
+    --sidebar-ring: #f97316;
+    --glass: oklch(1 0 0 / 8%);
+    --glass-border: oklch(1 0 0 / 15%);
+    --glow-start: oklch(0.6 0.2 265 / 22%);
+    --glow-end: oklch(0.7 0.19 45 / 14%);
+  }
 }
 
 /* Glass surface: translucent fill, ~12px background blur, 1px border. */
 @utility glass {
-    background-color: var(--glass);
-    border-color: var(--glass-border);
-    backdrop-filter: blur(12px);
+  background-color: var(--glass);
+  border-color: var(--glass-border);
+  backdrop-filter: blur(12px);
 }
 
 /* Primary glass: the same surface with a ~18% accent tint. Text stays the foreground colour. */
 @utility glass-primary {
-    background-color: color-mix(in oklab, var(--primary) 18%, var(--glass));
-    border-color: color-mix(in oklab, var(--primary) 45%, var(--glass-border));
-    backdrop-filter: blur(12px);
+  background-color: color-mix(in oklab, var(--primary) 18%, var(--glass));
+  border-color: color-mix(in oklab, var(--primary) 45%, var(--glass-border));
+  backdrop-filter: blur(12px);
 }
 
 @layer base {
-    * {
-        @apply border-border outline-ring/50;
-    }
-    body {
-        @apply min-h-svh bg-background text-foreground;
-        /* Dark mode glows: blue top-left, orange bottom-right. Transparent (invisible) in light mode. */
-        background-image:
-            radial-gradient(ellipse 60% 50% at 0% 0%, var(--glow-start), transparent 70%),
-            radial-gradient(ellipse 60% 50% at 100% 100%, var(--glow-end), transparent 70%);
-        background-attachment: fixed;
-    }
-    html {
-        @apply font-sans;
-    }
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply min-h-svh bg-background text-foreground;
+    /* Dark mode glows: blue top-left, orange bottom-right. Transparent (invisible) in light mode. */
+    background-image:
+      radial-gradient(ellipse 60% 50% at 0% 0%, var(--glow-start), transparent 70%),
+      radial-gradient(ellipse 60% 50% at 100% 100%, var(--glow-end), transparent 70%);
+    background-attachment: fixed;
+  }
+  html {
+    @apply font-sans;
+  }
 }
