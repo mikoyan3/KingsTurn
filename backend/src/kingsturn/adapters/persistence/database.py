@@ -4,7 +4,7 @@ import logging
 from dataclasses import dataclass
 from typing import Literal
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -53,19 +53,6 @@ class Database:
             )
             return DatabaseHealth(status="unreachable", schema_up_to_date=None)
         return DatabaseHealth(status="ok", schema_up_to_date=revision == head_revision())
-
-    def truncate_all_tables(self) -> None:
-        """Empty every application table (keeps the migration history). Used by tests."""
-        with self.engine.begin() as connection:
-            tables = connection.execute(
-                text(
-                    "SELECT tablename FROM pg_tables "
-                    "WHERE schemaname = 'public' AND tablename <> 'alembic_version'"
-                )
-            ).scalars()
-            names = ", ".join(f'"{name}"' for name in tables)
-            if names:
-                connection.execute(text(f"TRUNCATE {names} RESTART IDENTITY CASCADE"))
 
     def dispose(self) -> None:
         """Close every pooled connection."""
