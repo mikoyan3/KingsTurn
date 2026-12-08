@@ -16,7 +16,6 @@ from sqlalchemy.engine import URL
 
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.migrations import upgrade_to_head
-from worker_polls import Polls
 
 # Property tests: random locally, a fixed seed in CI so a failure there reproduces exactly.
 settings.register_profile("ci", derandomize=True, max_examples=200)
@@ -105,9 +104,3 @@ def database(migrated_database_url: URL) -> Iterator[Database]:
     _truncate_all_tables(db)
     yield db
     db.dispose()
-
-
-@pytest.fixture
-def polls() -> Polls:
-    """Counts the Game worker's polls; pass it as ``AppDependencies.worker_polled`` (#160)."""
-    return Polls()

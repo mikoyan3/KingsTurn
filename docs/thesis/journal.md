@@ -18,6 +18,58 @@ Entry template:
 
 ---
 
+## 2026-12-08 — Backend test support modules, builders, and one behaviour per test (#162, from #146)
+
+**Built:** the helpers that test modules copied or imported from each other moved into support
+modules beside `fakes.py`: `app_client.py` (the app builder and the shared API requests),
+`known_games.py` (Fool's mate and its Referee lines), `tool_turns.py` (one Turn through a Tool set,
+and the pinned `calculate` v1 definitions), `clocks.py` (the wall clock three files copied) and
+`trace_records.py` (a typed `ToolCallRecord` builder). `GatedModelClient` moved into `fakes.py`. No
+test module imports another any more. The repository contract tests build their Tool call records
+with the builder, and the round-trip test compares the read-back calls with `read_back(record)`
+instead of a hand-written 9-field tuple per call. `test_an_unknown_game_has_no_evaluations` and the
+standalone MCP server test each checked two behaviours and are split in two. Two small tests pin the
+two builders. #160's leftover is done: no backend test calls `time.sleep`.
+
+**Why this way:**
+
+- `app_client` returns an `AppClient`, a `TestClient` that also carries its app (for
+  `dependency_overrides` before the client starts) and its worker's `Polls`. Making the builder the
+  one place the API tests build a worker-running app is what makes the poll counter reach every
+  wait without a fixture threaded through 27 call sites. #160's `polls` fixture is gone: nothing
+  uses it.
+- `wait_until_over` reads the Game, and while it is still queued or running waits for one more
+  worker poll before reading again. The worker announces a poll only after its claim attempt has
+  returned, so the read after the poll that played the Game sees it over. A wall-clock deadline
+  stays only as a bound for a queue that keeps polling but never plays the Game.
+- `wait_for_evaluations` needs no loop at all: the worker evaluates a Game before announcing the
+  poll that played it, so of two more polls the second began after the wait, and by then the
+  evaluation is stored. One read, two polls, one read.
+- The PostgreSQL lock wait has an observable condition (`pg_stat_activity.wait_event_type = 'Lock'`,
+  which it already used) but no event: PostgreSQL announces nothing when a statement starts to wait.
+  The sleep between polls is gone; each query's round trip paces the polls instead. The deadline
+  bounds only a failing test.
+- The tests that build an app only to check `create_app`'s own configuration (health, logging,
+  OpenAPI) still call `create_app` directly: they have no worker and test the settings themselves.
+
+**Surprises / problems:**
+
+- Deriving the contract test's expectation from the records (`read_back`) could look tautological.
+  It is not here: the behaviour under test is "every field reads back as it was stored", so the
+  stored record *is* the independent source, and the comparison is now stricter than before
+  (whole `ToolCallReadModel` equality, `nul_replaced` included, instead of nine picked fields).
+- Under mypy strict on the tests, `AppClient.__enter__` keeps the subclass type because Starlette's
+  `TestClient.__enter__` returns `Self`; no cast was needed.
+
+**AI-assisted development notes:** implemented by a subagent under spec #146, test-first for the two
+new builders (`/tdd`); the moves rely on the existing suite (577 passed on the host, the Stockfish
+API tests in the `api` container).
+
+**Open questions:** the frontend half of the audit's GEN-5/TEST-6 items is #161's. The health and
+logging tests could also go through the builder if `create_app`'s settings handling ever moves.
+
+---
+
 ## 2026-12-08 — The Provider's reply is validated by a schema; the ports carry JSON (#153, spec #146)
 
 **Built:** the Foundry adapter reads a 200 reply with a strict, frozen Pydantic model of the

@@ -11,23 +11,19 @@ the node count. Without a Stockfish binary these tests are skipped locally and f
 """
 
 import os
-import time
 from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from fastapi.testclient import TestClient
 
+from app_client import AppClient, app_client, start_game
 from fakes import FakeModelClient, submit_move
 from kingsturn.adapters.engine.stockfish import StockfishReferee, find_stockfish
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.seed import seed_slice_one
-from kingsturn.config import Settings
 from kingsturn.domain.referee import RefereeSettings
-from kingsturn.main import AppDependencies, create_app
-from test_games_api import start_game
+from known_games import FOOLS_MATE
 
-FOOLS_MATE = ["f3", "e5", "g4", "Qh4#"]
 FEW_NODES = {"nodes": 20_000, "hash_mb": 16}
 
 STOCKFISH = find_stockfish()
@@ -37,30 +33,27 @@ pytestmark = pytest.mark.skipif(STOCKFISH is None, reason="no Stockfish binary f
 
 
 @pytest.fixture
-def api(database: Database) -> Iterator[TestClient]:
+def api(database: Database) -> Iterator[AppClient]:
     assert STOCKFISH is not None
     seed_slice_one(database)
-    referee = StockfishReferee(STOCKFISH)
-    dependencies = AppDependencies(
-        database=database,
-        model_client=FakeModelClient(submit_move(move) for move in FOOLS_MATE),
-        referee=referee,
+    with app_client(
+        database,
+        FakeModelClient(submit_move(move) for move in FOOLS_MATE),
+        referee=StockfishReferee(STOCKFISH),
         # The worker evaluates every finished Game; few nodes keep the test fast.
         referee_settings=RefereeSettings(**FEW_NODES),
-    )
-    app = create_app(Settings(game_poll_interval_seconds=0.01), dependencies)
-    with TestClient(app) as client:
+    ) as client:
         yield client
 
 
-def evaluate(api: TestClient, game_id: str, settings: dict[str, int]) -> dict[str, Any]:
+def evaluate(api: AppClient, game_id: str, settings: dict[str, int]) -> dict[str, Any]:
     response = api.post(f"/api/games/{game_id}/evaluations", json=settings)
     assert response.status_code == 201, response.text
     evaluation: dict[str, Any] = response.json()
     return evaluation
 
 
-def evaluations(api: TestClient, game_id: str) -> list[dict[str, Any]]:
+def evaluations(api: AppClient, game_id: str) -> list[dict[str, Any]]:
     response = api.get(f"/api/games/{game_id}/evaluations")
     assert response.status_code == 200, response.text
     sets: list[dict[str, Any]] = response.json()
@@ -72,7 +65,7 @@ def judged(evaluation: dict[str, Any]) -> list[dict[str, Any]]:
     return evaluation["moves"]  # type: ignore[no-any-return]
 
 
-def test_a_known_short_game_gets_the_same_evaluations_on_repeated_runs(api: TestClient) -> None:
+def test_a_known_short_game_gets_the_same_evaluations_on_repeated_runs(api: AppClient) -> None:
     game = start_game(api)
 
     first = evaluate(api, game["id"], FEW_NODES)
@@ -88,7 +81,7 @@ def test_a_known_short_game_gets_the_same_evaluations_on_repeated_runs(api: Test
 
 
 def test_an_evaluation_records_the_engine_settings_and_metric_definitions(
-    api: TestClient,
+    api: AppClient,
 ) -> None:
     game = start_game(api)
 
@@ -104,7 +97,7 @@ def test_an_evaluation_records_the_engine_settings_and_metric_definitions(
 
 
 def test_re_evaluating_with_other_settings_stores_a_second_set_and_keeps_the_first(
-    api: TestClient,
+    api: AppClient,
 ) -> None:
     game = start_game(api)
     first = evaluate(api, game["id"], FEW_NODES)
@@ -118,7 +111,7 @@ def test_re_evaluating_with_other_settings_stores_a_second_set_and_keeps_the_fir
     assert second["settings"]["nodes"] == 40_000
 
 
-def test_the_worker_evaluates_every_finished_game(api: TestClient) -> None:
+def test_the_worker_evaluates_every_finished_game(api: AppClient) -> None:
     game = start_game(api)
 
     [automatic] = wait_for_evaluations(api, game["id"])
@@ -126,14 +119,18 @@ def test_the_worker_evaluates_every_finished_game(api: TestClient) -> None:
     assert automatic["settings"]["nodes"] == FEW_NODES["nodes"]
 
 
-def test_an_unknown_game_has_no_evaluations(api: TestClient) -> None:
-    missing = "00000000-0000-0000-0000-000000000000"
-
-    assert api.get(f"/api/games/{missing}/evaluations").status_code == 404
-    assert api.post(f"/api/games/{missing}/evaluations", json=FEW_NODES).status_code == 404
+MISSING_GAME = "00000000-0000-0000-0000-000000000000"
 
 
-def test_settings_without_a_node_limit_are_refused(api: TestClient) -> None:
+def test_reading_the_evaluations_of_an_unknown_game_is_404(api: AppClient) -> None:
+    assert api.get(f"/api/games/{MISSING_GAME}/evaluations").status_code == 404
+
+
+def test_evaluating_an_unknown_game_is_404(api: AppClient) -> None:
+    assert api.post(f"/api/games/{MISSING_GAME}/evaluations", json=FEW_NODES).status_code == 404
+
+
+def test_settings_without_a_node_limit_are_refused(api: AppClient) -> None:
     game = start_game(api)
 
     response = api.post(f"/api/games/{game['id']}/evaluations", json={"nodes": 0, "hash_mb": 16})
@@ -141,9 +138,14 @@ def test_settings_without_a_node_limit_are_refused(api: TestClient) -> None:
     assert response.status_code == 422
 
 
-def wait_for_evaluations(api: TestClient, game_id: str, timeout: float = 20.0) -> list[Any]:
-    deadline = time.monotonic() + timeout
-    while not (sets := evaluations(api, game_id)):
-        assert time.monotonic() < deadline, "the worker did not evaluate the Game"
-        time.sleep(0.05)
+def wait_for_evaluations(api: AppClient, game_id: str) -> list[Any]:
+    """The evaluation sets of a Game the worker has played, once its evaluation is stored.
+
+    The worker evaluates a Game it played before it announces the poll that played it. Of two more
+    polls, the second began after this wait did, so by then that poll has been announced and the
+    evaluation, if the worker made one, is stored (#162).
+    """
+    if not (sets := evaluations(api, game_id)):
+        assert api.polls.wait_for_more(2), "the worker stopped polling"
+        sets = evaluations(api, game_id)
     return sets

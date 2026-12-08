@@ -5,7 +5,9 @@ and records the request it was given. No tokens, no network. It obeys the same c
 Foundry adapter (``test_model_client_contract.py``), so tests built on it hold for the real client.
 """
 
+import asyncio
 import json
+import threading
 from collections import deque
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
@@ -123,6 +125,32 @@ class FakeModelClient:
         if isinstance(item, BaseException):
             raise item
         return _response(request, item)
+
+
+class GatedModelClient:
+    """Answers like ``inner``, but only when the test lets it: one ``release()`` per model call.
+
+    Each call announces itself on ``arrived`` before it waits, so the test can block on that instead
+    of sleeping. The wait happens in a thread so the app's event loop (which also serves the test's
+    HTTP requests) is never blocked.
+    """
+
+    def __init__(self, inner: FakeModelClient) -> None:
+        self._inner = inner
+        self._permits = threading.Semaphore(0)
+        self.arrived = threading.Semaphore(0)
+
+    def release(self, calls: int = 1) -> None:
+        for _ in range(calls):
+            self._permits.release()
+
+    def wait_for_call(self) -> None:
+        assert self.arrived.acquire(timeout=10), "the worker never made a model call"
+
+    async def complete(self, request: ModelRequest) -> ModelResponse:
+        self.arrived.release()
+        assert await asyncio.to_thread(self._permits.acquire, True, 10), "never released"
+        return await self._inner.complete(request)
 
 
 def wire_request(request: ModelRequest) -> str:

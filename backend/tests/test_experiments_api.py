@@ -9,6 +9,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from app_client import app_client
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.seed import seed_slice_one
 from kingsturn.config import Settings
@@ -19,7 +20,7 @@ GOLDEN_EXPERIMENTS = Path(__file__).parent / "fixtures" / "golden" / "experiment
 
 def test_the_experiments_are_served_exactly_as_before(database: Database) -> None:
     seed_slice_one(database)
-    client = TestClient(create_app(Settings(), AppDependencies(database=database)))
+    client = app_client(database)
 
     body = client.get("/api/experiments").text
 

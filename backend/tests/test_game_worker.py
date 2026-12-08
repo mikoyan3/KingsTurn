@@ -45,9 +45,7 @@ from kingsturn.domain.turns import (
     TurnRecord,
 )
 from kingsturn.observability import bound_request_id
-from test_game_evaluation import FOOLS_MATE_LINES
-
-FOOLS_MATE = ["f3", "e5", "g4", "Qh4#"]
+from known_games import FOOLS_MATE, FOOLS_MATE_LINES
 
 
 class Ticks:

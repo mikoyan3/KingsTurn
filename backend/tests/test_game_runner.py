@@ -11,12 +11,12 @@ import asyncio
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import replace
-from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
 import pytest
 
+from clocks import now
 from fakes import FakeModelClient, Reply, submit_move
 from game_seats import START, in_memory_seats, queue_one
 from in_memory_games import InMemoryGameRepository
@@ -46,10 +46,6 @@ class FailingProgressStorage(InMemoryGameRepository):
 
     def save_turn_in_progress(self, game_id: UUID, turn: TurnRecord) -> None:
         raise StorageFailedError("database went away")
-
-
-def now() -> datetime:
-    return datetime.now(UTC)
 
 
 def queue_and_claim(games: InMemoryGameRepository, white: Agent | None = None) -> ClaimedGame:
