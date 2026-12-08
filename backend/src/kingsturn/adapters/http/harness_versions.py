@@ -9,21 +9,21 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StringConstraints
 
+from kingsturn.adapters.http import problems
 from kingsturn.adapters.http.dependencies import ClockDep, HarnessVersionsDep, ToolServerDep
 from kingsturn.adapters.http.games import HarnessVersionResponse
+from kingsturn.adapters.http.problems import problem_responses
 from kingsturn.application.harness_versions import (
-    InvalidHarnessVersion,
     UnknownHarnessVersion,
     create_harness_version,
     preview_harness_version,
 )
 from kingsturn.application.ports.harness_versions import (
     HarnessVersionEntry,
-    HarnessVersionNameTaken,
     HarnessVersionRepository,
 )
 from kingsturn.domain.harness import HarnessVersion, ToolCallProtocol, TurnBudget
@@ -33,6 +33,8 @@ EXPORT_FORMAT = "kingsturn.harness-version/1"
 """The ``format`` field of an exported Harness version: bumped if the export's shape changes."""
 
 router = APIRouter(tags=["harness versions"])
+
+_ONE_VERSION_PROBLEMS = problem_responses(problems.NO_SUCH_HARNESS_VERSION, problems.NO_DATABASE)
 
 
 class HarnessVersionEntryResponse(HarnessVersionResponse):
@@ -60,7 +62,7 @@ class HarnessVersionExportResponse(HarnessVersionEntryResponse):
     )
 
 
-@router.get("/harness-versions")
+@router.get("/harness-versions", responses=problem_responses(problems.NO_DATABASE))
 def list_harness_versions(versions: HarnessVersionsDep) -> list[HarnessVersionEntryResponse]:
     """Every Harness version with its change note, oldest first."""
     return [HarnessVersionEntryResponse.of_entry(e) for e in versions.list_harness_versions()]
@@ -69,11 +71,11 @@ def list_harness_versions(versions: HarnessVersionsDep) -> list[HarnessVersionEn
 def _entry(versions: HarnessVersionRepository, version_id: UUID) -> HarnessVersionEntry:
     entry = versions.get_harness_version(version_id)
     if entry is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such Harness version.")
+        raise UnknownHarnessVersion(version_id)
     return entry
 
 
-@router.get("/harness-versions/{version_id}")
+@router.get("/harness-versions/{version_id}", responses=_ONE_VERSION_PROBLEMS)
 def get_harness_version(
     version_id: UUID, versions: HarnessVersionsDep
 ) -> HarnessVersionEntryResponse:
@@ -83,7 +85,7 @@ def get_harness_version(
 
 @router.get(
     "/harness-versions/{version_id}/export",
-    responses={200: {"content": {"application/json": {}}}},
+    responses={200: {"content": {"application/json": {}}}, **_ONE_VERSION_PROBLEMS},
     response_model=HarnessVersionExportResponse,
 )
 def export_harness_version(version_id: UUID, versions: HarnessVersionsDep) -> JSONResponse:
@@ -130,7 +132,7 @@ class HarnessDiffResponse(BaseModel):
     settings: list[SettingDiffResponse]
 
 
-@router.get("/harness-versions/{left_id}/diff/{right_id}")
+@router.get("/harness-versions/{left_id}/diff/{right_id}", responses=_ONE_VERSION_PROBLEMS)
 def diff_harness_versions(
     left_id: UUID, right_id: UUID, versions: HarnessVersionsDep
 ) -> HarnessDiffResponse:
@@ -216,7 +218,9 @@ class HarnessPreviewResponse(BaseModel):
     )
 
 
-@router.post("/harness-versions/preview")
+@router.post(
+    "/harness-versions/preview", responses=problem_responses(problems.INVALID_HARNESS_VERSION)
+)
 async def preview_harness_version_draft(
     body: HarnessDraftRequest, tool_server: ToolServerDep
 ) -> HarnessPreviewResponse:
@@ -224,10 +228,7 @@ async def preview_harness_version_draft(
 
     422 if the draft could never be played: an unknown Tool set or a template that does not render.
     """
-    try:
-        shown = await preview_harness_version(body.to_version(), tool_server)
-    except InvalidHarnessVersion as error:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from error
+    shown = await preview_harness_version(body.to_version(), tool_server)
     return HarnessPreviewResponse(
         fen=shown.fen,
         system_prompt=shown.system_prompt,
@@ -236,7 +237,16 @@ async def preview_harness_version_draft(
     )
 
 
-@router.post("/harness-versions", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/harness-versions",
+    status_code=status.HTTP_201_CREATED,
+    responses=problem_responses(
+        problems.INVALID_HARNESS_VERSION,
+        problems.NO_SUCH_HARNESS_VERSION,
+        problems.HARNESS_VERSION_NAME_TAKEN,
+        problems.NO_DATABASE,
+    ),
+)
 async def new_harness_version(
     body: NewHarnessVersionRequest,
     versions: HarnessVersionsDep,
@@ -248,19 +258,12 @@ async def new_harness_version(
     422 without a change note or for a draft that preview refuses, 404 if ``based_on_id`` names
     no version, 409 if the name is taken.
     """
-    try:
-        entry = await create_harness_version(
-            versions,
-            tool_server,
-            body.to_version(),
-            based_on_id=body.based_on_id,
-            change_note=body.change_note,
-            now=now,
-        )
-    except InvalidHarnessVersion as error:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from error
-    except UnknownHarnessVersion as error:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, str(error)) from error
-    except HarnessVersionNameTaken as error:
-        raise HTTPException(status.HTTP_409_CONFLICT, str(error)) from error
+    entry = await create_harness_version(
+        versions,
+        tool_server,
+        body.to_version(),
+        based_on_id=body.based_on_id,
+        change_note=body.change_note,
+        now=now,
+    )
     return HarnessVersionEntryResponse.of_entry(entry)

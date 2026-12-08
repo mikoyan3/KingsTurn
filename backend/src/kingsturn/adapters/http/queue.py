@@ -3,9 +3,10 @@
 from decimal import Decimal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, status
 from pydantic import BaseModel, Field
 
+from kingsturn.adapters.http import problems
 from kingsturn.adapters.http.dependencies import (
     ClockDep,
     ConfigurationDep,
@@ -16,17 +17,21 @@ from kingsturn.adapters.http.dependencies import (
     SpendingGuardDep,
 )
 from kingsturn.adapters.http.games import GameCreatedResponse
-from kingsturn.application.game_queue import (
-    CannotSchedule,
-    NoSuchExperiment,
-    plan_game_pairs,
-    queue_game_pairs,
-)
+from kingsturn.adapters.http.problems import problem_responses
+from kingsturn.application.game_queue import plan_game_pairs, queue_game_pairs
 from kingsturn.application.ports.games import GameQueue, QueueStatus
 from kingsturn.application.spending_guard import SpendEstimate, SpendingGuard
 from kingsturn.domain.games import GameStatus
 
 router = APIRouter(tags=["queue"])
+
+_SCHEDULING_PROBLEMS = problem_responses(
+    problems.NO_SUCH_EXPERIMENT,
+    problems.AGENT_NOT_IN_EXPERIMENT,
+    problems.CANNOT_SCHEDULE,
+    problems.NO_DATABASE,
+)
+_QUEUE_PROBLEMS = problem_responses(problems.NO_DATABASE)
 
 MAX_PAIRS = 50
 """The most Game pairs per pairing one request may queue: a guard against a typo, not a budget."""
@@ -97,7 +102,11 @@ def _status(queue: GameQueue, guard: SpendingGuard | None) -> QueueStatusRespons
     return QueueStatusResponse.of(queue.queue_status(), held_reason)
 
 
-@router.post("/experiments/{experiment_id}/game-pairs", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/experiments/{experiment_id}/game-pairs",
+    status_code=status.HTTP_201_CREATED,
+    responses=_SCHEDULING_PROBLEMS,
+)
 def queue_pairs(
     experiment_id: UUID,
     body: QueueGamePairsRequest,
@@ -112,20 +121,15 @@ def queue_pairs(
     played twice, colours swapped. Each Game gets its own sampling seed. The Games are played one
     at a time, in the order returned, after every Game already queued.
     """
-    try:
-        game_ids = queue_game_pairs(
-            configuration,
-            games,
-            experiment_id=experiment_id,
-            agent_ids=body.agent_ids,
-            pairs=body.pairs,
-            queued_at=now(),
-            seed=seed,
-        )
-    except NoSuchExperiment:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such Experiment.") from None
-    except CannotSchedule as error:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
+    game_ids = queue_game_pairs(
+        configuration,
+        games,
+        experiment_id=experiment_id,
+        agent_ids=body.agent_ids,
+        pairs=body.pairs,
+        queued_at=now(),
+        seed=seed,
+    )
     queued = str(GameStatus.QUEUED)
     return QueuedGamesResponse(
         games=[GameCreatedResponse(id=game_id, status=queued) for game_id in game_ids]
@@ -174,7 +178,7 @@ class SpendEstimateResponse(BaseModel):
 _MICRO_DOLLAR = Decimal("0.000001")
 
 
-@router.post("/experiments/{experiment_id}/game-pairs/estimate")
+@router.post("/experiments/{experiment_id}/game-pairs/estimate", responses=_SCHEDULING_PROBLEMS)
 def estimate_pairs(
     experiment_id: UUID,
     body: QueueGamePairsRequest,
@@ -185,27 +189,22 @@ def estimate_pairs(
 
     Takes the same body as ``POST /api/experiments/{id}/game-pairs`` and plans the same Games.
     """
-    try:
-        experiment, planned = plan_game_pairs(
-            configuration,
-            experiment_id=experiment_id,
-            agent_ids=body.agent_ids,
-            pairs=body.pairs,
-        )
-    except NoSuchExperiment:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such Experiment.") from None
-    except CannotSchedule as error:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from None
+    experiment, planned = plan_game_pairs(
+        configuration,
+        experiment_id=experiment_id,
+        agent_ids=body.agent_ids,
+        pairs=body.pairs,
+    )
     return SpendEstimateResponse.of(guard.estimate(experiment, planned))
 
 
-@router.get("/queue")
+@router.get("/queue", responses=_QUEUE_PROBLEMS)
 def queue_status(queue: QueueDep, guard: OptionalSpendingGuardDep) -> QueueStatusResponse:
     """The running Game, how many Games wait, the spend so far, and whether the queue stops."""
     return _status(queue, guard)
 
 
-@router.post("/queue/stop-after-current")
+@router.post("/queue/stop-after-current", responses=_QUEUE_PROBLEMS)
 def stop_after_current(queue: QueueDep, guard: OptionalSpendingGuardDep) -> QueueStatusResponse:
     """Let the running Game finish, then play no further Game until the queue is resumed.
 
@@ -215,7 +214,7 @@ def stop_after_current(queue: QueueDep, guard: OptionalSpendingGuardDep) -> Queu
     return _status(queue, guard)
 
 
-@router.post("/queue/resume")
+@router.post("/queue/resume", responses=_QUEUE_PROBLEMS)
 def resume(queue: QueueDep, guard: OptionalSpendingGuardDep) -> QueueStatusResponse:
     """Play queued Games again, oldest first."""
     queue.resume()

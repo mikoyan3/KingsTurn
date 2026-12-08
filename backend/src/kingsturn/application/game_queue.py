@@ -32,8 +32,19 @@ class NoSuchExperiment(LookupError):  # noqa: N818 - domain wording
     """The Experiment to queue Games in does not exist."""
 
 
+class NoSuchAgent(LookupError):  # noqa: N818 - domain wording
+    """An Agent the request names does not exist."""
+
+
 class CannotSchedule(ValueError):  # noqa: N818 - domain wording
     """The request names Agents or a count the queue cannot schedule; nothing was queued."""
+
+
+class AgentNotInExperiment(CannotSchedule):
+    """An Agent the request names is not one of the Experiment's Agents."""
+
+    def __init__(self) -> None:
+        super().__init__("Every Agent must belong to the Experiment.")
 
 
 def queue_game_pairs(
@@ -77,7 +88,7 @@ def plan_game_pairs(
     if len(set(ids)) != len(ids):
         raise CannotSchedule("Each Agent may be named only once.")
     if not set(ids) <= members.keys():
-        raise CannotSchedule("Every Agent must belong to the Experiment.")
+        raise AgentNotInExperiment
     try:
         suite = opening_suite(experiment.opening_suite)
     except UnknownOpeningSuite:

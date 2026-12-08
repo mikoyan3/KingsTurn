@@ -5,13 +5,14 @@
 signature says what it depends on, and a test swaps any one of them with
 ``app.dependency_overrides[<provider>]``.
 
-A repository the app was built without (no database) answers 503, as does a missing Model client or
-Referee: the route never sees ``None``.
+A repository the app was built without raises ``NoDatabase``, a missing Model client or Referee
+``NoModelClient`` or ``NoReferee`` (503 ``no_database`` and so on, ``problems.py``): the route never
+sees ``None``.
 """
 
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import Depends, Request
 
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.application.game_lifecycle import Clock
@@ -26,15 +27,23 @@ from kingsturn.application.spending_guard import SpendingGuard
 from kingsturn.config import Settings
 
 
-def _no_database() -> HTTPException:
-    return HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "No database is configured.")
+class NoDatabase(Exception):  # noqa: N818 - names the missing collaborator, as the code does
+    """The app was built without a database."""
+
+
+class NoModelClient(Exception):  # noqa: N818 - names the missing collaborator, as the code does
+    """The app was built without a Model client."""
+
+
+class NoReferee(Exception):  # noqa: N818 - names the missing collaborator, as the code does
+    """The app was built without a Referee."""
 
 
 def configuration_repository(request: Request) -> ConfigurationRepository:
     """The Experiments, Agents and Harness versions; 503 without a database."""
     configuration: ConfigurationRepository | None = request.app.state.configuration_repository
     if configuration is None:
-        raise _no_database()
+        raise NoDatabase
     return configuration
 
 
@@ -42,7 +51,7 @@ def game_repository(request: Request) -> GameRepository:
     """The Games and their Turns; 503 without a database."""
     games: GameRepository | None = request.app.state.game_repository
     if games is None:
-        raise _no_database()
+        raise NoDatabase
     return games
 
 
@@ -50,7 +59,7 @@ def evaluation_repository(request: Request) -> EvaluationRepository:
     """The Referee's Evaluation sets; 503 without a database."""
     evaluations: EvaluationRepository | None = request.app.state.evaluation_repository
     if evaluations is None:
-        raise _no_database()
+        raise NoDatabase
     return evaluations
 
 
@@ -58,7 +67,7 @@ def game_queue(request: Request) -> GameQueue:
     """The Game queue's status and its stop flag; 503 without a database."""
     queue: GameQueue | None = request.app.state.game_queue
     if queue is None:
-        raise _no_database()
+        raise NoDatabase
     return queue
 
 
@@ -66,7 +75,7 @@ def harness_version_repository(request: Request) -> HarnessVersionRepository:
     """The Harness versions with their lineage; 503 without a database."""
     versions: HarnessVersionRepository | None = request.app.state.harness_versions
     if versions is None:
-        raise _no_database()
+        raise NoDatabase
     return versions
 
 
@@ -74,7 +83,7 @@ def spending_guard(request: Request) -> SpendingGuard:
     """The Spending caps' reads and estimate (#27); 503 without a database."""
     guard: SpendingGuard | None = request.app.state.spending_guard
     if guard is None:
-        raise _no_database()
+        raise NoDatabase
     return guard
 
 
@@ -94,7 +103,7 @@ def model_client(request: Request) -> ModelClient:
     """The Model client the worker plays Games with; 503 if none is configured."""
     client: ModelClient | None = request.app.state.dependencies.model_client
     if client is None:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "No model client is configured.")
+        raise NoModelClient
     return client
 
 
@@ -102,7 +111,7 @@ def referee(request: Request) -> Referee:
     """The engine that evaluates finished Games; 503 if none is configured."""
     configured: Referee | None = request.app.state.dependencies.referee
     if configured is None:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "No Referee is configured.")
+        raise NoReferee
     return configured
 
 
