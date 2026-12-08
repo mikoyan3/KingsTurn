@@ -1,23 +1,20 @@
 import { useQuery } from '@tanstack/react-query'
-import type { TurnBudget } from '@/features/harness-versions'
+import { z } from 'zod'
 import { getJson } from '@/shared/api/client.ts'
+import {
+  zExperimentResponse,
+  type AgentResponse,
+  type ExperimentResponse,
+} from '@/shared/api/contract.ts'
 
-/** Response of `GET /api/experiments`. Only the fields the UI uses are typed. */
-export interface ExperimentAgent {
-  id: string
-  name: string
-  model: string
-  harness_version: { id: string; name: string; turn_budget: TurnBudget }
-}
+/** `GET /api/experiments`, typed by the generated API contract (ADR-0030). */
+export type Experiment = ExperimentResponse
+export type ExperimentAgent = AgentResponse
 
-export interface Experiment {
-  id: string
-  name: string
-  agents: ExperimentAgent[]
-}
+const zExperiments = z.array(zExperimentResponse)
 
 export function fetchExperiments(signal?: AbortSignal): Promise<Experiment[]> {
-  return getJson<Experiment[]>('/api/experiments', signal)
+  return getJson('/api/experiments', zExperiments, signal)
 }
 
 /** Every Experiment with its Agents and their Harness versions (which carry the Turn budget). */

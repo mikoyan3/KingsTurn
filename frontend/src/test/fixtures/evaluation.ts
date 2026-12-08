@@ -41,7 +41,7 @@ function move(
 }
 
 export const latestEvaluation: Evaluation = {
-  id: 'evaluation-2',
+  id: '00000000-0000-4000-8000-00000000e002',
   game_id: recordedGame.id,
   engine: 'Stockfish 15.1',
   settings: { nodes: 1_000_000, hash_mb: 64, threads: 1, multipv: 2 },
@@ -95,7 +95,7 @@ export const latestEvaluation: Evaluation = {
 /** An older set of the same Game, made with fewer nodes; it calls `e5` only an Inaccuracy. */
 export const olderEvaluation: Evaluation = {
   ...latestEvaluation,
-  id: 'evaluation-1',
+  id: '00000000-0000-4000-8000-00000000e001',
   settings: { ...latestEvaluation.settings, nodes: 20_000, hash_mb: 16 },
   evaluated_at: '2026-12-03T10:18:00Z',
   moves: latestEvaluation.moves.map((judged) =>

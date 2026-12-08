@@ -2,4 +2,4 @@
 // Other code imports from here only; everything else in this folder is internal.
 export { GameViewerPage } from './GameViewerPage.tsx'
 export type { Evaluation, EvaluatedMove, MoveQualityTotals } from './api/evaluations.ts'
-export type { Game, ModelCall, ToolCall, Turn } from './api/games.ts'
+export type { Game, InfrastructureEvent, ModelCall, ToolCall, Turn } from './api/games.ts'
