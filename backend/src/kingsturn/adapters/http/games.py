@@ -4,7 +4,6 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
-import chess
 from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, computed_field
 
@@ -17,12 +16,7 @@ from kingsturn.adapters.http.dependencies import (
     SeedSourceDep,
 )
 from kingsturn.adapters.http.problems import problem_responses
-from kingsturn.application.game_queue import (
-    AgentNotInExperiment,
-    NoSuchAgent,
-    NoSuchExperiment,
-    queue_single_game,
-)
+from kingsturn.application.game_queue import queue_single_game
 from kingsturn.application.game_read_model import (
     GameReadModel,
     InfrastructureEventReadModel,
@@ -33,7 +27,7 @@ from kingsturn.application.game_read_model import (
 )
 from kingsturn.application.ports.games import NoSuchGame
 from kingsturn.domain.chess_rules import IllegalMoveKind
-from kingsturn.domain.games import GameSeats, GameStatus
+from kingsturn.domain.games import GameStatus
 from kingsturn.domain.harness import Agent, HarnessVersion, TurnBudget
 
 router = APIRouter(tags=["games"])
@@ -498,18 +492,13 @@ def start_game(
     forfeited by exceeding its Turn budget loses the Game; a Provider that stays unavailable, or an
     internal error while a Turn is played, aborts it without a result.
     """
-    members = configuration.experiment_agent_ids(body.experiment_id)
-    if members is None:
-        raise NoSuchExperiment(body.experiment_id)
-    white = configuration.get_agent(body.white_agent_id)
-    black = configuration.get_agent(body.black_agent_id)
-    if white is None or black is None:
-        raise NoSuchAgent
-    if not {white.id, black.id} <= members:
-        raise AgentNotInExperiment
+    # ``queue_single_game`` raises the Experiment's and Agents' rules, which ``problems.py`` maps.
     game_id = queue_single_game(
+        configuration,
         games,
-        GameSeats(body.experiment_id, white, black, chess.STARTING_FEN),
+        experiment_id=body.experiment_id,
+        white_agent_id=body.white_agent_id,
+        black_agent_id=body.black_agent_id,
         queued_at=now(),
         seed=seed,
     )
