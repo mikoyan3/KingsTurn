@@ -51,8 +51,9 @@ two agreed seams (the HTTP API for preview, the Game runner with fakes); the res
 existing suite and the golden Tool texts staying byte-identical.
 
 **Open questions:** the preview now derives the sample side's colour name from the board with
-`chess.COLOR_NAMES`, one more copy of colour naming until #168 brings the one colour helper. The frontend's literal `'submit_move'`
-(`lib/toolCalls.ts`) is left to the generated-client work.
+`chess.COLOR_NAMES`, one more copy of colour naming until #168 brings the one colour helper. The
+frontend's literal `'submit_move'` (`features/games/toolCalls.ts`) is left to the frontend tickets.
+
 ## 2026-12-08 — API requests never block a Game in progress (#148, from #146)
 
 **What:** three `async def` paths did synchronous SQLAlchemy work on the event loop that the Game
