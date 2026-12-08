@@ -15,7 +15,7 @@ out (its Turns so far stay stored, its status stays ``running``); the next worke
 (#68, ``GameLifecycle.sweep_orphaned``) aborts or finishes it.
 """
 
-import asyncio
+import anyio
 import logging
 from collections.abc import Awaitable, Callable
 from contextlib import AbstractContextManager, nullcontext
@@ -55,7 +55,7 @@ class GameWorker:
         tool_server: ToolServer,
         now: Clock,
         poll_interval_seconds: float = 1.0,
-        sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        sleep: Callable[[float], Awaitable[None]] = anyio.sleep,
         request_context: RequestContext = _no_request_context,
         evaluator: GameEvaluator | None = None,
         referee_settings: RefereeSettings = REFEREE_SETTINGS_V1,
@@ -151,7 +151,7 @@ class GameWorker:
         Valid only while this is the one worker (see ``GameLifecycle.sweep_orphaned``). Runs before
         any claim, so nothing this worker plays itself is ever swept.
         """
-        swept = await asyncio.to_thread(self._lifecycle.sweep_orphaned)
+        swept = await anyio.to_thread.run_sync(self._lifecycle.sweep_orphaned)
         for game_id in swept:
             # A Game the sweep finished is evaluated like one this worker played; an aborted one
             # is skipped by ``_evaluate`` (#125).
