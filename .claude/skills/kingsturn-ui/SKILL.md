@@ -20,7 +20,7 @@ and code: Experiment, Agent, Harness version, Turn, Strike…).
   they test. Today: `games`, `harness-versions`, `queue`, `experiments`.
 - `shared/`: the fetch client (`api/client.ts`), `lib/format.ts`, `lib/utils.ts`, the `Page` layout
   (`components/Page.tsx`) and the shadcn primitives (`ui/`).
-- `test/`: setup and shared fixtures.
+- `test/`: setup, the MSW server (`server.ts`) and shared fixtures (`fixtures/`, one per API resource).
 
 Rules:
 
@@ -29,6 +29,20 @@ Rules:
   paths. `no-restricted-imports` in `eslint.config.js` enforces this, so lint fails otherwise.
 - No import cycles between features. A new screen is a new feature folder, wired into `app/App.tsx`.
 - Move code to `shared/` only once a second feature needs it (ARCH-6).
+
+## Tests
+
+- Render the page through `<App>` (or the component inside a `QueryClientProvider`) and query by role
+  and label (CODING_STANDARDS TEST-3).
+- The network is MSW (`src/test/server.ts`): the default handlers serve a healthy API, an idle queue,
+  the Experiments and two Harness versions. Override only what the test needs with
+  `server.use(http.get(...))` from `msw/http`; never stub `fetch`. An unhandled request fails.
+  `recordRequests()` lists the requests sent, e.g. to prove one was not.
+- Fixtures are typed and live in `src/test/fixtures/`, one file per API resource. Read a list item
+  with `nth(list, i)`, not a cast.
+- No real timers: no `setTimeout` or sleeps. Polling runs on fake `setInterval` advanced by the
+  feature's exported poll constant (`GAME_POLL_INTERVAL_MS`, `QUEUE_POLL_MS`); otherwise wait on
+  something observable (`findBy…`, `vi.waitFor`). One behaviour per test.
 
 ## Components
 

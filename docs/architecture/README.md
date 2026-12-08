@@ -123,7 +123,8 @@ frontend/src/
                        DD-MM-YYYY dates, 24 h times, USD, grouped numbers) · lib/utils.ts ·
                        components/Page.tsx (the screen layout) · ui/ (shadcn/ui primitives, generated
                        by the shadcn CLI)
-  test/                setup.ts and the shared fixtures
+  test/                setup.ts (starts MSW) · server.ts (the MSW server, its default handlers, and
+                       recordRequests) · fixtures/ (one typed fixture per API resource) · nth.ts
   index.css            Tailwind v4 + theme tokens (shadcn CSS variables, light/dark, glass utilities)
 ```
 

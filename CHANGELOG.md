@@ -212,6 +212,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- Frontend tests mock the network with MSW (#161; new devDependency `msw` 3.x). `src/test/server.ts`
+  serves default handlers (a healthy API, an idle queue, the Experiments and two Harness versions)
+  and each test overrides only what differs; an unhandled request fails the test. One typed fixture
+  per API resource lives in `src/test/fixtures/`, `nth()` replaces index casts, and the tests use the
+  exported poll constants. No test stubs `fetch` or waits on a real timer: the lazy Game viewer test
+  that timed out on slow machines now releases the viewer's module itself. Tests that checked several
+  behaviours are split. The suite passes in random order (`vitest run --sequence.shuffle`).
+
 - The frontend is organised by feature (#155): `src/app/`, `src/features/{games, harness-versions,
   queue, experiments}/` (each with an `index.ts` entry point), `src/shared/` and `src/test/`.
   `TurnBudget` belongs to harness-versions. ESLint's `no-restricted-imports` rejects imports into
