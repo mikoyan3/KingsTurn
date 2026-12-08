@@ -107,7 +107,7 @@ def test_an_unknown_agent_queues_nothing(side: str) -> None:
     games = InMemoryGameRepository()
 
     with pytest.raises(NoSuchAgent):
-        queue(games, **{side: uuid4()})  # type: ignore[arg-type]
+        queue(games, **{side: uuid4()})
 
     assert games.all_games() == []
 
@@ -117,6 +117,6 @@ def test_an_agent_outside_the_experiment_queues_nothing(side: str) -> None:
     games = InMemoryGameRepository()
 
     with pytest.raises(AgentNotInExperiment):
-        queue(games, **{side: OUTSIDER.id})  # type: ignore[arg-type]
+        queue(games, **{side: OUTSIDER.id})
 
     assert games.all_games() == []
