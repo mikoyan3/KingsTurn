@@ -522,8 +522,9 @@ The seam, from the outside in:
 - **Adapter (`adapters/mcp/server.py`):** the only code that knows MCP. Each Tool registration receives a
   `report` callable; a Tool passes its outcome to `report`, which keeps it for the session and returns
   its result text as the MCP result. The session returns the kept outcome, so the loop never parses text.
-  The Tool set registry (`STANDARD_TOOL_SETS`) is a parameter of `McpToolServer`; tests pass their own
-  Tool set to serve a Tool that is not a move. The standard sets are layered by composition (#22):
+  The Tool set registry is a parameter of `McpToolServer`; by default it is
+  `standard_tool_sets(lichess_opening_book())`, and tests pass their own Tool set to serve a Tool that is
+  not a move. The standard sets are layered by composition (#22):
   `observe_tool_set` registers the `bare` Tools and then the Observe Tools, `calculate_tool_set` the
   `observe` Tools and then the Calculate Tools, so a set never repeats a lower layer's code. The optional
   layers (#23) are registered the same way after the base set: `memory_layer` (`write_note`) and
@@ -534,8 +535,14 @@ The seam, from the outside in:
   side's last Note and passes it into the next Turn of that side only: `TurnSituation.note` makes
   `render_turn_message` append it, and `play_turn(note_received=…)` stores it on that Turn. The Note crosses
   Turns in the runner, never in the Tools, so a Turn's Tools still see only the Game.
-- **Opening book (#23, ADR-0025):** `domain/opening_book.py` reads the vendored Lichess files once per
-  process and answers `lookup(board)` by EPD. `TurnTools.lookup_opening` formats the answer.
+- **Opening book (#23, ADR-0025, amended #168):** `domain/opening_book.py` parses the book's text and
+  answers `lookup(board)` by EPD; it reads no files. `adapters/opening_book.py` reads the vendored Lichess
+  files (`adapters/opening_book_data/`) once per process. `McpToolServer` holds that book and its `+book`
+  layer (`book_layer(book)`) passes it to `TurnTools.lookup_opening(book)`, which formats the answer.
+- **Chess facts (#168):** `domain/board_facts.py` computes what the Observe and Calculate Tools report
+  (`material`, `occurrences`, `attackers` with pins and en passant takers); `domain/sides.py` names a side
+  (`color_name` "white" for records, `side_name` "White" for texts). `turn_tools.py` only words them. The
+  wall clock the application reads has one alias, `application/ports/clock.py` `Clock`.
 - **Standalone mode (`adapters/mcp/__main__.py`, #22):** `python -m kingsturn.adapters.mcp` builds the same
   server with `build_server` over a `TurnTools` for one fixed position (FEN plus UCI moves) and runs it over
   stdio. Its `report` just returns the outcome's text, since no Agent loop records outcomes there.

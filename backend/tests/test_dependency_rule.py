@@ -7,6 +7,8 @@ repositories, clock and Model client by ``main.py``, through the typed ``Depends
 The application layer imports no ``asyncio`` (#149, ADR-0015): it is written against anyio, and
 asyncio is allowed only at the hosting edge (the lifespan's background task in ``main.py``) and
 inside the python-chess engine adapter.
+
+The domain performs no file I/O (ADR-0002, #168): data such as the Opening book is read at the edge.
 """
 
 import ast

@@ -198,6 +198,12 @@ unchanged; two result texts changed. The `bare` set and the `+memory` and `+book
   The local development database had no Games on 2026-12-08 (journal, 2026-12-08, #147). Run it against
   any database with version 1 Games before pooling them with version 2 Games.
 
+**Not a new version: the domain-helper refactor (2026-12-08, #168).** The chess facts the Tools report
+(material, repetitions, attackers) moved to `domain/board_facts.py`, side names to `domain/sides.py`,
+and the Opening book's file reading to `adapters/opening_book.py`. No Tool description, schema or result
+text changed: the golden Tool-text tests in `test_tool_sets.py` and `test_memory_and_knowledge_tools.py`
+pass unedited, so Tool set version 2 and `+book` version 1 still describe what the Model sees.
+
 ### Layers `+memory` and `+book`, version 1 (#23)
 
 Pinned word for word by `backend/tests/test_memory_and_knowledge_tools.py` (`WRITE_NOTE_V1`,
@@ -226,9 +232,9 @@ Pinned word for word by `backend/tests/test_memory_and_knowledge_tools.py` (`WRI
 | | |
 | --- | --- |
 | Source | [Lichess chess-openings](https://github.com/lichess-org/chess-openings), CC0-1.0 |
-| Version | commit `48a8c0e733facfdc9a3723fe882e51ec28014074` (2026-11-20), files `a.tsv` to `e.tsv` vendored unchanged in `backend/src/kingsturn/domain/opening_book_data/` |
+| Version | commit `48a8c0e733facfdc9a3723fe882e51ec28014074` (2026-11-20), files `a.tsv` to `e.tsv` vendored unchanged in `backend/src/kingsturn/adapters/opening_book_data/` (in `domain/` until #168; the files did not change) |
 | Size | 3,865 named lines (ECO code, name, moves in SAN) |
-| In code | `OPENING_BOOK_VERSION` in `kingsturn/domain/opening_book.py` |
+| In code | `OPENING_BOOK_VERSION` in `kingsturn/adapters/opening_book.py` (in `domain/opening_book.py` until #168) |
 
 - A position is in the book if it lies on any book line, at its end or on the way there. Positions are
   compared by EPD, so transpositions count. Book moves are the legal moves to another position in the book.
