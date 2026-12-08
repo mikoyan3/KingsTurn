@@ -9,14 +9,13 @@ A draft is stored only if it can be previewed, so a version that could never be 
 Tool set, a template that does not render) is refused before it exists.
 """
 
-from collections.abc import Callable
 from dataclasses import dataclass, replace
-from datetime import datetime
 from uuid import UUID, uuid4
 
 import chess
 from anyio import to_thread
 
+from kingsturn.application.ports.clock import Clock
 from kingsturn.application.ports.harness_versions import (
     HarnessVersionEntry,
     HarnessVersionRepository,
@@ -106,7 +105,7 @@ async def create_harness_version(
     *,
     based_on_id: UUID,
     change_note: str,
-    now: Callable[[], datetime],
+    now: Clock,
 ) -> HarnessVersionEntry:
     """Store ``draft`` as a new version made from ``based_on_id``, under a fresh id.
 

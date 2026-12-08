@@ -14,8 +14,8 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request, status
 
 from kingsturn.adapters.persistence.database import Database
-from kingsturn.application.game_lifecycle import Clock
 from kingsturn.application.game_queue import SeedSource
+from kingsturn.application.ports.clock import Clock
 from kingsturn.application.ports.evaluations import EvaluationRepository
 from kingsturn.application.ports.games import ConfigurationRepository, GameQueue, GameRepository
 from kingsturn.application.ports.harness_versions import HarnessVersionRepository
