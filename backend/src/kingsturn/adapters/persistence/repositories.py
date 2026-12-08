@@ -311,7 +311,7 @@ class SqlGameRepository:
             game = _lock_running_game(session, game_id)
             if isinstance(ending, DecidedEnding):
                 game.status = str(GameStatus.FINISHED)
-                game.result = ending.outcome.result
+                game.result = str(ending.outcome.result)
                 game.termination = str(ending.outcome.termination)
                 game.forfeit_reason = (
                     None if ending.forfeit_reason is None else str(ending.forfeit_reason)

@@ -23,7 +23,13 @@ from kingsturn.adapters.persistence import seed
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.repositories import SqlGameRepository
 from kingsturn.application.ports.games import ClaimedGame, GameNoLongerRunning
-from kingsturn.domain.chess_rules import GameOutcome, IllegalMoveKind, Termination, forfeit_outcome
+from kingsturn.domain.chess_rules import (
+    GameOutcome,
+    GameResult,
+    IllegalMoveKind,
+    Termination,
+    forfeit_outcome,
+)
 from kingsturn.domain.games import AbortedEnding, DecidedEnding, GameSeats
 from kingsturn.domain.turns import (
     ForfeitReason,
@@ -128,7 +134,9 @@ def decisive_outcome() -> GameOutcome:
 
 
 def checkmate_outcome() -> GameOutcome:
-    return GameOutcome(result="0-1", termination=Termination.CHECKMATE, winner=chess.BLACK)
+    return GameOutcome(
+        result=GameResult.BLACK_WON, termination=Termination.CHECKMATE, winner=chess.BLACK
+    )
 
 
 # --- queueing and the claim ---------------------------------------------------------------------

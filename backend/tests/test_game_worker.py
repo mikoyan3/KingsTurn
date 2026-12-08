@@ -31,7 +31,7 @@ from kingsturn.application.ports.games import (
 )
 from kingsturn.application.ports.model_client import ModelRequest, ModelResponse
 from kingsturn.application.spending_guard import SpendingGuard
-from kingsturn.domain.chess_rules import GameOutcome, IllegalMoveKind, Termination
+from kingsturn.domain.chess_rules import GameOutcome, GameResult, IllegalMoveKind, Termination
 from kingsturn.domain.games import AbortedEnding, DecidedEnding, GameSeats
 from kingsturn.domain.referee import REFEREE_SETTINGS_V1, RefereeSettings
 from kingsturn.domain.turns import (
@@ -443,7 +443,7 @@ def test_the_sweep_leaves_queued_finished_and_aborted_games_alone(seeded: Seeded
     seeded.games.close_game(
         finished,
         DecidedEnding(
-            GameOutcome(result="1/2-1/2", termination=Termination.STALEMATE, winner=None)
+            GameOutcome(result=GameResult.DRAW, termination=Termination.STALEMATE, winner=None)
         ),
         pgn="1/2-1/2",
         finished_at=now(),
@@ -952,7 +952,11 @@ def test_an_aborted_game_accepts_no_further_turn_and_no_result(seeded: Seeded) -
         seeded.games.close_game(
             game_id,
             DecidedEnding(
-                GameOutcome(result="0-1", termination=Termination.CHECKMATE, winner=chess.BLACK)
+                GameOutcome(
+                    result=GameResult.BLACK_WON,
+                    termination=Termination.CHECKMATE,
+                    winner=chess.BLACK,
+                )
             ),
             pgn="0-1",
             finished_at=now(),

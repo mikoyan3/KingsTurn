@@ -23,6 +23,9 @@ from kingsturn.domain.referee import RefereeSettings
 # stop the Game worker for good.
 SEARCH_TIMEOUT_SECONDS = 300.0
 
+# How long a failed Engine is given to quit before it is left to the operating system.
+QUIT_TIMEOUT_SECONDS = 5.0
+
 # Where the Debian ``stockfish`` package installs the binary (not on a non-root PATH).
 DEBIAN_STOCKFISH = Path("/usr/games/stockfish")
 
@@ -90,7 +93,7 @@ class StockfishReferee:
         engine, self._engine, self._configured = self._engine, None, None
         if engine is not None:
             with contextlib.suppress(Exception):
-                async with asyncio.timeout(5):
+                async with asyncio.timeout(QUIT_TIMEOUT_SECONDS):
                     await engine.quit()
 
     async def _started(self, settings: RefereeSettings) -> chess.engine.UciProtocol:

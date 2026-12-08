@@ -20,7 +20,7 @@ from kingsturn.application.ports.harness_versions import (
     HarnessVersionEntry,
     HarnessVersionRepository,
 )
-from kingsturn.application.ports.tools import ToolServer
+from kingsturn.application.ports.tools import WRITE_NOTE, ToolServer
 from kingsturn.application.text_protocol import text_system_prompt
 from kingsturn.application.turn_tools import TurnTools
 from kingsturn.domain.harness import (
@@ -77,10 +77,10 @@ async def preview_harness_version(draft: HarnessVersion, tool_server: ToolServer
     names = tuple(function.name for function in functions)
     situation = TurnSituation(
         fen=board.fen(),
-        side_to_move="Black",
+        side_to_move=chess.COLOR_NAMES[board.turn].capitalize(),
         move_number=board.fullmove_number,
         opponent_last_move=SAMPLE_MOVES[-1],
-        note=SAMPLE_NOTE if "write_note" in names else None,
+        note=SAMPLE_NOTE if WRITE_NOTE in names else None,
     )
     turn_message = _render(draft.turn_message_template, situation)
     if draft.tool_call_protocol is ToolCallProtocol.TEXT:
