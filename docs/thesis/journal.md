@@ -18,6 +18,42 @@ Entry template:
 
 ---
 
+## 2026-12-08 — Every API error is Problem Details with a code (#151, spec #146)
+
+**Built:** `adapters/http/problems.py` holds one table from exception class to `ProblemType` (status,
+title, `code`) and installs a handler per class, plus handlers for FastAPI's validation errors,
+Starlette's own HTTP errors and any unhandled exception. Routes now only raise the application's
+exceptions; the three "not configured" 503s became adapter exceptions in `dependencies.py`.
+`start_game`'s inline checks raise `NoSuchExperiment`, the new `NoSuchAgent` and the new
+`AgentNotInExperiment` (a `CannotSchedule` subclass, so `queue_game_pairs` raises it too). The
+frontend's client throws an `ApiError` with the `code` and a sentence chosen by it. ADR-0029 lists
+the codes. One API test per error asserts the status, the content type and the code.
+
+**Why this way:** A client that branches on English text breaks when a sentence is reworded; a code is
+a contract. Starlette picks the handler of the nearest class in an exception's MRO, so a subclass
+(`AgentNotInExperiment`) gets its own code while its base (`CannotSchedule`) keeps the general one,
+without any `isinstance` ladder. `type` is a URN rather than a link, because links into the docs
+would break when the docs move, and the `code` already carries the meaning.
+
+**Surprises / problems:** FastAPI puts an additional response's `model` under the route's media type
+(`application/json`), so the error model could not be declared as `application/problem+json` through
+`responses=` alone. The routes declare the content with a `$ref`, and a small wrapper around
+`app.openapi` adds the `Problem` schemas and replaces FastAPI's default 422 (`HTTPValidationError`)
+with `ValidationProblem`. A route whose own 422s (`cannot_schedule`) share the status with
+validation errors documents `anyOf` both. The OpenAPI dicts declared on routes are shared between
+routes, so the wrapper builds new dicts rather than editing them in place. Starlette's test client
+returns a response type from a vendored `httpx2`, which mypy refuses where `httpx.Response` is
+annotated; the test uses a small `Protocol` instead.
+
+**AI-assisted development notes:** Worked test-first at the two seams the ticket named (HTTP API
+against Postgres, pages through `<App>` with MSW). Only some of the API tests could be seen red: the
+handler table was written with the first slice, so the tests for codes it already covered (the 503s,
+`start_game`'s three errors, `validation_failed`) passed on their first run.
+
+**Open questions:** `GameNotEvaluable` still means "unknown or not finished"; the route checks that
+the Game exists first, so the 409 is only "not finished". #164 moves `start_game`'s membership rules
+into the application, where the new exceptions already live.
+
 ## 2026-12-08 — The Game worker runs on anyio; asyncio only at two edges (#149, spec #146)
 
 **Built:** `GameWorker` defaults its sleep to `anyio.sleep` and runs the stale-Game sweep through
