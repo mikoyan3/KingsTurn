@@ -18,6 +18,36 @@ Entry template:
 
 ---
 
+## 2026-12-08 — The Game worker runs on anyio; asyncio only at two edges (#149, spec #146)
+
+**Built:** `GameWorker` defaults its sleep to `anyio.sleep` and runs the stale-Game sweep through
+`anyio.to_thread.run_sync`, so `application/` no longer imports `asyncio`. A new test in
+`test_dependency_rule.py` walks every module under `application/` and fails on an `asyncio` import.
+ADR-0015 gained a dated amendment naming the two places asyncio stays: the lifespan's background task
+in `main.py` and the python-chess engine adapter.
+
+**Why this way:** ADR-0015 said "anyio, not asyncio", but nothing checked it, so the worker drifted
+(audit, ADR-0015 row). A rule that is only written down is a rule a future change breaks silently;
+an import-graph test makes it a CI failure. The rule was narrowed to the application layer rather
+than the whole package, because the two remaining uses are genuinely asyncio-bound: python-chess's
+engine API is asyncio, and Starlette's lifespan runs on asyncio. Rewriting them in anyio terms would
+only disguise that.
+
+**Is it a methodology decision?** No, so `research-design.md` is unchanged. The worker runs on
+anyio's asyncio backend, so the event loop and the code it runs are the same. The only behavioural
+difference is which thread pool the sweep uses (anyio's limiter instead of the loop's default
+executor), and the sweep runs once at worker start-up, before any Game, so no measured Turn or model
+latency can change.
+
+**Surprises / problems:** none in the code. The worker's tests passed unchanged, though they drive it
+with `asyncio.run`: anyio's functions work under a plain asyncio loop.
+
+**AI-assisted development notes:** implemented by a subagent under the spec's brief, test first at the
+agreed seams (the dependency-rule test red first, the worker tests with fakes unchanged).
+
+**Open questions:** the tests themselves still use `asyncio.run` and `asyncio.Event`; ADR-0015 governs
+`src`, and moving the tests to `pytest.mark.anyio` is left to whoever next touches them.
+
 ## 2026-12-08 — Named values, one Turn-message render helper, no test-only code in src (#154, spec #146)
 
 **Built:** `render_turn_message` now raises one domain `TurnMessageTemplateError` for every error

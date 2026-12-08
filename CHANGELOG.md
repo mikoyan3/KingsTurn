@@ -212,6 +212,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- The Game worker sleeps and runs the stale-Game sweep with anyio, not asyncio (#149). The
+  dependency-rule test fails if the application layer imports `asyncio`; ADR-0015 is amended to
+  allow asyncio only in the lifespan's background task and the python-chess engine adapter.
 - Named values and no test-only code in `src` (#154). `GameResult` and `FinishReason` enums, Tool-name
   constants, the `<tool_result>` tags and the truncation and timeout limits replace their literals.
   The test-only `queue_game` port method and `truncate_all_tables` left `src` (tests queue through
