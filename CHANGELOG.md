@@ -199,6 +199,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- The repository is public (#177, ADR-0028), so GitHub Actions minutes on standard runners are free
+  and unlimited. The private repository had used 90% of its 2,000 monthly minutes, mostly on the
+  30-minute issue-graph schedule.
+
 - The frontend bundle is split (#129): the Game viewer loads on demand (`React.lazy`, with a "Loading…"
   status while it downloads, and "Could not load this screen." with a Reload button if the download fails), and Recharts gets its own chunk (Rolldown `codeSplitting` groups in
   `vite.config.ts`). The entry download falls from one 826.23 kB chunk (254.95 kB gzip) to 328.19 kB

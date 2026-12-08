@@ -2342,3 +2342,31 @@ grouped issues.
   asyncio engine API. Amend the ADR to allow asyncio at the hosting edge, or enforce it?
 - **The draw-status bug:** were any existing Experiment Games affected? Check the stored Games for
   threefold or fifty-move positions reached while an Agent called `try_move` or `get_game_state`.
+
+## 2026-12-08: The repository goes public (#177)
+
+**What:** `mikoyan3/KingsTurn` changed from private to public after GitHub warned that 90% of the
+monthly Actions minutes (1,800 of 2,000) were used, with 25 days left in the cycle. ADR-0028 and
+research design §13 record the decision.
+
+**Why:** Public repositories get unlimited minutes on standard runners, so nothing in CI/CD has to
+change. The alternative, trimming the workflows to fit 2,000 minutes, would have cost coverage.
+
+**What was surprising:**
+
+- **The cost came from bookkeeping, not from testing.** The issue-graph workflow (#70) runs every 30
+  minutes and takes seconds, but GitHub bills each job as a full minute: about 1,440 minutes a month,
+  roughly 70% of the quota. A single burst of issue edits also started about 20 runs that cancelled
+  each other.
+- **Minimum billing per job changes the design.** On a metered plan, six small CI jobs cost more than
+  one big one. That trade-off disappears on a public repository.
+
+**Checks before switching:** the full git history was scanned for keys, tokens, private keys and
+`.env` files. Only the documented placeholders (`kingsturn-dev-only`, `kingsturn-ci-only`) and a fake
+test value were found.
+
+**Open questions:**
+
+- Are the GHCR image packages still private? They keep their own visibility, but the CLI token lacked
+  `read:packages`, so this was not checked. Check under GitHub → Packages.
+- Should the issue-graph schedule become less frequent anyway, to be a good citizen on free runners?

@@ -83,7 +83,8 @@ to the **API** app, which is *internal* (unreachable from the internet).
 
 ### 1.1 Create a GitHub token so Azure can pull our private images
 
-Our images live in GitHub Container Registry (`ghcr.io`), and the repository is private.
+Our images live in GitHub Container Registry (`ghcr.io`). The repository is public (ADR-0028), but the
+image packages are private, so Azure needs a token to pull them.
 
 1. GitHub → your avatar → **Settings → Developer settings → Personal access tokens → Tokens (classic)**
    → **Generate new token (classic)**.
