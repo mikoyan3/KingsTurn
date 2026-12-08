@@ -146,7 +146,8 @@ def create_app(
     )
     app.state.settings = settings
     app.state.dependencies = dependencies
-    # The HTTP adapter reads its repositories from here, never from the database (#106).
+    # The HTTP adapter gets its repositories, clock and Model client from here, never from the
+    # database (#106), and only through the providers in adapters/http/dependencies.py (#150).
     app.state.game_repository = (
         None if dependencies.database is None else SqlGameRepository(dependencies.database)
     )

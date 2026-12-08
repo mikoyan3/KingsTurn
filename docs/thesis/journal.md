@@ -63,6 +63,78 @@ output of each gate is in the PR body.
 pre-commit hook's `--fast` run starts to drag, lint could move out of it and stay in CI.
 
 ---
+## 2026-12-08 — The Game worker runs on anyio; asyncio only at two edges (#149, spec #146)
+
+**Built:** `GameWorker` defaults its sleep to `anyio.sleep` and runs the stale-Game sweep through
+`anyio.to_thread.run_sync`, so `application/` no longer imports `asyncio`. A new test in
+`test_dependency_rule.py` walks every module under `application/` and fails on an `asyncio` import.
+ADR-0015 gained a dated amendment naming the two places asyncio stays: the lifespan's background task
+in `main.py` and the python-chess engine adapter.
+
+**Why this way:** ADR-0015 said "anyio, not asyncio", but nothing checked it, so the worker drifted
+(audit, ADR-0015 row). A rule that is only written down is a rule a future change breaks silently;
+an import-graph test makes it a CI failure. The rule was narrowed to the application layer rather
+than the whole package, because the two remaining uses are genuinely asyncio-bound: python-chess's
+engine API is asyncio, and Starlette's lifespan runs on asyncio. Rewriting them in anyio terms would
+only disguise that.
+
+**Is it a methodology decision?** No, so `research-design.md` is unchanged. The worker runs on
+anyio's asyncio backend, so the event loop and the code it runs are the same. The only behavioural
+difference is which thread pool the sweep uses (anyio's limiter instead of the loop's default
+executor), and the sweep runs once at worker start-up, before any Game, so no measured Turn or model
+latency can change.
+
+**Surprises / problems:** none in the code. The worker's tests passed unchanged, though they drive it
+with `asyncio.run`: anyio's functions work under a plain asyncio loop.
+
+**AI-assisted development notes:** implemented by a subagent under the spec's brief, test first at the
+agreed seams (the dependency-rule test red first, the worker tests with fakes unchanged).
+
+**Open questions:** the tests themselves still use `asyncio.run` and `asyncio.Event`; ADR-0015 governs
+`src`, and moving the tests to `pytest.mark.anyio` is left to whoever next touches them.
+## 2026-12-08 — Typed HTTP dependencies and one injected clock (#150, from #146)
+
+**What:** every route now declares what it needs (`games: GamesDep`, `now: ClockDep`, …) through
+typed FastAPI `Depends` providers in one public module, `adapters/http/dependencies.py`. It is the
+only module that reads `app.state`; `main.py` still builds everything once. The queue routes had
+imported `_configuration` and `_game_repository` from the games module; they now ask the providers.
+The two queueing routes took `datetime.now(UTC)` themselves, while the Evaluation and Harness
+version routes already used the app's clock; all four now take `ClockDep`.
+
+**Why this way:** it is a prefactor for the error-shape and thin-handler tickets. Those will change
+what routes raise and call, and a route whose collaborators are explicit parameters is easier to
+move. It also gives tests one way to swap a collaborator, `app.dependency_overrides[provider]`,
+instead of overwriting attributes on `app.state`. The #148 never-block tests moved to it, as their
+journal entry asked. The 503 for a missing database, Model client or Referee moved into the
+providers, so a route never sees `None`.
+
+**How it is tested:** the refactor relies on the existing API suite staying green. The one new
+behaviour test queues a Game through each queueing route with the clock overridden to a fixed time,
+and reads the queued Game's timestamp back from `GET /api/games/{id}`. Before the change it showed
+the wall-clock time. The dependency-rule test also gained two AST checks: no HTTP module except the
+providers mentions `.state`, and none calls `datetime.now` or imports another module's `_private`
+name.
+
+**What was surprising:**
+
+- **Which error wins changed in one corner case.** FastAPI resolves dependencies before it validates
+  the body. A request with an invalid body to an app *without a database* used to get 422, and now
+  gets 503. With a database, nothing changes. No test covered the corner, and 503 is arguably the
+  more useful answer.
+- **`start_game` needs a Model client it never calls.** It only refuses to queue a Game nobody could
+  play. It takes `_model_client: ModelClientDep` as a parameter, placed after the configuration
+  repository, so a request to an app with neither still gets "No database is configured." first,
+  as before.
+
+**AI-assisted development notes:** implemented by a ticket subagent following the spec brief; the
+TDD skill's seam was the HTTP API against real PostgreSQL.
+
+**Open questions:**
+
+- `Clock` is imported from `application/game_lifecycle.py`, one of its three declarations; #168 is
+  to settle on one alias.
+- The providers are plain `def`s, so FastAPI runs each in its threadpool. They do no I/O, so `async
+  def` would avoid the hops; it has not mattered at this request rate.
 
 ## 2026-12-08 — Frontend tests on MSW, shared fixtures and no real timers (#161, from #146)
 

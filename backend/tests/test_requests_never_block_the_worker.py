@@ -8,7 +8,7 @@ PostgreSQL repository) and then waits for the worker to poll the queue a few mor
 announces each poll (``AppDependencies.worker_polled``), so the test waits on real polls and never
 sleeps: if the request blocked the loop, the polls would never come and the wait would time out.
 
-The gate replaces one repository on ``app.state``, where the HTTP adapter reads it today; the worker
+The gate replaces one repository provider through ``app.dependency_overrides`` (#150); the worker
 has its own repository, so it is never held.
 """
 
@@ -22,7 +22,17 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from fakes import FakeModelClient, FakeReferee, submit_move
+from kingsturn.adapters.http.dependencies import (
+    configuration_repository,
+    evaluation_repository,
+    game_repository,
+    harness_version_repository,
+)
 from kingsturn.adapters.persistence.database import Database
+from kingsturn.adapters.persistence.repositories import (
+    SqlConfigurationRepository,
+    SqlGameRepository,
+)
 from kingsturn.adapters.persistence.seed import seed_slice_one
 from kingsturn.config import Settings
 from kingsturn.main import AppDependencies, create_app
@@ -108,6 +118,13 @@ def api(app: FastAPI) -> Iterator[TestClient]:
         yield client
 
 
+def gate(app: FastAPI, provider: Callable[..., Any], inner: Any, method: str) -> Gated:
+    """Serve the routes that ask ``provider`` a gated ``inner`` whose ``method`` waits."""
+    gated = Gated(inner, method)
+    app.dependency_overrides[provider] = lambda: gated
+    return gated
+
+
 def assert_worker_polls_while_held[R](
     api: TestClient, polls: Polls, gate: Gated, send: Callable[[TestClient], R]
 ) -> R:
@@ -126,17 +143,21 @@ def assert_worker_polls_while_held[R](
 
 
 def test_the_worker_keeps_polling_while_a_game_is_being_queued(
-    app: FastAPI, api: TestClient, polls: Polls
+    app: FastAPI, api: TestClient, polls: Polls, database: Database
 ) -> None:
     [experiment, *_] = api.get("/api/experiments").json()
     white, black = experiment["agents"][0]["id"], experiment["agents"][1]["id"]
-    gate = Gated(app.state.configuration_repository, "experiment_agent_ids")
-    app.state.configuration_repository = gate
+    held = gate(
+        app,
+        configuration_repository,
+        SqlConfigurationRepository(database),
+        "experiment_agent_ids",
+    )
 
     response = assert_worker_polls_while_held(
         api,
         polls,
-        gate,
+        held,
         lambda client: client.post(
             "/api/games",
             json={
@@ -151,11 +172,15 @@ def test_the_worker_keeps_polling_while_a_game_is_being_queued(
 
 
 def test_the_worker_keeps_polling_while_a_harness_version_is_being_created(
-    app: FastAPI, api: TestClient, polls: Polls
+    app: FastAPI, api: TestClient, polls: Polls, database: Database
 ) -> None:
     [v1, _] = api.get("/api/harness-versions").json()
-    gate = Gated(app.state.harness_versions, "get_harness_version")
-    app.state.harness_versions = gate
+    held = gate(
+        app,
+        harness_version_repository,
+        SqlConfigurationRepository(database),
+        "get_harness_version",
+    )
     fields = [
         "system_prompt",
         "turn_message_template",
@@ -171,7 +196,7 @@ def test_the_worker_keeps_polling_while_a_harness_version_is_being_created(
     response = assert_worker_polls_while_held(
         api,
         polls,
-        gate,
+        held,
         lambda client: client.post(
             "/api/harness-versions",
             json={
@@ -187,30 +212,28 @@ def test_the_worker_keeps_polling_while_a_harness_version_is_being_created(
 
 
 def test_the_worker_keeps_polling_while_an_evaluation_request_looks_up_its_game(
-    app: FastAPI, api: TestClient, polls: Polls
+    app: FastAPI, api: TestClient, polls: Polls, database: Database
 ) -> None:
-    gate = Gated(app.state.game_repository, "read_game")
-    app.state.game_repository = gate
+    held = gate(app, game_repository, SqlGameRepository(database), "read_game")
 
     response = assert_worker_polls_while_held(
-        api, polls, gate, lambda client: client.post(f"/api/games/{uuid4()}/evaluations")
+        api, polls, held, lambda client: client.post(f"/api/games/{uuid4()}/evaluations")
     )
 
     assert response.status_code == 404, response.text
 
 
 def test_the_worker_keeps_polling_while_an_evaluation_is_being_stored(
-    app: FastAPI, api: TestClient, polls: Polls, model: FakeModelClient
+    app: FastAPI, api: TestClient, polls: Polls, model: FakeModelClient, database: Database
 ) -> None:
     model.add(*(submit_move(move) for move in FOOLS_MATE))
     game_id = post_game(api)["id"]
     assert api.post("/api/queue/resume").status_code == 200
     assert wait_until_over(api, game_id)["status"] == "finished"
-    gate = Gated(app.state.evaluation_repository, "add_evaluation")
-    app.state.evaluation_repository = gate
+    held = gate(app, evaluation_repository, SqlGameRepository(database), "add_evaluation")
 
     response = assert_worker_polls_while_held(
-        api, polls, gate, lambda client: client.post(f"/api/games/{game_id}/evaluations")
+        api, polls, held, lambda client: client.post(f"/api/games/{game_id}/evaluations")
     )
 
     assert response.status_code == 201, response.text

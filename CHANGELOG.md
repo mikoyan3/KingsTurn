@@ -218,6 +218,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   fork that supports ESLint 10). Every new finding is fixed, none is disabled; the Game viewer's
   "Referee's best move" label now names its switch with `htmlFor`. `npm run lint`, `typecheck` and
   `format:check` run in CI. Nothing changes for the user.
+- The Game worker sleeps and runs the stale-Game sweep with anyio, not asyncio (#149). The
+  dependency-rule test fails if the application layer imports `asyncio`; ADR-0015 is amended to
+  allow asyncio only in the lifespan's background task and the python-chess engine adapter.
+- Typed HTTP dependencies and one injected clock (#150, audit PY-11, ARCH-1, GEN-9). Every route gets
+  its repositories, the clock, the Model client and the Referee through typed FastAPI `Depends`
+  providers in `adapters/http/dependencies.py`, the only module that reads `app.state`. The queue
+  routes no longer import the games module's private helpers, and both queueing routes stamp a Game
+  with the injected clock instead of `datetime.now`. Tests swap a dependency with
+  `app.dependency_overrides`. The API is unchanged.
 
 - Frontend tests mock the network with MSW (#161; new devDependency `msw` 3.x). `src/test/server.ts`
   serves default handlers (a healthy API, an idle queue, the Experiments and two Harness versions)

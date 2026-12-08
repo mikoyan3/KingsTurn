@@ -4,12 +4,11 @@ from datetime import datetime
 from uuid import UUID
 
 from anyio import to_thread
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 
+from kingsturn.adapters.http.dependencies import ClockDep, EvaluationsDep, GamesDep, RefereeDep
 from kingsturn.application.game_evaluation import GameEvaluator, GameNotEvaluable
-from kingsturn.application.ports.evaluations import EvaluationRepository
-from kingsturn.application.ports.games import GameRepository
 from kingsturn.domain.evaluations import EvaluatedMove, GameEvaluation
 from kingsturn.domain.move_quality import MoveClass, MoveQualityTotals, Score
 from kingsturn.domain.referee import REFEREE_SETTINGS_V1, RefereeSettings
@@ -155,17 +154,14 @@ class EvaluationResponse(BaseModel):
         )
 
 
-def _repositories(request: Request) -> tuple[GameRepository, EvaluationRepository]:
-    games = request.app.state.game_repository
-    evaluations = request.app.state.evaluation_repository
-    if games is None or evaluations is None:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "No database is configured.")
-    return games, evaluations
-
-
 @router.post("/games/{game_id}/evaluations", status_code=status.HTTP_201_CREATED)
 async def evaluate_game(
-    game_id: UUID, request: Request, body: EvaluateRequest | None = None
+    game_id: UUID,
+    games: GamesDep,
+    evaluations: EvaluationsDep,
+    referee: RefereeDep,
+    now: ClockDep,
+    body: EvaluateRequest | None = None,
 ) -> EvaluationResponse:
     """Evaluate a finished Game with the Referee and store the result as a new Evaluation set.
 
@@ -174,16 +170,12 @@ async def evaluate_game(
     (about a second per position at 1,000,000 nodes). 404 for an unknown Game, 409 for one that is
     not finished, 503 without a Referee.
     """
-    games, evaluations = _repositories(request)
-    referee = request.app.state.dependencies.referee
-    if referee is None:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "No Referee is configured.")
     body = body or EvaluateRequest()
     # Async for the Referee's search; the synchronous repository runs in a worker thread, so the
     # event loop the Game worker shares is never blocked by the database (#148).
     if await to_thread.run_sync(games.read_game, game_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such Game.")
-    evaluator = GameEvaluator(games, evaluations, referee, now=request.app.state.now)
+    evaluator = GameEvaluator(games, evaluations, referee, now=now)
     settings = RefereeSettings(nodes=body.nodes, hash_mb=body.hash_mb)
     try:
         evaluation = await evaluator.evaluate(game_id, settings)
@@ -195,9 +187,10 @@ async def evaluate_game(
 
 
 @router.get("/games/{game_id}/evaluations")
-def list_evaluations(game_id: UUID, request: Request) -> list[EvaluationResponse]:
+def list_evaluations(
+    game_id: UUID, games: GamesDep, evaluations: EvaluationsDep
+) -> list[EvaluationResponse]:
     """Every Evaluation set of a Game, oldest first (empty while none was made)."""
-    games, evaluations = _repositories(request)
     if games.read_game(game_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such Game.")
     return [EvaluationResponse.of(evaluation) for evaluation in evaluations.evaluations(game_id)]
