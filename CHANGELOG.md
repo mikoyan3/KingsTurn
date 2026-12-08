@@ -246,7 +246,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 - The backend's "claimed nothing" tests wait for worker polls, not the clock (#160, audit TEST-5,
   TEST-2). The stop-after-current and Spending-cap tests wait for three polls of the Game worker
-  (`tests/worker_polls.py`, the `polls` fixture) instead of sleeping 0.2 s, so a slow runner can no
+  (`tests/worker_polls.py`, wired into every test app by `tests/app_client.py` since #162) instead of sleeping 0.2 s, so a slow runner can no
   longer let them pass without a single poll; removing the claim guard makes them fail. Each worker
   test gets its own fake clock from a function-scoped fixture, and the note and `text`-protocol tests
   create their Harness version through `POST /api/harness-versions`.
