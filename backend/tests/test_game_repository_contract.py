@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import chess
 import pytest
@@ -30,7 +30,7 @@ from kingsturn.domain.chess_rules import (
     Termination,
     forfeit_outcome,
 )
-from kingsturn.domain.games import AbortedEnding, DecidedEnding, GameSeats
+from kingsturn.domain.games import AbortedEnding, DecidedEnding, GameSeats, GameStatus
 from kingsturn.domain.turns import (
     ForfeitReason,
     InfrastructureEvent,
@@ -146,6 +146,17 @@ def test_a_queued_game_is_stored_as_queued_with_no_turns(store: Store) -> None:
     game = load(store, queue(store))
 
     assert (game.status, game.result, game.finished_at, game.turns) == ("queued", None, None, ())
+
+
+def test_a_games_status_is_read_without_the_game_and_none_for_an_unknown_game(
+    store: Store,
+) -> None:
+    queued = queue(store)
+    running = start(store, at(-10))
+
+    assert store.games.game_status(queued) == GameStatus.QUEUED
+    assert store.games.game_status(running) == GameStatus.RUNNING
+    assert store.games.game_status(uuid4()) is None
 
 
 def test_claiming_takes_the_oldest_queued_game_and_marks_it_running(store: Store) -> None:

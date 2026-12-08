@@ -151,6 +151,11 @@ class InMemoryGameRepository:
         with self._lock:
             return [self._running_game(game) for game in self._in_order(GameStatus.RUNNING)]
 
+    def game_status(self, game_id: UUID) -> GameStatus | None:
+        with self._lock:
+            game = self._games.get(game_id)
+            return None if game is None else game.status
+
     def read_game(self, game_id: UUID) -> GameReadModel | None:
         with self._lock:
             game = self._games.get(game_id)

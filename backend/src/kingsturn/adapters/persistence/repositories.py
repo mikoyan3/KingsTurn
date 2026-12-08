@@ -336,6 +336,12 @@ class SqlGameRepository:
             )
             return [_running_game(game) for game in session.scalars(statement)]
 
+    def game_status(self, game_id: UUID) -> GameStatus | None:
+        """One column of one row: whether the Game exists, without its Turns (audit API-4)."""
+        with Session(self._database.engine) as session:
+            status = session.scalar(select(GameRow.status).where(GameRow.id == game_id))
+            return None if status is None else GameStatus(status)
+
     def read_game(self, game_id: UUID) -> GameReadModel | None:
         """A Game with every Turn and its full trace, read as the Game read model (#105)."""
         with Session(self._database.engine) as session:
