@@ -18,6 +18,39 @@ Entry template:
 
 ---
 
+## 2026-12-08 — Route handlers are thin; queueing rules live in the application (#164, spec #146)
+
+**Built:** `queue_single_game` takes the configuration repository and the request's ids and checks the
+Experiment's members and both Agents itself, raising `NoSuchExperiment`, `NoSuchAgent` or
+`AgentNotInExperiment`, as `queue_game_pairs` already did for Game pairs; `POST /api/games` only calls
+it. `GameRepository` gained `game_status(game_id)`, a one-column query, which the two evaluation
+routes use to answer 404 instead of the full `read_game`. `FoundryModelClient.aclose()` closes its
+`httpx.AsyncClient`, and the lifespan calls it next to the Referee's. `find_stockfish` no longer reads
+`KINGSTURN_STOCKFISH_PATH`; `Settings.stockfish_path` is the one reader.
+
+**Why this way:** the membership rule was the one place where the HTTP adapter decided a domain
+question; with it in the application, the rule is tested on in-memory repositories in milliseconds and
+both queueing paths read the same. The rule keeps its two lookups (`experiment_agent_ids`, then
+`get_agent`) rather than switching to `get_experiment`: the #148 non-blocking test gates exactly that
+call, and the API tests had to pass unchanged. A status query rather than a bare `exists` was chosen
+because it answers more for the same cost (a future 409 check could use it). The evaluation service
+itself still raises `GameNotEvaluable` for an unknown Game, so the existence check stays in the route,
+now a light query; moving it into the service would have changed `test_game_evaluation.py`'s contract.
+
+**Surprises / problems:** the #148 test "the worker keeps polling while an evaluation request looks up
+its Game" gated `read_game` for an unknown Game, which is exactly the call this ticket removes; it now
+gates `game_status`. That is the only existing test edited besides `test_evaluations_api.py`, whose
+binary lookup now goes through `Settings` the way the app's does.
+
+**AI-assisted development notes:** implemented by a subagent under the spec's brief, one red test per
+slice (application rules, repository contract plus an HTTP spy, lifespan, Stockfish path).
+
+**Open questions:** `evaluate_game` still makes two calls (existence, then the evaluator). Folding the
+404/409 split into `GameEvaluator` would make the route a single call, at the cost of changing the
+evaluator's exception contract; left for the owner to decide.
+
+---
+
 ## 2026-12-08 — The Provider's reply is validated by a schema; the ports carry JSON (#153, spec #146)
 
 **Built:** the Foundry adapter reads a 200 reply with a strict, frozen Pydantic model of the

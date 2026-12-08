@@ -212,6 +212,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- Route handlers are thin (#164). `POST /api/games` calls `queue_single_game`, which now holds the
+  Experiment-membership and Agent rules and raises the application's exceptions (the same Problem
+  Details codes). The evaluation routes check a Game exists with a light status query
+  (`GameRepository.game_status`) instead of reading every Turn. The API's lifespan closes the Foundry
+  HTTP client at shutdown, and the Stockfish path comes only from `Settings`
+  (`KINGSTURN_STOCKFISH_PATH` is no longer read by the engine adapter itself).
+
 - The Foundry client validates the Provider's chat-completion reply with a strict Pydantic schema
   (#153). The event kinds and the raw-response recording are unchanged; a `usage` that is not an
   object (`0`, `""`) or a `completion_tokens_details` that is not one is now a malformed reply
