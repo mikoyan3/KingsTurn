@@ -1,0 +1,9 @@
+{
+  "theme": "dark",
+  "autoUpdatesChannel": "latest",
+  "modelSettings": {
+    "claude-opus-5-5": {
+      "autoCompactWindow": 1000000
+    }
+  }
+}

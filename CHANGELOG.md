@@ -7,6 +7,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- Portable Claude Code setup (#175). `.claude/settings.json` declares every plugin and marketplace the
+  project uses and turns off AI attribution in commits and PRs. The standing rules from Claude's
+  per-machine memory now live in `CLAUDE.md`. `scripts/bootstrap-dev.ps1` also installs the Claude Code
+  CLI, the plugins, the LSP language servers and the recommended user settings (`-ClaudeOnly` runs just
+  that part), and creates `.env`. New guide: `docs/guides/new-machine-setup.md`.
+
 - Harness versions screen (#28, product design §7). The Harnesses page lists every Harness version,
   oldest first, with its "what changed and why" note and the version it was made from. "New version
   from this" pre-fills a form with every field (name, system prompt, Turn message template, reminder,
