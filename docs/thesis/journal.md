@@ -2418,3 +2418,42 @@ test value were found.
 - Are the GHCR image packages still private? They keep their own visibility, but the CLI token lacked
   `read:packages`, so this was not checked. Check under GitHub → Packages.
 - Should the issue-graph schedule become less frequent anyway, to be a good citizen on free runners?
+
+## 2026-12-08: API requests never block a Game in progress (#148, from #146)
+
+**What:** three `async def` paths did synchronous SQLAlchemy work on the event loop that the Game
+worker shares: queueing a Game (`POST /api/games`), creating a Harness version, and requesting an
+evaluation (the route's existence check, and the Referee service's read and write). Queueing became a
+plain `def` handler, which FastAPI runs in its threadpool. The other two must stay async (preview
+calls the MCP Tool server; the Referee's search is async), so their repository calls go through
+`anyio.to_thread.run_sync`. The anyio call sits in the application layer, which ADR-0015 already
+allows.
+
+**Why it matters for the thesis:** the worker's latency measurements (model-call latency, Turn
+duration) are taken on that loop. A request holding the loop during a database round trip would add
+its time to whatever the worker was waiting on. That is noise in a measured variable that nothing in
+the stored data would reveal.
+
+**How it is tested:** each request is held inside a repository call by a gated wrapper around the
+real PostgreSQL repository. The test then waits for three more worker polls. Before the fix the
+polls never came and the wait timed out; afterwards they arrive within milliseconds. The worker
+announces each poll through a new `polled` callback (`AppDependencies.worker_polled`), so the test
+waits on events and never sleeps. #160 can reuse this signal for the "claimed nothing" tests.
+
+**What was surprising:**
+
+- **The bug was invisible to every existing test.** A database call takes milliseconds locally, so
+  no test could notice a stalled loop. Only holding the call open makes the stall observable.
+- **"Stop after current Game" made a clean test bed.** A stopped queue is still polled, so the worker
+  polls continuously without playing anything. No Game has to be scripted around the test.
+- **The Referee service had the same flaw in the worker itself.** `GameEvaluator` read and stored
+  synchronously in an `async` method. The worker evaluates Games one at a time, so this did not stall
+  a Game, but its two database calls briefly held up any API request arriving at that moment. The
+  same fix covers it.
+
+**Open questions:**
+
+- The gate swaps a repository on `app.state`. Once #150 introduces typed `Depends` providers, the
+  test should use `dependency_overrides` instead.
+- Should a test guard against new `async def` handlers that call repositories directly (an AST check
+  like the dependency-rule test), or are the behaviour tests and review enough?

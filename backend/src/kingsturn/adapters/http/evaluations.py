@@ -3,6 +3,7 @@
 from datetime import datetime
 from uuid import UUID
 
+from anyio import to_thread
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
@@ -178,7 +179,9 @@ async def evaluate_game(
     if referee is None:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "No Referee is configured.")
     body = body or EvaluateRequest()
-    if games.read_game(game_id) is None:
+    # Async for the Referee's search; the synchronous repository runs in a worker thread, so the
+    # event loop the Game worker shares is never blocked by the database (#148).
+    if await to_thread.run_sync(games.read_game, game_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such Game.")
     evaluator = GameEvaluator(games, evaluations, referee, now=request.app.state.now)
     settings = RefereeSettings(nodes=body.nodes, hash_mb=body.hash_mb)

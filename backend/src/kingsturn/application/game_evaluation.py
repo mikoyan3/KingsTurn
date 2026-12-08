@@ -15,6 +15,7 @@ from datetime import datetime
 from uuid import UUID, uuid4
 
 import chess
+from anyio import to_thread
 
 from kingsturn.application.ports.evaluations import EvaluationRepository
 from kingsturn.application.ports.games import GameRepository
@@ -57,8 +58,11 @@ class GameEvaluator:
         """Evaluate a finished Game with ``settings``, store it and return it.
 
         Raises ``GameNotEvaluable`` for an unknown Game or one that is not finished.
+
+        The repositories are synchronous, so they are called in a worker thread: the event loop,
+        shared by the Game worker and the API, is never blocked by the database (#148).
         """
-        game = self._games.read_game(game_id)
+        game = await to_thread.run_sync(self._games.read_game, game_id)
         if game is None or game.status != GameStatus.FINISHED:
             raise GameNotEvaluable(game_id)
         board = chess.Board(game.start_fen)
@@ -90,7 +94,7 @@ class GameEvaluator:
             evaluated_at=self._now(),
             moves=tuple(moves),
         )
-        self._evaluations.add_evaluation(game_id, evaluation)
+        await to_thread.run_sync(self._evaluations.add_evaluation, game_id, evaluation)
         return evaluation
 
     async def _lines(

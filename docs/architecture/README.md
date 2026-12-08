@@ -563,7 +563,12 @@ fake Model client. Nothing in the Agent loop, the Game runner or the HTTP adapte
 ## 8. Cross-cutting concepts
 
 - **Concurrency:** async end to end on anyio (ADR-0015): the HTTP API, the Agent loop, model calls and
-  the MCP SDK share one event loop. Database access is synchronous SQLAlchemy for now.
+  the MCP SDK share one event loop. Database access is synchronous SQLAlchemy for now, so it never
+  runs on that loop (#148, PY-9): a route handler that only touches repositories is a plain `def`
+  (FastAPI runs it in its threadpool), and async code calls a repository through
+  `anyio.to_thread.run_sync`. Otherwise a request would stall the Game worker, and so the Game it
+  plays. `test_requests_never_block_the_worker.py` holds requests open and waits for worker polls
+  (`AppDependencies.worker_polled`) meanwhile.
 - **Configuration:** 12-factor; environment variables parsed by `pydantic-settings` (`backend/src/kingsturn/config.py`).
 - **Secrets:** `.env` locally, Key Vault + managed identity in Azure.
 - **Observability (#47):** `backend/src/kingsturn/observability.py`. `create_app` calls

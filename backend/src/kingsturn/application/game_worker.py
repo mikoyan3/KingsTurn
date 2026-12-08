@@ -40,6 +40,10 @@ def _no_request_context(request_id: str) -> AbstractContextManager[None]:
     return nullcontext()
 
 
+def _ignore_poll() -> None:
+    return None
+
+
 class GameWorker:
     """Claims queued Games and plays them, one at a time."""
 
@@ -57,6 +61,7 @@ class GameWorker:
         referee_settings: RefereeSettings = REFEREE_SETTINGS_V1,
         queue: GameQueue | None = None,
         spending_guard: SpendingGuard | None = None,
+        polled: Callable[[], None] = _ignore_poll,
     ) -> None:
         self._lifecycle = GameLifecycle(games, now)
         self._model_client = model_client
@@ -69,6 +74,8 @@ class GameWorker:
         self._queue = queue
         self._spending_guard = spending_guard
         self._held_reason: str | None = None
+        # Called after every poll of the queue, so a test can wait for real polls (#148).
+        self._polled = polled
 
     async def run_once(self) -> UUID | None:
         """Claim the oldest queued Game and play it. Return its id, or ``None`` if none waits.
@@ -167,5 +174,6 @@ class GameWorker:
             except Exception:
                 logger.exception("The Game worker could not claim a Game; retrying")
                 played = None
+            self._polled()
             if played is None:
                 await self._sleep(self._poll_interval_seconds)

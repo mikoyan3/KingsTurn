@@ -2,7 +2,7 @@
 
 import asyncio
 import contextlib
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -52,6 +52,8 @@ class AppDependencies:
     # only in tests that must play a Model missing from the Price table, whose cost the caps
     # cannot estimate.
     spending_caps: bool = True
+    # Called after every poll of the Game worker, so a test can wait for real polls (#148).
+    worker_polled: Callable[[], None] = lambda: None
 
     @classmethod
     def from_settings(cls, settings: Settings) -> "AppDependencies":
@@ -93,6 +95,7 @@ def _game_worker(settings: Settings, dependencies: AppDependencies) -> GameWorke
         spending_guard=_spending_guard(settings, dependencies.database)
         if dependencies.spending_caps
         else None,
+        polled=dependencies.worker_polled,
     )
 
 

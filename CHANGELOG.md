@@ -287,6 +287,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Fixed
 
+- API requests never block a Game in progress (#148, audit PY-9). Queueing a Game, creating a Harness
+  version and requesting an evaluation did synchronous database work on the event loop the Game
+  worker shares. `POST /api/games` is now a plain handler, and Harness version creation and the
+  Referee's evaluation call the repositories through `anyio.to_thread.run_sync`. The worker announces
+  each poll (`AppDependencies.worker_polled`), so tests wait for real polls instead of sleeping.
+
 - An aborted Turn keeps the transient failures before its final Provider failure (#98): when a model
   call fails after its retries and aborts the Game, every earlier failed attempt is stored as a
   `transient_failure` Infrastructure event (with status code, Retry-After, latency and `possibly_billed`),

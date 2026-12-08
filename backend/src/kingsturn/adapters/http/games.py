@@ -468,8 +468,10 @@ def list_experiments(request: Request) -> list[ExperimentResponse]:
     ]
 
 
+# A plain ``def``: FastAPI runs it in its threadpool, so its synchronous database work never blocks
+# the event loop the Game worker shares (#148).
 @router.post("/games", status_code=status.HTTP_201_CREATED)
-async def start_game(body: StartGameRequest, request: Request) -> GameCreatedResponse:
+def start_game(body: StartGameRequest, request: Request) -> GameCreatedResponse:
     """Queue a Game between two Agents of an Experiment and return at once.
 
     The Game is recorded as ``queued``; a background worker in the API process plays queued Games
