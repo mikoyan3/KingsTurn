@@ -66,3 +66,8 @@ addopts = "-ra --strict-markers --strict-config"
 [tool.coverage.run]
 source = ["kingsturn"]
 branch = true
+
+[tool.coverage.report]
+# The floor is the level measured on 2026-12-08 (#163), rounded down: 93.30% on a host without
+# Stockfish, where its tests skip (94.31% with it, as in CI). `pytest --cov` fails below it.
+fail_under = 93

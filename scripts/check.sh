@@ -34,7 +34,8 @@ step "backend: ruff, format, mypy"
   uv run --quiet ruff format --config ../scripts/ruff.toml --check ../scripts ../.claude/hooks
   if ! $fast; then
     step "backend: pytest"
-    uv run --quiet pytest -q
+    # --cov applies the coverage floor (`fail_under` in pyproject.toml), as CI does.
+    uv run --quiet pytest -q --cov --cov-report=term:skip-covered
   fi
 )
 
