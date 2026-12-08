@@ -10,7 +10,7 @@ from uuid import UUID
 
 import chess
 
-from kingsturn.domain.move_quality import MoveJudgement, MoveQualityTotals, Score, totals
+from kingsturn.domain.move_quality import Evaluation, MoveJudgement, MoveQualityTotals, totals
 from kingsturn.domain.referee import RefereeSettings
 from kingsturn.domain.sides import color_name
 
@@ -20,18 +20,19 @@ class EvaluatedMove:
     """One Move with the Referee's view of it.
 
     ``best_*`` and ``second_*`` are the Referee's two lines in the position before the Move, from
-    the mover's view (``second_*`` is ``None`` when there was one legal move). ``score_after`` is
-    the Score of the position after the Move, from the opponent's view.
+    the mover's view (``second_*`` is ``None`` when there was one legal move).
+    ``evaluation_after`` is the Evaluation of the position after the Move, from the opponent's
+    view.
     """
 
     ply: int
     color: str
     move_uci: str
     best_move_uci: str
-    best_score: Score
+    best_evaluation: Evaluation
     second_move_uci: str | None
-    second_score: Score | None
-    score_after: Score
+    second_evaluation: Evaluation | None
+    evaluation_after: Evaluation
     judgement: MoveJudgement
 
 

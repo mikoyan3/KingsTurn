@@ -58,7 +58,7 @@ from kingsturn.domain.harness import (
     ToolCallProtocol,
     TurnBudget,
 )
-from kingsturn.domain.move_quality import MoveClass, MoveJudgement, Score
+from kingsturn.domain.move_quality import Evaluation, MoveClass, MoveJudgement
 from kingsturn.domain.referee import RefereeSettings
 from kingsturn.domain.turns import (
     ForfeitReason,
@@ -859,20 +859,20 @@ def _event_row(turn_id: UUID, sequence: int, event: InfrastructureEvent) -> Infr
 
 def _move_evaluation_row(evaluation_id: UUID, move: EvaluatedMove) -> MoveEvaluationRow:
     judgement = move.judgement
-    second = move.second_score
+    second = move.second_evaluation
     return MoveEvaluationRow(
         evaluation_id=evaluation_id,
         ply=move.ply,
         color=move.color,
         move_uci=move.move_uci,
         best_move_uci=move.best_move_uci,
-        best_centipawns=move.best_score.centipawns,
-        best_mate=move.best_score.mate,
+        best_centipawns=move.best_evaluation.centipawns,
+        best_mate=move.best_evaluation.mate,
         second_move_uci=move.second_move_uci,
         second_centipawns=None if second is None else second.centipawns,
         second_mate=None if second is None else second.mate,
-        after_centipawns=move.score_after.centipawns,
-        after_mate=move.score_after.mate,
+        after_centipawns=move.evaluation_after.centipawns,
+        after_mate=move.evaluation_after.mate,
         move_class=str(judgement.move_class),
         winning_chances_before=judgement.winning_chances_before,
         winning_chances_after=judgement.winning_chances_after,
@@ -882,10 +882,10 @@ def _move_evaluation_row(evaluation_id: UUID, move: EvaluatedMove) -> MoveEvalua
     )
 
 
-def _score(centipawns: int | None, mate: int | None) -> Score | None:
+def _evaluation(centipawns: int | None, mate: int | None) -> Evaluation | None:
     if centipawns is None and mate is None:
         return None
-    return Score(centipawns=centipawns, mate=mate)
+    return Evaluation(centipawns=centipawns, mate=mate)
 
 
 def _game_evaluation(row: EvaluationRow) -> GameEvaluation:
@@ -903,19 +903,19 @@ def _game_evaluation(row: EvaluationRow) -> GameEvaluation:
 
 
 def _evaluated_move(row: MoveEvaluationRow) -> EvaluatedMove:
-    best = _score(row.best_centipawns, row.best_mate)
-    after = _score(row.after_centipawns, row.after_mate)
+    best = _evaluation(row.best_centipawns, row.best_mate)
+    after = _evaluation(row.after_centipawns, row.after_mate)
     if best is None or after is None:
-        raise ValueError(f"move_evaluations row {row.evaluation_id}/{row.ply} has no Score")
+        raise ValueError(f"move_evaluations row {row.evaluation_id}/{row.ply} has no Evaluation")
     return EvaluatedMove(
         ply=row.ply,
         color=row.color,
         move_uci=row.move_uci,
         best_move_uci=row.best_move_uci,
-        best_score=best,
+        best_evaluation=best,
         second_move_uci=row.second_move_uci,
-        second_score=_score(row.second_centipawns, row.second_mate),
-        score_after=after,
+        second_evaluation=_evaluation(row.second_centipawns, row.second_mate),
+        evaluation_after=after,
         judgement=MoveJudgement(
             move_class=MoveClass(row.move_class),
             winning_chances_before=row.winning_chances_before,

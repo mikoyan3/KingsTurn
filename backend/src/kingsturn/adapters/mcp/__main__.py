@@ -15,7 +15,7 @@ import chess
 from kingsturn.adapters.mcp.server import TOOL_SET_NAMES, build_server, standard_tool_sets
 from kingsturn.adapters.opening_book import lichess_opening_book
 from kingsturn.application.tool_call_outcome import ToolCallOutcome
-from kingsturn.application.turn_tools import TurnTools
+from kingsturn.application.turn_tools import BoardTurnTools
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -42,7 +42,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         return outcome.result
 
     tool_sets = standard_tool_sets(lichess_opening_book())
-    server = build_server(TurnTools(board), arguments.tool_set, tool_sets, report)
+    server = build_server(BoardTurnTools(board), arguments.tool_set, tool_sets, report)
     server.run(transport="stdio")
 
 

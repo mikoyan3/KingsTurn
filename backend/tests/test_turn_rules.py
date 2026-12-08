@@ -40,7 +40,7 @@ from kingsturn.application.ports.model_client import (
     TransientFailure,
     UserMessage,
 )
-from kingsturn.application.ports.tools import ServerRefusal, Toolbox, ToolServer, ToolSession
+from kingsturn.application.ports.tools import ServerRefusal, ToolServer, ToolSession, TurnTools
 from kingsturn.application.tool_call_outcome import (
     MalformedToolCall,
     ToolCallOutcome,
@@ -407,7 +407,7 @@ def test_an_accepted_move_records_whether_its_san_signs_contradict_the_board(
 # --- tools that are not submit_move ------------------------------------------------------------
 
 
-def probe_tool_set(server: MCPServer, tools: Toolbox, report: Report) -> None:
+def probe_tool_set(server: MCPServer, tools: TurnTools, report: Report) -> None:
     """A test-only Tool set: the bare Tools plus a Tool that is not a move."""
     bare_tool_set(server, tools, report)
 
@@ -699,7 +699,7 @@ class FailingCloseToolServer:
         self._inner = McpToolServer()
 
     @asynccontextmanager
-    async def open(self, tools: Toolbox, tool_set: str) -> AsyncIterator[ToolSession]:
+    async def open(self, tools: TurnTools, tool_set: str) -> AsyncIterator[ToolSession]:
         async with self._inner.open(tools, tool_set) as session:
             yield session
         raise RuntimeError("session close failed")

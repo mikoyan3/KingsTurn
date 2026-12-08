@@ -50,7 +50,7 @@ from kingsturn.application.tool_call_outcome import (
     ToolCallOutcome,
     ValidToolCall,
 )
-from kingsturn.application.turn_tools import MALFORMED, TurnTools, run_tool_call
+from kingsturn.application.turn_tools import MALFORMED, BoardTurnTools, run_tool_call
 from kingsturn.domain.chess_rules import IllegalMoveKind
 from kingsturn.domain.harness import Agent, ToolCallProtocol
 from kingsturn.domain.pricing import CURRENT_PRICE_TABLE, PriceTable
@@ -101,7 +101,7 @@ async def play_turn(
     record = start_turn(agent, board, turn_message, note_received)
     try:
         async with tool_server.open(
-            TurnTools(board, agent.harness.turn_budget.max_note_chars), agent.harness.tool_set
+            BoardTurnTools(board, agent.harness.turn_budget.max_note_chars), agent.harness.tool_set
         ) as session:
             await _Turn(agent, record, session, model_client, price_table, on_progress, seed).run()
     except Exception as error:

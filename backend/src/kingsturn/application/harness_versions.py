@@ -22,7 +22,7 @@ from kingsturn.application.ports.harness_versions import (
 )
 from kingsturn.application.ports.tools import WRITE_NOTE, ToolServer
 from kingsturn.application.text_protocol import text_system_prompt
-from kingsturn.application.turn_tools import TurnTools
+from kingsturn.application.turn_tools import BoardTurnTools
 from kingsturn.domain.harness import (
     HarnessVersion,
     ToolCallProtocol,
@@ -71,7 +71,7 @@ async def preview_harness_version(draft: HarnessVersion, tool_server: ToolServer
     """The exact prompts of ``draft`` in the sample position. Raises ``InvalidHarnessVersion``."""
     board = sample_board()
     try:
-        async with tool_server.open(TurnTools(board), draft.tool_set) as session:
+        async with tool_server.open(BoardTurnTools(board), draft.tool_set) as session:
             functions = session.functions
     except ValueError as error:  # the Tool server knows no such Tool set
         raise InvalidHarnessVersion(str(error)) from error

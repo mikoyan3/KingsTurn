@@ -25,7 +25,7 @@ from kingsturn.application.game_lifecycle import GameLifecycle
 from kingsturn.application.game_runner import play_recorded_game
 from kingsturn.application.ports.games import ClaimedGame
 from kingsturn.application.ports.model_client import ModelRequest
-from kingsturn.application.ports.tools import Toolbox, ToolServer, ToolSession
+from kingsturn.application.ports.tools import ToolServer, ToolSession, TurnTools
 from kingsturn.domain.harness import Agent
 from kingsturn.domain.turns import TurnRecord
 
@@ -109,7 +109,7 @@ class FailsOnClose:
         self._inner = McpToolServer()
 
     @asynccontextmanager
-    async def open(self, tools: Toolbox, tool_set: str) -> AsyncIterator[ToolSession]:
+    async def open(self, tools: TurnTools, tool_set: str) -> AsyncIterator[ToolSession]:
         async with self._inner.open(tools, tool_set) as session:
             yield session
         raise RuntimeError("session close failed")

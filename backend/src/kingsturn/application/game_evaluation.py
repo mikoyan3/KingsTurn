@@ -5,9 +5,9 @@ the move quality metrics (``domain/move_quality.py``) and stores the result as a
 set. A Game can be evaluated again with other Referee settings without replaying it; an earlier set
 is never changed.
 
-Positions where the Game is over need no search: checkmate scores mate 0 for the side to move; a
-draw by the rules (stalemate, insufficient material, or a draw that can be claimed, which KingsTurn
-ends the Game on) scores 0 centipawns.
+Positions where the Game is over need no search: checkmate is evaluated as mate 0 for the side to
+move; a draw by the rules (stalemate, insufficient material, or a draw that can be claimed, which
+KingsTurn ends the Game on) as 0 centipawns.
 """
 
 from uuid import UUID, uuid4
@@ -25,7 +25,7 @@ from kingsturn.domain.games import GameStatus
 from kingsturn.domain.move_quality import (
     METRIC_DEFINITIONS_VERSION,
     EngineLine,
-    Score,
+    Evaluation,
     judge_move,
 )
 from kingsturn.domain.referee import REFEREE_SETTINGS_V1, RefereeSettings
@@ -69,18 +69,18 @@ class GameEvaluator:
         moves = []
         for index, (ply, color, move_uci) in enumerate(played):
             before, after = lines[index], lines[index + 1]
-            score_after = after[0].score
+            evaluation_after = after[0].evaluation
             moves.append(
                 EvaluatedMove(
                     ply=ply,
                     color=color,
                     move_uci=move_uci,
                     best_move_uci=before[0].move_uci,
-                    best_score=before[0].score,
+                    best_evaluation=before[0].evaluation,
                     second_move_uci=before[1].move_uci if len(before) > 1 else None,
-                    second_score=before[1].score if len(before) > 1 else None,
-                    score_after=score_after,
-                    judgement=judge_move(lines=before, played_uci=move_uci, after=score_after),
+                    second_evaluation=before[1].evaluation if len(before) > 1 else None,
+                    evaluation_after=evaluation_after,
+                    judgement=judge_move(lines=before, played_uci=move_uci, after=evaluation_after),
                 )
             )
         evaluation = GameEvaluation(
@@ -112,11 +112,13 @@ class GameEvaluator:
         # (experiments.md, "Chess rules") and the Referee never searches a finished position.
         outcome = game_outcome(board)
         if outcome is not None:
-            score = Score(mate=0) if outcome.winner is not None else Score(centipawns=0)
-            return (_game_over_line(score),)
+            evaluation = (
+                Evaluation(mate=0) if outcome.winner is not None else Evaluation(centipawns=0)
+            )
+            return (_game_over_line(evaluation),)
         return await self._referee.analyse(board.copy(), settings)
 
 
-def _game_over_line(score: Score) -> EngineLine:
-    """The line of a position where the Game is over: no move, only its Score."""
-    return EngineLine("", score)
+def _game_over_line(evaluation: Evaluation) -> EngineLine:
+    """The line of a position where the Game is over: no move, only its Evaluation."""
+    return EngineLine("", evaluation)

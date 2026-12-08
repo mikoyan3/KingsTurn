@@ -18,6 +18,65 @@ Entry template:
 
 ---
 
+## 2026-12-08 — Expand: Evaluation and Turn Tools names in the backend (#169, spec #146)
+
+**Built:** the first step of the expand–migrate–contract rename the standards audit asked for
+(ARCH-7, "score" and "toolbox" are words the glossary avoids). The domain's `Score` is now
+`Evaluation`, `EngineLine.score` is `EngineLine.evaluation`, and an `EvaluatedMove` has
+`best_evaluation`, `second_evaluation` and `evaluation_after`. The Evaluation-set API sends
+`best_evaluation`, `second_evaluation` and `evaluation_after` on every judged Move beside the old
+`best_score`, `second_score` and `score_after`, with the same values, and the OpenAPI document marks
+the old three `deprecated` (Pydantic's `Field(deprecated=…)`). The `Toolbox` port is now `TurnTools`.
+No backend identifier says "score" or "toolbox" any more, apart from the three deprecated fields and
+python-chess's own `info["score"]` / `pov.score()` in the Stockfish adapter, which are the library's API.
+
+**Why this way:** the API JSON is a public contract and the web and API Container Apps deploy
+separately, so a one-step rename would break whichever side deployed second. Expand (this ticket)
+adds the new fields; migrate (#170) moves the web app; contract (#171) removes the old fields. Only
+the backend changed here; the frontend still reads the old names and keeps working.
+
+The port rename collided with a name already taken: the concrete class in `application/turn_tools.py`
+was called `TurnTools`, and the port takes that name by the ticket. Three options were weighed:
+(1) name the port something else (`TurnToolsPort`) and keep the class, which contradicts the ticket
+and puts a pattern word into a domain name; (2) add a glossary entry separating "toolbox" from Tool
+set, which keeps a word the glossary already lists under *Avoid*; (3) give the port the domain name
+and rename the class after what it is. We chose (3): the port is `TurnTools` (the Turn's Tools, the
+phrase CONTEXT.md uses for the Tool call outcome), and the class is `BoardTurnTools`, the Turn's
+Tools computed from its board by the rules of chess (the giveaway rule, ADR-0009). Callers that build
+the Tools name `BoardTurnTools`; everything that only serves or calls them (the MCP adapter, the
+`ToolServer` port, the test servers) names the port. The module stays `application/turn_tools.py`.
+
+The per-position response model was `ScoreResponse`. `EvaluationResponse` already names the whole
+Evaluation set in the OpenAPI document (and the frontend API client is being generated from it in
+#156), so reusing that name for a single Evaluation would silently swap what a generated type means.
+The model is `PositionEvaluationResponse` instead; renaming the set's model to
+`EvaluationSetResponse` is left open below.
+
+**The database schema does not change.** The stored columns were already named by their content
+(`best_centipawns`, `best_mate`, `second_*`, `after_*` in `move_evaluations`), not "score"; only the
+repository's mapping helper (`_score` → `_evaluation`) and a docstring changed.
+
+**Tests:** one new HTTP API test file against real PostgreSQL, `test_evaluation_fields_api.py`. It
+plays Fool's mate with the fake Model and lets the worker evaluate it with the scripted `FakeReferee`,
+so it runs on the host without Stockfish. Red first: the new fields were missing (`KeyError:
+'best_evaluation'`), then the old ones were not marked deprecated in OpenAPI. The renames are pure
+refactors guarded by the existing suite: the golden Tool texts and the golden `GET /api/games/{id}`
+characterization pass unchanged. `test_evaluations_api.py` (real Stockfish) now reads
+`evaluation_after`.
+
+**Surprises / problems:** the brief's warning about the name clash was right; a blind `Toolbox` →
+`TurnTools` replace would have made the port and the class one name. The mechanical rename was done
+in two ordered passes (class first, then port). Pydantic 2.14 writes `"deprecated": true` beside the
+`$ref` (or `anyOf`) of a deprecated field, which is what OpenAPI 3.1 generators read.
+
+**AI-assisted development notes:** implemented by a ticket subagent under the spec #146 brief, test
+first (`/tdd`), with a scripted bulk rename and hand edits for locals and docstrings.
+
+**Open questions:** should the Evaluation set's own response model be renamed
+`EvaluationSetResponse` (glossary: Evaluation set) in the contract step, together with `GameEvaluation`
+in the domain? Both are schema/type names only, not JSON fields, but the domain's `GameEvaluation`
+uses "Evaluation" for the set, which the glossary reserves for one position.
+
 ## 2026-12-08 — Domain helpers in the domain; the Opening book is read at the edge (#168, spec #146)
 
 **Built:** the pure chess facts the Tools report (`material`, `occurrences`, `attackers`) moved from

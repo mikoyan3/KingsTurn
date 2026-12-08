@@ -67,8 +67,8 @@ def _json_object(text: str) -> JsonObject | None:
     return value if isinstance(value, dict) else None
 
 
-class TurnTools:
-    """Tool functions bound to the position of one Turn."""
+class BoardTurnTools:
+    """The ``TurnTools`` of one Turn, computed from its board: the rules of chess, no engine."""
 
     def __init__(
         self, board: chess.Board, max_note_chars: int = TurnBudget().max_note_chars

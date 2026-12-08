@@ -212,6 +212,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- Evaluation and Turn Tools names in the backend, step one of an expand–contract rename (#169, spec
+  #146). The domain's `Score` is now `Evaluation` (and `EvaluatedMove.best_evaluation`,
+  `second_evaluation`, `evaluation_after`); the `Toolbox` port is now `TurnTools`, and its one
+  implementation `BoardTurnTools`. `GET`/`POST /api/games/{id}/evaluations` return
+  `best_evaluation`, `second_evaluation` and `evaluation_after` on each judged Move beside the old
+  `best_score`, `second_score` and `score_after` (equal values), which OpenAPI marks `deprecated`
+  until #171 removes them. The OpenAPI schema `ScoreResponse` is renamed `PositionEvaluationResponse`.
+  No database, Tool text or `GET /api/games/{id}` change.
 - Route handlers are thin (#164). `POST /api/games` calls `queue_single_game`, which now holds the
   Experiment-membership and Agent rules and raises the application's exceptions (the same Problem
   Details codes). The evaluation routes check a Game exists with a light status query

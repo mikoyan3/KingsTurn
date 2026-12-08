@@ -272,10 +272,10 @@ class EvaluationRow(Base):
 
 
 class MoveEvaluationRow(Base):
-    """One judged Move of an Evaluation set. Scores are split into centipawns or mate (one set).
+    """One judged Move of an Evaluation set. Each Evaluation is split into centipawns or mate.
 
     ``best_*``/``second_*`` are the Referee's lines before the Move (mover's view); ``after_*`` is
-    the Score after it (opponent's view). Winning chances are from the mover's view.
+    the Evaluation after it (opponent's view). Winning chances are from the mover's view.
     """
 
     __tablename__ = "move_evaluations"

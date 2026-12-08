@@ -19,7 +19,7 @@ from in_memory_games import InMemoryGameRepository
 from kingsturn.adapters.mcp.server import McpToolServer
 from kingsturn.application.game_evaluation import GameEvaluator, GameNotEvaluable
 from kingsturn.application.game_worker import GameWorker
-from kingsturn.domain.move_quality import EngineLine, MoveClass, Score
+from kingsturn.domain.move_quality import EngineLine, Evaluation, MoveClass
 from kingsturn.domain.referee import REFEREE_SETTINGS_V1, RefereeSettings
 from known_games import FOOLS_MATE_LINES, FOOLS_MATE_UCI, cp
 
@@ -77,7 +77,7 @@ def test_every_move_of_a_finished_game_is_judged_from_the_referees_lines(played:
     ]
     assert [move.best_move_uci for move in evaluation.moves] == ["e2e4", "e7e5", "e2e4", "d8h4"]
     # The mate needs no search: the position after it is checkmate.
-    assert evaluation.moves[-1].score_after == Score(mate=0)
+    assert evaluation.moves[-1].evaluation_after == Evaluation(mate=0)
     assert evaluation.moves[-1].judgement.winning_chances_after == 1.0
     assert len(referee.analysed) == 4
 
@@ -171,7 +171,7 @@ def test_a_forfeited_turn_has_no_move_to_judge(played: Played) -> None:
     evaluation = asyncio.run(played.evaluator(FakeReferee(FOOLS_MATE_LINES)).evaluate(game_id))
 
     assert [move.move_uci for move in evaluation.moves] == ["f2f3"]
-    assert evaluation.moves[0].score_after == cp(60)  # Black's best line after f3
+    assert evaluation.moves[0].evaluation_after == cp(60)  # Black's best line after f3
 
 
 def test_a_position_where_a_draw_can_be_claimed_is_a_draw_without_a_search(
@@ -191,5 +191,5 @@ def test_a_position_where_a_draw_can_be_claimed_is_a_draw_without_a_search(
     evaluation = asyncio.run(played.evaluator(referee).evaluate(game_id))
 
     assert len(evaluation.moves) == 7
-    assert evaluation.moves[-1].score_after == cp(0)
+    assert evaluation.moves[-1].evaluation_after == cp(0)
     assert len(referee.analysed) == 7

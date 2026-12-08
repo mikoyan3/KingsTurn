@@ -13,7 +13,7 @@ from kingsturn.adapters.http.problems import problem_responses
 from kingsturn.application.game_evaluation import GameEvaluator
 from kingsturn.application.ports.games import NoSuchGame
 from kingsturn.domain.evaluations import EvaluatedMove, GameEvaluation
-from kingsturn.domain.move_quality import MoveClass, MoveQualityTotals, Score
+from kingsturn.domain.move_quality import Evaluation, MoveClass, MoveQualityTotals
 from kingsturn.domain.referee import REFEREE_SETTINGS_V1, RefereeSettings
 
 router = APIRouter(tags=["evaluations"])
@@ -42,23 +42,27 @@ class RefereeSettingsResponse(BaseModel):
     multipv: int
 
 
-class ScoreResponse(BaseModel):
+class PositionEvaluationResponse(BaseModel):
     """An Evaluation: centipawns, or moves to mate (0: checkmated), from the stated side's view."""
 
     centipawns: int | None
     mate: int | None
 
     @classmethod
-    def of(cls, score: Score) -> "ScoreResponse":
-        return cls(centipawns=score.centipawns, mate=score.mate)
+    def of(cls, evaluation: Evaluation) -> "PositionEvaluationResponse":
+        return cls(centipawns=evaluation.centipawns, mate=evaluation.mate)
 
 
 class EvaluatedMoveResponse(BaseModel):
     """One Move judged by the Referee.
 
-    ``best_score`` and ``second_score`` are the Referee's two lines before the Move, from the
-    mover's view (``second_*`` is ``null`` with one legal move). ``score_after`` is from the
-    opponent's view. Winning chances (-1 to +1) are from the mover's view; ``loss`` is their drop.
+    ``best_evaluation`` and ``second_evaluation`` are the Referee's two lines before the Move, from
+    the mover's view (``second_*`` is ``null`` with one legal move). ``evaluation_after`` is from
+    the opponent's view. Winning chances (-1 to +1) are from the mover's view; ``loss`` is their
+    drop.
+
+    ``best_score``, ``second_score`` and ``score_after`` are the same values under their old names,
+    deprecated: the API still sends them until the web app reads the new names (#169 to #171).
     """
 
     ply: int
@@ -66,10 +70,15 @@ class EvaluatedMoveResponse(BaseModel):
     move_uci: str
     move_class: MoveClass
     best_move_uci: str
-    best_score: ScoreResponse
+    best_score: PositionEvaluationResponse = Field(deprecated="Read best_evaluation instead.")
     second_move_uci: str | None
-    second_score: ScoreResponse | None
-    score_after: ScoreResponse
+    second_score: PositionEvaluationResponse | None = Field(
+        deprecated="Read second_evaluation instead."
+    )
+    score_after: PositionEvaluationResponse = Field(deprecated="Read evaluation_after instead.")
+    best_evaluation: PositionEvaluationResponse
+    second_evaluation: PositionEvaluationResponse | None
+    evaluation_after: PositionEvaluationResponse
     winning_chances_before: float
     winning_chances_after: float
     loss: float
@@ -79,16 +88,26 @@ class EvaluatedMoveResponse(BaseModel):
     @classmethod
     def of(cls, move: EvaluatedMove) -> "EvaluatedMoveResponse":
         judgement = move.judgement
+        best = PositionEvaluationResponse.of(move.best_evaluation)
+        second = (
+            None
+            if move.second_evaluation is None
+            else PositionEvaluationResponse.of(move.second_evaluation)
+        )
+        after = PositionEvaluationResponse.of(move.evaluation_after)
         return cls(
             ply=move.ply,
             color=move.color,
             move_uci=move.move_uci,
             move_class=judgement.move_class,
             best_move_uci=move.best_move_uci,
-            best_score=ScoreResponse.of(move.best_score),
+            best_score=best,
             second_move_uci=move.second_move_uci,
-            second_score=None if move.second_score is None else ScoreResponse.of(move.second_score),
-            score_after=ScoreResponse.of(move.score_after),
+            second_score=second,
+            score_after=after,
+            best_evaluation=best,
+            second_evaluation=second,
+            evaluation_after=after,
             winning_chances_before=judgement.winning_chances_before,
             winning_chances_after=judgement.winning_chances_after,
             loss=judgement.loss,

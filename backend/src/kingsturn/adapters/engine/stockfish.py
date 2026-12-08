@@ -15,7 +15,7 @@ from pathlib import Path
 import chess
 import chess.engine
 
-from kingsturn.domain.move_quality import EngineLine, Score
+from kingsturn.domain.move_quality import EngineLine, Evaluation
 from kingsturn.domain.referee import RefereeSettings
 
 # A bound on one search, far above the ~2 s that 1,000,000 nodes take, so a hung Engine cannot
@@ -109,5 +109,5 @@ class StockfishReferee:
 def _line(info: chess.engine.InfoDict, side_to_move: chess.Color) -> EngineLine:
     pov = info["score"].pov(side_to_move)
     mate = pov.mate()
-    score = Score(mate=mate) if mate is not None else Score(centipawns=pov.score())
-    return EngineLine(info["pv"][0].uci(), score)
+    evaluation = Evaluation(mate=mate) if mate is not None else Evaluation(centipawns=pov.score())
+    return EngineLine(info["pv"][0].uci(), evaluation)

@@ -7,7 +7,7 @@ mate, from the mover's view, for the fake Referee (``fakes.FakeReferee``).
 
 import chess
 
-from kingsturn.domain.move_quality import EngineLine, Score
+from kingsturn.domain.move_quality import EngineLine, Evaluation
 
 FOOLS_MATE = ["f3", "e5", "g4", "Qh4#"]
 """Fool's mate in SAN, as the fake Model submits it."""
@@ -23,9 +23,9 @@ def fen_after(*moves: str) -> str:
     return board.fen()
 
 
-def cp(value: int) -> Score:
-    """A centipawn Score."""
-    return Score(centipawns=value)
+def cp(value: int) -> Evaluation:
+    """A centipawn Evaluation."""
+    return Evaluation(centipawns=value)
 
 
 FOOLS_MATE_LINES = {
@@ -33,7 +33,7 @@ FOOLS_MATE_LINES = {
     fen_after("f2f3"): (EngineLine("e7e5", cp(60)), EngineLine("d7d5", cp(55))),
     fen_after("f2f3", "e7e5"): (EngineLine("e2e4", cp(-50)), EngineLine("d2d4", cp(-55))),
     fen_after("f2f3", "e7e5", "g2g4"): (
-        EngineLine("d8h4", Score(mate=1)),
+        EngineLine("d8h4", Evaluation(mate=1)),
         EngineLine("b8c6", cp(300)),
     ),
 }

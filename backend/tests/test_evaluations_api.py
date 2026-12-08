@@ -79,7 +79,7 @@ def test_a_known_short_game_gets_the_same_evaluations_on_repeated_runs(api: AppC
     # g4 allows mate in one, and Qh4# is the only mate.
     assert judged(first)[2]["move_class"] == "blunder"
     assert judged(first)[3]["move_class"] in ("best", "great")
-    assert judged(first)[3]["score_after"] == {"centipawns": None, "mate": 0}
+    assert judged(first)[3]["evaluation_after"] == {"centipawns": None, "mate": 0}
 
 
 def test_an_evaluation_records_the_engine_settings_and_metric_definitions(

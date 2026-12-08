@@ -79,7 +79,7 @@ backend/src/kingsturn/
                  functions, each returning a Tool call outcome), tool_call_outcome (the outcome types);
                  game_read_model (the Game read model: a Game with its Turns and their trace, read
                  back with its totals, #105);
-                 ports: ModelClient (async, ADR-0015), ToolServer (over the Toolbox abstraction),
+                 ports: ModelClient (async, ADR-0015), ToolServer (over the TurnTools port),
                  Configuration- and GameRepository (the writes, and read_game returning the read model;
                  list_experiments returning ExperimentReadModel, #106)
   adapters/
@@ -459,7 +459,11 @@ From the outside in:
 - **HTTP (`adapters/http/evaluations.py`):** `POST /api/games/{id}/evaluations` (body: `nodes`,
   `hash_mb`; defaults are Referee settings v1; one thread and MultiPV 2 always) evaluates during the
   request and returns `201` with the new set; `GET` lists every set, oldest first. `404` for an unknown
-  Game, `409` for one that is not finished, `503` without a database or a Referee.
+  Game, `409` for one that is not finished, `503` without a database or a Referee. Each judged Move
+  carries its Evaluations as `best_evaluation`, `second_evaluation` and `evaluation_after`; the same
+  values under the old names `best_score`, `second_score` and `score_after` are still sent and are
+  marked `deprecated` in OpenAPI (expand–contract rename, #169; the web app moves in #170, #171
+  removes the old names). The stored columns (`best_centipawns`, `after_mate`, …) are unchanged.
 - **Worker (`application/game_worker.py`):** after a Game it played is over, it evaluates it with
   `referee_settings` (v1 in production) before claiming the next Game, and so does the start-up sweep
   for each Game it finishes. An aborted Game is skipped; a Referee failure is logged (`Game <id> could
@@ -484,7 +488,8 @@ Tests, at the seams agreed for #125: `test_move_quality.py` (seam 2, hand-worked
 `test_game_evaluation.py` (the service with a scripted `FakeReferee` on the in-memory repository),
 `test_evaluation_repository_contract.py` (both adapters), worker tests in `test_game_worker.py`, and
 `test_evaluations_api.py` (seam 1, the real Stockfish and PostgreSQL; skipped locally without a binary,
-required in CI).
+required in CI). `test_evaluation_fields_api.py` (seam 1 with the scripted `FakeReferee`, so it runs
+without Stockfish) checks the old and new Evaluation field names and their OpenAPI deprecation (#169).
 
 ## 7. Deployment view
 
@@ -496,7 +501,7 @@ deployed API reports an up-to-date schema (ADR-0018).
 ### Illegal move kind (#79)
 
 `read_move` raises `MoveRejected(text, reason, kind)`; `kind` is a domain enum (`IllegalMoveKind`, seven
-stable snake_case values, see `docs/thesis/experiments.md`). `TurnTools.submit_move` returns an
+stable snake_case values, see `docs/thesis/experiments.md`). `BoardTurnTools.submit_move` returns an
 `IllegalMoveAttempt` outcome carrying that kind and reason, the Agent loop copies the kind into the
 `ToolCallRecord` of an `illegal_move` call, and the repository writes it to `tool_calls.illegal_move_kind`
 (nullable `text`, added by the expand-only migration `0005`, ADR-0018; `NULL` for every other call and
@@ -526,10 +531,12 @@ are unchanged, and the `MALFORMED` prefix lives next to `run_tool_call`.
 
 The seam, from the outside in:
 
-- **Port (`application/ports/tools.py`):** `ToolServer.open(tools: Toolbox, tool_set)`. `Toolbox` is a
-  Protocol listing the Turn's Tool functions (today `submit_move`). The port does not name `TurnTools`.
+- **Port (`application/ports/tools.py`):** `ToolServer.open(tools: TurnTools, tool_set)`. `TurnTools` is
+  a Protocol listing the Turn's Tool functions, one per Tool name. The port does not name the concrete
+  `BoardTurnTools` (#169 renamed the port from `Toolbox`, a word the glossary avoids, and the class
+  after what it is: the Turn's Tools computed from its board).
   `ToolSession.call` returns a `ToolCallOutcome`, or a `ServerRefusal` when the server refused the call.
-- **Tools (`application/turn_tools.py`):** `TurnTools` holds the Turn's position and nothing else. It has
+- **Tools (`application/turn_tools.py`):** `BoardTurnTools` holds the Turn's position and nothing else. It has
   no flags; each call's outcome is its return value. `run_tool_call(session, name, raw_arguments)` is the
   one entry point the loop uses: it classifies the calls that never reach a Tool as Malformed tool calls
   and passes every other outcome through.
@@ -552,13 +559,13 @@ The seam, from the outside in:
 - **Opening book (#23, ADR-0025, amended #168):** `domain/opening_book.py` parses the book's text and
   answers `lookup(board)` by EPD; it reads no files. `adapters/opening_book.py` reads the vendored Lichess
   files (`adapters/opening_book_data/`) once per process. `McpToolServer` holds that book and its `+book`
-  layer (`book_layer(book)`) passes it to `TurnTools.lookup_opening(book)`, which formats the answer.
+  layer (`book_layer(book)`) passes it to `BoardTurnTools.lookup_opening(book)`, which formats the answer.
 - **Chess facts (#168):** `domain/board_facts.py` computes what the Observe and Calculate Tools report
   (`material`, `occurrences`, `attackers` with pins and en passant takers); `domain/sides.py` names a side
   (`color_name` "white" for records, `side_name` "White" for texts). `turn_tools.py` only words them. The
   wall clock the application reads has one alias, `application/ports/clock.py` `Clock`.
 - **Standalone mode (`adapters/mcp/__main__.py`, #22):** `python -m kingsturn.adapters.mcp` builds the same
-  server with `build_server` over a `TurnTools` for one fixed position (FEN plus UCI moves) and runs it over
+  server with `build_server` over a `BoardTurnTools` for one fixed position (FEN plus UCI moves) and runs it over
   stdio. Its `report` just returns the outcome's text, since no Agent loop records outcomes there.
 - **Loop (`application/agent_loop.py`):** calls `run_tool_call` and converts each outcome into a
   `ToolCallRecord` in one place (`_record_outcome`). An accepted move sets the record's move and ends the

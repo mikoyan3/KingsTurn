@@ -36,7 +36,7 @@ from kingsturn.application.ports.tools import (
     TRY_MOVE,
     WRITE_NOTE,
     ServerRefusal,
-    Toolbox,
+    TurnTools,
 )
 from kingsturn.application.tool_call_outcome import ToolCallOutcome
 from kingsturn.domain.opening_book import OpeningBook
@@ -49,11 +49,11 @@ SUBMIT_MOVE_DESCRIPTION = (
 Report = Callable[[ToolCallOutcome], str]
 """Keeps a Tool call outcome for the session and returns the text the Model is told."""
 
-ToolSet = Callable[[MCPServer, Toolbox, Report], None]
+ToolSet = Callable[[MCPServer, TurnTools, Report], None]
 """Registers the Tools of one Tool set on a server, bound to one Turn's Tools."""
 
 
-def bare_tool_set(server: MCPServer, tools: Toolbox, report: Report) -> None:
+def bare_tool_set(server: MCPServer, tools: TurnTools, report: Report) -> None:
     @server.tool(name=SUBMIT_MOVE, description=SUBMIT_MOVE_DESCRIPTION)
     def submit_move(move: Annotated[str, Field(description="The move in SAN or UCI.")]) -> str:
         return report(tools.submit_move(move))
@@ -74,7 +74,7 @@ GET_GAME_STATE_DESCRIPTION = (
 )
 
 
-def observe_tool_set(server: MCPServer, tools: Toolbox, report: Report) -> None:
+def observe_tool_set(server: MCPServer, tools: TurnTools, report: Report) -> None:
     bare_tool_set(server, tools, report)
 
     @server.tool(name=GET_BOARD, description=GET_BOARD_DESCRIPTION)
@@ -108,7 +108,7 @@ GET_SQUARE_INFO_DESCRIPTION = (
 )
 
 
-def calculate_tool_set(server: MCPServer, tools: Toolbox, report: Report) -> None:
+def calculate_tool_set(server: MCPServer, tools: TurnTools, report: Report) -> None:
     observe_tool_set(server, tools, report)
 
     @server.tool(name=TRY_MOVE, description=TRY_MOVE_DESCRIPTION)
@@ -129,7 +129,7 @@ WRITE_NOTE_DESCRIPTION = (
 )
 
 
-def memory_layer(server: MCPServer, tools: Toolbox, report: Report) -> None:
+def memory_layer(server: MCPServer, tools: TurnTools, report: Report) -> None:
     @server.tool(name=WRITE_NOTE, description=WRITE_NOTE_DESCRIPTION)
     def write_note(text: Annotated[str, Field(description="The note.")]) -> str:
         return report(tools.write_note(text))
@@ -144,7 +144,7 @@ LOOKUP_OPENING_DESCRIPTION = (
 def book_layer(book: OpeningBook) -> ToolSet:
     """The ``+book`` layer, looking positions up in ``book`` (loaded at the edge, ADR-0025)."""
 
-    def register(server: MCPServer, tools: Toolbox, report: Report) -> None:
+    def register(server: MCPServer, tools: TurnTools, report: Report) -> None:
         @server.tool(name=LOOKUP_OPENING, description=LOOKUP_OPENING_DESCRIPTION)
         def lookup_opening() -> str:
             return report(tools.lookup_opening(book))
@@ -155,7 +155,7 @@ def book_layer(book: OpeningBook) -> ToolSet:
 def _with_layers(base: ToolSet, *layers: ToolSet) -> ToolSet:
     """``base`` with the optional ``layers`` added after its Tools, in the order given."""
 
-    def register(server: MCPServer, tools: Toolbox, report: Report) -> None:
+    def register(server: MCPServer, tools: TurnTools, report: Report) -> None:
         base(server, tools, report)
         for layer in layers:
             layer(server, tools, report)
@@ -194,7 +194,7 @@ TOOL_SET_NAMES = tuple(standard_tool_sets(OpeningBook(())))
 
 
 def build_server(
-    tools: Toolbox, tool_set: str, tool_sets: Mapping[str, ToolSet], report: Report
+    tools: TurnTools, tool_set: str, tool_sets: Mapping[str, ToolSet], report: Report
 ) -> MCPServer:
     """An MCP server exposing the Tools of ``tool_set``, bound to one Turn."""
     if tool_set not in tool_sets:
@@ -246,7 +246,7 @@ class McpToolServer:
         )
 
     @asynccontextmanager
-    async def open(self, tools: Toolbox, tool_set: str) -> AsyncIterator[McpToolSession]:
+    async def open(self, tools: TurnTools, tool_set: str) -> AsyncIterator[McpToolSession]:
         outcomes: list[ToolCallOutcome] = []
 
         def report(outcome: ToolCallOutcome) -> str:
