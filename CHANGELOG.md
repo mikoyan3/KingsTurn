@@ -212,6 +212,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- Stricter frontend gates (#158). Both tsconfigs add `exactOptionalPropertyTypes` (and the node one
+  `noUncheckedIndexedAccess`). ESLint runs `typescript-eslint` `strictTypeChecked`, type-aware, and
+  the `jsx-a11y` recommended rules (new devDependency `eslint-plugin-jsx-a11y-x`, the eslint-community
+  fork that supports ESLint 10). Every new finding is fixed, none is disabled; the Game viewer's
+  "Referee's best move" label now names its switch with `htmlFor`. `npm run lint`, `typecheck` and
+  `format:check` run in CI. Nothing changes for the user.
+
 - Frontend tests mock the network with MSW (#161; new devDependency `msw` 3.x). `src/test/server.ts`
   serves default handlers (a healthy API, an idle queue, the Experiments and two Harness versions)
   and each test overrides only what differs; an unhandled request fails the test. One typed fixture

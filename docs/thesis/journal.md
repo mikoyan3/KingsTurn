@@ -18,6 +18,52 @@ Entry template:
 
 ---
 
+## 2026-12-08 — Frontend CI gates: strict tsconfig, jsx-a11y, type-aware lint (#158, from #146)
+
+**Built:** both tsconfigs carry `strict`, `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`;
+ESLint moves from `typescript-eslint` `strict` to `strictTypeChecked` (type-aware, through the
+TypeScript project service) and adds the `jsx-a11y` recommended rules. Prettier and its CI step were
+already in place from the retrospective, so no formatting commit was needed. Each gate was turned on
+first and its findings recorded before they were fixed: `tsc` found 1 (the `fetch` signal the audit
+predicted), jsx-a11y 1 (the best-move switch's `<label>`), `strictTypeChecked` 65.
+`eslint.config.test.ts` gained two tests that the a11y and the type-aware rules actually fire.
+
+**Why this way:**
+
+- Two `strictTypeChecked` options are loosened rather than "fixed" 46 times:
+  `restrict-template-expressions` allows numbers (a number in a template string is deliberate
+  formatting) and `no-confusing-void-expression` ignores arrow shorthands (`onClick={() =>
+  setOpen(true)}` is the React idiom; braces everywhere add noise, not safety). Every other option
+  stays strict, and the rule's own defaults are spelled out, because they would quietly allow `null`,
+  `any` and booleans in templates too (the first attempt did exactly that and hid three findings).
+- The fixes avoid casts: `skipToken` instead of `enabled` for the Harness diff query (the ids are then
+  narrowed to strings), destructuring with a `?? []` for the regex groups in `nextVersionName`, a
+  `fillOf()` guard instead of reading `.fill` off `any` in the vendored chart tooltip.
+- The jsx-a11y plugin is `eslint-plugin-jsx-a11y-x`, the eslint-community fork. The original package
+  declares ESLint ≤ 9 as its peer, and its "Support for ESLint v10" issue is still open; the fork has
+  the same rules under a `jsx-a11y-x/` prefix.
+
+**Surprises / problems:**
+
+- The ESLint config tests lint text that is not on disk, which the project service refuses ("was not
+  found by the project service"). The test's ESLint instance lets those paths fall back to a default
+  project, `tsconfig.app.json`; the rules themselves come from the real config.
+- The vendored shadcn chart tooltip passed `item.payload` as the formatter's fifth argument, which
+  Recharts types as the whole payload list. It now passes the list. Our only formatter reads just the
+  value, so nothing on screen changes.
+- jsx-a11y cannot see that a shadcn `Switch` is a control, so a `<label>` wrapping it fails
+  `label-has-associated-control`. `htmlFor` plus the switch's `id` gives the same accessible name.
+- One full-suite run had a `GameViewerPage` test time out on a `findBy…` while the file alone passed,
+  with and without this change; it did not recur in the next runs. Load-dependent, not this change.
+
+**AI-assisted development notes:** Claude Code implemented the ticket under the #146 brief; the red
+output of each gate is in the PR body.
+
+**Open questions:** type-aware lint is noticeably slower (it builds both TypeScript programs). If the
+pre-commit hook's `--fast` run starts to drag, lint could move out of it and stay in CI.
+
+---
+
 ## 2026-12-08 — Frontend tests on MSW, shared fixtures and no real timers (#161, from #146)
 
 **Built:** the frontend tests now mock the network with MSW instead of four hand-written `fetch`
