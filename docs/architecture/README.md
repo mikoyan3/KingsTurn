@@ -85,7 +85,8 @@ backend/src/kingsturn/
   adapters/
     http/        FastAPI routers: health, experiments + games (start; read: the Game read model as JSON).
                  Repositories, clock, Model client: typed Depends providers in dependencies.py,
-                 the only reader of app.state (#150); no persistence tables are imported (ADR-0022)
+                 the only reader of app.state (#150); no persistence tables are imported (ADR-0022).
+                 problems.py: every error as RFC 9457 Problem Details with a code (ADR-0029)
     providers/   Foundry ModelClient (one OpenAI-compatible endpoint for all Models)
                  + model-access check command
     mcp/         KingsTurn MCP server (MCP SDK v2), one per Turn, served in-process;
@@ -411,6 +412,13 @@ flowchart LR
   `app.dependency_overrides[provider]`. `tests/test_dependency_rule.py` keeps the HTTP adapter off the
   persistence tables and SQL repositories (ADR-0022), and keeps `app.state`, the wall clock and other
   modules' private names out of the routes.
+- **Errors (#151, ADR-0029).** Routes and dependencies raise the application's exceptions
+  (`NoSuchGame`, `CannotSchedule`, …) or the adapter's `NoDatabase` / `NoModelClient` / `NoReferee`;
+  they never raise an `HTTPException`. `adapters/http/problems.py` maps each exception class to a
+  `ProblemType` (status, title, `code`) in one table and installs the handlers in `create_app`, so every
+  error, a refused request body included, is `application/problem+json` with a stable `code`. Each route
+  lists the codes it can answer in its OpenAPI `responses`. The frontend's `shared/api/client.ts` throws
+  an `ApiError` carrying the `code` and a sentence for the UI.
 - **Harness versions (#28).** `HarnessVersionRepository` (`application/ports/harness_versions.py`) lists,
   reads and adds `HarnessVersionEntry` values: a domain `HarnessVersion` with its lineage (`based_on_id`,
   Change note, `created_at`). It has no update: a stored version never changes (ADR-0006).
@@ -661,12 +669,18 @@ fake Model client. Nothing in the Agent loop, the Game runner or the HTTP adapte
   through `create_app(settings, AppDependencies(...))` has a golden test of the served JSON and smoke
   tests for the lifecycle, the cost serialization and the error statuses (`test_games_api.py`), with fakes injected for external services and a real
   PostgreSQL (a throwaway database per test session); pure domain functions where edge cases are
-  many; a few Playwright end-to-end tests. Shared support in `backend/tests/`: `fakes.py`
-  (`FakeModelClient`, `FakeClock`), a contract suite every `ModelClient` must pass
-  (`test_model_client_contract.py`), hypothesis property tests for the chess rules (derandomised in
-  CI) and golden PGNs in `tests/fixtures/pgn/`. A test that shows the worker did *not* claim a Game
-  (a stopped queue, a Spending cap) waits for a few worker polls (`worker_polls.Polls`, the `polls`
-  fixture, passed as `AppDependencies.worker_polled`), never for wall-clock time (#160).
+  many; a few Playwright end-to-end tests. Shared support in `backend/tests/` (support modules; no
+  test module imports another, #162): `fakes.py` (`FakeModelClient`, `GatedModelClient`,
+  `FakeClock`, `FakeReferee`), `app_client.py` (the one builder of the app under test, and the
+  requests the API tests share), `known_games.py` (Fool's mate and its Referee lines),
+  `trace_records.py` (typed builders of trace records), `tool_turns.py` (one Turn through a Tool
+  set), `clocks.py`, `game_seats.py` and `in_memory_games.py`; a contract suite every `ModelClient`
+  must pass (`test_model_client_contract.py`), hypothesis property tests for the chess rules
+  (derandomised in CI) and golden PGNs in `tests/fixtures/pgn/`. No backend test sleeps: the app
+  builder wires a poll counter into the Game worker (`worker_polls.Polls`, as
+  `AppDependencies.worker_polled`), so waiting for a Game to end reads it again after each worker
+  poll, and a test that shows the worker did *not* claim a Game (a stopped queue, a Spending cap)
+  waits for a few more polls, never for wall-clock time (#160, #162).
 - **Dependencies:** `create_app` takes an `AppDependencies` bundle (database, model client, tool
   server). Production builds it from settings (Foundry when `KINGSTURN_FOUNDRY_ENDPOINT` is set); tests
   pass their own, typically `FakeModelClient`.

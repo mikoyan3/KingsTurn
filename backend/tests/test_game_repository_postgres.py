@@ -7,21 +7,17 @@ the behaviour both adapters share is in ``test_game_repository_contract.py``.
 
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session
 
+from clocks import now
 from game_seats import START, in_memory_seats, postgres_seats, queue_one
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.repositories import SqlGameRepository
 from kingsturn.adapters.persistence.tables import GameRow
 from kingsturn.application.game_lifecycle import GameLifecycle
-
-
-def now() -> datetime:
-    return datetime.now(UTC)
 
 
 def test_workers_claiming_at_the_same_time_never_take_the_same_game(database: Database) -> None:
@@ -63,6 +59,10 @@ def _wait_until_a_query_waits_for_a_lock(database: Database) -> None:
     starts ``SELECT games.id``; the ``FOR UPDATE`` sits past the 1024 bytes ``pg_stat_activity``
     keeps of a query, so the filter cannot look for it. Another connection waiting on a lock
     therefore cannot satisfy the poll.
+
+    PostgreSQL announces nothing when a statement starts to wait for a lock, so the test asks
+    ``pg_stat_activity`` again at once: each query's round trip paces the polls, with no sleep
+    between them (#162). The deadline only bounds a failing test.
     """
     deadline = time.monotonic() + 10
     waiting = text(
@@ -77,7 +77,6 @@ def _wait_until_a_query_waits_for_a_lock(database: Database) -> None:
             seen = [row[0] for row in connection.execute(waiting)]
         if seen:
             return
-        time.sleep(0.01)
     raise AssertionError(f"the sweep never waited for the Game's row lock; saw {seen!r}")
 
 

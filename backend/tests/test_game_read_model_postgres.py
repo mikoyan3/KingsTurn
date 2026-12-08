@@ -5,7 +5,6 @@ and flagged on its row (ADR-0017). Rows recorded before a field existed read tha
 The shared read tests are in ``test_game_repository_contract.py``.
 """
 
-from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -14,6 +13,7 @@ import chess
 import pytest
 from sqlalchemy import text
 
+from clocks import now
 from game_seats import postgres_seats, queue_one
 from kingsturn.adapters.persistence import seed
 from kingsturn.adapters.persistence.database import Database
@@ -32,10 +32,6 @@ from kingsturn.domain.turns import (
 
 NUL = "\x00"
 SYMBOL = "␀"  # what a NUL is stored as (ADR-0017)
-
-
-def now() -> datetime:
-    return datetime.now(UTC)
 
 
 def running_game(database: Database) -> tuple[SqlGameRepository, UUID]:

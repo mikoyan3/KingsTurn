@@ -56,6 +56,57 @@ moves and passed without edits.
 **Open questions:** should the recorded colour become a `Side` `StrEnum` across the read model and API
 (the audit's Primitive Obsession smell)? Should the `Toolbox` port take the book at construction
 instead, if a later change threads a Turn context through the runner anyway?
+## 2026-12-08 — Backend test support modules, builders, and one behaviour per test (#162, from #146)
+
+**Built:** the helpers that test modules copied or imported from each other moved into support
+modules beside `fakes.py`: `app_client.py` (the app builder and the shared API requests),
+`known_games.py` (Fool's mate and its Referee lines), `tool_turns.py` (one Turn through a Tool set,
+and the pinned `calculate` v1 definitions), `clocks.py` (the wall clock three files copied) and
+`trace_records.py` (a typed `ToolCallRecord` builder). `GatedModelClient` moved into `fakes.py`. No
+test module imports another any more. The repository contract tests build their Tool call records
+with the builder, and the round-trip test compares the read-back calls with `read_back(record)`
+instead of a hand-written 9-field tuple per call. `test_an_unknown_game_has_no_evaluations` and the
+standalone MCP server test each checked two behaviours and are split in two. Two small tests pin the
+two builders. #160's leftover is done: no backend test calls `time.sleep`.
+
+**Why this way:**
+
+- `app_client` returns an `AppClient`, a `TestClient` that also carries its app (for
+  `dependency_overrides` before the client starts) and its worker's `Polls`. Making the builder the
+  one place the API tests build a worker-running app is what makes the poll counter reach every
+  wait without a fixture threaded through 27 call sites. #160's `polls` fixture is gone: nothing
+  uses it.
+- `wait_until_over` reads the Game, and while it is still queued or running waits for one more
+  worker poll before reading again. The worker announces a poll only after its claim attempt has
+  returned, so the read after the poll that played the Game sees it over. A wall-clock deadline
+  stays only as a bound for a queue that keeps polling but never plays the Game.
+- `wait_for_evaluations` needs no loop at all: the worker evaluates a Game before announcing the
+  poll that played it, so of two more polls the second began after the wait, and by then the
+  evaluation is stored. One read, two polls, one read.
+- The PostgreSQL lock wait has an observable condition (`pg_stat_activity.wait_event_type = 'Lock'`,
+  which it already used) but no event: PostgreSQL announces nothing when a statement starts to wait.
+  The sleep between polls is gone; each query's round trip paces the polls instead. The deadline
+  bounds only a failing test.
+- The tests that build an app only to check `create_app`'s own configuration (health, logging,
+  OpenAPI) still call `create_app` directly: they have no worker and test the settings themselves.
+
+**Surprises / problems:**
+
+- Deriving the contract test's expectation from the records (`read_back`) could look tautological.
+  It is not here: the behaviour under test is "every field reads back as it was stored", so the
+  stored record *is* the independent source, and the comparison is now stricter than before
+  (whole `ToolCallReadModel` equality, `nul_replaced` included, instead of nine picked fields).
+- Under mypy strict on the tests, `AppClient.__enter__` keeps the subclass type because Starlette's
+  `TestClient.__enter__` returns `Self`; no cast was needed.
+
+**AI-assisted development notes:** implemented by a subagent under spec #146, test-first for the two
+new builders (`/tdd`); the moves rely on the existing suite (577 passed on the host, the Stockfish
+API tests in the `api` container).
+
+**Open questions:** the frontend half of the audit's GEN-5/TEST-6 items is #161's. The health and
+logging tests could also go through the builder if `create_app`'s settings handling ever moves.
+
+---
 
 ## 2026-12-08 — The Provider's reply is validated by a schema; the ports carry JSON (#153, spec #146)
 
@@ -97,6 +148,42 @@ Foundry client with `httpx.MockTransport` and the recorded fixtures, recording e
 
 **Open questions:** `_parameters` in the MCP adapter still returns `dict[str, Any]`, because it reads the
 MCP SDK's schema dictionary; it is adapter-internal, not a port signature.
+## 2026-12-08 — Every API error is Problem Details with a code (#151, spec #146)
+
+**Built:** `adapters/http/problems.py` holds one table from exception class to `ProblemType` (status,
+title, `code`) and installs a handler per class, plus handlers for FastAPI's validation errors,
+Starlette's own HTTP errors and any unhandled exception. Routes now only raise the application's
+exceptions; the three "not configured" 503s became adapter exceptions in `dependencies.py`.
+`start_game`'s inline checks raise `NoSuchExperiment`, the new `NoSuchAgent` and the new
+`AgentNotInExperiment` (a `CannotSchedule` subclass, so `queue_game_pairs` raises it too). The
+frontend's client throws an `ApiError` with the `code` and a sentence chosen by it. ADR-0029 lists
+the codes. One API test per error asserts the status, the content type and the code.
+
+**Why this way:** A client that branches on English text breaks when a sentence is reworded; a code is
+a contract. Starlette picks the handler of the nearest class in an exception's MRO, so a subclass
+(`AgentNotInExperiment`) gets its own code while its base (`CannotSchedule`) keeps the general one,
+without any `isinstance` ladder. `type` is a URN rather than a link, because links into the docs
+would break when the docs move, and the `code` already carries the meaning.
+
+**Surprises / problems:** FastAPI puts an additional response's `model` under the route's media type
+(`application/json`), so the error model could not be declared as `application/problem+json` through
+`responses=` alone. The routes declare the content with a `$ref`, and a small wrapper around
+`app.openapi` adds the `Problem` schemas and replaces FastAPI's default 422 (`HTTPValidationError`)
+with `ValidationProblem`. A route whose own 422s (`cannot_schedule`) share the status with
+validation errors documents `anyOf` both. The OpenAPI dicts declared on routes are shared between
+routes, so the wrapper builds new dicts rather than editing them in place. Starlette's test client
+returns a response type from a vendored `httpx2`, which mypy refuses where `httpx.Response` is
+annotated; the test uses a small `Protocol` instead.
+
+**AI-assisted development notes:** Worked test-first at the two seams the ticket named (HTTP API
+against Postgres, pages through `<App>` with MSW). Only some of the API tests could be seen red: the
+handler table was written with the first slice, so the tests for codes it already covered (the 503s,
+`start_game`'s three errors, `validation_failed`) passed on their first run.
+
+**Open questions:** `GameNotEvaluable` still means "unknown or not finished"; the route checks that
+the Game exists first, so the 409 is only "not finished". #164 moves `start_game`'s membership rules
+into the application, where the new exceptions already live.
+
 ## 2026-12-08 — "Claimed nothing" tests wait for worker polls, not the clock (#160, from #146)
 
 **Built:** the stop-after-current test and the two Spending-cap tests used to prove a negative with

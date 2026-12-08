@@ -226,6 +226,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   failing field. Only azure-identity's named credential errors become `not_configured`; any other
   token-provider error is recorded as `internal_error`. The ports type Tool arguments and parameter
   schemas as a recursive `JsonValue`, not `Any`.
+- Every API error is RFC 9457 Problem Details (`application/problem+json`) with a stable `code`
+  (#151, ADR-0029, audit API-2, PY-8). A refused request body keeps its field list in `errors`.
+  Exceptions are mapped to HTTP errors in one table (`adapters/http/problems.py`); no route raises an
+  `HTTPException`. The OpenAPI document shows the `Problem` and `ValidationProblem` schemas and the
+  codes each route can answer. The UI shows a sentence per code (e.g. "There is no Game with this ID.
+  Check the link.") and the wrong fields for `validation_failed`.
 
 - Stricter frontend gates (#158). Both tsconfigs add `exactOptionalPropertyTypes` (and the node one
   `noUncheckedIndexedAccess`). ESLint runs `typescript-eslint` `strictTypeChecked`, type-aware, and
@@ -247,10 +253,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 - The backend's "claimed nothing" tests wait for worker polls, not the clock (#160, audit TEST-5,
   TEST-2). The stop-after-current and Spending-cap tests wait for three polls of the Game worker
-  (`tests/worker_polls.py`, the `polls` fixture) instead of sleeping 0.2 s, so a slow runner can no
+  (`tests/worker_polls.py`, wired into every test app by `tests/app_client.py` since #162) instead of sleeping 0.2 s, so a slow runner can no
   longer let them pass without a single poll; removing the claim guard makes them fail. Each worker
   test gets its own fake clock from a function-scoped fixture, and the note and `text`-protocol tests
   create their Harness version through `POST /api/harness-versions`.
+
+- Backend test support modules, builders, and one behaviour per test (#162, audit GEN-5, TEST-6,
+  TEST-7). The copied helpers moved to support modules beside `fakes.py` (`app_client.py`,
+  `known_games.py`, `tool_turns.py`, `clocks.py`, `trace_records.py`), and no test module imports
+  another. `app_client` is the one builder of the app under test and wires the worker's poll counter
+  in, so waiting for a Game to end or to be evaluated reads again after each worker poll: no backend
+  test calls `time.sleep` any more. The repository contract tests build Tool call records through a
+  typed builder, and the tests that checked two behaviours are split. Production code is unchanged.
 
 - Frontend tests mock the network with MSW (#161; new devDependency `msw` 3.x). `src/test/server.ts`
   serves default handlers (a healthy API, an idle queue, the Experiments and two Harness versions)

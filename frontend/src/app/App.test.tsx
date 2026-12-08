@@ -114,7 +114,9 @@ describe('navigation', () => {
 
     expect(await within(main).findByText('Loading the Game…')).toBeInTheDocument()
     expect(within(main).queryByText('Loading…')).not.toBeInTheDocument()
-  })
+    // The budget is for transforming the whole games feature after `resetModules` (several seconds
+    // on a loaded dev machine), not for any wait the assertions make: those are held by `arrive`.
+  }, 30_000)
 
   it('keeps the app frame and offers a reload when the Game viewer cannot be downloaded', async () => {
     // E.g. a tab left open across a deploy asks for a chunk that no longer exists.

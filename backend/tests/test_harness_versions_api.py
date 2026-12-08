@@ -13,21 +13,19 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from app_client import app_client
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.seed import (
     HARNESS_VERSION_ID,
     V2_HARNESS_VERSION_ID,
     seed_slice_one,
 )
-from kingsturn.config import Settings
-from kingsturn.main import AppDependencies, create_app
 
 
 @pytest.fixture
 def api(database: Database) -> Iterator[TestClient]:
     seed_slice_one(database)
-    app = create_app(Settings(), AppDependencies(database=database))
-    with TestClient(app) as client:
+    with app_client(database) as client:
         yield client
 
 
