@@ -28,7 +28,7 @@ from kingsturn.application.tool_call_outcome import (
 )
 from kingsturn.domain.chess_rules import MoveRejected, Termination, game_outcome, read_move
 from kingsturn.domain.harness import TurnBudget
-from kingsturn.domain.opening_book import lichess_opening_book
+from kingsturn.domain.opening_book import OpeningBook
 
 MALFORMED = "Malformed tool call: "
 NOTE_SHOWN = "It will be shown in your next turn message."
@@ -216,9 +216,9 @@ class TurnTools:
             truncated=True,
         )
 
-    def lookup_opening(self) -> ToolCallOutcome:
-        """The opening book's name for this position and its book moves (ADR-0009 exception)."""
-        found = lichess_opening_book().lookup(self._board)
+    def lookup_opening(self, book: OpeningBook) -> ToolCallOutcome:
+        """``book``'s name for this position and its book moves (ADR-0009 exception, ADR-0025)."""
+        found = book.lookup(self._board)
         if found is None:
             return ValidToolCall("Not in the opening book.")
         if found.opening is None:

@@ -22,6 +22,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.types import TextContent
 from pydantic import Field
 
+from kingsturn.adapters.opening_book import lichess_opening_book
 from kingsturn.application.ports.json_value import JsonObject
 from kingsturn.application.ports.model_client import FunctionDefinition
 from kingsturn.application.ports.tools import (
@@ -38,6 +39,7 @@ from kingsturn.application.ports.tools import (
     Toolbox,
 )
 from kingsturn.application.tool_call_outcome import ToolCallOutcome
+from kingsturn.domain.opening_book import OpeningBook
 
 SUBMIT_MOVE_DESCRIPTION = (
     "Submit your chess move in SAN (e.g. Nf3) or UCI (e.g. g1f3). "
@@ -139,10 +141,15 @@ LOOKUP_OPENING_DESCRIPTION = (
 )
 
 
-def book_layer(server: MCPServer, tools: Toolbox, report: Report) -> None:
-    @server.tool(name=LOOKUP_OPENING, description=LOOKUP_OPENING_DESCRIPTION)
-    def lookup_opening() -> str:
-        return report(tools.lookup_opening())
+def book_layer(book: OpeningBook) -> ToolSet:
+    """The ``+book`` layer, looking positions up in ``book`` (loaded at the edge, ADR-0025)."""
+
+    def register(server: MCPServer, tools: Toolbox, report: Report) -> None:
+        @server.tool(name=LOOKUP_OPENING, description=LOOKUP_OPENING_DESCRIPTION)
+        def lookup_opening() -> str:
+            return report(tools.lookup_opening(book))
+
+    return register
 
 
 def _with_layers(base: ToolSet, *layers: ToolSet) -> ToolSet:
@@ -161,18 +168,29 @@ BASE_TOOL_SETS: Mapping[str, ToolSet] = {
     "observe": observe_tool_set,
     "calculate": calculate_tool_set,
 }
-OPTIONAL_LAYERS: Mapping[str, tuple[ToolSet, ...]] = {
-    "": (),
-    "+memory": (memory_layer,),
-    "+book": (book_layer,),
-    "+memory+book": (memory_layer, book_layer),
-}
-STANDARD_TOOL_SETS: Mapping[str, ToolSet] = {
-    f"{name}{suffix}": _with_layers(base, *layers)
-    for name, base in BASE_TOOL_SETS.items()
-    for suffix, layers in OPTIONAL_LAYERS.items()
-}
-"""Every Tool set: each base set alone, and with the optional layers (ADR-0009)."""
+
+
+def optional_layers(book: OpeningBook) -> Mapping[str, tuple[ToolSet, ...]]:
+    """The optional layers by Tool set suffix; the ``+book`` layer looks up ``book``."""
+    return {
+        "": (),
+        "+memory": (memory_layer,),
+        "+book": (book_layer(book),),
+        "+memory+book": (memory_layer, book_layer(book)),
+    }
+
+
+def standard_tool_sets(book: OpeningBook) -> Mapping[str, ToolSet]:
+    """Every Tool set: each base set alone, and with the optional layers (ADR-0009)."""
+    return {
+        f"{name}{suffix}": _with_layers(base, *layers)
+        for name, base in BASE_TOOL_SETS.items()
+        for suffix, layers in optional_layers(book).items()
+    }
+
+
+TOOL_SET_NAMES = tuple(standard_tool_sets(OpeningBook(())))
+"""The standard Tool sets' names, which do not depend on the book (so an empty one serves here)."""
 
 
 def build_server(
@@ -218,11 +236,14 @@ class McpToolServer:
     """``ToolServer`` backed by the in-process KingsTurn MCP server.
 
     ``tool_sets`` maps each Tool set name to the registration of its Tools; the default is the
-    KingsTurn Tool sets, and tests pass their own to serve a Tool set the Game never uses.
+    KingsTurn Tool sets over the vendored Opening book (read here, at the edge, once per process),
+    and tests pass their own to serve a Tool set the Game never uses.
     """
 
-    def __init__(self, tool_sets: Mapping[str, ToolSet] = STANDARD_TOOL_SETS) -> None:
-        self._tool_sets = tool_sets
+    def __init__(self, tool_sets: Mapping[str, ToolSet] | None = None) -> None:
+        self._tool_sets = (
+            standard_tool_sets(lichess_opening_book()) if tool_sets is None else tool_sets
+        )
 
     @asynccontextmanager
     async def open(self, tools: Toolbox, tool_set: str) -> AsyncIterator[McpToolSession]:
