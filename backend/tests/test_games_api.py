@@ -22,7 +22,7 @@ from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import chess
 import pytest
@@ -37,8 +37,8 @@ from kingsturn.adapters.persistence.repositories import (
     SqlConfigurationRepository,
     SqlGameRepository,
 )
-from kingsturn.adapters.persistence.seed import HARNESS_VERSION_ID, seed_slice_one
-from kingsturn.adapters.persistence.tables import AgentRow, ExperimentRow, HarnessVersionRow
+from kingsturn.adapters.persistence.seed import seed_slice_one
+from kingsturn.adapters.persistence.tables import AgentRow, ExperimentRow
 from kingsturn.application.ports.model_client import (
     ModelRequest,
     ModelResponse,
@@ -439,35 +439,56 @@ def test_turn_messages_are_identical_for_agents_sharing_a_harness_version(
 # --- Notes (#23) --------------------------------------------------------------------------------
 
 
+HARNESS_DRAFT_FIELDS = (
+    "system_prompt",
+    "turn_message_template",
+    "no_tool_call_reminder",
+    "tool_set",
+    "tool_call_protocol",
+    "temperature",
+    "reasoning_effort",
+    "turn_budget",
+)
+"""The fields of a served Harness version that a new version's request repeats."""
+
+
 def add_test_experiment(
-    database: Database, harness_name: str, *, tool_set: str = "bare", protocol: str = "native"
+    api: TestClient,
+    database: Database,
+    harness_name: str,
+    *,
+    tool_set: str = "bare",
+    protocol: str = "native",
 ) -> None:
     """An Experiment whose two Agents play under a copy of native-bare-v1 named ``harness_name``,
     with the given Tool set and Tool-call protocol. Test setup only: no seeded Harness version uses
-    the Memory layer or the ``text`` protocol yet."""
+    the Memory layer or the ``text`` protocol yet.
+
+    The Harness version is made through ``POST /api/harness-versions`` (#160), so the test does
+    not depend on its table's columns. No endpoint makes an Experiment or Agents yet: those two
+    rows are still written directly."""
+    versions: list[dict[str, Any]] = api.get("/api/harness-versions").json()
+    [bare] = [version for version in versions if version["name"] == "native-bare-v1"]
+    response = api.post(
+        "/api/harness-versions",
+        json={
+            **{field: bare[field] for field in HARNESS_DRAFT_FIELDS},
+            "tool_set": tool_set,
+            "tool_call_protocol": protocol,
+            "name": harness_name,
+            "based_on_id": bare["id"],
+            "change_note": f"Test setup: the {tool_set} Tool set under the {protocol} protocol.",
+        },
+    )
+    assert response.status_code == 201, response.text
+    harness_version_id = UUID(response.json()["id"])
     with Session(database.engine) as session, session.begin():
-        bare = session.get(HarnessVersionRow, HARNESS_VERSION_ID)
-        assert bare is not None
-        harness = HarnessVersionRow(
-            id=uuid4(),
-            name=harness_name,
-            system_prompt=bare.system_prompt,
-            turn_message_template=bare.turn_message_template,
-            no_tool_call_reminder=bare.no_tool_call_reminder,
-            tool_set=tool_set,
-            tool_call_protocol=protocol,
-            temperature=1.0,
-            reasoning_effort=None,
-            max_model_calls=15,
-            max_output_tokens=8000,
-            max_illegal_move_attempts=3,
-            max_malformed_tool_calls=3,
-            max_note_chars=500,
-            created_at=datetime.now(UTC),
-        )
         agents = [
             AgentRow(
-                id=uuid4(), name=f"{model} · {harness_name}", model=model, harness_version=harness
+                id=uuid4(),
+                name=f"{model} · {harness_name}",
+                model=model,
+                harness_version_id=harness_version_id,
             )
             for model in ("gpt-4.1-mini", "Llama-3.3-70B-Instruct")
         ]
@@ -481,7 +502,7 @@ def add_test_experiment(
 def test_a_note_is_shown_in_the_same_agents_next_turn_and_served_on_both_turns(
     api: TestClient, fake: FakeModelClient, database: Database
 ) -> None:
-    add_test_experiment(database, "native-bare-memory-test", tool_set="bare+memory")
+    add_test_experiment(api, database, "native-bare-memory-test", tool_set="bare+memory")
     note = "Plan: push the g-pawn next."
     fake.add(
         Reply(tool_calls=(tool_call("write_note", {"text": note}, "call_note"),)),
@@ -518,7 +539,7 @@ def text_block(name: str, arguments: str) -> Reply:
 def test_a_game_plays_under_the_text_protocol_and_three_malformed_calls_forfeit_it(
     api: TestClient, fake: FakeModelClient, database: Database
 ) -> None:
-    add_test_experiment(database, "text-bare-test", protocol="text")
+    add_test_experiment(api, database, "text-bare-test", protocol="text")
     broken = Reply(content='<tool_call>\n{"name": "submit_move", "arguments": {"move": \n')
     fake.add(
         broken,

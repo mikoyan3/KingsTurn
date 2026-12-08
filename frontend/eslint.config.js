@@ -1,4 +1,5 @@
 import js from '@eslint/js'
+import jsxA11y from 'eslint-plugin-jsx-a11y-x'
 import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import globals from 'globals'
@@ -49,10 +50,16 @@ export default tseslint.config(
   { ignores: ['dist', 'coverage'] },
   {
     files: ['**/*.{ts,tsx}'],
-    extends: [js.configs.recommended, ...tseslint.configs.strict],
+    // Type-aware (CODING_STANDARDS TOOL-1, TS-13): the rules read the types of tsconfig.app.json
+    // and tsconfig.node.json through the TypeScript project service.
+    extends: [js.configs.recommended, ...tseslint.configs.strictTypeChecked],
     languageOptions: {
       ecmaVersion: 2023,
       globals: globals.browser,
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
     },
     plugins: {
       'react-hooks': reactHooks,
@@ -61,7 +68,30 @@ export default tseslint.config(
     rules: {
       ...reactHooks.configs.recommended.rules,
       'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
+      // Two options of strictTypeChecked loosened, each where the strict form adds noise, not safety:
+      // a number in a template string is deliberate formatting (`${count} Games`), and a void call
+      // in an arrow shorthand is React's handler idiom (`onClick={() => setOpen(true)}`).
+      // The rule's own defaults allow much more, so the strict settings are spelled out again.
+      '@typescript-eslint/restrict-template-expressions': [
+        'error',
+        {
+          allowAny: false,
+          allowArray: false,
+          allowBoolean: false,
+          allowNever: false,
+          allowNullish: false,
+          allowNumber: true,
+          allowRegExp: false,
+        },
+      ],
+      '@typescript-eslint/no-confusing-void-expression': ['error', { ignoreArrowShorthand: true }],
     },
+  },
+  {
+    // Accessibility (CODING_STANDARDS R-14). `eslint-plugin-jsx-a11y-x` is the eslint-community fork
+    // of `eslint-plugin-jsx-a11y`, whose releases don't support ESLint 10. Same rules, `-x` prefix.
+    files: ['**/*.tsx'],
+    ...jsxA11y.configs.recommended,
   },
   ...featureBoundaries,
   {

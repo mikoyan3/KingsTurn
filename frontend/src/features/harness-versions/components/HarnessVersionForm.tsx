@@ -65,7 +65,7 @@ export function HarnessVersionForm({
   const setBudget = (key: keyof TurnBudget, value: number) =>
     setDraft((current) => ({ ...current, turn_budget: { ...current.turn_budget, [key]: value } }))
 
-  function save(event: React.FormEvent) {
+  function save(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     if (note.trim() === '') {
       setNoteMissing(true)

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getJson, sendJson } from '@/shared/api/client.ts'
 
 /** The limits a Harness version puts on one Turn. */
@@ -104,8 +104,10 @@ export function useCreateHarnessVersion() {
 export function useHarnessDiff(leftId: string | null, rightId: string | null) {
   return useQuery({
     queryKey: ['harness-diff', leftId, rightId],
-    queryFn: ({ signal }) =>
-      getJson<HarnessDiff>(`/api/harness-versions/${leftId}/diff/${rightId}`, signal),
-    enabled: leftId !== null && rightId !== null,
+    queryFn:
+      leftId !== null && rightId !== null
+        ? ({ signal }) =>
+            getJson<HarnessDiff>(`/api/harness-versions/${leftId}/diff/${rightId}`, signal)
+        : skipToken,
   })
 }

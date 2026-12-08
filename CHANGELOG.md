@@ -218,15 +218,31 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   `HTTPException`. The OpenAPI document shows the `Problem` and `ValidationProblem` schemas and the
   codes each route can answer. The UI shows a sentence per code (e.g. "There is no Game with this ID.
   Check the link.") and the wrong fields for `validation_failed`.
+
+- Stricter frontend gates (#158). Both tsconfigs add `exactOptionalPropertyTypes` (and the node one
+  `noUncheckedIndexedAccess`). ESLint runs `typescript-eslint` `strictTypeChecked`, type-aware, and
+  the `jsx-a11y` recommended rules (new devDependency `eslint-plugin-jsx-a11y-x`, the eslint-community
+  fork that supports ESLint 10). Every new finding is fixed, none is disabled; the Game viewer's
+  "Referee's best move" label now names its switch with `htmlFor`. `npm run lint`, `typecheck` and
+  `format:check` run in CI. Nothing changes for the user.
+
 - The Game worker sleeps and runs the stale-Game sweep with anyio, not asyncio (#149). The
   dependency-rule test fails if the application layer imports `asyncio`; ADR-0015 is amended to
   allow asyncio only in the lifespan's background task and the python-chess engine adapter.
+
 - Typed HTTP dependencies and one injected clock (#150, audit PY-11, ARCH-1, GEN-9). Every route gets
   its repositories, the clock, the Model client and the Referee through typed FastAPI `Depends`
   providers in `adapters/http/dependencies.py`, the only module that reads `app.state`. The queue
   routes no longer import the games module's private helpers, and both queueing routes stamp a Game
   with the injected clock instead of `datetime.now`. Tests swap a dependency with
   `app.dependency_overrides`. The API is unchanged.
+
+- The backend's "claimed nothing" tests wait for worker polls, not the clock (#160, audit TEST-5,
+  TEST-2). The stop-after-current and Spending-cap tests wait for three polls of the Game worker
+  (`tests/worker_polls.py`, the `polls` fixture) instead of sleeping 0.2 s, so a slow runner can no
+  longer let them pass without a single poll; removing the claim guard makes them fail. Each worker
+  test gets its own fake clock from a function-scoped fixture, and the note and `text`-protocol tests
+  create their Harness version through `POST /api/harness-versions`.
 
 - Frontend tests mock the network with MSW (#161; new devDependency `msw` 3.x). `src/test/server.ts`
   serves default handlers (a healthy API, an idle queue, the Experiments and two Harness versions)

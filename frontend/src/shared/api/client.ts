@@ -27,7 +27,7 @@ export class ApiError extends Error {
 
 /** GET `path` and parse the JSON body. Throws an `ApiError` on a non-2xx response. */
 export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, { signal })
+  const response = await fetch(`${API_BASE_URL}${path}`, { signal: signal ?? null })
   if (!response.ok) throw await apiError(response, `GET ${path}`)
   return (await response.json()) as T
 }
