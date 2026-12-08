@@ -225,6 +225,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   The test-only `queue_game` port method and `truncate_all_tables` left `src` (tests queue through
   `queue_games`; the table-emptying helper lives in `tests/conftest.py` and quotes table names with
   the dialect), and every `# type: ignore` in `src` states its reason. The Tool texts are unchanged.
+
 - The frontend is organised by feature (#155): `src/app/`, `src/features/{games, harness-versions,
   queue, experiments}/` (each with an `index.ts` entry point), `src/shared/` and `src/test/`.
   `TurnBudget` belongs to harness-versions. ESLint's `no-restricted-imports` rejects imports into

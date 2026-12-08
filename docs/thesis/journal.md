@@ -61,6 +61,7 @@ reach-ins the audit lists (`querySelector('[aria-hidden]')`, `th[scope="col"]`) 
 what is hidden from or exposed to screen readers, which role queries cannot express.
 
 ---
+
 ## 2026-12-08 — Named values, one Turn-message render helper, no test-only code in src (#154, spec #146)
 
 **Built:** `render_turn_message` now raises one domain `TurnMessageTemplateError` for every error
