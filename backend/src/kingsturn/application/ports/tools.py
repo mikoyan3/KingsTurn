@@ -5,11 +5,11 @@ Tools from the KingsTurn MCP server and is the only code that knows MCP. The por
 ``Toolbox`` abstraction, not on the Turn's concrete Tools.
 """
 
-from collections.abc import Mapping
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
-from typing import Any, Final, Protocol
+from typing import Final, Protocol
 
+from kingsturn.application.ports.json_value import JsonObject
 from kingsturn.application.ports.model_client import FunctionDefinition
 from kingsturn.application.tool_call_outcome import ToolCallOutcome
 
@@ -81,9 +81,7 @@ class ToolSession(Protocol):
         """The Tools offered to the Model, as native function definitions."""
         ...
 
-    async def call(
-        self, name: str, arguments: Mapping[str, Any]
-    ) -> ToolCallOutcome | ServerRefusal:
+    async def call(self, name: str, arguments: JsonObject) -> ToolCallOutcome | ServerRefusal:
         """Run one Tool and return its outcome, or the refusal if the server refused the call."""
         ...
 

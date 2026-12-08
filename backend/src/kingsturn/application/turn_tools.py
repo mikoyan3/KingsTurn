@@ -12,11 +12,11 @@ Their exact text is part of the Tool set version (docs/thesis/experiments.md).
 """
 
 import json
-from collections.abc import Iterable, Mapping
-from typing import Any
+from collections.abc import Iterable
 
 import chess
 
+from kingsturn.application.ports.json_value import JsonObject
 from kingsturn.application.ports.tools import ServerRefusal, ToolSession
 from kingsturn.application.tool_call_outcome import (
     AcceptedMove,
@@ -57,7 +57,7 @@ def _malformed(reason: str) -> MalformedToolCall:
     return MalformedToolCall(result=f"{MALFORMED}{reason}", reason=reason)
 
 
-def _json_object(text: str) -> Mapping[str, Any] | None:
+def _json_object(text: str) -> JsonObject | None:
     try:
         value = json.loads(text)
     except json.JSONDecodeError:
