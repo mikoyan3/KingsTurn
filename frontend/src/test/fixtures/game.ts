@@ -1,5 +1,5 @@
-import type { Experiment } from '@/api/experiments.ts'
-import type { Game, ModelCall, ToolCall, Turn } from '@/api/games.ts'
+import type { Experiment } from '@/features/experiments'
+import type { Game, ModelCall, ToolCall, Turn } from '@/features/games'
 
 /**
  * A recorded Game, shaped like `GET /api/games/{id}`: 1. e4 e5 2. Nf3, then Black forfeits by

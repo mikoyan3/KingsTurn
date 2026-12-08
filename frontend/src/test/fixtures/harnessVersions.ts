@@ -1,4 +1,4 @@
-import type { HarnessVersion } from '@/api/harnessVersions.ts'
+import type { HarnessVersion } from '@/features/harness-versions'
 
 const budget = {
   max_model_calls: 15,

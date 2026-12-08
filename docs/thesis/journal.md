@@ -53,6 +53,125 @@ existing suite and the golden Tool texts staying byte-identical.
 **Open questions:** the preview now derives the sample side's colour name from the board with
 `chess.COLOR_NAMES`, one more copy of colour naming until #168 brings the one colour helper. The frontend's literal `'submit_move'`
 (`lib/toolCalls.ts`) is left to the generated-client work.
+## 2026-12-08 — API requests never block a Game in progress (#148, from #146)
+
+**What:** three `async def` paths did synchronous SQLAlchemy work on the event loop that the Game
+worker shares: queueing a Game (`POST /api/games`), creating a Harness version, and requesting an
+evaluation (the route's existence check, and the Referee service's read and write). Queueing became a
+plain `def` handler, which FastAPI runs in its threadpool. The other two must stay async (preview
+calls the MCP Tool server; the Referee's search is async), so their repository calls go through
+`anyio.to_thread.run_sync`. The anyio call sits in the application layer, which ADR-0015 already
+allows.
+
+**Why it matters for the thesis:** the worker's latency measurements (model-call latency, Turn
+duration) are taken on that loop. A request holding the loop during a database round trip would add
+its time to whatever the worker was waiting on. That is noise in a measured variable that nothing in
+the stored data would reveal.
+
+**How it is tested:** each request is held inside a repository call by a gated wrapper around the
+real PostgreSQL repository. The test then waits for three more worker polls. Before the fix the
+polls never came and the wait timed out; afterwards they arrive within milliseconds. The worker
+announces each poll through a new `polled` callback (`AppDependencies.worker_polled`), so the test
+waits on events and never sleeps. #160 can reuse this signal for the "claimed nothing" tests.
+
+**What was surprising:**
+
+- **The bug was invisible to every existing test.** A database call takes milliseconds locally, so
+  no test could notice a stalled loop. Only holding the call open makes the stall observable.
+- **"Stop after current Game" made a clean test bed.** A stopped queue is still polled, so the worker
+  polls continuously without playing anything. No Game has to be scripted around the test.
+- **The Referee service had the same flaw in the worker itself.** `GameEvaluator` read and stored
+  synchronously in an `async` method. The worker evaluates Games one at a time, so this did not stall
+  a Game, but its two database calls briefly held up any API request arriving at that moment. The
+  same fix covers it.
+
+**Open questions:**
+
+- The gate swaps a repository on `app.state`. Once #150 introduces typed `Depends` providers, the
+  test should use `dependency_overrides` instead.
+- Should a test guard against new `async def` handlers that call repositories directly (an AST check
+  like the dependency-rule test), or are the behaviour tests and review enough?
+
+## 2026-12-08 — The Tools announce the draws the Game claims (#147, from #146)
+
+**What:** `try_move` and `get_game_state` now judge "is the Game over" with `game_outcome`, the same
+domain function that ends the Game. A `try_move` into a threefold repetition says `Status: threefold
+repetition. The game is drawn.`, and `get_game_state` in a position where the Game is over adds that
+status line as a ninth line. The Referee's search in the Game evaluation now calls `game_outcome` too,
+instead of its own `is_checkmate` / `is_game_over(claim_draw=True)` pair. The `observe` and `calculate`
+Tool sets are version 2 (experiments.md, research design §6).
+
+**Why:** the standards audit found the Tools used python-chess's `board.outcome()` without claims, so
+they knew only fivefold repetition and the 75-move rule, while the Game ends at the first claimable draw.
+An Agent could be told "White to move" in a position where its Game was over. That is a rules bug in the
+experiment, not only a style finding, because RQ2 compares how Agents use exactly these Tools.
+
+**What was surprising:**
+
+- **"Can be claimed" reaches one ply further than expected.** python-chess lets a draw be claimed when
+  the side to move *has a move* that would make the third repetition or the hundredth halfmove. So the
+  Game ends one ply before the repetition happens, when such a move exists (the existing evaluation test
+  already showed this: the knight shuffle ends after 7 Moves, not 8). For the Tools this means a
+  `try_move` can say `threefold repetition` about a position that has occurred only twice, because the
+  opponent could repeat it next. That is what the Game would do, so it is correct, but an Agent that
+  counts occurrences with `get_game_state` may find the wording odd.
+- **In a real Game, `get_game_state` never shows the new line.** The Game ends before any Turn starts in
+  a drawn position, so the fifty-move test uses a hand-built position (standalone mode can reach it).
+  The bug that mattered in play was always `try_move`.
+- **The Referee's search already behaved the same.** `is_game_over(claim_draw=True)` and
+  `outcome(claim_draw=True)` agree, so that part was a refactor with the existing threefold evaluation test
+  as its guard, not a red test.
+
+**Stored Games check:** `scripts/find_unannounced_draws.py` replays every stored Game and re-judges each
+valid `try_move` and `get_game_state` call with `game_outcome`; it reports the calls whose position the
+Game ends in while the stored text did not say so. Run on 2026-12-08 against a copy of the local
+development database (volume `kingsturn_db-data`, copied so the running stacks were not touched):
+`Games checked: 0. Tool calls that missed the ending: 0.` The local database has no Games and no tool
+calls at all, so there was nothing to be affected. A smoke run on hand-made data flagged the expected
+calls (a v1 `try_move` into threefold, and a `get_game_state` where a repeating move was available).
+
+**Open questions:**
+
+- Run the script against the Azure database (`psql-kingsturn-pol`) before any v1 `observe` or
+  `calculate` Games are pooled with v2 Games. As far as the seeds show, every Harness version so far uses
+  `bare`, which has neither Tool, so no stored Game should be affected.
+- Should the status line say *why* a draw is reached before the third occurrence ("the opponent can
+  repeat the position")? Left as is: the Game's Termination is `threefold_repetition` either way.
+
+## 2026-12-08 — The frontend organised by feature, with enforced entry points (#155)
+
+**Built:** `frontend/src` moved from folders by file type (`api/`, `components/`, `pages/`, `lib/`) to
+`app/`, `features/{games, harness-versions, queue, experiments}/`, `shared/` and `test/`, as the
+standards audit proposed (ARCH-1, ARCH-2, ARCH-6). Every file moved with `git mv`; only import paths
+changed, plus `TurnBudget`, which moved from the experiments API to harness-versions, where it is
+defined. Each feature has an `index.ts`, and ESLint's `no-restricted-imports` rejects any other way in.
+
+**Why this way:** each new screen (#29, #30, #32, #33) would have added files to folders every feature
+shares; with feature folders, an agent working one ticket reads and changes one folder. The rule is
+enforced by the linter rather than by review, because review is exactly where such drift slips
+through. The rule was written test-first: `eslint.config.test.ts` lints snippets as if they sat in a
+feature folder, through ESLint's Node API, and failed (no rule reported) before the rule existed.
+
+**Surprises / problems:** `no-restricted-imports` matches import strings, not resolved files, so
+"another feature's internals" has two shapes to catch: an alias path past the feature's name
+(`@/features/queue/api.ts`) and a relative path that climbs into a sibling feature
+(`../../queue/api.ts`). The second needs to know which feature the importing file is in, so the config
+builds one block per feature folder (ESLint replaces a rule's options per block instead of merging
+them). The rule does not see dynamic `import()`, which matters for the one there is: the Game viewer's
+code splitting (#129) now loads the whole games entry point lazily. That stays correct only while no
+other module imports games' values, so the architecture doc says so. A test that the lazy Game viewer
+shows "Loading…" (`App.test.tsx`) fails intermittently on this machine both before and after the move,
+because it waits on a real 1 s timeout while Vite transforms the viewer; #161 (no real timers) covers it.
+
+**AI-assisted development notes:** an implementer subagent did the move from the audit's proposed
+layout; the placeholder screens (Models, Spending, Compare) went to `app/placeholders/` instead of
+empty features, so a feature folder appears with its ticket.
+
+**Open questions:** should the placeholder screens become feature folders now, so the screen tickets
+only fill them in? Would `eslint-plugin-boundaries` be worth a dependency once there are seven
+features?
+
+---
 
 ## 2026-12-08 — Retrospective over 20 agent sessions: fixing the environment, not the code
 
@@ -2454,49 +2573,3 @@ test value were found.
 - Are the GHCR image packages still private? They keep their own visibility, but the CLI token lacked
   `read:packages`, so this was not checked. Check under GitHub → Packages.
 - Should the issue-graph schedule become less frequent anyway, to be a good citizen on free runners?
-
-## 2026-12-08: The Tools announce the draws the Game claims (#147, from #146)
-
-**What:** `try_move` and `get_game_state` now judge "is the Game over" with `game_outcome`, the same
-domain function that ends the Game. A `try_move` into a threefold repetition says `Status: threefold
-repetition. The game is drawn.`, and `get_game_state` in a position where the Game is over adds that
-status line as a ninth line. The Referee's search in the Game evaluation now calls `game_outcome` too,
-instead of its own `is_checkmate` / `is_game_over(claim_draw=True)` pair. The `observe` and `calculate`
-Tool sets are version 2 (experiments.md, research design §6).
-
-**Why:** the standards audit found the Tools used python-chess's `board.outcome()` without claims, so
-they knew only fivefold repetition and the 75-move rule, while the Game ends at the first claimable draw.
-An Agent could be told "White to move" in a position where its Game was over. That is a rules bug in the
-experiment, not only a style finding, because RQ2 compares how Agents use exactly these Tools.
-
-**What was surprising:**
-
-- **"Can be claimed" reaches one ply further than expected.** python-chess lets a draw be claimed when
-  the side to move *has a move* that would make the third repetition or the hundredth halfmove. So the
-  Game ends one ply before the repetition happens, when such a move exists (the existing evaluation test
-  already showed this: the knight shuffle ends after 7 Moves, not 8). For the Tools this means a
-  `try_move` can say `threefold repetition` about a position that has occurred only twice, because the
-  opponent could repeat it next. That is what the Game would do, so it is correct, but an Agent that
-  counts occurrences with `get_game_state` may find the wording odd.
-- **In a real Game, `get_game_state` never shows the new line.** The Game ends before any Turn starts in
-  a drawn position, so the fifty-move test uses a hand-built position (standalone mode can reach it).
-  The bug that mattered in play was always `try_move`.
-- **The Referee's search already behaved the same.** `is_game_over(claim_draw=True)` and
-  `outcome(claim_draw=True)` agree, so that part was a refactor with the existing threefold evaluation test
-  as its guard, not a red test.
-
-**Stored Games check:** `scripts/find_unannounced_draws.py` replays every stored Game and re-judges each
-valid `try_move` and `get_game_state` call with `game_outcome`; it reports the calls whose position the
-Game ends in while the stored text did not say so. Run on 2026-12-08 against a copy of the local
-development database (volume `kingsturn_db-data`, copied so the running stacks were not touched):
-`Games checked: 0. Tool calls that missed the ending: 0.` The local database has no Games and no tool
-calls at all, so there was nothing to be affected. A smoke run on hand-made data flagged the expected
-calls (a v1 `try_move` into threefold, and a `get_game_state` where a repeating move was available).
-
-**Open questions:**
-
-- Run the script against the Azure database (`psql-kingsturn-pol`) before any v1 `observe` or
-  `calculate` Games are pooled with v2 Games. As far as the seeds show, every Harness version so far uses
-  `bare`, which has neither Tool, so no stored Game should be affected.
-- Should the status line say *why* a draw is reached before the third occurrence ("the opponent can
-  repeat the position")? Left as is: the Game's Termination is `threefold_repetition` either way.
