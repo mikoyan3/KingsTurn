@@ -218,6 +218,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   routes no longer import the games module's private helpers, and both queueing routes stamp a Game
   with the injected clock instead of `datetime.now`. Tests swap a dependency with
   `app.dependency_overrides`. The API is unchanged.
+
 - Frontend tests mock the network with MSW (#161; new devDependency `msw` 3.x). `src/test/server.ts`
   serves default handlers (a healthy API, an idle queue, the Experiments and two Harness versions)
   and each test overrides only what differs; an unhandled request fails the test. One typed fixture

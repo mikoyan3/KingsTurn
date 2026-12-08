@@ -61,6 +61,7 @@ TDD skill's seam was the HTTP API against real PostgreSQL.
   to settle on one alias.
 - The providers are plain `def`s, so FastAPI runs each in its threadpool. They do no I/O, so `async
   def` would avoid the hops; it has not mattered at this request rate.
+
 ## 2026-12-08 — Frontend tests on MSW, shared fixtures and no real timers (#161, from #146)
 
 **Built:** the frontend tests now mock the network with MSW instead of four hand-written `fetch`
