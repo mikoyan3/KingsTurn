@@ -12,6 +12,7 @@ import chess
 
 from kingsturn.domain.move_quality import MoveJudgement, MoveQualityTotals, Score, totals
 from kingsturn.domain.referee import RefereeSettings
+from kingsturn.domain.sides import color_name
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -48,5 +49,5 @@ class GameEvaluation:
 
     def totals(self, color: chess.Color | None = None) -> MoveQualityTotals:
         """Totals of one side's Moves (``chess.WHITE``/``chess.BLACK``), or of the whole Game."""
-        wanted = None if color is None else chess.COLOR_NAMES[color]
+        wanted = None if color is None else color_name(color)
         return totals(m.judgement for m in self.moves if wanted in (None, m.color))

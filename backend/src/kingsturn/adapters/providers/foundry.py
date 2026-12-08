@@ -62,7 +62,7 @@ BODY_EXCERPT_CHARS = 200
 
 TokenProvider = Callable[[], str]
 AsyncSleep = Callable[[float], Awaitable[None]]
-Clock = Callable[[], float]
+MonotonicClock = Callable[[], float]
 Jitter = Callable[[], float]
 
 
@@ -88,7 +88,7 @@ class FoundryModelClient:
         http_client: httpx.AsyncClient | None = None,
         max_attempts: int = 5,
         sleep: AsyncSleep = anyio.sleep,
-        clock: Clock = time.monotonic,
+        clock: MonotonicClock = time.monotonic,
         jitter: Jitter = random.random,
         deadline_seconds: float = DEFAULT_DEADLINE_SECONDS,
     ) -> None:

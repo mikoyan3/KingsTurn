@@ -18,6 +18,44 @@ Entry template:
 
 ---
 
+## 2026-12-08 — Domain helpers in the domain; the Opening book is read at the edge (#168, spec #146)
+
+**Built:** the pure chess facts the Tools report (`material`, `occurrences`, `attackers`) moved from
+`application/turn_tools.py` to `domain/board_facts.py`; `attackers` now returns `Attacker` values
+(piece, square, pinned, en passant) and the Tools only word them. Side names come from
+`domain/sides.py`: `color_name` ("white", how Turns and Evaluated moves are recorded) and `side_name`
+("White", how texts name a side), replacing five copies. The wall-clock type is one `Clock` alias in
+`application/ports/clock.py`; the Foundry client's monotonic one is renamed `MonotonicClock`. The
+Harness comparison's frozen dataclasses hold tuples. The Opening book's file reading moved to
+`adapters/opening_book.py`, with the vendored files; `McpToolServer` holds the book and the `+book`
+layer passes it to `lookup_opening` (ADR-0025 amended).
+
+**Why this way:** the audit found the domain reading package files (against ADR-0002) and the Tools
+doing domain work. The open question was how the book reaches the Tools. Passing it to `TurnTools`'s
+constructor would have meant threading it through `play_turn`, the Game runner, the Game worker, the
+preview and about twenty test call sites: exactly the wiring ADR-0025 rejected, and a conflict magnet
+for the parallel test-support ticket (#162). The MCP adapter already owns the Tool set layers, so the
+`+book` layer is the natural holder: `book_layer(book)` registers `lookup_opening` and calls
+`tools.lookup_opening(book)`. The cost is that the `Toolbox` port's method takes an argument the Model
+never sees. Two side-name helpers rather than a `Side` enum: the recorded colour is a plain `str` in
+the read model, the API and the database, and an enum there is the Primitive Obsession smell the audit
+lists separately, a wider change than this ticket.
+
+**Surprises / problems:** the first draft of the no-file-I/O test used `str.startswith` on module
+names, which would also have flagged any module whose name begins with `io` or `os`; it now compares
+the top-level package. The standalone MCP server needs the Tool set names before it knows which book
+to load, so `TOOL_SET_NAMES` is built over an empty book (the names do not depend on it). Making the
+book eager in `McpToolServer()` means the API pays the 3–4 s parse at start-up rather than inside the
+first Turn that calls `lookup_opening`, the warm-up ADR-0025 already suggested.
+
+**AI-assisted development notes:** implemented by a subagent under spec #146's brief, test first: the
+dependency-rule test was red on `domain/opening_book.py imports ['importlib.resources']`, and the
+board-facts tests on the missing module. The golden Tool-text tests were the safety net for the
+moves and passed without edits.
+
+**Open questions:** should the recorded colour become a `Side` `StrEnum` across the read model and API
+(the audit's Primitive Obsession smell)? Should the `Toolbox` port take the book at construction
+instead, if a later change threads a Turn context through the runner anyway?
 ## 2026-12-08 — Backend test support modules, builders, and one behaviour per test (#162, from #146)
 
 **Built:** the helpers that test modules copied or imported from each other moved into support

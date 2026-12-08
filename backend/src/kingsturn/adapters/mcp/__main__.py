@@ -12,7 +12,8 @@ from collections.abc import Sequence
 
 import chess
 
-from kingsturn.adapters.mcp.server import STANDARD_TOOL_SETS, build_server
+from kingsturn.adapters.mcp.server import TOOL_SET_NAMES, build_server, standard_tool_sets
+from kingsturn.adapters.opening_book import lichess_opening_book
 from kingsturn.application.tool_call_outcome import ToolCallOutcome
 from kingsturn.application.turn_tools import TurnTools
 
@@ -22,7 +23,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         prog="python -m kingsturn.adapters.mcp",
         description="Serve the KingsTurn Tools for one position over stdio.",
     )
-    parser.add_argument("--tool-set", choices=sorted(STANDARD_TOOL_SETS), default="calculate")
+    parser.add_argument("--tool-set", choices=sorted(TOOL_SET_NAMES), default="calculate")
     parser.add_argument("--fen", default=chess.STARTING_FEN, help="The starting position.")
     parser.add_argument("--moves", nargs="*", default=[], help="UCI moves played from the FEN.")
     arguments = parser.parse_args(argv)
@@ -40,7 +41,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     def report(outcome: ToolCallOutcome) -> str:
         return outcome.result
 
-    server = build_server(TurnTools(board), arguments.tool_set, STANDARD_TOOL_SETS, report)
+    tool_sets = standard_tool_sets(lichess_opening_book())
+    server = build_server(TurnTools(board), arguments.tool_set, tool_sets, report)
     server.run(transport="stdio")
 
 

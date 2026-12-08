@@ -9,14 +9,13 @@ A draft is stored only if it can be previewed, so a version that could never be 
 Tool set, a template that does not render) is refused before it exists.
 """
 
-from collections.abc import Callable
 from dataclasses import dataclass, replace
-from datetime import datetime
 from uuid import UUID, uuid4
 
 import chess
 from anyio import to_thread
 
+from kingsturn.application.ports.clock import Clock
 from kingsturn.application.ports.harness_versions import (
     HarnessVersionEntry,
     HarnessVersionRepository,
@@ -31,6 +30,7 @@ from kingsturn.domain.harness import (
     TurnSituation,
     render_turn_message,
 )
+from kingsturn.domain.sides import side_name
 
 SAMPLE_MOVES = ("e4", "e5", "Nf3")
 """The preview's sample position: after 1. e4 e5 2. Nf3, Black to move."""
@@ -78,7 +78,7 @@ async def preview_harness_version(draft: HarnessVersion, tool_server: ToolServer
     names = tuple(function.name for function in functions)
     situation = TurnSituation(
         fen=board.fen(),
-        side_to_move=chess.COLOR_NAMES[board.turn].capitalize(),
+        side_to_move=side_name(board.turn),
         move_number=board.fullmove_number,
         opponent_last_move=SAMPLE_MOVES[-1],
         note=SAMPLE_NOTE if WRITE_NOTE in names else None,
@@ -105,7 +105,7 @@ async def create_harness_version(
     *,
     based_on_id: UUID,
     change_note: str,
-    now: Callable[[], datetime],
+    now: Clock,
 ) -> HarnessVersionEntry:
     """Store ``draft`` as a new version made from ``based_on_id``, under a fresh id.
 

@@ -10,13 +10,12 @@ draw by the rules (stalemate, insufficient material, or a draw that can be claim
 ends the Game on) scores 0 centipawns.
 """
 
-from collections.abc import Callable
-from datetime import datetime
 from uuid import UUID, uuid4
 
 import chess
 from anyio import to_thread
 
+from kingsturn.application.ports.clock import Clock
 from kingsturn.application.ports.evaluations import EvaluationRepository
 from kingsturn.application.ports.games import GameRepository
 from kingsturn.application.ports.referee import Referee
@@ -30,8 +29,6 @@ from kingsturn.domain.move_quality import (
     judge_move,
 )
 from kingsturn.domain.referee import REFEREE_SETTINGS_V1, RefereeSettings
-
-Clock = Callable[[], datetime]
 
 
 class GameNotEvaluable(Exception):  # noqa: N818 - domain wording
