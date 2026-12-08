@@ -10,13 +10,26 @@
       uv    Python toolchain    Python 3.13, dependencies, scripts
       azd   Azure Developer CLI provisioning + deployment
       bicep (via az)            infrastructure as code
+      claude                    Claude Code CLI, the project's plugins, language servers, user settings
+
+    It also creates .env from .env.example when .env is missing.
+    Not installed here (install them by hand first): Git, Docker Desktop, Node.js LTS, Azure CLI.
+    Full walkthrough: docs/guides/new-machine-setup.md
+
+.PARAMETER ClaudeOnly
+    Run only the Claude Code part (plugins, language servers, user settings). Use it after
+    .claude/settings.json gains a plugin.
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File scripts\bootstrap-dev.ps1
+
+.EXAMPLE
+    powershell -ExecutionPolicy Bypass -File scripts\bootstrap-dev.ps1 -ClaudeOnly
 #>
 [CmdletBinding()]
-param()
+param([switch]$ClaudeOnly)
 $ErrorActionPreference = 'Stop'
+$RepoRoot = Split-Path -Parent $PSScriptRoot
 
 function Test-Tool([string]$Name) { [bool](Get-Command $Name -ErrorAction SilentlyContinue) }
 
@@ -26,6 +39,98 @@ function Update-SessionPath {
 }
 
 function Write-Step([string]$Text) { Write-Host "`n==> $Text" -ForegroundColor Cyan }
+
+function Install-ClaudeSetup {
+    # --- Claude Code CLI (the desktop app does not put `claude` on PATH by itself) ------------
+    Write-Step 'Claude Code CLI'
+    if (Test-Tool claude) {
+        Write-Host "already installed: $(claude --version)"
+    } else {
+        powershell -NoProfile -ExecutionPolicy Bypass -Command 'irm https://claude.ai/install.ps1 | iex'
+        Update-SessionPath
+        $local = Join-Path $env:USERPROFILE '.local\bin'
+        if ($env:Path -notlike "*$local*") { $env:Path += ";$local" }
+    }
+
+    # --- Plugins declared in .claude/settings.json --------------------------------------------
+    # Trusting the folder in Claude Code also offers these; installing them here means the first
+    # session already has every skill. Marketplaces go to .claude/settings.local.json (git-ignored).
+    Write-Step 'Claude Code plugins (from .claude/settings.json)'
+    $project = Get-Content (Join-Path $RepoRoot '.claude\settings.json') -Raw | ConvertFrom-Json
+    Push-Location $RepoRoot
+    try {
+        $known = (claude plugin marketplace list 2>&1) -join "`n"
+        $marketplaces = @{ 'claude-plugins-official' = 'anthropics/claude-plugins-official' }
+        foreach ($p in $project.extraKnownMarketplaces.PSObject.Properties) {
+            $marketplaces[$p.Name] = $p.Value.source.repo
+        }
+        foreach ($name in $marketplaces.Keys) {
+            if ($known -match [regex]::Escape($name)) {
+                Write-Host "marketplace already known: $name"
+            } else {
+                claude plugin marketplace add $marketplaces[$name] --scope local
+                if ($LASTEXITCODE -ne 0) { Write-Warning "could not add marketplace $name" }
+            }
+        }
+        foreach ($p in $project.enabledPlugins.PSObject.Properties) {
+            if (-not $p.Value) { continue }
+            Write-Host "installing $($p.Name) ..."
+            claude plugin install $p.Name --scope project
+            if ($LASTEXITCODE -ne 0) { Write-Warning "could not install $($p.Name)" }
+        }
+    } finally {
+        Pop-Location
+    }
+
+    # --- Language servers used by the pyright-lsp and typescript-lsp plugins ------------------
+    Write-Step 'Language servers (pyright, typescript-language-server)'
+    if (Test-Tool npm) {
+        foreach ($tool in @('pyright', 'typescript-language-server')) {
+            if (Test-Tool $tool) { Write-Host "already installed: $tool" }
+            else { npm install -g $tool typescript }
+        }
+    } else {
+        Write-Warning 'npm not found: install Node.js LTS from nodejs.org, then re-run with -ClaudeOnly'
+    }
+
+    # --- Recommended user settings (only keys you have not set yourself are added) ------------
+    Write-Step 'Claude Code user settings (~/.claude/settings.json)'
+    $userDir = Join-Path $env:USERPROFILE '.claude'
+    $userFile = Join-Path $userDir 'settings.json'
+    New-Item -ItemType Directory -Force $userDir | Out-Null
+    $user = if (Test-Path $userFile) { Get-Content $userFile -Raw | ConvertFrom-Json } else { New-Object PSObject }
+    $wanted = Get-Content (Join-Path $PSScriptRoot 'claude\user-settings.json') -Raw | ConvertFrom-Json
+    $added = @()
+    foreach ($p in $wanted.PSObject.Properties) {
+        if (-not ($user.PSObject.Properties.Name -contains $p.Name)) {
+            $user | Add-Member -NotePropertyName $p.Name -NotePropertyValue $p.Value
+            $added += $p.Name
+        }
+    }
+    if ($added.Count -gt 0) {
+        # UTF-8 without BOM: Windows PowerShell's -Encoding utf8 would add one
+        [IO.File]::WriteAllText($userFile, ($user | ConvertTo-Json -Depth 20), (New-Object Text.UTF8Encoding $false))
+        Write-Host "added: $($added -join ', ')"
+    } else {
+        Write-Host 'nothing to add'
+    }
+}
+
+if ($ClaudeOnly) {
+    Install-ClaudeSetup
+    Write-Step 'Done: start a new Claude Code session (or run /reload-plugins) to load the plugins'
+    return
+}
+
+# --- .env --------------------------------------------------------------------------------------
+Write-Step '.env (local configuration, git-ignored)'
+$envFile = Join-Path $RepoRoot '.env'
+if (Test-Path $envFile) {
+    Write-Host 'already present'
+} else {
+    Copy-Item (Join-Path $RepoRoot '.env.example') $envFile
+    Write-Host 'created from .env.example: fill in any keys you need'
+}
 
 # --- GitHub CLI --------------------------------------------------------------------------------
 Write-Step 'GitHub CLI (gh)'
@@ -79,6 +184,8 @@ az account show --query '{subscription:name, user:user.name}' -o table 2>$null
 if ($LASTEXITCODE -ne 0) { az login }
 azd auth login --check-status 2>$null
 if ($LASTEXITCODE -ne 0) { azd auth login }
+
+Install-ClaudeSetup
 
 Write-Step 'Done'
 Write-Host 'Open a NEW terminal so PATH changes apply everywhere, then:'

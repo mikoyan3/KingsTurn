@@ -4,6 +4,11 @@ A **skill** is a packaged set of instructions Claude loads for a specific kind o
 automatically when the task matches; others only run when *you* type `/<name>` (marked 👤 below).
 A **plugin** bundles skills, slash commands, sub-agents, hooks and MCP servers (tool connections).
 
+> **Where they come from:** the project's plugins are declared in `.claude/settings.json`, so a trusted
+> clone on any machine and any Claude account gets the same set (see
+> [new-machine-setup.md](new-machine-setup.md)). Connectors such as Context7 and Microsoft Learn, and the
+> Anthropic skills (docs, pdf, docx…), belong to the Claude account and are turned on per account.
+
 > Rule of thumb: you drive the *process* skills (grill → spec → tickets → implement → review);
 > Claude pulls in the *domain* skills (Docker, Azure, UI, dataviz) on its own when the work touches them.
 

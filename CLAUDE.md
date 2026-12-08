@@ -52,6 +52,31 @@ uv run scripts/gh/frontier.py        # list GitHub issues that are ready and unb
     writes the step-by-step portal guide in `docs/guides/`. Once the owner has built a kind of resource
     (e.g. a Container App), Claude may create or change more of that kind with the Azure CLI, and documents
     the commands. See ADR-0011.
+11. **Decisions go into the thesis docs in the same turn**: every design or methodology decision the
+    owner and Claude agree on is written into `docs/thesis/research-design.md` (one section per decision:
+    the choice, the reasoning, the alternatives rejected), plus an ADR or `CONTEXT.md` entry where it
+    applies. Do not batch them up for later.
+
+## Working context
+
+These facts used to live in Claude's per-machine memory; they are here so every machine and account
+gets them from `git clone`.
+
+- **Owner:** master's thesis student (ETF Belgrade). Prefers doing things properly over doing them fast,
+  and wants a senior-level workflow (issue graph, TDD, CI/CD, reviews). The thesis is written in
+  Serbian; the app UI, code and docs stay in English.
+- **Machines:** Windows 10 without `winget`; install tools from their official installers (see
+  `scripts/bootstrap-dev.ps1`). Development happens on more than one machine — see
+  `docs/guides/new-machine-setup.md`.
+- **Azure for Students subscription:** a policy allows only the regions `italynorth`, `belgiumcentral`,
+  `denmarkeast`, `francecentral` and `polandcentral`. The default is `francecentral`; PostgreSQL lives in
+  `polandcentral` (`psql-kingsturn-pol`) because B1ms was unavailable in France Central and Italy North.
+  Credit is limited: never pick a SKU larger than B1ms for the database, prefer scale-to-zero, use GHCR
+  instead of ACR, and **state the cost before provisioning anything**. Create Container Apps environments
+  with the CLI (`--environment-mode WorkloadProfiles`); the portal wizard makes Express ones.
+- **Editing files on Windows:** do not edit files through `python - <<'EOF'` heredocs in Git Bash when the
+  text contains backslash escapes (`\n` turns into a real newline) — use the Edit/Write tools. After any
+  scripted edit, check that line endings are still LF.
 
 ## Definition of Done (documentation is part of done)
 

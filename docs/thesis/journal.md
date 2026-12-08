@@ -18,6 +18,42 @@ Entry template:
 
 ---
 
+## 2026-12-08 — Portable Claude Code setup for a second machine (#175)
+
+**Built:** development continues on a second Windows machine, signed in to a different Claude
+subscription. `.claude/settings.json` now declares the 12 plugins the project uses and the 4 marketplaces
+beyond the official one. The `attribution` setting blanks the commit and PR attribution, so the "no AI
+attribution" rule (CLAUDE.md rule 8) is enforced by the tool, not just remembered. The rules that lived
+only in Claude's per-machine memory moved into `CLAUDE.md`: decisions go into `research-design.md`
+immediately; the Azure region policy and cost limits; the owner's context; the heredoc pitfall.
+`bootstrap-dev.ps1` gained a Claude part (CLI, marketplaces, plugins, language servers, user settings,
+`.env`) and a `-ClaudeOnly` switch. `docs/guides/new-machine-setup.md` walks through the rest.
+
+**Why this way:** the Claude setup sat in three places, and only one of them travelled with `git clone`.
+Most plugins had been added from the claude.ai plugin directory, so they were tied to the account. On
+another subscription they would have to be found and clicked again, one by one. Declaring them in project
+settings makes the repo the single source of truth. Every one of them also exists in a public git
+marketplace (`anthropics/claude-plugins-official`, `anthropics/knowledge-work-plugins`, `docker/skills`,
+`xiaolai/grill-for-claude`, `nextlevelbuilder/ui-ux-pro-max-skill`). Memory notes are keyed to the
+folder path on one machine, so `CLAUDE.md` is the right home for any rule meant to last.
+
+**Surprises / problems:** project-level marketplaces apply only once the folder is trusted, and they are
+ignored without any message before that. The bootstrap script therefore adds them explicitly too, at
+`--scope local`, so the git-ignored `settings.local.json` receives the declaration and the committed file
+does not. The script was tested end to end with `USERPROFILE` pointed at an empty folder: all 5
+marketplaces were added and all 12 plugins installed. Account-level connectors (Context7, Microsoft
+Learn) and Anthropic's own skills cannot be declared in a repo at all; the guide lists them as a manual
+step.
+
+**AI-assisted development notes:** Claude found the plugins' real sources by reading each synced plugin's
+`plugin.json` and the official marketplace index, not by guessing repository names. Context7 confirmed the
+`extraKnownMarketplaces`/`enabledPlugins`/`attribution` settings and the `claude plugin` CLI.
+
+**Open questions:** if the second account also adds the same plugins from the directory, every skill
+loads twice. The guide warns about this; a hook that detects duplicates would be overkill for now.
+
+---
+
 ## 2026-12-07 — Notes in the Game viewer (#136, follow-up to #23)
 
 **Built:** the Turn trace shows two optional blocks: "Note received" after the Turn message and "Note
