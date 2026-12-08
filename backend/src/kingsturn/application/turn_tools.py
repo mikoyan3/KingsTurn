@@ -127,11 +127,15 @@ class TurnTools:
         return ValidToolCall(self._board.root().variation_san(self._board.move_stack))
 
     def get_game_state(self) -> ToolCallOutcome:
-        """Side to move, check, castling rights, en passant, repetitions, clock and material."""
+        """Side to move, check, castling rights, en passant, repetitions, clock and material.
+
+        A ninth line, the status line ``try_move`` gives, is added only when the Game is over here.
+        """
         board = self._board
         en_passant = None
         if board.ep_square is not None and board.has_legal_en_passant():
             en_passant = chess.square_name(board.ep_square)
+        ending = _ending(board)
         return ValidToolCall(
             "\n".join(
                 [
@@ -145,6 +149,7 @@ class TurnTools:
                     f"Halfmove clock (50-move rule): {board.halfmove_clock}",
                     "Material (P=1, N=3, B=3, R=5, Q=9): "
                     f"White {_material(board, chess.WHITE)}, Black {_material(board, chess.BLACK)}",
+                    *([ending] if ending is not None else []),
                 ]
             )
         )
