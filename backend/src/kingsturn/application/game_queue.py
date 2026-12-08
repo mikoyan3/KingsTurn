@@ -12,6 +12,8 @@ from dataclasses import replace
 from datetime import datetime
 from uuid import UUID
 
+import chess
+
 from kingsturn.application.ports.games import (
     ConfigurationRepository,
     ExperimentReadModel,
@@ -105,9 +107,31 @@ def plan_game_pairs(
 
 
 def queue_single_game(
-    games: GameRepository, seats: GameSeats, *, queued_at: datetime, seed: SeedSource = draw_seed
+    configuration: ConfigurationRepository,
+    games: GameRepository,
+    *,
+    experiment_id: UUID,
+    white_agent_id: UUID,
+    black_agent_id: UUID,
+    queued_at: datetime,
+    seed: SeedSource = draw_seed,
 ) -> UUID:
-    """Queue one Game with a fresh seed and return its id (``POST /api/games``)."""
+    """Queue one Game from the standard start, with a fresh seed, and return its id.
+
+    What ``POST /api/games`` does. Both Agents must belong to the Experiment; they may be the same
+    Agent. Raises ``NoSuchExperiment``, ``NoSuchAgent`` or ``AgentNotInExperiment`` and then queues
+    nothing.
+    """
+    members = configuration.experiment_agent_ids(experiment_id)
+    if members is None:
+        raise NoSuchExperiment(experiment_id)
+    white = configuration.get_agent(white_agent_id)
+    black = configuration.get_agent(black_agent_id)
+    if white is None or black is None:
+        raise NoSuchAgent
+    if not {white.id, black.id} <= members:
+        raise AgentNotInExperiment
+    seats = GameSeats(experiment_id, white, black, chess.STARTING_FEN)
     [game_id] = games.queue_games(_seeded([seats], seed), queued_at=queued_at)
     return game_id
 

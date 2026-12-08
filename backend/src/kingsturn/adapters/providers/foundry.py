@@ -104,6 +104,10 @@ class FoundryModelClient:
         self._jitter = jitter
         self._deadline_seconds = deadline_seconds
 
+    async def aclose(self) -> None:
+        """Close the HTTP client and its connections; the API's lifespan calls it at shutdown."""
+        await self._http.aclose()
+
     async def complete(self, request: ModelRequest) -> ModelResponse:
         """Send one chat-completions call, retrying transient failures with bounded backoff.
 

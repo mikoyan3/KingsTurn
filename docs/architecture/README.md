@@ -87,7 +87,10 @@ backend/src/kingsturn/
                  Repositories, clock, Model client: typed Depends providers in dependencies.py,
                  the only reader of app.state (#150); no persistence tables are imported (ADR-0022).
                  problems.py: every error as RFC 9457 Problem Details with a code (ADR-0029)
-    providers/   Foundry ModelClient (one OpenAI-compatible endpoint for all Models)
+                 Handlers are thin: validate, call one application function, respond; the rules
+                 (e.g. queue_single_game's Experiment membership) live in the application (#164)
+    providers/   Foundry ModelClient (one OpenAI-compatible endpoint for all Models; its HTTP
+                 client is closed by the lifespan at shutdown, #164)
                  + model-access check command
     mcp/         KingsTurn MCP server (MCP SDK v2), one per Turn, served in-process;
                  also runs standalone over stdio (`python -m kingsturn.adapters.mcp`)
@@ -471,8 +474,11 @@ From the outside in:
 - **Adapters:** `adapters/engine/stockfish.py` (`StockfishReferee`, python-chess UCI: one process, a
   lock, `ucinewgame` before every search, a 300 s bound per search, and a new process after any
   failure) and `SqlGameRepository`, which implements both repository
-  ports (tables `evaluations` and `move_evaluations`, migration `0007`). `main.py` finds the binary via
-  `KINGSTURN_STOCKFISH_PATH`, the PATH or `/usr/games/stockfish`, and stops the Engine at shutdown.
+  ports (tables `evaluations` and `move_evaluations`, migration `0007`). `main.py` takes the binary from
+  `Settings.stockfish_path` (`KINGSTURN_STOCKFISH_PATH`), else the adapter's `find_stockfish` looks on
+  the PATH and at `/usr/games/stockfish` (the adapter never reads the environment itself, #164), and
+  stops the Engine at shutdown. The evaluation routes check that a Game exists with the light
+  `GameRepository.game_status` query; the full read model is read only to evaluate it (#164).
 
 Tests, at the seams agreed for #125: `test_move_quality.py` (seam 2, hand-worked values),
 `test_game_evaluation.py` (the service with a scripted `FakeReferee` on the in-memory repository),

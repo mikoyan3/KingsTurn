@@ -21,12 +21,14 @@ from fakes import FakeModelClient, submit_move
 from kingsturn.adapters.engine.stockfish import StockfishReferee, find_stockfish
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.seed import seed_slice_one
+from kingsturn.config import Settings
 from kingsturn.domain.referee import RefereeSettings
 from known_games import FOOLS_MATE
 
 FEW_NODES = {"nodes": 20_000, "hash_mb": 16}
 
-STOCKFISH = find_stockfish()
+# The binary as the app finds it: the configured path (Settings), else the PATH or Debian's.
+STOCKFISH = Settings().stockfish_path or find_stockfish()
 if STOCKFISH is None and os.environ.get("CI"):
     pytest.fail("Stockfish must be installed in CI", pytrace=False)
 pytestmark = pytest.mark.skipif(STOCKFISH is None, reason="no Stockfish binary found")

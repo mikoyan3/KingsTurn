@@ -165,7 +165,8 @@ def test_the_worker_keeps_polling_while_a_harness_version_is_being_created(
 def test_the_worker_keeps_polling_while_an_evaluation_request_looks_up_its_game(
     api: AppClient, database: Database
 ) -> None:
-    held = gate(api, game_repository, SqlGameRepository(database), "read_game")
+    # The light existence check (#164): an unknown Game's evaluation never reaches ``read_game``.
+    held = gate(api, game_repository, SqlGameRepository(database), "game_status")
 
     response = assert_worker_polls_while_held(
         api, held, lambda client: client.post(f"/api/games/{uuid4()}/evaluations")

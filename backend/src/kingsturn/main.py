@@ -138,6 +138,8 @@ def create_app(
                     await task
             if isinstance(dependencies.referee, StockfishReferee):
                 await dependencies.referee.aclose()
+            if isinstance(dependencies.model_client, FoundryModelClient):
+                await dependencies.model_client.aclose()
 
     app = FastAPI(
         lifespan=lifespan,

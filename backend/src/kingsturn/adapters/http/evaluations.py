@@ -185,7 +185,8 @@ async def evaluate_game(
     body = body or EvaluateRequest()
     # Async for the Referee's search; the synchronous repository runs in a worker thread, so the
     # event loop the Game worker shares is never blocked by the database (#148).
-    if await to_thread.run_sync(games.read_game, game_id) is None:
+    # A light query (audit API-4): the Game's Turns are read only to evaluate a Game that exists.
+    if await to_thread.run_sync(games.game_status, game_id) is None:
         raise NoSuchGame(game_id)
     evaluator = GameEvaluator(games, evaluations, referee, now=now)
     settings = RefereeSettings(nodes=body.nodes, hash_mb=body.hash_mb)
@@ -202,6 +203,6 @@ def list_evaluations(
     game_id: UUID, games: GamesDep, evaluations: EvaluationsDep
 ) -> list[EvaluationResponse]:
     """Every Evaluation set of a Game, oldest first (empty while none was made)."""
-    if games.read_game(game_id) is None:
+    if games.game_status(game_id) is None:
         raise NoSuchGame(game_id)
     return [EvaluationResponse.of(evaluation) for evaluation in evaluations.evaluations(game_id)]

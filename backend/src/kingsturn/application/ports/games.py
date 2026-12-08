@@ -8,7 +8,7 @@ from typing import Protocol
 from uuid import UUID
 
 from kingsturn.application.game_read_model import GameReadModel
-from kingsturn.domain.games import GameEnding, GameSeats
+from kingsturn.domain.games import GameEnding, GameSeats, GameStatus
 from kingsturn.domain.harness import Agent
 from kingsturn.domain.opening_suite import DEFAULT_OPENING_SUITE
 from kingsturn.domain.spending import DEFAULT_EXPERIMENT_SPENDING_CAP_USD
@@ -176,6 +176,13 @@ class GameRepository(Protocol):
 
     def running_games(self) -> list[RunningGame]:
         """Every Game stored as ``running``, oldest first (for the stale-Game sweep, #68)."""
+        ...
+
+    def game_status(self, game_id: UUID) -> GameStatus | None:
+        """The Game's status, or ``None`` if there is no such Game.
+
+        The light existence check (audit API-4): it reads no Turn, unlike ``read_game``.
+        """
         ...
 
     def read_game(self, game_id: UUID) -> GameReadModel | None:
