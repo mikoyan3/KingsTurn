@@ -1,4 +1,4 @@
-import type { EvaluatedMove, Evaluation, MoveQualityTotals } from '@/api/evaluations.ts'
+import type { EvaluatedMove, Evaluation, MoveQualityTotals } from '@/features/games'
 import { recordedGame } from './game.ts'
 
 /**

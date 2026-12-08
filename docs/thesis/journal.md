@@ -18,6 +18,41 @@ Entry template:
 
 ---
 
+## 2026-12-08 — The frontend organised by feature, with enforced entry points (#155)
+
+**Built:** `frontend/src` moved from folders by file type (`api/`, `components/`, `pages/`, `lib/`) to
+`app/`, `features/{games, harness-versions, queue, experiments}/`, `shared/` and `test/`, as the
+standards audit proposed (ARCH-1, ARCH-2, ARCH-6). Every file moved with `git mv`; only import paths
+changed, plus `TurnBudget`, which moved from the experiments API to harness-versions, where it is
+defined. Each feature has an `index.ts`, and ESLint's `no-restricted-imports` rejects any other way in.
+
+**Why this way:** each new screen (#29, #30, #32, #33) would have added files to folders every feature
+shares; with feature folders, an agent working one ticket reads and changes one folder. The rule is
+enforced by the linter rather than by review, because review is exactly where such drift slips
+through. The rule was written test-first: `eslint.config.test.ts` lints snippets as if they sat in a
+feature folder, through ESLint's Node API, and failed (no rule reported) before the rule existed.
+
+**Surprises / problems:** `no-restricted-imports` matches import strings, not resolved files, so
+"another feature's internals" has two shapes to catch: an alias path past the feature's name
+(`@/features/queue/api.ts`) and a relative path that climbs into a sibling feature
+(`../../queue/api.ts`). The second needs to know which feature the importing file is in, so the config
+builds one block per feature folder (ESLint replaces a rule's options per block instead of merging
+them). The rule does not see dynamic `import()`, which matters for the one there is: the Game viewer's
+code splitting (#129) now loads the whole games entry point lazily. That stays correct only while no
+other module imports games' values, so the architecture doc says so. A test that the lazy Game viewer
+shows "Loading…" (`App.test.tsx`) fails intermittently on this machine both before and after the move,
+because it waits on a real 1 s timeout while Vite transforms the viewer; #161 (no real timers) covers it.
+
+**AI-assisted development notes:** an implementer subagent did the move from the audit's proposed
+layout; the placeholder screens (Models, Spending, Compare) went to `app/placeholders/` instead of
+empty features, so a feature folder appears with its ticket.
+
+**Open questions:** should the placeholder screens become feature folders now, so the screen tickets
+only fill them in? Would `eslint-plugin-boundaries` be worth a dependency once there are seven
+features?
+
+---
+
 ## 2026-12-08 — Retrospective over 20 agent sessions: fixing the environment, not the code
 
 **Built:** a retrospective over the 20 Claude Code sessions of 2026-12-03 to 12-08 (about 3,400 tool
