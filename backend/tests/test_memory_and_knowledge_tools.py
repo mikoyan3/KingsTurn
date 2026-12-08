@@ -12,10 +12,11 @@ from typing import Any
 import chess
 
 from fakes import FakeModelClient, Reply, submit_move, tool_call
+from game_seats import START
 from kingsturn.adapters.mcp.server import McpToolServer
 from kingsturn.application.agent_loop import play_turn
 from kingsturn.domain.turns import ToolCallValidity, TurnRecord
-from test_tool_sets import CALCULATE_V1, START, call_tool, make_agent, offered_functions, position
+from tool_turns import CALCULATE_V1, call_tool, make_agent, offered_functions, position
 
 WRITE_NOTE_V1: dict[str, Any] = {
     "name": "write_note",

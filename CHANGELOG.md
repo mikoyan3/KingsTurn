@@ -237,6 +237,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   test gets its own fake clock from a function-scoped fixture, and the note and `text`-protocol tests
   create their Harness version through `POST /api/harness-versions`.
 
+- Backend test support modules, builders, and one behaviour per test (#162, audit GEN-5, TEST-6,
+  TEST-7). The copied helpers moved to support modules beside `fakes.py` (`app_client.py`,
+  `known_games.py`, `tool_turns.py`, `clocks.py`, `trace_records.py`), and no test module imports
+  another. `app_client` is the one builder of the app under test and wires the worker's poll counter
+  in, so waiting for a Game to end or to be evaluated reads again after each worker poll: no backend
+  test calls `time.sleep` any more. The repository contract tests build Tool call records through a
+  typed builder, and the tests that checked two behaviours are split. Production code is unchanged.
+
 - Frontend tests mock the network with MSW (#161; new devDependency `msw` 3.x). `src/test/server.ts`
   serves default handlers (a healthy API, an idle queue, the Experiments and two Harness versions)
   and each test overrides only what differs; an unhandled request fails the test. One typed fixture

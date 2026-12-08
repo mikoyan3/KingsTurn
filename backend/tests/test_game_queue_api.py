@@ -14,35 +14,31 @@ from decimal import Decimal
 from typing import Any
 
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import text
 
-from fakes import FakeModelClient, submit_move
-from kingsturn.adapters.http.dependencies import clock
-from kingsturn.adapters.persistence.database import Database
-from kingsturn.adapters.persistence.seed import seed_slice_one
-from kingsturn.config import Settings
-from kingsturn.domain.opening_suite import OPENING_SUITE_V1
-from kingsturn.main import AppDependencies, create_app
-from test_games_api import (
-    FOOLS_MATE,
-    GatedModelClient,
+from app_client import (
+    POLLS_THAT_CLAIM_NOTHING,
+    AppClient,
+    app_client,
     post_game,
+    queue_pairs,
+    queue_status,
     read_game,
     seeded,
     wait_until_over,
 )
-from worker_polls import Polls
+from fakes import FakeModelClient, GatedModelClient, submit_move
+from kingsturn.adapters.http.dependencies import clock
+from kingsturn.adapters.persistence.database import Database
+from kingsturn.adapters.persistence.seed import seed_slice_one
+from kingsturn.application.ports.model_client import ModelClient
+from kingsturn.domain.opening_suite import OPENING_SUITE_V1
+from known_games import FOOLS_MATE
 
-POLLS_THAT_CLAIM_NOTHING = 3
-"""How many worker polls a test waits for before it checks that none of them claimed a Game."""
 
-
-def app_client(database: Database, model: Any, polls: Polls) -> TestClient:
+def seeded_client(database: Database, model: ModelClient) -> AppClient:
     seed_slice_one(database)
-    settings = Settings(game_poll_interval_seconds=0.01)
-    dependencies = AppDependencies(database=database, model_client=model, worker_polled=polls)
-    return TestClient(create_app(settings, dependencies))
+    return app_client(database, model)
 
 
 @pytest.fixture
@@ -51,32 +47,17 @@ def fake() -> FakeModelClient:
 
 
 @pytest.fixture
-def api(database: Database, fake: FakeModelClient, polls: Polls) -> Iterator[TestClient]:
-    with app_client(database, fake, polls) as client:
+def api(database: Database, fake: FakeModelClient) -> Iterator[AppClient]:
+    with seeded_client(database, fake) as client:
         yield client
 
 
-def queue_pairs(api: TestClient, pairs: int, **body: Any) -> list[dict[str, Any]]:
-    experiment = seeded(api)
-    response = api.post(
-        f"/api/experiments/{experiment['id']}/game-pairs", json={"pairs": pairs, **body}
-    )
-    assert response.status_code == 201, response.text
-    games: list[dict[str, Any]] = response.json()["games"]
-    return games
-
-
-def queue_status(api: TestClient) -> dict[str, Any]:
-    status: dict[str, Any] = api.get("/api/queue").json()
-    return status
-
-
-def stop(api: TestClient) -> None:
+def stop(api: AppClient) -> None:
     assert api.post("/api/queue/stop-after-current").status_code == 200
 
 
 def test_queueing_two_game_pairs_creates_four_games_with_colours_swapped_from_the_suite(
-    api: TestClient,
+    api: AppClient,
 ) -> None:
     stop(api)  # nothing is played, so the Games are read exactly as queued
     first, second = seeded(api)["agents"]
@@ -94,7 +75,7 @@ def test_queueing_two_game_pairs_creates_four_games_with_colours_swapped_from_th
 
 
 def test_without_agents_named_every_pairing_of_the_experiments_agents_is_queued(
-    api: TestClient,
+    api: AppClient,
 ) -> None:
     stop(api)
     first, second = seeded(api)["agents"]
@@ -108,7 +89,7 @@ def test_without_agents_named_every_pairing_of_the_experiments_agents_is_queued(
     ]
 
 
-def test_every_queued_game_gets_a_seed(api: TestClient) -> None:
+def test_every_queued_game_gets_a_seed(api: AppClient) -> None:
     stop(api)
 
     games = [read_game(api, game["id"]) for game in queue_pairs(api, 1)]
@@ -116,7 +97,7 @@ def test_every_queued_game_gets_a_seed(api: TestClient) -> None:
     assert all(isinstance(game["seed"], int) for game in games)
 
 
-def test_the_experiment_names_its_opening_suite(api: TestClient) -> None:
+def test_the_experiment_names_its_opening_suite(api: AppClient) -> None:
     assert seeded(api)["opening_suite"] == "v1"
 
 
@@ -129,7 +110,7 @@ def test_the_experiment_names_its_opening_suite(api: TestClient) -> None:
     ],
 )
 def test_a_request_the_queue_cannot_schedule_is_refused(
-    api: TestClient, body: dict[str, Any], status: int
+    api: AppClient, body: dict[str, Any], status: int
 ) -> None:
     experiment = seeded(api)
 
@@ -140,7 +121,7 @@ def test_a_request_the_queue_cannot_schedule_is_refused(
 
 
 def test_an_experiment_naming_an_unknown_opening_suite_is_refused(
-    api: TestClient, database: Database
+    api: AppClient, database: Database
 ) -> None:
     experiment = seeded(api)
     with database.engine.begin() as connection:
@@ -155,7 +136,7 @@ def test_an_experiment_naming_an_unknown_opening_suite_is_refused(
     assert "v0" in response.json()["detail"]
 
 
-def test_queueing_in_an_unknown_experiment_is_404(api: TestClient) -> None:
+def test_queueing_in_an_unknown_experiment_is_404(api: AppClient) -> None:
     response = api.post(
         "/api/experiments/00000000-0000-4000-8000-000000000999/game-pairs", json={"pairs": 1}
     )
@@ -167,7 +148,7 @@ FORFEIT_IN_ANY_POSITION = [submit_move("Ke8")] * 3
 """Three Illegal move attempts: White forfeits in any suite position (v1's limit is 3)."""
 
 
-def test_games_run_one_at_a_time_in_queue_order(api: TestClient, fake: FakeModelClient) -> None:
+def test_games_run_one_at_a_time_in_queue_order(api: AppClient, fake: FakeModelClient) -> None:
     fake.add(*FORFEIT_IN_ANY_POSITION * 4)  # pair 2 starts from a suite position, not the start
 
     created = queue_pairs(api, 2)
@@ -180,11 +161,11 @@ def test_games_run_one_at_a_time_in_queue_order(api: TestClient, fake: FakeModel
 
 
 def test_stop_after_current_finishes_the_running_game_and_leaves_the_rest_queued(
-    database: Database, polls: Polls
+    database: Database,
 ) -> None:
     fake = FakeModelClient(submit_move(move) for move in FOOLS_MATE)
     gated = GatedModelClient(fake)
-    with app_client(database, gated, polls) as api:
+    with seeded_client(database, gated) as api:
         created = queue_pairs(api, 2)
         gated.wait_for_call()
         running = queue_status(api)
@@ -195,7 +176,7 @@ def test_stop_after_current_finishes_the_running_game_and_leaves_the_rest_queued
         gated.release(len(FOOLS_MATE))
         assert wait_until_over(api, created[0]["id"])["status"] == "finished"
 
-        polled = polls.wait_for_more(POLLS_THAT_CLAIM_NOTHING)
+        polled = api.polls.wait_for_more(POLLS_THAT_CLAIM_NOTHING)
 
         # The Games first: a claimed one would still be playing, so the polls would not have come.
         assert [read_game(api, g["id"])["status"] for g in created[1:]] == ["queued"] * 3
@@ -204,7 +185,7 @@ def test_stop_after_current_finishes_the_running_game_and_leaves_the_rest_queued
         assert (status["running"], status["queued"], status["stop_requested"]) == (None, 3, True)
 
 
-def test_resume_lets_the_worker_claim_again(api: TestClient) -> None:
+def test_resume_lets_the_worker_claim_again(api: AppClient) -> None:
     stop(api)
     assert queue_status(api)["stop_requested"] is True
 
@@ -215,7 +196,7 @@ def test_resume_lets_the_worker_claim_again(api: TestClient) -> None:
 
 
 def test_the_queue_status_counts_the_spend_of_every_played_game(
-    api: TestClient, fake: FakeModelClient
+    api: AppClient, fake: FakeModelClient
 ) -> None:
     fake.add(*(submit_move(move) for move in FOOLS_MATE * 2))
 
@@ -232,13 +213,9 @@ QUEUED_AT = datetime(2026, 3, 14, 15, 9, 26, tzinfo=UTC)
 def test_a_queued_game_is_timestamped_by_the_injected_clock(
     database: Database, fake: FakeModelClient
 ) -> None:
-    seed_slice_one(database)
-    app = create_app(
-        Settings(game_poll_interval_seconds=0.01),
-        AppDependencies(database=database, model_client=fake),
-    )
-    app.dependency_overrides[clock] = lambda: lambda: QUEUED_AT
-    with TestClient(app) as api:
+    api = seeded_client(database, fake)
+    api.fastapi.dependency_overrides[clock] = lambda: lambda: QUEUED_AT
+    with api:
         stop(api)  # nothing is claimed, so each Game keeps the time it was queued at
 
         single = post_game(api)

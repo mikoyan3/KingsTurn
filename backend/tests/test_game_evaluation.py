@@ -21,32 +21,9 @@ from kingsturn.application.game_evaluation import GameEvaluator, GameNotEvaluabl
 from kingsturn.application.game_worker import GameWorker
 from kingsturn.domain.move_quality import EngineLine, MoveClass, Score
 from kingsturn.domain.referee import REFEREE_SETTINGS_V1, RefereeSettings
+from known_games import FOOLS_MATE_LINES, FOOLS_MATE_UCI, cp
 
-FOOLS_MATE_UCI = ["f2f3", "e7e5", "g2g4", "d8h4"]
 EVALUATED_AT = datetime(2026, 12, 7, 12, tzinfo=UTC)
-
-
-def fen_after(*moves: str) -> str:
-    board = chess.Board()
-    for move in moves:
-        board.push_uci(move)
-    return board.fen()
-
-
-def cp(value: int) -> Score:
-    return Score(centipawns=value)
-
-
-# The Referee's lines for each position of Fool's Mate before the mate, from the mover's view.
-FOOLS_MATE_LINES = {
-    fen_after(): (EngineLine("e2e4", cp(30)), EngineLine("d2d4", cp(25))),
-    fen_after("f2f3"): (EngineLine("e7e5", cp(60)), EngineLine("d7d5", cp(55))),
-    fen_after("f2f3", "e7e5"): (EngineLine("e2e4", cp(-50)), EngineLine("d2d4", cp(-55))),
-    fen_after("f2f3", "e7e5", "g2g4"): (
-        EngineLine("d8h4", Score(mate=1)),
-        EngineLine("b8c6", cp(300)),
-    ),
-}
 
 
 class Played:

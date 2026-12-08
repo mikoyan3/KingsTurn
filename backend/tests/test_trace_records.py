@@ -1,10 +1,9 @@
 """The typed builders of trace records for the tests (``trace_records.py``, #162)."""
 
-from trace_records import read_back, tool_call_record
-
 from kingsturn.application.game_read_model import ToolCallReadModel
 from kingsturn.domain.chess_rules import IllegalMoveKind
 from kingsturn.domain.turns import ToolCallRecord, ToolCallValidity
+from trace_records import read_back, tool_call_record
 
 
 def test_a_tool_call_record_is_a_valid_call_of_its_own_model_call_unless_told_otherwise() -> None:

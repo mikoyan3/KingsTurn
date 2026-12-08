@@ -642,12 +642,18 @@ fake Model client. Nothing in the Agent loop, the Game runner or the HTTP adapte
   through `create_app(settings, AppDependencies(...))` has a golden test of the served JSON and smoke
   tests for the lifecycle, the cost serialization and the error statuses (`test_games_api.py`), with fakes injected for external services and a real
   PostgreSQL (a throwaway database per test session); pure domain functions where edge cases are
-  many; a few Playwright end-to-end tests. Shared support in `backend/tests/`: `fakes.py`
-  (`FakeModelClient`, `FakeClock`), a contract suite every `ModelClient` must pass
-  (`test_model_client_contract.py`), hypothesis property tests for the chess rules (derandomised in
-  CI) and golden PGNs in `tests/fixtures/pgn/`. A test that shows the worker did *not* claim a Game
-  (a stopped queue, a Spending cap) waits for a few worker polls (`worker_polls.Polls`, the `polls`
-  fixture, passed as `AppDependencies.worker_polled`), never for wall-clock time (#160).
+  many; a few Playwright end-to-end tests. Shared support in `backend/tests/` (support modules; no
+  test module imports another, #162): `fakes.py` (`FakeModelClient`, `GatedModelClient`,
+  `FakeClock`, `FakeReferee`), `app_client.py` (the one builder of the app under test, and the
+  requests the API tests share), `known_games.py` (Fool's mate and its Referee lines),
+  `trace_records.py` (typed builders of trace records), `tool_turns.py` (one Turn through a Tool
+  set), `clocks.py`, `game_seats.py` and `in_memory_games.py`; a contract suite every `ModelClient`
+  must pass (`test_model_client_contract.py`), hypothesis property tests for the chess rules
+  (derandomised in CI) and golden PGNs in `tests/fixtures/pgn/`. No backend test sleeps: the app
+  builder wires a poll counter into the Game worker (`worker_polls.Polls`, as
+  `AppDependencies.worker_polled`), so waiting for a Game to end reads it again after each worker
+  poll, and a test that shows the worker did *not* claim a Game (a stopped queue, a Spending cap)
+  waits for a few more polls, never for wall-clock time (#160, #162).
 - **Dependencies:** `create_app` takes an `AppDependencies` bundle (database, model client, tool
   server). Production builds it from settings (Foundry when `KINGSTURN_FOUNDRY_ENDPOINT` is set); tests
   pass their own, typically `FakeModelClient`.
