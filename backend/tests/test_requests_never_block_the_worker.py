@@ -20,7 +20,6 @@ from uuid import uuid4
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from httpx import Response
 
 from fakes import FakeModelClient, FakeReferee, submit_move
 from kingsturn.adapters.persistence.database import Database
@@ -109,11 +108,11 @@ def api(app: FastAPI) -> Iterator[TestClient]:
         yield client
 
 
-def assert_worker_polls_while_held(
-    api: TestClient, polls: Polls, gate: Gated, send: Callable[[TestClient], Response]
-) -> Response:
+def assert_worker_polls_while_held[R](
+    api: TestClient, polls: Polls, gate: Gated, send: Callable[[TestClient], R]
+) -> R:
     """Send a request that ``gate`` holds; return its response once the worker polled meanwhile."""
-    responses: list[Response] = []
+    responses: list[R] = []
     request = threading.Thread(target=lambda: responses.append(send(api)))
     request.start()
     try:
