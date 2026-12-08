@@ -292,6 +292,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   worker shares. `POST /api/games` is now a plain handler, and Harness version creation and the
   Referee's evaluation call the repositories through `anyio.to_thread.run_sync`. The worker announces
   each poll (`AppDependencies.worker_polled`), so tests wait for real polls instead of sleeping.
+- The Tools announce the draws the Game claims (#147): `try_move` into a threefold repetition or the
+  fifty-move rule now says `Status: threefold repetition. The game is drawn.` (or `the fifty-move
+  rule`) instead of "<side> to move", and `get_game_state` adds that status line when the Game is over
+  in its position. The Tools, the Game and the Referee's search share one rule, `game_outcome`. The
+  `observe` and `calculate` Tool sets are now version 2 (`docs/thesis/experiments.md`).
+  `scripts/find_unannounced_draws.py` lists stored Tool calls that missed an ending.
 
 - An aborted Turn keeps the transient failures before its final Provider failure (#98): when a model
   call fails after its retries and aborts the Game, every earlier failed attempt is stored as a

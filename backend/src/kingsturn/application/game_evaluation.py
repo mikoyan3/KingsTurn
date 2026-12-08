@@ -20,6 +20,7 @@ from anyio import to_thread
 from kingsturn.application.ports.evaluations import EvaluationRepository
 from kingsturn.application.ports.games import GameRepository
 from kingsturn.application.ports.referee import Referee
+from kingsturn.domain.chess_rules import game_outcome
 from kingsturn.domain.evaluations import EvaluatedMove, GameEvaluation
 from kingsturn.domain.games import GameStatus
 from kingsturn.domain.move_quality import (
@@ -110,12 +111,12 @@ class GameEvaluator:
     async def _search(
         self, board: chess.Board, settings: RefereeSettings
     ) -> tuple[EngineLine, ...]:
-        if board.is_checkmate():
-            return (_game_over_line(Score(mate=0)),)
-        if board.is_game_over(claim_draw=True):
-            # Stalemate, insufficient material, or a draw that can be claimed: KingsTurn ends the
-            # Game as soon as one can (experiments.md, "Chess rules"), so it is a draw.
-            return (_game_over_line(Score(centipawns=0)),)
+        # The rule that ends the Game, so a draw that can be claimed is a draw here too
+        # (experiments.md, "Chess rules") and the Referee never searches a finished position.
+        outcome = game_outcome(board)
+        if outcome is not None:
+            score = Score(mate=0) if outcome.winner is not None else Score(centipawns=0)
+            return (_game_over_line(score),)
         return await self._referee.analyse(board.copy(), settings)
 
 

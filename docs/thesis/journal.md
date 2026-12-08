@@ -2457,3 +2457,48 @@ waits on events and never sleeps. #160 can reuse this signal for the "claimed no
   test should use `dependency_overrides` instead.
 - Should a test guard against new `async def` handlers that call repositories directly (an AST check
   like the dependency-rule test), or are the behaviour tests and review enough?
+## 2026-12-08: The Tools announce the draws the Game claims (#147, from #146)
+
+**What:** `try_move` and `get_game_state` now judge "is the Game over" with `game_outcome`, the same
+domain function that ends the Game. A `try_move` into a threefold repetition says `Status: threefold
+repetition. The game is drawn.`, and `get_game_state` in a position where the Game is over adds that
+status line as a ninth line. The Referee's search in the Game evaluation now calls `game_outcome` too,
+instead of its own `is_checkmate` / `is_game_over(claim_draw=True)` pair. The `observe` and `calculate`
+Tool sets are version 2 (experiments.md, research design §6).
+
+**Why:** the standards audit found the Tools used python-chess's `board.outcome()` without claims, so
+they knew only fivefold repetition and the 75-move rule, while the Game ends at the first claimable draw.
+An Agent could be told "White to move" in a position where its Game was over. That is a rules bug in the
+experiment, not only a style finding, because RQ2 compares how Agents use exactly these Tools.
+
+**What was surprising:**
+
+- **"Can be claimed" reaches one ply further than expected.** python-chess lets a draw be claimed when
+  the side to move *has a move* that would make the third repetition or the hundredth halfmove. So the
+  Game ends one ply before the repetition happens, when such a move exists (the existing evaluation test
+  already showed this: the knight shuffle ends after 7 Moves, not 8). For the Tools this means a
+  `try_move` can say `threefold repetition` about a position that has occurred only twice, because the
+  opponent could repeat it next. That is what the Game would do, so it is correct, but an Agent that
+  counts occurrences with `get_game_state` may find the wording odd.
+- **In a real Game, `get_game_state` never shows the new line.** The Game ends before any Turn starts in
+  a drawn position, so the fifty-move test uses a hand-built position (standalone mode can reach it).
+  The bug that mattered in play was always `try_move`.
+- **The Referee's search already behaved the same.** `is_game_over(claim_draw=True)` and
+  `outcome(claim_draw=True)` agree, so that part was a refactor with the existing threefold evaluation test
+  as its guard, not a red test.
+
+**Stored Games check:** `scripts/find_unannounced_draws.py` replays every stored Game and re-judges each
+valid `try_move` and `get_game_state` call with `game_outcome`; it reports the calls whose position the
+Game ends in while the stored text did not say so. Run on 2026-12-08 against a copy of the local
+development database (volume `kingsturn_db-data`, copied so the running stacks were not touched):
+`Games checked: 0. Tool calls that missed the ending: 0.` The local database has no Games and no tool
+calls at all, so there was nothing to be affected. A smoke run on hand-made data flagged the expected
+calls (a v1 `try_move` into threefold, and a `get_game_state` where a repeating move was available).
+
+**Open questions:**
+
+- Run the script against the Azure database (`psql-kingsturn-pol`) before any v1 `observe` or
+  `calculate` Games are pooled with v2 Games. As far as the seeds show, every Harness version so far uses
+  `bare`, which has neither Tool, so no stored Game should be affected.
+- Should the status line say *why* a draw is reached before the third occurrence ("the opponent can
+  repeat the position")? Left as is: the Game's Termination is `threefold_repetition` either way.

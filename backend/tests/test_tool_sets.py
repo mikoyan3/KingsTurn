@@ -160,6 +160,22 @@ def test_get_game_state_names_the_en_passant_square_only_when_the_capture_is_leg
     )
 
 
+def test_get_game_state_at_the_fifty_move_point_reports_the_draw_the_game_would_end_in() -> None:
+    board = chess.Board("4k3/8/8/8/8/8/4R3/4K3 w - - 100 80")
+
+    assert call_tool("observe", "get_game_state", {}, board).result == (
+        "Side to move: White\n"
+        "Move number: 80\n"
+        "In check: no\n"
+        "Castling rights: White none; Black none\n"
+        "En passant square: none\n"
+        "Times this position has occurred: 1\n"
+        "Halfmove clock (50-move rule): 100\n"
+        "Material (P=1, N=3, B=3, R=5, Q=9): White 5, Black 0\n"
+        "Status: the fifty-move rule. The game is drawn."
+    )
+
+
 # --- Tool sets ---------------------------------------------------------------------------------
 
 
@@ -224,6 +240,18 @@ def test_try_move_shows_stalemate_as_a_draw() -> None:
         "FEN: 7k/5Q2/6K1/8/8/8/8/8 b - - 1 1\n"
         "Status: stalemate. The game is drawn.\n"
         "Black has no legal replies."
+    )
+
+
+def test_try_move_into_a_threefold_repetition_shows_the_draw_the_game_would_end_in() -> None:
+    board = position(START, "Nf3", "Nf6", "Ng1", "Ng8", "Nf3", "Nf6", "Ng1")
+
+    assert call_tool("calculate", "try_move", {"move": "Ng8"}, board).result == (
+        "After Ng8:\n"
+        "FEN: rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 8 5\n"
+        "Status: threefold repetition. The game is drawn.\n"
+        "White's legal replies (20): Na3, Nc3, Nf3, Nh3, a3, a4, b3, b4, c3, c4, d3, d4, e3, e4, "
+        "f3, f4, g3, g4, h3, h4"
     )
 
 

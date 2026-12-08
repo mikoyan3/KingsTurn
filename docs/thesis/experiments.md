@@ -107,8 +107,8 @@ Rule (ADR-0009): a Tool's output must be computable from the rules of chess and 
 | Tool set | Version | Layers | Since |
 | --- | --- | --- | --- |
 | `bare` | 1 | Core | 2026-12-03 (design) |
-| `observe` | 1 | Core + Observe | 2026-12-07 (built, #22) |
-| `calculate` | 1 | Core + Observe + Calculate | 2026-12-07 (built, #22) |
+| `observe` | 2 | Core + Observe | 2026-12-08 (#147; version 1 from 2026-12-07, #22) |
+| `calculate` | 2 | Core + Observe + Calculate | 2026-12-08 (#147; version 1 from 2026-12-07, #22) |
 | `+memory` | 1 | adds Memory to any set | 2026-12-07 (built, #23) |
 | `+book` | 1 | adds Knowledge to any set | 2026-12-07 (built, #23) |
 
@@ -147,7 +147,8 @@ Result texts (plain labelled text, decided 2026-12-07; examples are the test pos
   `Halfmove clock (50-move rule): 4`, `Material (P=1, N=3, B=3, R=5, Q=9): White 39, Black 38`.
 - `try_move`: `After Nf3:`, `FEN: …`, a status line (`Status: Black to move, not in check.` /
   `…, in check.` / `Status: checkmate. Black wins.` / `Status: stalemate. The game is drawn.`, likewise for
-  insufficient material, the 75-move rule and fivefold repetition), then
+  insufficient material, the 75-move rule and fivefold repetition; version 2 replaces the last two, see
+  below), then
   `Black's legal replies (20): …` or `White has no legal replies.`
 - `get_square_info`: `e5: Black pawn`, `Attacked by White (1): knight f3`,
   `Defended by Black (2): knight c6 (pinned to its king), pawn d6`; an empty square gets
@@ -163,6 +164,39 @@ the Harness version's Tool set is a Malformed tool call, as any unknown tool is.
 **Standalone mode.** `python -m kingsturn.adapters.mcp --tool-set calculate --fen "<FEN>" --moves e2e4 …`
 serves the same Tools over stdio for one fixed position (the moves give history and repetitions). The
 position never changes there: `submit_move` only says whether the move would be accepted.
+
+### Tool set version 2: the Tools announce the draws the Game claims (2026-12-08, #147)
+
+`observe` and `calculate` are version 2. The function definitions (names, descriptions, schemas) are
+unchanged; two result texts changed. The `bare` set and the `+memory` and `+book` layers are unchanged.
+
+- **Why.** Version 1 judged "is the game over" with python-chess's `board.outcome()`, which knows only
+  the automatic endings (fivefold repetition, the 75-move rule). The Game ends as soon as a draw *can be
+  claimed* (`game_outcome`, see *Chess rules*). So a `try_move` into a threefold repetition or to the
+  fifty-move point told the Agent "`<side>` to move" in a position where the Game was over (standards
+  audit 2026-12, GEN-5). Version 2 uses `game_outcome`, the one rule the Game, the Tools and the
+  Referee's search share.
+- **`try_move`.** The status line now reads `Status: threefold repetition. The game is drawn.` or
+  `Status: the fifty-move rule. The game is drawn.` wherever the Game would end that way. The version 1
+  lines for fivefold repetition and the 75-move rule are gone: those positions are claimable earlier,
+  so they now read as threefold repetition and the fifty-move rule, the Termination the Game stores.
+  Checkmate, stalemate, insufficient material and play-on lines are unchanged, and the `legal replies`
+  line is still listed after a claimable draw (the moves exist; the line describes the rules).
+- **`get_game_state`.** In a position where the Game is over it adds a ninth line, the same status line
+  `try_move` gives (e.g. `Status: the fifty-move rule. The game is drawn.`). Otherwise the eight lines
+  are unchanged. In a played Game the Turn never starts in such a position (the Game has already ended),
+  so the line shows only in standalone mode or a hand-built position.
+- **What "can be claimed" means** (python-chess, unchanged by this version): a threefold repetition or
+  fifty-move draw can be claimed when the position has occurred three times or the halfmove clock is 100,
+  **or when the side to move has a legal move that would make it so**. A `try_move` can therefore say
+  `threefold repetition` for a position that has occurred only twice, when the opponent could repeat it
+  a third time.
+- Pinned by `backend/tests/test_tool_sets.py` (`try_move` into a threefold repetition, `get_game_state`
+  at the fifty-move point); every other version 1 text is pinned unchanged by the same file.
+- **Stored Games.** `scripts/find_unannounced_draws.py` replays every stored Game and lists the valid
+  `try_move` and `get_game_state` calls whose position the Game ends in while their text did not say so.
+  The local development database had no Games on 2026-12-08 (journal, 2026-12-08, #147). Run it against
+  any database with version 1 Games before pooling them with version 2 Games.
 
 ### Layers `+memory` and `+book`, version 1 (#23)
 
@@ -342,7 +376,10 @@ Applied by `kingsturn.domain.chess_rules` since #44 (python-chess underneath).
     ` <move> was already played on move <N>.` (see "Illegal move kind" below).
 - **Endings.** Checkmate, stalemate and insufficient material end the Game. Threefold repetition and
   the fifty-move rule end it **as soon as a draw could be claimed**, because Agents have no way to claim
-  one. A forfeited Turn loses the Game (ADR-0010).
+  one. As in python-chess, a draw can also be claimed when the side to move has a move that would
+  complete it, so the Game ends one ply before the third occurrence or the hundredth halfmove when such a
+  move exists. A forfeited Turn loses the Game (ADR-0010). The Tools (Tool set version 2) and the
+  Referee's search use the same rule, `game_outcome` (#147).
 
 ## Provider retry policy
 
