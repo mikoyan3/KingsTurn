@@ -53,8 +53,10 @@ predicted), jsx-a11y 1 (the best-move switch's `<label>`), `strictTypeChecked` 6
   value, so nothing on screen changes.
 - jsx-a11y cannot see that a shadcn `Switch` is a control, so a `<label>` wrapping it fails
   `label-has-associated-control`. `htmlFor` plus the switch's `id` gives the same accessible name.
-- One full-suite run had a `GameViewerPage` test time out on a `findBy…` while the file alone passed,
-  with and without this change; it did not recur in the next runs. Load-dependent, not this change.
+- Two of about eight full-suite runs had one test time out on a `findBy…` (once in
+  `GameViewerPage.test.tsx`, once the lazy-viewer test in `App.test.tsx`); each file alone passed, with
+  and without this change, and the next runs were green. The machine was also running other sessions'
+  backend suites, so it looks load-dependent; #161's fix for the lazy-viewer test may not cover it all.
 
 **AI-assisted development notes:** Claude Code implemented the ticket under the #146 brief; the red
 output of each gate is in the PR body.
