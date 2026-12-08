@@ -88,7 +88,7 @@ export function WinningChancesGraph({
             dot={(props: { cx?: number; cy?: number; index?: number; payload?: Point }) => {
               const { cx, cy, index, payload } = props
               if (cx === undefined || cy === undefined || !payload)
-                return <g key={`none-${index}`} />
+                return <g key={`none-${String(index)}`} />
               const selected = payload.ply === selectedPly
               // One Tab stop for the whole graph (the selected point, else the first); ← / →
               // already step through the moves from anywhere on the screen.

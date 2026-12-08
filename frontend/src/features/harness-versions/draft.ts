@@ -10,8 +10,8 @@ export const TOOL_SETS = ['bare', 'observe', 'calculate'].flatMap((base) =>
 
 /** The name suggested for a version made from `name`: `…-v2` becomes `…-v3`, else `-v2` is added. */
 export function nextVersionName(name: string): string {
-  const numbered = /^(.*-v)(\d+)$/.exec(name)
-  return numbered ? `${numbered[1]}${Number(numbered[2]) + 1}` : `${name}-v2`
+  const [, stem, number] = /^(.*-v)(\d+)$/.exec(name) ?? []
+  return stem !== undefined && number !== undefined ? `${stem}${Number(number) + 1}` : `${name}-v2`
 }
 
 /** The form's starting point for "New version from this": the version's fields, renamed. */

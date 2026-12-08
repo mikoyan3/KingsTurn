@@ -2,7 +2,22 @@
 import { ESLint } from 'eslint'
 import { describe, expect, it } from 'vitest'
 
-const eslint = new ESLint({ cwd: import.meta.dirname })
+// The linted snippets are not files on disk, so the TypeScript project service would not find them
+// in a tsconfig. The override lets it type them with the app's tsconfig instead; the rules are the
+// real config's.
+const eslint = new ESLint({
+  cwd: import.meta.dirname,
+  overrideConfig: {
+    languageOptions: {
+      parserOptions: {
+        projectService: {
+          allowDefaultProject: ['src/features/*/Example.ts', 'src/features/*/components/Example.*'],
+          defaultProject: 'tsconfig.app.json',
+        },
+      },
+    },
+  },
+})
 
 /** The rule ids ESLint reports for `code`, linted as if it were the file at `filePath`. */
 async function lintAt(filePath: string, code: string): Promise<(string | null)[]> {
@@ -59,5 +74,16 @@ describe('accessibility (R-14)', { timeout: 30_000 }, () => {
     )
 
     expect(rules).toContain('jsx-a11y-x/click-events-have-key-events')
+  })
+})
+
+describe('type-aware lint (TS-13)', { timeout: 30_000 }, () => {
+  it('rejects a promise that is neither awaited nor handled', async () => {
+    const rules = await lintAt(
+      'src/features/games/Example.ts',
+      'export function refresh(load: () => Promise<void>) {\n  load()\n}\n',
+    )
+
+    expect(rules).toContain('@typescript-eslint/no-floating-promises')
   })
 })

@@ -72,7 +72,7 @@ export function submittedMove(rawArguments: string): string | null {
   try {
     const parsed: unknown = JSON.parse(rawArguments)
     if (typeof parsed === 'object' && parsed !== null && 'move' in parsed) {
-      const { move } = parsed as { move: unknown }
+      const { move } = parsed
       return typeof move === 'string' ? move.trim() : null
     }
   } catch {
