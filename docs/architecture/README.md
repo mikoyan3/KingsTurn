@@ -99,7 +99,10 @@ backend/src/kingsturn/
     engines/     Stockfish via python-chess UCI                                 (TBD)
 ```
 
-Dependency rule: `adapters → application → domain`, never the reverse.
+Dependency rule: `adapters → application → domain`, never the reverse. `tests/test_dependency_rule.py`
+reads the import graph (#163): the domain imports only itself, the standard library and python-chess;
+the application imports only the domain, itself (its ports included), the standard library, anyio
+(ADR-0015) and python-chess. No SDK (Pydantic, httpx, SQLAlchemy, FastAPI, MCP) reaches either layer.
 
 ### Frontend
 

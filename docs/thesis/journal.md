@@ -76,6 +76,43 @@ first (`/tdd`), with a scripted bulk rename and hand edits for locals and docstr
 `EvaluationSetResponse` (glossary: Evaluation set) in the contract step, together with `GameEvaluation`
 in the domain? Both are schema/type names only, not JSON fields, but the domain's `GameEvaluation`
 uses "Evaluation" for the set, which the glossary reserves for one position.
+## 2026-12-08 — A test guards the whole dependency rule; explained suppressions; a coverage floor (#163, spec #146)
+
+**Built:** `tests/test_dependency_rule.py` now checks all of CLAUDE.md rule 4 from the import graph,
+not only the HTTP→persistence part: the domain imports only `kingsturn.domain`, the standard library
+(`sys.stdlib_module_names`) and python-chess; the application imports only the domain, itself, the
+standard library, anyio and python-chess. Relative imports are resolved before the check, so
+`from ..adapters import x` cannot slip past. The earlier guards (#106, #149, #150, #168) are kept.
+A new `tests/test_suppressions.py` reads comments with `tokenize` and fails on a `# type: ignore`
+or `# noqa` without a code and a reason (on the same line or in the comment directly above), and mypy
+gets `enable_error_code = ["ignore-without-code"]`. Two ignores in the tests went away instead of
+being explained: the worker fixture now takes the `ModelClient` port rather than `FakeModelClient`,
+and `judged()` annotates its value. A coverage floor `fail_under = 93` sits in
+`[tool.coverage.report]`; CI already ran `pytest --cov`, and `scripts/check.sh` now does too.
+
+**Coverage measured today** (integration branch at `8295edd` plus this ticket's test-only changes):
+**94.31%** (lines and branches) in the API container with Stockfish, as CI runs it; **93.30%** on the
+Windows host without Stockfish, where 7 Referee tests skip. The floor is the lower number rounded
+down, so `scripts/check.sh` passes on a machine without Stockfish and CI has about 1.3 points of slack.
+
+**Why this way:** an allow-list (what a layer *may* import) rather than a deny-list of known SDKs,
+so a new dependency is refused by default and someone has to decide to allow it. python-chess is
+allowed in the application as well as the domain: the application handles the domain's boards and
+moves, and python-chess is the domain's own chess vocabulary, not an I/O SDK. The red runs were
+scratch edits (Pydantic and an application port imported into `domain/spending.py`; httpx, a relative
+`..adapters.http` import and `kingsturn.config` into `application/spending_guard.py`), reverted after.
+
+**Surprises / problems:** the retrospective had already put `tests` under mypy (the audit's TOOL-1
+predates it), and strict mode's `warn_unused_ignores` showed every remaining ignore is still needed.
+Most of the audit's "ignore without a reason" cases already had the reason in a comment on the line
+above, which is why the suppression test accepts that form. One Stockfish test
+(`test_re_evaluating_with_other_settings_stores_a_second_set_and_keeps_the_first`) failed once when
+the container suite and the host suite ran at the same time on one machine, and passed alone and in
+a later full container run: a load-sensitive timing to watch.
+
+**Open questions:** should the floor ratchet up automatically (e.g. a CI step that proposes a higher
+`fail_under`), or stay a manual decision per ticket? The `from kingsturn import config` form is
+reported as importing `kingsturn`, which is correct but less specific than it could be.
 
 ## 2026-12-08 — Domain helpers in the domain; the Opening book is read at the edge (#168, spec #146)
 

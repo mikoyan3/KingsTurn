@@ -220,6 +220,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   `best_score`, `second_score` and `score_after` (equal values), which OpenAPI marks `deprecated`
   until #171 removes them. The OpenAPI schema `ScoreResponse` is renamed `PositionEvaluationResponse`.
   No database, Tool text or `GET /api/games/{id}` change.
+- The backend gates cover the whole dependency rule (#163). `tests/test_dependency_rule.py` checks
+  that the domain imports only itself, the standard library and python-chess, and that the
+  application imports only the domain, itself, the standard library, anyio and python-chess.
+  `tests/test_suppressions.py` fails on a `# type: ignore` or `# noqa` without a code and a reason,
+  and mypy refuses a bare ignore. A coverage floor of 93% (`fail_under`) applies in CI and in
+  `scripts/check.sh`.
 - Route handlers are thin (#164). `POST /api/games` calls `queue_single_game`, which now holds the
   Experiment-membership and Agent rules and raises the application's exceptions (the same Problem
   Details codes). The evaluation routes check a Game exists with a light status query

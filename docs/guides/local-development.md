@@ -38,7 +38,8 @@ this deletes all local data).
 | --- | --- |
 | Everything CI checks, on the host | `bash scripts/check.sh` (`--fast` skips the test suites; the pre-commit hook runs that) |
 | Backend tests | `cd backend; uv run pytest` (needs `docker compose up -d db`; 6 Stockfish tests skip without the binary) or `docker compose exec api pytest` (stack running, runs them all) |
-| Backend lint/format/types | `uv run ruff check .` · `uv run ruff format .` · `uv run mypy` (in `backend/`; mypy covers `src` and `tests`) |
+| Backend lint/format/types | `uv run ruff check .` · `uv run ruff format .` · `uv run mypy` (in `backend/`; mypy covers `src` and `tests`; every `# type: ignore` / `# noqa` names its code and gives a reason, checked by `tests/test_suppressions.py`) |
+| Backend coverage | `uv run pytest --cov` fails below the floor `fail_under` in `pyproject.toml` (93%, #163); CI and `scripts/check.sh` run it this way |
 | Frontend | `cd frontend; npm run lint; npm run format:check; npm run typecheck; npm test; npm run build` (`npm run format` applies Prettier) |
 | Production images | `docker build --target runtime -t kingsturn-api backend` (same for `frontend`) |
 | What CI runs | `.github/workflows/ci.yml` — same commands, plus a Compose smoke test |
