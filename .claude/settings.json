@@ -11,6 +11,12 @@
       "Read(./.env.production)",
       "Read(./**/*.pem)",
       "Read(./**/*.key)"
+    ],
+    "allow": [
+      "Bash(gh pr create:*)",
+      "Bash(gh pr checks:*)",
+      "Bash(gh pr view:*)",
+      "mcp__ccd_pr__set_monitor"
     ]
   },
   "hooks": {

@@ -9,7 +9,7 @@ MCP servers. Plan on about 30–45 minutes. Most of that is installers and sign-
 | Part of the setup | Where it lives | How the new machine gets it |
 | --- | --- | --- |
 | Project rules, domain language, working context | `CLAUDE.md`, `CONTEXT.md`, `docs/` | `git clone` |
-| Permissions (no reading `.env` or key files) and "no AI attribution" in commits/PRs | `.claude/settings.json` | `git clone` |
+| Permissions (no reading `.env` or key files; `gh pr create/checks/view` and the CI monitor allowed without a prompt) and "no AI attribution" in commits/PRs | `.claude/settings.json` | `git clone` |
 | Plugins (superpowers, Matt Pocock skills, grill, design, Docker, Azure, UI/UX, Playwright, LSPs…) and their marketplaces | `.claude/settings.json` (`enabledPlugins`, `extraKnownMarketplaces`) | bootstrap script, or the trust prompt |
 | Project skill `kingsturn-ui` | `.claude/skills/` | `git clone` |
 | Hooks: ruff on every edited backend file, a warning on inline-script file edits | `.claude/settings.json` (`hooks`), `.claude/hooks/` | `git clone` (they run through `uv`, so no system Python is needed) |
