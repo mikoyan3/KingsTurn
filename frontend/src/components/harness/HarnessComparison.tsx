@@ -29,7 +29,9 @@ function side(text: string | null, mark: '−' | '+', changed: boolean) {
 function TextDiffTable({ field, rows }: { field: string; rows: DiffRow[] }) {
   return (
     <table aria-label={LABELS[field] ?? field} className="w-full table-fixed font-mono text-xs">
-      <caption className="mb-1 text-left font-sans text-sm font-medium">{LABELS[field] ?? field}</caption>
+      <caption className="mb-1 text-left font-sans text-sm font-medium">
+        {LABELS[field] ?? field}
+      </caption>
       <thead className="sr-only">
         <tr>
           <th>Left</th>
@@ -41,10 +43,20 @@ function TextDiffTable({ field, rows }: { field: string; rows: DiffRow[] }) {
           const changed = row.kind !== 'same'
           return (
             <tr key={index} className="align-top">
-              <td className={cn('px-2 whitespace-pre-wrap', changed && row.left !== null && 'bg-destructive/10')}>
+              <td
+                className={cn(
+                  'px-2 whitespace-pre-wrap',
+                  changed && row.left !== null && 'bg-destructive/10',
+                )}
+              >
                 {side(row.left, '−', changed)}
               </td>
-              <td className={cn('px-2 whitespace-pre-wrap', changed && row.right !== null && 'bg-primary/10')}>
+              <td
+                className={cn(
+                  'px-2 whitespace-pre-wrap',
+                  changed && row.right !== null && 'bg-primary/10',
+                )}
+              >
                 {side(row.right, '+', changed)}
               </td>
             </tr>
@@ -68,7 +80,12 @@ export function HarnessComparison({ versions }: { versions: HarnessVersion[] }) 
   const rightSelect = useId()
   const headingId = useId()
 
-  const picker = (id: string, label: string, value: string | null, onChange: (v: string | null) => void) => (
+  const picker = (
+    id: string,
+    label: string,
+    value: string | null,
+    onChange: (v: string | null) => void,
+  ) => (
     <div className="flex items-center gap-2">
       <Label htmlFor={id}>{label}</Label>
       <NativeSelect id={id} value={value ?? ''} onChange={(e) => onChange(e.target.value || null)}>

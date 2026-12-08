@@ -122,7 +122,9 @@ function squaresOf(board: Chess, color: Color, type: PieceSymbol): Square[] {
   return board
     .board()
     .flat()
-    .flatMap((piece) => (piece && piece.color === color && piece.type === type ? [piece.square] : []))
+    .flatMap((piece) =>
+      piece && piece.color === color && piece.type === type ? [piece.square] : [],
+    )
 }
 
 /** `1. e4`, `1… e5`; a Turn without a move shows how it ended (`2… Forfeit`). */

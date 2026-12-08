@@ -12,6 +12,8 @@ MCP servers. Plan on about 30–45 minutes. Most of that is installers and sign-
 | Permissions (no reading `.env` or key files) and "no AI attribution" in commits/PRs | `.claude/settings.json` | `git clone` |
 | Plugins (superpowers, Matt Pocock skills, grill, design, Docker, Azure, UI/UX, Playwright, LSPs…) and their marketplaces | `.claude/settings.json` (`enabledPlugins`, `extraKnownMarketplaces`) | bootstrap script, or the trust prompt |
 | Project skill `kingsturn-ui` | `.claude/skills/` | `git clone` |
+| Hooks: ruff on every edited backend file, a warning on inline-script file edits | `.claude/settings.json` (`hooks`), `.claude/hooks/` | `git clone` (they run through `uv`, so no system Python is needed) |
+| Preview launch configurations for the browser pane | `.claude/launch.json` | `git clone` |
 | Project MCP server `shadcn` | `.mcp.json` | `git clone` + approve once |
 | Recommended user preferences (theme, update channel, auto-compact window) | `scripts/claude/user-settings.json` | bootstrap script (adds only keys you have not set) |
 | **Your Claude login** | `~/.claude/.credentials.json` | sign in again — **never copy this file** |
@@ -51,7 +53,9 @@ powershell -ExecutionPolicy Bypass -File scripts\bootstrap-dev.ps1
 It is safe to re-run. In order, it:
 
 1. creates `.env` from `.env.example` if it is missing;
-2. installs `gh`, `uv` (with Python 3.13), `azd` and Bicep;
+2. installs `gh`, `uv` (with Python 3.13), `azd`, Bicep and the `containerapp`, `log-analytics` and
+   `resource-graph` az extensions, and turns on the pre-commit hook (`git config core.hooksPath
+   .githooks`, which runs `scripts/check.sh --fast`);
 3. signs you in to GitHub (`gh auth login` in the browser) and Azure (`az login`, `azd auth login`);
 4. installs the Claude Code CLI if `claude` is not on PATH;
 5. adds every plugin marketplace from `.claude/settings.json` (recorded in the git-ignored
@@ -106,6 +110,12 @@ The web app is on <http://localhost:5173> and the API on <http://localhost:8000>
 ```powershell
 docker compose run --rm api uv run pytest
 ```
+
+```powershell
+bash scripts/check.sh
+```
+
+`check.sh` runs what CI runs, on the host (it needs the `db` from the first command).
 
 ```powershell
 uv run scripts/gh/frontier.py

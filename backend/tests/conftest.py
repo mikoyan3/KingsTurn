@@ -21,7 +21,12 @@ from kingsturn.adapters.persistence.migrations import upgrade_to_head
 settings.register_profile("ci", derandomize=True, max_examples=200)
 settings.load_profile("ci" if os.environ.get("CI") else "default")
 
-DEFAULT_LOCAL_SERVER = "postgresql+psycopg://kingsturn:kingsturn-dev-only@127.0.0.1:5432/kingsturn"
+# The Compose `db` service as published on the host; a worktree that moved it (POSTGRES_HOST_PORT)
+# is followed without retyping the URL.
+DEFAULT_LOCAL_SERVER = (
+    "postgresql+psycopg://kingsturn:kingsturn-dev-only@127.0.0.1:"
+    f"{os.environ.get('POSTGRES_HOST_PORT', '5432')}/kingsturn"
+)
 
 
 def _server_url() -> URL:

@@ -10,7 +10,13 @@ function stubFetch(health: Response) {
     'fetch',
     vi.fn(async (input: RequestInfo | URL) =>
       String(input) === '/api/queue'
-        ? Response.json({ running: null, queued: 0, spend_usd: '0', stop_requested: false, held_reason: null })
+        ? Response.json({
+            running: null,
+            queued: 0,
+            spend_usd: '0',
+            stop_requested: false,
+            held_reason: null,
+          })
         : health,
     ),
   )
@@ -45,9 +51,7 @@ describe('API health indicator', () => {
   })
 
   it('tolerates fields it does not know about', async () => {
-    stubFetch(
-      Response.json({ status: 'ok', version: '2.0.0', environment: 'dev', database: 'ok' }),
-    )
+    stubFetch(Response.json({ status: 'ok', version: '2.0.0', environment: 'dev', database: 'ok' }))
 
     renderApp()
 
@@ -80,7 +84,9 @@ describe('navigation', () => {
 
     renderApp()
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Experiments' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Experiments' }),
+    ).toBeInTheDocument()
   })
 
   it.each(['Harnesses', 'Models', 'Spending', 'Experiments'])(
@@ -106,7 +112,9 @@ describe('navigation', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) =>
-        String(input).startsWith('/api/games/') ? new Promise(() => {}) : Promise.resolve(healthy()),
+        String(input).startsWith('/api/games/')
+          ? new Promise(() => {})
+          : Promise.resolve(healthy()),
       ),
     )
     const FreshApp = await freshApp()
@@ -137,9 +145,7 @@ describe('navigation', () => {
     render(<FreshApp queryClient={queryClient} />)
 
     const main = screen.getByRole('main')
-    expect(await within(main).findByRole('alert')).toHaveTextContent(
-      'Could not load this screen.',
-    )
+    expect(await within(main).findByRole('alert')).toHaveTextContent('Could not load this screen.')
     expect(within(main).getByRole('button', { name: 'Reload' })).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
   })

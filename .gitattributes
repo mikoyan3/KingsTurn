@@ -4,3 +4,9 @@
 *.png binary
 *.jpg binary
 *.ico binary
+
+# Every PR adds lines at the top of these two files, so parallel PRs always "conflict" there. Union
+# merge keeps both sides' lines when git merges or rebases locally. It is for files that only gain
+# entries: a line edited on both sides comes out twice, so read the result before committing.
+CHANGELOG.md merge=union
+docs/thesis/journal.md merge=union

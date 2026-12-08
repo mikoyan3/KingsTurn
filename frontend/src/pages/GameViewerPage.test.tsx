@@ -21,7 +21,13 @@ import {
 // `findBy…` waits are not spent transforming Recharts and react-chessboard under a busy test run.
 beforeAll(() => import('@/pages/GameViewerPage.tsx'))
 
-const idleQueue = { running: null, queued: 0, spend_usd: '0', stop_requested: false, held_reason: null }
+const idleQueue = {
+  running: null,
+  queued: 0,
+  spend_usd: '0',
+  stop_requested: false,
+  held_reason: null,
+}
 
 /**
  * A faked API: `GET /api/games/{id}` answers with `game`, its `/evaluations` with `evaluations`
@@ -56,12 +62,11 @@ describe('Game viewer', () => {
       await screen.findByRole('heading', { level: 1, name: 'GPT baseline vs Claude baseline' }),
     ).toBeInTheDocument()
     const moves = screen.getByRole('list', { name: 'Moves' })
-    expect(within(moves).getAllByRole('button').map((button) => button.textContent)).toEqual([
-      '1. e4',
-      '1… e5',
-      '2. Nf3',
-      '2… Forfeit',
-    ])
+    expect(
+      within(moves)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['1. e4', '1… e5', '2. Nf3', '2… Forfeit'])
     expect(within(moves).getByRole('button', { name: '2… Forfeit' })).toHaveAttribute(
       'aria-current',
       'true',
@@ -186,7 +191,8 @@ describe('Game viewer', () => {
     const board = screen.getByRole('figure', { name: 'Board' })
     const inert = board.querySelector('[inert]')
     expect(inert).not.toBeNull()
-    for (const piece of board.querySelectorAll('[tabindex]')) expect(inert).toContainElement(piece as HTMLElement)
+    for (const piece of board.querySelectorAll('[tabindex]'))
+      expect(inert).toContainElement(piece as HTMLElement)
     const tabTo = async (name: RegExp) => {
       for (let i = 0; i < 100 && !document.activeElement?.textContent?.match(name); i += 1) {
         await user.tab()
@@ -270,9 +276,9 @@ describe('Game viewer with the Referee Evaluations', () => {
       (name) => within(moves).getByRole('button', { name }),
     )
     // The symbols are what is seen; the names are hidden from sight.
-    expect(buttons.map((button) => button.querySelector('[aria-hidden="true"]')?.textContent)).toEqual(
-      ['★', '?', '!!', undefined],
-    )
+    expect(
+      buttons.map((button) => button.querySelector('[aria-hidden="true"]')?.textContent),
+    ).toEqual(['★', '?', '!!', undefined])
   })
 
   it('selects a move by clicking its point on the Winning-chances graph', async () => {
@@ -286,11 +292,7 @@ describe('Game viewer with the Referee Evaluations', () => {
       within(graph)
         .getAllByRole('button')
         .map((point) => point.getAttribute('aria-label')),
-    ).toEqual([
-      '1. e4: White +0.05',
-      '1… e5: White +0.30',
-      '2. Nf3: White +0.30',
-    ])
+    ).toEqual(['1. e4: White +0.05', '1… e5: White +0.30', '2. Nf3: White +0.30'])
 
     await user.click(within(graph).getByRole('button', { name: '1… e5: White +0.30' }))
 
@@ -374,7 +376,12 @@ describe('Game viewer with the Referee Evaluations', () => {
   })
 
   it('does not ask for the Evaluations of an aborted Game, which is never evaluated', async () => {
-    const fetchMock = stubApi({ ...recordedGame, status: 'aborted', result: null, termination: null })
+    const fetchMock = stubApi({
+      ...recordedGame,
+      status: 'aborted',
+      result: null,
+      termination: null,
+    })
     openGame()
 
     await screen.findByRole('region', { name: 'Game summary' })
@@ -535,7 +542,11 @@ describe('Game viewer polling', () => {
       name: 'GPT baseline (White) is thinking…',
     })
     const calls = within(indicator).getByRole('list', { name: 'Tool calls so far' })
-    expect(within(calls).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+    expect(
+      within(calls)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
       'list_legal_moves · Valid',
       'submit_move Ke3 · Illegal move (piece cannot move there)',
     ])

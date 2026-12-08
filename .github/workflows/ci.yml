@@ -56,7 +56,7 @@ jobs:
         run: uv run pytest --cov --cov-report=term-missing
 
   scripts:
-    name: Dev scripts (lint)
+    name: Dev scripts and text hygiene
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -64,9 +64,15 @@ jobs:
       - uses: astral-sh/setup-uv@v7
       - run: uvx ruff check scripts
       - run: uvx ruff format --check scripts
+      - name: Lint the Claude Code hooks
+        run: |
+          uvx ruff check --config scripts/ruff.toml .claude/hooks
+          uvx ruff format --config scripts/ruff.toml --check .claude/hooks
+      - name: No NUL bytes in tracked text files
+        run: uv run --no-project scripts/check_text_hygiene.py
 
   frontend:
-    name: Frontend (lint · types · tests · build)
+    name: Frontend (lint · format · types · tests · build)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -82,6 +88,7 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      - run: npm run format:check
       - run: npm test
       - run: npm run build
 

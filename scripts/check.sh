@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Run the checks CI runs, on the host, and stop at the first failure.
+#
+#   scripts/check.sh          everything: hygiene, lint, format, types, backend and frontend tests
+#   scripts/check.sh --fast   no test suites (the pre-commit hook runs this)
+#
+# Backend tests need the Compose database: `docker compose up -d db` (see docs/guides/local-development.md).
+# `pipefail` matters: a check piped into `tail` once hid a failing mypy, and the commit went through.
+set -euo pipefail
+
+fast=false
+case "${1:-}" in
+  "") ;;
+  --fast) fast=true ;;
+  *) echo "usage: scripts/check.sh [--fast]" >&2; exit 2 ;;
+esac
+
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+
+step() { printf '\n== %s\n' "$*"; }
+
+step "text hygiene"
+uv run --no-project --quiet python -I scripts/check_text_hygiene.py
+
+step "backend: ruff, format, mypy"
+(
+  cd backend
+  uv run --quiet ruff check .
+  uv run --quiet ruff format --check .
+  uv run --quiet mypy
+  step "scripts and hooks: ruff"
+  uv run --quiet ruff check --config ../scripts/ruff.toml ../scripts ../.claude/hooks
+  uv run --quiet ruff format --config ../scripts/ruff.toml --check ../scripts ../.claude/hooks
+  if ! $fast; then
+    step "backend: pytest"
+    uv run --quiet pytest -q
+  fi
+)
+
+if [[ ! -d frontend/node_modules ]]; then
+  # A fresh worktree has no node_modules. CI still runs these checks; `cd frontend; npm ci` enables them.
+  step "frontend: SKIPPED (no frontend/node_modules here; run \`cd frontend && npm ci\`)"
+  step "backend checks passed"
+  exit 0
+fi
+
+step "frontend: lint, format, types"
+(
+  cd frontend
+  npm run --silent lint
+  npm run --silent format:check
+  npm run --silent typecheck
+  if ! $fast; then
+    step "frontend: tests"
+    npm test --silent
+  fi
+)
+
+step "all checks passed"

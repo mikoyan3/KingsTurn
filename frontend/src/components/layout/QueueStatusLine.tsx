@@ -32,7 +32,10 @@ export function QueueStatusLine() {
       {running ? (
         <span>
           Running:{' '}
-          <Link to={`/games/${running.id}`} className="text-foreground underline-offset-4 hover:underline">
+          <Link
+            to={`/games/${running.id}`}
+            className="text-foreground underline-offset-4 hover:underline"
+          >
             {`${running.white_agent} vs ${running.black_agent}`}
           </Link>
         </span>

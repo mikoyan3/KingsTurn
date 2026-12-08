@@ -118,7 +118,7 @@ IMPLEMENTATIONS: dict[str, Callable[[], Scenarios]] = {
 }
 
 
-@pytest.fixture(params=IMPLEMENTATIONS.values(), ids=IMPLEMENTATIONS.keys())
+@pytest.fixture(params=list(IMPLEMENTATIONS.values()), ids=list(IMPLEMENTATIONS))
 def scenarios(request: pytest.FixtureRequest) -> Scenarios:
     factory: Callable[[], Scenarios] = request.param
     return factory()

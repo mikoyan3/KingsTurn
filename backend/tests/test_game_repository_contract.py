@@ -39,7 +39,9 @@ from kingsturn.domain.turns import (
 ADAPTERS = ["in_memory", "postgres"]
 
 AT0 = datetime(2026, 12, 7, 12, 0, tzinfo=UTC)
-ORPHANED = InfrastructureEvent(kind="orphaned", message="worker died", possibly_billed=True)
+ORPHANED = InfrastructureEvent(
+    kind=InfrastructureEventKind.ORPHANED, message="worker died", possibly_billed=True
+)
 
 
 def at(seconds: int) -> datetime:
@@ -63,13 +65,14 @@ def store(request: pytest.FixtureRequest) -> Store:
 
 
 def queue(store: Store, queued_at: datetime = AT0) -> UUID:
-    return store.games.queue_game(
+    game_id: UUID = store.games.queue_game(
         experiment_id=store.seats.experiment_id,
         white=store.seats.white,
         black=store.seats.black,
         start_fen=START,
         queued_at=queued_at,
     )
+    return game_id
 
 
 def start(store: Store, started_at: datetime = AT0) -> UUID:
@@ -564,7 +567,7 @@ def read(store: Store, game_id: UUID) -> Any:
 
 
 def turn_on(
-    store: Store, board: chess.Board, outcome: TurnOutcome = TurnOutcome.MOVE, **fields: Any
+    store: Store, board: chess.Board, outcome: TurnOutcome | None = TurnOutcome.MOVE, **fields: Any
 ) -> TurnRecord:
     """A Turn of the side to move on ``board``, carrying ``fields`` as the Agent loop records it."""
     white = board.turn == chess.WHITE

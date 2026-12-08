@@ -546,7 +546,7 @@ def test_a_retried_rate_limit_is_not_charged_and_is_stored_as_an_event() -> None
     assert turn.input_tokens == 100  # the successful call only
     assert turn.infrastructure_events == [
         InfrastructureEvent(
-            kind="transient_failure",
+            kind=InfrastructureEventKind.TRANSIENT_FAILURE,
             message="HTTP 429: rate limited",
             model_call_sequence=1,
             status_code=429,
@@ -568,7 +568,7 @@ def test_a_provider_that_stays_unavailable_aborts_the_turn_without_a_move_or_a_f
     assert turn.tool_calls == []
     assert turn.infrastructure_events == [
         InfrastructureEvent(
-            kind="provider_unavailable",
+            kind=InfrastructureEventKind.PROVIDER_UNAVAILABLE,
             message="HTTP 503",
             status_code=503,
             raw_request="{}",
@@ -653,7 +653,7 @@ def test_a_rejected_request_aborts_the_turn_and_keeps_the_raw_exchange() -> None
     assert turn.model_calls == []
     assert turn.infrastructure_events == [
         InfrastructureEvent(
-            kind="request_rejected",
+            kind=InfrastructureEventKind.REQUEST_REJECTED,
             message="HTTP 400: unsupported parameter",
             status_code=400,
             raw_request='{"temperature": 1.0}',
@@ -668,7 +668,9 @@ def test_an_unexpected_error_from_the_model_client_aborts_the_turn_as_an_interna
     assert turn.outcome == TurnOutcome.ABORTED
     assert turn.model_calls == []
     assert turn.infrastructure_events == [
-        InfrastructureEvent(kind="internal_error", message="RuntimeError: boom")
+        InfrastructureEvent(
+            kind=InfrastructureEventKind.INTERNAL_ERROR, message="RuntimeError: boom"
+        )
     ]
 
 
@@ -711,7 +713,10 @@ def test_a_session_close_error_after_an_accepted_move_keeps_the_move() -> None:
     assert turn.outcome == TurnOutcome.MOVE
     assert (turn.move_uci, turn.move_san) == ("e2e4", "e4")
     assert turn.infrastructure_events == [
-        InfrastructureEvent(kind="internal_error", message="RuntimeError: session close failed")
+        InfrastructureEvent(
+            kind=InfrastructureEventKind.INTERNAL_ERROR,
+            message="RuntimeError: session close failed",
+        )
     ]
 
 

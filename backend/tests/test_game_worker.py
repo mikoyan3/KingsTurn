@@ -33,7 +33,7 @@ from kingsturn.application.ports.model_client import ModelRequest, ModelResponse
 from kingsturn.application.spending_guard import SpendingGuard
 from kingsturn.domain.chess_rules import GameOutcome, IllegalMoveKind, Termination
 from kingsturn.domain.games import AbortedEnding, DecidedEnding, GameSeats
-from kingsturn.domain.referee import RefereeSettings
+from kingsturn.domain.referee import REFEREE_SETTINGS_V1, RefereeSettings
 from kingsturn.domain.turns import (
     ForfeitReason,
     InfrastructureEvent,
@@ -87,7 +87,7 @@ class Seeded:
         self,
         model: FakeModelClient,
         referee: Any = None,
-        referee_settings: RefereeSettings | None = None,
+        referee_settings: RefereeSettings = REFEREE_SETTINGS_V1,
     ) -> GameWorker:
         evaluator = (
             None if referee is None else GameEvaluator(self.games, self.games, referee, now=now)
@@ -101,7 +101,7 @@ class Seeded:
             poll_interval_seconds=0.0,
             evaluator=evaluator,
             queue=self.games,
-            **({} if referee_settings is None else {"referee_settings": referee_settings}),
+            referee_settings=referee_settings,
         )
 
     def status_of(self, game_id: UUID) -> str:
@@ -221,8 +221,8 @@ class QueuedRightAfterTheCheck:
 def test_a_game_queued_after_the_spending_check_is_not_claimed_unchecked(seeded: Seeded) -> None:
     queue = QueuedRightAfterTheCheck(seeded)
     guard = SpendingGuard(
-        queue,  # type: ignore[arg-type]
-        OneExperiment(seeded, cap="4.00"),  # type: ignore[arg-type]
+        queue,
+        OneExperiment(seeded, cap="4.00"),  # type: ignore[arg-type]  # a partial fake of the port
         global_cap_usd=Decimal(60),
     )
     worker = GameWorker(
@@ -506,7 +506,9 @@ def test_a_last_turn_that_was_stored_but_never_closed_keeps_its_own_events(
             fen_before=START,
             turn_message="",
             outcome=TurnOutcome.ABORTED,
-            infrastructure_events=[InfrastructureEvent(kind="internal_error", message="boom")],
+            infrastructure_events=[
+                InfrastructureEvent(kind=InfrastructureEventKind.INTERNAL_ERROR, message="boom")
+            ],
         ),
     )
 
@@ -582,7 +584,8 @@ def test_a_swept_forfeit_stores_what_a_normally_finished_forfeit_stores(seeded: 
 
     crashed = _create_running(seeded)  # the same Turns, but the process died before closing
     for turn in normal.turns:
-        seeded.games.add_turn(crashed, turn)
+        # The in-memory store keeps a read-model Turn as is and reads back only the shared fields.
+        seeded.games.add_turn(crashed, turn)  # type: ignore[arg-type]
 
     assert asyncio.run(seeded.worker(FakeModelClient()).sweep()) == [crashed]
     swept = seeded.games.read_game(crashed)
@@ -876,7 +879,8 @@ def test_a_swept_mate_stores_what_a_normally_finished_mate_stores(seeded: Seeded
 
     crashed = _create_running(seeded)  # the same Turns, but the process died before closing
     for turn in normal.turns:
-        seeded.games.add_turn(crashed, turn)
+        # The in-memory store keeps a read-model Turn as is and reads back only the shared fields.
+        seeded.games.add_turn(crashed, turn)  # type: ignore[arg-type]
 
     assert asyncio.run(seeded.worker(FakeModelClient()).sweep()) == [crashed]
     swept = seeded.games.read_game(crashed)
