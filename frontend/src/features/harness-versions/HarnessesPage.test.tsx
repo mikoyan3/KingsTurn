@@ -5,6 +5,7 @@ import { http, HttpResponse } from 'msw/http'
 import { describe, expect, it } from 'vitest'
 import { App } from '@/app/App.tsx'
 import { v1, v2 } from '@/test/fixtures/harnessVersions.ts'
+import { problem } from '@/test/fixtures/problems.ts'
 import { nth } from '@/test/nth.ts'
 import { recordRequests, server } from '@/test/server.ts'
 
@@ -100,9 +101,10 @@ describe('Harnesses', () => {
   it('shows why the API refused to save', async () => {
     server.use(
       http.post('/api/harness-versions', () =>
-        HttpResponse.json(
-          { detail: "A Harness version named 'native-bare-v3' already exists" },
-          { status: 409 },
+        problem(
+          409,
+          'harness_version_name_taken',
+          "A Harness version named 'native-bare-v3' already exists",
         ),
       ),
     )
@@ -114,7 +116,7 @@ describe('Harnesses', () => {
     await user.click(screen.getByRole('button', { name: 'Save new version' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      "A Harness version named 'native-bare-v3' already exists",
+      'Another Harness version already has this name. Choose another name.',
     )
   })
 
@@ -215,17 +217,13 @@ describe('Harnesses', () => {
   it('names the field the API refused', async () => {
     server.use(
       http.post('/api/harness-versions', () =>
-        HttpResponse.json(
+        problem(422, 'validation_failed', '1 field is not valid.', [
           {
-            detail: [
-              {
-                loc: ['body', 'turn_budget', 'max_model_calls'],
-                msg: 'Input should be greater than or equal to 1',
-              },
-            ],
+            loc: ['body', 'turn_budget', 'max_model_calls'],
+            msg: 'Input should be greater than or equal to 1',
+            type: 'greater_than_equal',
           },
-          { status: 422 },
-        ),
+        ]),
       ),
     )
     const user = userEvent.setup()
@@ -236,7 +234,7 @@ describe('Harnesses', () => {
     await user.click(screen.getByRole('button', { name: 'Save new version' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'turn_budget.max_model_calls: Input should be greater than or equal to 1',
+      'Check these fields: turn_budget.max_model_calls: Input should be greater than or equal to 1',
     )
   })
 
