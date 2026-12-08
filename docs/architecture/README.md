@@ -84,7 +84,8 @@ backend/src/kingsturn/
                  list_experiments returning ExperimentReadModel, #106)
   adapters/
     http/        FastAPI routers: health, experiments + games (start; read: the Game read model as JSON).
-                 Repositories come from app.state only; no persistence tables are imported (ADR-0022)
+                 Repositories, clock, Model client: typed Depends providers in dependencies.py,
+                 the only reader of app.state (#150); no persistence tables are imported (ADR-0022)
     providers/   Foundry ModelClient (one OpenAI-compatible endpoint for all Models)
                  + model-access check command
     mcp/         KingsTurn MCP server (MCP SDK v2), one per Turn, served in-process;
@@ -395,13 +396,18 @@ flowchart LR
   returns `ExperimentReadModel` values (an Experiment's id, name and its Agents, which are domain values
   with their domain Harness version), oldest Experiment first. `GET /api/experiments` and the Agent and
   Harness version responses are built from them (`HarnessVersionResponse.of(version)`), so the HTTP
-  adapter holds no rows. The two repositories the HTTP adapter uses (configuration and Game) are set on
-  `app.state` in `main.py`; `tests/test_dependency_rule.py` keeps the HTTP adapter off the persistence
-  tables and SQL repositories (ADR-0022).
+  adapter holds no rows. The repositories the HTTP adapter uses are built in `main.py` and set on
+  `app.state`. Routes never read `app.state` themselves: they take typed `Depends` providers from
+  `adapters/http/dependencies.py` (`GamesDep`, `ConfigurationDep`, `ClockDep`, `ModelClientDep`, …),
+  which answer 503 when the app was built without a database, Model client or Referee (#150). Every
+  timestamp a route writes comes from `ClockDep`, and a test swaps any collaborator with
+  `app.dependency_overrides[provider]`. `tests/test_dependency_rule.py` keeps the HTTP adapter off the
+  persistence tables and SQL repositories (ADR-0022), and keeps `app.state`, the wall clock and other
+  modules' private names out of the routes.
 - **Harness versions (#28).** `HarnessVersionRepository` (`application/ports/harness_versions.py`) lists,
   reads and adds `HarnessVersionEntry` values: a domain `HarnessVersion` with its lineage (`based_on_id`,
   Change note, `created_at`). It has no update: a stored version never changes (ADR-0006).
-  `SqlConfigurationRepository` implements it, set on `app.state.harness_versions`.
+  `SqlConfigurationRepository` implements it; routes take it as `HarnessVersionsDep`.
   `application/harness_versions.py` previews a draft and stores a new version. Preview opens the app's
   real `ToolServer` for the draft's Tool set on the sample position, so the `text` system prompt lists
   exactly the Tools a Game would offer, and renders the Turn message with `render_turn_message`, as the

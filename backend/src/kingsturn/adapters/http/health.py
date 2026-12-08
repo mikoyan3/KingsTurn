@@ -2,10 +2,11 @@
 
 from typing import Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter
 from pydantic import BaseModel
 
 from kingsturn import __version__
+from kingsturn.adapters.http.dependencies import DatabaseDep, SettingsDep
 from kingsturn.adapters.persistence.database import NOT_CONFIGURED, DatabaseStatus
 from kingsturn.config import Environment
 
@@ -28,7 +29,7 @@ class DatabaseHealthResponse(BaseModel):
 
 
 @router.get("/health")
-def get_health(request: Request) -> HealthResponse:
+def get_health(settings: SettingsDep) -> HealthResponse:
     """Liveness: the API process is up. Used by Docker and Azure Container Apps probes.
 
     Deliberately does no I/O, so it answers instantly even when the database is stopped or slow;
@@ -37,16 +38,15 @@ def get_health(request: Request) -> HealthResponse:
     return HealthResponse(
         status="ok",
         version=__version__,
-        environment=request.app.state.settings.environment,
+        environment=settings.environment,
     )
 
 
 @router.get("/health/database")
-def get_database_health(request: Request) -> DatabaseHealthResponse:
+def get_database_health(database: DatabaseDep) -> DatabaseHealthResponse:
     """Whether the database is reachable and its schema is at the newest migration.
 
     Not for probes: it opens a connection and may take up to the connect timeout to answer.
     """
-    database = request.app.state.dependencies.database
     health = database.health() if database is not None else NOT_CONFIGURED
     return DatabaseHealthResponse(status=health.status, schema_up_to_date=health.schema_up_to_date)

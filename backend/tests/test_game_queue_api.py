@@ -10,6 +10,7 @@ flag at the repository port (``test_game_repository_contract.py``).
 import itertools
 import time
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -18,12 +19,20 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from fakes import FakeModelClient, submit_move
+from kingsturn.adapters.http.dependencies import clock
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.seed import seed_slice_one
 from kingsturn.config import Settings
 from kingsturn.domain.opening_suite import OPENING_SUITE_V1
 from kingsturn.main import AppDependencies, create_app
-from test_games_api import FOOLS_MATE, GatedModelClient, read_game, seeded, wait_until_over
+from test_games_api import (
+    FOOLS_MATE,
+    GatedModelClient,
+    post_game,
+    read_game,
+    seeded,
+    wait_until_over,
+)
 
 
 def app_client(database: Database, model: Any) -> TestClient:
@@ -208,3 +217,25 @@ def test_the_queue_status_counts_the_spend_of_every_played_game(
     status = queue_status(api)
     assert (status["running"], status["queued"]) == (None, 0)
     assert Decimal(status["spend_usd"]) == sum(Decimal(game["cost_usd"]) for game in games) > 0
+
+
+QUEUED_AT = datetime(2026, 3, 14, 15, 9, 26, tzinfo=UTC)
+
+
+def test_a_queued_game_is_timestamped_by_the_injected_clock(
+    database: Database, fake: FakeModelClient
+) -> None:
+    seed_slice_one(database)
+    app = create_app(
+        Settings(game_poll_interval_seconds=0.01),
+        AppDependencies(database=database, model_client=fake),
+    )
+    app.dependency_overrides[clock] = lambda: lambda: QUEUED_AT
+    with TestClient(app) as api:
+        stop(api)  # nothing is claimed, so each Game keeps the time it was queued at
+
+        single = post_game(api)
+        [*pairs] = queue_pairs(api, 1)
+
+        for game in [single, *pairs]:
+            assert read_game(api, game["id"])["started_at"] == "2026-03-14T15:09:26Z"
