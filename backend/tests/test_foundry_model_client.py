@@ -16,10 +16,12 @@ from azure.core.exceptions import ClientAuthenticationError, ServiceRequestError
 
 from fakes import FakeClock
 from kingsturn.adapters.providers.foundry import FoundryModelClient
+from kingsturn.application.model_call_recording import record_model_call
 from kingsturn.application.ports.model_client import (
     AssistantMessage,
     FunctionDefinition,
     MalformedResponse,
+    ModelCallFailure,
     ModelClientNotConfigured,
     ModelRequest,
     ModelRequestRejected,
@@ -29,6 +31,8 @@ from kingsturn.application.ports.model_client import (
     ToolResultMessage,
     UserMessage,
 )
+from kingsturn.domain.pricing import PRICE_TABLE_V1
+from kingsturn.domain.turns import InfrastructureEvent
 
 pytestmark = pytest.mark.anyio
 
@@ -649,3 +653,53 @@ async def test_every_recorded_foundry_response_is_read(path: Path) -> None:
     else:
         assert response.tool_calls == ()
         assert response.content
+
+
+async def final_event(client: FoundryModelClient, model: str = "gpt-4.1-mini") -> InfrastructureEvent:
+    """The Infrastructure event a failed call is recorded as, the way the Agent loop records it."""
+    with pytest.raises(ModelCallFailure) as raised:
+        await client.complete(ModelRequest(model=model, messages=()))
+    event = record_model_call(1, model, raised.value, PRICE_TABLE_V1).final_failure
+    assert event is not None
+    return event
+
+
+async def test_a_reply_missing_choices_is_a_rejected_request_that_keeps_the_raw_response() -> None:
+    body = recorded("gpt-4.1-mini-plain.json")
+    del body["choices"]
+    client = client_returning(respond_with(200, body))
+
+    event = await final_event(client)
+
+    assert event.kind == "request_rejected"
+    assert event.status_code == 200
+    assert event.raw_response is not None
+    assert json.loads(event.raw_response) == body
+    assert "choices" in event.message
+
+
+WRONGLY_TYPED_USAGE = {
+    "usage as a number": 0,
+    "usage as text": "",
+    "a count as text": {"prompt_tokens": "12", "completion_tokens": 3},
+    "a count as a fraction": {"prompt_tokens": 12, "completion_tokens": 3.5},
+    "a count as a boolean": {"prompt_tokens": True, "completion_tokens": 3},
+    "details as a list": {"prompt_tokens": 1, "completion_tokens": 1, "completion_tokens_details": []},
+}
+
+
+@pytest.mark.parametrize("usage", WRONGLY_TYPED_USAGE.values(), ids=WRONGLY_TYPED_USAGE.keys())
+async def test_a_reply_with_wrongly_typed_usage_is_a_rejected_request_not_a_free_call(
+    usage: Any,
+) -> None:
+    # Usage prices the call: a value that is not a token count must not be read as zero tokens.
+    body = recorded("gpt-4.1-mini-plain.json")
+    body["usage"] = usage
+    client = client_returning(respond_with(200, body))
+
+    event = await final_event(client)
+
+    assert event.kind == "request_rejected"
+    assert event.status_code == 200
+    assert event.raw_response is not None
+    assert json.loads(event.raw_response) == body
