@@ -95,6 +95,7 @@ class _NulSafe:
 
 
 def harness_from_row(row: HarnessVersionRow) -> HarnessVersion:
+    # The column is a plain string; it is only ever written from a validated ReasoningEffort.
     effort: ReasoningEffort | None = row.reasoning_effort  # type: ignore[assignment]
     return HarnessVersion(
         id=row.id,

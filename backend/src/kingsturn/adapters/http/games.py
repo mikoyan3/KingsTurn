@@ -289,6 +289,7 @@ class TurnResponse(_Response):
     infrastructure_events: list[InfrastructureEventResponse]
     _cost_usd: Decimal | None = PrivateAttr(default=None)
 
+    # mypy rejects a decorator stacked on @property; Pydantic documents this exact ignore.
     @computed_field  # type: ignore[prop-decorator]
     @property
     def cost_usd(self) -> Decimal | None:
@@ -392,6 +393,7 @@ class GameResponse(_Response):
     _cost_usd: Decimal | None = PrivateAttr(default=None)
     _price_table_versions: list[str] = PrivateAttr(default_factory=list)
 
+    # mypy rejects a decorator stacked on @property; Pydantic documents this exact ignore.
     @computed_field  # type: ignore[prop-decorator]
     @property
     def cost_usd(self) -> Decimal | None:
@@ -403,6 +405,7 @@ class GameResponse(_Response):
         """
         return self._cost_usd
 
+    # mypy rejects a decorator stacked on @property; Pydantic documents this exact ignore.
     @computed_field  # type: ignore[prop-decorator]
     @property
     def price_table_versions(self) -> list[str]:
