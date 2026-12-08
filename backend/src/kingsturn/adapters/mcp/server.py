@@ -22,6 +22,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.types import TextContent
 from pydantic import Field
 
+from kingsturn.application.ports.json_value import JsonObject
 from kingsturn.application.ports.model_client import FunctionDefinition
 from kingsturn.application.ports.tools import (
     GET_BOARD,
@@ -202,9 +203,7 @@ class McpToolSession:
     def functions(self) -> tuple[FunctionDefinition, ...]:
         return self._functions
 
-    async def call(
-        self, name: str, arguments: Mapping[str, Any]
-    ) -> ToolCallOutcome | ServerRefusal:
+    async def call(self, name: str, arguments: JsonObject) -> ToolCallOutcome | ServerRefusal:
         self._outcomes.clear()
         result = await self._client.call_tool(name, dict(arguments))
         if result.is_error:

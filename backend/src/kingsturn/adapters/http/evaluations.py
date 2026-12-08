@@ -4,11 +4,14 @@ from datetime import datetime
 from uuid import UUID
 
 from anyio import to_thread
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, status
 from pydantic import BaseModel, Field
 
+from kingsturn.adapters.http import problems
 from kingsturn.adapters.http.dependencies import ClockDep, EvaluationsDep, GamesDep, RefereeDep
-from kingsturn.application.game_evaluation import GameEvaluator, GameNotEvaluable
+from kingsturn.adapters.http.problems import problem_responses
+from kingsturn.application.game_evaluation import GameEvaluator
+from kingsturn.application.ports.games import NoSuchGame
 from kingsturn.domain.evaluations import EvaluatedMove, GameEvaluation
 from kingsturn.domain.move_quality import MoveClass, MoveQualityTotals, Score
 from kingsturn.domain.referee import REFEREE_SETTINGS_V1, RefereeSettings
@@ -154,7 +157,16 @@ class EvaluationResponse(BaseModel):
         )
 
 
-@router.post("/games/{game_id}/evaluations", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/games/{game_id}/evaluations",
+    status_code=status.HTTP_201_CREATED,
+    responses=problem_responses(
+        problems.NO_SUCH_GAME,
+        problems.GAME_NOT_FINISHED,
+        problems.NO_DATABASE,
+        problems.NO_REFEREE,
+    ),
+)
 async def evaluate_game(
     game_id: UUID,
     games: GamesDep,
@@ -174,23 +186,22 @@ async def evaluate_game(
     # Async for the Referee's search; the synchronous repository runs in a worker thread, so the
     # event loop the Game worker shares is never blocked by the database (#148).
     if await to_thread.run_sync(games.read_game, game_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such Game.")
+        raise NoSuchGame(game_id)
     evaluator = GameEvaluator(games, evaluations, referee, now=now)
     settings = RefereeSettings(nodes=body.nodes, hash_mb=body.hash_mb)
-    try:
-        evaluation = await evaluator.evaluate(game_id, settings)
-    except GameNotEvaluable as error:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, "Only a finished Game is evaluated."
-        ) from error
+    # ``GameNotEvaluable`` (not finished) answers 409 ``game_not_finished`` (``problems.py``).
+    evaluation = await evaluator.evaluate(game_id, settings)
     return EvaluationResponse.of(evaluation)
 
 
-@router.get("/games/{game_id}/evaluations")
+@router.get(
+    "/games/{game_id}/evaluations",
+    responses=problem_responses(problems.NO_SUCH_GAME, problems.NO_DATABASE),
+)
 def list_evaluations(
     game_id: UUID, games: GamesDep, evaluations: EvaluationsDep
 ) -> list[EvaluationResponse]:
     """Every Evaluation set of a Game, oldest first (empty while none was made)."""
     if games.read_game(game_id) is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such Game.")
+        raise NoSuchGame(game_id)
     return [EvaluationResponse.of(evaluation) for evaluation in evaluations.evaluations(game_id)]

@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from kingsturn import __version__
 from kingsturn.adapters.engine.stockfish import StockfishReferee, find_stockfish
 from kingsturn.adapters.http import evaluations, games, harness_versions, health, queue
+from kingsturn.adapters.http.problems import install_problem_details
 from kingsturn.adapters.mcp.server import McpToolServer
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.repositories import (
@@ -144,6 +145,7 @@ def create_app(
         version=__version__,
         description="Configure AI chess agents, run games between them, and compare the results.",
     )
+    install_problem_details(app)
     app.state.settings = settings
     app.state.dependencies = dependencies
     # The HTTP adapter gets its repositories, clock and Model client from here, never from the

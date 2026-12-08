@@ -212,6 +212,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- The Foundry client validates the Provider's chat-completion reply with a strict Pydantic schema
+  (#153). The event kinds and the raw-response recording are unchanged; a `usage` that is not an
+  object (`0`, `""`) or a `completion_tokens_details` that is not one is now a malformed reply
+  (`request_rejected`) instead of a call read as zero tokens. The malformed-reply message names the
+  failing field. Only azure-identity's named credential errors become `not_configured`; any other
+  token-provider error is recorded as `internal_error`. The ports type Tool arguments and parameter
+  schemas as a recursive `JsonValue`, not `Any`.
+- Every API error is RFC 9457 Problem Details (`application/problem+json`) with a stable `code`
+  (#151, ADR-0029, audit API-2, PY-8). A refused request body keeps its field list in `errors`.
+  Exceptions are mapped to HTTP errors in one table (`adapters/http/problems.py`); no route raises an
+  `HTTPException`. The OpenAPI document shows the `Problem` and `ValidationProblem` schemas and the
+  codes each route can answer. The UI shows a sentence per code (e.g. "There is no Game with this ID.
+  Check the link.") and the wrong fields for `validation_failed`.
+
 - Stricter frontend gates (#158). Both tsconfigs add `exactOptionalPropertyTypes` (and the node one
   `noUncheckedIndexedAccess`). ESLint runs `typescript-eslint` `strictTypeChecked`, type-aware, and
   the `jsx-a11y` recommended rules (new devDependency `eslint-plugin-jsx-a11y-x`, the eslint-community

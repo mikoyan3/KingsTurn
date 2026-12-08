@@ -33,4 +33,5 @@ def test_listing_experiments_without_a_database_is_503() -> None:
     response = client.get("/api/experiments")
 
     assert response.status_code == 503
-    assert response.json() == {"detail": "No database is configured."}
+    assert response.json()["detail"] == "No database is configured."
+    assert response.json()["code"] == "no_database"  # the shape: test_problem_details_api.py

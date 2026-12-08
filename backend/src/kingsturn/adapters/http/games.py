@@ -5,9 +5,10 @@ from decimal import Decimal
 from uuid import UUID
 
 import chess
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, status
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, computed_field
 
+from kingsturn.adapters.http import problems
 from kingsturn.adapters.http.dependencies import (
     ClockDep,
     ConfigurationDep,
@@ -15,7 +16,13 @@ from kingsturn.adapters.http.dependencies import (
     ModelClientDep,
     SeedSourceDep,
 )
-from kingsturn.application.game_queue import queue_single_game
+from kingsturn.adapters.http.problems import problem_responses
+from kingsturn.application.game_queue import (
+    AgentNotInExperiment,
+    NoSuchAgent,
+    NoSuchExperiment,
+    queue_single_game,
+)
 from kingsturn.application.game_read_model import (
     GameReadModel,
     InfrastructureEventReadModel,
@@ -24,6 +31,7 @@ from kingsturn.application.game_read_model import (
     TurnInProgressReadModel,
     TurnReadModel,
 )
+from kingsturn.application.ports.games import NoSuchGame
 from kingsturn.domain.chess_rules import IllegalMoveKind
 from kingsturn.domain.games import GameSeats, GameStatus
 from kingsturn.domain.harness import Agent, HarnessVersion, TurnBudget
@@ -445,7 +453,7 @@ class GameResponse(_Response):
         return response
 
 
-@router.get("/experiments")
+@router.get("/experiments", responses=problem_responses(problems.NO_DATABASE))
 def list_experiments(configuration: ConfigurationDep) -> list[ExperimentResponse]:
     """Every Experiment with its Agents and their Harness versions."""
     experiments = configuration.list_experiments()
@@ -463,7 +471,17 @@ def list_experiments(configuration: ConfigurationDep) -> list[ExperimentResponse
 
 # A plain ``def``: FastAPI runs it in its threadpool, so its synchronous database work never blocks
 # the event loop the Game worker shares (#148).
-@router.post("/games", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/games",
+    status_code=status.HTTP_201_CREATED,
+    responses=problem_responses(
+        problems.NO_SUCH_EXPERIMENT,
+        problems.NO_SUCH_AGENT,
+        problems.AGENT_NOT_IN_EXPERIMENT,
+        problems.NO_DATABASE,
+        problems.NO_MODEL_CLIENT,
+    ),
+)
 def start_game(
     body: StartGameRequest,
     configuration: ConfigurationDep,
@@ -482,15 +500,13 @@ def start_game(
     """
     members = configuration.experiment_agent_ids(body.experiment_id)
     if members is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such Experiment.")
+        raise NoSuchExperiment(body.experiment_id)
     white = configuration.get_agent(body.white_agent_id)
     black = configuration.get_agent(body.black_agent_id)
     if white is None or black is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such Agent.")
+        raise NoSuchAgent
     if not {white.id, black.id} <= members:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT, "Both Agents must belong to the Experiment."
-        )
+        raise AgentNotInExperiment
     game_id = queue_single_game(
         games,
         GameSeats(body.experiment_id, white, black, chess.STARTING_FEN),
@@ -500,7 +516,9 @@ def start_game(
     return GameCreatedResponse(id=game_id, status=str(GameStatus.QUEUED))
 
 
-@router.get("/games/{game_id}")
+@router.get(
+    "/games/{game_id}", responses=problem_responses(problems.NO_SUCH_GAME, problems.NO_DATABASE)
+)
 def get_game(game_id: UUID, games: GamesDep) -> GameResponse:
     """A Game with its result, PGN and every Turn's full trace.
 
@@ -510,5 +528,5 @@ def get_game(game_id: UUID, games: GamesDep) -> GameResponse:
     """
     game = games.read_game(game_id)
     if game is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such Game.")
+        raise NoSuchGame(game_id)
     return GameResponse.of(game)

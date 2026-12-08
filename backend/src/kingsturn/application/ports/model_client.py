@@ -6,11 +6,11 @@ layer, and always return the exact raw request and response, because those are t
 a Turn.
 """
 
-from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Any, Protocol
+from typing import Protocol
 
+from kingsturn.application.ports.json_value import JsonObject
 from kingsturn.domain.harness import ReasoningEffort
 
 
@@ -20,7 +20,7 @@ class FunctionDefinition:
 
     name: str
     description: str
-    parameters: Mapping[str, Any]
+    parameters: JsonObject
 
 
 @dataclass(frozen=True)

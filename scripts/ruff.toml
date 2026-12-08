@@ -3,3 +3,8 @@ target-version = "py312"
 
 [lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+
+[lint.isort]
+# Scripts such as find_unannounced_draws.py import the backend package; treat it as first-party
+# whether ruff runs from the repo root (CI) or from backend/ (scripts/check.sh).
+known-first-party = ["kingsturn"]

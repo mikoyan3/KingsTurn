@@ -10,11 +10,10 @@ Turns in a row feed each Turn's accepted move back into the board, as the Game r
 
 import asyncio
 import json
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from decimal import Decimal
 from types import MappingProxyType
-from typing import Any
 from uuid import uuid4
 
 import chess
@@ -31,6 +30,7 @@ from fakes import (
 )
 from kingsturn.adapters.mcp.server import McpToolServer, Report, bare_tool_set
 from kingsturn.application.agent_loop import play_turn
+from kingsturn.application.ports.json_value import JsonObject
 from kingsturn.application.ports.model_client import (
     FunctionDefinition,
     ModelRequestRejected,
@@ -309,9 +309,7 @@ class ScriptedSession:
     def functions(self) -> tuple[FunctionDefinition, ...]:
         return (FunctionDefinition(name="submit_move", description="", parameters={}),)
 
-    async def call(
-        self, name: str, arguments: Mapping[str, Any]
-    ) -> ToolCallOutcome | ServerRefusal:
+    async def call(self, name: str, arguments: JsonObject) -> ToolCallOutcome | ServerRefusal:
         self.calls.append(name)
         return self._reply
 

@@ -12,7 +12,7 @@ import random
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
-from typing import Any
+from typing import Annotated, Any
 
 import anyio
 import httpx
@@ -21,6 +21,7 @@ from azure.core.exceptions import (
     ServiceRequestError,
     ServiceResponseError,
 )
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from kingsturn.application.ports.model_client import (
     AssistantMessage,
@@ -207,25 +208,25 @@ class FoundryModelClient:
                 raw_response=response.text,
             )
         try:
-            data = json.loads(response.text)
-        except json.JSONDecodeError as error:
-            # A 200 that is not JSON comes from a gateway or maintenance page, not from the Model.
-            raise ProviderUnavailable(
-                f"HTTP {response.status_code} with a non-JSON body: {excerpt}",
-                status_code=response.status_code,
-                latency_ms=latency_ms,
-                raw_request=raw_request,
-                raw_response=response.text,
-            ) from error
-        try:
-            return _parse(data, response.text, raw_request, latency_ms, retries)
-        except _Malformed as error:
+            completion = _Completion.model_validate_json(response.text)
+        except ValidationError as error:
+            if any(problem["type"] == "json_invalid" for problem in error.errors()):
+                # A 200 that is not JSON comes from a gateway or maintenance page, not the Model.
+                raise ProviderUnavailable(
+                    f"HTTP {response.status_code} with a non-JSON body: {excerpt}",
+                    status_code=response.status_code,
+                    latency_ms=latency_ms,
+                    raw_request=raw_request,
+                    raw_response=response.text,
+                ) from error
             raise MalformedResponse(
-                f"HTTP {response.status_code} {error}: {excerpt}",
+                f"HTTP {response.status_code} with a body that is not a chat completion "
+                f"({_first_problem(error)}): {excerpt}",
                 status_code=response.status_code,
                 raw_request=raw_request,
                 raw_response=response.text,
             ) from error
+        return _response(completion, response.text, raw_request, latency_ms, retries)
 
     async def _headers(self, raw_request: str) -> dict[str, str]:
         headers = {"Content-Type": "application/json"}
@@ -236,6 +237,8 @@ class FoundryModelClient:
                 # azure-identity's provider is synchronous and may refresh over the network.
                 token = await anyio.to_thread.run_sync(self._token_provider)
             except ClientAuthenticationError as error:
+                # Also azure-identity's CredentialUnavailableError (no credential in the chain could
+                # sign in) and AuthenticationRequiredError, which subclass it.
                 raise ModelClientNotConfigured(
                     f"Could not get a Microsoft Entra token ({error}). {CREDENTIAL_HINT}"
                 ) from error
@@ -245,10 +248,6 @@ class FoundryModelClient:
                 raise ProviderUnavailable(
                     f"could not reach the Microsoft Entra token endpoint: {error}",
                     raw_request=raw_request,
-                ) from error
-            except Exception as error:
-                raise ModelClientNotConfigured(
-                    f"Could not get a Microsoft Entra token ({error}). {CREDENTIAL_HINT}"
                 ) from error
             headers["Authorization"] = f"Bearer {token}"
         return headers
@@ -313,74 +312,89 @@ def _wire_message(message: Message) -> dict[str, Any]:
             return {"role": "tool", "tool_call_id": call_id, "content": content}
 
 
-class _Malformed(Exception):  # noqa: N818 - internal signal, re-raised as MalformedResponse
-    """The body is JSON but not a well-formed chat completion."""
+class _Reply(BaseModel):
+    """The schema of the part of a chat-completion reply KingsTurn reads.
+
+    Strict: a value of the wrong JSON type is a malformed reply, never coerced (a token count of
+    ``"12"`` or ``true`` is not 12 or 1). Fields KingsTurn does not read are ignored, and an
+    explicit ``null`` is the same as a missing field.
+    """
+
+    model_config = ConfigDict(strict=True, frozen=True, extra="ignore")
 
 
-def _parse(
-    data: Any, raw_response: str, raw_request: str, latency_ms: int, retries: int
+class _Function(_Reply):
+    name: str
+    arguments: str
+    """The raw JSON text the Model wrote; parsed by the Agent loop, not here."""
+
+
+class _ToolCall(_Reply):
+    id: str
+    function: _Function
+
+
+class _Message(_Reply):
+    content: str | None = None
+    reasoning_content: str | None = None
+    tool_calls: tuple[_ToolCall, ...] | None = None
+
+
+class _Choice(_Reply):
+    message: _Message | None = None
+    finish_reason: str | None = None
+
+
+class _CompletionTokensDetails(_Reply):
+    reasoning_tokens: int | None = None
+
+
+class _Usage(_Reply):
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
+    # OpenAI Models nest the reasoning count; gpt-oss puts it at the top level of "usage".
+    completion_tokens_details: _CompletionTokensDetails | None = None
+    reasoning_tokens: int | None = None
+
+
+class _Completion(_Reply):
+    choices: Annotated[tuple[_Choice, ...], Field(min_length=1)]
+    usage: _Usage | None = None
+
+
+def _first_problem(error: ValidationError) -> str:
+    """Where and why a reply failed the schema, e.g. ``choices: Field required``."""
+    problem = error.errors()[0]
+    where = ".".join(str(part) for part in problem["loc"]) or "body"
+    return f"{where}: {problem['msg']}"
+
+
+def _response(
+    completion: _Completion, raw_response: str, raw_request: str, latency_ms: int, retries: int
 ) -> ModelResponse:
-    """Read a completion, checking every field it uses; raises ``_Malformed`` otherwise."""
-    body = _object(data, "body")
-    choices = body.get("choices")
-    if not isinstance(choices, list) or not choices:
-        raise _Malformed("without choices")
-    choice = _object(choices[0], "choice")
-    message = _object(choice.get("message") or {}, "message")
-    usage = _object(body.get("usage") or {}, "usage")
-    details = _object(usage.get("completion_tokens_details") or {}, "completion_tokens_details")
-    raw_calls = message.get("tool_calls") or []
-    if not isinstance(raw_calls, list):
-        raise _Malformed("with tool_calls that are not a list")
+    """The port's response for a reply that passed the schema (only the first choice is read)."""
+    choice = completion.choices[0]
+    message = choice.message or _Message()
+    usage = completion.usage or _Usage()
+    details = usage.completion_tokens_details or _CompletionTokensDetails()
     return ModelResponse(
-        content=_text(message.get("content"), "content"),
-        tool_calls=tuple(_tool_call(call) for call in raw_calls),
-        finish_reason=_text(choice.get("finish_reason"), "finish_reason"),
+        content=message.content,
+        tool_calls=tuple(
+            ToolCall(id=call.id, name=call.function.name, arguments=call.function.arguments)
+            for call in message.tool_calls or ()
+        ),
+        finish_reason=choice.finish_reason,
         usage=TokenUsage(
-            input_tokens=_count(usage.get("prompt_tokens"), "prompt_tokens"),
-            output_tokens=_count(usage.get("completion_tokens"), "completion_tokens"),
-            # OpenAI Models nest the count; gpt-oss puts it at the top level of "usage".
-            reasoning_tokens=_count(details.get("reasoning_tokens"), "reasoning_tokens")
-            or _count(usage.get("reasoning_tokens"), "reasoning_tokens"),
+            input_tokens=usage.prompt_tokens or 0,
+            output_tokens=usage.completion_tokens or 0,
+            reasoning_tokens=details.reasoning_tokens or usage.reasoning_tokens or 0,
         ),
         latency_ms=latency_ms,
         raw_request=raw_request,
         raw_response=raw_response,
         retries=retries,
-        reasoning_content=_text(message.get("reasoning_content"), "reasoning_content"),
+        reasoning_content=message.reasoning_content,
     )
-
-
-def _tool_call(raw: Any) -> ToolCall:
-    call = _object(raw, "tool call")
-    function = _object(call.get("function"), "tool call function")
-    call_id, name, arguments = call.get("id"), function.get("name"), function.get("arguments")
-    if not isinstance(call_id, str) or not isinstance(name, str):
-        raise _Malformed("with a tool call missing its id or name")
-    if not isinstance(arguments, str):
-        raise _Malformed("with tool call arguments that are not JSON text")
-    return ToolCall(id=call_id, name=name, arguments=arguments)
-
-
-def _object(value: Any, what: str) -> dict[str, Any]:
-    if not isinstance(value, dict):
-        raise _Malformed(f"with a {what} that is not an object")
-    return value
-
-
-def _text(value: Any, what: str) -> str | None:
-    if value is not None and not isinstance(value, str):
-        raise _Malformed(f"with a {what} that is not text")
-    return value
-
-
-def _count(value: Any, what: str) -> int:
-    """A token count; an explicit ``null`` counts as 0."""
-    if value is None:
-        return 0
-    if isinstance(value, bool) or not isinstance(value, int):
-        raise _Malformed(f"with a {what} that is not an integer")
-    return value
 
 
 def _retry_after(response: httpx.Response) -> float | None:

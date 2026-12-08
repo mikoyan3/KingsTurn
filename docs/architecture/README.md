@@ -85,7 +85,8 @@ backend/src/kingsturn/
   adapters/
     http/        FastAPI routers: health, experiments + games (start; read: the Game read model as JSON).
                  Repositories, clock, Model client: typed Depends providers in dependencies.py,
-                 the only reader of app.state (#150); no persistence tables are imported (ADR-0022)
+                 the only reader of app.state (#150); no persistence tables are imported (ADR-0022).
+                 problems.py: every error as RFC 9457 Problem Details with a code (ADR-0029)
     providers/   Foundry ModelClient (one OpenAI-compatible endpoint for all Models)
                  + model-access check command
     mcp/         KingsTurn MCP server (MCP SDK v2), one per Turn, served in-process;
@@ -411,6 +412,13 @@ flowchart LR
   `app.dependency_overrides[provider]`. `tests/test_dependency_rule.py` keeps the HTTP adapter off the
   persistence tables and SQL repositories (ADR-0022), and keeps `app.state`, the wall clock and other
   modules' private names out of the routes.
+- **Errors (#151, ADR-0029).** Routes and dependencies raise the application's exceptions
+  (`NoSuchGame`, `CannotSchedule`, …) or the adapter's `NoDatabase` / `NoModelClient` / `NoReferee`;
+  they never raise an `HTTPException`. `adapters/http/problems.py` maps each exception class to a
+  `ProblemType` (status, title, `code`) in one table and installs the handlers in `create_app`, so every
+  error, a refused request body included, is `application/problem+json` with a stable `code`. Each route
+  lists the codes it can answer in its OpenAPI `responses`. The frontend's `shared/api/client.ts` throws
+  an `ApiError` carrying the `code` and a sentence for the UI.
 - **Harness versions (#28).** `HarnessVersionRepository` (`application/ports/harness_versions.py`) lists,
   reads and adds `HarnessVersionEntry` values: a domain `HarnessVersion` with its lineage (`based_on_id`,
   Change note, `created_at`). It has no update: a stored version never changes (ADR-0006).
@@ -582,6 +590,18 @@ of a port exception or a failure (checked by grep in the PR).
 **Port failures.** Every exception the `ModelClient` port raises derives from `ModelCallFailure`
 (`ProviderUnavailable`, `ModelRequestRejected` and its subclass `MalformedResponse`,
 `ModelClientNotConfigured`). The loop catches the base class only, so a new failure needs no loop change.
+
+**Provider replies are validated by a schema** (#153). The Foundry adapter reads a 200 reply with a strict
+Pydantic model of the chat-completion fields it uses (`_Completion` in `adapters/providers/foundry.py`):
+a wrong JSON type is never coerced (a token count of `"12"`, `true` or `3.5`, a `usage` of `0`), unread
+fields are ignored and `null` counts as absent. A body that is not JSON is `ProviderUnavailable` (a
+gateway page); JSON that fails the schema is `MalformedResponse` (`request_rejected`), whose message names
+the first failing field, with the raw request and response kept. Token errors are caught by name only:
+azure-core's `ClientAuthenticationError` (which azure-identity's `CredentialUnavailableError` subclasses)
+is `not_configured`, its transport errors and `OSError` are retried as `ProviderUnavailable`, and anything
+else is a bug that reaches the Turn's fault boundary as `internal_error`. The ports carry Tool arguments
+and parameter schemas as `JsonObject` (`application/ports/json_value.py`, a recursive `JsonValue`), not
+`Any`.
 
 **How to add a port failure kind.** Only in the model-call recording module and the port:
 
