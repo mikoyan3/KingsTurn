@@ -40,6 +40,7 @@ this deletes all local data).
 | Backend tests | `cd backend; uv run pytest` (needs `docker compose up -d db`; 6 Stockfish tests skip without the binary) or `docker compose exec api pytest` (stack running, runs them all) |
 | Backend lint/format/types | `uv run ruff check .` · `uv run ruff format .` · `uv run mypy` (in `backend/`; mypy covers `src` and `tests`) |
 | Frontend | `cd frontend; npm run lint; npm run format:check; npm run typecheck; npm test; npm run build` (`npm run format` applies Prettier) |
+| API contract (after a backend API change) | `cd frontend; npm run generate:api`, then commit `frontend/openapi.json` and `frontend/src/shared/api/generated/` (ADR-0030; `bash scripts/check_api_contract.sh` checks they are current, as CI does) |
 | Production images | `docker build --target runtime -t kingsturn-api backend` (same for `frontend`) |
 | What CI runs | `.github/workflows/ci.yml` — same commands, plus a Compose smoke test |
 

@@ -45,6 +45,9 @@ if [[ ! -d frontend/node_modules ]]; then
   exit 0
 fi
 
+step "frontend: generated API contract is current"
+scripts/check_api_contract.sh
+
 step "frontend: lint, format, types"
 (
   cd frontend
