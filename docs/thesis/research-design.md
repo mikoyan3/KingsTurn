@@ -262,6 +262,26 @@ The catalogue is in [`experiments.md`](experiments.md). See
   citable (Zenodo), versioned by commit and freely licensed. It holds only names and moves, so it stays
   within ADR-0009's single exception. Polyglot books were rejected: they have no names, and their move
   weights come from game results, which the giveaway rule forbids.
+
+**Update 2026-12-08 (#147): the Tools tell the Agent the ending the Game applies.**
+
+- **One rule for "is the Game over".** `try_move` and `get_game_state` use `game_outcome`, the domain
+  function that ends the Game, so a threefold repetition or the fifty-move point reads `Status:
+  threefold repetition. The game is drawn.` and not "`<side>` to move". The Referee's search uses the same
+  function. *Why:* version 1 used python-chess's automatic endings only, so the Agent was told to play on
+  in positions where KingsTurn ends the Game. Any finding about how Agents handle repetitions would have
+  been measured against wrong information. The fix is a new Tool set version (`observe` and `calculate`
+  v2, [`experiments.md`](experiments.md)), so Games under v1 and v2 are not pooled without checking them
+  with `scripts/find_unannounced_draws.py`.
+- **`get_game_state` adds the status line only when the Game is over.** *Why:* the eight version 1 lines
+  stay byte-for-byte the same in every playable position, so the change touches only the positions that
+  were wrong. In a played Game this line never shows, because the Turn does not start once the Game is
+  over.
+- **`try_move` still lists the legal replies after a claimable draw.** *Why:* the line reports the rules
+  of chess for that position; the status line above it already says the Game ends there.
+- *Rejected:* a separate "a draw can be claimed" wording. Agents cannot claim draws; the Game claims it
+  for them at once, so for the Agent the position is simply drawn. Also rejected: changing the Game to
+  end only on fivefold and the 75-move rule, which would have made Games far longer for no research gain.
 - **"In book" means on any book line**, compared by position (EPD), so transpositions count. The answer is
   the opening's name and every book move from the position. *Why:* this is what a human gets from an
   opening reference, and it is fully determined by the book file, so the result text is reproducible.
