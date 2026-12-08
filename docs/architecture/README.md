@@ -638,7 +638,9 @@ fake Model client. Nothing in the Agent loop, the Game runner or the HTTP adapte
   many; a few Playwright end-to-end tests. Shared support in `backend/tests/`: `fakes.py`
   (`FakeModelClient`, `FakeClock`), a contract suite every `ModelClient` must pass
   (`test_model_client_contract.py`), hypothesis property tests for the chess rules (derandomised in
-  CI) and golden PGNs in `tests/fixtures/pgn/`.
+  CI) and golden PGNs in `tests/fixtures/pgn/`. A test that shows the worker did *not* claim a Game
+  (a stopped queue, a Spending cap) waits for a few worker polls (`worker_polls.Polls`, the `polls`
+  fixture, passed as `AppDependencies.worker_polled`), never for wall-clock time (#160).
 - **Dependencies:** `create_app` takes an `AppDependencies` bundle (database, model client, tool
   server). Production builds it from settings (Foundry when `KINGSTURN_FOUNDRY_ENDPOINT` is set); tests
   pass their own, typically `FakeModelClient`.
