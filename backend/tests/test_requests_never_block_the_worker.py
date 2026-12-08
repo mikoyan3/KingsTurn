@@ -38,7 +38,7 @@ from kingsturn.adapters.persistence.seed import seed_slice_one
 from kingsturn.config import Settings
 from kingsturn.main import AppDependencies, create_app
 from test_game_evaluation import FOOLS_MATE_LINES
-from test_games_api import FOOLS_MATE, post_game, wait_until_over
+from test_games_api import FOOLS_MATE, HARNESS_DRAFT_FIELDS, post_game, wait_until_over
 from worker_polls import POLL_TIMEOUT_SECONDS, Polls
 
 TIMEOUT_SECONDS = POLL_TIMEOUT_SECONDS
@@ -159,17 +159,7 @@ def test_the_worker_keeps_polling_while_a_harness_version_is_being_created(
         SqlConfigurationRepository(database),
         "get_harness_version",
     )
-    fields = [
-        "system_prompt",
-        "turn_message_template",
-        "no_tool_call_reminder",
-        "tool_set",
-        "tool_call_protocol",
-        "temperature",
-        "reasoning_effort",
-        "turn_budget",
-    ]
-    draft = {field: v1[field] for field in fields}
+    draft = {field: v1[field] for field in HARNESS_DRAFT_FIELDS}
 
     response = assert_worker_polls_while_held(
         api,
