@@ -20,7 +20,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/scripted_edit_warning.py\"",
+            "command": "uv run --no-project --quiet python -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/scripted_edit_warning.py\"",
             "timeout": 10
           }
         ]
@@ -32,7 +32,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/ruff_on_edit.py\"",
+            "command": "uv run --no-project --quiet python -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/ruff_on_edit.py\"",
             "timeout": 60,
             "statusMessage": "ruff: formatting the edited file"
           }

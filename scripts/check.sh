@@ -9,7 +9,11 @@
 set -euo pipefail
 
 fast=false
-[[ "${1:-}" == "--fast" ]] && fast=true
+case "${1:-}" in
+  "") ;;
+  --fast) fast=true ;;
+  *) echo "usage: scripts/check.sh [--fast]" >&2; exit 2 ;;
+esac
 
 root="$(git rev-parse --show-toplevel)"
 cd "$root"
@@ -17,7 +21,7 @@ cd "$root"
 step() { printf '\n== %s\n' "$*"; }
 
 step "text hygiene"
-python -I scripts/check_text_hygiene.py
+uv run --no-project --quiet python -I scripts/check_text_hygiene.py
 
 step "backend: ruff, format, mypy"
 (
@@ -33,6 +37,13 @@ step "backend: ruff, format, mypy"
     uv run --quiet pytest -q
   fi
 )
+
+if [[ ! -d frontend/node_modules ]]; then
+  # A fresh worktree has no node_modules. CI still runs these checks; `cd frontend; npm ci` enables them.
+  step "frontend: SKIPPED (no frontend/node_modules here; run \`cd frontend && npm ci\`)"
+  step "backend checks passed"
+  exit 0
+fi
 
 step "frontend: lint, format, types"
 (

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Runs the fast checks (no test suites) before every commit. Enable once per clone:
 #   git config core.hooksPath .githooks
-# Skip for a work-in-progress commit with `git commit --no-verify`; CI still runs everything.
+# It checks the working tree, not only what is staged. Skip for a work-in-progress commit with
+# `git commit --no-verify`; CI still runs everything.
 exec "$(git rev-parse --show-toplevel)/scripts/check.sh" --fast

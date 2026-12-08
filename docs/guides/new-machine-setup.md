@@ -12,7 +12,7 @@ MCP servers. Plan on about 30–45 minutes. Most of that is installers and sign-
 | Permissions (no reading `.env` or key files) and "no AI attribution" in commits/PRs | `.claude/settings.json` | `git clone` |
 | Plugins (superpowers, Matt Pocock skills, grill, design, Docker, Azure, UI/UX, Playwright, LSPs…) and their marketplaces | `.claude/settings.json` (`enabledPlugins`, `extraKnownMarketplaces`) | bootstrap script, or the trust prompt |
 | Project skill `kingsturn-ui` | `.claude/skills/` | `git clone` |
-| Hooks: ruff on every edited backend file, a warning on inline-script file edits | `.claude/settings.json` (`hooks`), `.claude/hooks/` | `git clone` (needs `python` and `uv` on PATH) |
+| Hooks: ruff on every edited backend file, a warning on inline-script file edits | `.claude/settings.json` (`hooks`), `.claude/hooks/` | `git clone` (they run through `uv`, so no system Python is needed) |
 | Preview launch configurations for the browser pane | `.claude/launch.json` | `git clone` |
 | Project MCP server `shadcn` | `.mcp.json` | `git clone` + approve once |
 | Recommended user preferences (theme, update channel, auto-compact window) | `scripts/claude/user-settings.json` | bootstrap script (adds only keys you have not set) |

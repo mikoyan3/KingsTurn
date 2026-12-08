@@ -2,23 +2,40 @@
 
 Ruff findings (E501, I001, RUF100) used to surface only at the next full check or in CI (retro
 2026-12-08). The hook fixes what ruff can fix in place and hands what is left back to the agent.
+
+Unused imports and variables are reported, never removed: an edit often adds an import before the
+edit that uses it, and removing it in between would break the next step.
 """
 
 import json
-import os
 import subprocess
 import sys
 from pathlib import Path
+
+KEEP_UNUSED = "F401,F841"
+
+
+def checkout_root(path: Path) -> Path | None:
+    """The git checkout (main or worktree) the file lives in."""
+    found = subprocess.run(
+        ["git", "-C", str(path.parent), "rev-parse", "--show-toplevel"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return Path(found.stdout.strip()).resolve() if found.returncode == 0 else None
 
 
 def main() -> None:
     payload = json.load(sys.stdin)
     raw = payload.get("tool_input", {}).get("file_path") or ""
-    project = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).resolve().parents[2])
-    backend = project / "backend"
-    path = Path(raw).resolve()
-    if path.suffix != ".py" or not path.is_relative_to(backend.resolve()) or not path.exists():
+    if not raw.endswith(".py"):
         return
+    path = Path(raw).resolve()
+    root = checkout_root(path) if path.exists() else None
+    if root is None or not path.is_relative_to(root / "backend"):
+        return
+    backend = root / "backend"
 
     def ruff(*args: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
@@ -30,7 +47,7 @@ def main() -> None:
         )
 
     ruff("format")
-    left = ruff("check", "--fix", "--output-format", "concise")
+    left = ruff("check", "--fix", "--unfixable", KEEP_UNUSED, "--output-format", "concise")
     if left.returncode != 0:
         json.dump(
             {
