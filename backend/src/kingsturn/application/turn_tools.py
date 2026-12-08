@@ -26,7 +26,7 @@ from kingsturn.application.tool_call_outcome import (
     ToolCallOutcome,
     ValidToolCall,
 )
-from kingsturn.domain.chess_rules import MoveRejected, read_move
+from kingsturn.domain.chess_rules import MoveRejected, Termination, game_outcome, read_move
 from kingsturn.domain.harness import TurnBudget
 from kingsturn.domain.opening_book import lichess_opening_book
 
@@ -266,22 +266,30 @@ def _material(board: chess.Board, color: chess.Color) -> int:
 
 
 DRAW_REASONS = {
-    chess.Termination.STALEMATE: "stalemate",
-    chess.Termination.INSUFFICIENT_MATERIAL: "insufficient material",
-    chess.Termination.SEVENTYFIVE_MOVES: "the 75-move rule",
-    chess.Termination.FIVEFOLD_REPETITION: "fivefold repetition",
+    Termination.STALEMATE: "stalemate",
+    Termination.INSUFFICIENT_MATERIAL: "insufficient material",
+    Termination.THREEFOLD_REPETITION: "threefold repetition",
+    Termination.FIFTY_MOVES: "the fifty-move rule",
 }
 
 
 def _status(board: chess.Board) -> str:
-    """Whether the game would be over in ``board`` by the rules alone, else who moves and check."""
-    outcome = board.outcome()
-    if outcome is not None and outcome.winner is not None:
-        return f"Status: checkmate. {_side(outcome.winner)} wins."
-    if outcome is not None:
-        return f"Status: {DRAW_REASONS[outcome.termination]}. The game is drawn."
+    """How the Game would end in ``board`` (``game_outcome``), else who moves and check."""
+    ending = _ending(board)
+    if ending is not None:
+        return ending
     check = "in check" if board.is_check() else "not in check"
     return f"Status: {_side(board.turn)} to move, {check}."
+
+
+def _ending(board: chess.Board) -> str | None:
+    """The status line of a Game that is over in ``board``, by the same rule that ends the Game."""
+    outcome = game_outcome(board)
+    if outcome is None:
+        return None
+    if outcome.winner is not None:
+        return f"Status: checkmate. {_side(outcome.winner)} wins."
+    return f"Status: {DRAW_REASONS[outcome.termination]}. The game is drawn."
 
 
 def _attackers(board: chess.Board, color: chess.Color, target: chess.Square) -> str:

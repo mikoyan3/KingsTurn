@@ -227,6 +227,18 @@ def test_try_move_shows_stalemate_as_a_draw() -> None:
     )
 
 
+def test_try_move_into_a_threefold_repetition_shows_the_draw_the_game_would_end_in() -> None:
+    board = position(START, "Nf3", "Nf6", "Ng1", "Ng8", "Nf3", "Nf6", "Ng1")
+
+    assert call_tool("calculate", "try_move", {"move": "Ng8"}, board).result == (
+        "After Ng8:\n"
+        "FEN: rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 8 5\n"
+        "Status: threefold repetition. The game is drawn.\n"
+        "White's legal replies (20): Na3, Nc3, Nf3, Nh3, a3, a4, b3, b4, c3, c4, d3, d4, e3, e4, "
+        "f3, f4, g3, g4, h3, h4"
+    )
+
+
 def test_try_move_with_an_illegal_move_explains_why_and_is_not_an_illegal_move_attempt() -> None:
     call = call_tool("calculate", "try_move", {"move": "e5"})
 
