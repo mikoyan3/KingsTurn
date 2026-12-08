@@ -10,12 +10,33 @@ Stack (ADR-0014): **shadcn/ui** (Radix primitives + Tailwind CSS), **TanStack Qu
 Product decisions: `docs/thesis/product-design.md`. Vocabulary: `CONTEXT.md` (use its terms in UI text
 and code: Experiment, Agent, Harness version, Turn, Strike…).
 
+## Layout: feature folders
+
+`frontend/src/` is organised by feature (ARCH-2; map in `docs/architecture/README.md`):
+
+- `app/`: `main.tsx`, `App.tsx` (providers, routes), the app shell, `ScreenErrorBoundary`, API status.
+- `features/<feature>/`: everything one feature owns: its screen (`<Name>Page.tsx`), its API hooks
+  (`api.ts`, or `api/` when there are several), `components/`, helpers, and the tests next to the code
+  they test. Today: `games`, `harness-versions`, `queue`, `experiments`.
+- `shared/`: the fetch client (`api/client.ts`), `lib/format.ts`, `lib/utils.ts`, the `Page` layout
+  (`components/Page.tsx`) and the shadcn primitives (`ui/`).
+- `test/`: setup and shared fixtures.
+
+Rules:
+
+- Each feature has an `index.ts`: its only public surface. Export only what other code uses.
+- Outside a feature, import `@/features/<name>`, never a file inside it. Inside a feature, use relative
+  paths. `no-restricted-imports` in `eslint.config.js` enforces this, so lint fails otherwise.
+- No import cycles between features. A new screen is a new feature folder, wired into `app/App.tsx`.
+- Move code to `shared/` only once a second feature needs it (ARCH-6).
+
 ## Components
 
 - Add shadcn components with the CLI from `frontend/`: `npx shadcn@latest add <component>`. Never
-  hand-copy component code from the website.
-- Generated primitives live in `src/components/ui/`. Change them only for project-wide fixes. Build
-  KingsTurn components by *composing* them in `src/components/<area>/` (e.g. `game/`, `experiment/`).
+  hand-copy component code from the website. `components.json` points the CLI at `src/shared/ui/`.
+- Generated primitives live in `src/shared/ui/`. Change them only for project-wide fixes. Build
+  KingsTurn components by *composing* them in the feature's `components/` folder
+  (e.g. `src/features/games/components/`).
 - If the shadcn MCP server is configured, use it to browse the registry before writing a component that
   may already exist.
 - Use theme tokens (`bg-background`, `text-muted-foreground`, `border`, chart tokens `--chart-1…5`).
@@ -23,7 +44,7 @@ and code: Experiment, Agent, Harness version, Turn, Strike…).
 
 ## Data
 
-- All API data goes through TanStack Query hooks in `src/api/` (one hook per endpoint). Components do
+- All API data goes through TanStack Query hooks in the feature's `api.ts` (one hook per endpoint). Components do
   not call `fetch` directly.
 - In-progress Games are polled: `refetchInterval` 2000–3000 ms while the Game is running, off when it
   has ended (product design §3).
@@ -45,7 +66,7 @@ and code: Experiment, Agent, Harness version, Turn, Strike…).
 
 ## Chessboard
 
-- Wrap react-chessboard in one `GameBoard` component (`src/components/game/`); screens never use the
+- Wrap react-chessboard in one `GameBoard` component (`src/features/games/components/`); screens never use the
   library directly.
 - Arrow conventions: last move = square highlight; Illegal move attempt = red translucent "ghost"
   arrow; Referee best move = green arrow, off by default.
@@ -63,7 +84,7 @@ and code: Experiment, Agent, Harness version, Turn, Strike…).
 ## Formats
 
 - Dates in the UI: **DD-MM-YYYY** (e.g. 03-12-2026), with times as 24-hour HH:mm. Use one shared
-  formatter in `src/lib/format.ts`. API values arrive as ISO 8601 and are only reformatted for display.
+  formatter in `src/shared/lib/format.ts`. API values arrive as ISO 8601 and are only reformatted for display.
 - Money: USD, 4 decimals per Turn, 2 per Game. Large numbers grouped (1,234,567).
 
 ## Other skills

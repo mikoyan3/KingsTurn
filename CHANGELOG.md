@@ -212,6 +212,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- The frontend is organised by feature (#155): `src/app/`, `src/features/{games, harness-versions,
+  queue, experiments}/` (each with an `index.ts` entry point), `src/shared/` and `src/test/`.
+  `TurnBudget` belongs to harness-versions. ESLint's `no-restricted-imports` rejects imports into
+  another feature's internals, and `eslint.config.test.ts` tests the rule. Nothing changes for the user.
+
 - The repository is public (#177, ADR-0028), so GitHub Actions minutes on standard runners are free
   and unlimited. The private repository had used 90% of its 2,000 monthly minutes, mostly on the
   30-minute issue-graph schedule.
