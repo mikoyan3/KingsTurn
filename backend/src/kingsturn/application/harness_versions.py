@@ -15,17 +15,19 @@ from datetime import datetime
 from uuid import UUID, uuid4
 
 import chess
+from anyio import to_thread
 
 from kingsturn.application.ports.harness_versions import (
     HarnessVersionEntry,
     HarnessVersionRepository,
 )
-from kingsturn.application.ports.tools import ToolServer
+from kingsturn.application.ports.tools import WRITE_NOTE, ToolServer
 from kingsturn.application.text_protocol import text_system_prompt
 from kingsturn.application.turn_tools import TurnTools
 from kingsturn.domain.harness import (
     HarnessVersion,
     ToolCallProtocol,
+    TurnMessageTemplateError,
     TurnSituation,
     render_turn_message,
 )
@@ -76,10 +78,10 @@ async def preview_harness_version(draft: HarnessVersion, tool_server: ToolServer
     names = tuple(function.name for function in functions)
     situation = TurnSituation(
         fen=board.fen(),
-        side_to_move="Black",
+        side_to_move=chess.COLOR_NAMES[board.turn].capitalize(),
         move_number=board.fullmove_number,
         opponent_last_move=SAMPLE_MOVES[-1],
-        note=SAMPLE_NOTE if "write_note" in names else None,
+        note=SAMPLE_NOTE if WRITE_NOTE in names else None,
     )
     turn_message = _render(draft.turn_message_template, situation)
     if draft.tool_call_protocol is ToolCallProtocol.TEXT:
@@ -92,14 +94,8 @@ async def preview_harness_version(draft: HarnessVersion, tool_server: ToolServer
 def _render(template: str, situation: TurnSituation) -> str:
     try:
         return render_turn_message(template, situation)
-    except (KeyError, IndexError) as error:
-        raise InvalidHarnessVersion(
-            f"The Turn message template has an unknown placeholder: {{{error.args[0]}}}"
-        ) from error
-    except (ValueError, AttributeError) as error:
-        raise InvalidHarnessVersion(
-            f"The Turn message template cannot be rendered: {error}"
-        ) from error
+    except TurnMessageTemplateError as error:
+        raise InvalidHarnessVersion(str(error)) from error
 
 
 async def create_harness_version(
@@ -116,12 +112,15 @@ async def create_harness_version(
     Raises ``InvalidHarnessVersion`` without a change note or if the draft cannot be previewed,
     ``UnknownHarnessVersion`` if ``based_on_id`` names no version, and the repository's
     ``HarnessVersionNameTaken``.
+
+    The repository is synchronous, so it is called in a worker thread: the event loop, which the
+    Game worker shares, is never blocked by the database (#148).
     """
     note = change_note.strip()
     if not note:
         raise InvalidHarnessVersion("A new Harness version needs a note on what changed and why.")
     await preview_harness_version(draft, tool_server)
-    if versions.get_harness_version(based_on_id) is None:
+    if await to_thread.run_sync(versions.get_harness_version, based_on_id) is None:
         raise UnknownHarnessVersion(f"No Harness version {based_on_id}")
     entry = HarnessVersionEntry(
         version=replace(draft, id=uuid4()),
@@ -129,5 +128,5 @@ async def create_harness_version(
         change_note=note,
         created_at=now(),
     )
-    versions.add_harness_version(entry)
+    await to_thread.run_sync(versions.add_harness_version, entry)
     return entry

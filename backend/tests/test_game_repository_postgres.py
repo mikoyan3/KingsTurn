@@ -13,7 +13,7 @@ from uuid import UUID
 from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session
 
-from game_seats import START, in_memory_seats, postgres_seats
+from game_seats import START, in_memory_seats, postgres_seats, queue_one
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.repositories import SqlGameRepository
 from kingsturn.adapters.persistence.tables import GameRow
@@ -28,7 +28,8 @@ def test_workers_claiming_at_the_same_time_never_take_the_same_game(database: Da
     seats = postgres_seats(database)
     games = SqlGameRepository(database)
     queued = {
-        games.queue_game(
+        queue_one(
+            games,
             experiment_id=seats.experiment_id,
             white=seats.white,
             black=seats.black,
@@ -88,7 +89,8 @@ def test_a_sweep_waits_for_the_runner_that_holds_the_game_row(database: Database
     """
     seats = postgres_seats(database)
     games = SqlGameRepository(database)
-    game_id = games.queue_game(
+    game_id = queue_one(
+        games,
         experiment_id=seats.experiment_id,
         white=seats.white,
         black=seats.black,

@@ -8,10 +8,22 @@ Tools from the KingsTurn MCP server and is the only code that knows MCP. The por
 from collections.abc import Mapping
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Any, Final, Protocol
 
 from kingsturn.application.ports.model_client import FunctionDefinition
 from kingsturn.application.tool_call_outcome import ToolCallOutcome
+
+# The Tool names the Model sees, one per ``Toolbox`` method. Part of the Tool set's version
+# (docs/thesis/experiments.md): renaming one changes what every Agent is offered.
+SUBMIT_MOVE: Final = "submit_move"
+GET_BOARD: Final = "get_board"
+GET_LEGAL_MOVES: Final = "get_legal_moves"
+GET_MOVE_HISTORY: Final = "get_move_history"
+GET_GAME_STATE: Final = "get_game_state"
+TRY_MOVE: Final = "try_move"
+GET_SQUARE_INFO: Final = "get_square_info"
+WRITE_NOTE: Final = "write_note"
+LOOKUP_OPENING: Final = "lookup_opening"
 
 
 @dataclass(frozen=True)

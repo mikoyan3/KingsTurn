@@ -17,13 +17,19 @@ from uuid import UUID
 import chess
 import pytest
 
-from game_seats import START, Seats, in_memory_seats, postgres_seats
+from game_seats import START, Seats, in_memory_seats, postgres_seats, queue_one
 from in_memory_games import InMemoryGameRepository
 from kingsturn.adapters.persistence import seed
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.repositories import SqlGameRepository
 from kingsturn.application.ports.games import ClaimedGame, GameNoLongerRunning
-from kingsturn.domain.chess_rules import GameOutcome, IllegalMoveKind, Termination, forfeit_outcome
+from kingsturn.domain.chess_rules import (
+    GameOutcome,
+    GameResult,
+    IllegalMoveKind,
+    Termination,
+    forfeit_outcome,
+)
 from kingsturn.domain.games import AbortedEnding, DecidedEnding, GameSeats
 from kingsturn.domain.turns import (
     ForfeitReason,
@@ -65,7 +71,8 @@ def store(request: pytest.FixtureRequest) -> Store:
 
 
 def queue(store: Store, queued_at: datetime = AT0) -> UUID:
-    game_id: UUID = store.games.queue_game(
+    game_id: UUID = queue_one(
+        store.games,
         experiment_id=store.seats.experiment_id,
         white=store.seats.white,
         black=store.seats.black,
@@ -127,7 +134,9 @@ def decisive_outcome() -> GameOutcome:
 
 
 def checkmate_outcome() -> GameOutcome:
-    return GameOutcome(result="0-1", termination=Termination.CHECKMATE, winner=chess.BLACK)
+    return GameOutcome(
+        result=GameResult.BLACK_WON, termination=Termination.CHECKMATE, winner=chess.BLACK
+    )
 
 
 # --- queueing and the claim ---------------------------------------------------------------------

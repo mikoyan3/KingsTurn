@@ -18,7 +18,7 @@ from uuid import UUID
 import pytest
 
 from fakes import FakeModelClient, Reply, submit_move
-from game_seats import START, in_memory_seats
+from game_seats import START, in_memory_seats, queue_one
 from in_memory_games import InMemoryGameRepository
 from kingsturn.adapters.mcp.server import McpToolServer
 from kingsturn.application.game_lifecycle import GameLifecycle
@@ -55,7 +55,8 @@ def now() -> datetime:
 def queue_and_claim(games: InMemoryGameRepository, white: Agent | None = None) -> ClaimedGame:
     """Queue the v1 Game (with ``white``, if given) and claim it, as the worker does."""
     seats = in_memory_seats()
-    games.queue_game(
+    queue_one(
+        games,
         experiment_id=seats.experiment_id,
         white=white or seats.white,
         black=seats.black,
@@ -141,13 +142,16 @@ def test_a_session_close_error_after_an_accepted_move_keeps_the_move() -> None:
         assert event.message == "RuntimeError: session close failed"
 
 
-def test_a_turn_message_template_that_cannot_be_rendered_aborts_the_game() -> None:
+def test_a_turn_message_template_that_cannot_be_rendered_aborts_the_game_with_previews_reason() -> (
+    None
+):
     # Rendering happens in the Game runner, before play_turn. The Harness version is changed in
-    # memory, for this Game only (ADR-0006): the stored Harness version is left as it is.
+    # memory, for this Game only (ADR-0006): the stored Harness version is left as it is. The
+    # reason is the one preview refuses the same template with (test_harness_versions_api.py).
     seeded = in_memory_seats()
     broken_white = replace(
         seeded.white,
-        harness=replace(seeded.white.harness, turn_message_template="Play {nonsense}."),
+        harness=replace(seeded.white.harness, turn_message_template="Play {fen[x]}."),
     )
     games = InMemoryGameRepository()
     claimed = queue_and_claim(games, white=broken_white)
@@ -161,7 +165,11 @@ def test_a_turn_message_template_that_cannot_be_rendered_aborts_the_game() -> No
     [turn] = game.turns
     assert (turn.outcome, turn.turn_message) == ("aborted", "")
     [event] = turn.infrastructure_events
-    assert (event.kind, event.message) == ("internal_error", "KeyError: 'nonsense'")
+    assert (event.kind, event.message) == (
+        "internal_error",
+        "TurnMessageTemplateError: The Turn message template cannot be rendered: "
+        "string indices must be integers, not 'str'",
+    )
     assert model.requests == []
 
 

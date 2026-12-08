@@ -220,6 +220,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   that timed out on slow machines now releases the viewer's module itself. Tests that checked several
   behaviours are split. The suite passes in random order (`vitest run --sequence.shuffle`).
 
+- Named values and no test-only code in `src` (#154). `GameResult` and `FinishReason` enums, Tool-name
+  constants, the `<tool_result>` tags and the truncation and timeout limits replace their literals.
+  The test-only `queue_game` port method and `truncate_all_tables` left `src` (tests queue through
+  `queue_games`; the table-emptying helper lives in `tests/conftest.py` and quotes table names with
+  the dialect), and every `# type: ignore` in `src` states its reason. The Tool texts are unchanged.
 - The frontend is organised by feature (#155): `src/app/`, `src/features/{games, harness-versions,
   queue, experiments}/` (each with an `index.ts` entry point), `src/shared/` and `src/test/`.
   `TurnBudget` belongs to harness-versions. ESLint's `no-restricted-imports` rejects imports into
@@ -299,6 +304,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   Turns: ..." with the reason. Nothing stored or served changes.
 
 ### Fixed
+
+- A Turn message template is refused the same way at preview and at Game start (#154). One render
+  helper turns every error `str.format` can raise into the same reason; a template such as
+  `{fen[x]}` made preview answer 500 instead of 422, and a Game playing it recorded a bare
+  `TypeError` instead of the reason preview gives.
+- API requests never block a Game in progress (#148, audit PY-9). Queueing a Game, creating a Harness
+  version and requesting an evaluation did synchronous database work on the event loop the Game
+  worker shares. `POST /api/games` is now a plain handler, and Harness version creation and the
+  Referee's evaluation call the repositories through `anyio.to_thread.run_sync`. The worker announces
+  each poll (`AppDependencies.worker_polled`), so tests wait for real polls instead of sleeping.
 
 - The Tools announce the draws the Game claims (#147): `try_move` into a threefold repetition or the
   fifty-move rule now says `Status: threefold repetition. The game is drawn.` (or `the fifty-move

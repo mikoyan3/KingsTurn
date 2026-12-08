@@ -17,7 +17,7 @@ import chess
 import pytest
 
 from fakes import FakeModelClient, FakeReferee, Reply, submit_move
-from game_seats import START, in_memory_seats
+from game_seats import START, in_memory_seats, queue_one
 from in_memory_games import InMemoryGameRepository
 from kingsturn.adapters.mcp.server import McpToolServer
 from kingsturn.application.game_evaluation import GameEvaluator
@@ -31,7 +31,7 @@ from kingsturn.application.ports.games import (
 )
 from kingsturn.application.ports.model_client import ModelRequest, ModelResponse
 from kingsturn.application.spending_guard import SpendingGuard
-from kingsturn.domain.chess_rules import GameOutcome, IllegalMoveKind, Termination
+from kingsturn.domain.chess_rules import GameOutcome, GameResult, IllegalMoveKind, Termination
 from kingsturn.domain.games import AbortedEnding, DecidedEnding, GameSeats
 from kingsturn.domain.referee import REFEREE_SETTINGS_V1, RefereeSettings
 from kingsturn.domain.turns import (
@@ -75,7 +75,8 @@ class Seeded:
         self.games = games or InMemoryGameRepository()
 
     def queue(self, start_fen: str = START) -> UUID:
-        return self.games.queue_game(
+        return queue_one(
+            self.games,
             experiment_id=self.experiment_id,
             white=self.white,
             black=self.black,
@@ -442,7 +443,7 @@ def test_the_sweep_leaves_queued_finished_and_aborted_games_alone(seeded: Seeded
     seeded.games.close_game(
         finished,
         DecidedEnding(
-            GameOutcome(result="1/2-1/2", termination=Termination.STALEMATE, winner=None)
+            GameOutcome(result=GameResult.DRAW, termination=Termination.STALEMATE, winner=None)
         ),
         pgn="1/2-1/2",
         finished_at=now(),
@@ -951,7 +952,11 @@ def test_an_aborted_game_accepts_no_further_turn_and_no_result(seeded: Seeded) -
         seeded.games.close_game(
             game_id,
             DecidedEnding(
-                GameOutcome(result="0-1", termination=Termination.CHECKMATE, winner=chess.BLACK)
+                GameOutcome(
+                    result=GameResult.BLACK_WON,
+                    termination=Termination.CHECKMATE,
+                    winner=chess.BLACK,
+                )
             ),
             pgn="0-1",
             finished_at=now(),

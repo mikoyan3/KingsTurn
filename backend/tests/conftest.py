@@ -78,10 +78,29 @@ def empty_database_url(database_server: DatabaseServer) -> str:
     return database_server.create().render_as_string(hide_password=False)
 
 
+def _truncate_all_tables(db: Database) -> None:
+    """Empty every application table (keeps the migration history).
+
+    Table names cannot be bound parameters, so each one is quoted by the dialect's identifier
+    preparer, which also escapes it.
+    """
+    with db.engine.begin() as connection:
+        tables = connection.execute(
+            text(
+                "SELECT tablename FROM pg_tables "
+                "WHERE schemaname = 'public' AND tablename <> 'alembic_version'"
+            )
+        ).scalars()
+        quote = connection.dialect.identifier_preparer.quote
+        names = ", ".join(quote(name) for name in tables)
+        if names:
+            connection.execute(text(f"TRUNCATE {names} RESTART IDENTITY CASCADE"))
+
+
 @pytest.fixture
 def database(migrated_database_url: URL) -> Iterator[Database]:
     """A migrated database with every table emptied before the test runs."""
     db = Database(migrated_database_url.render_as_string(hide_password=False))
-    db.truncate_all_tables()
+    _truncate_all_tables(db)
     yield db
     db.dispose()

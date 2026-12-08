@@ -25,6 +25,7 @@ import chess
 from kingsturn.application.model_call_recording import ModelCallRecording, record_model_call
 from kingsturn.application.ports.model_client import (
     AssistantMessage,
+    FinishReason,
     Message,
     ModelCallFailure,
     ModelClient,
@@ -193,7 +194,7 @@ class _Turn:
         offered = [function.name for function in self._session.functions]
         # Only a reply that stopped (at the stop sequence or naturally) may end inside its block;
         # one cut off for any other reason (token limit, content filter) did not finish it.
-        stopped = response.finish_reason == "stop"
+        stopped = response.finish_reason == FinishReason.STOP
         parsed = parse_reply(response.content or "", offered, stopped=stopped)
         if isinstance(parsed, NoToolCall):
             # As under ``native``: a wasted model call and the reminder, not a Malformed tool call.

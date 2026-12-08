@@ -23,7 +23,19 @@ from mcp.types import TextContent
 from pydantic import Field
 
 from kingsturn.application.ports.model_client import FunctionDefinition
-from kingsturn.application.ports.tools import ServerRefusal, Toolbox
+from kingsturn.application.ports.tools import (
+    GET_BOARD,
+    GET_GAME_STATE,
+    GET_LEGAL_MOVES,
+    GET_MOVE_HISTORY,
+    GET_SQUARE_INFO,
+    LOOKUP_OPENING,
+    SUBMIT_MOVE,
+    TRY_MOVE,
+    WRITE_NOTE,
+    ServerRefusal,
+    Toolbox,
+)
 from kingsturn.application.tool_call_outcome import ToolCallOutcome
 
 SUBMIT_MOVE_DESCRIPTION = (
@@ -39,7 +51,7 @@ ToolSet = Callable[[MCPServer, Toolbox, Report], None]
 
 
 def bare_tool_set(server: MCPServer, tools: Toolbox, report: Report) -> None:
-    @server.tool(name="submit_move", description=SUBMIT_MOVE_DESCRIPTION)
+    @server.tool(name=SUBMIT_MOVE, description=SUBMIT_MOVE_DESCRIPTION)
     def submit_move(move: Annotated[str, Field(description="The move in SAN or UCI.")]) -> str:
         return report(tools.submit_move(move))
 
@@ -62,21 +74,21 @@ GET_GAME_STATE_DESCRIPTION = (
 def observe_tool_set(server: MCPServer, tools: Toolbox, report: Report) -> None:
     bare_tool_set(server, tools, report)
 
-    @server.tool(name="get_board", description=GET_BOARD_DESCRIPTION)
+    @server.tool(name=GET_BOARD, description=GET_BOARD_DESCRIPTION)
     def get_board() -> str:
         return report(tools.get_board())
 
-    @server.tool(name="get_legal_moves", description=GET_LEGAL_MOVES_DESCRIPTION)
+    @server.tool(name=GET_LEGAL_MOVES, description=GET_LEGAL_MOVES_DESCRIPTION)
     def get_legal_moves(
         square: Annotated[str, Field(description=SQUARE_FILTER_DESCRIPTION)] = "",
     ) -> str:
         return report(tools.get_legal_moves(square))
 
-    @server.tool(name="get_move_history", description=GET_MOVE_HISTORY_DESCRIPTION)
+    @server.tool(name=GET_MOVE_HISTORY, description=GET_MOVE_HISTORY_DESCRIPTION)
     def get_move_history() -> str:
         return report(tools.get_move_history())
 
-    @server.tool(name="get_game_state", description=GET_GAME_STATE_DESCRIPTION)
+    @server.tool(name=GET_GAME_STATE, description=GET_GAME_STATE_DESCRIPTION)
     def get_game_state() -> str:
         return report(tools.get_game_state())
 
@@ -96,11 +108,11 @@ GET_SQUARE_INFO_DESCRIPTION = (
 def calculate_tool_set(server: MCPServer, tools: Toolbox, report: Report) -> None:
     observe_tool_set(server, tools, report)
 
-    @server.tool(name="try_move", description=TRY_MOVE_DESCRIPTION)
+    @server.tool(name=TRY_MOVE, description=TRY_MOVE_DESCRIPTION)
     def try_move(move: Annotated[str, Field(description="The move in SAN or UCI.")]) -> str:
         return report(tools.try_move(move))
 
-    @server.tool(name="get_square_info", description=GET_SQUARE_INFO_DESCRIPTION)
+    @server.tool(name=GET_SQUARE_INFO, description=GET_SQUARE_INFO_DESCRIPTION)
     def get_square_info(
         square: Annotated[str, Field(description="The square, e.g. e4.")],
     ) -> str:
@@ -115,7 +127,7 @@ WRITE_NOTE_DESCRIPTION = (
 
 
 def memory_layer(server: MCPServer, tools: Toolbox, report: Report) -> None:
-    @server.tool(name="write_note", description=WRITE_NOTE_DESCRIPTION)
+    @server.tool(name=WRITE_NOTE, description=WRITE_NOTE_DESCRIPTION)
     def write_note(text: Annotated[str, Field(description="The note.")]) -> str:
         return report(tools.write_note(text))
 
@@ -127,7 +139,7 @@ LOOKUP_OPENING_DESCRIPTION = (
 
 
 def book_layer(server: MCPServer, tools: Toolbox, report: Report) -> None:
-    @server.tool(name="lookup_opening", description=LOOKUP_OPENING_DESCRIPTION)
+    @server.tool(name=LOOKUP_OPENING, description=LOOKUP_OPENING_DESCRIPTION)
     def lookup_opening() -> str:
         return report(tools.lookup_opening())
 

@@ -95,6 +95,7 @@ class _NulSafe:
 
 
 def harness_from_row(row: HarnessVersionRow) -> HarnessVersion:
+    # The column is a plain string; it is only ever written from a validated ReasoningEffort.
     effort: ReasoningEffort | None = row.reasoning_effort  # type: ignore[assignment]
     return HarnessVersion(
         id=row.id,
@@ -225,41 +226,6 @@ class SqlGameRepository:
     def __init__(self, database: Database) -> None:
         self._database = database
 
-    def _insert(
-        self,
-        experiment_id: UUID,
-        white: Agent,
-        black: Agent,
-        start_fen: str,
-        status: GameStatus,
-        started_at: datetime,
-    ) -> UUID:
-        game_id = uuid4()
-        with Session(self._database.engine) as session, session.begin():
-            session.add(
-                GameRow(
-                    id=game_id,
-                    experiment_id=experiment_id,
-                    white_agent_id=white.id,
-                    black_agent_id=black.id,
-                    start_fen=start_fen,
-                    status=str(status),
-                    started_at=started_at,
-                )
-            )
-        return game_id
-
-    def queue_game(
-        self,
-        *,
-        experiment_id: UUID,
-        white: Agent,
-        black: Agent,
-        start_fen: str,
-        queued_at: datetime,
-    ) -> UUID:
-        return self._insert(experiment_id, white, black, start_fen, GameStatus.QUEUED, queued_at)
-
     def queue_games(self, games: Sequence[GameSeats], *, queued_at: datetime) -> list[UUID]:
         rows = [
             GameRow(
@@ -345,7 +311,7 @@ class SqlGameRepository:
             game = _lock_running_game(session, game_id)
             if isinstance(ending, DecidedEnding):
                 game.status = str(GameStatus.FINISHED)
-                game.result = ending.outcome.result
+                game.result = str(ending.outcome.result)
                 game.termination = str(ending.outcome.termination)
                 game.forfeit_reason = (
                     None if ending.forfeit_reason is None else str(ending.forfeit_reason)

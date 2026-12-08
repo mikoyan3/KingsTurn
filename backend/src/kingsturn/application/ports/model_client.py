@@ -8,6 +8,7 @@ a Turn.
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from enum import StrEnum
 from typing import Any, Protocol
 
 from kingsturn.domain.harness import ReasoningEffort
@@ -105,6 +106,14 @@ class TransientFailure:
     latency_ms: int
     raw_response: str | None = None
     possibly_billed: bool = False
+
+
+class FinishReason(StrEnum):
+    """The finish reasons KingsTurn acts on. ``ModelResponse.finish_reason`` keeps the Provider's
+    value as sent, so others (a token limit, a content filter) are stored too."""
+
+    STOP = "stop"
+    """The reply ended naturally or at a stop sequence."""
 
 
 @dataclass(frozen=True)
