@@ -5,9 +5,15 @@ from decimal import Decimal
 from uuid import UUID
 
 import chess
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, computed_field
 
+from kingsturn.adapters.http.dependencies import (
+    ConfigurationDep,
+    GamesDep,
+    ModelClientDep,
+    SeedSourceDep,
+)
 from kingsturn.application.game_queue import queue_single_game
 from kingsturn.application.game_read_model import (
     GameReadModel,
@@ -17,7 +23,6 @@ from kingsturn.application.game_read_model import (
     TurnInProgressReadModel,
     TurnReadModel,
 )
-from kingsturn.application.ports.games import ConfigurationRepository, GameRepository
 from kingsturn.domain.chess_rules import IllegalMoveKind
 from kingsturn.domain.games import GameSeats, GameStatus
 from kingsturn.domain.harness import Agent, HarnessVersion, TurnBudget
@@ -436,26 +441,10 @@ class GameResponse(_Response):
         return response
 
 
-def _configuration(request: Request) -> ConfigurationRepository:
-    """The configuration repository the app was built with, or 503 without a database (main.py)."""
-    configuration: ConfigurationRepository | None = request.app.state.configuration_repository
-    if configuration is None:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "No database is configured.")
-    return configuration
-
-
-def _game_repository(request: Request) -> GameRepository:
-    """The Game repository the app was built with, or 503 if it has no database (see main.py)."""
-    games: GameRepository | None = request.app.state.game_repository
-    if games is None:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "No database is configured.")
-    return games
-
-
 @router.get("/experiments")
-def list_experiments(request: Request) -> list[ExperimentResponse]:
+def list_experiments(configuration: ConfigurationDep) -> list[ExperimentResponse]:
     """Every Experiment with its Agents and their Harness versions."""
-    experiments = _configuration(request).list_experiments()
+    experiments = configuration.list_experiments()
     return [
         ExperimentResponse(
             id=experiment.id,
@@ -471,7 +460,13 @@ def list_experiments(request: Request) -> list[ExperimentResponse]:
 # A plain ``def``: FastAPI runs it in its threadpool, so its synchronous database work never blocks
 # the event loop the Game worker shares (#148).
 @router.post("/games", status_code=status.HTTP_201_CREATED)
-def start_game(body: StartGameRequest, request: Request) -> GameCreatedResponse:
+def start_game(
+    body: StartGameRequest,
+    configuration: ConfigurationDep,
+    _model_client: ModelClientDep,
+    games: GamesDep,
+    seed: SeedSourceDep,
+) -> GameCreatedResponse:
     """Queue a Game between two Agents of an Experiment and return at once.
 
     The Game is recorded as ``queued``; a background worker in the API process plays queued Games
@@ -480,10 +475,6 @@ def start_game(body: StartGameRequest, request: Request) -> GameCreatedResponse:
     forfeited by exceeding its Turn budget loses the Game; a Provider that stays unavailable, or an
     internal error while a Turn is played, aborts it without a result.
     """
-    configuration = _configuration(request)
-    dependencies = request.app.state.dependencies
-    if dependencies.model_client is None:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "No model client is configured.")
     members = configuration.experiment_agent_ids(body.experiment_id)
     if members is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such Experiment.")
@@ -496,23 +487,23 @@ def start_game(body: StartGameRequest, request: Request) -> GameCreatedResponse:
             status.HTTP_422_UNPROCESSABLE_CONTENT, "Both Agents must belong to the Experiment."
         )
     game_id = queue_single_game(
-        _game_repository(request),
+        games,
         GameSeats(body.experiment_id, white, black, chess.STARTING_FEN),
         queued_at=datetime.now(UTC),
-        seed=dependencies.seed_source,
+        seed=seed,
     )
     return GameCreatedResponse(id=game_id, status=str(GameStatus.QUEUED))
 
 
 @router.get("/games/{game_id}")
-def get_game(game_id: UUID, request: Request) -> GameResponse:
+def get_game(game_id: UUID, games: GamesDep) -> GameResponse:
     """A Game with its result, PGN and every Turn's full trace.
 
     Costs (USD, decimal strings): each model call has ``cost_usd`` and ``price_table_version``,
     each Turn a total, and the Game a total. A total is ``null`` if any model call it covers is
     unpriced. Price table v1 is unverified (docs/thesis/experiments.md).
     """
-    game = _game_repository(request).read_game(game_id)
+    game = games.read_game(game_id)
     if game is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such Game.")
     return GameResponse.of(game)

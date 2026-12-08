@@ -4,10 +4,18 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 
-from kingsturn.adapters.http.games import GameCreatedResponse, _configuration, _game_repository
+from kingsturn.adapters.http.dependencies import (
+    ConfigurationDep,
+    GamesDep,
+    OptionalSpendingGuardDep,
+    QueueDep,
+    SeedSourceDep,
+    SpendingGuardDep,
+)
+from kingsturn.adapters.http.games import GameCreatedResponse
 from kingsturn.application.game_queue import (
     CannotSchedule,
     NoSuchExperiment,
@@ -84,23 +92,18 @@ class QueueStatusResponse(BaseModel):
         )
 
 
-def _queue(request: Request) -> GameQueue:
-    """The Game queue the app was built with, or 503 without a database (see main.py)."""
-    queue: GameQueue | None = request.app.state.game_queue
-    if queue is None:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "No database is configured.")
-    return queue
-
-
-def _status(request: Request, queue: GameQueue) -> QueueStatusResponse:
-    guard: SpendingGuard | None = request.app.state.spending_guard
+def _status(queue: GameQueue, guard: SpendingGuard | None) -> QueueStatusResponse:
     held_reason = None if guard is None else guard.held_reason()
     return QueueStatusResponse.of(queue.queue_status(), held_reason)
 
 
 @router.post("/experiments/{experiment_id}/game-pairs", status_code=status.HTTP_201_CREATED)
 def queue_pairs(
-    experiment_id: UUID, body: QueueGamePairsRequest, request: Request
+    experiment_id: UUID,
+    body: QueueGamePairsRequest,
+    configuration: ConfigurationDep,
+    games: GamesDep,
+    seed: SeedSourceDep,
 ) -> QueuedGamesResponse:
     """Queue Game pairs among Agents of an Experiment and return at once.
 
@@ -110,13 +113,13 @@ def queue_pairs(
     """
     try:
         game_ids = queue_game_pairs(
-            _configuration(request),
-            _game_repository(request),
+            configuration,
+            games,
             experiment_id=experiment_id,
             agent_ids=body.agent_ids,
             pairs=body.pairs,
             queued_at=datetime.now(UTC),
-            seed=request.app.state.dependencies.seed_source,
+            seed=seed,
         )
     except NoSuchExperiment:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No such Experiment.") from None
@@ -172,18 +175,18 @@ _MICRO_DOLLAR = Decimal("0.000001")
 
 @router.post("/experiments/{experiment_id}/game-pairs/estimate")
 def estimate_pairs(
-    experiment_id: UUID, body: QueueGamePairsRequest, request: Request
+    experiment_id: UUID,
+    body: QueueGamePairsRequest,
+    guard: SpendingGuardDep,
+    configuration: ConfigurationDep,
 ) -> SpendEstimateResponse:
     """Estimate what queueing these Game pairs would cost, before queueing anything (#27).
 
     Takes the same body as ``POST /api/experiments/{id}/game-pairs`` and plans the same Games.
     """
-    guard: SpendingGuard | None = request.app.state.spending_guard
-    if guard is None:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "No database is configured.")
     try:
         experiment, planned = plan_game_pairs(
-            _configuration(request),
+            configuration,
             experiment_id=experiment_id,
             agent_ids=body.agent_ids,
             pairs=body.pairs,
@@ -196,25 +199,23 @@ def estimate_pairs(
 
 
 @router.get("/queue")
-def queue_status(request: Request) -> QueueStatusResponse:
+def queue_status(queue: QueueDep, guard: OptionalSpendingGuardDep) -> QueueStatusResponse:
     """The running Game, how many Games wait, the spend so far, and whether the queue stops."""
-    return _status(request, _queue(request))
+    return _status(queue, guard)
 
 
 @router.post("/queue/stop-after-current")
-def stop_after_current(request: Request) -> QueueStatusResponse:
+def stop_after_current(queue: QueueDep, guard: OptionalSpendingGuardDep) -> QueueStatusResponse:
     """Let the running Game finish, then play no further Game until the queue is resumed.
 
     Queued Games stay queued. Stored, so it holds across restarts of the API.
     """
-    queue = _queue(request)
     queue.stop_after_current()
-    return _status(request, queue)
+    return _status(queue, guard)
 
 
 @router.post("/queue/resume")
-def resume(request: Request) -> QueueStatusResponse:
+def resume(queue: QueueDep, guard: OptionalSpendingGuardDep) -> QueueStatusResponse:
     """Play queued Games again, oldest first."""
-    queue = _queue(request)
     queue.resume()
-    return _status(request, queue)
+    return _status(queue, guard)
