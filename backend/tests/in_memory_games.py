@@ -76,17 +76,6 @@ class InMemoryGameRepository:
 
     # --- the port ----------------------------------------------------------------------------
 
-    def queue_game(
-        self,
-        *,
-        experiment_id: UUID,
-        white: Agent,
-        black: Agent,
-        start_fen: str,
-        queued_at: datetime,
-    ) -> UUID:
-        return self._insert(experiment_id, white, black, start_fen, GameStatus.QUEUED, queued_at)
-
     def queue_games(self, games: Sequence[GameSeats], *, queued_at: datetime) -> list[UUID]:
         with self._lock:
             return [

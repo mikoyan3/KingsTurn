@@ -14,7 +14,7 @@ import chess
 import pytest
 
 from fakes import FakeModelClient, FakeReferee, submit_move
-from game_seats import START, in_memory_seats
+from game_seats import START, in_memory_seats, queue_one
 from in_memory_games import InMemoryGameRepository
 from kingsturn.adapters.mcp.server import McpToolServer
 from kingsturn.application.game_evaluation import GameEvaluator, GameNotEvaluable
@@ -57,7 +57,8 @@ class Played:
         self._seats = in_memory_seats()
 
     def game(self, moves: list[str]) -> UUID:
-        game_id = self.games.queue_game(
+        game_id = queue_one(
+            self.games,
             experiment_id=self._seats.experiment_id,
             white=self._seats.white,
             black=self._seats.black,
@@ -168,7 +169,8 @@ def test_the_evaluation_is_stored_and_read_back_with_the_games_earlier_ones(
 
 def test_a_game_that_is_not_finished_is_not_evaluated(played: Played) -> None:
     seats = in_memory_seats()
-    queued = played.games.queue_game(
+    queued = queue_one(
+        played.games,
         experiment_id=seats.experiment_id,
         white=seats.white,
         black=seats.black,

@@ -225,41 +225,6 @@ class SqlGameRepository:
     def __init__(self, database: Database) -> None:
         self._database = database
 
-    def _insert(
-        self,
-        experiment_id: UUID,
-        white: Agent,
-        black: Agent,
-        start_fen: str,
-        status: GameStatus,
-        started_at: datetime,
-    ) -> UUID:
-        game_id = uuid4()
-        with Session(self._database.engine) as session, session.begin():
-            session.add(
-                GameRow(
-                    id=game_id,
-                    experiment_id=experiment_id,
-                    white_agent_id=white.id,
-                    black_agent_id=black.id,
-                    start_fen=start_fen,
-                    status=str(status),
-                    started_at=started_at,
-                )
-            )
-        return game_id
-
-    def queue_game(
-        self,
-        *,
-        experiment_id: UUID,
-        white: Agent,
-        black: Agent,
-        start_fen: str,
-        queued_at: datetime,
-    ) -> UUID:
-        return self._insert(experiment_id, white, black, start_fen, GameStatus.QUEUED, queued_at)
-
     def queue_games(self, games: Sequence[GameSeats], *, queued_at: datetime) -> list[UUID]:
         rows = [
             GameRow(

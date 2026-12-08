@@ -18,7 +18,7 @@ from uuid import UUID
 import pytest
 
 from fakes import FakeModelClient, Reply, submit_move
-from game_seats import START, in_memory_seats
+from game_seats import START, in_memory_seats, queue_one
 from in_memory_games import InMemoryGameRepository
 from kingsturn.adapters.mcp.server import McpToolServer
 from kingsturn.application.game_lifecycle import GameLifecycle
@@ -55,7 +55,8 @@ def now() -> datetime:
 def queue_and_claim(games: InMemoryGameRepository, white: Agent | None = None) -> ClaimedGame:
     """Queue the v1 Game (with ``white``, if given) and claim it, as the worker does."""
     seats = in_memory_seats()
-    games.queue_game(
+    queue_one(
+        games,
         experiment_id=seats.experiment_id,
         white=white or seats.white,
         black=seats.black,

@@ -17,7 +17,7 @@ from uuid import UUID
 import chess
 import pytest
 
-from game_seats import START, Seats, in_memory_seats, postgres_seats
+from game_seats import START, Seats, in_memory_seats, postgres_seats, queue_one
 from in_memory_games import InMemoryGameRepository
 from kingsturn.adapters.persistence import seed
 from kingsturn.adapters.persistence.database import Database
@@ -65,7 +65,8 @@ def store(request: pytest.FixtureRequest) -> Store:
 
 
 def queue(store: Store, queued_at: datetime = AT0) -> UUID:
-    game_id: UUID = store.games.queue_game(
+    game_id: UUID = queue_one(
+        store.games,
         experiment_id=store.seats.experiment_id,
         white=store.seats.white,
         black=store.seats.black,

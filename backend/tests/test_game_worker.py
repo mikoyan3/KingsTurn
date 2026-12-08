@@ -17,7 +17,7 @@ import chess
 import pytest
 
 from fakes import FakeModelClient, FakeReferee, Reply, submit_move
-from game_seats import START, in_memory_seats
+from game_seats import START, in_memory_seats, queue_one
 from in_memory_games import InMemoryGameRepository
 from kingsturn.adapters.mcp.server import McpToolServer
 from kingsturn.application.game_evaluation import GameEvaluator
@@ -75,7 +75,8 @@ class Seeded:
         self.games = games or InMemoryGameRepository()
 
     def queue(self, start_fen: str = START) -> UUID:
-        return self.games.queue_game(
+        return queue_one(
+            self.games,
             experiment_id=self.experiment_id,
             white=self.white,
             black=self.black,

@@ -31,6 +31,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from fakes import FakeModelClient, Reply, submit_move, tool_call
+from game_seats import queue_one
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.repositories import (
     SqlConfigurationRepository,
@@ -615,7 +616,8 @@ def test_a_game_left_running_by_a_dead_process_is_aborted_when_the_app_starts(
     # Queued, then claimed: the only way a Game starts (ADR-0019), as a worker that died mid-Game
     # would have left it.
     games = SqlGameRepository(database)
-    game_id = games.queue_game(
+    game_id = queue_one(
+        games,
         experiment_id=experiment.id,
         white=white,
         black=black,

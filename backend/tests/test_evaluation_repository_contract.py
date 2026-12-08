@@ -11,7 +11,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from game_seats import START, Seats, in_memory_seats, postgres_seats
+from game_seats import START, Seats, in_memory_seats, postgres_seats, queue_one
 from in_memory_games import InMemoryGameRepository
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.repositories import SqlGameRepository
@@ -30,7 +30,8 @@ class Store:
         self._seats = seats
 
     def game(self) -> UUID:
-        return self.repository.queue_game(  # type: ignore[no-any-return]
+        return queue_one(
+            self.repository,
             experiment_id=self._seats.experiment_id,
             white=self._seats.white,
             black=self._seats.black,

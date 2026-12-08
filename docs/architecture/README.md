@@ -210,7 +210,7 @@ sequenceDiagram
     participant R as Game runner
 
     C->>A: start a Game (Experiment, two Agents)
-    A->>DB: queue_game → status queued
+    A->>DB: queue_games → status queued
     A-->>C: 201 {id, status: queued}
     loop every poll interval while nothing is queued
         W->>L: claim_next
