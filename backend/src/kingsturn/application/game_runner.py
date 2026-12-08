@@ -24,6 +24,7 @@ from kingsturn.domain.harness import (
     TurnSituation,
     render_turn_message,
 )
+from kingsturn.domain.sides import side_name
 from kingsturn.domain.turns import InfrastructureEvent, TurnOutcome, TurnRecord, start_turn
 
 logger = logging.getLogger(__name__)
@@ -74,7 +75,7 @@ async def _play(
         note = notes[board.turn]
         situation = TurnSituation(
             fen=board.fen(),
-            side_to_move="White" if board.turn == chess.WHITE else "Black",
+            side_to_move=side_name(board.turn),
             move_number=board.fullmove_number,
             opponent_last_move=last_san,
             note=note,

@@ -31,6 +31,7 @@ from kingsturn.domain.harness import (
     TurnSituation,
     render_turn_message,
 )
+from kingsturn.domain.sides import side_name
 
 SAMPLE_MOVES = ("e4", "e5", "Nf3")
 """The preview's sample position: after 1. e4 e5 2. Nf3, Black to move."""
@@ -78,7 +79,7 @@ async def preview_harness_version(draft: HarnessVersion, tool_server: ToolServer
     names = tuple(function.name for function in functions)
     situation = TurnSituation(
         fen=board.fen(),
-        side_to_move=chess.COLOR_NAMES[board.turn].capitalize(),
+        side_to_move=side_name(board.turn),
         move_number=board.fullmove_number,
         opponent_last_move=SAMPLE_MOVES[-1],
         note=SAMPLE_NOTE if WRITE_NOTE in names else None,

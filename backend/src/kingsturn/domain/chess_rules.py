@@ -18,6 +18,8 @@ from enum import StrEnum
 import chess
 import chess.pgn
 
+from kingsturn.domain.sides import color_name
+
 
 class Termination(StrEnum):
     """How a Game ended."""
@@ -340,7 +342,7 @@ def _describe(board: chess.Board, square: chess.Square) -> str:
     piece = board.piece_at(square)
     if piece is None:
         return "empty square"
-    return f"{chess.COLOR_NAMES[piece.color]} {chess.piece_name(piece.piece_type)}"
+    return f"{color_name(piece.color)} {chess.piece_name(piece.piece_type)}"
 
 
 def _parse_san(board: chess.Board, text: str, candidate: str) -> chess.Move:
