@@ -63,6 +63,7 @@ output of each gate is in the PR body.
 pre-commit hook's `--fast` run starts to drag, lint could move out of it and stay in CI.
 
 ---
+
 ## 2026-12-08 — The Game worker runs on anyio; asyncio only at two edges (#149, spec #146)
 
 **Built:** `GameWorker` defaults its sleep to `anyio.sleep` and runs the stale-Game sweep through
@@ -92,6 +93,9 @@ agreed seams (the dependency-rule test red first, the worker tests with fakes un
 
 **Open questions:** the tests themselves still use `asyncio.run` and `asyncio.Event`; ADR-0015 governs
 `src`, and moving the tests to `pytest.mark.anyio` is left to whoever next touches them.
+
+---
+
 ## 2026-12-08 — Typed HTTP dependencies and one injected clock (#150, from #146)
 
 **What:** every route now declares what it needs (`games: GamesDep`, `now: ClockDep`, …) through
@@ -135,6 +139,8 @@ TDD skill's seam was the HTTP API against real PostgreSQL.
   to settle on one alias.
 - The providers are plain `def`s, so FastAPI runs each in its threadpool. They do no I/O, so `async
   def` would avoid the hops; it has not mattered at this request rate.
+
+---
 
 ## 2026-12-08 — Frontend tests on MSW, shared fixtures and no real timers (#161, from #146)
 
