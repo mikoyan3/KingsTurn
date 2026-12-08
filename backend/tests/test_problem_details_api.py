@@ -11,6 +11,7 @@ from typing import Any, Protocol
 import pytest
 from fastapi.testclient import TestClient
 
+from app_client import HARNESS_DRAFT_FIELDS, app_client
 from fakes import FakeModelClient, FakeReferee
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.seed import (
@@ -29,8 +30,7 @@ WHITE, BLACK = AGENT_IDS.values()
 @pytest.fixture
 def api(database: Database) -> Iterator[TestClient]:
     seed_slice_one(database)
-    built = AppDependencies(database=database, model_client=FakeModelClient())
-    with TestClient(create_app(Settings(game_poll_interval_seconds=0.01), built)) as client:
+    with app_client(database, FakeModelClient()) as client:
         client.post("/api/queue/stop-after-current")
         yield client
 
@@ -104,10 +104,7 @@ def test_queueing_pairs_with_an_outside_agent_is_agent_not_in_experiment(api: Te
 
 def test_evaluating_a_game_that_is_not_finished_is_game_not_finished(database: Database) -> None:
     seed_slice_one(database)
-    built = AppDependencies(
-        database=database, model_client=FakeModelClient(), referee=FakeReferee({})
-    )
-    with TestClient(create_app(Settings(), built)) as api:
+    with app_client(database, FakeModelClient(), referee=FakeReferee({})) as api:
         api.post("/api/queue/stop-after-current")
         game = api.post("/api/games", json=game_between(WHITE, BLACK)).json()
 
@@ -123,19 +120,8 @@ def test_the_evaluations_of_an_unknown_game_are_no_such_game(api: TestClient) ->
 def draft(api: TestClient, **changes: Any) -> dict[str, Any]:
     """A new version's draft made from the first seeded Harness version."""
     version = api.get("/api/harness-versions").json()[0]
-    fields = [
-        "name",
-        "system_prompt",
-        "turn_message_template",
-        "no_tool_call_reminder",
-        "tool_set",
-        "tool_call_protocol",
-        "temperature",
-        "reasoning_effort",
-        "turn_budget",
-    ]
     return {
-        **{field: version[field] for field in fields},
+        **{field: version[field] for field in ("name", *HARNESS_DRAFT_FIELDS)},
         "based_on_id": version["id"],
         "change_note": "A test draft.",
         **changes,
@@ -160,7 +146,7 @@ def test_an_app_without_a_database_answers_no_database() -> None:
 
 def test_starting_a_game_without_a_model_client_is_no_model_client(database: Database) -> None:
     seed_slice_one(database)
-    api = TestClient(create_app(Settings(), AppDependencies(database=database)))
+    api = app_client(database)
 
     problem(api.post("/api/games", json=game_between(WHITE, BLACK)), 503, "no_model_client")
 
