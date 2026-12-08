@@ -8,7 +8,6 @@ flag at the repository port (``test_game_repository_contract.py``).
 """
 
 import itertools
-import time
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -33,12 +32,17 @@ from test_games_api import (
     seeded,
     wait_until_over,
 )
+from worker_polls import Polls
+
+POLLS_THAT_CLAIM_NOTHING = 3
+"""How many worker polls a test waits for before it checks that none of them claimed a Game."""
 
 
-def app_client(database: Database, model: Any) -> TestClient:
+def app_client(database: Database, model: Any, polls: Polls) -> TestClient:
     seed_slice_one(database)
     settings = Settings(game_poll_interval_seconds=0.01)
-    return TestClient(create_app(settings, AppDependencies(database=database, model_client=model)))
+    dependencies = AppDependencies(database=database, model_client=model, worker_polled=polls)
+    return TestClient(create_app(settings, dependencies))
 
 
 @pytest.fixture
@@ -47,8 +51,8 @@ def fake() -> FakeModelClient:
 
 
 @pytest.fixture
-def api(database: Database, fake: FakeModelClient) -> Iterator[TestClient]:
-    with app_client(database, fake) as client:
+def api(database: Database, fake: FakeModelClient, polls: Polls) -> Iterator[TestClient]:
+    with app_client(database, fake, polls) as client:
         yield client
 
 
@@ -176,11 +180,11 @@ def test_games_run_one_at_a_time_in_queue_order(api: TestClient, fake: FakeModel
 
 
 def test_stop_after_current_finishes_the_running_game_and_leaves_the_rest_queued(
-    database: Database,
+    database: Database, polls: Polls
 ) -> None:
     fake = FakeModelClient(submit_move(move) for move in FOOLS_MATE)
     gated = GatedModelClient(fake)
-    with app_client(database, gated) as api:
+    with app_client(database, gated, polls) as api:
         created = queue_pairs(api, 2)
         gated.wait_for_call()
         running = queue_status(api)
@@ -191,10 +195,13 @@ def test_stop_after_current_finishes_the_running_game_and_leaves_the_rest_queued
         gated.release(len(FOOLS_MATE))
         assert wait_until_over(api, created[0]["id"])["status"] == "finished"
 
-        time.sleep(0.2)  # many worker polls: none of them may claim a Game
+        polled = polls.wait_for_more(POLLS_THAT_CLAIM_NOTHING)
+
+        # The Games first: a claimed one would still be playing, so the polls would not have come.
+        assert [read_game(api, g["id"])["status"] for g in created[1:]] == ["queued"] * 3
+        assert polled, "the worker stopped polling"
         status = queue_status(api)
         assert (status["running"], status["queued"], status["stop_requested"]) == (None, 3, True)
-        assert [read_game(api, g["id"])["status"] for g in created[1:]] == ["queued"] * 3
 
 
 def test_resume_lets_the_worker_claim_again(api: TestClient) -> None:

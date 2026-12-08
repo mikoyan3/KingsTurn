@@ -10,7 +10,6 @@ The seeded v1 Experiment pits gpt-4.1-mini against Llama-3.3-70B-Instruct. Befor
 played, one Game between them is estimated at $4.5252 (``test_spending.py``).
 """
 
-import time
 from collections.abc import Iterator
 from decimal import Decimal
 from typing import Any
@@ -24,16 +23,16 @@ from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.seed import seed_slice_one
 from kingsturn.config import Settings
 from kingsturn.main import AppDependencies, create_app
-from test_game_queue_api import queue_pairs, queue_status
+from test_game_queue_api import POLLS_THAT_CLAIM_NOTHING, queue_pairs, queue_status
 from test_games_api import FOOLS_MATE, post_game, read_game, seeded, wait_until_over
+from worker_polls import Polls
 
 
-def app_client(database: Database, model: Any, **settings: Any) -> TestClient:
+def app_client(database: Database, model: Any, polls: Polls, **settings: Any) -> TestClient:
     seed_slice_one(database)
     configured = Settings(game_poll_interval_seconds=0.01, **settings)
-    return TestClient(
-        create_app(configured, AppDependencies(database=database, model_client=model))
-    )
+    dependencies = AppDependencies(database=database, model_client=model, worker_polled=polls)
+    return TestClient(create_app(configured, dependencies))
 
 
 @pytest.fixture
@@ -42,8 +41,8 @@ def fake() -> FakeModelClient:
 
 
 @pytest.fixture
-def api(database: Database, fake: FakeModelClient) -> Iterator[TestClient]:
-    with app_client(database, fake) as client:
+def api(database: Database, fake: FakeModelClient, polls: Polls) -> Iterator[TestClient]:
+    with app_client(database, fake, polls) as client:
         yield client
 
 
@@ -56,19 +55,17 @@ def set_experiment_cap(database: Database, experiment_id: str, cap: str) -> None
         )
 
 
-def let_the_worker_poll() -> None:
-    time.sleep(0.2)  # many worker polls: none of them may claim a Game
-
-
 def test_a_game_that_would_exceed_the_experiment_cap_does_not_start_and_says_why(
-    api: TestClient, database: Database
+    api: TestClient, database: Database, polls: Polls
 ) -> None:
     set_experiment_cap(database, seeded(api)["id"], "4.00")
 
     created = queue_pairs(api, 1)
-    let_the_worker_poll()
+    polled = polls.wait_for_more(POLLS_THAT_CLAIM_NOTHING)
 
+    # The statuses first: a claimed Game would still be playing, so the polls would not have come.
     assert [read_game(api, game["id"])["status"] for game in created] == ["queued"] * 2
+    assert polled, "the worker stopped polling"
     status = queue_status(api)
     assert (status["running"], status["queued"]) == (None, 2)
     assert status["held_reason"] == (
@@ -82,9 +79,9 @@ EXPENSIVE_FOOLS_MATE = [submit_move(move, input_tokens=4_000_000) for move in FO
 $2.84, so the Game costs $8.88 (output: 20 tokens per call, under a cent in all)."""
 
 
-def test_a_running_game_is_never_cut_off_by_a_cap(database: Database) -> None:
+def test_a_running_game_is_never_cut_off_by_a_cap(database: Database, polls: Polls) -> None:
     fake = FakeModelClient(EXPENSIVE_FOOLS_MATE)
-    with app_client(database, fake, global_spending_cap_usd=Decimal(5)) as api:
+    with app_client(database, fake, polls, global_spending_cap_usd=Decimal(5)) as api:
         game = wait_until_over(api, post_game(api)["id"])
 
         # Estimated at $4.53, it could start under the $5 cap; it overshot as it was played.
@@ -92,15 +89,18 @@ def test_a_running_game_is_never_cut_off_by_a_cap(database: Database) -> None:
         assert Decimal(queue_status(api)["spend_usd"]) > 5
 
 
-def test_reaching_the_global_cap_blocks_new_games_in_every_experiment(database: Database) -> None:
+def test_reaching_the_global_cap_blocks_new_games_in_every_experiment(
+    database: Database, polls: Polls
+) -> None:
     fake = FakeModelClient(EXPENSIVE_FOOLS_MATE)
-    with app_client(database, fake, global_spending_cap_usd=Decimal(5)) as api:
+    with app_client(database, fake, polls, global_spending_cap_usd=Decimal(5)) as api:
         wait_until_over(api, post_game(api)["id"])  # $8.88 spent: past the $5 global cap
 
         later = [post_game(api)["id"], post_game(api, harness="native-bare-v2")["id"]]
-        let_the_worker_poll()
+        polled = polls.wait_for_more(POLLS_THAT_CLAIM_NOTHING)
 
         assert [read_game(api, game_id)["status"] for game_id in later] == ["queued"] * 2
+        assert polled, "the worker stopped polling"
         assert queue_status(api)["held_reason"].startswith(
             "The global Spending cap would be exceeded: $8.88 spent + "
         )
