@@ -1,8 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw/http'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { idleQueue } from '@/test/fixtures/queue.ts'
+import { recordRequests, server } from '@/test/server.ts'
 import { QUEUE_POLL_MS, type QueueStatus } from './api.ts'
 import { QueueStatusLine } from './QueueStatusLine.tsx'
 
@@ -20,38 +23,28 @@ const busy: QueueStatus = {
   held_reason: null,
 }
 
-const idle: QueueStatus = {
-  running: null,
-  queued: 0,
-  spend_usd: '0',
-  stop_requested: false,
-  held_reason: null,
-}
-
 const HELD_REASON =
   "The Experiment's Spending cap would be exceeded: $6.00 spent + $4.53 estimated for the next Game > $10.00."
 
-const held: QueueStatus = { ...idle, queued: 2, spend_usd: '6', held_reason: HELD_REASON }
+const held: QueueStatus = { ...idleQueue, queued: 2, spend_usd: '6', held_reason: HELD_REASON }
 
 /**
- * A faked API: `GET /api/queue` answers with `status`; the stop and resume controls answer with
- * the status they lead to, and later reads see it.
+ * Serves `initial` as `GET /api/queue`; the stop and resume controls answer with the status they
+ * lead to, and later reads see it.
  */
-function stubQueueApi(initial: QueueStatus) {
+function serveQueue(initial: QueueStatus) {
   let status = initial
-  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = String(input)
-    if (url === '/api/queue/stop-after-current' && init?.method === 'POST') {
+  server.use(
+    http.get('/api/queue', () => HttpResponse.json(status)),
+    http.post('/api/queue/stop-after-current', () => {
       status = { ...status, stop_requested: true }
-    } else if (url === '/api/queue/resume' && init?.method === 'POST') {
+      return HttpResponse.json(status)
+    }),
+    http.post('/api/queue/resume', () => {
       status = { ...status, stop_requested: false }
-    } else if (url !== '/api/queue') {
-      return new Response(null, { status: 404 })
-    }
-    return Response.json(status)
-  })
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
+      return HttpResponse.json(status)
+    }),
+  )
 }
 
 function renderStatusLine() {
@@ -65,35 +58,51 @@ function renderStatusLine() {
   )
 }
 
+/**
+ * Only the polling interval runs on fake time; promises, React and TanStack's notifications keep
+ * real timers, so the screen is awaited with `findBy…` after each poll.
+ */
+function fakePollingClock() {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+  onTestFinished(() => {
+    vi.useRealTimers()
+  })
+}
+
+async function poll(ms: number) {
+  await act(() => vi.advanceTimersByTimeAsync(ms))
+}
+
 describe('the Game queue status line', () => {
-  it('re-reads the status while a Game runs, but not while a stopped queue waits', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
-    onTestFinished(() => {
-      vi.useRealTimers()
-    })
-    stubQueueApi(busy)
+  it('re-reads the status every poll while a Game runs', async () => {
+    fakePollingClock()
+    serveQueue(busy)
     renderStatusLine()
     await screen.findByText('3 queued')
-    // Counts the reads of whichever faked API is current.
-    const reads = () => vi.mocked(globalThis.fetch).mock.calls.length
-    const readsAfter = async (ms: number) => {
-      const before = reads()
-      await act(() => vi.advanceTimersByTimeAsync(ms))
-      return reads() - before
-    }
+    const requests = recordRequests()
 
-    expect(await readsAfter(QUEUE_POLL_MS)).toBe(1)
+    await poll(QUEUE_POLL_MS)
 
-    const stopped = { ...busy, running: null, stop_requested: true }
-    stubQueueApi(stopped)
-    await act(() => vi.advanceTimersByTimeAsync(QUEUE_POLL_MS))
+    expect(requests).toEqual(['GET /api/queue'])
+  })
+
+  it('stops re-reading once the queue is stopped and no Game runs', async () => {
+    fakePollingClock()
+    serveQueue(busy)
+    renderStatusLine()
+    await screen.findByText('3 queued')
+    serveQueue({ ...busy, running: null, stop_requested: true })
+    await poll(QUEUE_POLL_MS)
     await screen.findByText('Stopping after current Game')
+    const requests = recordRequests()
 
-    expect(await readsAfter(QUEUE_POLL_MS * 5)).toBe(0)
+    await poll(QUEUE_POLL_MS * 5)
+
+    expect(requests).toEqual([])
   })
 
   it('shows the running Game, the number queued and the spend so far', async () => {
-    stubQueueApi(busy)
+    serveQueue(busy)
 
     renderStatusLine()
 
@@ -106,8 +115,6 @@ describe('the Game queue status line', () => {
   })
 
   it('says when no Game is running', async () => {
-    stubQueueApi(idle)
-
     renderStatusLine()
 
     expect(await screen.findByText('No Game running')).toBeInTheDocument()
@@ -115,28 +122,35 @@ describe('the Game queue status line', () => {
     expect(screen.getByText('$0.0000 spent')).toBeInTheDocument()
   })
 
-  it('asks the queue to stop after the current Game, and can resume it', async () => {
-    const fetchMock = stubQueueApi(busy)
+  it('asks the queue to stop after the current Game', async () => {
+    serveQueue(busy)
+    const requests = recordRequests()
     const user = userEvent.setup()
     renderStatusLine()
 
     await user.click(await screen.findByRole('button', { name: 'Stop after current Game' }))
 
     expect(await screen.findByText('Stopping after current Game')).toBeInTheDocument()
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/queue/stop-after-current',
-      expect.objectContaining({ method: 'POST' }),
-    )
+    expect(requests).toContain('POST /api/queue/stop-after-current')
+  })
 
-    await user.click(screen.getByRole('button', { name: 'Resume queue' }))
+  it('resumes a queue that was asked to stop', async () => {
+    serveQueue({ ...busy, stop_requested: true })
+    const requests = recordRequests()
+    const user = userEvent.setup()
+    renderStatusLine()
+
+    await user.click(await screen.findByRole('button', { name: 'Resume queue' }))
 
     expect(
       await screen.findByRole('button', { name: 'Stop after current Game' }),
     ).toBeInTheDocument()
+    expect(screen.queryByText('Stopping after current Game')).not.toBeInTheDocument()
+    expect(requests).toContain('POST /api/queue/resume')
   })
 
   it('says why the queue is held at a Spending cap', async () => {
-    stubQueueApi(held)
+    serveQueue(held)
 
     renderStatusLine()
 
@@ -144,22 +158,19 @@ describe('the Game queue status line', () => {
   })
 
   it('does not re-read a queue held at a Spending cap: nothing changes while it waits', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
-    onTestFinished(() => {
-      vi.useRealTimers()
-    })
-    const fetchMock = stubQueueApi(held)
+    fakePollingClock()
+    serveQueue(held)
     renderStatusLine()
     await screen.findByText('2 queued')
-    const before = fetchMock.mock.calls.length
+    const requests = recordRequests()
 
-    await act(() => vi.advanceTimersByTimeAsync(QUEUE_POLL_MS * 5))
+    await poll(QUEUE_POLL_MS * 5)
 
-    expect(fetchMock.mock.calls.length - before).toBe(0)
+    expect(requests).toEqual([])
   })
 
   it('says so when the queue status cannot be read', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 503 })))
+    server.use(http.get('/api/queue', () => new HttpResponse(null, { status: 503 })))
 
     renderStatusLine()
 

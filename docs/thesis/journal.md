@@ -47,6 +47,49 @@ agreed seams (the dependency-rule test red first, the worker tests with fakes un
 
 **Open questions:** the tests themselves still use `asyncio.run` and `asyncio.Event`; ADR-0015 governs
 `src`, and moving the tests to `pytest.mark.anyio` is left to whoever next touches them.
+## 2026-12-08 — Frontend tests on MSW, shared fixtures and no real timers (#161, from #146)
+
+**Built:** the frontend tests now mock the network with MSW instead of four hand-written `fetch`
+stubs, each with its own URL table. `src/test/server.ts` holds the default handlers (a healthy API,
+an idle queue, the Experiments, two Harness versions); a test overrides only what it is about with
+`server.use(...)`, and a request no handler answers fails the test. Each API resource has one typed
+fixture in `src/test/fixtures/` (health and queue are new, the Experiments moved out of the Game
+fixture). A small `nth(list, i)` helper, written test-first, replaces the `as HTMLElement` /
+`as ToolCall` casts, the Game polling tests advance time by `GAME_POLL_INTERVAL_MS`, and three
+tests that each checked two behaviours were split (the Game poll "follows / stops when it ends", the
+queue poll "re-reads / stops", and the queue's "stop / resume").
+
+**Why this way:** a shared default API turns each test into a statement of what differs, which is
+the part a reader needs. `recordRequests()` (MSW's `request:start` event) replaces counting calls on a
+`fetch` mock, so "the viewer never asked for the Evaluations" is still checkable.
+
+**Surprises / problems:**
+
+- The flaky "loading state while the Game viewer loads" test failed again here (the `findBy…` 1 s
+  timeout ran out while Vite transformed the viewer, ~1.3 s on this machine). The fix does not raise
+  the timeout: the test now mocks the viewer's module with a promise it resolves itself, after having
+  imported the real module. The loading state is checked while the module is held back, so it no
+  longer depends on how slow the import is, and the release is instant.
+- The "one poll fails" test used to sleep 50 ms to "let the 502 settle". There is nothing on screen to
+  wait for (a failed poll keeps showing the Game), so the test now waits for the injected
+  `QueryClient` to report the query as failed. That alone left a gap: TanStack Query tells React about
+  a change on a later `setTimeout(0)`, so the render could still be pending when the assertions ran.
+  In that one test the notification scheduler is set to `queueMicrotask`, so the render happens inside
+  the `act` that waits. Swapping the page's `data` / `isError` checks makes the test fail, as it
+  should.
+- The current MSW is 3.x, not the 2.x the spec assumed: handlers come from `msw/http`, and
+  `onUnhandledRequest` became `onUnhandledFrame`. The old option name is silently ignored at runtime
+  (only `tsc` caught it), which would have left unhandled requests as mere warnings.
+
+**AI-assisted development notes:** Context7 was checked for MSW's Node setup; it showed the 3.x entry
+points, while the brief named v2. The type checker, not the tests, found the renamed option.
+
+**Open questions:** should CI run Vitest with `--sequence.shuffle` permanently? It passed three times
+here, but a random order in CI would also catch order dependence that creeps in later. The DOM
+reach-ins the audit lists (`querySelector('[aria-hidden]')`, `th[scope="col"]`) remain; they check
+what is hidden from or exposed to screen readers, which role queries cannot express.
+
+---
 
 ## 2026-12-08 — Named values, one Turn-message render helper, no test-only code in src (#154, spec #146)
 

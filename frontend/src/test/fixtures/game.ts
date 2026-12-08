@@ -1,4 +1,3 @@
-import type { Experiment } from '@/features/experiments'
 import type { Game, ModelCall, ToolCall, Turn } from '@/features/games'
 
 /**
@@ -16,8 +15,9 @@ export const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 
 export const AFTER_E5 = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2'
 export const AFTER_NF3 = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2'
 
-const WHITE = { id: 'agent-white', name: 'GPT baseline', model: 'gpt-test' }
-const BLACK = { id: 'agent-black', name: 'Claude baseline', model: 'claude-test' }
+/** The recorded Game's Agents; `GET /api/experiments` (`experiments.ts`) serves them too. */
+export const WHITE = { id: 'agent-white', name: 'GPT baseline', model: 'gpt-test' }
+export const BLACK = { id: 'agent-black', name: 'Claude baseline', model: 'claude-test' }
 
 function modelCall(sequence: number, overrides: Partial<ModelCall> = {}): ModelCall {
   return {
@@ -175,26 +175,6 @@ export const gameWithNotes: Game = {
     return played
   }),
 }
-
-/** `GET /api/experiments` for the recorded Game: both Agents share one Turn budget. */
-const TURN_BUDGET = {
-  max_model_calls: 6,
-  max_output_tokens: 4096,
-  max_illegal_move_attempts: 3,
-  max_malformed_tool_calls: 2,
-  max_note_chars: 500,
-}
-
-export const experiments: Experiment[] = [
-  {
-    id: 'experiment-1',
-    name: 'Baseline',
-    agents: [WHITE, BLACK].map((agent) => ({
-      ...agent,
-      harness_version: { id: 'harness-1', name: 'baseline v1', turn_budget: TURN_BUDGET },
-    })),
-  },
-]
 
 /** Turn `index` (0-based) of the recorded Game; throws rather than return `undefined`. */
 export function recordedTurn(index: number): Turn {
