@@ -218,6 +218,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   routes no longer import the games module's private helpers, and both queueing routes stamp a Game
   with the injected clock instead of `datetime.now`. Tests swap a dependency with
   `app.dependency_overrides`. The API is unchanged.
+- Frontend tests mock the network with MSW (#161; new devDependency `msw` 3.x). `src/test/server.ts`
+  serves default handlers (a healthy API, an idle queue, the Experiments and two Harness versions)
+  and each test overrides only what differs; an unhandled request fails the test. One typed fixture
+  per API resource lives in `src/test/fixtures/`, `nth()` replaces index casts, and the tests use the
+  exported poll constants. No test stubs `fetch` or waits on a real timer: the lazy Game viewer test
+  that timed out on slow machines now releases the viewer's module itself. Tests that checked several
+  behaviours are split. The suite passes in random order (`vitest run --sequence.shuffle`).
+
+- Named values and no test-only code in `src` (#154). `GameResult` and `FinishReason` enums, Tool-name
+  constants, the `<tool_result>` tags and the truncation and timeout limits replace their literals.
+  The test-only `queue_game` port method and `truncate_all_tables` left `src` (tests queue through
+  `queue_games`; the table-emptying helper lives in `tests/conftest.py` and quotes table names with
+  the dialect), and every `# type: ignore` in `src` states its reason. The Tool texts are unchanged.
 
 - The frontend is organised by feature (#155): `src/app/`, `src/features/{games, harness-versions,
   queue, experiments}/` (each with an `index.ts` entry point), `src/shared/` and `src/test/`.
@@ -299,6 +312,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Fixed
 
+- A Turn message template is refused the same way at preview and at Game start (#154). One render
+  helper turns every error `str.format` can raise into the same reason; a template such as
+  `{fen[x]}` made preview answer 500 instead of 422, and a Game playing it recorded a bare
+  `TypeError` instead of the reason preview gives.
 - API requests never block a Game in progress (#148, audit PY-9). Queueing a Game, creating a Harness
   version and requesting an evaluation did synchronous database work on the event loop the Game
   worker shares. `POST /api/games` is now a plain handler, and Harness version creation and the

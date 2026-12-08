@@ -6,6 +6,7 @@ adapter and the lifecycle tests run without any database.
 """
 
 from dataclasses import dataclass
+from datetime import datetime
 from uuid import UUID
 
 import chess
@@ -13,6 +14,8 @@ import chess
 from kingsturn.adapters.persistence import seed
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.repositories import SqlConfigurationRepository
+from kingsturn.application.ports.games import GameRepository
+from kingsturn.domain.games import GameSeats
 from kingsturn.domain.harness import Agent, HarnessVersion, ToolCallProtocol, TurnBudget
 
 START = chess.STARTING_FEN
@@ -25,6 +28,25 @@ class Seats:
     experiment_id: UUID
     white: Agent
     black: Agent
+
+
+def queue_one(
+    games: GameRepository,
+    *,
+    experiment_id: UUID,
+    white: Agent,
+    black: Agent,
+    start_fen: str,
+    queued_at: datetime,
+) -> UUID:
+    """Queue one Game through the production path (``queue_games``) and return its id.
+
+    Without a sampling seed, like a Game queued before seeds existed (#26).
+    """
+    [game_id] = games.queue_games(
+        [GameSeats(experiment_id, white, black, start_fen)], queued_at=queued_at
+    )
+    return game_id
 
 
 def postgres_seats(database: Database) -> Seats:

@@ -1,26 +1,10 @@
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw/http'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { server } from '@/test/server.ts'
 import { App } from './App.tsx'
-
-/** A faked API: `GET /api/health` answers with `health`, `GET /api/queue` with an idle queue. */
-function stubFetch(health: Response) {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: RequestInfo | URL) =>
-      String(input) === '/api/queue'
-        ? Response.json({
-            running: null,
-            queued: 0,
-            spend_usd: '0',
-            stop_requested: false,
-            held_reason: null,
-          })
-        : health,
-    ),
-  )
-}
 
 function renderApp() {
   // The app uses the browser's URL, which jsdom keeps between tests: start every test at home.
@@ -39,19 +23,19 @@ async function freshApp() {
   return (await import('./App.tsx')).App
 }
 
-const healthy = () => Response.json({ status: 'ok', version: '1.2.3', environment: 'test' })
-
 describe('API health indicator', () => {
   it('shows the API version when the health check succeeds', async () => {
-    stubFetch(healthy())
-
     renderApp()
 
     expect(await screen.findByText('API online — v1.2.3 (test)')).toBeInTheDocument()
   })
 
   it('tolerates fields it does not know about', async () => {
-    stubFetch(Response.json({ status: 'ok', version: '2.0.0', environment: 'dev', database: 'ok' }))
+    server.use(
+      http.get('/api/health', () =>
+        HttpResponse.json({ status: 'ok', version: '2.0.0', environment: 'dev', database: 'ok' }),
+      ),
+    )
 
     renderApp()
 
@@ -59,7 +43,7 @@ describe('API health indicator', () => {
   })
 
   it('reports the API as unreachable when the health check fails', async () => {
-    stubFetch(new Response(null, { status: 503 }))
+    server.use(http.get('/api/health', () => new HttpResponse(null, { status: 503 })))
 
     renderApp()
 
@@ -69,8 +53,6 @@ describe('API health indicator', () => {
 
 describe('Game queue status line', () => {
   it('is shown in the app shell', async () => {
-    stubFetch(healthy())
-
     renderApp()
 
     const queue = await screen.findByRole('region', { name: 'Game queue' })
@@ -80,8 +62,6 @@ describe('Game queue status line', () => {
 
 describe('navigation', () => {
   it('opens on the Experiments screen', async () => {
-    stubFetch(healthy())
-
     renderApp()
 
     expect(
@@ -92,7 +72,6 @@ describe('navigation', () => {
   it.each(['Harnesses', 'Models', 'Spending', 'Experiments'])(
     'reaches the %s screen from the navigation',
     async (screenName) => {
-      stubFetch(healthy())
       const user = userEvent.setup()
       renderApp()
       const nav = screen.getByRole('navigation', { name: 'Main' })
@@ -108,16 +87,20 @@ describe('navigation', () => {
   )
 
   it('shows a loading state inside the app frame while the Game viewer loads on demand', async () => {
+    // The viewer's module is held back until the test lets it arrive, so the loading state is seen
+    // however fast or slow the machine imports it. The module itself is imported up front: once
+    // released, it arrives at once instead of being transformed against `findBy…`'s timeout.
+    vi.resetModules()
+    const viewer = await vi.importActual<typeof import('@/features/games')>('@/features/games')
+    let arrive = () => {}
+    const download = new Promise<typeof viewer>((resolve) => {
+      arrive = () => resolve(viewer)
+    })
+    vi.doMock('@/features/games', () => download)
+    onTestFinished(() => vi.doUnmock('@/features/games'))
     // The Game itself never arrives, so what follows the loading state is the viewer's own wait.
-    vi.stubGlobal(
-      'fetch',
-      vi.fn((input: RequestInfo | URL) =>
-        String(input).startsWith('/api/games/')
-          ? new Promise(() => {})
-          : Promise.resolve(healthy()),
-      ),
-    )
-    const FreshApp = await freshApp()
+    server.use(http.get('/api/games/:gameId', () => new Promise<never>(() => {})))
+    const FreshApp = (await import('./App.tsx')).App
     window.history.pushState({}, '', '/games/g-1')
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
@@ -126,6 +109,9 @@ describe('navigation', () => {
     const main = screen.getByRole('main')
     expect(within(main).getByRole('status')).toHaveTextContent('Loading…')
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
+
+    arrive()
+
     expect(await within(main).findByText('Loading the Game…')).toBeInTheDocument()
     expect(within(main).queryByText('Loading…')).not.toBeInTheDocument()
   })
@@ -137,7 +123,6 @@ describe('navigation', () => {
     })
     onTestFinished(() => vi.doUnmock('@/features/games'))
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    stubFetch(healthy())
     const FreshApp = await freshApp()
     window.history.pushState({}, '', '/games/g-1')
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -151,7 +136,6 @@ describe('navigation', () => {
   })
 
   it('shows "To come..." on the Compare screen', async () => {
-    stubFetch(healthy())
     const user = userEvent.setup()
     renderApp()
     const nav = screen.getByRole('navigation', { name: 'Main' })

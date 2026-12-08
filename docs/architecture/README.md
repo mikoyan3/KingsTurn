@@ -124,7 +124,8 @@ frontend/src/
                        DD-MM-YYYY dates, 24 h times, USD, grouped numbers) · lib/utils.ts ·
                        components/Page.tsx (the screen layout) · ui/ (shadcn/ui primitives, generated
                        by the shadcn CLI)
-  test/                setup.ts and the shared fixtures
+  test/                setup.ts (starts MSW) · server.ts (the MSW server, its default handlers, and
+                       recordRequests) · fixtures/ (one typed fixture per API resource) · nth.ts
   index.css            Tailwind v4 + theme tokens (shadcn CSS variables, light/dark, glass utilities)
 ```
 
@@ -228,7 +229,7 @@ sequenceDiagram
     participant R as Game runner
 
     C->>A: start a Game (Experiment, two Agents)
-    A->>DB: queue_game → status queued
+    A->>DB: queue_games → status queued
     A-->>C: 201 {id, status: queued}
     loop every poll interval while nothing is queued
         W->>L: claim_next
@@ -410,8 +411,11 @@ flowchart LR
   `application/harness_versions.py` previews a draft and stores a new version. Preview opens the app's
   real `ToolServer` for the draft's Tool set on the sample position, so the `text` system prompt lists
   exactly the Tools a Game would offer, and renders the Turn message with `render_turn_message`, as the
-  Game runner does. Saving first runs the preview, so a draft that could never be played (an unknown
-  Tool set, a template that does not render) is refused before it exists. The side-by-side diff and the
+  Game runner does. `render_turn_message` turns every error `str.format` can raise into one
+  `TurnMessageTemplateError`, so preview (422) and the Game runner (an aborted Turn with an
+  `internal_error` event) give the same reason for the same template (#154). Saving first runs the
+  preview, so a draft that could never be played (an unknown Tool set, a template that does not
+  render) is refused before it exists. The side-by-side diff and the
   settings table are pure domain functions (`domain/harness_diff.py`).
 
 ### The Turn in progress (#123, ADR-0024)

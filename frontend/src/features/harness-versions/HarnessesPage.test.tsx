@@ -1,38 +1,14 @@
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { http, HttpResponse } from 'msw/http'
+import { describe, expect, it } from 'vitest'
 import { App } from '@/app/App.tsx'
-import type { HarnessVersion } from './api.ts'
 import { v1, v2 } from '@/test/fixtures/harnessVersions.ts'
+import { nth } from '@/test/nth.ts'
+import { recordRequests, server } from '@/test/server.ts'
 
-const idleQueue = {
-  running: null,
-  queued: 0,
-  spend_usd: '0',
-  stop_requested: false,
-  held_reason: null,
-}
-
-type Handler = (init: RequestInit | undefined) => Response | Promise<Response>
-
-/**
- * A faked API: `GET /api/harness-versions` answers with `versions`; `routes` answer other
- * `METHOD path` keys; the queue is idle and anything else is a healthy API.
- */
-function stubApi(versions: HarnessVersion[] = [v1, v2], routes: Record<string, Handler> = {}) {
-  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = String(input)
-    const route = routes[`${init?.method ?? 'GET'} ${url}`]
-    if (route) return route(init)
-    if (url === '/api/harness-versions') return Response.json(versions)
-    if (url === '/api/queue') return Response.json(idleQueue)
-    return Response.json({ status: 'ok', version: '1.0.0', environment: 'test' })
-  })
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
-}
-
+// The default handlers (`@/test/server.ts`) serve `v1` and `v2` as the Harness versions.
 function openHarnesses() {
   window.history.pushState({}, '', '/harnesses')
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -41,23 +17,20 @@ function openHarnesses() {
 
 describe('Harnesses', () => {
   it('lists every Harness version with its change note and what it was made from', async () => {
-    stubApi()
-
     openHarnesses()
 
     const list = await screen.findByRole('list', { name: 'Harness versions' })
     const items = within(list).getAllByRole('listitem')
     expect(items).toHaveLength(2)
     expect(
-      within(items[1] as HTMLElement).getByRole('heading', { name: 'native-bare-v2' }),
+      within(nth(items, 1)).getByRole('heading', { name: 'native-bare-v2' }),
     ).toBeInTheDocument()
-    expect(items[1]).toHaveTextContent('Raised the Illegal move attempt limit from 3 to 5.')
-    expect(items[1]).toHaveTextContent('Made from native-bare-v1 on 06-12-2026')
-    expect(items[0]).toHaveTextContent('First version, 04-12-2026')
+    expect(nth(items, 1)).toHaveTextContent('Raised the Illegal move attempt limit from 3 to 5.')
+    expect(nth(items, 1)).toHaveTextContent('Made from native-bare-v1 on 06-12-2026')
+    expect(nth(items, 0)).toHaveTextContent('First version, 04-12-2026')
   })
 
   it('pre-fills the form from a version and suggests the next name', async () => {
-    stubApi()
     const user = userEvent.setup()
     openHarnesses()
 
@@ -78,7 +51,7 @@ describe('Harnesses', () => {
   })
 
   it('does not save a new version without a change note', async () => {
-    const fetchMock = stubApi()
+    const requests = recordRequests()
     const user = userEvent.setup()
     openHarnesses()
     await user.click(await screen.findByRole('button', { name: 'New version from native-bare-v2' }))
@@ -88,17 +61,17 @@ describe('Harnesses', () => {
     expect(screen.getByLabelText('What changed and why')).toHaveAccessibleDescription(
       'Write what changed and why before saving.',
     )
-    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
+    expect(requests.filter((request) => request.startsWith('POST '))).toEqual([])
   })
 
   it('saves the changed copy as a new version with its note', async () => {
     let sent: unknown
-    stubApi([v1, v2], {
-      'POST /api/harness-versions': (init) => {
-        sent = JSON.parse(String(init?.body))
-        return Response.json({ ...v2, id: 'new', name: 'native-bare-v3' }, { status: 201 })
-      },
-    })
+    server.use(
+      http.post('/api/harness-versions', async ({ request }) => {
+        sent = await request.json()
+        return HttpResponse.json({ ...v2, id: 'new', name: 'native-bare-v3' }, { status: 201 })
+      }),
+    )
     const user = userEvent.setup()
     openHarnesses()
     await user.click(await screen.findByRole('button', { name: 'New version from native-bare-v2' }))
@@ -125,13 +98,14 @@ describe('Harnesses', () => {
   })
 
   it('shows why the API refused to save', async () => {
-    stubApi([v1, v2], {
-      'POST /api/harness-versions': () =>
-        Response.json(
+    server.use(
+      http.post('/api/harness-versions', () =>
+        HttpResponse.json(
           { detail: "A Harness version named 'native-bare-v3' already exists" },
           { status: 409 },
         ),
-    })
+      ),
+    )
     const user = userEvent.setup()
     openHarnesses()
     await user.click(await screen.findByRole('button', { name: 'New version from native-bare-v2' }))
@@ -146,17 +120,17 @@ describe('Harnesses', () => {
 
   it('previews the exact prompts of the edited draft for a sample position', async () => {
     let sent: unknown
-    stubApi([v1, v2], {
-      'POST /api/harness-versions/preview': (init) => {
-        sent = JSON.parse(String(init?.body))
-        return Response.json({
+    server.use(
+      http.post('/api/harness-versions/preview', async ({ request }) => {
+        sent = await request.json()
+        return HttpResponse.json({
           fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2',
           system_prompt: 'You are playing chess.\n\nYou call tools by writing a tool call block',
           turn_message: 'Position (FEN): rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b',
           function_names: [],
         })
-      },
-    })
+      }),
+    )
     const user = userEvent.setup()
     openHarnesses()
     await user.click(await screen.findByRole('button', { name: 'New version from native-bare-v2' }))
@@ -176,8 +150,6 @@ describe('Harnesses', () => {
   })
 
   it('offers each version as a JSON download', async () => {
-    stubApi()
-
     openHarnesses()
 
     const link = await screen.findByRole('link', { name: 'Export native-bare-v1 as JSON' })
@@ -186,9 +158,9 @@ describe('Harnesses', () => {
   })
 
   it('compares two versions side by side', async () => {
-    stubApi([v1, v2], {
-      [`GET /api/harness-versions/${v1.id}/diff/${v2.id}`]: () =>
-        Response.json({
+    server.use(
+      http.get(`/api/harness-versions/${v1.id}/diff/${v2.id}`, () =>
+        HttpResponse.json({
           left: v1,
           right: v2,
           texts: [
@@ -212,7 +184,8 @@ describe('Harnesses', () => {
             { field: 'max_illegal_move_attempts', left: 3, right: 5, changed: true },
           ],
         }),
-    })
+      ),
+    )
     const user = userEvent.setup()
     openHarnesses()
 
@@ -223,7 +196,7 @@ describe('Harnesses', () => {
       name: 'native-bare-v1 → native-bare-v2',
     })
     const prompt = within(comparison).getByRole('table', { name: 'System prompt' })
-    const changedRow = within(prompt).getAllByRole('row')[2] as HTMLElement
+    const changedRow = nth(within(prompt).getAllByRole('row'), 2)
     expect(
       within(changedRow)
         .getAllByRole('cell')
@@ -240,9 +213,9 @@ describe('Harnesses', () => {
   })
 
   it('names the field the API refused', async () => {
-    stubApi([v1, v2], {
-      'POST /api/harness-versions': () =>
-        Response.json(
+    server.use(
+      http.post('/api/harness-versions', () =>
+        HttpResponse.json(
           {
             detail: [
               {
@@ -253,7 +226,8 @@ describe('Harnesses', () => {
           },
           { status: 422 },
         ),
-    })
+      ),
+    )
     const user = userEvent.setup()
     openHarnesses()
     await user.click(await screen.findByRole('button', { name: 'New version from native-bare-v2' }))
@@ -267,10 +241,11 @@ describe('Harnesses', () => {
   })
 
   it('hides a preview once the draft changes', async () => {
-    stubApi([v1, v2], {
-      'POST /api/harness-versions/preview': () =>
-        Response.json({ fen: 'x', system_prompt: 'S', turn_message: 'T', function_names: [] }),
-    })
+    server.use(
+      http.post('/api/harness-versions/preview', () =>
+        HttpResponse.json({ fen: 'x', system_prompt: 'S', turn_message: 'T', function_names: [] }),
+      ),
+    )
     const user = userEvent.setup()
     openHarnesses()
     await user.click(await screen.findByRole('button', { name: 'New version from native-bare-v2' }))

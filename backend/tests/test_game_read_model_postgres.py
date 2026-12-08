@@ -14,7 +14,7 @@ import chess
 import pytest
 from sqlalchemy import text
 
-from game_seats import postgres_seats
+from game_seats import postgres_seats, queue_one
 from kingsturn.adapters.persistence import seed
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.repositories import SqlGameRepository
@@ -42,7 +42,8 @@ def running_game(database: Database) -> tuple[SqlGameRepository, UUID]:
     """A Game stored as running (queued, then claimed), and the repository that holds it."""
     seats = postgres_seats(database)
     games = SqlGameRepository(database)
-    game_id = games.queue_game(
+    game_id = queue_one(
+        games,
         experiment_id=seats.experiment_id,
         white=seats.white,
         black=seats.black,

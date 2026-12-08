@@ -13,6 +13,8 @@ from kingsturn.application.ports.model_client import FunctionDefinition
 from kingsturn.domain.text_tool_calls import CLOSE_TAG, OPEN_TAG
 
 STOP_SEQUENCES = (CLOSE_TAG,)
+RESULT_OPEN_TAG = "<tool_result>"
+RESULT_CLOSE_TAG = "</tool_result>"
 
 INSTRUCTIONS = (
     "You call tools by writing a tool call block: a JSON object with the tool's name and its "
@@ -22,7 +24,7 @@ INSTRUCTIONS = (
     f"{CLOSE_TAG}\n"
     "Write at most one tool call block per reply and nothing after it: your reply ends at "
     f"{CLOSE_TAG}. You may write text before the block. The tool's result is sent back to you "
-    "between <tool_result> and </tool_result> tags."
+    f"between {RESULT_OPEN_TAG} and {RESULT_CLOSE_TAG} tags."
 )
 
 
@@ -38,4 +40,4 @@ def text_system_prompt(system_prompt: str, functions: Iterable[FunctionDefinitio
 
 def tool_result_message(result: str) -> str:
     """A tool result as the user message that answers a tool call block."""
-    return f"<tool_result>\n{result}\n</tool_result>"
+    return f"{RESULT_OPEN_TAG}\n{result}\n{RESULT_CLOSE_TAG}"

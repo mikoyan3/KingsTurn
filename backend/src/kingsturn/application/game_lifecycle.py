@@ -45,6 +45,7 @@ from kingsturn.application.ports.games import (
 )
 from kingsturn.domain.chess_rules import (
     GameOutcome,
+    GameResult,
     forfeit_outcome,
     game_outcome,
     game_pgn,
@@ -228,7 +229,7 @@ def game_record_pgn(seats: GameSeats, board: chess.Board, ending: GameEnding) ->
 
     An aborted Game has no result (``*``); a decided one names its result and termination.
     """
-    result, termination = "*", ""
+    result, termination = GameResult.NONE, ""
     if isinstance(ending, DecidedEnding):
         result, termination = ending.outcome.result, ending.outcome.termination
     headers = {

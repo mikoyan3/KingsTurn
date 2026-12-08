@@ -55,6 +55,9 @@ CREDENTIAL_HINT = (
 MAX_RETRY_AFTER_SECONDS = 120.0
 MAX_BACKOFF_SECONDS = 60.0
 DEFAULT_DEADLINE_SECONDS = 600.0
+# How much of a failed response body an error message quotes; the whole body is kept as the raw
+# response.
+BODY_EXCERPT_CHARS = 200
 
 TokenProvider = Callable[[], str]
 AsyncSleep = Callable[[float], Awaitable[None]]
@@ -179,10 +182,11 @@ class FoundryModelClient:
                 f"connection failed: {error}", raw_request=raw_request
             ) from error
         latency_ms = round((time.perf_counter() - started) * 1000)
+        excerpt = response.text[:BODY_EXCERPT_CHARS]
 
         if response.status_code in RETRYABLE_STATUS:
             raise ProviderUnavailable(
-                f"HTTP {response.status_code}: {response.text[:200]}",
+                f"HTTP {response.status_code}: {excerpt}",
                 status_code=response.status_code,
                 retry_after_seconds=_retry_after(response),
                 latency_ms=latency_ms,
@@ -191,13 +195,13 @@ class FoundryModelClient:
             )
         if response.status_code in CONFIGURATION_STATUS:
             raise ModelClientNotConfigured(
-                f"HTTP {response.status_code}: {response.text[:200]}. {CREDENTIAL_HINT}",
+                f"HTTP {response.status_code}: {excerpt}. {CREDENTIAL_HINT}",
                 status_code=response.status_code,
                 raw_response=response.text,
             )
         if response.status_code >= 400:
             raise ModelRequestRejected(
-                f"HTTP {response.status_code}: {response.text[:200]}",
+                f"HTTP {response.status_code}: {excerpt}",
                 status_code=response.status_code,
                 raw_request=raw_request,
                 raw_response=response.text,
@@ -207,7 +211,7 @@ class FoundryModelClient:
         except json.JSONDecodeError as error:
             # A 200 that is not JSON comes from a gateway or maintenance page, not from the Model.
             raise ProviderUnavailable(
-                f"HTTP {response.status_code} with a non-JSON body: {response.text[:200]}",
+                f"HTTP {response.status_code} with a non-JSON body: {excerpt}",
                 status_code=response.status_code,
                 latency_ms=latency_ms,
                 raw_request=raw_request,
@@ -217,7 +221,7 @@ class FoundryModelClient:
             return _parse(data, response.text, raw_request, latency_ms, retries)
         except _Malformed as error:
             raise MalformedResponse(
-                f"HTTP {response.status_code} {error}: {response.text[:200]}",
+                f"HTTP {response.status_code} {error}: {excerpt}",
                 status_code=response.status_code,
                 raw_request=raw_request,
                 raw_response=response.text,

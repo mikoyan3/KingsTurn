@@ -14,6 +14,7 @@ from hypothesis import strategies as st
 
 from kingsturn.domain.chess_rules import (
     GameOutcome,
+    GameResult,
     MoveRejected,
     Termination,
     forfeit_outcome,
@@ -501,8 +502,12 @@ def test_an_ongoing_game_has_no_outcome() -> None:
 
 
 def test_a_forfeit_loses_the_game_for_the_side_that_forfeited() -> None:
-    assert forfeit_outcome(chess.WHITE) == GameOutcome("0-1", Termination.FORFEIT, chess.BLACK)
-    assert forfeit_outcome(chess.BLACK) == GameOutcome("1-0", Termination.FORFEIT, chess.WHITE)
+    assert forfeit_outcome(chess.WHITE) == GameOutcome(
+        GameResult("0-1"), Termination.FORFEIT, chess.BLACK
+    )
+    assert forfeit_outcome(chess.BLACK) == GameOutcome(
+        GameResult("1-0"), Termination.FORFEIT, chess.WHITE
+    )
 
 
 @pytest.mark.parametrize("path", sorted(PGN_FIXTURES.glob("*.pgn")), ids=lambda p: p.stem)

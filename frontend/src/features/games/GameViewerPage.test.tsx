@@ -1,60 +1,50 @@
-import { QueryClient } from '@tanstack/react-query'
+import { defaultScheduler, notifyManager, QueryClient } from '@tanstack/react-query'
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { http, HttpResponse } from 'msw/http'
+import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { App } from '@/app/App.tsx'
 import type { Evaluation } from './api/evaluations.ts'
-import type { Game, ToolCall, Turn } from './api/games.ts'
+import { GAME_POLL_INTERVAL_MS, type Game, type Turn } from './api/games.ts'
 import { latestEvaluation, olderEvaluation } from '@/test/fixtures/evaluation.ts'
 import {
   AFTER_E4,
   AFTER_E5,
   AFTER_NF3,
   WHITE_NOTE,
-  experiments,
   gameWithNotes,
   recordedGame,
   recordedTurn,
 } from '@/test/fixtures/game.ts'
+import { nth } from '@/test/nth.ts'
+import { recordRequests, server } from '@/test/server.ts'
 
 // The App loads the Game viewer on demand (issue #129). Load it once up front, so the first test's
 // `findBy…` waits are not spent transforming Recharts and react-chessboard under a busy test run.
 beforeAll(() => import('@/features/games'))
 
-const idleQueue = {
-  running: null,
-  queued: 0,
-  spend_usd: '0',
-  stop_requested: false,
-  held_reason: null,
-}
-
 /**
- * A faked API: `GET /api/games/{id}` answers with `game`, its `/evaluations` with `evaluations`
- * (none by default), `/api/queue` with an idle queue; anything else is a healthy API.
+ * Serves `game` as `GET /api/games/{id}` and `evaluations` (none by default) as its Evaluations.
+ * The rest of the API is the default one (`@/test/server.ts`): healthy, with an idle queue and the
+ * recorded Game's Experiment.
  */
-function stubApi(game: Game = recordedGame, evaluations: Evaluation[] = []) {
-  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-    const url = String(input)
-    if (url === `/api/games/${game.id}`) return Response.json(game)
-    if (url === `/api/games/${game.id}/evaluations`) return Response.json(evaluations)
-    if (url === '/api/experiments') return Response.json(experiments)
-    if (url === '/api/queue') return Response.json(idleQueue)
-    return Response.json({ status: 'ok', version: '1.0.0', environment: 'test' })
-  })
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
+function serveGame(game: Game = recordedGame, evaluations: Evaluation[] = []) {
+  server.use(
+    http.get(`/api/games/${game.id}`, () => HttpResponse.json(game)),
+    http.get(`/api/games/${game.id}/evaluations`, () => HttpResponse.json(evaluations)),
+  )
 }
 
 function openGame(gameId = recordedGame.id) {
   window.history.pushState({}, '', `/games/${gameId}`)
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(<App queryClient={queryClient} />)
+  render(<App queryClient={queryClient} />)
+  return queryClient
 }
 
 describe('Game viewer', () => {
   it('shows who played, the move list, and the final position', async () => {
-    stubApi()
+    serveGame()
 
     openGame()
 
@@ -74,7 +64,7 @@ describe('Game viewer', () => {
     expect(screen.getByRole('figure', { name: 'Board' })).toHaveTextContent(`FEN: ${AFTER_NF3}`)
   })
   it('steps through the Game with the arrow keys, showing each move and its ghost arrows', async () => {
-    stubApi()
+    serveGame()
     const user = userEvent.setup()
     openGame()
     const board = await screen.findByRole('figure', { name: 'Board' })
@@ -96,7 +86,7 @@ describe('Game viewer', () => {
   })
 
   it('selects a move by clicking it', async () => {
-    stubApi()
+    serveGame()
     const user = userEvent.setup()
     openGame()
 
@@ -112,7 +102,7 @@ describe('Game viewer', () => {
   }
 
   it('shows the trace of the selected Turn, each call expandable to its raw request and response', async () => {
-    stubApi()
+    serveGame()
     const user = userEvent.setup()
     openGame()
     await user.click(await screen.findByRole('button', { name: '1. e4' }))
@@ -143,7 +133,7 @@ describe('Game viewer', () => {
   })
 
   it('shows the Note a Turn wrote, marked when cut, and the Note the next Turn received', async () => {
-    stubApi(gameWithNotes)
+    serveGame(gameWithNotes)
     const user = userEvent.setup()
     openGame(gameWithNotes.id)
 
@@ -167,7 +157,7 @@ describe('Game viewer', () => {
   })
 
   it('shows the Turn statistics against the Turn budget', async () => {
-    stubApi()
+    serveGame()
     const user = userEvent.setup()
     openGame()
     await user.click(await screen.findByRole('button', { name: '1. e4' }))
@@ -182,7 +172,7 @@ describe('Game viewer', () => {
     expect(statistic('Malformed tool calls')).toBe('0 / 2')
   })
   it('reaches every move and every trace entry with the keyboard, and never the board', async () => {
-    stubApi()
+    serveGame()
     const user = userEvent.setup()
     openGame()
     await screen.findByRole('button', { name: '2… Forfeit' })
@@ -191,8 +181,8 @@ describe('Game viewer', () => {
     const board = screen.getByRole('figure', { name: 'Board' })
     const inert = board.querySelector('[inert]')
     expect(inert).not.toBeNull()
-    for (const piece of board.querySelectorAll('[tabindex]'))
-      expect(inert).toContainElement(piece as HTMLElement)
+    for (const piece of board.querySelectorAll<HTMLElement>('[tabindex]'))
+      expect(inert).toContainElement(piece)
     const tabTo = async (name: RegExp) => {
       for (let i = 0; i < 100 && !document.activeElement?.textContent?.match(name); i += 1) {
         await user.tab()
@@ -218,7 +208,7 @@ describe('Game viewer', () => {
       outcome: 'aborted',
       move_uci: null,
       move_san: null,
-      tool_calls: [recordedTurn(0).tool_calls[0] as ToolCall],
+      tool_calls: [nth(recordedTurn(0).tool_calls, 0)],
       model_calls: recordedTurn(0).model_calls.slice(0, 1),
       infrastructure_events: [
         {
@@ -241,7 +231,7 @@ describe('Game viewer', () => {
         },
       ],
     }
-    stubApi({ ...recordedGame, status: 'aborted', turns: [aborted] })
+    serveGame({ ...recordedGame, status: 'aborted', turns: [aborted] })
     const user = userEvent.setup()
     openGame()
     const timeline = await screen.findByRole('list', { name: 'Timeline' })
@@ -265,7 +255,7 @@ describe('Game viewer', () => {
 
 describe('Game viewer with the Referee Evaluations', () => {
   it('marks each judged move with its class symbol, named for screen readers', async () => {
-    stubApi(recordedGame, [olderEvaluation, latestEvaluation])
+    serveGame(recordedGame, [olderEvaluation, latestEvaluation])
 
     openGame()
 
@@ -282,7 +272,7 @@ describe('Game viewer with the Referee Evaluations', () => {
   })
 
   it('selects a move by clicking its point on the Winning-chances graph', async () => {
-    stubApi(recordedGame, [latestEvaluation])
+    serveGame(recordedGame, [latestEvaluation])
     const user = userEvent.setup()
     openGame()
 
@@ -311,7 +301,7 @@ describe('Game viewer with the Referee Evaluations', () => {
   })
 
   it("draws the Referee's best move as an arrow only when it is switched on", async () => {
-    stubApi(recordedGame, [latestEvaluation])
+    serveGame(recordedGame, [latestEvaluation])
     const user = userEvent.setup()
     openGame()
     await user.click(await screen.findByRole('button', { name: '1… e5 Mistake' }))
@@ -332,7 +322,7 @@ describe('Game viewer with the Referee Evaluations', () => {
   })
 
   it('sums the Game up: its result, how it ended and the totals of each Agent', async () => {
-    stubApi(recordedGame, [latestEvaluation])
+    serveGame(recordedGame, [latestEvaluation])
     openGame()
 
     const summary = await screen.findByRole('region', { name: 'Game summary' })
@@ -366,7 +356,7 @@ describe('Game viewer with the Referee Evaluations', () => {
   })
 
   it('sums up a Game the Referee has not judged with its result alone', async () => {
-    stubApi(recordedGame, [])
+    serveGame(recordedGame, [])
     openGame()
 
     const summary = await screen.findByRole('region', { name: 'Game summary' })
@@ -376,23 +366,23 @@ describe('Game viewer with the Referee Evaluations', () => {
   })
 
   it('does not ask for the Evaluations of an aborted Game, which is never evaluated', async () => {
-    const fetchMock = stubApi({
+    serveGame({
       ...recordedGame,
       status: 'aborted',
       result: null,
       termination: null,
     })
+    const requests = recordRequests()
     openGame()
 
     await screen.findByRole('region', { name: 'Game summary' })
 
-    expect(fetchMock.mock.calls.map(([input]) => String(input))).not.toContain(
-      `/api/games/${recordedGame.id}/evaluations`,
-    )
+    expect(requests).toContain(`GET /api/games/${recordedGame.id}`)
+    expect(requests).not.toContain(`GET /api/games/${recordedGame.id}/evaluations`)
   })
 
   it('shows the newest Evaluation set and lets an older one be chosen', async () => {
-    stubApi(recordedGame, [olderEvaluation, latestEvaluation])
+    serveGame(recordedGame, [olderEvaluation, latestEvaluation])
     const user = userEvent.setup()
     openGame()
     const picker = await screen.findByRole('combobox', { name: 'Evaluation set' })
@@ -411,20 +401,20 @@ describe('Game viewer with the Referee Evaluations', () => {
 })
 
 describe('Game viewer polling', () => {
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
   /**
    * Only the polling interval runs on fake time; promises, React and TanStack's notifications keep
    * real timers, so the screen is awaited with `findBy…` after each poll.
    */
   function fakePollingClock() {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
   }
 
-  async function poll(ms: number) {
-    await act(() => vi.advanceTimersByTimeAsync(ms))
+  /** Lets `polls` polling intervals pass. */
+  async function poll(polls = 1) {
+    await act(() => vi.advanceTimersByTimeAsync(GAME_POLL_INTERVAL_MS * polls))
   }
 
   /** The recorded Game as it looked while running, after its first `turns` Turns. */
@@ -443,34 +433,27 @@ describe('Game viewer polling', () => {
   }
 
   /**
-   * A faked API whose `GET /api/games/{id}` answers with `snapshots` in turn, then the last. A
-   * number is an HTTP error status instead of a Game.
+   * Serves `GET /api/games/{id}` as `snapshots` in turn, then the last; a number is an HTTP error
+   * status instead of a Game. The Game has no Evaluations. Returns how many times it was asked.
    */
-  function stubSnapshots(...snapshots: (Game | number)[]) {
+  function serveSnapshots(...snapshots: (Game | number)[]) {
     let served = 0
-    const gameRequests = () => served
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (input: RequestInfo | URL) => {
-        const url = String(input)
-        if (url === `/api/games/${recordedGame.id}`) {
-          const snapshot = snapshots[Math.min(served, snapshots.length - 1)]
-          served += 1
-          return typeof snapshot === 'number'
-            ? new Response(null, { status: snapshot })
-            : Response.json(snapshot)
-        }
-        if (url === `/api/games/${recordedGame.id}/evaluations`) return Response.json([])
-        if (url === '/api/experiments') return Response.json(experiments)
-        return Response.json({ status: 'ok', version: '1.0.0', environment: 'test' })
+    server.use(
+      http.get(`/api/games/${recordedGame.id}`, () => {
+        const snapshot = nth(snapshots, Math.min(served, snapshots.length - 1))
+        served += 1
+        return typeof snapshot === 'number'
+          ? new HttpResponse(null, { status: snapshot })
+          : HttpResponse.json(snapshot)
       }),
+      http.get(`/api/games/${recordedGame.id}/evaluations`, () => HttpResponse.json([])),
     )
-    return gameRequests
+    return () => served
   }
 
-  it('re-fetches a running Game every 2.5 s, following its newest move, and stops when it ends', async () => {
+  it('re-fetches a running Game every poll interval, following its newest move', async () => {
     fakePollingClock()
-    const gameRequests = stubSnapshots(runningAfter(2), runningAfter(3), recordedGame)
+    const gameRequests = serveSnapshots(runningAfter(2), runningAfter(3))
     openGame()
     const main = screen.getByRole('main')
 
@@ -479,7 +462,7 @@ describe('Game viewer polling', () => {
     ).toBeInTheDocument()
     expect(gameRequests()).toBe(1)
 
-    await poll(2500)
+    await poll()
 
     expect(await screen.findByRole('button', { name: '2. Nf3' })).toHaveAttribute(
       'aria-current',
@@ -489,23 +472,30 @@ describe('Game viewer polling', () => {
     expect(
       within(main).getByRole('status', { name: 'Claude baseline (Black) is thinking…' }),
     ).toBeInTheDocument()
+  })
 
-    await poll(2500)
+  it('stops polling a running Game once it ends', async () => {
+    fakePollingClock()
+    const gameRequests = serveSnapshots(runningAfter(3), recordedGame)
+    openGame()
+    await screen.findByRole('status', { name: 'Claude baseline (Black) is thinking…' })
+
+    await poll()
 
     expect(await screen.findByRole('button', { name: '2… Forfeit' })).toHaveAttribute(
       'aria-current',
       'true',
     )
-    expect(gameRequests()).toBe(3)
+    expect(gameRequests()).toBe(2)
     expect(screen.queryByText(/is thinking…/)).not.toBeInTheDocument()
 
-    await poll(10_000)
+    await poll(4)
 
-    expect(gameRequests()).toBe(3)
+    expect(gameRequests()).toBe(2)
   })
 
   it('lists the tool calls of the Turn in progress under the thinking indicator', async () => {
-    stubApi({
+    serveGame({
       ...runningAfter(2),
       turn_in_progress: {
         ply: 3,
@@ -554,11 +544,11 @@ describe('Game viewer polling', () => {
 
   it('does not poll a Game that has already ended', async () => {
     fakePollingClock()
-    const gameRequests = stubSnapshots(recordedGame)
+    const gameRequests = serveSnapshots(recordedGame)
     openGame()
     await screen.findByRole('button', { name: '2… Forfeit' })
 
-    await poll(10_000)
+    await poll(4)
 
     expect(gameRequests()).toBe(1)
     expect(screen.queryByText(/is thinking…/)).not.toBeInTheDocument()
@@ -566,29 +556,39 @@ describe('Game viewer polling', () => {
 
   it('keeps showing the Game when one poll fails, and polls on', async () => {
     fakePollingClock()
-    const gameRequests = stubSnapshots(runningAfter(2), 502, runningAfter(3))
-    openGame()
+    // TanStack Query tells React about a change on a later macrotask by default. On a microtask,
+    // the render that follows the failed poll happens inside the `act` that waits for it below.
+    notifyManager.setScheduler(queueMicrotask)
+    onTestFinished(() => notifyManager.setScheduler(defaultScheduler))
+    serveSnapshots(runningAfter(2), 502, runningAfter(3))
+    const queryClient = openGame()
     await screen.findByRole('button', { name: '1… e5' })
 
-    await poll(2500)
-    await vi.waitFor(() => expect(gameRequests()).toBe(2))
-    await act(() => new Promise((resolve) => setTimeout(resolve, 50))) // let the 502 settle
+    await poll()
+    await act(() =>
+      vi.waitFor(() =>
+        expect(queryClient.getQueryState(['games', recordedGame.id])).toMatchObject({
+          status: 'error',
+          fetchStatus: 'idle',
+        }),
+      ),
+    )
 
     expect(screen.getByRole('button', { name: '1… e5' })).toBeInTheDocument()
     expect(screen.queryByText(/Could not load the Game/)).not.toBeInTheDocument()
 
-    await poll(2500)
+    await poll()
 
     expect(await screen.findByRole('button', { name: '2. Nf3' })).toBeInTheDocument()
   })
 
   it('stops polling a Game it could not load', async () => {
     fakePollingClock()
-    const gameRequests = stubSnapshots(404)
+    const gameRequests = serveSnapshots(404)
     openGame()
     expect(await screen.findByText(/Could not load the Game: .*404/)).toBeInTheDocument()
 
-    await poll(10_000)
+    await poll(4)
 
     expect(gameRequests()).toBe(1)
   })

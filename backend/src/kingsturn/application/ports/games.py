@@ -120,18 +120,6 @@ class GameRepository(Protocol):
     Only the Game lifecycle module (``application/game_lifecycle.py``) calls the writes below.
     """
 
-    def queue_game(
-        self,
-        *,
-        experiment_id: UUID,
-        white: Agent,
-        black: Agent,
-        start_fen: str,
-        queued_at: datetime,
-    ) -> UUID:
-        """Record a new queued Game, waiting for a worker, and return its id."""
-        ...
-
     def queue_games(self, games: Sequence[GameSeats], *, queued_at: datetime) -> list[UUID]:
         """Record queued Games in one transaction and return their ids, in the order given.
 
