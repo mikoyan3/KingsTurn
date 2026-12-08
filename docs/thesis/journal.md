@@ -2236,3 +2236,73 @@ can be compared side by side, and each can be exported as JSON.
   the duplication if the sets keep growing.
   **Answered (2026-12-07):** no open issue covered it; #143 serves the Tool sets from the API and deletes
   the copy.
+
+## 2026-12-08: Full standards audit against CODING_STANDARDS.md
+
+**What was done:** a read-only audit of the whole codebase against `CODING_STANDARDS.md`. The report is
+`docs/reviews/2026-12-standards-audit.md`. It used the two-axis `code-review` skill (Standards and Spec),
+with the empty tree as the fixed point, so every file counted as changed. Four parallel reviewers covered
+the Standards axis (backend domain and application, backend adapters, frontend, tests). A fifth, kept
+separate, checked the code against `CONTEXT.md` and all 27 ADRs. Ruff, ruff format, mypy, eslint and tsc
+were all green. Result: 33 MUST, 28 SHOULD and 5 PREFER Standards findings, plus 17 smells. The
+conformance axis found 1 MUST, 4 SHOULD and 2 PREFER. No code was changed; remediation is proposed as
+grouped issues.
+
+**Why it was done this way:**
+
+- **The Scope rule was overridden on purpose.** The standards file says to review only changed code,
+  which is right for a PR and makes a whole-repo baseline impossible. Every other rule kept its meaning,
+  including "consistency with the file wins". That rule turned three repo-wide patterns into *noted*
+  items rather than violations: dataclasses without `slots=True`, Python imports from modules rather than
+  package entry points, and `app.state` in place of `Depends`. Each now needs a decision (change the
+  standard or refactor) rather than a one-line fix.
+- **[tool] rules were skipped only where CI really enforces them.** Reading the configs, not the rule
+  tags, showed four gaps:
+  - `exactOptionalPropertyTypes` is missing.
+  - `no-floating-promises` needs type-aware linting, which is not on.
+  - jsx-a11y is not installed.
+  - There is no frontend formatter, and the backend tests are not type-checked.
+
+  Turning the missing tsconfig flag on breaks exactly one line, so the gap is cheap to close.
+- **Structural findings were reported once.** For example, the folder-by-type frontend is one ARCH-2
+  finding with a target layout, not dozens. That keeps the counts meaningful.
+
+**What was surprising:**
+
+- **The most important finding was a behaviour bug, not a style issue.** The Game ends with
+  `board.outcome(claim_draw=True)`, but the status line the Observe and Calculate Tools give the Agent
+  uses `board.outcome()` with no claim. So on threefold repetition or the fifty-move rule, `try_move` and
+  `get_game_state` say the game goes on when the Game would end as a draw. It surfaced as a GEN-5
+  "duplicated rule" finding: three copies of "is the Game over", one of which had drifted. A rule about
+  duplication found a correctness bug. This matters for the thesis: any Game that reached such a
+  position gave the Agent wrong information about the rules it played under, and draws by repetition
+  should be checked against it.
+- **The architecture held up better than the edges.** The hexagonal dependency rule has no violation,
+  and almost every ADR is implemented as written. The MUST findings cluster at trust boundaries and in
+  frontend hygiene:
+  - async handlers calling sync repositories
+  - an inconsistent error shape
+  - hand-typed API responses cast with `as`
+  - missing error states
+
+  The core domain code, which got the most deliberate design (ADRs, glossary, TDD), is the cleanest
+  part.
+- **The glossary drifted in both directions.**
+  - Code drifted from words the glossary forbids: "Score" for Evaluation runs from the domain through
+    the API JSON to the UI, and `Toolbox` names the Tools port.
+  - The glossary drifted from the code: "Tool call outcome" says four variants, while the code has five.
+
+  ARCH-7 only works if someone reads both sides. An audit is the only point where that happened.
+- **Tests proving a negative used the wall clock.** Two API tests show that the queue claims nothing by
+  sleeping 0.2 s. On a slow runner they pass without testing anything. Everywhere else the suite uses
+  injected clocks and fakes, so the exceptions stand out.
+
+**Open questions:**
+
+- **ARCH-1 for Python:** should it mean "import from the package's `__init__`" or "import from a
+  module"? And should `slots=True` stay a MUST? Both are repo-wide, so the cheaper fix may be the
+  standard rather than the code.
+- **ADR-0015 (anyio only)** has quietly not held at the edges: the lifespan task and python-chess's
+  asyncio engine API. Amend the ADR to allow asyncio at the hosting edge, or enforce it?
+- **The draw-status bug:** were any existing Experiment Games affected? Check the stored Games for
+  threefold or fifty-move positions reached while an Agent called `try_move` or `get_game_state`.
