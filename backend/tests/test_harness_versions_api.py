@@ -198,6 +198,11 @@ def test_preview_with_a_memory_tool_set_shows_a_sample_note(api: TestClient) -> 
             {"turn_message_template": "Position: {fen"},
             "The Turn message template cannot be rendered: expected '}' before end of string",
         ),
+        (
+            {"turn_message_template": "Position: {fen[x]}"},
+            "The Turn message template cannot be rendered: "
+            "string indices must be integers, not 'str'",
+        ),
     ],
 )
 def test_a_draft_that_cannot_be_played_is_refused_by_preview_and_save(

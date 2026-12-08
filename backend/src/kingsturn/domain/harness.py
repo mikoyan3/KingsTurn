@@ -71,19 +71,39 @@ class TurnSituation:
 NOTE_HEADING = "Your note from your previous turn:"
 
 
+class TurnMessageTemplateError(Exception):
+    """The Turn message template cannot be rendered; the message says why.
+
+    Preview refuses a draft with this reason, and the Game runner aborts the Turn with it, so a
+    template is judged the same way before it is stored and when a Game plays it.
+    """
+
+
 def render_turn_message(template: str, situation: TurnSituation) -> str:
     """The Turn message for ``situation``: a pure function of the template and the position.
 
     Placeholders: ``{fen}``, ``{side_to_move}``, ``{move_number}``, ``{opponent_last_move}``.
     A Note, if there is one, follows the rendered template after a blank line under
     ``NOTE_HEADING``; its wording is part of the ``+memory`` layer's version (experiments.md).
+
+    Raises ``TurnMessageTemplateError`` for a template ``str.format`` cannot render.
     """
-    message = template.format(
-        fen=situation.fen,
-        side_to_move=situation.side_to_move,
-        move_number=situation.move_number,
-        opponent_last_move=situation.opponent_last_move or "none",
-    )
+    try:
+        message = template.format(
+            fen=situation.fen,
+            side_to_move=situation.side_to_move,
+            move_number=situation.move_number,
+            opponent_last_move=situation.opponent_last_move or "none",
+        )
+    except KeyError as error:
+        raise TurnMessageTemplateError(
+            f"The Turn message template has an unknown placeholder: {{{error.args[0]}}}"
+        ) from error
+    # What str.format raises for a malformed field, an index, an attribute or a format spec.
+    except (IndexError, ValueError, AttributeError, TypeError) as error:
+        raise TurnMessageTemplateError(
+            f"The Turn message template cannot be rendered: {error}"
+        ) from error
     if situation.note is None:
         return message
     return f"{message}\n\n{NOTE_HEADING}\n{situation.note}"
