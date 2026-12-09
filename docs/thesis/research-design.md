@@ -1013,3 +1013,36 @@ would silently double counts in any analysis that forgot to filter); a `games.cs
 fixed six files, and the header fits the JSON); parsing the raw requests and responses into nested JSON
 (no longer the exact text the Provider was sent); the sample bundle from a real Experiment (its numbers
 could be mistaken for results, and they cannot be worked by hand).
+
+## 22. How Games are played in Azure
+
+**Status:** built in #35 (2026-12-09, ADR-0034). The points the issue left open are decided here as built,
+and wait for the owner's confirmation.
+
+**Question:** The API stops when nobody uses it, and a Game can take hours. What plays the Games, and can
+the way they are hosted change an Experiment's results?
+
+**Decision:**
+
+- **A separate job plays one Game per execution,** started when a Game is queued. Locally the API still
+  plays them. Both run the same worker code from the same image.
+- **One worker at a time, enforced by the database.** Games are still played one after another in queue
+  order (§8), and the Spending caps are still checked before each Game (§9).
+- **A Game whose runner dies is aborted, never resumed.** It has no result and is not scored, as before.
+- **A release never interrupts a Game.** It waits for the Game to end, or leaves the old runner in place.
+
+**Why:**
+
+- **Results must not depend on the host.** The same code, queue order and Referee settings apply in both
+  places. The Referee searches a fixed number of nodes (§11), so a slower machine gives the same Evaluation.
+- **One Game at a time keeps the rate limits out of the comparison.** Parallel Games would compete for the
+  same tokens per minute, and latency is one of the things measured.
+- **Aborting is honest.** A resumed Game would contain a Turn whose model calls were partly lost.
+
+**Consequence for the data:** one Game runs on one release, but an Experiment can span several. Latency
+includes the network path to the Models, so it is comparable only between Games played in the same place.
+Play all Games of an Experiment either in Azure or locally.
+
+**Rejected:** playing several Games in parallel (faster, but see above); one execution for a whole
+Experiment (no safe moment for a release, and one crash looks like any other); keeping the API always on
+(pays for idle time and still loses a Game at each release).

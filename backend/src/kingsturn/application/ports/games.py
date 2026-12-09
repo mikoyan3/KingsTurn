@@ -253,7 +253,15 @@ class GameQueue(Protocol):
         ...
 
     def resume(self) -> None:
-        """Let the worker claim queued Games again. Idempotent."""
+        """Let the worker claim queued Games again, and end a runner pause. Idempotent."""
+        ...
+
+    def pause_runner(self, until: datetime) -> None:
+        """Start no Game runner job for queued Games before ``until`` (#35).
+
+        Only the Game runner job's trigger reads this: a worker that is already running, such as the
+        API's in-process one, checks the Spending caps itself at every poll.
+        """
         ...
 
     def next_queued(self) -> GameSeats | None:

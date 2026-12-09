@@ -6,8 +6,9 @@ list is checked against it; a new kind of the enumeration then shows up here as 
 
 from fastapi import FastAPI
 
+from kingsturn.composition import AppDependencies
 from kingsturn.config import Settings
-from kingsturn.main import AppDependencies, create_app
+from kingsturn.main import create_app
 
 EXPECTED_DESCRIPTION = (
     "Why the move was rejected, when ``validity`` is ``illegal_move``: one of ``already_played`` "

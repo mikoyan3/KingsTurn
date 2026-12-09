@@ -4,8 +4,9 @@ import httpx
 from fastapi.testclient import TestClient
 
 from kingsturn.adapters.providers.foundry import FoundryModelClient
+from kingsturn.composition import AppDependencies
 from kingsturn.config import Settings
-from kingsturn.main import AppDependencies, create_app
+from kingsturn.main import create_app
 
 
 def test_the_foundry_http_client_is_closed_at_shutdown() -> None:

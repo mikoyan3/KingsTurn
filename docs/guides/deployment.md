@@ -13,6 +13,8 @@ flowchart LR
     pub -->|AZURE_DEPLOY_ENABLED = true| migrate[CD: OIDC login →<br/>migration job on the<br/>release image]
     migrate -->|succeeded| deploy[CD: new revision of<br/>ca-kingsturn-api, ca-kingsturn-web]
     deploy --> verify[CD: /api/health/database<br/>ok + schema up to date]
+    verify --> signin[CD: anonymous visitors<br/>are refused]
+    signin --> runner[CD: caj-kingsturn-runner gets the<br/>release image, between two Games]
 ```
 
 ## Current state
@@ -34,7 +36,19 @@ flowchart LR
 4. **Roll out:** `az containerapp update --image …:sha-<commit>` creates a new **revision** of each app
    (API first, then web).
 5. **Verify:** `scripts/deploy/check-database-health.sh` polls `https://<web app>/api/health/database`
-   for up to 5 minutes until it reports `status: ok` and `schema_up_to_date: true`.
+   for up to 5 minutes until it reports `status: ok` and `schema_up_to_date: true`. This is the one
+   address that stays open without sign-in.
+6. **Check sign-in** (once the repository variable `AZURE_SIGN_IN_ENABLED` is `true`):
+   `scripts/deploy/check-sign-in.sh` fails the release unless the page redirects to sign-in and the API
+   refuses an anonymous visitor ([ADR-0013](../adr/0013-entra-built-in-sign-in-single-researcher.md)).
+7. **Update the Game runner job** (once `AZURE_RUNNER_JOB_NAME` is set):
+   `scripts/deploy/update-runner-azure.sh` waits up to 45 minutes for the Game being played to end, then
+   points `caj-kingsturn-runner` at the release's API image
+   ([ADR-0034](../adr/0034-the-game-runner-job-plays-one-game-per-execution.md)). If it gives up, the
+   old runner keeps working: press *Stop after current Game*, wait, re-run the job, and *Resume*.
+
+Steps 6 and 7 are skipped until you have built [Parts 6 and 7](azure-portal-setup.md#part-6--sign-in-with-microsoft-entra)
+of the portal guide, whose last steps set the two variables.
 
 **Rolling back** = activate the previous revision in the portal (*Revisions and replicas*), or re-run
 CD for an older commit. The schema stays at the newer migration — that is safe because migrations are
@@ -49,4 +63,4 @@ later release. Give every migration a real `downgrade()` — the stairway test i
 
 - Container Apps scale to zero (min replicas 0); the free monthly grant covers light use.
 - **Stop PostgreSQL** when you are not working on or running experiments.
-- Model tokens are the dominant cost: cheap models for development, per-Run budgets for experiments.
+- Model tokens are the dominant cost: cheap models for development, Spending caps for Experiments.

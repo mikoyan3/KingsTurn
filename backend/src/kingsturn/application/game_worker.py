@@ -3,9 +3,12 @@
 ``POST /api/games`` only queues a Game; a ``GameWorker`` claims queued Games through the Game
 lifecycle (``game_lifecycle.py``) and plays each with ``play_recorded_game``. The worker keeps
 scheduling, polling and logging context; the lifecycle owns every change of a Game's status. The
-worker knows nothing about FastAPI or how it is hosted: today the API process runs ``run_forever``
-as a background task of its lifespan; later the same class can run in a Container Apps Job (#35).
-Several workers are safe, because ``claim_next_queued`` hands each Game to exactly one of them.
+worker knows nothing about FastAPI or how it is hosted. Locally the API process runs ``run_forever``
+as a background task of its lifespan; in Azure the Game runner job, a Container Apps Job, calls
+``run_one_game`` once per execution (#35, ADR-0034).
+
+One worker acts at a time, whichever process hosts it: the sweep and the Spending caps both rely on
+that. The worker lock enforces it. A worker without the lock neither sweeps nor claims.
 
 A finished Game is then evaluated by the Referee (#125), when the worker has one, before the next
 Game is claimed: Evaluations are made one at a time, like Games.
@@ -18,6 +21,7 @@ out (its Turns so far stay stored, its status stays ``running``); the next worke
 import logging
 from collections.abc import Awaitable, Callable
 from contextlib import AbstractContextManager, nullcontext
+from datetime import timedelta
 from uuid import UUID
 
 import anyio
@@ -29,10 +33,18 @@ from kingsturn.application.ports.clock import Clock
 from kingsturn.application.ports.games import GameQueue, GameRepository
 from kingsturn.application.ports.model_client import ModelClient
 from kingsturn.application.ports.tools import ToolServer
+from kingsturn.application.ports.worker_lock import WorkerLock
 from kingsturn.application.spending_guard import SpendingGuard
 from kingsturn.domain.referee import REFEREE_SETTINGS_V1, RefereeSettings
 
 logger = logging.getLogger(__name__)
+
+HELD_QUEUE_PAUSE = timedelta(minutes=10)
+"""How long no Game runner job is started after one found the queue held by a Spending cap (#35).
+
+A held queue still has queued Games, so without a pause a runner would be started at every poll
+only to find the same cap, and each start costs compute time.
+"""
 
 # Tags log lines written inside the block with an ID (``observability.bound_request_id``).
 RequestContext = Callable[[str], AbstractContextManager[None]]
@@ -64,7 +76,9 @@ class GameWorker:
         queue: GameQueue | None = None,
         spending_guard: SpendingGuard | None = None,
         polled: Callable[[], None] = _ignore_poll,
+        lock: WorkerLock | None = None,
     ) -> None:
+        self._now = now
         self._lifecycle = GameLifecycle(games, now)
         self._model_client = model_client
         self._tool_server = tool_server
@@ -78,6 +92,8 @@ class GameWorker:
         self._held_reason: str | None = None
         # Called after every poll of the queue, so a test can wait for real polls (#148).
         self._polled = polled
+        self._lock = lock
+        self._is_the_worker = False
 
     async def run_once(self) -> UUID | None:
         """Claim the oldest queued Game and play it. Return its id, or ``None`` if none waits.
@@ -150,8 +166,8 @@ class GameWorker:
     async def sweep(self) -> list[UUID]:
         """Close every Game left ``running`` by a worker that died (#68); return their ids.
 
-        Valid only while this is the one worker (see ``GameLifecycle.sweep_orphaned``). Runs before
-        any claim, so nothing this worker plays itself is ever swept.
+        Valid only while this is the one worker (see ``GameLifecycle.sweep_orphaned``), which the
+        worker lock ensures. Runs before any claim, so nothing this worker plays itself is swept.
         """
         swept = await anyio.to_thread.run_sync(self._lifecycle.sweep_orphaned)
         for game_id in swept:
@@ -160,22 +176,60 @@ class GameWorker:
             await self._evaluate(game_id)
         return swept
 
+    async def _become_the_worker(self) -> bool:
+        """Whether this is the one worker now; sweeps stale Games each time it becomes it.
+
+        A failed sweep is logged and does not stop the worker: the Games stay running and are
+        swept the next time a worker starts.
+        """
+        if self._lock is not None and not await anyio.to_thread.run_sync(self._lock.hold):
+            self._is_the_worker = False
+            return False
+        if not self._is_the_worker:
+            self._is_the_worker = True
+            try:
+                await self.sweep()
+            except Exception:
+                logger.exception("The stale-Game sweep failed; starting without it")
+        return True
+
+    def _release_lock(self) -> None:
+        self._is_the_worker = False
+        if self._lock is not None:
+            self._lock.release()
+
     async def run_forever(self) -> None:
         """Sweep stale Games, then play queued Games as they arrive, until cancelled.
 
-        No failure stops the loop, not even a failed sweep (it is logged; the Games stay running
-        and are swept at the next start).
+        No failure stops the loop. While another worker has the lock, this one waits for it.
         """
         try:
-            await self.sweep()
-        except Exception:
-            logger.exception("The stale-Game sweep failed; starting without it")
-        while True:
-            try:
-                played = await self.run_once()
-            except Exception:
-                logger.exception("The Game worker could not claim a Game; retrying")
-                played = None
-            self._polled()
-            if played is None:
-                await self._sleep(self._poll_interval_seconds)
+            while True:
+                try:
+                    played = await self.run_once() if await self._become_the_worker() else None
+                except Exception:
+                    logger.exception("The Game worker could not claim a Game; retrying")
+                    played = None
+                self._polled()
+                if played is None:
+                    await self._sleep(self._poll_interval_seconds)
+        finally:
+            self._release_lock()
+
+    async def run_one_game(self) -> UUID | None:
+        """Sweep stale Games, play at most one queued Game, and stop: one Game runner job execution.
+
+        Returns the Game played, or ``None`` if there was none to play, the queue was stopped or
+        held, or another worker has the lock. A queue held by a Spending cap pauses the runner.
+        Failing to reach the queue raises, so the execution is reported as failed.
+        """
+        try:
+            if not await self._become_the_worker():
+                logger.warning("Another Game worker is active; this one stops")
+                return None
+            played = await self.run_once()
+            if self._held_reason is not None and self._queue is not None:
+                self._queue.pause_runner(self._now() + HELD_QUEUE_PAUSE)
+            return played
+        finally:
+            self._release_lock()

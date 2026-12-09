@@ -1,6 +1,6 @@
 """What every route is given: its repositories, the clock, the Model client (audit PY-11, ARCH-1).
 
-``main.py`` builds these once and leaves them on ``app.state``; this module is the only reader of
+``main.py`` sets these up once and leaves them on ``app.state``; this module is the only reader of
 ``app.state``. A route asks for what it needs through the ``Annotated`` aliases below, so its
 signature says what it depends on, and a test swaps any one of them with
 ``app.dependency_overrides[<provider>]``.

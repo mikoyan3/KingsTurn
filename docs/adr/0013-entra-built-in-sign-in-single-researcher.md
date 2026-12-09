@@ -2,6 +2,8 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-03
+- **Amended by:** [ADR-0034](0034-the-game-runner-job-plays-one-game-per-execution.md): `/api/health/database` stays open
+  without sign-in, for CD
 
 ## Context
 

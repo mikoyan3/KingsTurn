@@ -4,7 +4,7 @@ Every change that can affect experimental results is recorded here, so any resul
 traced to the exact configuration that produced it.
 
 Record: harness changes (system prompts, tool sets, retry policy, move format), model/deployment
-changes, metric definitions, engine settings (Stockfish version, depth/time), and every Run whose
+changes, metric definitions, engine settings (Stockfish version, depth/time), and every Experiment whose
 results may be cited.
 
 ## Model lineup and Tiers

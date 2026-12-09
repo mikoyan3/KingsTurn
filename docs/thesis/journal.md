@@ -18,6 +18,48 @@ Entry template:
 
 ---
 
+## 2026-12-09 — The Game runner job and Entra sign-in, up to the portal (#35)
+
+**Built:** Everything #35 needs from the repository. The Game worker can be hosted by a Container Apps Job
+that plays one Game per execution (`runner.py`), started by a database view, with a PostgreSQL lock that
+allows one worker at a time (ADR-0034). CD updates the job between two Games and checks that anonymous
+visitors are refused. The portal guide has Part 6 (sign-in) and Part 7 (the job). The owner builds both
+resources next; nothing was created or changed in Azure in this session.
+
+**Why this way:**
+
+- **The lock came before the job.** Two existing rules, the stale-Game sweep and the Spending caps, were
+  written as "valid while there is one worker". A second host process makes that a hope. A session advisory
+  lock turns it into a fact, and frees itself when the process dies, which a flag in a table would not.
+- **A running Game also asks for a runner.** The obvious trigger, "a Game is queued", leaves the last Game
+  of an Experiment running for good if its runner dies. Counting running Games too costs nothing, because
+  Azure subtracts the execution that is already alive.
+- **The trigger is a view.** The portal holds one fixed `SELECT`; the rule behind it is migrated and tested.
+
+**Surprises / problems:**
+
+- **"Assignment required" locks out the owner too, if done first.** Entra then no longer lets users approve
+  an app's permissions, and only a tenant administrator can. The subscription is in the faculty's tenant, where
+  the owner is a student. The guide therefore starts with an allow-list in the app's own sign-in settings,
+  has the owner approve once, and only then requires assignment.
+- **Sign-in would have broken every release.** CD polls the health check through the public web app.
+- **A release could have killed a Game.** KEDA ends running executions when a job changes, unless told
+  otherwise. Azure's documentation does not say what it does, so CD waits for a gap.
+- **The scaler cannot read SQLAlchemy's `postgresql+psycopg://`.** KingsTurn now takes the plain form too,
+  so one secret serves both.
+
+**AI-assisted development notes:** `/implement` with `/tdd`, in the main session; two subagents read the
+Azure, Entra and KEDA documentation. Azure was only read (`az ... show`). The CD scripts were run against a
+fake `az` and against the still open web app, where the sign-in check fails as it should.
+
+**Open questions:**
+
+- Not proven until the owner has done Parts 6 and 7: that Azure's scaler accepts the Key Vault secret, that an
+  earlier approval survives *Assignment required*, and that the open path matches only itself (CD checks it).
+- Is a 6-hour timeout enough for the slowest Models? Phi-4 has 20,000 tokens per minute.
+
+---
+
 ## 2026-12-09 — Python modules are ARCH-1's unit; `slots` only on mutable dataclasses (#167, spec #146)
 
 **Built:** The owner's decision on the two audit findings left open as "noted, consistency wins",

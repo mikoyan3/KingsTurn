@@ -19,8 +19,9 @@ from fastapi.testclient import TestClient
 
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.application.ports.model_client import ModelClient
+from kingsturn.composition import AppDependencies
 from kingsturn.config import Settings
-from kingsturn.main import AppDependencies, create_app
+from kingsturn.main import create_app
 from worker_polls import POLL_TIMEOUT_SECONDS, Polls
 
 FAST_POLL_SECONDS = 0.01

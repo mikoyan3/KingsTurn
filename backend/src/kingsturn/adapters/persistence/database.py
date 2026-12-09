@@ -14,6 +14,9 @@ from kingsturn.adapters.persistence.migrations import current_revision, head_rev
 DatabaseStatus = Literal["ok", "unreachable", "not-configured"]
 
 CONNECT_TIMEOUT_SECONDS = 3
+KEEPALIVE_IDLE_SECONDS = 60
+"""Azure drops outbound connections idle for about 4 minutes. The worker lock's connection is idle
+for a whole Game (#35), so it must be probed well before that."""
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +39,10 @@ class Database:
         self.engine: Engine = create_engine(
             url,
             pool_pre_ping=True,
-            connect_args={"connect_timeout": CONNECT_TIMEOUT_SECONDS},
+            connect_args={
+                "connect_timeout": CONNECT_TIMEOUT_SECONDS,
+                "keepalives_idle": KEEPALIVE_IDLE_SECONDS,
+            },
         )
         # The one session factory every SQL repository opens its sessions from (#165).
         self.sessions: sessionmaker[Session] = sessionmaker(self.engine)

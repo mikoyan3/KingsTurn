@@ -7,6 +7,9 @@
 #      Container Apps Job), then roll out the API and the web app, then fail unless the deployed API
 #      reports a reachable database at the newest migration. A failed migration stops the deploy
 #      before any app changes, so the running version keeps working on the (expand-only) schema.
+#   4. Last, the Game runner job gets the same API image, between two Games (#35, ADR-0034), and the
+#      web app must refuse anonymous visitors (ADR-0013). Each step is skipped until its repository
+#      variable is set, which is the last step of building that part (azure-portal-setup.md, 6 and 7).
 name: CD
 
 on:
@@ -66,7 +69,8 @@ jobs:
     needs: publish-images
     if: vars.AZURE_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # Includes up to 45 minutes of waiting for the Game being played (update-runner-azure.sh).
+    timeout-minutes: 75
     # The federated credential in Azure trusts exactly this environment (subject repo:<owner>/<repo>:environment:production).
     environment: production
     permissions:
@@ -77,6 +81,7 @@ jobs:
       API_APP: ${{ vars.AZURE_API_APP_NAME }}
       WEB_APP: ${{ vars.AZURE_WEB_APP_NAME }}
       MIGRATE_JOB: ${{ vars.AZURE_MIGRATE_JOB_NAME }}
+      RUNNER_JOB: ${{ vars.AZURE_RUNNER_JOB_NAME }}
     steps:
       - uses: actions/checkout@v7
       - uses: azure/login@v2
@@ -104,4 +109,14 @@ jobs:
         run: |
           fqdn="$(az containerapp show --name "$WEB_APP" --resource-group "$RESOURCE_GROUP" \
             --query properties.configuration.ingress.fqdn --output tsv)"
+          echo "WEB_URL=https://${fqdn}" >> "$GITHUB_ENV"
           scripts/deploy/check-database-health.sh "https://${fqdn}"
+      - name: Check anonymous visitors are refused
+        if: vars.AZURE_SIGN_IN_ENABLED == 'true'
+        run: scripts/deploy/check-sign-in.sh "$WEB_URL"
+      - name: Give the Game runner job the release image (between two Games)
+        if: vars.AZURE_RUNNER_JOB_NAME != ''
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          scripts/deploy/update-runner-azure.sh "$RESOURCE_GROUP" "$RUNNER_JOB" \
+            "ghcr.io/${owner}/kingsturn-api:sha-${GITHUB_SHA}"

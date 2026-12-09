@@ -1,4 +1,6 @@
-"""The Game queue port's SQL adapter (#26): its status, its stop flag and its next Game."""
+"""The Game queue port's SQL adapter (#26): its status, its controls and its next Game."""
+
+from datetime import datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
@@ -67,16 +69,20 @@ class SqlGameQueue:
             return control is not None and control.stop_requested
 
     def stop_after_current(self) -> None:
-        self._set_stop_requested(True)
+        self._set_control(stop_requested=True)
 
     def resume(self) -> None:
-        self._set_stop_requested(False)
+        self._set_control(stop_requested=False, runner_paused_until=None)
 
-    def _set_stop_requested(self, value: bool) -> None:
+    def pause_runner(self, until: datetime) -> None:
+        self._set_control(runner_paused_until=until)
+
+    def _set_control(self, **controls: bool | datetime | None) -> None:
+        """Write the given controls and leave the others as they are."""
         statement = (
             insert(QueueControlRow)
-            .values(id=QUEUE_CONTROL_ID, stop_requested=value)
-            .on_conflict_do_update(index_elements=["id"], set_={"stop_requested": value})
+            .values({"id": QUEUE_CONTROL_ID, "stop_requested": False, **controls})
+            .on_conflict_do_update(index_elements=["id"], set_=controls)
         )
         with self._sessions() as session, session.begin():
             session.execute(statement)
