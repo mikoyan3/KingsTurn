@@ -26,6 +26,21 @@ function side(text: string | null, mark: '−' | '+', changed: boolean) {
   return changed ? `${mark} ${text}` : text
 }
 
+/**
+ * A key per row from its content, not its position: the same line keeps its key when lines are
+ * added above it. A line repeated in one diff (two blank lines, say) is told apart by how often its
+ * content came before.
+ */
+function keyed(rows: readonly DiffRow[]): { key: string; row: DiffRow }[] {
+  const seen = new Map<string, number>()
+  return rows.map((row) => {
+    const content = JSON.stringify([row.kind, row.left, row.right])
+    const count = seen.get(content) ?? 0
+    seen.set(content, count + 1)
+    return { key: `${content}#${String(count)}`, row }
+  })
+}
+
 function TextDiffTable({ field, rows }: { field: string; rows: DiffRow[] }) {
   return (
     <table aria-label={LABELS[field] ?? field} className="w-full table-fixed font-mono text-xs">
@@ -39,10 +54,10 @@ function TextDiffTable({ field, rows }: { field: string; rows: DiffRow[] }) {
         </tr>
       </thead>
       <tbody>
-        {rows.map((row, index) => {
+        {keyed(rows).map(({ key, row }) => {
           const changed = row.kind !== 'same'
           return (
-            <tr key={index} className="align-top">
+            <tr key={key} className="align-top">
               <td
                 className={cn(
                   'px-2 whitespace-pre-wrap',
@@ -105,6 +120,11 @@ export function HarnessComparison({ versions }: { versions: HarnessVersion[] }) 
         {picker(leftSelect, 'Compare', leftId, setLeftId)}
         {picker(rightSelect, 'with', rightId, setRightId)}
       </div>
+      {diff.isLoading && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Loading the comparison…
+        </p>
+      )}
       {diff.isError && (
         <p role="alert" className="text-sm text-destructive">
           The comparison could not be loaded.

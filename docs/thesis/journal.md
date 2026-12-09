@@ -57,6 +57,45 @@ backend files that name them, guarded by the existing suite (626 passed).
 
 **Open questions:** none for the rename. The python-chess adapter still reads `info["score"]`, which
 is the library's API and stays.
+## 2026-12-09 — Every screen shows its loading, error and empty states (#157, spec #146)
+
+**Built:** the audit's R-12, R-8, R-14 and R-15 findings in the frontend. The Harnesses screen says
+when there are no Harness versions (a `status` line instead of an empty list). The comparison panel
+says "Loading the comparison…" while the diff loads. The Game summary shows an `alert` when the
+Evaluation sets could not be loaded, instead of claiming the Game is "Not evaluated by the Referee
+yet". The queue status line shows "The queue could not be stopped/resumed: …" with the `ApiError`
+sentence. "New version from this" and "Export JSON" lose their `aria-label`: the visible text stays
+and the version name follows in `sr-only` text, so the accessible name starts with what is seen. Diff
+rows are keyed by their content plus an occurrence count. The vendored `chart.tsx` style injection
+carries a comment saying why it is safe.
+
+**Why this way:** A missing error state is worse than a missing loading state: the Game viewer
+turned an API failure into a false statement about the data ("not evaluated"), which a researcher
+could act on. Showing the failure where the data would be keeps the summary honest. For label-in-name
+(WCAG 2.5.3), the visible text must appear in the accessible name, preferably at its start, because
+a speech-input user says what they see ("click New version from this"); `sr-only` text after the
+visible text keeps the per-version disambiguation that the `aria-label` gave.
+
+**Surprises / problems:**
+
+- **Whitespace inside the `sr-only` span is dropped from the accessible name** by
+  dom-accessibility-api (`this(native-bare-v2)`), so the space sits outside the span. Browsers keep
+  it, but the test and the screen reader should agree.
+- **A test that a row keeps its DOM node across a changed comparison is not feasible today.** The
+  diff query has no `placeholderData`, so choosing another version unmounts the whole comparison while
+  the new one loads; index keys and content keys behave the same. The content keys matter as soon as
+  the comparison keeps showing the previous diff while it reloads, or a row gains state (a "copy"
+  button, an expanded line).
+- **Every red test timed out at 5 s rather than failing a `findBy…`**: the global `findBy…` budget
+  (#161) equals Vitest's test timeout, so the timeout wins. The red output names the test, not the
+  missing element.
+
+**AI-assisted development notes:** Test-first through `<App>` with MSW, one test per state, by role
+or label; the queue tests render the whole App, since the status line lives in its shell. The two
+accessible-name renames updated the existing tests' queries; no assertion was weakened.
+
+**Open questions:** Should `findBy…`'s budget sit below Vitest's test timeout, so a red page test
+shows which element was missing?
 
 ## 2026-12-09 — Harness version and queue requests are bounded; a blank Change note is refused (#152, spec #146)
 

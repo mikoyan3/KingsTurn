@@ -1,9 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { App } from '@/app/App.tsx'
+import { problem } from '@/test/fixtures/problems.ts'
 import { idleQueue } from '@/test/fixtures/queue.ts'
 import { recordRequests, server } from '@/test/server.ts'
 import { QUEUE_POLL_MS, type QueueStatus } from './api.ts'
@@ -45,6 +47,13 @@ function serveQueue(initial: QueueStatus) {
       return HttpResponse.json(status)
     }),
   )
+}
+
+/** The whole app on its start screen, the status line in its shell. */
+function openApp() {
+  window.history.pushState({}, '', '/')
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(<App queryClient={queryClient} />)
 }
 
 function renderStatusLine() {
@@ -167,6 +176,40 @@ describe('the Game queue status line', () => {
     await poll(QUEUE_POLL_MS * 5)
 
     expect(requests).toEqual([])
+  })
+
+  it('says so when the queue could not be stopped', async () => {
+    server.use(
+      http.get('/api/queue', () => HttpResponse.json(busy)),
+      http.post('/api/queue/stop-after-current', () =>
+        problem(500, 'internal_error', 'Unexpected error'),
+      ),
+    )
+    const user = userEvent.setup()
+    openApp()
+    const queue = await screen.findByRole('region', { name: 'Game queue' })
+
+    await user.click(within(queue).getByRole('button', { name: 'Stop after current Game' }))
+
+    expect(await within(queue).findByRole('alert')).toHaveTextContent(
+      'The queue could not be stopped: Something went wrong on the server.',
+    )
+  })
+
+  it('says so when the queue could not be resumed', async () => {
+    server.use(
+      http.get('/api/queue', () => HttpResponse.json({ ...busy, stop_requested: true })),
+      http.post('/api/queue/resume', () => problem(500, 'internal_error', 'Unexpected error')),
+    )
+    const user = userEvent.setup()
+    openApp()
+    const queue = await screen.findByRole('region', { name: 'Game queue' })
+
+    await user.click(within(queue).getByRole('button', { name: 'Resume queue' }))
+
+    expect(await within(queue).findByRole('alert')).toHaveTextContent(
+      'The queue could not be resumed: Something went wrong on the server.',
+    )
   })
 
   it('says so when the queue status cannot be read', async () => {

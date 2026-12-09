@@ -70,7 +70,11 @@ function GameViewer({ game }: { game: Game }) {
 
   return (
     <Page title={`${game.white_agent.name} vs ${game.black_agent.name}`}>
-      <GameSummary game={game} evaluationSet={evaluationSet} />
+      <GameSummary
+        game={game}
+        evaluationSet={evaluationSet}
+        evaluationSetsError={evaluationSets.error}
+      />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,560px)_minmax(0,1fr)]">
         {/* Announces the selected move, so stepping with ← / → is heard, not only seen. */}
         <p aria-live="polite" className="sr-only">
