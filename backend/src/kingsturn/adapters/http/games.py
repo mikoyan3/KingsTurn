@@ -5,7 +5,7 @@ The response models are in ``game_responses.py``.
 
 from uuid import UUID
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Request, Response, status
 from pydantic import BaseModel
 
 from kingsturn.adapters.http import problems
@@ -22,6 +22,8 @@ from kingsturn.adapters.http.game_responses import (
     GameCreatedResponse,
     GameResponse,
 )
+from kingsturn.adapters.http.idempotency import IdempotencyKeyHeader
+from kingsturn.adapters.http.pages import CursorQuery, LimitQuery, fetch_size, page
 from kingsturn.adapters.http.problems import problem_responses
 from kingsturn.application.game_queue import queue_single_game
 from kingsturn.application.ports.games import NoSuchGame
@@ -38,10 +40,27 @@ class StartGameRequest(BaseModel):
     black_agent_id: UUID
 
 
-@router.get("/experiments", responses=problem_responses(problems.NO_DATABASE))
-def list_experiments(configuration: ConfigurationDep) -> list[ExperimentResponse]:
-    """Every Experiment with its Agents and their Harness versions."""
-    experiments = configuration.list_experiments()
+@router.get(
+    "/experiments", responses=problem_responses(problems.INVALID_CURSOR, problems.NO_DATABASE)
+)
+def list_experiments(
+    configuration: ConfigurationDep,
+    request: Request,
+    response: Response,
+    limit: LimitQuery = None,
+    cursor: CursorQuery = None,
+) -> list[ExperimentResponse]:
+    """The Experiments with their Agents and Harness versions, oldest first.
+
+    Every one without ``limit``; with it, a page, and a ``Link`` header to the next (ADR-0031).
+    """
+    experiments = page(
+        configuration.list_experiments(after=cursor, limit=fetch_size(limit)),
+        limit,
+        id_of=lambda experiment: experiment.id,
+        request=request,
+        response=response,
+    )
     return [
         ExperimentResponse(
             id=experiment.id,
@@ -63,6 +82,7 @@ def list_experiments(configuration: ConfigurationDep) -> list[ExperimentResponse
         problems.NO_SUCH_EXPERIMENT,
         problems.NO_SUCH_AGENT,
         problems.AGENT_NOT_IN_EXPERIMENT,
+        problems.IDEMPOTENCY_KEY_REUSED,
         problems.NO_DATABASE,
         problems.NO_MODEL_CLIENT,
     ),
@@ -74,6 +94,7 @@ def start_game(
     games: GamesDep,
     seed: SeedSourceDep,
     now: ClockDep,
+    idempotency_key: IdempotencyKeyHeader = None,
 ) -> GameCreatedResponse:
     """Queue a Game between two Agents of an Experiment and return at once.
 
@@ -92,6 +113,7 @@ def start_game(
         black_agent_id=body.black_agent_id,
         queued_at=now(),
         seed=seed,
+        idempotency_key=idempotency_key,
     )
     return GameCreatedResponse(id=game_id, status=GameStatus.QUEUED)
 

@@ -34,8 +34,13 @@ class HarnessVersionNameTaken(Exception):  # noqa: N818 - domain wording
 class HarnessVersionRepository(Protocol):
     """Stores Harness versions. There is no update: a stored version never changes."""
 
-    def list_harness_versions(self) -> list[HarnessVersionEntry]:
-        """Every Harness version, oldest first."""
+    def list_harness_versions(
+        self, *, after: UUID | None = None, limit: int | None = None
+    ) -> list[HarnessVersionEntry]:
+        """The Harness versions, oldest first: a page of them (``ports/pages.py``).
+
+        Raises ``UnknownCursor`` if ``after`` names no Harness version.
+        """
         ...
 
     def get_harness_version(self, version_id: UUID) -> HarnessVersionEntry | None:

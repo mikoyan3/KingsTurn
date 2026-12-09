@@ -4,11 +4,12 @@ from datetime import datetime
 from uuid import UUID
 
 from anyio import to_thread
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Request, Response, status
 from pydantic import BaseModel, Field
 
 from kingsturn.adapters.http import problems
 from kingsturn.adapters.http.dependencies import ClockDep, EvaluationsDep, GamesDep, RefereeDep
+from kingsturn.adapters.http.pages import CursorQuery, LimitQuery, fetch_size, page
 from kingsturn.adapters.http.problems import problem_responses
 from kingsturn.application.game_evaluation import GameEvaluator
 from kingsturn.application.ports.games import NoSuchGame
@@ -216,12 +217,30 @@ async def evaluate_game(
 
 @router.get(
     "/games/{game_id}/evaluations",
-    responses=problem_responses(problems.NO_SUCH_GAME, problems.NO_DATABASE),
+    responses=problem_responses(
+        problems.NO_SUCH_GAME, problems.INVALID_CURSOR, problems.NO_DATABASE
+    ),
 )
 def list_evaluations(
-    game_id: UUID, games: GamesDep, evaluations: EvaluationsDep
+    game_id: UUID,
+    games: GamesDep,
+    evaluations: EvaluationsDep,
+    request: Request,
+    response: Response,
+    limit: LimitQuery = None,
+    cursor: CursorQuery = None,
 ) -> list[EvaluationResponse]:
-    """Every Evaluation set of a Game, oldest first (empty while none was made)."""
+    """The Evaluation sets of a Game, oldest first (empty while none was made).
+
+    Every one without ``limit``; with it, a page, and a ``Link`` header to the next (ADR-0031).
+    """
     if games.game_status(game_id) is None:
         raise NoSuchGame(game_id)
-    return [EvaluationResponse.of(evaluation) for evaluation in evaluations.evaluations(game_id)]
+    sets = page(
+        evaluations.evaluations(game_id, after=cursor, limit=fetch_size(limit)),
+        limit,
+        id_of=lambda evaluation: evaluation.id,
+        request=request,
+        response=response,
+    )
+    return [EvaluationResponse.of(evaluation) for evaluation in sets]

@@ -6,6 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from kingsturn.adapters.persistence.database import Database
+from kingsturn.adapters.persistence.repositories.pages import after_row
 from kingsturn.adapters.persistence.tables import EvaluationRow, MoveEvaluationRow
 from kingsturn.domain.evaluations import EvaluatedMove, GameEvaluation
 from kingsturn.domain.move_quality import Evaluation, MoveClass, MoveJudgement
@@ -38,15 +39,24 @@ class SqlEvaluationRepository:
             session.flush()
             session.add_all(_move_evaluation_row(evaluation.id, move) for move in evaluation.moves)
 
-    def evaluations(self, game_id: UUID) -> list[GameEvaluation]:
-        """Every Evaluation set of the Game, oldest first."""
+    def evaluations(
+        self, game_id: UUID, *, after: UUID | None = None, limit: int | None = None
+    ) -> list[GameEvaluation]:
+        """The Game's Evaluation sets, oldest first, a page of them."""
+        order = (EvaluationRow.evaluated_at, EvaluationRow.id)
+        of_the_game = EvaluationRow.game_id == game_id
         with self._sessions() as session:
             statement = (
                 select(EvaluationRow)
-                .where(EvaluationRow.game_id == game_id)
-                .order_by(EvaluationRow.evaluated_at, EvaluationRow.id)
+                .where(of_the_game)
+                .order_by(*order)
+                .limit(limit)
                 .options(selectinload(EvaluationRow.moves))
             )
+            if after is not None:
+                statement = statement.where(
+                    after_row(session, EvaluationRow.id, after, order, within=of_the_game)
+                )
             return [_game_evaluation(row) for row in session.scalars(statement)]
 
 

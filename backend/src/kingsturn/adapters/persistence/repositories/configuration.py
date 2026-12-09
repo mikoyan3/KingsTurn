@@ -7,6 +7,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import selectinload
 
 from kingsturn.adapters.persistence.database import Database
+from kingsturn.adapters.persistence.repositories.pages import after_row
 from kingsturn.adapters.persistence.repositories.rows import agent_from_row, harness_entry_from_row
 from kingsturn.adapters.persistence.tables import AgentRow, ExperimentRow, HarnessVersionRow
 from kingsturn.application.ports.games import ExperimentReadModel
@@ -23,11 +24,14 @@ class SqlConfigurationRepository:
     def __init__(self, database: Database) -> None:
         self._sessions = database.sessions
 
-    def list_harness_versions(self) -> list[HarnessVersionEntry]:
+    def list_harness_versions(
+        self, *, after: UUID | None = None, limit: int | None = None
+    ) -> list[HarnessVersionEntry]:
+        order = (HarnessVersionRow.created_at, HarnessVersionRow.name)  # names are unique
         with self._sessions() as session:
-            statement = select(HarnessVersionRow).order_by(
-                HarnessVersionRow.created_at, HarnessVersionRow.name
-            )
+            statement = select(HarnessVersionRow).order_by(*order).limit(limit)
+            if after is not None:
+                statement = statement.where(after_row(session, HarnessVersionRow.id, after, order))
             return [harness_entry_from_row(row) for row in session.scalars(statement)]
 
     def get_harness_version(self, version_id: UUID) -> HarnessVersionEntry | None:
@@ -84,14 +88,20 @@ class SqlConfigurationRepository:
             row = session.get(ExperimentRow, experiment_id)
             return None if row is None else _experiment_read_model(row)
 
-    def list_experiments(self) -> list[ExperimentReadModel]:
-        """Every Experiment with its Agents and their Harness versions, oldest first."""
+    def list_experiments(
+        self, *, after: UUID | None = None, limit: int | None = None
+    ) -> list[ExperimentReadModel]:
+        """The Experiments with their Agents and Harness versions, oldest first, a page of them."""
+        order = (ExperimentRow.created_at, ExperimentRow.id)
         with self._sessions() as session:
             statement = (
                 select(ExperimentRow)
                 .options(selectinload(ExperimentRow.agents))
-                .order_by(ExperimentRow.created_at)
+                .order_by(*order)
+                .limit(limit)
             )
+            if after is not None:
+                statement = statement.where(after_row(session, ExperimentRow.id, after, order))
             return [_experiment_read_model(row) for row in session.scalars(statement)]
 
 

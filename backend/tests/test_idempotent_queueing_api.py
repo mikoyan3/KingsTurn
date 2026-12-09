@@ -1,0 +1,119 @@
+"""Queueing Games is safe to retry (#166, ADR-0031): the ``Idempotency-Key`` header.
+
+``POST /api/games`` and ``POST /api/experiments/{id}/game-pairs`` take an optional
+``Idempotency-Key``. A request repeated with the same key queues nothing and answers what the first
+one answered; a different key queues again. Reusing a key for a different request is refused with
+422 ``idempotency_key_reused``.
+"""
+
+import threading
+from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any
+
+import pytest
+
+from app_client import AppClient, app_client, queue_status, seeded
+from fakes import FakeModelClient
+from kingsturn.adapters.persistence.database import Database
+from kingsturn.adapters.persistence.seed import seed_slice_one
+
+Answer = tuple[int, dict[str, Any]]
+"""A response's status code and JSON body."""
+
+
+@pytest.fixture
+def api(database: Database) -> Iterator[AppClient]:
+    seed_slice_one(database)
+    with app_client(database, FakeModelClient()) as client:
+        # Nothing is played, so every queued Game stays queued and is counted.
+        assert client.post("/api/queue/stop-after-current").status_code == 200
+        yield client
+
+
+def game_body(api: AppClient) -> dict[str, Any]:
+    experiment = seeded(api)
+    first, second = experiment["agents"]
+    return {
+        "experiment_id": experiment["id"],
+        "white_agent_id": first["id"],
+        "black_agent_id": second["id"],
+    }
+
+
+def post_game(api: AppClient, key: str, body: dict[str, Any]) -> Answer:
+    response = api.post("/api/games", json=body, headers={"Idempotency-Key": key})
+    return response.status_code, response.json()
+
+
+def post_pairs(api: AppClient, key: str, pairs: int = 1) -> Answer:
+    experiment = seeded(api)
+    response = api.post(
+        f"/api/experiments/{experiment['id']}/game-pairs",
+        json={"pairs": pairs},
+        headers={"Idempotency-Key": key},
+    )
+    return response.status_code, response.json()
+
+
+def test_the_same_key_twice_queues_one_game_and_answers_the_first_response(
+    api: AppClient,
+) -> None:
+    body = game_body(api)
+
+    first = post_game(api, "retry-me", body)
+    again = post_game(api, "retry-me", body)
+
+    assert first[0] == 201, first
+    assert again == first
+    assert queue_status(api)["queued"] == 1
+
+
+def test_a_different_key_queues_another_game(api: AppClient) -> None:
+    body = game_body(api)
+
+    (first_status, first), (second_status, second) = (
+        post_game(api, "first-click", body),
+        post_game(api, "second-click", body),
+    )
+
+    assert (first_status, second_status) == (201, 201)
+    assert first["id"] != second["id"]
+    assert queue_status(api)["queued"] == 2
+
+
+def test_game_pairs_sent_twice_with_one_key_are_queued_once(api: AppClient) -> None:
+    first = post_pairs(api, "queue-pairs-once")
+    again = post_pairs(api, "queue-pairs-once")
+
+    assert first[0] == 201, first
+    assert again == first
+    assert queue_status(api)["queued"] == 2  # one pair: two Games
+
+
+def test_a_key_sent_again_with_another_request_is_refused_and_queues_nothing(
+    api: AppClient,
+) -> None:
+    assert post_pairs(api, "used-once", pairs=1)[0] == 201
+
+    status, problem = post_pairs(api, "used-once", pairs=2)
+
+    assert (status, problem["code"]) == (422, "idempotency_key_reused")
+    assert queue_status(api)["queued"] == 2  # only the first request's pair
+
+
+def test_requests_sent_at_once_with_one_key_queue_once(api: AppClient) -> None:
+    body = game_body(api)
+    at_once = 6
+    barrier = threading.Barrier(at_once)
+
+    def send(_: int) -> Answer:
+        barrier.wait()
+        return post_game(api, "double-click", body)
+
+    with ThreadPoolExecutor(at_once) as pool:
+        answers = list(pool.map(send, range(at_once)))
+
+    assert answers == [answers[0]] * at_once
+    assert answers[0][0] == 201
+    assert queue_status(api)["queued"] == 1

@@ -144,6 +144,9 @@ const SENTENCES: Record<Problem['code'], string | null> = {
   invalid_harness_version: null,
   game_not_finished: 'Only a finished Game can be evaluated. Wait until the Game ends.',
   harness_version_name_taken: 'Another Harness version already has this name. Choose another name.',
+  idempotency_key_reused:
+    'This request was already sent with different settings. Start it again from the form.',
+  invalid_cursor: 'This page of the list no longer exists. Reload to start from the first page.',
   validation_failed: null,
   not_found: null,
   method_not_allowed: null,

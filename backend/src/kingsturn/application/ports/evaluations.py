@@ -13,6 +13,12 @@ class EvaluationRepository(Protocol):
         """Store a new Evaluation set of the Game, next to any earlier ones."""
         ...
 
-    def evaluations(self, game_id: UUID) -> list[GameEvaluation]:
-        """Every Evaluation set of the Game, oldest first (empty if it has none)."""
+    def evaluations(
+        self, game_id: UUID, *, after: UUID | None = None, limit: int | None = None
+    ) -> list[GameEvaluation]:
+        """The Game's Evaluation sets, oldest first (empty if it has none): a page of them.
+
+        ``after`` and ``limit`` as in ``ports/pages.py``; raises ``UnknownCursor`` if ``after``
+        names no Evaluation set of this Game.
+        """
         ...

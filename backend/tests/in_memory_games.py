@@ -31,10 +31,13 @@ from kingsturn.application.game_read_model import (
 from kingsturn.application.ports.games import (
     ClaimedGame,
     GameNoLongerRunning,
+    IdempotencyKey,
+    IdempotencyKeyReused,
     QueueStatus,
     RunningGame,
     RunningGameSummary,
 )
+from kingsturn.application.ports.pages import UnknownCursor
 from kingsturn.domain.chess_rules import Termination
 from kingsturn.domain.evaluations import GameEvaluation
 from kingsturn.domain.games import DecidedEnding, GameEnding, GameSeats, GameStatus
@@ -73,12 +76,24 @@ class InMemoryGameRepository:
         self._lock = threading.RLock()
         self._queue_numbers = itertools.count(1)
         self._stop_requested = False
+        self._idempotency_keys: dict[str, tuple[str, list[UUID]]] = {}
 
     # --- the port ----------------------------------------------------------------------------
 
-    def queue_games(self, games: Sequence[GameSeats], *, queued_at: datetime) -> list[UUID]:
+    def queue_games(
+        self,
+        games: Sequence[GameSeats],
+        *,
+        queued_at: datetime,
+        idempotency: IdempotencyKey | None = None,
+    ) -> list[UUID]:
         with self._lock:
-            return [
+            if idempotency is not None and idempotency.key in self._idempotency_keys:
+                fingerprint, earlier = self._idempotency_keys[idempotency.key]
+                if fingerprint != idempotency.fingerprint:
+                    raise IdempotencyKeyReused(idempotency.key)
+                return list(earlier)
+            ids = [
                 self._insert(
                     seats.experiment_id,
                     seats.white,
@@ -90,6 +105,9 @@ class InMemoryGameRepository:
                 )
                 for seats in games
             ]
+            if idempotency is not None:
+                self._idempotency_keys[idempotency.key] = (idempotency.fingerprint, ids)
+            return list(ids)
 
     def claim_next_queued(self, *, claimed_at: datetime) -> ClaimedGame | None:
         with self._lock:
@@ -167,10 +185,18 @@ class InMemoryGameRepository:
         with self._lock:
             self._evaluations.setdefault(game_id, []).append(evaluation)
 
-    def evaluations(self, game_id: UUID) -> list[GameEvaluation]:
+    def evaluations(
+        self, game_id: UUID, *, after: UUID | None = None, limit: int | None = None
+    ) -> list[GameEvaluation]:
         with self._lock:
             stored = self._evaluations.get(game_id, [])
-            return sorted(stored, key=lambda e: (e.evaluated_at, e.id))
+            ordered = sorted(stored, key=lambda e: (e.evaluated_at, e.id))
+            if after is not None:
+                ids = [evaluation.id for evaluation in ordered]
+                if after not in ids:
+                    raise UnknownCursor(after)
+                ordered = ordered[ids.index(after) + 1 :]
+            return ordered if limit is None else ordered[:limit]
 
     # --- test-side reads ---------------------------------------------------------------------
 

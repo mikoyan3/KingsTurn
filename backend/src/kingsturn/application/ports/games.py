@@ -42,8 +42,13 @@ class ConfigurationRepository(Protocol):
         """The Experiment with its Agents, or ``None``."""
         ...
 
-    def list_experiments(self) -> list[ExperimentReadModel]:
-        """Every Experiment with its Agents, oldest first."""
+    def list_experiments(
+        self, *, after: UUID | None = None, limit: int | None = None
+    ) -> list[ExperimentReadModel]:
+        """The Experiments with their Agents, oldest first: a page of them (``ports/pages.py``).
+
+        Raises ``UnknownCursor`` if ``after`` names no Experiment.
+        """
         ...
 
     def experiment_agent_ids(self, experiment_id: UUID) -> frozenset[UUID] | None:
@@ -53,6 +58,26 @@ class ConfigurationRepository(Protocol):
 
 class NoSuchGame(LookupError):  # noqa: N818 - domain wording
     """There is no Game with this id."""
+
+
+@dataclass(frozen=True)
+class IdempotencyKey:
+    """A client's key for one queueing request, and that request's fingerprint (#166, ADR-0031).
+
+    ``fingerprint`` says what was asked (which Experiment, Agents, how many pairs); a key may only
+    ever be sent again with the same fingerprint.
+    """
+
+    key: str
+    fingerprint: str
+
+
+class IdempotencyKeyReused(Exception):  # noqa: N818 - domain wording
+    """The idempotency key was first sent with a different request; nothing was queued."""
+
+    def __init__(self, key: str) -> None:
+        super().__init__(f"The idempotency key {key!r} was first sent with a different request.")
+        self.key = key
 
 
 class GameNoLongerRunning(Exception):  # noqa: N818 - domain wording, not an error of this worker
@@ -124,10 +149,21 @@ class GameRepository(Protocol):
     Only the Game lifecycle module (``application/game_lifecycle.py``) calls the writes below.
     """
 
-    def queue_games(self, games: Sequence[GameSeats], *, queued_at: datetime) -> list[UUID]:
+    def queue_games(
+        self,
+        games: Sequence[GameSeats],
+        *,
+        queued_at: datetime,
+        idempotency: IdempotencyKey | None = None,
+    ) -> list[UUID]:
         """Record queued Games in one transaction and return their ids, in the order given.
 
         Workers claim them in that order (#26), after every Game queued before them.
+
+        With ``idempotency`` (#166, ADR-0031), the key is stored with the ids in the same
+        transaction. If the key is already stored, nothing is queued and the ids it first queued
+        are returned; if it was stored with another fingerprint, ``IdempotencyKeyReused`` is
+        raised. Two calls with one key at the same time queue once: the second waits for the first.
         """
         ...
 

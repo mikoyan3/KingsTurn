@@ -6,6 +6,7 @@ request against the Experiment, draws a seed per Game and queues the batch in on
 the worker plays it in order (ADR-0019).
 """
 
+import hashlib
 import secrets
 from collections.abc import Callable, Sequence
 from dataclasses import replace
@@ -18,6 +19,7 @@ from kingsturn.application.ports.games import (
     ConfigurationRepository,
     ExperimentReadModel,
     GameRepository,
+    IdempotencyKey,
 )
 from kingsturn.domain.games import GameSeats, schedule_round_robin
 from kingsturn.domain.opening_suite import UnknownOpeningSuite, opening_suite
@@ -58,17 +60,26 @@ def queue_game_pairs(
     pairs: int,
     queued_at: datetime,
     seed: SeedSource = draw_seed,
+    idempotency_key: str | None = None,
 ) -> list[UUID]:
     """Queue ``pairs`` Game pairs for every pairing of the Agents and return the Games' ids.
 
     ``agent_ids`` are Agents of the Experiment, at least two and each once, in the order their
     pairings are queued; ``None`` means all of the Experiment's Agents (a round-robin). Two Agents
     give just their own pairs. Positions come from the Experiment's Opening suite.
+
+    With an ``idempotency_key`` already used for the same request, nothing is queued and the
+    Games it queued are returned; used for another request, ``IdempotencyKeyReused`` (ADR-0031).
     """
     _, scheduled = plan_game_pairs(
         configuration, experiment_id=experiment_id, agent_ids=agent_ids, pairs=pairs
     )
-    return games.queue_games(_seeded(scheduled, seed), queued_at=queued_at)
+    agents = "every Agent" if agent_ids is None else " ".join(str(a) for a in agent_ids)
+    return games.queue_games(
+        _seeded(scheduled, seed),
+        queued_at=queued_at,
+        idempotency=_idempotency(idempotency_key, "game-pairs", experiment_id, agents, pairs),
+    )
 
 
 def plan_game_pairs(
@@ -115,12 +126,13 @@ def queue_single_game(
     black_agent_id: UUID,
     queued_at: datetime,
     seed: SeedSource = draw_seed,
+    idempotency_key: str | None = None,
 ) -> UUID:
     """Queue one Game from the standard start, with a fresh seed, and return its id.
 
     What ``POST /api/games`` does. Both Agents must belong to the Experiment; they may be the same
     Agent. Raises ``NoSuchExperiment``, ``NoSuchAgent`` or ``AgentNotInExperiment`` and then queues
-    nothing.
+    nothing. An ``idempotency_key`` works as in ``queue_game_pairs``.
     """
     members = configuration.experiment_agent_ids(experiment_id)
     if members is None:
@@ -132,8 +144,22 @@ def queue_single_game(
     if not {white.id, black.id} <= members:
         raise AgentNotInExperiment
     seats = GameSeats(experiment_id, white, black, chess.STARTING_FEN)
-    [game_id] = games.queue_games(_seeded([seats], seed), queued_at=queued_at)
+    [game_id] = games.queue_games(
+        _seeded([seats], seed),
+        queued_at=queued_at,
+        idempotency=_idempotency(
+            idempotency_key, "game", experiment_id, white_agent_id, black_agent_id
+        ),
+    )
     return game_id
+
+
+def _idempotency(key: str | None, *request: object) -> IdempotencyKey | None:
+    """The key with the fingerprint of the request it comes with: a SHA-256 of what was asked."""
+    if key is None:
+        return None
+    asked = "\n".join(str(part) for part in request)
+    return IdempotencyKey(key, hashlib.sha256(asked.encode()).hexdigest())
 
 
 def _seeded(scheduled: Sequence[GameSeats], seed: SeedSource) -> list[GameSeats]:

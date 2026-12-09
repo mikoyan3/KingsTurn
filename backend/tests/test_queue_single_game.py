@@ -42,8 +42,10 @@ class InMemoryConfiguration:
     def get_experiment(self, experiment_id: UUID) -> ExperimentReadModel | None:
         return self.experiment if experiment_id == self.experiment.id else None
 
-    def list_experiments(self) -> list[ExperimentReadModel]:
-        return [self.experiment]
+    def list_experiments(
+        self, *, after: UUID | None = None, limit: int | None = None
+    ) -> list[ExperimentReadModel]:
+        return [self.experiment] if after is None and limit != 0 else []
 
     def experiment_agent_ids(self, experiment_id: UUID) -> frozenset[UUID] | None:
         experiment = self.get_experiment(experiment_id)

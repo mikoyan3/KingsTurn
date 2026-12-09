@@ -22,9 +22,10 @@ from sqlalchemy import (
     Table,
     Text,
     UniqueConstraint,
+    Uuid,
     false,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from kingsturn.adapters.persistence.orm import Base
@@ -124,6 +125,22 @@ class QueueControlRow(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
     stop_requested: Mapped[bool] = mapped_column(Boolean)
+
+
+class IdempotencyKeyRow(Base):
+    """A queueing request's idempotency key and the Games it queued (#166, ADR-0031).
+
+    Written in the transaction that queues the Games, and kept for good. ``request_fingerprint``
+    is what the request asked for, so a key reused for another request is refused.
+    """
+
+    __tablename__ = "idempotency_keys"
+
+    key: Mapped[str] = mapped_column(String(255), primary_key=True)
+    request_fingerprint: Mapped[str] = mapped_column(String(64))
+    # In the order the request queued them: the first response is rebuilt from them.
+    game_ids: Mapped[list[UUID]] = mapped_column(ARRAY(Uuid))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class TurnInProgressRow(Base):

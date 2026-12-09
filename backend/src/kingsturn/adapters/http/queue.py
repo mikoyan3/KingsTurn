@@ -17,6 +17,7 @@ from kingsturn.adapters.http.dependencies import (
     SpendingGuardDep,
 )
 from kingsturn.adapters.http.game_responses import GameCreatedResponse
+from kingsturn.adapters.http.idempotency import IdempotencyKeyHeader
 from kingsturn.adapters.http.problems import problem_responses
 from kingsturn.application.game_queue import plan_game_pairs, queue_game_pairs
 from kingsturn.application.ports.games import GameQueue, QueueStatus
@@ -25,12 +26,14 @@ from kingsturn.domain.games import GameStatus
 
 router = APIRouter(tags=["queue"])
 
-_SCHEDULING_PROBLEMS = problem_responses(
+_SCHEDULING = (
     problems.NO_SUCH_EXPERIMENT,
     problems.AGENT_NOT_IN_EXPERIMENT,
     problems.CANNOT_SCHEDULE,
     problems.NO_DATABASE,
 )
+_SCHEDULING_PROBLEMS = problem_responses(*_SCHEDULING)
+_QUEUEING_PROBLEMS = problem_responses(*_SCHEDULING, problems.IDEMPOTENCY_KEY_REUSED)
 _QUEUE_PROBLEMS = problem_responses(problems.NO_DATABASE)
 
 MAX_PAIRS = 50
@@ -105,7 +108,7 @@ def _status(queue: GameQueue, guard: SpendingGuard | None) -> QueueStatusRespons
 @router.post(
     "/experiments/{experiment_id}/game-pairs",
     status_code=status.HTTP_201_CREATED,
-    responses=_SCHEDULING_PROBLEMS,
+    responses=_QUEUEING_PROBLEMS,
 )
 def queue_pairs(
     experiment_id: UUID,
@@ -114,6 +117,7 @@ def queue_pairs(
     games: GamesDep,
     seed: SeedSourceDep,
     now: ClockDep,
+    idempotency_key: IdempotencyKeyHeader = None,
 ) -> QueuedGamesResponse:
     """Queue Game pairs among Agents of an Experiment and return at once.
 
@@ -129,6 +133,7 @@ def queue_pairs(
         pairs=body.pairs,
         queued_at=now(),
         seed=seed,
+        idempotency_key=idempotency_key,
     )
     queued = str(GameStatus.QUEUED)
     return QueuedGamesResponse(

@@ -32,8 +32,9 @@ from kingsturn.application.game_queue import (
     NoSuchExperiment,
 )
 from kingsturn.application.harness_versions import InvalidHarnessVersion, UnknownHarnessVersion
-from kingsturn.application.ports.games import NoSuchGame
+from kingsturn.application.ports.games import IdempotencyKeyReused, NoSuchGame
 from kingsturn.application.ports.harness_versions import HarnessVersionNameTaken
+from kingsturn.application.ports.pages import UnknownCursor
 
 PROBLEM_JSON = "application/problem+json"
 _SCHEMAS = "#/components/schemas/"
@@ -53,6 +54,8 @@ ProblemCode = Literal[
     "invalid_harness_version",
     "game_not_finished",
     "harness_version_name_taken",
+    "idempotency_key_reused",
+    "invalid_cursor",
     "validation_failed",
     "not_found",
     "method_not_allowed",
@@ -106,6 +109,18 @@ GAME_NOT_FINISHED = ProblemType(
 HARNESS_VERSION_NAME_TAKEN = ProblemType(
     "harness_version_name_taken", 409, "Harness version name taken"
 )
+IDEMPOTENCY_KEY_REUSED = ProblemType(
+    "idempotency_key_reused",
+    422,
+    "Idempotency key reused",
+    "This Idempotency-Key was first sent with a different request; send a new key.",
+)
+INVALID_CURSOR = ProblemType(
+    "invalid_cursor",
+    422,
+    "Invalid cursor",
+    "The cursor names no item of this list; start again from the first page.",
+)
 VALIDATION_FAILED = ProblemType("validation_failed", 422, "Invalid request")
 NOT_FOUND = ProblemType("not_found", 404, "Not found", "There is nothing at this URL.")
 METHOD_NOT_ALLOWED = ProblemType(
@@ -134,6 +149,8 @@ _EXCEPTIONS: dict[type[Exception], ProblemType] = {
     InvalidHarnessVersion: INVALID_HARNESS_VERSION,
     GameNotEvaluable: GAME_NOT_FINISHED,
     HarnessVersionNameTaken: HARNESS_VERSION_NAME_TAKEN,
+    IdempotencyKeyReused: IDEMPOTENCY_KEY_REUSED,
+    UnknownCursor: INVALID_CURSOR,
 }
 
 

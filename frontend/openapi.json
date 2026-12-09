@@ -56,19 +56,77 @@
           "games"
         ],
         "summary": "List Experiments",
-        "description": "Every Experiment with its Agents and their Harness versions.",
+        "description": "The Experiments with their Agents and Harness versions, oldest first.\n\nEvery one without ``limit``; with it, a page, and a ``Link`` header to the next (ADR-0031).",
         "operationId": "list_experiments_api_experiments_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The most items to serve. Omitted: every item, in one response. When more follow, the `Link` header has the URL of the next page (`rel=\"next\"`).",
+              "title": "Limit"
+            },
+            "description": "The most items to serve. Omitted: every item, in one response. When more follow, the `Link` header has the URL of the next page (`rel=\"next\"`)."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Where the page starts: copied from the previous page's `next` link, never built by hand. Omitted: the first page.",
+              "title": "Cursor"
+            },
+            "description": "Where the page starts: copied from the previous page's `next` link, never built by hand. Omitted: the first page."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/ExperimentResponse"
                   },
-                  "type": "array",
                   "title": "Response List Experiments Api Experiments Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem Details with `code` `invalid_cursor`. Or `validation_failed` with the wrong fields.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationProblem"
+                    }
+                  ]
                 }
               }
             }
@@ -94,15 +152,37 @@
         "summary": "Start Game",
         "description": "Queue a Game between two Agents of an Experiment and return at once.\n\nThe Game is recorded as ``queued``; a background worker in the API process plays queued Games\none at a time (``queued``, ``running``, then ``finished`` or ``aborted``). Every Turn is stored\nas it ends, so ``GET /api/games/{id}`` shows the Game's progress while it runs. A Turn\nforfeited by exceeding its Turn budget loses the Game; a Provider that stays unavailable, or an\ninternal error while a Turn is played, aborts it without a result.",
         "operationId": "start_game_api_games_post",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Makes the request safe to retry. Sent again with the same key and body, the request queues nothing and answers what it first answered; with the same key and another body it is refused (422 `idempotency_key_reused`). One key per user action, e.g. a UUID. Omitted: every request queues.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Makes the request safe to retry. Sent again with the same key and body, the request queues nothing and answers what it first answered; with the same key and another body it is refused (422 `idempotency_key_reused`). One key per user action, e.g. a UUID. Omitted: every request queues."
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/StartGameRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "201": {
@@ -126,7 +206,7 @@
             }
           },
           "422": {
-            "description": "Problem Details with `code` `agent_not_in_experiment`. Or `validation_failed` with the wrong fields.",
+            "description": "Problem Details with `code` `agent_not_in_experiment`, `idempotency_key_reused`. Or `validation_failed` with the wrong fields.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -314,7 +394,7 @@
           "evaluations"
         ],
         "summary": "List Evaluations",
-        "description": "Every Evaluation set of a Game, oldest first (empty while none was made).",
+        "description": "The Evaluation sets of a Game, oldest first (empty while none was made).\n\nEvery one without ``limit``; with it, a page, and a ``Link`` header to the next (ADR-0031).",
         "operationId": "list_evaluations_api_games__game_id__evaluations_get",
         "parameters": [
           {
@@ -326,6 +406,45 @@
               "format": "uuid",
               "title": "Game Id"
             }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The most items to serve. Omitted: every item, in one response. When more follow, the `Link` header has the URL of the next page (`rel=\"next\"`).",
+              "title": "Limit"
+            },
+            "description": "The most items to serve. Omitted: every item, in one response. When more follow, the `Link` header has the URL of the next page (`rel=\"next\"`)."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Where the page starts: copied from the previous page's `next` link, never built by hand. Omitted: the first page.",
+              "title": "Cursor"
+            },
+            "description": "Where the page starts: copied from the previous page's `next` link, never built by hand. Omitted: the first page."
           }
         ],
         "responses": {
@@ -353,22 +472,29 @@
               }
             }
           },
+          "422": {
+            "description": "Problem Details with `code` `invalid_cursor`. Or `validation_failed` with the wrong fields.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationProblem"
+                    }
+                  ]
+                }
+              }
+            }
+          },
           "503": {
             "description": "Problem Details with `code` `no_database`.",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Problem Details with `code` `validation_failed` and the wrong fields.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationProblem"
                 }
               }
             }
@@ -394,6 +520,26 @@
               "format": "uuid",
               "title": "Experiment Id"
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Makes the request safe to retry. Sent again with the same key and body, the request queues nothing and answers what it first answered; with the same key and another body it is refused (422 `idempotency_key_reused`). One key per user action, e.g. a UUID. Omitted: every request queues.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Makes the request safe to retry. Sent again with the same key and body, the request queues nothing and answers what it first answered; with the same key and another body it is refused (422 `idempotency_key_reused`). One key per user action, e.g. a UUID. Omitted: every request queues."
           }
         ],
         "requestBody": {
@@ -428,7 +574,7 @@
             }
           },
           "422": {
-            "description": "Problem Details with `code` `agent_not_in_experiment`, `cannot_schedule`. Or `validation_failed` with the wrong fields.",
+            "description": "Problem Details with `code` `agent_not_in_experiment`, `cannot_schedule`, `idempotency_key_reused`. Or `validation_failed` with the wrong fields.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -640,19 +786,77 @@
           "harness versions"
         ],
         "summary": "List Harness Versions",
-        "description": "Every Harness version with its change note, oldest first.",
+        "description": "The Harness versions with their change notes, oldest first.\n\nEvery one without ``limit``; with it, a page, and a ``Link`` header to the next (ADR-0031).",
         "operationId": "list_harness_versions_api_harness_versions_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The most items to serve. Omitted: every item, in one response. When more follow, the `Link` header has the URL of the next page (`rel=\"next\"`).",
+              "title": "Limit"
+            },
+            "description": "The most items to serve. Omitted: every item, in one response. When more follow, the `Link` header has the URL of the next page (`rel=\"next\"`)."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Where the page starts: copied from the previous page's `next` link, never built by hand. Omitted: the first page.",
+              "title": "Cursor"
+            },
+            "description": "Where the page starts: copied from the previous page's `next` link, never built by hand. Omitted: the first page."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/HarnessVersionEntryResponse"
                   },
-                  "type": "array",
                   "title": "Response List Harness Versions Api Harness Versions Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem Details with `code` `invalid_cursor`. Or `validation_failed` with the wrong fields.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationProblem"
+                    }
+                  ]
                 }
               }
             }
@@ -677,14 +881,14 @@
         "description": "Store a new Harness version made from an existing one; the existing one never changes.\n\n422 without a change note or for a draft that preview refuses, 404 if ``based_on_id`` names\nno version, 409 if the name is taken.",
         "operationId": "new_harness_version_api_harness_versions_post",
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/NewHarnessVersionRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "201": {
@@ -3237,6 +3441,8 @@
               "invalid_harness_version",
               "game_not_finished",
               "harness_version_name_taken",
+              "idempotency_key_reused",
+              "invalid_cursor",
               "validation_failed",
               "not_found",
               "method_not_allowed",
@@ -3295,6 +3501,8 @@
               "invalid_harness_version",
               "game_not_finished",
               "harness_version_name_taken",
+              "idempotency_key_reused",
+              "invalid_cursor",
               "validation_failed",
               "not_found",
               "method_not_allowed",

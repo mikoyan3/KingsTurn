@@ -9,6 +9,7 @@ from datetime import datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, selectinload
 
 from kingsturn.adapters.persistence.database import Database
@@ -20,9 +21,15 @@ from kingsturn.adapters.persistence.repositories.turn_rows import (
     delete_turn_in_progress,
     turn_in_progress_row,
 )
-from kingsturn.adapters.persistence.tables import GameRow, TurnRow
+from kingsturn.adapters.persistence.tables import GameRow, IdempotencyKeyRow, TurnRow
 from kingsturn.application.game_read_model import GameReadModel
-from kingsturn.application.ports.games import ClaimedGame, GameNoLongerRunning, RunningGame
+from kingsturn.application.ports.games import (
+    ClaimedGame,
+    GameNoLongerRunning,
+    IdempotencyKey,
+    IdempotencyKeyReused,
+    RunningGame,
+)
 from kingsturn.domain.games import DecidedEnding, GameEnding, GameSeats, GameStatus
 from kingsturn.domain.turns import TurnRecord
 
@@ -33,7 +40,13 @@ class SqlGameRepository:
     def __init__(self, database: Database) -> None:
         self._sessions = database.sessions
 
-    def queue_games(self, games: Sequence[GameSeats], *, queued_at: datetime) -> list[UUID]:
+    def queue_games(
+        self,
+        games: Sequence[GameSeats],
+        *,
+        queued_at: datetime,
+        idempotency: IdempotencyKey | None = None,
+    ) -> list[UUID]:
         rows = [
             GameRow(
                 id=uuid4(),
@@ -49,6 +62,10 @@ class SqlGameRepository:
         ]
         ids = [row.id for row in rows]
         with self._sessions() as session, session.begin():
+            if idempotency is not None:
+                earlier = _claim_key(session, idempotency, ids, queued_at)
+                if earlier is not None:
+                    return earlier
             # One flush per row: the database numbers ``queue_number`` in insertion order, which
             # a batched insert does not promise.
             for row in rows:
@@ -168,3 +185,33 @@ def _lock_running_game(session: Session, game_id: UUID) -> GameRow:
     if game.status != str(GameStatus.RUNNING):
         raise GameNoLongerRunning(game_id)
     return game
+
+
+def _claim_key(
+    session: Session, idempotency: IdempotencyKey, game_ids: list[UUID], queued_at: datetime
+) -> list[UUID] | None:
+    """Store the key with the Games about to be queued, or return the Games it queued before.
+
+    ``None``: the key is new and now stored with ``game_ids``. A list: the key was stored, with the
+    same fingerprint, so nothing is to be queued. A concurrent request with the same key holds the
+    key's row until its transaction ends; ``ON CONFLICT`` waits for it and then sees its row.
+    """
+    inserted = session.execute(
+        insert(IdempotencyKeyRow)
+        .values(
+            key=idempotency.key,
+            request_fingerprint=idempotency.fingerprint,
+            game_ids=game_ids,
+            created_at=queued_at,
+        )
+        .on_conflict_do_nothing(index_elements=[IdempotencyKeyRow.key])
+        .returning(IdempotencyKeyRow.key)
+    ).first()
+    if inserted is not None:
+        return None
+    stored = session.scalars(
+        select(IdempotencyKeyRow).where(IdempotencyKeyRow.key == idempotency.key)
+    ).one()
+    if stored.request_fingerprint != idempotency.fingerprint:
+        raise IdempotencyKeyReused(idempotency.key)
+    return list(stored.game_ids)

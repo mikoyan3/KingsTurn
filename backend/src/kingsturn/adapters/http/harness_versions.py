@@ -9,13 +9,14 @@ from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Request, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StringConstraints
 
 from kingsturn.adapters.http import problems
 from kingsturn.adapters.http.dependencies import ClockDep, HarnessVersionsDep, ToolServerDep
 from kingsturn.adapters.http.game_responses import HarnessVersionResponse
+from kingsturn.adapters.http.pages import CursorQuery, LimitQuery, fetch_size, page
 from kingsturn.adapters.http.problems import problem_responses
 from kingsturn.application.harness_versions import (
     UnknownHarnessVersion,
@@ -62,10 +63,29 @@ class HarnessVersionExportResponse(HarnessVersionEntryResponse):
     )
 
 
-@router.get("/harness-versions", responses=problem_responses(problems.NO_DATABASE))
-def list_harness_versions(versions: HarnessVersionsDep) -> list[HarnessVersionEntryResponse]:
-    """Every Harness version with its change note, oldest first."""
-    return [HarnessVersionEntryResponse.of_entry(e) for e in versions.list_harness_versions()]
+@router.get(
+    "/harness-versions",
+    responses=problem_responses(problems.INVALID_CURSOR, problems.NO_DATABASE),
+)
+def list_harness_versions(
+    versions: HarnessVersionsDep,
+    request: Request,
+    response: Response,
+    limit: LimitQuery = None,
+    cursor: CursorQuery = None,
+) -> list[HarnessVersionEntryResponse]:
+    """The Harness versions with their change notes, oldest first.
+
+    Every one without ``limit``; with it, a page, and a ``Link`` header to the next (ADR-0031).
+    """
+    entries = page(
+        versions.list_harness_versions(after=cursor, limit=fetch_size(limit)),
+        limit,
+        id_of=lambda entry: entry.version.id,
+        request=request,
+        response=response,
+    )
+    return [HarnessVersionEntryResponse.of_entry(entry) for entry in entries]
 
 
 def _entry(versions: HarnessVersionRepository, version_id: UUID) -> HarnessVersionEntry:
