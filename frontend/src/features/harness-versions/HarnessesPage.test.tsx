@@ -48,9 +48,9 @@ describe('Harnesses', () => {
     const newVersion = await screen.findByRole('button', {
       name: 'New version from this (native-bare-v2)',
     })
-    expect(newVersion).toHaveAccessibleName(expect.stringMatching(/^New version from this/))
+    expect(newVersion).toHaveAccessibleName(/^New version from this/)
     const exportLink = screen.getByRole('link', { name: 'Export JSON (native-bare-v1)' })
-    expect(exportLink).toHaveAccessibleName(expect.stringMatching(/^Export JSON/))
+    expect(exportLink).toHaveAccessibleName(/^Export JSON/)
   })
 
   it('pre-fills the form from a version and suggests the next name', async () => {
