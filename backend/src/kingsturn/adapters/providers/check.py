@@ -71,7 +71,7 @@ MAX_CELL_CHARS = 80
 MAX_TOOL_CALL_CELL_CHARS = 60
 
 
-@dataclass
+@dataclass(slots=True)
 class CheckResult:
     deployment: str
     reachable: str = "-"

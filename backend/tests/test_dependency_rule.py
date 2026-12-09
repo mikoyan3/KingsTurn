@@ -89,7 +89,9 @@ def test_only_the_providers_module_reads_app_state() -> None:
         assert ".state" not in path.read_text(encoding="utf-8"), f"{path.name} reads app.state"
 
 
-def test_no_http_module_reads_the_wall_clock_or_another_modules_private_names() -> None:
+def test_no_http_module_reads_the_wall_clock() -> None:
+    # Private imports, which this test also checked for the HTTP adapter (#150), are checked for
+    # every module by ``test_no_module_imports_another_modules_private_names`` (#167).
     for path in sorted((PACKAGE / "adapters" / "http").glob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
@@ -97,13 +99,37 @@ def test_no_http_module_reads_the_wall_clock_or_another_modules_private_names() 
                 assert (node.value.id, node.attr) not in WALL_CLOCK, (
                     f"{path.name} reads the wall clock; take ClockDep"
                 )
-            if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("kingsturn"):
-                private = [
-                    name
-                    for name in (alias.name for alias in node.names)
-                    if name.startswith("_") and not name.startswith("__")
-                ]
-                assert private == [], f"{path.name} imports {private} from {node.module}"
+
+
+def _private(name: str) -> bool:
+    """A ``_private`` name or module; a ``__dunder__`` one (``__main__``) is not."""
+    return name.startswith("_") and not name.startswith("__")
+
+
+def test_no_module_imports_another_modules_private_names() -> None:
+    """ARCH-1 for Python (ADR-0033): a module is used through its public names only."""
+    offending = []
+    for path in sorted(PACKAGE.rglob("*.py")):
+        where = path.relative_to(PACKAGE).as_posix()
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):  # ``import kingsturn.domain._helpers``
+                for alias in node.names:
+                    if alias.name.startswith("kingsturn") and any(
+                        _private(part) for part in alias.name.split(".")
+                    ):
+                        offending.append(f"{where}:{node.lineno} imports {alias.name}")
+                continue
+            if not isinstance(node, ast.ImportFrom):
+                continue
+            source = node.module or ""
+            if node.level == 0 and not source.startswith("kingsturn"):
+                continue  # another package's names are its own business
+            private = [alias.name for alias in node.names if _private(alias.name)]
+            private += [part for part in source.split(".") if _private(part)]
+            if private:
+                offending.append(f"{where}:{node.lineno} imports {private} from {source or '.'}")
+    assert offending == [], "\n".join(offending)
 
 
 CHESS_LIBRARY = "chess"

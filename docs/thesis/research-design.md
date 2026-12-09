@@ -682,3 +682,29 @@ The form reads the same limits from the generated API contract. The values and t
 **Rejected:** no limits (a pasted file could become a Harness version and make every model call
 fail or cost a lot); limits in tokens (they would differ by Model and need a tokenizer per
 Provider); a database column limit only (the error would arrive late and without a field name).
+
+## 15. How the Python code applies the module and dataclass rules
+
+**Question:** Should the backend's callers import from package entry points (ARCH-1), and should its
+internal dataclasses use `slots=True` (PY-5)? The 2026-12 audit found both rules broken repo-wide by
+design and left them to the owner (#167).
+
+**Decision:** Change the standard, not the code (ADR-0033). In Python the module is ARCH-1's unit:
+callers use a module's public names, never its `_private` ones, and a test checks every module; a
+package exists only to split one module, and then its `__init__.py` is the entry point. PY-5 asks
+for `frozen=True` on value objects and `slots=True` only on mutable dataclasses (two today, given
+`slots=True` with this decision).
+
+**Why:**
+
+- **The rules' purpose already holds.** Layer boundaries are enforced by the dependency-rule test's
+  allow-lists, and frozen dataclasses already refuse a misspelt assignment.
+- **Re-export barrels would cost clarity.** They invite import cycles, give each name two paths, and
+  hide which module a rule lives in, which the thesis cites by module.
+- **`slots` everywhere buys nothing measurable** at a few hundred objects per Game, and it breaks
+  zero-argument `super()` and `cached_property`. On a mutable record it does catch a misspelt field,
+  so it is kept there.
+- **A MUST rule the code breaks on purpose teaches readers to skip MUST rules.**
+
+**Rejected:** a refactor to package entry points; `slots=True` on all 75 dataclasses; leaving the
+rules and the code in disagreement.

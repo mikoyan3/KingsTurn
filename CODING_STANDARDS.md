@@ -41,7 +41,7 @@ These standards apply to every change in this repo. Reviewers (human or agent) c
 
 ## 2. Architecture & module design
 
-- **ARCH-1 (MUST)** **Deep modules.** A module exposes a small, simple interface that hides a lot of implementation. Callers import from the module's entry point (`index.ts` / `__init__.py`), never from its internals.
+- **ARCH-1 (MUST)** **Deep modules.** A module exposes a small, simple interface that hides a lot of implementation. Callers import from the module's entry point (`index.ts` / `__init__.py`), never from its internals. *In Python the unit is the module* (ADR-0033): callers import a module's public names, never its `_private` ones (a test guards this); a package exists only to split one module that grew too big, and then its `__init__.py` is the entry point (e.g. `adapters/persistence/repositories/`). Packages are not re-export barrels.
 - **ARCH-2 (MUST)** **Organise by feature, not by file type.** Code for one feature lives together (`features/billing/` with its components, hooks, api, types, tests), not split across `components/`, `hooks/`, `services/`.
 - **ARCH-3 (MUST)** **Dependencies point inward.** Domain/business logic does not import from UI, HTTP frameworks, ORMs or SDKs. Those depend on the domain, not the other way round.
 - **ARCH-4 (SHOULD)** **Seams at the edges.** External systems (DB, payment provider, LLM API, email) sit behind an interface (TS `type`/`interface`, Python `Protocol`) so they can be swapped or faked in tests.
@@ -101,7 +101,7 @@ These standards apply to every change in this repo. Reviewers (human or agent) c
 - **PY-2 (MUST) [tool]** Full type hints on all functions, methods and class attributes. The type checker (mypy `--strict` or pyright strict) passes with no new `# type: ignore` unless it has a specific code and a reason.
 - **PY-3 (MUST) [tool]** `ruff check` and `ruff format` pass. Don't disable rules inline without a reason.
 - **PY-4 (MUST)** No `Any` in public signatures. Use `Protocol`, generics, `TypedDict` or a Pydantic model.
-- **PY-5 (MUST)** Pydantic v2 models for data crossing boundaries (API request/response, external APIs, config via `pydantic-settings`, LLM output). Plain `@dataclass(frozen=True, slots=True)` for internal value objects.
+- **PY-5 (MUST)** Pydantic v2 models for data crossing boundaries (API request/response, external APIs, config via `pydantic-settings`, LLM output). Plain `@dataclass(frozen=True)` for internal value objects; a mutable dataclass (a record filled in step by step) also sets `slots=True`, so a misspelt field is an error. `slots=True` is optional on frozen ones (ADR-0033).
 - **PY-6 (MUST) [tool]** Never use mutable default arguments (`def f(x=[])`).
 - **PY-7 (MUST)** Catch specific exceptions. No bare `except:` and no `except Exception: pass`. If you catch and re-raise, use `raise ... from err`.
 - **PY-8 (SHOULD)** Define domain exceptions (`class OrderNotFound(DomainError)`) and map them to HTTP errors in one place, not inside business logic.

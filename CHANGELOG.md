@@ -222,6 +222,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- In Python the module is ARCH-1's unit, and `slots=True` is required only on mutable dataclasses
+  (#167, ADR-0033). `CODING_STANDARDS.md` ARCH-1 and PY-5 now say so; a test refuses an import of
+  another module's `_private` name anywhere in `backend/src` (it was checked for the HTTP adapter
+  only), and `TurnRecord` and the Model check's `CheckResult` set `slots=True`.
 - Review fixes for spec #146. `scripts/find_unannounced_draws.py` also counts and lists the Tool
   calls it could not re-judge, so "no Game affected" is claimed only for calls actually checked. The
   API's shutdown closes the Foundry client even if closing the Referee fails. ADR-0032 records why
