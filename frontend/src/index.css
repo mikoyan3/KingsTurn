@@ -113,6 +113,14 @@
   --board-ghost-arrow: oklch(0.6 0.22 25 / 45%);
   /* The Referee's best move (#126): green, opaque enough to read over both square colours. */
   --board-best-arrow: oklch(0.6 0.17 145 / 80%);
+  /* Move classes (#31): a diverging scale, teal for good play and red for bad, gray Good in the
+     middle; apart from the accents. Each arm validated with the dataviz skill's validator. */
+  --move-great: #2e8a6a;
+  --move-best: #7cc1a6;
+  --move-good: #d9d9de;
+  --move-inaccuracy: #e89a78;
+  --move-mistake: #d96a4c;
+  --move-blunder: #b03a2a;
 }
 
 /* Dark: deep purple-blue (not black), white text, warm orange accent, soft blue and orange glows. */
@@ -142,6 +150,7 @@
     --chart-3: oklch(0.72 0.15 330);
     --chart-4: oklch(0.82 0.13 90);
     --chart-5: oklch(0.7 0.1 260);
+    --move-good: #4a4f6a;
     --sidebar: #181d3d;
     --sidebar-foreground: #ffffff;
     --sidebar-primary: #f97316;

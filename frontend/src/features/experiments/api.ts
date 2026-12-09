@@ -10,10 +10,12 @@ import { z } from 'zod'
 import { getJson, sendJson } from '@/shared/api/client.ts'
 import {
   zExperimentResponse,
+  zExperimentResultsResponse,
   zGameSummaryResponse,
   zQueuedGamesResponse,
   zSpendEstimateResponse,
   type ExperimentResponse,
+  type ExperimentResultsResponse,
   type GameSummaryResponse,
   type NewExperimentEstimateRequest,
   type NewExperimentRequest,
@@ -36,6 +38,9 @@ export type SpendEstimate = SpendEstimateResponse
 export type NewExperiment = NewExperimentRequest
 export type NewExperimentEstimate = NewExperimentEstimateRequest
 export type QueuePairs = QueueGamePairsRequest
+/** The leaderboard (best Rating first) and head-to-head cells of an Experiment (#31). */
+export type ExperimentResults = ExperimentResultsResponse
+export type LeaderboardRow = ExperimentResults['leaderboard'][number]
 
 const EXPERIMENTS_KEY = ['experiments'] as const
 
@@ -79,6 +84,23 @@ export function useExperimentGames(
     queryKey: [...EXPERIMENTS_KEY, experimentId, 'games'],
     queryFn: ({ signal }) =>
       getJson(`${experimentPath(experimentId)}/games`, zExperimentGames, signal),
+    refetchInterval: live ? EXPERIMENT_POLL_MS : false,
+  })
+}
+
+/**
+ * The Experiment's leaderboard and head-to-head matrix (`GET /api/experiments/{id}/results`, #31),
+ * computed from its finished Games. Re-read every {@link EXPERIMENT_POLL_MS} while `live`, so
+ * results follow Games as they finish.
+ */
+export function useExperimentResults(
+  experimentId: string,
+  live: boolean,
+): UseQueryResult<ExperimentResults> {
+  return useQuery({
+    queryKey: [...EXPERIMENTS_KEY, experimentId, 'results'],
+    queryFn: ({ signal }) =>
+      getJson(`${experimentPath(experimentId)}/results`, zExperimentResultsResponse, signal),
     refetchInterval: live ? EXPERIMENT_POLL_MS : false,
   })
 }

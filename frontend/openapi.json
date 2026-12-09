@@ -468,6 +468,70 @@
         }
       }
     },
+    "/api/experiments/{experiment_id}/results": {
+      "get": {
+        "tags": [
+          "experiments"
+        ],
+        "summary": "Get Experiment Results",
+        "description": "The Experiment's leaderboard and head-to-head matrix, from its finished Games.\n\nRatings are Bradley-Terry fitted to all finished Games at once (a draw is half a win, a\nForfeit a loss), on the Elo scale with the Experiment's mean at 1500 and a 95% interval from\nresampling Game pairs. Move quality comes from each Game's oldest Evaluation set. Aborted Games\nare not counted.",
+        "operationId": "get_experiment_results_api_experiments__experiment_id__results_get",
+        "parameters": [
+          {
+            "name": "experiment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Experiment Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperimentResultsResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem Details with `code` `no_such_experiment`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Problem Details with `code` `no_database`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem Details with `code` `validation_failed` and the wrong fields.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/games": {
       "post": {
         "tags": [
@@ -1965,6 +2029,31 @@
         "title": "ExperimentResponse",
         "description": "An Experiment and the Agents it includes."
       },
+      "ExperimentResultsResponse": {
+        "properties": {
+          "leaderboard": {
+            "items": {
+              "$ref": "#/components/schemas/LeaderboardRowResponse"
+            },
+            "type": "array",
+            "title": "Leaderboard"
+          },
+          "head_to_head": {
+            "items": {
+              "$ref": "#/components/schemas/HeadToHeadResponse"
+            },
+            "type": "array",
+            "title": "Head To Head"
+          }
+        },
+        "type": "object",
+        "required": [
+          "leaderboard",
+          "head_to_head"
+        ],
+        "title": "ExperimentResultsResponse",
+        "description": "The leaderboard (best Rating first) and the head-to-head cells of every pairing played."
+      },
       "ExperimentStatus": {
         "type": "string",
         "enum": [
@@ -2731,6 +2820,42 @@
         "title": "HarnessVersionResponse",
         "description": "A frozen Harness version."
       },
+      "HeadToHeadResponse": {
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Agent Id"
+          },
+          "opponent_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Opponent Id"
+          },
+          "wins": {
+            "type": "integer",
+            "title": "Wins"
+          },
+          "draws": {
+            "type": "integer",
+            "title": "Draws"
+          },
+          "losses": {
+            "type": "integer",
+            "title": "Losses"
+          }
+        },
+        "type": "object",
+        "required": [
+          "agent_id",
+          "opponent_id",
+          "wins",
+          "draws",
+          "losses"
+        ],
+        "title": "HeadToHeadResponse",
+        "description": "One cell of the head-to-head matrix: ``agent_id``'s results against ``opponent_id``."
+      },
       "HealthResponse": {
         "properties": {
           "status": {
@@ -2860,6 +2985,167 @@
         ],
         "title": "InfrastructureEventResponse",
         "description": "A Provider or platform failure, never charged to the Agent."
+      },
+      "LeaderboardRowResponse": {
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/ResultsAgentResponse"
+          },
+          "games": {
+            "type": "integer",
+            "title": "Games"
+          },
+          "wins": {
+            "type": "integer",
+            "title": "Wins"
+          },
+          "draws": {
+            "type": "integer",
+            "title": "Draws"
+          },
+          "losses": {
+            "type": "integer",
+            "title": "Losses"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score",
+            "description": "Points: a win is 1, a draw 1/2."
+          },
+          "forfeits": {
+            "type": "integer",
+            "title": "Forfeits",
+            "description": "Games this Agent lost by a Forfeit."
+          },
+          "rating": {
+            "$ref": "#/components/schemas/RatingResponse"
+          },
+          "accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy",
+            "description": "Mean per-move Accuracy (0-100) of its judged Moves."
+          },
+          "average_centipawn_loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Centipawn Loss"
+          },
+          "blunders_per_100_moves": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blunders Per 100 Moves"
+          },
+          "illegal_move_attempts_per_100_turns": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Illegal Move Attempts Per 100 Turns"
+          },
+          "malformed_tool_calls_per_100_turns": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Malformed Tool Calls Per 100 Turns"
+          },
+          "tool_calls_per_turn": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool Calls Per Turn",
+            "description": "Skipped tool calls are not counted."
+          },
+          "cost_per_move_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Per Move Usd",
+            "description": "Its model calls' cost over its Moves (a decimal string); ``null`` if any call has no price."
+          },
+          "latency_per_turn_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Per Turn Ms",
+            "description": "Model-call latency summed per Turn."
+          },
+          "move_classes": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/MoveClass"
+            },
+            "type": "object",
+            "title": "Move Classes",
+            "description": "How many of its judged Moves fell in each move class."
+          }
+        },
+        "type": "object",
+        "required": [
+          "agent",
+          "games",
+          "wins",
+          "draws",
+          "losses",
+          "score",
+          "forfeits",
+          "rating",
+          "accuracy",
+          "average_centipawn_loss",
+          "blunders_per_100_moves",
+          "illegal_move_attempts_per_100_turns",
+          "malformed_tool_calls_per_100_turns",
+          "tool_calls_per_turn",
+          "cost_per_move_usd",
+          "latency_per_turn_ms",
+          "move_classes"
+        ],
+        "title": "LeaderboardRowResponse",
+        "description": "One Agent's line on the leaderboard, over the Experiment's finished Games.\n\nA rate is ``null`` when there is nothing to divide by (no Turns, or no judged Moves)."
       },
       "ModelCallResponse": {
         "properties": {
@@ -3401,6 +3687,38 @@
         "title": "QueuedGamesResponse",
         "description": "The queued Games, in the order the worker will play them."
       },
+      "RatingResponse": {
+        "properties": {
+          "rating": {
+            "type": "number",
+            "title": "Rating"
+          },
+          "lower": {
+            "type": "number",
+            "title": "Lower",
+            "description": "Lower end of the 95% bootstrap interval (Game pairs)."
+          },
+          "upper": {
+            "type": "number",
+            "title": "Upper",
+            "description": "Upper end of the 95% bootstrap interval (Game pairs)."
+          },
+          "is_provisional": {
+            "type": "boolean",
+            "title": "Is Provisional",
+            "description": "Fewer than 10 finished Games."
+          }
+        },
+        "type": "object",
+        "required": [
+          "rating",
+          "lower",
+          "upper",
+          "is_provisional"
+        ],
+        "title": "RatingResponse",
+        "description": "A Bradley-Terry Rating on the Elo scale (Experiment mean 1500), with its 95% interval."
+      },
       "RefereeSettingsResponse": {
         "properties": {
           "nodes": {
@@ -3429,6 +3747,26 @@
         ],
         "title": "RefereeSettingsResponse",
         "description": "The Referee settings an Evaluation set was made with."
+      },
+      "ResultsAgentResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "ResultsAgentResponse",
+        "description": "An Agent of the Experiment: its id and name."
       },
       "RunningGameResponse": {
         "properties": {

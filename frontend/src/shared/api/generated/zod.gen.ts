@@ -167,6 +167,21 @@ export const zHarnessPreviewResponse = z.object({
 export type HarnessPreviewResponse = z.infer<typeof zHarnessPreviewResponse>
 
 /**
+ * HeadToHeadResponse
+ *
+ * One cell of the head-to-head matrix: ``agent_id``'s results against ``opponent_id``.
+ */
+export const zHeadToHeadResponse = z.object({
+  agent_id: z.uuid(),
+  opponent_id: z.uuid(),
+  wins: z.int(),
+  draws: z.int(),
+  losses: z.int(),
+})
+
+export type HeadToHeadResponse = z.infer<typeof zHeadToHeadResponse>
+
+/**
  * HealthResponse
  *
  * Service status reported by ``GET /api/health``.
@@ -349,6 +364,20 @@ export const zQueuedGamesResponse = z.object({
 export type QueuedGamesResponse = z.infer<typeof zQueuedGamesResponse>
 
 /**
+ * RatingResponse
+ *
+ * A Bradley-Terry Rating on the Elo scale (Experiment mean 1500), with its 95% interval.
+ */
+export const zRatingResponse = z.object({
+  rating: z.number(),
+  lower: z.number(),
+  upper: z.number(),
+  is_provisional: z.boolean(),
+})
+
+export type RatingResponse = z.infer<typeof zRatingResponse>
+
+/**
  * RefereeSettingsResponse
  *
  * The Referee settings an Evaluation set was made with.
@@ -361,6 +390,59 @@ export const zRefereeSettingsResponse = z.object({
 })
 
 export type RefereeSettingsResponse = z.infer<typeof zRefereeSettingsResponse>
+
+/**
+ * ResultsAgentResponse
+ *
+ * An Agent of the Experiment: its id and name.
+ */
+export const zResultsAgentResponse = z.object({
+  id: z.uuid(),
+  name: z.string(),
+})
+
+export type ResultsAgentResponse = z.infer<typeof zResultsAgentResponse>
+
+/**
+ * LeaderboardRowResponse
+ *
+ * One Agent's line on the leaderboard, over the Experiment's finished Games.
+ *
+ * A rate is ``null`` when there is nothing to divide by (no Turns, or no judged Moves).
+ */
+export const zLeaderboardRowResponse = z.object({
+  agent: zResultsAgentResponse,
+  games: z.int(),
+  wins: z.int(),
+  draws: z.int(),
+  losses: z.int(),
+  score: z.number(),
+  forfeits: z.int(),
+  rating: zRatingResponse,
+  accuracy: z.number().nullable(),
+  average_centipawn_loss: z.number().nullable(),
+  blunders_per_100_moves: z.number().nullable(),
+  illegal_move_attempts_per_100_turns: z.number().nullable(),
+  malformed_tool_calls_per_100_turns: z.number().nullable(),
+  tool_calls_per_turn: z.number().nullable(),
+  cost_per_move_usd: z.string().nullable(),
+  latency_per_turn_ms: z.number().nullable(),
+  move_classes: z.record(z.string(), z.int()),
+})
+
+export type LeaderboardRowResponse = z.infer<typeof zLeaderboardRowResponse>
+
+/**
+ * ExperimentResultsResponse
+ *
+ * The leaderboard (best Rating first) and the head-to-head cells of every pairing played.
+ */
+export const zExperimentResultsResponse = z.object({
+  leaderboard: z.array(zLeaderboardRowResponse),
+  head_to_head: z.array(zHeadToHeadResponse),
+})
+
+export type ExperimentResultsResponse = z.infer<typeof zExperimentResultsResponse>
 
 /**
  * RunningGameResponse

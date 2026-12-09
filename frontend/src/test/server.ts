@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw/http'
 import { setupServer } from 'msw/node'
 import { onTestFinished } from 'vitest'
 import { baseline, baselineGames, estimate, experiments } from './fixtures/experiments.ts'
+import { baselineResults } from './fixtures/results.ts'
 import { problem } from './fixtures/problems.ts'
 import { v1, v2 } from './fixtures/harnessVersions.ts'
 import { healthy } from './fixtures/health.ts'
@@ -26,6 +27,11 @@ export const defaultHandlers = [
   }),
   http.get('/api/experiments/:id/games', ({ params }) =>
     HttpResponse.json(params.id === baseline.id ? baselineGames : []),
+  ),
+  http.get('/api/experiments/:id/results', ({ params }) =>
+    HttpResponse.json(
+      params.id === baseline.id ? baselineResults : { leaderboard: [], head_to_head: [] },
+    ),
   ),
   http.post('/api/experiments/estimate', () => HttpResponse.json(estimate)),
   http.post('/api/experiments/:id/game-pairs/estimate', () => HttpResponse.json(estimate)),

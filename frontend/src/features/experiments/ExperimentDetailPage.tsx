@@ -4,6 +4,7 @@ import { useExperiment, useExperimentGames, type Experiment } from './api.ts'
 import { agentColumns } from './components/agentColumns.tsx'
 import { gameColumns } from './components/gameColumns.tsx'
 import { QueuePairsForm } from './components/QueuePairsForm.tsx'
+import { ResultsTab } from './components/ResultsTab.tsx'
 import { gameCount, statusLabel } from './status.ts'
 import { DataTable } from '@/shared/components/DataTable.tsx'
 import { Page } from '@/shared/components/Page.tsx'
@@ -13,7 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs.tsx'
 /**
  * The main working screen (product design §2, #30): one Experiment, its spend against its
  * Spending cap, and the tabs Agents, Games (the list, and queueing Game pairs), Results and Cost.
- * Results and Cost are filled by later tickets.
+ * Cost is filled by a later ticket.
  */
 export function ExperimentDetailPage(): ReactElement {
   const { experimentId = '' } = useParams()
@@ -57,7 +58,7 @@ export function ExperimentDetailPage(): ReactElement {
           <GamesList experiment={shown} />
         </TabsContent>
         <TabsContent value="results">
-          <ToCome what="The leaderboard, move-quality and tool-use charts" />
+          <ResultsTab experiment={shown} />
         </TabsContent>
         <TabsContent value="cost">
           <ToCome what="The cost by Agent and by Game" />
