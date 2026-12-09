@@ -3752,8 +3752,9 @@ tables.
 
 **Open questions:**
 
-- **Should the screens poll?** The Cost tab re-reads every 3 s while the Experiment is `active`, and
-  once more when it stops. The Spending screen re-reads only on focus. Is that enough while an
-  Experiment runs in another tab?
+- ~~Should the screens poll?~~ **Settled the same day:** the owner kept the Spending screen
+  re-reading on window focus only. The queue status line already shows the running total. The
+  owner also confirmed the rest of research design §20 as built: Aborted Games count, and cost per
+  Move is unknown when a call had no price.
 - **A spend-over-time chart** (cumulative spend by day against the cap) would show the burn rate.
   It is not in product design §2, so it was left out.
