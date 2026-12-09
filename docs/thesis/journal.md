@@ -3479,8 +3479,12 @@ unverified, the price says so in words.
   into code with their date because the check spends tokens and runs by hand.
 - **The Tier is derived, not stored.** The glossary defines Tier 1 as non-reasoning and Tier 2 as
   reasoning. Storing both the reasoning mode and the Tier would let them disagree.
-- **A plain table, not TanStack Table.** Three rows with nothing to sort or filter did not justify a
-  new dependency. The leaderboard will need it, and will bring it then.
+- **The first TanStack data table.** The first draft was a plain HTML table: three rows with nothing
+  to filter. The owner asked for TanStack Table, as ADR-0014 and the UI conventions say, so the
+  Models screen now brings it in for the leaderboards to reuse. The column definitions are in their
+  own file, and the Tier column sorts. The package is TanStack Table **v9**, whose features are
+  opt-in (`tableFeatures({ rowSortingFeature, … })`) and whose column helper takes the features
+  type first. Most examples online are still v8 (`getCoreRowModel`, `sortingFn`).
 
 **What was surprising:**
 

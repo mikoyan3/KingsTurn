@@ -12,7 +12,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   (with its date) and its current Price table entry (`null` when there is none), marked unverified
   while the table is. The lineup and the check results live in `domain/lineup.py`, which the
   model-access check now reads too; the screen lists what the API serves, with nothing about the
-  lineup written in the frontend. The API contract is regenerated.
+  lineup written in the frontend. The screen is the first TanStack data table
+  (`@tanstack/react-table` v9 on the shadcn `table` primitives), sortable by Tier. The API
+  contract is regenerated.
 
 - Queueing Games is safe to retry, and the list endpoints page (#166, spec #146, audit API-6,
   ADR-0031). `POST /api/games` and `POST /api/experiments/{id}/game-pairs` take an optional

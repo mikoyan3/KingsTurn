@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
 import { describe, expect, it } from 'vitest'
 import { App } from '@/app/App.tsx'
@@ -87,6 +88,30 @@ describe('Models', () => {
       'Model-access check': 'Reachable, no native tool calls (03-12-2026)',
       'Price per 1M tokens (in / out)': '$1.10 / $4.40, reasoning $8.00 Price table v2',
     })
+  })
+
+  it('sorts the lineup by Tier, highest first, then lowest first', async () => {
+    const user = userEvent.setup()
+    openModels()
+    const table = await screen.findByRole('table', { name: 'Model lineup' })
+    const deployments = () =>
+      within(table)
+        .getAllByRole('rowheader')
+        .map((header) => header.textContent)
+
+    await user.click(within(table).getByRole('button', { name: 'Tier' }))
+    expect(within(table).getByRole('columnheader', { name: 'Tier' })).toHaveAttribute(
+      'aria-sort',
+      'descending',
+    )
+    expect(deployments()).toEqual(['gpt-oss-120b', 'gpt-4.1-mini'])
+
+    await user.click(within(table).getByRole('button', { name: 'Tier' }))
+    expect(within(table).getByRole('columnheader', { name: 'Tier' })).toHaveAttribute(
+      'aria-sort',
+      'ascending',
+    )
+    expect(deployments()).toEqual(['gpt-4.1-mini', 'gpt-oss-120b'])
   })
 
   it('says so when the lineup cannot be loaded', async () => {

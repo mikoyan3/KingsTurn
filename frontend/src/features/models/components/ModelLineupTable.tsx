@@ -1,94 +1,99 @@
+import { useTable } from '@tanstack/react-table'
+import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 import type { ReactElement } from 'react'
 import type { Model } from '../api.ts'
-import { formatDate } from '@/shared/lib/format.ts'
+import { lineupColumns, lineupFeatures } from './lineupColumns.tsx'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/shared/ui/table.tsx'
 
-/** The model-access check result in words, with the date of the run. */
-function accessCheckText(check: Model['access_check']): string {
-  if (check === null) return 'Not checked'
-  const when = `(${formatDate(check.checked_on)})`
-  if (!check.reachable) return `Not reachable ${when}`
-  return check.native_tool_calls
-    ? `Reachable, native tool calls work ${when}`
-    : `Reachable, no native tool calls ${when}`
-}
+const ARIA_SORT = { asc: 'ascending', desc: 'descending' } as const
 
-/** The Model's current Price table entry; an unverified table is marked as such, in words. */
-function PriceCell({ price }: Readonly<{ price: Model['price'] }>): ReactElement {
-  if (price === null) {
-    return <span className="text-muted-foreground">No price: its costs are unknown</span>
-  }
-  const reasoning =
-    price.reasoning_per_million === null ? '' : `, reasoning $${price.reasoning_per_million}`
-  return (
-    <>
-      <span className="tabular-nums">
-        ${price.input_per_million} / ${price.output_per_million}
-        {reasoning}
-      </span>{' '}
-      <span className="block text-xs text-muted-foreground">
-        Price table {price.price_table_version}
-        {!price.verified && (
-          <>
-            , <strong className="font-medium text-foreground">unverified</strong>
-          </>
-        )}
-      </span>
-    </>
-  )
+/** Classes that tie a column to its content: numbers line up, the deployment reads as an id. */
+const CELL_CLASSES: Partial<Record<string, string>> = {
+  deployment: 'font-mono',
+  tier: 'tabular-nums',
 }
 
 /**
- * The lineup as a table, in the API's order. A handful of rows with nothing to sort, so a plain
- * table rather than a TanStack data table.
+ * The lineup as a TanStack data table (shadcn data-table pattern, columns in `lineupColumns.tsx`),
+ * in the API's order until a sortable header is clicked. The deployment cell is each row's header.
  */
 export function ModelLineupTable({ models }: Readonly<{ models: readonly Model[] }>): ReactElement {
+  const table = useTable({
+    key: 'model-lineup',
+    features: lineupFeatures,
+    columns: lineupColumns,
+    data: models,
+  })
+
   return (
-    <table
-      aria-label="Model lineup"
-      className="w-full border-collapse text-left text-sm [&_td]:px-3 [&_td]:py-2 [&_td]:align-top [&_th]:px-3 [&_th]:py-2 [&_th]:align-top"
-    >
-      <thead className="border-b text-muted-foreground">
-        <tr>
-          <th scope="col" className="font-medium">
-            Deployment
-          </th>
-          <th scope="col" className="font-medium">
-            Family
-          </th>
-          <th scope="col" className="font-medium">
-            Tier
-          </th>
-          <th scope="col" className="font-medium">
-            Reasoning
-          </th>
-          <th scope="col" className="font-medium">
-            Tool-call protocols
-          </th>
-          <th scope="col" className="font-medium">
-            Model-access check
-          </th>
-          <th scope="col" className="font-medium">
-            Price per 1M tokens (in / out)
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {models.map((model) => (
-          <tr key={model.deployment} className="border-b last:border-b-0">
-            <th scope="row" className="font-mono font-normal">
-              {model.deployment}
-            </th>
-            <td>{model.family}</td>
-            <td className="tabular-nums">{model.tier}</td>
-            <td>{model.reasoning ? 'Yes' : 'No'}</td>
-            <td>{model.protocols.join(', ')}</td>
-            <td>{accessCheckText(model.access_check)}</td>
-            <td>
-              <PriceCell price={model.price} />
-            </td>
-          </tr>
+    <Table aria-label="Model lineup">
+      <TableHeader>
+        {table.getHeaderGroups().map((group) => (
+          <TableRow key={group.id}>
+            {group.headers.map((header) => {
+              const sorted = header.column.getIsSorted()
+              return (
+                <TableHead
+                  key={header.id}
+                  scope="col"
+                  className="align-top whitespace-normal text-muted-foreground"
+                  aria-sort={sorted ? ARIA_SORT[sorted] : undefined}
+                >
+                  {header.column.getCanSort() ? (
+                    <button
+                      type="button"
+                      onClick={header.column.getToggleSortingHandler()}
+                      className="inline-flex items-center gap-1 rounded-sm font-medium hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    >
+                      <table.FlexRender header={header} />
+                      {sorted === 'desc' ? (
+                        <ArrowDown aria-hidden className="size-3.5" />
+                      ) : sorted === 'asc' ? (
+                        <ArrowUp aria-hidden className="size-3.5" />
+                      ) : (
+                        <ArrowUpDown aria-hidden className="size-3.5" />
+                      )}
+                    </button>
+                  ) : (
+                    <table.FlexRender header={header} />
+                  )}
+                </TableHead>
+              )
+            })}
+          </TableRow>
         ))}
-      </tbody>
-    </table>
+      </TableHeader>
+      <TableBody>
+        {table.getRowModel().rows.map((row) => (
+          <TableRow key={row.id}>
+            {row.getAllCells().map((cell) =>
+              cell.column.id === 'deployment' ? (
+                <th
+                  key={cell.id}
+                  scope="row"
+                  className="p-2 text-left align-top font-mono font-normal"
+                >
+                  <table.FlexRender cell={cell} />
+                </th>
+              ) : (
+                <TableCell
+                  key={cell.id}
+                  className={`align-top whitespace-normal ${CELL_CLASSES[cell.column.id] ?? ''}`}
+                >
+                  <table.FlexRender cell={cell} />
+                </TableCell>
+              ),
+            )}
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   )
 }
