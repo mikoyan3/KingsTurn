@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactElement } from 'react'
 import { type HarnessVersion, useHarnessVersions } from './api.ts'
 import { HarnessComparison } from './components/HarnessComparison.tsx'
 import { HarnessPreviewPanel } from './components/HarnessPreviewPanel.tsx'
@@ -10,7 +10,7 @@ import { Page } from '@/shared/components/Page.tsx'
  * Harness versions (product design §7, #28): the list with change notes, "New version from this",
  * preview, a side-by-side comparison of two versions, and JSON export. Versions never change.
  */
-export function HarnessesPage() {
+export function HarnessesPage(): ReactElement {
   const versions = useHarnessVersions()
   const [source, setSource] = useState<HarnessVersion | null>(null)
   const [saved, setSaved] = useState<string | null>(null)

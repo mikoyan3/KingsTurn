@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, type ReactElement } from 'react'
 import { type HarnessDraft, usePreviewHarness } from '../api.ts'
 import { Button } from '@/shared/ui/button.tsx'
 
@@ -6,7 +6,7 @@ import { Button } from '@/shared/ui/button.tsx'
  * Preview (product design §7): the exact system prompt and Turn message a Model would receive for
  * the sample position under the draft as it stands, rendered by the API the way a Game renders it.
  */
-export function HarnessPreviewPanel({ draft }: { draft: HarnessDraft }) {
+export function HarnessPreviewPanel({ draft }: Readonly<{ draft: HarnessDraft }>): ReactElement {
   const preview = usePreviewHarness()
   const headingId = useId()
   const systemId = useId()

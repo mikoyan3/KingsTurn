@@ -1,5 +1,5 @@
 import { type QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, type ReactElement } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router'
 import { ExperimentsPage } from '@/features/experiments'
 import { HarnessesPage } from '@/features/harness-versions'
@@ -29,7 +29,7 @@ function ScreenLoading() {
  * Root component: server-state provider, client-side routes, app shell.
  * The query client is passed in so tests can use one with retries switched off.
  */
-export function App({ queryClient }: { queryClient: QueryClient }) {
+export function App({ queryClient }: Readonly<{ queryClient: QueryClient }>): ReactElement {
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
