@@ -971,3 +971,45 @@ defined?
 and the quality-vs-cost scatter already use per Move); finished Games only (hides spend); summing
 in the frontend from Game reads (one request per Game, and a second place for the money rule);
 showing unpriced calls as $0 without a count (looks free).
+
+## 21. What the Export bundle holds
+
+**Status:** built in #34 (2026-12-09) from product design §8. The points that section left open are
+decided here as built, and wait for the owner's confirmation.
+
+**Question:** Product design §8 names the bundle's six files. Which Games go in, judged by which
+Evaluation set, where do a Game's own facts (result, seed, times) live, and how is a figure kept
+reproducible?
+
+**Decision:**
+
+- **Games that are over are exported in full, Aborted ones too;** queued and running Games are only
+  listed. Every row carries `game_status`, so an analysis chooses what to count. The notebooks count
+  finished Games, as the Results tab does (§18).
+- **Each Game is judged by its oldest Evaluation set,** as in §18, in the bundle and in the single-Game
+  PGN. The PGN's `Annotator` header names the Engine and its nodes, because the Game viewer shows the
+  newest set by default and the two can differ.
+- **A Game's header lives in `experiment.json`,** in a `games` list. There is no seventh file.
+- **Every CSV and JSONL row repeats the Agent, Model and Harness version,** so each file can be grouped
+  on its own without a join.
+- **The configuration is written out, not only named:** full Harness versions with their lineage, the
+  suite's positions and the Price tables' prices. The metric definitions are named by version; their
+  formulas are in `experiments.md`.
+- **The bundle has a format version** (`kingsturn.experiment/1`). A notebook refuses a format it was not
+  written for.
+- **A notebook reads one bundle and writes the figure and its numbers.** CI runs it on a small committed
+  bundle of scripted Games, and a backend test fails if that sample's format drifts from the API's.
+
+**Why:**
+
+- **Aborted Games hold real model behaviour and real cost.** Leaving them out could not be undone by the
+  analysis; filtering them can.
+- **Half a Game would change between two exports** of the same Experiment. A Game that is over never does.
+- **The same Evaluation set everywhere** means a thesis figure and the Results tab show the same numbers.
+- **A bundle must outlive the code.** Versions alone would need this repository at the right commit.
+
+**Rejected:** exporting finished Games only; every Evaluation set of a Game (several judgements per Move
+would silently double counts in any analysis that forgot to filter); a `games.csv` (product design §8
+fixed six files, and the header fits the JSON); parsing the raw requests and responses into nested JSON
+(no longer the exact text the Provider was sent); the sample bundle from a real Experiment (its numbers
+could be mistaken for results, and they cannot be worked by hand).

@@ -13,7 +13,7 @@ The project is built incrementally: features are discovered as we go, so prefer 
 | --- | --- |
 | `backend/` | Python 3.13 API + match engine (FastAPI, python-chess, MCP). Hexagonal: `domain` → `application` → `adapters`. |
 | `frontend/` | React 19 + TypeScript SPA (Vite). |
-| `analysis/` | Notebooks that read Experiment Export bundles and regenerate thesis figures (created with the first export). |
+| `analysis/` | Notebooks that read Experiment Export bundles and regenerate thesis figures; a uv project of its own (`analysis/README.md`). |
 | `infra/` | Reserved for infrastructure as code (later export of the portal-built Azure setup). |
 | `docs/` | All documentation. Start at `docs/README.md`. |
 | `scripts/` | Dev tooling: bootstrap, GitHub issue-graph helpers (`scripts/gh/`). |

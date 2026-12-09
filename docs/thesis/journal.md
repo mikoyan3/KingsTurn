@@ -3758,3 +3758,47 @@ tables.
   Move is unknown when a call had no price.
 - **A spend-over-time chart** (cumulative spend by day against the cap) would show the burn rate.
   It is not in product design §2, so it was left out.
+
+## 2026-12-09: Export bundle, PGN download and the analysis folder (#34, from #14)
+
+**What was built:** An Experiment leaves the app as one zip, and a Game as one PGN file.
+`GET /api/experiments/{id}/export` serves `experiment.json`, `games.pgn`, `moves.csv`, `turns.csv`,
+`tool_calls.csv` and `model_calls.jsonl`; `GET /api/games/{id}/pgn` serves the annotated PGN. Both have a
+download link on their screen. `analysis/` is a small uv project of its own, with a first notebook that
+redraws the move-class distribution from a bundle. The format is documented in `experiments.md`, the
+choices in research design §21.
+
+**Why this way:**
+
+- **Built from the Game read model (ADR-0021), with no new port or query.** The read model was designed
+  for this consumer, and it was enough: costs, totals and flags come out as the API serves them.
+- **One Game in memory at a time.** Each model call stores its whole conversation, so the raw calls of a
+  large Experiment could exceed the API container's memory. A zip is written one file at a time, so
+  `model_calls.jsonl` (by far the largest) is compressed straight into it while the small files wait in a
+  temporary folder. The zip is finished on disk before the first byte is sent: a failure half way is then
+  an error message, not a broken file that looks like a good one.
+- **The notebooks do not import the backend.** They know only the documented format, as another
+  researcher would. The price is that a renamed column would go unnoticed, so a backend test compares the
+  committed sample bundle's columns with a fresh export.
+
+**Surprises / problems:**
+
+- **The viewer and the results use different Evaluation sets by default** (newest and oldest). The PGN
+  follows the results. It now says in its `Annotator` header who judged it.
+- **PGN writes Evaluations from White's view,** KingsTurn stores them from the side to move's. The test
+  expects literal comments worked by hand, with both a White and a Black Move, so a wrong sign fails.
+- **python-chess writes a double quote in a header unescaped,** which ends the value early in other
+  parsers. Harness version names may contain one, so it is replaced by a single quote.
+- **Matplotlib's SVG differs on every run** (random ids and a date). With a fixed salt and no date the
+  same bundle gives the same file, so a changed figure in a diff means changed data.
+
+**AI-assisted development notes:** Built with `/implement` and `/tdd`. The seams came from the ticket's
+acceptance criteria: the API, a PGN parser, and the notebook run. The bundle's tests were written as one
+batch against the documented columns before the code, not one at a time.
+
+**Open questions:**
+
+- Research design §21 waits for the owner's confirmation.
+- The raw text of failed attempts (Infrastructure events) is not in the bundle, only their kinds. If the
+  thesis discusses Provider reliability, they need a file of their own and format version 2.
+- Should the figures used in the thesis be committed? `analysis/figures/` is git-ignored for now.

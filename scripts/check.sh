@@ -29,15 +29,20 @@ step "backend: ruff, format, mypy"
   uv run --quiet ruff check .
   uv run --quiet ruff format --check .
   uv run --quiet mypy
-  step "scripts and hooks: ruff"
-  uv run --quiet ruff check --config ../scripts/ruff.toml ../scripts ../.claude/hooks
-  uv run --quiet ruff format --config ../scripts/ruff.toml --check ../scripts ../.claude/hooks
+  step "scripts, hooks and analysis: ruff"
+  uv run --quiet ruff check --config ../scripts/ruff.toml ../scripts ../.claude/hooks ../analysis
+  uv run --quiet ruff format --config ../scripts/ruff.toml --check ../scripts ../.claude/hooks ../analysis
   if ! $fast; then
     step "backend: pytest"
     # --cov applies the coverage floor (`fail_under` in pyproject.toml), as CI does.
     uv run --quiet pytest -q --cov --cov-report=term:skip-covered
   fi
 )
+
+if ! $fast; then
+  step "analysis: the notebooks run on the sample bundle"
+  (cd analysis && uv run --quiet pytest -q)
+fi
 
 if [[ ! -d frontend/node_modules ]]; then
   # A fresh worktree has no node_modules. CI still runs these checks; `cd frontend; npm ci` enables them.

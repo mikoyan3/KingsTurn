@@ -60,6 +60,11 @@ function experimentPath(experimentId: string): string {
   return `/api/experiments/${encodeURIComponent(experimentId)}`
 }
 
+/** The URL that downloads the Experiment's Export bundle, a zip for the thesis analysis (#34). */
+export function exportBundleUrl(experimentId: string): string {
+  return `${experimentPath(experimentId)}/export`
+}
+
 /** Every Experiment with its Agents and their Harness versions (which carry the Turn budget). */
 export function useExperiments(): UseQueryResult<readonly Experiment[]> {
   return useQuery({

@@ -7,6 +7,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- The Export bundle, the PGN download and the `analysis/` folder (#34, spec #14).
+  `GET /api/experiments/{id}/export` serves an Experiment as one zip: `experiment.json` (full Harness
+  versions, Agents, Opening suite, evaluation setups, Price tables and every Game's header),
+  `games.pgn`, `moves.csv`, `turns.csv`, `tool_calls.csv` and `model_calls.jsonl`.
+  `GET /api/games/{id}/pgn` serves one Game as PGN, annotated with Evaluations, move classes and the
+  Referee's best moves. The Experiment screen and the Game viewer link to them. `analysis/` is a uv
+  project whose first notebook redraws the move-class distribution from a bundle; a new CI job runs
+  it on a committed sample bundle. The format is documented in `docs/thesis/experiments.md`.
+
 - The Spending screen and each Experiment's Cost tab (#33, spec #14). `GET /api/spending` serves
   the global spend against the global Spending cap, broken down by Experiment (each against its own
   cap) and by Model, with the current Price table version and the versions the stored costs used.

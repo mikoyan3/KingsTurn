@@ -45,6 +45,15 @@ describe('Experiment detail', () => {
     expect(within(agents).getAllByRole('cell', { name: 'baseline v1' })).toHaveLength(2)
   })
 
+  it('downloads the Export bundle', async () => {
+    openBaseline()
+
+    const link = await screen.findByRole('link', { name: 'Download Export bundle' })
+
+    expect(link).toHaveAttribute('href', `/api/experiments/${baseline.id}/export`)
+    expect(link).toHaveAttribute('download')
+  })
+
   it('lists the Games, each linking to the Game viewer', async () => {
     openBaseline()
 

@@ -41,3 +41,7 @@ Thumbs.db
 .claude/settings.local.json
 .claude/worktrees/
 .scratch/
+
+# Figures the analysis notebooks write; regenerated from an Export bundle
+analysis/figures/
+.ipynb_checkpoints/

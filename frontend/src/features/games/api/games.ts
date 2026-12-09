@@ -5,6 +5,11 @@ import { isGameLive, zGame, type Game } from './game.ts'
 /** How often an unfinished Game is re-fetched (product design §3: every 2–3 s). */
 export const GAME_POLL_INTERVAL_MS = 2500
 
+/** The URL that downloads a Game as an annotated PGN file (#34). */
+export function gamePgnUrl(gameId: string): string {
+  return `/api/games/${encodeURIComponent(gameId)}/pgn`
+}
+
 /** `GET /api/games/{id}` (backend `adapters/http/games.py`), parsed into a {@link Game}. */
 function fetchGame(gameId: string, signal?: AbortSignal): Promise<Game> {
   return getJson(`/api/games/${encodeURIComponent(gameId)}`, zGame, signal)
