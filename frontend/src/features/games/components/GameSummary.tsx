@@ -9,14 +9,17 @@ const COUNTED: MoveClass[] = ['great', 'best', 'inaccuracy', 'mistake', 'blunder
 /**
  * The Game in one glance (product design §4): its result, how it ended (with the Forfeit reason),
  * and, once the Referee has judged it, each Agent's Accuracy, average centipawn loss and move
- * classes, next to the Illegal move attempts from the trace.
+ * classes, next to the Illegal move attempts from the trace. When the Evaluation sets could not be
+ * loaded (`evaluationSetsError`) and none is shown, it says so instead of calling the Game unjudged.
  */
 export function GameSummary({
   game,
   evaluationSet,
+  evaluationSetsError,
 }: {
   game: Game
   evaluationSet: EvaluationSet | undefined
+  evaluationSetsError: Error | null
 }) {
   return (
     <section aria-labelledby="game-summary-title" className="flex flex-col gap-3">
@@ -31,6 +34,10 @@ export function GameSummary({
       </dl>
       {evaluationSet ? (
         <MoveQualityTable game={game} evaluationSet={evaluationSet} />
+      ) : evaluationSetsError ? (
+        <p role="alert" className="text-sm text-destructive">
+          {`The Referee's Evaluation sets could not be loaded: ${evaluationSetsError.message}`}
+        </p>
       ) : (
         <p className="text-sm text-muted-foreground">Not evaluated by the Referee yet.</p>
       )}

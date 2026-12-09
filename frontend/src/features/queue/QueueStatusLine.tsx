@@ -54,6 +54,11 @@ export function QueueStatusLine() {
       >
         {stopping ? 'Resume queue' : 'Stop after current Game'}
       </Button>
+      {control.isError && (
+        <span role="alert" className="text-destructive">
+          {`The queue could not be ${control.variables ? 'stopped' : 'resumed'}: ${control.error.message}`}
+        </span>
+      )}
     </section>
   )
 }

@@ -46,7 +46,13 @@ export function HarnessesPage() {
         </HarnessVersionForm>
       )}
       {versions.data && versions.data.length > 1 && <HarnessComparison versions={versions.data} />}
-      {versions.data && (
+      {versions.data?.length === 0 && (
+        <p role="status" className="text-sm text-muted-foreground">
+          There are no Harness versions yet. A new version is made from an existing one, and the
+          API&apos;s database migrations add the first ones.
+        </p>
+      )}
+      {versions.data && versions.data.length > 0 && (
         <HarnessVersionList
           versions={versions.data}
           onNewVersion={(version) => {

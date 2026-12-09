@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { delay } from 'msw'
 import { http, HttpResponse } from 'msw/http'
 import { describe, expect, it } from 'vitest'
 import { App } from '@/app/App.tsx'
@@ -31,11 +32,34 @@ describe('Harnesses', () => {
     expect(nth(items, 0)).toHaveTextContent('First version, 04-12-2026')
   })
 
+  it('says so when there are no Harness versions', async () => {
+    server.use(http.get('/api/harness-versions', () => HttpResponse.json([])))
+    openHarnesses()
+
+    expect(
+      await screen.findByText('There are no Harness versions yet.', { exact: false }),
+    ).toHaveRole('status')
+    expect(screen.queryByRole('list', { name: 'Harness versions' })).not.toBeInTheDocument()
+  })
+
+  it('keeps the visible text of each version action in its accessible name', async () => {
+    openHarnesses()
+
+    const newVersion = await screen.findByRole('button', {
+      name: 'New version from this (native-bare-v2)',
+    })
+    expect(newVersion).toHaveAccessibleName(expect.stringMatching(/^New version from this/))
+    const exportLink = screen.getByRole('link', { name: 'Export JSON (native-bare-v1)' })
+    expect(exportLink).toHaveAccessibleName(expect.stringMatching(/^Export JSON/))
+  })
+
   it('pre-fills the form from a version and suggests the next name', async () => {
     const user = userEvent.setup()
     openHarnesses()
 
-    await user.click(await screen.findByRole('button', { name: 'New version from native-bare-v2' }))
+    await user.click(
+      await screen.findByRole('button', { name: 'New version from this (native-bare-v2)' }),
+    )
 
     const form = screen.getByRole('form', { name: 'New version from native-bare-v2' })
     expect(within(form).getByLabelText('Name')).toHaveValue('native-bare-v3')
@@ -55,7 +79,9 @@ describe('Harnesses', () => {
     const requests = recordRequests()
     const user = userEvent.setup()
     openHarnesses()
-    await user.click(await screen.findByRole('button', { name: 'New version from native-bare-v2' }))
+    await user.click(
+      await screen.findByRole('button', { name: 'New version from this (native-bare-v2)' }),
+    )
 
     await user.click(screen.getByRole('button', { name: 'Save new version' }))
 
@@ -78,7 +104,9 @@ describe('Harnesses', () => {
     )
     const user = userEvent.setup()
     openHarnesses()
-    await user.click(await screen.findByRole('button', { name: 'New version from native-bare-v2' }))
+    await user.click(
+      await screen.findByRole('button', { name: 'New version from this (native-bare-v2)' }),
+    )
 
     await user.clear(screen.getByLabelText('Temperature'))
     await user.type(screen.getByLabelText('Temperature'), '0.2')
@@ -113,7 +141,9 @@ describe('Harnesses', () => {
     )
     const user = userEvent.setup()
     openHarnesses()
-    await user.click(await screen.findByRole('button', { name: 'New version from native-bare-v2' }))
+    await user.click(
+      await screen.findByRole('button', { name: 'New version from this (native-bare-v2)' }),
+    )
 
     await user.type(screen.getByLabelText('What changed and why'), 'Again.')
     await user.click(screen.getByRole('button', { name: 'Save new version' }))
@@ -138,7 +168,9 @@ describe('Harnesses', () => {
     )
     const user = userEvent.setup()
     openHarnesses()
-    await user.click(await screen.findByRole('button', { name: 'New version from native-bare-v2' }))
+    await user.click(
+      await screen.findByRole('button', { name: 'New version from this (native-bare-v2)' }),
+    )
 
     await user.selectOptions(screen.getByLabelText('Tool-call protocol'), 'text')
     await user.click(screen.getByRole('button', { name: 'Preview' }))
@@ -157,7 +189,7 @@ describe('Harnesses', () => {
   it('offers each version as a JSON download', async () => {
     openHarnesses()
 
-    const link = await screen.findByRole('link', { name: 'Export native-bare-v1 as JSON' })
+    const link = await screen.findByRole('link', { name: 'Export JSON (native-bare-v1)' })
     expect(link).toHaveAttribute('href', `/api/harness-versions/${v1.id}/export`)
     expect(link).toHaveAttribute('download')
   })
@@ -217,6 +249,22 @@ describe('Harnesses', () => {
     ).toEqual(['3', '5'])
   })
 
+  it('shows that the comparison is loading', async () => {
+    server.use(
+      http.get(`/api/harness-versions/${v1.id}/diff/${v2.id}`, async () => {
+        await delay('infinite')
+        return HttpResponse.json(null)
+      }),
+    )
+    const user = userEvent.setup()
+    openHarnesses()
+
+    await user.selectOptions(await screen.findByLabelText('Compare'), v1.id)
+    await user.selectOptions(screen.getByLabelText('with'), v2.id)
+
+    expect(await screen.findByText('Loading the comparison…')).toHaveRole('status')
+  })
+
   it('names the field the API refused', async () => {
     server.use(
       http.post('/api/harness-versions', () =>
@@ -231,7 +279,9 @@ describe('Harnesses', () => {
     )
     const user = userEvent.setup()
     openHarnesses()
-    await user.click(await screen.findByRole('button', { name: 'New version from native-bare-v2' }))
+    await user.click(
+      await screen.findByRole('button', { name: 'New version from this (native-bare-v2)' }),
+    )
 
     await user.type(screen.getByLabelText('What changed and why'), 'No calls.')
     await user.click(screen.getByRole('button', { name: 'Save new version' }))
@@ -255,7 +305,9 @@ describe('Harnesses', () => {
     )
     const user = userEvent.setup()
     openHarnesses()
-    await user.click(await screen.findByRole('button', { name: 'New version from native-bare-v2' }))
+    await user.click(
+      await screen.findByRole('button', { name: 'New version from this (native-bare-v2)' }),
+    )
 
     await user.type(screen.getByLabelText('What changed and why'), 'Longer prompt.')
     await user.click(screen.getByRole('button', { name: 'Save new version' }))
@@ -271,7 +323,9 @@ describe('Harnesses', () => {
     const user = userEvent.setup()
     openHarnesses()
 
-    await user.click(await screen.findByRole('button', { name: 'New version from native-bare-v2' }))
+    await user.click(
+      await screen.findByRole('button', { name: 'New version from this (native-bare-v2)' }),
+    )
 
     const form = screen.getByRole('form', { name: 'New version from native-bare-v2' })
     const maxLength = (label: string) =>
@@ -291,7 +345,9 @@ describe('Harnesses', () => {
     )
     const user = userEvent.setup()
     openHarnesses()
-    await user.click(await screen.findByRole('button', { name: 'New version from native-bare-v2' }))
+    await user.click(
+      await screen.findByRole('button', { name: 'New version from this (native-bare-v2)' }),
+    )
     await user.click(screen.getByRole('button', { name: 'Preview' }))
     await screen.findByRole('region', { name: 'Preview' })
 

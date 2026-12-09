@@ -414,6 +414,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Fixed
 
+- Every screen shows its loading, error and empty states (#157, spec #146, audit R-8, R-12, R-14,
+  R-15). The Harnesses screen says when there are no Harness versions; the comparison says it is
+  loading; the Game viewer says when the Referee's Evaluation sets could not be loaded instead of
+  "Not evaluated by the Referee yet"; the queue status line shows a stop or resume the API refused.
+  "New version from this" and "Export JSON" keep their visible text at the start of their accessible
+  names (WCAG 2.5.3), now followed by the version name in screen-reader text. Diff rows
+  are keyed by their content, and the chart's style injection says why it is safe.
 - A Turn message template is refused the same way at preview and at Game start (#154). One render
   helper turns every error `str.format` can raise into the same reason; a template such as
   `{fen[x]}` made preview answer 500 instead of 422, and a Game playing it recorded a bare

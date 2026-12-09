@@ -25,21 +25,16 @@ export function HarnessVersionList({
           </p>
           {version.change_note && <p className="mt-2 text-sm">{version.change_note}</p>}
           <div className="mt-3 flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              aria-label={`New version from ${version.name}`}
-              onClick={() => onNewVersion(version)}
-            >
-              New version from this
+            <Button variant="outline" size="sm" onClick={() => onNewVersion(version)}>
+              {/* The accessible name starts with the visible text (WCAG 2.5.3, Label in Name). */}
+              New version from this <span className="sr-only">({version.name})</span>
             </Button>
             <a
               href={harnessExportUrl(version.id)}
               download
-              aria-label={`Export ${version.name} as JSON`}
               className={buttonVariants({ variant: 'ghost', size: 'sm' })}
             >
-              Export JSON
+              Export JSON <span className="sr-only">({version.name})</span>
             </a>
           </div>
         </li>
