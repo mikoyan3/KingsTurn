@@ -92,7 +92,8 @@ backend/src/kingsturn/
                  spending: the Spending caps check; opening_suite; opening_book (parses and looks up);
                  referee: Referee settings; move_quality: Move quality metrics v1;
                  evaluations: the Evaluation set of a Game; ratings: Bradley-Terry Ratings with
-                 the virtual-draw prior and the Game-pair bootstrap (#31)
+                 the virtual-draw prior and the Game-pair bootstrap (#31); game_phases (opening,
+                 middlegame or endgame of a position, #32)
   application/   agent_loop (one Turn), model_call_recording (one model call's trace records),
                  text_protocol (what the Model is told under `text`), turn_tools (BoardTurnTools:
                  the Tool functions, each returning a Tool call outcome), tool_call_outcome (the
@@ -104,7 +105,8 @@ backend/src/kingsturn/
                  a finished Game judged by the Referee), harness_versions (preview, new version);
                  experiments (creating an Experiment, reusing or creating its Agents; the
                  pre-start estimate before it exists, #30); experiment_results (an Experiment's
-                 leaderboard and head-to-head matrix, #31);
+                 leaderboard and head-to-head matrix, #31; per-phase Accuracy, tool use, tool
+                 sequences, Illegal attempts by move number, #32);
                  game_read_model (the Game read model: a Game with its Turns and their trace, read
                  back with its totals, #105);
                  ports/: model_client (ModelClient, async, ADR-0015), tools (ToolServer, ToolSession,
@@ -186,8 +188,11 @@ frontend/src/
                        queue Game pairs, its results) · status.ts (Experiment status labels, Game count) ·
                        components/ (experiment, Agent and Game columns; QueuePairsForm;
                        EstimateLine, the pre-start estimate against the caps, #27; ResultsTab with
-                       leaderboardColumns, HeadToHeadMatrix and MoveClassChart, #31) ·
-                       resultsFormat.ts (how the Results tab writes its numbers)
+                       leaderboardColumns, HeadToHeadMatrix and MoveClassChart, #31;
+                       PhaseAccuracyChart, ToolUseHeatmap, ToolSequencesTable,
+                       QualityCostScatter, IllegalByMoveChart, each chart in a ChartFigure with its
+                       data table and downloads, #32) · resultsFormat.ts (how the Results tab
+                       writes its numbers) · chartExport.ts (a chart as a light-theme SVG or PNG)
     models/            index.ts · ModelsPage (/models) · api.ts (useModels: the lineup, re-read
                        on window focus) · components/ (lineupColumns, the data table's column
                        definitions; PriceCell, AccessCheckCell)

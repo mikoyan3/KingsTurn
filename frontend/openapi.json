@@ -2142,6 +2142,16 @@
         "title": "GameCreatedResponse",
         "description": "The Game that was queued. Poll ``GET /api/games/{id}`` for its progress."
       },
+      "GamePhase": {
+        "type": "string",
+        "enum": [
+          "opening",
+          "middlegame",
+          "endgame"
+        ],
+        "title": "GamePhase",
+        "description": "A phase of the Game. The values are served by the API."
+      },
       "GameResponse": {
         "properties": {
           "id": {
@@ -3023,6 +3033,11 @@
             "title": "Forfeits",
             "description": "Games this Agent lost by a Forfeit."
           },
+          "turns": {
+            "type": "integer",
+            "title": "Turns",
+            "description": "Its Turns in the finished Games."
+          },
           "rating": {
             "$ref": "#/components/schemas/RatingResponse"
           },
@@ -3094,6 +3109,30 @@
             "title": "Tool Calls Per Turn",
             "description": "Skipped tool calls are not counted."
           },
+          "tool_calls_per_turn_by_tool": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Tool Calls Per Turn By Tool",
+            "description": "Its calls of each Tool per Turn, by the name the Model called (Malformed calls too, so a Tool the Harness lacks can appear); only names it called, skipped calls not counted."
+          },
+          "tool_sequences": {
+            "items": {
+              "$ref": "#/components/schemas/ToolSequenceResponse"
+            },
+            "type": "array",
+            "title": "Tool Sequences",
+            "description": "Its 5 most common sequences of tool calls in a Turn, most Turns first, ties by name. Skipped calls are left out."
+          },
+          "illegal_move_attempts_by_move_number": {
+            "items": {
+              "$ref": "#/components/schemas/MoveNumberResponse"
+            },
+            "type": "array",
+            "title": "Illegal Move Attempts By Move Number",
+            "description": "Its Turns and Illegal move attempts on each move number it played, lowest first: the rate per Turn on a move number shows whether it loses track of the board as the Game goes on."
+          },
           "cost_per_move_usd": {
             "anyOf": [
               {
@@ -3128,6 +3167,24 @@
             "type": "object",
             "title": "Move Classes",
             "description": "How many of its judged Moves fell in each move class."
+          },
+          "accuracy_by_phase": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/GamePhase"
+            },
+            "type": "object",
+            "title": "Accuracy By Phase",
+            "description": "Mean Accuracy of its judged Moves in each phase of the Game, by the position before the Move: endgame with at most 6 queens, rooks, bishops and knights left, else opening to move 10, else middlegame. ``null`` for a phase with no judged Move."
           }
         },
         "type": "object",
@@ -3139,6 +3196,7 @@
           "losses",
           "score",
           "forfeits",
+          "turns",
           "rating",
           "accuracy",
           "average_centipawn_loss",
@@ -3146,9 +3204,13 @@
           "illegal_move_attempts_per_100_turns",
           "malformed_tool_calls_per_100_turns",
           "tool_calls_per_turn",
+          "tool_calls_per_turn_by_tool",
+          "tool_sequences",
+          "illegal_move_attempts_by_move_number",
           "cost_per_move_usd",
           "latency_per_turn_ms",
-          "move_classes"
+          "move_classes",
+          "accuracy_by_phase"
         ],
         "title": "LeaderboardRowResponse",
         "description": "One Agent's line on the leaderboard, over the Experiment's finished Games.\n\nA rate is ``null`` when there is nothing to divide by (no Turns, or no judged Moves)."
@@ -3355,6 +3417,31 @@
         ],
         "title": "MoveClass",
         "description": "The class of a Move. The stored strings never change."
+      },
+      "MoveNumberResponse": {
+        "properties": {
+          "move_number": {
+            "type": "integer",
+            "title": "Move Number",
+            "description": "The move number of the position before the Turn."
+          },
+          "turns": {
+            "type": "integer",
+            "title": "Turns"
+          },
+          "illegal_move_attempts": {
+            "type": "integer",
+            "title": "Illegal Move Attempts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "move_number",
+          "turns",
+          "illegal_move_attempts"
+        ],
+        "title": "MoveNumberResponse",
+        "description": "An Agent's Turns on one move number and the Illegal move attempts made in them."
       },
       "NewExperimentEstimateRequest": {
         "properties": {
@@ -4064,6 +4151,29 @@
         ],
         "title": "ToolCallValidity",
         "description": "What a tool call counted as."
+      },
+      "ToolSequenceResponse": {
+        "properties": {
+          "tools": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tools",
+            "description": "Tool names in call order; empty for no tool call."
+          },
+          "turns": {
+            "type": "integer",
+            "title": "Turns"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tools",
+          "turns"
+        ],
+        "title": "ToolSequenceResponse",
+        "description": "A sequence of tool calls in one Turn and how many of the Agent's Turns made it."
       },
       "TotalsResponse": {
         "properties": {

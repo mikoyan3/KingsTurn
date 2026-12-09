@@ -19,7 +19,7 @@ from typing import Any
 import pytest
 
 from app_client import AppClient, app_client, wait_until_over
-from fakes import FakeModelClient, FakeReferee, submit_move
+from fakes import FakeModelClient, FakeReferee, Reply, submit_move, tool_call
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.seed import EXPERIMENT_ID, seed_slice_one
 from known_games import FOOLS_MATE, FOOLS_MATE_LINES
@@ -120,6 +120,7 @@ def test_rates_are_per_turn_and_per_100_turns(played: dict[str, Any]) -> None:
     # 4 Illegal move attempts (1 in g2, 3 in g3). L: 5 Turns, 5 Moves, 5 model calls.
     g, l_ = row(played, G), row(played, L)
 
+    assert (g["turns"], l_["turns"]) == (5, 5)
     assert g["illegal_move_attempts_per_100_turns"] == pytest.approx(80)
     assert l_["illegal_move_attempts_per_100_turns"] == pytest.approx(0)
     assert g["malformed_tool_calls_per_100_turns"] == pytest.approx(0)
@@ -138,6 +139,21 @@ def test_cost_per_move_is_the_agents_spend_over_its_moves(played: dict[str, Any]
     # Llama: 120 x $0.71/M = $0.0000852 per call, 5 calls over 5 Moves.
     assert Decimal(row(played, G)["cost_per_move_usd"]) == Decimal("0.000144")
     assert Decimal(row(played, L)["cost_per_move_usd"]) == Decimal("0.0000852")
+
+
+def test_illegal_attempts_are_counted_by_the_move_number_of_their_turn(
+    played: dict[str, Any],
+) -> None:
+    # G's Turns on move 1: White in g1, Black in g2 (1 attempt) and g3 (3, then the Forfeit); on
+    # move 2: g1 and g2. L's Turns on move 1: g1, g2, g3; on move 2: g1 and g2.
+    assert row(played, G)["illegal_move_attempts_by_move_number"] == [
+        {"move_number": 1, "turns": 3, "illegal_move_attempts": 4},
+        {"move_number": 2, "turns": 2, "illegal_move_attempts": 0},
+    ]
+    assert row(played, L)["illegal_move_attempts_by_move_number"] == [
+        {"move_number": 1, "turns": 3, "illegal_move_attempts": 0},
+        {"move_number": 2, "turns": 2, "illegal_move_attempts": 0},
+    ]
 
 
 def test_move_quality_comes_from_each_games_evaluation_set(played: dict[str, Any]) -> None:
@@ -185,6 +201,67 @@ def test_accuracy_is_the_mean_of_the_agents_per_move_accuracy(api: AppClient) ->
     for model in (G, L):
         accuracies = per_move[ids[model]]
         assert row(body, model)["accuracy"] == pytest.approx(sum(accuracies) / len(accuracies))
+
+
+def test_accuracy_by_phase_puts_every_fools_mate_move_in_the_opening(api: AppClient) -> None:
+    # Fool's mate never leaves move 2 with all pieces on the board: no middlegame, no endgame.
+    game_ids = [play(api, G, L), play(api, L, G), play(api, L, G)]
+    ids = agent_ids(api)
+    per_move: dict[str, list[float]] = {ids[G]: [], ids[L]: []}
+    for game_id in game_ids:
+        game = api.get(f"/api/games/{game_id}").json()
+        [evaluation] = api.get(f"/api/games/{game_id}/evaluations").json()
+        for move in evaluation["moves"]:
+            per_move[game[f"{move['color']}_agent"]["id"]].append(move["accuracy"])
+
+    body = results(api)
+
+    for model in (G, L):
+        accuracies = per_move[ids[model]]
+        assert row(body, model)["accuracy_by_phase"] == {
+            "opening": pytest.approx(sum(accuracies) / len(accuracies)),
+            "middlegame": None,
+            "endgame": None,
+        }
+
+
+@pytest.fixture
+def looked(database: Database) -> Iterator[AppClient]:
+    """Fool's mate, G White, L Black. G's first Turn calls ``get_board`` before its move: the seeded
+    bare Harness has no such Tool, so the call is Malformed, but it is still a call of that name."""
+    seed_slice_one(database)
+    script = [
+        Reply(tool_calls=(tool_call("get_board", {}),)),
+        *(submit_move(move) for move in FOOLS_MATE),
+    ]
+    with app_client(
+        database, FakeModelClient(script), referee=FakeReferee(FOOLS_MATE_LINES)
+    ) as client:
+        play(client, G, L)
+        yield client
+
+
+def test_tool_use_counts_calls_of_each_tool_per_turn(looked: AppClient) -> None:
+    # G: 2 Turns, get_board once and submit_move twice. L: 2 Turns, submit_move twice.
+    body = results(looked)
+
+    assert row(body, G)["tool_calls_per_turn_by_tool"] == {
+        "get_board": pytest.approx(0.5),
+        "submit_move": pytest.approx(1),
+    }
+    assert row(body, L)["tool_calls_per_turn_by_tool"] == {"submit_move": pytest.approx(1)}
+
+
+def test_tool_sequences_list_each_turns_calls_in_order_most_common_first(
+    looked: AppClient,
+) -> None:
+    body = results(looked)
+
+    assert row(body, G)["tool_sequences"] == [
+        {"tools": ["get_board", "submit_move"], "turns": 1},
+        {"tools": ["submit_move"], "turns": 1},
+    ]
+    assert row(body, L)["tool_sequences"] == [{"tools": ["submit_move"], "turns": 2}]
 
 
 def test_the_head_to_head_matrix_counts_each_agents_results_against_each_other(

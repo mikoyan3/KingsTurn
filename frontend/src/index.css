@@ -87,12 +87,21 @@
   --border: oklch(0 0 0 / 10%);
   --input: oklch(0 0 0 / 15%);
   --ring: #2f5bea;
-  /* Chart series stay apart from the accent colours (skill: chart tokens). Tuned with the first chart. */
-  --chart-1: oklch(0.6 0.13 200);
-  --chart-2: oklch(0.55 0.15 150);
-  --chart-3: oklch(0.6 0.16 330);
-  --chart-4: oklch(0.65 0.14 90);
-  --chart-5: oklch(0.5 0.1 260);
+  /* Chart series, in this fixed order: aqua, violet, yellow, magenta (#32). Apart from the accents
+     (blue, orange), so slots 1-2 of the dataviz skill's reference palette are skipped. Validated
+     with its validator: adjacent CVD ΔE >= 17 in light and >= 14.6 in dark; in light, three slots
+     sit below 3:1 on the background, so every chart with series also shows its data table.
+     --chart-5 is the neutral "Other" series. */
+  --chart-1: #00b894;
+  --chart-2: #6a4ce2;
+  --chart-3: #f2a600;
+  --chart-4: #ee7fac;
+  --chart-5: #8a8d9c;
+  /* Game phases (#32): an ordinal one-hue violet ramp, opening light to endgame dark (validated:
+     monotone lightness, light end 2.3:1 on the background). */
+  --phase-opening: #b09de9;
+  --phase-middlegame: #8460d2;
+  --phase-endgame: #572e9d;
   --radius: 0.625rem;
   --sidebar: #f4f4ef;
   --sidebar-foreground: #111114;
@@ -145,11 +154,14 @@
     --border: oklch(1 0 0 / 12%);
     --input: oklch(1 0 0 / 15%);
     --ring: #f97316;
-    --chart-1: oklch(0.75 0.12 200);
-    --chart-2: oklch(0.75 0.14 150);
-    --chart-3: oklch(0.72 0.15 330);
-    --chart-4: oklch(0.82 0.13 90);
-    --chart-5: oklch(0.7 0.1 260);
+    --chart-1: #00a888;
+    --chart-2: #9887ef;
+    --chart-3: #d28e05;
+    --chart-4: #e24d8b;
+    --chart-5: #8a8fb0;
+    --phase-opening: #d4c9fb;
+    --phase-middlegame: #a58de6;
+    --phase-endgame: #7b57c8;
     --move-good: #4a4f6a;
     --sidebar: #181d3d;
     --sidebar-foreground: #ffffff;

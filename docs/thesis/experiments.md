@@ -847,6 +847,28 @@ Lichess source (`lila/modules/analyse/.../AccuracyPercent.scala`, `scalachess/..
   and the move-class counts are over the Agent's Moves in the **oldest** Evaluation set of each finished
   Game (Referee settings v1).
 
+### Results views 4–8, as applied (2026-12-09, #32)
+
+`backend/src/kingsturn/domain/game_phases.py`, `application/experiment_results.py`; served in each
+leaderboard row of `GET /api/experiments/{id}/results`. Reasoning in research design §19. Same
+finished Games and oldest Evaluation sets as the leaderboard.
+
+- **`accuracy_by_phase`:** mean Accuracy of the Agent's judged Moves in each phase of the position
+  before the Move. Endgame: at most 6 queens, rooks, bishops and knights on the board, both sides
+  together. Opening: otherwise, full-move number ≤ 10. Middlegame: the rest. `null` for a phase with
+  no judged Move.
+- **`tool_calls_per_turn_by_tool`:** the Agent's calls of each Tool name over its Turns. Skipped
+  calls are left out; Malformed and Illegal-move calls count, under the name the Model called.
+- **`tool_sequences`:** the Agent's 5 most common sequences of tool-call names in a Turn (skipped
+  calls left out; no call = the empty sequence), most Turns first, ties by name.
+- **`illegal_move_attempts_by_move_number`:** per full-move number of the position before the Turn
+  (FEN field 6), the Agent's Turns and Illegal move attempts. The chart pools them in bands of
+  10 moves (1–10, 11–20, …) and shows attempts per 100 Turns in each band.
+- **`turns`:** the Agent's Turns in the finished Games (the base of every per-Turn rate).
+- **Quality vs cost:** `accuracy` against `cost_per_move_usd`, cost on a log axis; Agents with no
+  Accuracy or no known non-zero cost are left out and named.
+- **Figures:** SVG or PNG (2×) from each chart's Download buttons, always in the light theme.
+
 ## Referee settings
 
 | Setting | Value |

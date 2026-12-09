@@ -7,6 +7,7 @@ are compared fairly. A rate is ``None`` when there is nothing to divide by.
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from decimal import Decimal
+from statistics import fmean
 from uuid import UUID
 
 from kingsturn.application.game_queue import NoSuchExperiment
@@ -14,13 +15,19 @@ from kingsturn.application.ports.experiment_results import (
     NO_PLAY,
     AgentPlay,
     ExperimentAgent,
+    JudgedMove,
+    MoveNumberPlay,
     ResultsRepository,
 )
+from kingsturn.domain.game_phases import GamePhase, game_phase
 from kingsturn.domain.move_quality import MoveClass, MoveQualityTotals, totals
 from kingsturn.domain.ratings import Rating, ScoredGame, rate
 
+TOP_TOOL_SEQUENCES = 5
+"""How many of an Agent's most common tool sequences the results list."""
 _PER_100 = 100
 _NO_MOVES = totals(())
+_NO_PHASES: Mapping[GamePhase, float | None] = dict.fromkeys(GamePhase)
 
 
 @dataclass(frozen=True)
@@ -48,6 +55,14 @@ class Record:
         return replace(self, draws=self.draws + 1)
 
 
+@dataclass(frozen=True)
+class ToolSequence:
+    """The Tools a Turn called, by name in order (empty: no tool call), and how many Turns did."""
+
+    tools: tuple[str, ...]
+    turns: int
+
+
 @dataclass(frozen=True, kw_only=True)
 class LeaderboardRow:
     """One Agent's line on the leaderboard. ``None`` marks a rate with nothing to divide by."""
@@ -55,6 +70,7 @@ class LeaderboardRow:
     agent: ExperimentAgent
     record: Record
     forfeits: int
+    turns: int
     rating: Rating
     accuracy: float | None
     average_centipawn_loss: float | None
@@ -62,9 +78,13 @@ class LeaderboardRow:
     illegal_move_attempts_per_100_turns: float | None
     malformed_tool_calls_per_100_turns: float | None
     tool_calls_per_turn: float | None
+    tool_calls_per_turn_by_tool: Mapping[str, float]
+    tool_sequences: tuple[ToolSequence, ...]
+    illegal_move_attempts_by_move_number: tuple[MoveNumberPlay, ...]
     cost_per_move_usd: Decimal | None
     latency_per_turn_ms: float | None
     move_classes: Mapping[MoveClass, int]
+    accuracy_by_phase: Mapping[GamePhase, float | None]
 
 
 @dataclass(frozen=True)
@@ -104,6 +124,7 @@ def experiment_results(repository: ResultsRepository, experiment_id: UUID) -> Ex
         for game, finished in zip(scored, inputs.games, strict=True)
         if finished.forfeit_reason is not None
     ]
+    phase_accuracy = _accuracy_by_phase(inputs.judged_moves)
     rows = [
         _row(
             agent,
@@ -112,6 +133,7 @@ def experiment_results(repository: ResultsRepository, experiment_id: UUID) -> Ex
             rating=ratings[agent.id],
             quality=inputs.move_quality.get(agent.id, _NO_MOVES),
             play=inputs.play.get(agent.id, NO_PLAY),
+            accuracy_by_phase=phase_accuracy.get(agent.id, _NO_PHASES),
         )
         for agent in inputs.agents
     ]
@@ -125,6 +147,20 @@ def experiment_results(repository: ResultsRepository, experiment_id: UUID) -> Ex
         head_to_head=cells,
         games_awaiting_evaluation=inputs.games_awaiting_evaluation,
     )
+
+
+def _accuracy_by_phase(
+    moves: tuple[JudgedMove, ...],
+) -> dict[UUID, dict[GamePhase, float | None]]:
+    """Each Agent's mean Accuracy over its judged Moves in each phase; ``None`` for no Moves."""
+    accuracies: dict[UUID, dict[GamePhase, list[float]]] = {}
+    for move in moves:
+        phases = accuracies.setdefault(move.agent_id, {phase: [] for phase in GamePhase})
+        phases[game_phase(move.fen_before)].append(move.accuracy)
+    return {
+        agent_id: {phase: fmean(values) if values else None for phase, values in phases.items()}
+        for agent_id, phases in accuracies.items()
+    }
 
 
 def _pairing_records(games: list[ScoredGame]) -> dict[tuple[UUID, UUID], Record]:
@@ -161,11 +197,13 @@ def _row(
     rating: Rating,
     quality: MoveQualityTotals,
     play: AgentPlay,
+    accuracy_by_phase: Mapping[GamePhase, float | None],
 ) -> LeaderboardRow:
     return LeaderboardRow(
         agent=agent,
         record=record,
         forfeits=forfeits,
+        turns=play.turns,
         rating=rating,
         accuracy=quality.accuracy,
         average_centipawn_loss=quality.average_centipawn_loss,
@@ -175,12 +213,31 @@ def _row(
         illegal_move_attempts_per_100_turns=_rate(play.illegal_move_attempts, play.turns, _PER_100),
         malformed_tool_calls_per_100_turns=_rate(play.malformed_tool_calls, play.turns, _PER_100),
         tool_calls_per_turn=_rate(play.tool_calls, play.turns),
+        tool_calls_per_turn_by_tool={
+            name: count / play.turns for name, count in sorted(play.tool_calls_by_tool.items())
+        },
+        tool_sequences=_most_common_sequences(play),
+        illegal_move_attempts_by_move_number=play.by_move_number,
         cost_per_move_usd=(
             None if play.cost_usd is None or not play.moves else play.cost_usd / play.moves
         ),
         latency_per_turn_ms=_rate(play.latency_ms, play.turns),
         move_classes=quality.class_counts,
+        accuracy_by_phase=accuracy_by_phase,
     )
+
+
+def _most_common_sequences(play: AgentPlay) -> tuple[ToolSequence, ...]:
+    """Its ``TOP_TOOL_SEQUENCES`` most common tool sequences, most Turns first, then by name.
+
+    The Turns without a tool call count as the empty sequence.
+    """
+    counts = dict(play.tool_sequences)
+    without_calls = play.turns - sum(counts.values())
+    if without_calls:
+        counts[()] = without_calls
+    ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+    return tuple(ToolSequence(tools, turns) for tools, turns in ranked[:TOP_TOOL_SEQUENCES])
 
 
 def _rate(count: int, base: int, per: int = 1) -> float | None:

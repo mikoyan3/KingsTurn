@@ -46,6 +46,9 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // Stylesheets are blanked in tests, but a `?raw` import is read as text: the chart export
+    // reads the light theme from `index.css?raw` (#32).
+    css: { include: [/\.css\?raw$/] },
     restoreMocks: true,
     // Above the 5 s `findBy…` budget (src/test/setup.ts), so a missing element fails with Testing
     // Library's message naming it, not with a bare test timeout.
