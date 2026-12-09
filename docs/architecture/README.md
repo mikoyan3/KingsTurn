@@ -81,9 +81,11 @@ backend/src/kingsturn/
                  back with its totals, #105);
                  ports: ModelClient (async, ADR-0015), ToolServer (over the TurnTools port),
                  Configuration- and GameRepository (the writes, and read_game returning the read model;
-                 list_experiments returning ExperimentReadModel, #106)
+                 list_experiments returning ExperimentReadModel, #106), GameQueue, SpendRepository
+                 (the spend the Spending caps read, #165), EvaluationRepository
   adapters/
-    http/        FastAPI routers: health, experiments + games (start; read: the Game read model as JSON).
+    http/        FastAPI routers: health, experiments + games (start; read: the Game read model as JSON;
+                 its response models in game_responses.py, #165).
                  Repositories, clock, Model client: typed Depends providers in dependencies.py,
                  the only reader of app.state (#150); no persistence tables are imported (ADR-0022).
                  problems.py: every error as RFC 9457 Problem Details with a code (ADR-0029)
@@ -94,8 +96,11 @@ backend/src/kingsturn/
                  + model-access check command
     mcp/         KingsTurn MCP server (MCP SDK v2), one per Turn, served in-process;
                  also runs standalone over stdio (`python -m kingsturn.adapters.mcp`)
-    persistence/ SQLAlchemy engine, tables, repositories, Alembic migrations (in-package),
-                 seeded Slice 1 configuration (run after every migration)
+    persistence/ SQLAlchemy engine (with the one session factory), tables, Alembic migrations
+                 (in-package), seeded Slice 1 configuration (run after every migration).
+                 repositories/: one class per port (#165): SqlGameRepository (games.py, with
+                 turn_rows.py writing and game_reads.py reading), SqlGameQueue, SqlSpendRepository,
+                 SqlEvaluationRepository, SqlConfigurationRepository; main.py wires each
     engines/     Stockfish via python-chess UCI                                 (TBD)
 ```
 
@@ -209,8 +214,8 @@ every model request of its Turns. The Foundry adapter puts it on the wire only f
 
 Before each claim the worker asks `SpendingGuard` (`application/spending_guard.py`) about the next
 queued Game. The guard reads the Game's seats (`GameQueue.next_queued`), the spend of its Experiment
-and of all Games (`spend_usd`), its Agents' measured cost per Turn (`measured_cost_per_turn`) and the
-Experiment's cap (configuration port). It leaves the arithmetic to `domain/spending.py`
+and of all Games (`SpendRepository.spend_usd`), its Agents' measured cost per Turn
+(`SpendRepository.measured_cost_per_turn`) and the Experiment's cap (configuration port). It leaves the arithmetic to `domain/spending.py`
 (`estimate_game_cost`, `check_spending_caps`). A reason means the worker claims nothing, and so does an
 empty queue at the moment of the check, so a Game queued in between is never claimed unchecked.
 `GET /api/queue` asks the same guard and serves the reason as `held_reason`; the status line shows it
@@ -385,23 +390,24 @@ flowchart LR
 
 - **Write.** The Agent loop builds a `TurnRecord` (`domain/turns.py`); the Game lifecycle stores it through
   `GameRepository.add_turn` or `close_game`. The Postgres adapter maps the record to rows in
-  `adapters/persistence/repositories.py`. Every text field passes NUL replacement (ADR-0017), and the row
+  `adapters/persistence/repositories/turn_rows.py`. Every text field passes NUL replacement (ADR-0017), and the row
   carries its `nul_replaced` flag. The Turn totals (model call count, attempt counts, token sums) are stored
   as columns, as before; ADR-0021 keeps them.
 - **Storage to read model.** `GameRepository.read_game(game_id)` returns a `GameReadModel`
   (`application/game_read_model.py`): the Game header, its two Agents, status, result, termination, PGN,
   timestamps, and its Turns in ply order, each with its model calls, tool calls and infrastructure events
-  in sequence order. Rows become the read model in one place (`_game_read_model` in `repositories.py`).
+  in sequence order. Rows become the read model in one place (`game_read_model` in `repositories/game_reads.py`).
   The read model computes the derived values once: each Turn's cost (the sum of its model calls, unknown
   if any call is unpriced), the Game's cost (the sum of its Turns, with the same rule), and the sorted Price
   table versions used. The in-memory test double builds the same read model from its stored records.
   A running Game reads with the Turns stored so far.
-- **Read model to JSON.** `adapters/http/games.py` builds `GameResponse.of(read_model)`. It copies values
+- **Read model to JSON.** `adapters/http/games.py` builds `GameResponse.of(read_model)` (the model is in
+  `adapters/http/game_responses.py`). It copies values
   and enum strings and does no arithmetic, so the HTTP adapter imports no rows and computes no totals. The
   served JSON, its key order and the OpenAPI document are unchanged; the golden test
   `test_a_game_covering_every_trace_field_family_is_served_exactly_as_before` pins the JSON byte for byte.
 - **Adding a trace field** touches, in order: the domain record, the table and migration, the mapping in
-  `repositories.py` (with NUL replacement if it is text), the read model, and one line of the HTTP response.
+  `repositories/turn_rows.py` and `repositories/game_reads.py` (with NUL replacement if it is text), the read model, and one line of the HTTP response.
   No logic lives in the HTTP adapter.
 - **Configuration.** The same shape serves the configuration. `ConfigurationRepository.list_experiments()`
   returns `ExperimentReadModel` values (an Experiment's id, name and its Agents, which are domain values
@@ -477,8 +483,8 @@ From the outside in:
   `domain/evaluations.py` the Evaluation set values.
 - **Adapters:** `adapters/engine/stockfish.py` (`StockfishReferee`, python-chess UCI: one process, a
   lock, `ucinewgame` before every search, a 300 s bound per search, and a new process after any
-  failure) and `SqlGameRepository`, which implements both repository
-  ports (tables `evaluations` and `move_evaluations`, migration `0007`). `main.py` takes the binary from
+  failure) and `SqlEvaluationRepository`, which implements the Evaluation repository
+  port (tables `evaluations` and `move_evaluations`, migration `0007`). `main.py` takes the binary from
   `Settings.stockfish_path` (`KINGSTURN_STOCKFISH_PATH`), else the adapter's `find_stockfish` looks on
   the PATH and at `/usr/games/stockfish` (the adapter never reads the environment itself, #164), and
   stops the Engine at shutdown. The evaluation routes check that a Game exists with the light
@@ -507,7 +513,7 @@ stable snake_case values, see `docs/thesis/experiments.md`). `BoardTurnTools.sub
 (nullable `text`, added by the expand-only migration `0005`, ADR-0018; `NULL` for every other call and
 for rows recorded earlier, which are not backfilled). `GET /api/games/{id}` returns it as
 `illegal_move_kind` on each tool call. The OpenAPI description of that field is generated from the
-enumeration (`_illegal_move_kind_description` in `adapters/http/games.py`, #106, ADR-0022), so the list
+enumeration (`_illegal_move_kind_description` in `adapters/http/game_responses.py`, #106, ADR-0022), so the list
 in the docs cannot drift from the code.
 
 ### Notation mismatch (#77, ADR-0020)

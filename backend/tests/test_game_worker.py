@@ -231,6 +231,7 @@ def test_a_game_queued_after_the_spending_check_is_not_claimed_unchecked(seeded:
     queue = QueuedRightAfterTheCheck(seeded)
     guard = SpendingGuard(
         queue,
+        seeded.games,
         OneExperiment(seeded, cap="4.00"),  # type: ignore[arg-type]  # a partial fake of the port
         global_cap_usd=Decimal(60),
     )

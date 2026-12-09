@@ -212,6 +212,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- One SQL repository per port (#165, spec #146, audit GEN-11). The 927-line
+  `adapters/persistence/repositories.py` is now the package `repositories/`: `SqlGameRepository`
+  (Games), `SqlGameQueue` (Game queue), `SqlSpendRepository` (spend) and `SqlEvaluationRepository`
+  (Evaluation sets) beside `SqlConfigurationRepository`, each opening sessions from the database's one
+  session factory, no module over 300 lines. The spend reads leave the `GameQueue` port for a new
+  `SpendRepository` port, which `SpendingGuard` takes. `main.py` builds each adapter once and wires it
+  to the routes and the worker. The Games router's response models move to
+  `adapters/http/game_responses.py`. No behaviour, database or OpenAPI change.
+
 - Evaluation and Turn Tools names in the backend, step one of an expand–contract rename (#169, spec
   #146). The domain's `Score` is now `Evaluation` (and `EvaluatedMove.best_evaluation`,
   `second_evaluation`, `evaluation_after`); the `Toolbox` port is now `TurnTools`, and its one

@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from kingsturn.adapters.http import problems
 from kingsturn.adapters.http.dependencies import ClockDep, HarnessVersionsDep, ToolServerDep
-from kingsturn.adapters.http.games import HarnessVersionResponse
+from kingsturn.adapters.http.game_responses import HarnessVersionResponse
 from kingsturn.adapters.http.problems import problem_responses
 from kingsturn.application.harness_versions import (
     UnknownHarnessVersion,

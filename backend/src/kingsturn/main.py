@@ -18,7 +18,10 @@ from kingsturn.adapters.mcp.server import McpToolServer
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.repositories import (
     SqlConfigurationRepository,
+    SqlEvaluationRepository,
+    SqlGameQueue,
     SqlGameRepository,
+    SqlSpendRepository,
 )
 from kingsturn.adapters.providers.foundry import FoundryModelClient, entra_token_provider
 from kingsturn.application.game_evaluation import GameEvaluator
@@ -73,18 +76,42 @@ class AppDependencies:
         return cls(database=database, model_client=model_client, referee=referee)
 
 
-def _game_worker(settings: Settings, dependencies: AppDependencies) -> GameWorker | None:
+@dataclass(frozen=True)
+class SqlRepositories:
+    """One SQL adapter per persistence port, all over the database's one session factory (#165)."""
+
+    games: SqlGameRepository
+    queue: SqlGameQueue
+    spend: SqlSpendRepository
+    evaluations: SqlEvaluationRepository
+    configuration: SqlConfigurationRepository
+
+    @classmethod
+    def of(cls, database: Database) -> "SqlRepositories":
+        return cls(
+            games=SqlGameRepository(database),
+            queue=SqlGameQueue(database),
+            spend=SqlSpendRepository(database),
+            evaluations=SqlEvaluationRepository(database),
+            configuration=SqlConfigurationRepository(database),
+        )
+
+
+def _game_worker(
+    settings: Settings, dependencies: AppDependencies, repositories: SqlRepositories | None
+) -> GameWorker | None:
     """The worker that plays queued Games, if there is a database and a Model to play them with."""
-    if dependencies.database is None or dependencies.model_client is None:
+    if repositories is None or dependencies.model_client is None:
         return None
-    games = SqlGameRepository(dependencies.database)
     evaluator = (
         None
         if dependencies.referee is None
-        else GameEvaluator(games, games, dependencies.referee, now=_now)
+        else GameEvaluator(
+            repositories.games, repositories.evaluations, dependencies.referee, now=_now
+        )
     )
     return GameWorker(
-        games,
+        repositories.games,
         model_client=dependencies.model_client,
         tool_server=dependencies.tool_server,
         now=_now,
@@ -92,21 +119,24 @@ def _game_worker(settings: Settings, dependencies: AppDependencies) -> GameWorke
         request_context=bound_request_id,
         evaluator=evaluator,
         referee_settings=dependencies.referee_settings,
-        queue=games,
-        spending_guard=_spending_guard(settings, dependencies.database)
+        queue=repositories.queue,
+        spending_guard=_spending_guard(settings, repositories)
         if dependencies.spending_caps
         else None,
         polled=dependencies.worker_polled,
     )
 
 
-def _spending_guard(settings: Settings, database: Database | None) -> SpendingGuard | None:
+def _spending_guard(
+    settings: Settings, repositories: SqlRepositories | None
+) -> SpendingGuard | None:
     """The Spending caps' check (#27), if there is a database to read the spend from."""
-    if database is None:
+    if repositories is None:
         return None
     return SpendingGuard(
-        SqlGameRepository(database),
-        SqlConfigurationRepository(database),
+        repositories.queue,
+        repositories.spend,
+        repositories.configuration,
         global_cap_usd=settings.global_spending_cap_usd,
     )
 
@@ -122,12 +152,16 @@ def create_app(
     settings = settings or get_settings()
     configure_logging(settings.log_level, settings.third_party_log_level)
     dependencies = dependencies or AppDependencies.from_settings(settings)
+    # Built once: the routes and the worker share the same adapters.
+    repositories = (
+        None if dependencies.database is None else SqlRepositories.of(dependencies.database)
+    )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         # One worker, one Game at a time. Cancelling it on shutdown leaves a Game in play as it is;
         # the stale-Game sweep (#68, run by the worker as it starts) aborts it.
-        worker = _game_worker(settings, dependencies)
+        worker = _game_worker(settings, dependencies, repositories)
         task = asyncio.create_task(worker.run_forever()) if worker else None
         try:
             yield
@@ -152,16 +186,15 @@ def create_app(
     app.state.dependencies = dependencies
     # The HTTP adapter gets its repositories, clock and Model client from here, never from the
     # database (#106), and only through the providers in adapters/http/dependencies.py (#150).
-    app.state.game_repository = (
-        None if dependencies.database is None else SqlGameRepository(dependencies.database)
-    )
-    app.state.evaluation_repository = app.state.game_repository
-    app.state.game_queue = app.state.game_repository
+    # One adapter per port (#165); without a database, each is ``None`` and its provider says 503.
+    app.state.game_repository = None if repositories is None else repositories.games
+    app.state.evaluation_repository = None if repositories is None else repositories.evaluations
+    app.state.game_queue = None if repositories is None else repositories.queue
     # The caps' reads and estimate; whether the worker enforces them is ``spending_caps``.
-    app.state.spending_guard = _spending_guard(settings, dependencies.database)
+    app.state.spending_guard = _spending_guard(settings, repositories)
     app.state.now = _now
     app.state.configuration_repository = (
-        None if dependencies.database is None else SqlConfigurationRepository(dependencies.database)
+        None if repositories is None else repositories.configuration
     )
     app.state.harness_versions = app.state.configuration_repository
     app.add_middleware(

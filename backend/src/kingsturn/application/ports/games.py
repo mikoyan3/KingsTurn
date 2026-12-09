@@ -216,6 +216,17 @@ class GameQueue(Protocol):
         """Let the worker claim queued Games again. Idempotent."""
         ...
 
+    def next_queued(self) -> GameSeats | None:
+        """The seats of the Game the next claim would take, without claiming it (#27).
+
+        What the Spending caps are checked against before the worker claims (ADR-0019 order).
+        """
+        ...
+
+
+class SpendRepository(Protocol):
+    """The spend so far, read from the stored model calls (#27): what the Spending caps check."""
+
     def spend_usd(self, experiment_id: UUID | None = None) -> Decimal:
         """USD of every priced model call stored in the Experiment's Games, or in all Games (#27).
 
@@ -228,12 +239,5 @@ class GameQueue(Protocol):
 
         A Turn with no model call, or with an unpriced one, is not measured. An Agent with no
         measured Turn is left out (#27: the per-Game estimate then assumes a typical Turn).
-        """
-        ...
-
-    def next_queued(self) -> GameSeats | None:
-        """The seats of the Game the next claim would take, without claiming it (#27).
-
-        What the Spending caps are checked against before the worker claims (ADR-0019 order).
         """
         ...

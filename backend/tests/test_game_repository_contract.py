@@ -21,7 +21,6 @@ from game_seats import START, Seats, in_memory_seats, postgres_seats, queue_one
 from in_memory_games import InMemoryGameRepository
 from kingsturn.adapters.persistence import seed
 from kingsturn.adapters.persistence.database import Database
-from kingsturn.adapters.persistence.repositories import SqlGameRepository
 from kingsturn.application.ports.games import ClaimedGame, GameNoLongerRunning
 from kingsturn.domain.chess_rules import (
     GameOutcome,
@@ -41,6 +40,7 @@ from kingsturn.domain.turns import (
     TurnOutcome,
     TurnRecord,
 )
+from sql_ports import SqlPorts
 from trace_records import read_back, tool_call_record
 
 ADAPTERS = ["in_memory", "postgres"]
@@ -79,7 +79,7 @@ def store(request: pytest.FixtureRequest) -> Store:
     if request.param == "in_memory":
         return Store(InMemoryGameRepository(), in_memory_seats())
     database: Database = request.getfixturevalue("database")
-    return Store(SqlGameRepository(database), postgres_seats(database))
+    return Store(SqlPorts(database), postgres_seats(database))
 
 
 def queue(store: Store, queued_at: datetime = AT0) -> UUID:

@@ -7,6 +7,7 @@ from typing import Literal
 from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session, sessionmaker
 
 from kingsturn.adapters.persistence.migrations import current_revision, head_revision
 
@@ -37,6 +38,8 @@ class Database:
             pool_pre_ping=True,
             connect_args={"connect_timeout": CONNECT_TIMEOUT_SECONDS},
         )
+        # The one session factory every SQL repository opens its sessions from (#165).
+        self.sessions: sessionmaker[Session] = sessionmaker(self.engine)
 
     def health(self) -> DatabaseHealth:
         """Report reachability and whether the schema matches the newest migration."""
