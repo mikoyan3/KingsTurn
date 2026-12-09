@@ -64,6 +64,46 @@ they check.
   "retry of the same action while the form is open" enough?
 - Should the Harnesses screen start paging once the versions grow past a few dozen, and with which
   page size?
+## 2026-12-09 — Contract: the score fields leave the API (#171, spec #146)
+
+**Built:** the last step of the expand–migrate–contract rename. Every judged Move of
+`GET`/`POST /api/games/{id}/evaluations` now carries only `best_evaluation`, `second_evaluation` and
+`evaluation_after`; `best_score`, `second_score` and `score_after` are gone from the responses and
+from the OpenAPI document, and the generated client was regenerated. `test_evaluation_fields_api.py`
+now asserts the old names are absent, both in each judged Move and in the schema's properties and
+`required` list. The CHANGELOG lists it under *Removed* as a breaking API change.
+
+**Why this way:** #170 had already moved the web app to the new names and the API had sent both for
+a whole release step, so removing them cannot break a deployed web app that is at least at #170.
+
+**Two decisions:**
+
+1. *The frontend's field-by-field `pick` (#170's open question) is gone.* Now that the generated
+   `EvaluatedMoveResponse` has no score fields, the plain generated schema already keeps the frontend
+   type free of them, and the pick would only duplicate the contract: a new field the API adds would
+   be silently dropped until someone updated the list. `features/games/api/evaluations.ts` parses
+   with the generated `zEvaluationSetResponse` and aliases its types.
+2. *The set-level names follow the glossary (#169's open question).* CONTEXT.md reserves
+   "Evaluation" for one position and calls the whole thing an Evaluation set, but the domain class was
+   `GameEvaluation` and the response schema `EvaluationResponse`. Both are renamed, `EvaluationSet`
+   and `EvaluationSetResponse`, because it is a pure rename: the JSON is unchanged (only the OpenAPI
+   component name changes, and that name reaches no client except our own generated one, regenerated
+   here). Doing it in the contract step means the API's schema names change in the same breaking
+   release as the fields, not in a later one. Port methods (`add_evaluation`, `evaluations`) and
+   `GameEvaluator` keep their names: they read naturally ("evaluate a Game") and renaming them would
+   be churn without a glossary conflict.
+
+**Surprises / problems:** red-first needed some care because one change (removing the three fields)
+turns both tests green; both red outputs were captured before the model changed. Ruff rejects en
+dashes in Python docstrings (RUF002), so the test's docstring says "expand, migrate, contract".
+
+**AI-assisted development notes:** implemented by a ticket subagent under the spec #146 brief
+(`/tdd`, HTTP API seam against real PostgreSQL); the class renames were a word-bounded `sed` over the
+backend files that name them, guarded by the existing suite (626 passed).
+
+**Open questions:** none for the rename. The python-chess adapter still reads `info["score"]`, which
+is the library's API and stays.
+
 ## 2026-12-09 — Every screen shows its loading, error and empty states (#157, spec #146)
 
 **Built:** the audit's R-12, R-8, R-14 and R-15 findings in the frontend. The Harnesses screen says

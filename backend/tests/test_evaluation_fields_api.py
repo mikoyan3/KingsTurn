@@ -1,10 +1,11 @@
-"""The Evaluation-set API names Evaluations ``evaluation`` beside the deprecated ``score`` (#169).
+"""The Evaluation-set API names Evaluations ``evaluation``, never ``score`` (#169, #171).
 
-The expand step of the Score → Evaluation rename (CONTEXT.md: Evaluation, *Avoid:* "score"). The
-JSON is a public contract and the web and API deploy separately, so every judged Move carries the
-new ``best_evaluation``, ``second_evaluation`` and ``evaluation_after`` beside the old
-``best_score``, ``second_score`` and ``score_after`` with equal values, and the OpenAPI document
-marks the old ones deprecated. #171 removes them once the frontend reads the new names (#170).
+The Score → Evaluation rename (CONTEXT.md: Evaluation, *Avoid:* "score") ran in three steps
+(expand, migrate, contract), because the JSON is a public contract and the web and API deploy
+separately: #169 added
+``best_evaluation``, ``second_evaluation`` and ``evaluation_after`` beside the deprecated
+``best_score``, ``second_score`` and ``score_after``; #170 moved the web app to the new names; #171
+(the contract step) removed the old ones from the responses and the OpenAPI document.
 
 A Game is played to its end with the fake Model (Fool's Mate) against real PostgreSQL, and the
 worker evaluates it with the scripted fake Referee (``known_games.FOOLS_MATE_LINES``), so these
@@ -22,11 +23,7 @@ from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.seed import seed_slice_one
 from known_games import FOOLS_MATE, FOOLS_MATE_LINES
 
-RENAMED = {
-    "best_score": "best_evaluation",
-    "second_score": "second_evaluation",
-    "score_after": "evaluation_after",
-}
+REMOVED = ("best_score", "second_score", "score_after")
 
 
 @pytest.fixture
@@ -52,7 +49,7 @@ def evaluated_moves(api: AppClient, game_id: str) -> list[dict[str, Any]]:
     return moves
 
 
-def test_every_judged_move_carries_the_evaluation_fields_beside_the_score_fields(
+def test_every_judged_move_carries_the_evaluation_fields_and_no_score_fields(
     api: AppClient,
 ) -> None:
     game = start_game(api)
@@ -61,8 +58,7 @@ def test_every_judged_move_carries_the_evaluation_fields_beside_the_score_fields
 
     assert len(moves) == 4
     for move in moves:
-        for old, new in RENAMED.items():
-            assert move[new] == move[old], (move["ply"], new)
+        assert not set(REMOVED) & move.keys(), move["ply"]
     # 1. f3: the Referee preferred e4 (+30) and d4 (+25); after f3 Black stands at +60.
     first = moves[0]
     assert first["best_evaluation"] == {"centipawns": 30, "mate": None}
@@ -72,10 +68,11 @@ def test_every_judged_move_carries_the_evaluation_fields_beside_the_score_fields
     assert moves[3]["evaluation_after"] == {"centipawns": None, "mate": 0}
 
 
-def test_the_openapi_document_marks_the_score_fields_deprecated(api: AppClient) -> None:
+def test_the_openapi_document_has_only_the_evaluation_fields(api: AppClient) -> None:
     schemas = api.get("/openapi.json").json()["components"]["schemas"]
-    move = schemas["EvaluatedMoveResponse"]["properties"]
+    move = schemas["EvaluatedMoveResponse"]
 
-    for old, new in RENAMED.items():
-        assert move[old].get("deprecated") is True, old
-        assert not move[new].get("deprecated", False), new
+    assert not set(REMOVED) & move["properties"].keys()
+    assert not set(REMOVED) & set(move["required"])
+    for field in ("best_evaluation", "second_evaluation", "evaluation_after"):
+        assert not move["properties"][field].get("deprecated", False), field

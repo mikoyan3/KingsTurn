@@ -37,7 +37,7 @@ class EvaluatedMove:
 
 
 @dataclass(frozen=True, kw_only=True)
-class GameEvaluation:
+class EvaluationSet:
     """One Evaluation set of a Game: every Move judged under one Referee settings."""
 
     id: UUID

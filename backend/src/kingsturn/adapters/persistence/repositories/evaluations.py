@@ -8,7 +8,7 @@ from sqlalchemy.orm import selectinload
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.repositories.pages import after_row
 from kingsturn.adapters.persistence.tables import EvaluationRow, MoveEvaluationRow
-from kingsturn.domain.evaluations import EvaluatedMove, GameEvaluation
+from kingsturn.domain.evaluations import EvaluatedMove, EvaluationSet
 from kingsturn.domain.move_quality import Evaluation, MoveClass, MoveJudgement
 from kingsturn.domain.referee import RefereeSettings
 
@@ -19,7 +19,7 @@ class SqlEvaluationRepository:
     def __init__(self, database: Database) -> None:
         self._sessions = database.sessions
 
-    def add_evaluation(self, game_id: UUID, evaluation: GameEvaluation) -> None:
+    def add_evaluation(self, game_id: UUID, evaluation: EvaluationSet) -> None:
         """Insert a new Evaluation set of the Game with its judged Moves, in one transaction."""
         settings = evaluation.settings
         with self._sessions() as session, session.begin():
@@ -41,7 +41,7 @@ class SqlEvaluationRepository:
 
     def evaluations(
         self, game_id: UUID, *, after: UUID | None = None, limit: int | None = None
-    ) -> list[GameEvaluation]:
+    ) -> list[EvaluationSet]:
         """The Game's Evaluation sets, oldest first, a page of them."""
         order = (EvaluationRow.evaluated_at, EvaluationRow.id)
         of_the_game = EvaluationRow.game_id == game_id
@@ -57,7 +57,7 @@ class SqlEvaluationRepository:
                 statement = statement.where(
                     after_row(session, EvaluationRow.id, after, order, within=of_the_game)
                 )
-            return [_game_evaluation(row) for row in session.scalars(statement)]
+            return [_evaluation_set(row) for row in session.scalars(statement)]
 
 
 def _move_evaluation_row(evaluation_id: UUID, move: EvaluatedMove) -> MoveEvaluationRow:
@@ -91,8 +91,8 @@ def _evaluation(centipawns: int | None, mate: int | None) -> Evaluation | None:
     return Evaluation(centipawns=centipawns, mate=mate)
 
 
-def _game_evaluation(row: EvaluationRow) -> GameEvaluation:
-    return GameEvaluation(
+def _evaluation_set(row: EvaluationRow) -> EvaluationSet:
+    return EvaluationSet(
         id=row.id,
         game_id=row.game_id,
         engine=row.engine,

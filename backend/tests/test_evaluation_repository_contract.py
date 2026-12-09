@@ -14,7 +14,7 @@ import pytest
 from game_seats import START, Seats, in_memory_seats, postgres_seats, queue_one
 from in_memory_games import InMemoryGameRepository
 from kingsturn.adapters.persistence.database import Database
-from kingsturn.domain.evaluations import EvaluatedMove, GameEvaluation
+from kingsturn.domain.evaluations import EvaluatedMove, EvaluationSet
 from kingsturn.domain.move_quality import Evaluation, MoveClass, MoveJudgement
 from kingsturn.domain.referee import REFEREE_SETTINGS_V1, RefereeSettings
 from sql_ports import SqlPorts
@@ -48,7 +48,7 @@ def store(request: pytest.FixtureRequest) -> Store:
     return Store(SqlPorts(database), postgres_seats(database))
 
 
-def evaluation(game_id: UUID, *, evaluated_at: datetime = AT0, **changes: Any) -> GameEvaluation:
+def evaluation(game_id: UUID, *, evaluated_at: datetime = AT0, **changes: Any) -> EvaluationSet:
     """An Evaluation set with every kind of value a stored set holds."""
     moves = (
         EvaluatedMove(
@@ -88,7 +88,7 @@ def evaluation(game_id: UUID, *, evaluated_at: datetime = AT0, **changes: Any) -
             ),
         ),
     )
-    value = GameEvaluation(
+    value = EvaluationSet(
         id=uuid4(),
         game_id=game_id,
         engine="Stockfish 17.1",

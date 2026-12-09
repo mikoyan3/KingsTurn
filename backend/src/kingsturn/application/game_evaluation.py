@@ -20,7 +20,7 @@ from kingsturn.application.ports.evaluations import EvaluationRepository
 from kingsturn.application.ports.games import GameRepository
 from kingsturn.application.ports.referee import Referee
 from kingsturn.domain.chess_rules import game_outcome
-from kingsturn.domain.evaluations import EvaluatedMove, GameEvaluation
+from kingsturn.domain.evaluations import EvaluatedMove, EvaluationSet
 from kingsturn.domain.games import GameStatus
 from kingsturn.domain.move_quality import (
     METRIC_DEFINITIONS_VERSION,
@@ -52,7 +52,7 @@ class GameEvaluator:
 
     async def evaluate(
         self, game_id: UUID, settings: RefereeSettings = REFEREE_SETTINGS_V1
-    ) -> GameEvaluation:
+    ) -> EvaluationSet:
         """Evaluate a finished Game with ``settings``, store it and return it.
 
         Raises ``GameNotEvaluable`` for an unknown Game or one that is not finished.
@@ -83,7 +83,7 @@ class GameEvaluator:
                     judgement=judge_move(lines=before, played_uci=move_uci, after=evaluation_after),
                 )
             )
-        evaluation = GameEvaluation(
+        evaluation = EvaluationSet(
             id=uuid4(),
             game_id=game_id,
             engine=self._referee.engine,

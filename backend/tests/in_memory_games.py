@@ -39,7 +39,7 @@ from kingsturn.application.ports.games import (
 )
 from kingsturn.application.ports.pages import UnknownCursor
 from kingsturn.domain.chess_rules import Termination
-from kingsturn.domain.evaluations import GameEvaluation
+from kingsturn.domain.evaluations import EvaluationSet
 from kingsturn.domain.games import DecidedEnding, GameEnding, GameSeats, GameStatus
 from kingsturn.domain.harness import Agent
 from kingsturn.domain.turns import ForfeitReason, TurnRecord
@@ -72,7 +72,7 @@ class InMemoryGameRepository:
 
     def __init__(self) -> None:
         self._games: dict[UUID, StoredGame] = {}
-        self._evaluations: dict[UUID, list[GameEvaluation]] = {}
+        self._evaluations: dict[UUID, list[EvaluationSet]] = {}
         self._lock = threading.RLock()
         self._queue_numbers = itertools.count(1)
         self._stop_requested = False
@@ -181,13 +181,13 @@ class InMemoryGameRepository:
 
     # --- the Evaluation repository port ------------------------------------------------------
 
-    def add_evaluation(self, game_id: UUID, evaluation: GameEvaluation) -> None:
+    def add_evaluation(self, game_id: UUID, evaluation: EvaluationSet) -> None:
         with self._lock:
             self._evaluations.setdefault(game_id, []).append(evaluation)
 
     def evaluations(
         self, game_id: UUID, *, after: UUID | None = None, limit: int | None = None
-    ) -> list[GameEvaluation]:
+    ) -> list[EvaluationSet]:
         with self._lock:
             stored = self._evaluations.get(game_id, [])
             ordered = sorted(stored, key=lambda e: (e.evaluated_at, e.id))

@@ -13,7 +13,7 @@ from kingsturn.adapters.http.pages import CursorQuery, LimitQuery, fetch_size, p
 from kingsturn.adapters.http.problems import problem_responses
 from kingsturn.application.game_evaluation import GameEvaluator
 from kingsturn.application.ports.games import NoSuchGame
-from kingsturn.domain.evaluations import EvaluatedMove, GameEvaluation
+from kingsturn.domain.evaluations import EvaluatedMove, EvaluationSet
 from kingsturn.domain.move_quality import Evaluation, MoveClass, MoveQualityTotals
 from kingsturn.domain.referee import REFEREE_SETTINGS_V1, RefereeSettings
 
@@ -61,9 +61,6 @@ class EvaluatedMoveResponse(BaseModel):
     the mover's view (``second_*`` is ``null`` with one legal move). ``evaluation_after`` is from
     the opponent's view. Winning chances (-1 to +1) are from the mover's view; ``loss`` is their
     drop.
-
-    ``best_score``, ``second_score`` and ``score_after`` are the same values under their old names,
-    deprecated: the API still sends them until the web app reads the new names (#169 to #171).
     """
 
     ply: int
@@ -71,13 +68,8 @@ class EvaluatedMoveResponse(BaseModel):
     move_uci: str
     move_class: MoveClass
     best_move_uci: str
-    best_score: PositionEvaluationResponse = Field(deprecated="Read best_evaluation instead.")
-    second_move_uci: str | None
-    second_score: PositionEvaluationResponse | None = Field(
-        deprecated="Read second_evaluation instead."
-    )
-    score_after: PositionEvaluationResponse = Field(deprecated="Read evaluation_after instead.")
     best_evaluation: PositionEvaluationResponse
+    second_move_uci: str | None
     second_evaluation: PositionEvaluationResponse | None
     evaluation_after: PositionEvaluationResponse
     winning_chances_before: float
@@ -89,26 +81,20 @@ class EvaluatedMoveResponse(BaseModel):
     @classmethod
     def of(cls, move: EvaluatedMove) -> "EvaluatedMoveResponse":
         judgement = move.judgement
-        best = PositionEvaluationResponse.of(move.best_evaluation)
-        second = (
-            None
-            if move.second_evaluation is None
-            else PositionEvaluationResponse.of(move.second_evaluation)
-        )
-        after = PositionEvaluationResponse.of(move.evaluation_after)
         return cls(
             ply=move.ply,
             color=move.color,
             move_uci=move.move_uci,
             move_class=judgement.move_class,
             best_move_uci=move.best_move_uci,
-            best_score=best,
+            best_evaluation=PositionEvaluationResponse.of(move.best_evaluation),
             second_move_uci=move.second_move_uci,
-            second_score=second,
-            score_after=after,
-            best_evaluation=best,
-            second_evaluation=second,
-            evaluation_after=after,
+            second_evaluation=(
+                None
+                if move.second_evaluation is None
+                else PositionEvaluationResponse.of(move.second_evaluation)
+            ),
+            evaluation_after=PositionEvaluationResponse.of(move.evaluation_after),
             winning_chances_before=judgement.winning_chances_before,
             winning_chances_after=judgement.winning_chances_after,
             loss=judgement.loss,
@@ -141,7 +127,7 @@ class EvaluationTotalsResponse(BaseModel):
     game: TotalsResponse
 
 
-class EvaluationResponse(BaseModel):
+class EvaluationSetResponse(BaseModel):
     """One Evaluation set of a Game: the Engine, its settings, every judged Move and the totals."""
 
     id: UUID
@@ -154,7 +140,7 @@ class EvaluationResponse(BaseModel):
     moves: list[EvaluatedMoveResponse]
 
     @classmethod
-    def of(cls, evaluation: GameEvaluation) -> "EvaluationResponse":
+    def of(cls, evaluation: EvaluationSet) -> "EvaluationSetResponse":
         settings = evaluation.settings
         return cls(
             id=evaluation.id,
@@ -194,7 +180,7 @@ async def evaluate_game(
     referee: RefereeDep,
     now: ClockDep,
     body: EvaluateRequest | None = None,
-) -> EvaluationResponse:
+) -> EvaluationSetResponse:
     """Evaluate a finished Game with the Referee and store the result as a new Evaluation set.
 
     Every finished Game is evaluated once by the worker with Referee settings v1. This adds another
@@ -212,7 +198,7 @@ async def evaluate_game(
     settings = RefereeSettings(nodes=body.nodes, hash_mb=body.hash_mb)
     # ``GameNotEvaluable`` (not finished) answers 409 ``game_not_finished`` (``problems.py``).
     evaluation = await evaluator.evaluate(game_id, settings)
-    return EvaluationResponse.of(evaluation)
+    return EvaluationSetResponse.of(evaluation)
 
 
 @router.get(
@@ -229,7 +215,7 @@ def list_evaluations(
     response: Response,
     limit: LimitQuery = None,
     cursor: CursorQuery = None,
-) -> list[EvaluationResponse]:
+) -> list[EvaluationSetResponse]:
     """The Evaluation sets of a Game, oldest first (empty while none was made).
 
     Every one without ``limit``; with it, a page, and a ``Link`` header to the next (ADR-0031).
@@ -243,4 +229,4 @@ def list_evaluations(
         request=request,
         response=response,
     )
-    return [EvaluationResponse.of(evaluation) for evaluation in sets]
+    return [EvaluationSetResponse.of(evaluation) for evaluation in sets]
