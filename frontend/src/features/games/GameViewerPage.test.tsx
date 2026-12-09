@@ -400,6 +400,22 @@ describe('Game viewer with the Referee Evaluations', () => {
     expect(within(summary).queryByRole('table')).not.toBeInTheDocument()
   })
 
+  it('says so when the Evaluation sets could not be loaded, not that the Game is unjudged', async () => {
+    server.use(
+      http.get(`/api/games/${recordedGame.id}`, () => HttpResponse.json(recordedGame)),
+      http.get(`/api/games/${recordedGame.id}/evaluations`, () =>
+        problem(500, 'internal_error', 'Unexpected error'),
+      ),
+    )
+    openGame()
+
+    const summary = await screen.findByRole('region', { name: 'Game summary' })
+    expect(await within(summary).findByRole('alert')).toHaveTextContent(
+      "The Referee's Evaluation sets could not be loaded: Something went wrong on the server.",
+    )
+    expect(within(summary).queryByText('Not evaluated by the Referee yet.')).not.toBeInTheDocument()
+  })
+
   it('does not ask for the Evaluations of an aborted Game, which is never evaluated', async () => {
     serveGame({
       ...recordedGame,

@@ -81,6 +81,10 @@ const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
     return null
   }
 
+  // Safe (R-15): the CSS is built only from `config`, a ChartConfig written in our own source
+  // (series keys and theme colour tokens), and `id`, which React's useId makes unless a caller
+  // passes its own constant. No API or user data reaches this string, so it cannot inject markup or
+  // styles. Keep it so: never build a ChartConfig or a chart id from response data.
   return (
     <style
       dangerouslySetInnerHTML={{
