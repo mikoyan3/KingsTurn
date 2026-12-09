@@ -23,6 +23,16 @@ ANALYSIS = Path(__file__).parents[2] / "analysis"
 SAMPLE = ANALYSIS / "sample-bundle.zip"
 
 
+def fields(value: object, path: str = "") -> set[str]:
+    """Every field name inside a JSON value, nested ones as dotted paths."""
+    if isinstance(value, dict):
+        nested = [fields(item, f"{path}.{name}") for name, item in value.items()]
+        return {f"{path}.{name}" for name in value}.union(*nested)
+    if isinstance(value, list):
+        return set[str]().union(*(fields(item, f"{path}[]") for item in value))
+    return set()
+
+
 def shape(bundle: bytes) -> dict[str, list[str]]:
     """Each file of the bundle with its columns, or its fields for the JSON files."""
     with zipfile.ZipFile(io.BytesIO(bundle)) as archive:
@@ -30,7 +40,7 @@ def shape(bundle: bytes) -> dict[str, list[str]]:
     experiment = json.loads(texts["experiment.json"])
     return {
         "games.pgn": [],
-        "experiment.json": [experiment["format"], *experiment, *experiment["games"][0]],
+        "experiment.json": [experiment["format"], *sorted(fields(experiment))],
         "model_calls.jsonl": list(json.loads(texts["model_calls.jsonl"].splitlines()[0])),
     } | {
         name: next(csv.reader(io.StringIO(text, newline="")))

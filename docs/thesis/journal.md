@@ -3801,4 +3801,7 @@ batch against the documented columns before the code, not one at a time.
 - Research design §21 waits for the owner's confirmation.
 - The raw text of failed attempts (Infrastructure events) is not in the bundle, only their kinds. If the
   thesis discusses Provider reliability, they need a file of their own and format version 2.
+- The zip is complete before its first byte is sent. On the small API container (0.25 vCPU) a very large
+  Experiment could take longer than the ingress allows a request. Measure it on the first full-size
+  Experiment; if it comes close, send the zip while it is built.
 - Should the figures used in the thesis be committed? `analysis/figures/` is git-ignored for now.

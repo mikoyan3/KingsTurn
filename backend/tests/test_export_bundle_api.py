@@ -358,6 +358,24 @@ def test_a_game_without_an_evaluation_set_has_moves_without_a_judgement(
     assert experiment["games"][0]["evaluated_at"] is None
 
 
+def test_an_aborted_game_is_exported_with_what_aborted_it(database: Database) -> None:
+    seed_slice_one(database)
+    # White plays f3, then an internal error aborts Black's Turn and the Game.
+    with app_client(database, FakeModelClient([submit_move("f3"), RuntimeError("boom")])) as api:
+        play_unevaluated(api, G, L)
+        files = download(api)
+
+    _, turns = csv_rows(files["turns.csv"])
+    assert [(t["game_status"], t["outcome"], t["infrastructure_events"]) for t in turns] == [
+        ("aborted", "move", ""),
+        ("aborted", "aborted", "internal_error"),
+    ]
+    _, moves = csv_rows(files["moves.csv"])
+    assert [move["move_san"] for move in moves] == ["f3"]
+    [game] = pgn_games(files["games.pgn"])
+    assert (game.headers["Result"], game.headers["KingsTurnStatus"]) == ("*", "aborted")
+
+
 def test_a_game_not_yet_over_is_listed_but_its_play_is_left_out(database: Database) -> None:
     seats = postgres_seats(database)
     game_id = queue_one(
