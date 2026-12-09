@@ -4,6 +4,7 @@ import {
   formatDateTime,
   formatWords,
   formatNumber,
+  formatPricePerMillion,
   formatSpend,
   formatTime,
   formatTurnCost,
@@ -78,5 +79,13 @@ describe('formatNumber', () => {
 describe('formatWords', () => {
   it('spells an API identifier as words', () => {
     expect(formatWords('malformed_tool_call_limit')).toBe('malformed tool call limit')
+  })
+})
+
+describe('formatPricePerMillion', () => {
+  it('shows a Price table entry in USD with 2 decimals, however the API wrote it', () => {
+    expect(formatPricePerMillion('0.4')).toBe('$0.40')
+    expect(formatPricePerMillion('2')).toBe('$2.00')
+    expect(formatPricePerMillion('0.71')).toBe('$0.71')
   })
 })

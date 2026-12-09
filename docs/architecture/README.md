@@ -172,7 +172,8 @@ frontend/src/
     experiments/       index.ts · ExperimentsPage (/) · api.ts (useExperiments)
     models/            index.ts · ModelsPage (/models) · api.ts (useModels: the lineup, re-read
                        on window focus) · components/ (ModelLineupTable, the first
-                       TanStack data table; lineupColumns, its column definitions; PriceCell)
+                       TanStack data table; lineupColumns, its column definitions;
+                       columnMeta.ts, the column `meta` fields; PriceCell, AccessCheckCell)
   shared/              api/client.ts (the fetch client: every response parsed by its schema) ·
                        api/contract.ts (the generated API contract's schemas and types; the files
                        themselves are in api/generated/, written by `npm run generate:api`, ADR-0030) ·

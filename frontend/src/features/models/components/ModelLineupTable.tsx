@@ -2,6 +2,7 @@ import { useTable } from '@tanstack/react-table'
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 import type { ReactElement } from 'react'
 import type { Model } from '../api.ts'
+import { cn } from '@/shared/lib/utils.ts'
 import { lineupColumns, lineupFeatures } from './lineupColumns.tsx'
 import {
   Table,
@@ -14,15 +15,10 @@ import {
 
 const ARIA_SORT = { asc: 'ascending', desc: 'descending' } as const
 
-/** Classes that tie a column to its content: numbers line up, the deployment reads as an id. */
-const CELL_CLASSES: Partial<Record<string, string>> = {
-  deployment: 'font-mono',
-  tier: 'tabular-nums',
-}
-
 /**
  * The lineup as a TanStack data table (shadcn data-table pattern, columns in `lineupColumns.tsx`),
- * in the API's order until a sortable header is clicked. The deployment cell is each row's header.
+ * in the API's order until a sortable header is clicked. A column's `meta` says which cell is the
+ * row header and how its cells look.
  */
 export function ModelLineupTable({ models }: Readonly<{ models: readonly Model[] }>): ReactElement {
   const table = useTable({
@@ -73,24 +69,25 @@ export function ModelLineupTable({ models }: Readonly<{ models: readonly Model[]
       <TableBody>
         {table.getRowModel().rows.map((row) => (
           <TableRow key={row.id}>
-            {row.getAllCells().map((cell) =>
-              cell.column.id === 'deployment' ? (
+            {row.getAllCells().map((cell) => {
+              const meta = cell.column.columnDef.meta
+              return meta?.isRowHeader ? (
                 <th
                   key={cell.id}
                   scope="row"
-                  className="p-2 text-left align-top font-mono font-normal"
+                  className={cn('p-2 text-left align-top', meta.cellClassName)}
                 >
                   <table.FlexRender cell={cell} />
                 </th>
               ) : (
                 <TableCell
                   key={cell.id}
-                  className={`align-top whitespace-normal ${CELL_CLASSES[cell.column.id] ?? ''}`}
+                  className={cn('align-top whitespace-normal', meta?.cellClassName)}
                 >
                   <table.FlexRender cell={cell} />
                 </TableCell>
-              ),
-            )}
+              )
+            })}
           </TableRow>
         ))}
       </TableBody>
