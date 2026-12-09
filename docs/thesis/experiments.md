@@ -523,6 +523,14 @@ measured cost per Turn ($0.000162 against about $0.046 assumed for gpt-4.1-mini)
 a new Agent needs about $4.50 of headroom under its cap; from then on its measured cost is used. A
 change to these numbers is a new version, recorded here.
 
+### Where the spend is read (2026-12-09, #33)
+
+The **Spending screen** (`GET /api/spending`) and each Experiment's **Cost tab**
+(`GET /api/experiments/{id}/cost`) read the same sums of `model_calls.cost_usd` the caps check
+(research design §20). To cite a cost: the Cost tab's per-Agent cost per Move counts **every** Game
+of the Experiment, Aborted ones included, while the leaderboard's (§18) counts finished Games only,
+so the two can differ when a Game was aborted. Either is unknown when a model call had no price.
+
 ### Recorded Games
 
 | Date | Game | White / Black | Harness | Result | Turns | Cost (v1) | Notes |

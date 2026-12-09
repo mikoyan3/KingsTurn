@@ -24,6 +24,7 @@ from kingsturn.application.ports.games import ConfigurationRepository, GameQueue
 from kingsturn.application.ports.harness_versions import HarnessVersionRepository
 from kingsturn.application.ports.model_client import ModelClient
 from kingsturn.application.ports.referee import Referee
+from kingsturn.application.ports.spending import SpendBreakdownRepository
 from kingsturn.application.ports.tools import ToolServer
 from kingsturn.application.spending_guard import SpendingGuard
 from kingsturn.config import Settings
@@ -57,6 +58,14 @@ def results_repository(request: Request) -> ResultsRepository:
     if results is None:
         raise NoDatabase
     return results
+
+
+def spend_breakdown_repository(request: Request) -> SpendBreakdownRepository:
+    """The stored model calls' cost by Model, Agent and Game (#33); 503 without a database."""
+    spend: SpendBreakdownRepository | None = request.app.state.spend_breakdown
+    if spend is None:
+        raise NoDatabase
+    return spend
 
 
 def experiment_repository(request: Request) -> ExperimentRepository:
@@ -175,6 +184,7 @@ def database(request: Request) -> Database | None:
 ConfigurationDep = Annotated[ConfigurationRepository, Depends(configuration_repository)]
 ExperimentsDep = Annotated[ExperimentRepository, Depends(experiment_repository)]
 ResultsDep = Annotated[ResultsRepository, Depends(results_repository)]
+SpendBreakdownDep = Annotated[SpendBreakdownRepository, Depends(spend_breakdown_repository)]
 GamesDep = Annotated[GameRepository, Depends(game_repository)]
 EvaluationsDep = Annotated[EvaluationRepository, Depends(evaluation_repository)]
 QueueDep = Annotated[GameQueue, Depends(game_queue)]

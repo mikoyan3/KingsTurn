@@ -9,11 +9,13 @@ import {
 import { z } from 'zod'
 import { getJson, sendJson } from '@/shared/api/client.ts'
 import {
+  zExperimentCostResponse,
   zExperimentResponse,
   zExperimentResultsResponse,
   zGameSummaryResponse,
   zQueuedGamesResponse,
   zSpendEstimateResponse,
+  type ExperimentCostResponse,
   type ExperimentResponse,
   type ExperimentResultsResponse,
   type GameSummaryResponse,
@@ -41,6 +43,10 @@ export type QueuePairs = QueueGamePairsRequest
 /** The leaderboard (best Rating first) and head-to-head cells of an Experiment (#31). */
 export type ExperimentResults = ExperimentResultsResponse
 export type LeaderboardRow = ExperimentResults['leaderboard'][number]
+/** The Experiment's spend against its cap, by Agent, by Game and per Move (#33). */
+export type ExperimentCost = ExperimentCostResponse
+export type AgentCost = ExperimentCost['agents'][number]
+export type GameCost = ExperimentCost['games'][number]
 
 const EXPERIMENTS_KEY = ['experiments'] as const
 
@@ -110,6 +116,27 @@ export function useExperimentResults(
       getJson(`${experimentPath(experimentId)}/results`, zExperimentResultsResponse, signal),
     refetchInterval: ({ state }) =>
       live || (state.data?.games_awaiting_evaluation ?? 0) > 0 ? RESULTS_POLL_MS : false,
+  })
+}
+
+/**
+ * The Experiment's spend against its Spending cap, by Agent, by Game and per Move
+ * (`GET /api/experiments/{id}/cost`, #33). Re-read every {@link EXPERIMENT_POLL_MS} while `live`
+ * (the Experiment is `active`), as the Games list is: each stored Turn adds to it. `live` is part
+ * of the key, so the cost is read once more when the Experiment stops being active: the read that
+ * ran alongside that change may have missed the last Game's final Turns. The last cost stays shown
+ * while that read loads.
+ */
+export function useExperimentCost(
+  experimentId: string,
+  live: boolean,
+): UseQueryResult<ExperimentCost> {
+  return useQuery({
+    queryKey: [...EXPERIMENTS_KEY, experimentId, 'cost', live],
+    queryFn: ({ signal }) =>
+      getJson(`${experimentPath(experimentId)}/cost`, zExperimentCostResponse, signal),
+    refetchInterval: live ? EXPERIMENT_POLL_MS : false,
+    placeholderData: keepPreviousData,
   })
 }
 

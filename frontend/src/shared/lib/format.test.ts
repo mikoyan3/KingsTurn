@@ -5,6 +5,7 @@ import {
   formatWords,
   formatNumber,
   formatPricePerMillion,
+  formatShare,
   formatSpend,
   formatTime,
   formatTurnCost,
@@ -87,5 +88,17 @@ describe('formatPricePerMillion', () => {
     expect(formatPricePerMillion('0.4')).toBe('$0.40')
     expect(formatPricePerMillion('2')).toBe('$2.00')
     expect(formatPricePerMillion('0.71')).toBe('$0.71')
+  })
+})
+
+describe('formatShare', () => {
+  it('shows a part of a whole as a percentage with 1 decimal', () => {
+    expect(formatShare(3.4999, 10)).toBe('35.0%')
+    expect(formatShare(2.25, 3.5)).toBe('64.3%')
+    expect(formatShare(0.0001, 5)).toBe('0.0%')
+  })
+
+  it('shows a dash when the whole is zero, never a division by zero', () => {
+    expect(formatShare(0, 0)).toBe('—')
   })
 })

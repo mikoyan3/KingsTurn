@@ -84,6 +84,20 @@ export function formatNumber(value: number): string {
   return grouped.format(value)
 }
 
+const share = new Intl.NumberFormat('en-US', {
+  style: 'percent',
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+})
+
+/**
+ * `part` as a share of `whole`, e.g. spend against a Spending cap: `(3.5, 10)` → `35.0%`. A dash
+ * when `whole` is 0: there is nothing to divide by, and 0% would claim there was.
+ */
+export function formatShare(part: number, whole: number): string {
+  return whole === 0 ? '—' : share.format(part / whole)
+}
+
 /** An API identifier as words: `illegal_move_limit` → `illegal move limit`. */
 export function formatWords(identifier: string): string {
   return identifier.replaceAll('_', ' ')

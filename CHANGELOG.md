@@ -7,6 +7,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- The Spending screen and each Experiment's Cost tab (#33, spec #14). `GET /api/spending` serves
+  the global spend against the global Spending cap, broken down by Experiment (each against its own
+  cap) and by Model, with the current Price table version and the versions the stored costs used.
+  `GET /api/experiments/{id}/cost` serves an Experiment's spend against its cap, per Agent and per
+  Game (Turns, Moves, cost per Move). Every amount is a sum of the stored model calls' cost, so each
+  breakdown adds up to the spend the caps check; unpriced model calls are counted apart and make the
+  cost per Move unknown. The Spending screen replaces its placeholder; the Cost tab replaces its
+  "To come" line.
+
 - The remaining Results views and chart export (#32, spec #14). Each leaderboard row of
   `GET /api/experiments/{id}/results` now also carries the Agent's Turns, its Accuracy by Game
   phase, its tool calls per Turn by Tool, its five most common Tool sequences, and its Turns and

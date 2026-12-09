@@ -2,7 +2,8 @@
 
 - ``SqlGameRepository`` (``games.py``): the Game repository port, Games and their Turn traces.
 - ``SqlGameQueue`` (``game_queue.py``): the Game queue port, its status and stop flag.
-- ``SqlSpendRepository`` (``spend.py``): the spend port, what the stored model calls cost.
+- ``SqlSpendRepository`` (``spend.py``): the spend port, what the stored model calls cost,
+  and the spend breakdown port: that cost by Model, Agent and Game (#33).
 - ``SqlEvaluationRepository`` (``evaluations.py``): the Evaluation repository port.
 - ``SqlConfigurationRepository`` (``configuration.py``): Experiments, Agents, Harness versions.
 - ``SqlResultsRepository`` (``results.py``): what an Experiment's results are computed from.

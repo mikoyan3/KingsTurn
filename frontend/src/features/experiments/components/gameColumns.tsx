@@ -1,16 +1,10 @@
 import { createColumnHelper } from '@tanstack/react-table'
 import { Link } from 'react-router'
 import type { ExperimentGame } from '../api.ts'
+import { gameStatusLabel } from '../status.ts'
 import type { DataTableColumns, DataTableFeatures } from '@/shared/components/dataTableFeatures.ts'
 
 const column = createColumnHelper<DataTableFeatures, ExperimentGame>()
-
-const STATUS_LABELS: Record<ExperimentGame['status'], string> = {
-  queued: 'Queued',
-  running: 'Running',
-  finished: 'Finished',
-  aborted: 'Aborted',
-}
 
 /**
  * The Games tab's columns, in the order the worker plays the Games: each Game links to the Game
@@ -43,7 +37,7 @@ export const gameColumns: DataTableColumns<ExperimentGame> = column.columns([
   column.accessor('status', {
     header: 'Status',
     enableSorting: false,
-    cell: (info) => STATUS_LABELS[info.getValue()],
+    cell: (info) => gameStatusLabel(info.getValue()),
   }),
   column.accessor('result', {
     header: 'Result',
