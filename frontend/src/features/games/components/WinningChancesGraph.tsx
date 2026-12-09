@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from 'react'
+import type { KeyboardEvent, ReactElement } from 'react'
 import { CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis } from 'recharts'
 import type { EvaluationSet } from '../api/evaluations.ts'
 import {
@@ -30,13 +30,13 @@ export function WinningChancesGraph({
   labels,
   selectedPly,
   onSelect,
-}: {
+}: Readonly<{
   evaluationSet: EvaluationSet
   /** The move list's label of each ply (`1… e5`). */
   labels: ReadonlyMap<number, string>
   selectedPly: number | undefined
   onSelect: (ply: number) => void
-}) {
+}>): ReactElement {
   const data: Point[] = evaluationSet.moves.map((judged) => ({
     ply: judged.ply,
     label: labels.get(judged.ply) ?? `Ply ${judged.ply}`,
@@ -74,7 +74,11 @@ export function WinningChancesGraph({
           <ChartTooltip
             content={
               <ChartTooltipContent
-                labelFormatter={(_, payload) => (payload[0]?.payload as Point | undefined)?.label}
+                labelFormatter={(_, payload) => {
+                  // The hovered point is one of `data`: found by identity, its label needs no cast.
+                  const hovered: unknown = payload[0]?.payload
+                  return data.find((point) => point === hovered)?.label
+                }}
                 formatter={(value) => signed(Number(value))}
               />
             }

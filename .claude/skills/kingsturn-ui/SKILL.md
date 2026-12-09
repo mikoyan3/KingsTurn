@@ -71,6 +71,13 @@ Rules:
   response. After a backend API change run `npm run generate:api` and commit `openapi.json` and
   `src/shared/api/generated/`; CI fails while they are stale. Fixtures in `src/test/fixtures/` are
   typed by the same types, and MSW's responses are parsed by the same schemas.
+- Where a response is a bag of nullable fields whose combination depends on a status or outcome,
+  narrow it at the feature boundary into a discriminated union derived from the generated schema
+  (`omit` / `extend` / `unwrap`, as `features/games/api/game.ts` does for Game and Turn), and switch
+  over it with `unreachable()` (`@/shared/lib/unreachable.ts`) in the `default` branch. Fixtures stay
+  typed by the generated response types: they are what the API sends.
+- Forms validate with the generated request schema (`zNewHarnessVersionRequest.safeParse`) before
+  sending, and keep a number field's text so that an empty field is an error, never `0`.
 - In-progress Games are polled: `refetchInterval` 2000–3000 ms while the Game is running, off when it
   has ended (product design §3).
 

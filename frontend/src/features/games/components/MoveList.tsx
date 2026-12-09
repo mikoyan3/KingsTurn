@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react'
 import type { MoveClass } from '../api/evaluations.ts'
 import { buttonVariants } from '@/shared/ui/button.tsx'
 import { MOVE_CLASSES } from '../moveClasses.ts'
@@ -13,13 +14,13 @@ export function MoveList({
   selected,
   onSelect,
   classes = new Map(),
-}: {
-  moves: ReplayedMove[]
+}: Readonly<{
+  moves: readonly ReplayedMove[]
   selected: number
   onSelect: (index: number) => void
   /** The class of each judged move, by ply. */
   classes?: ReadonlyMap<number, MoveClass>
-}) {
+}>): ReactElement {
   return (
     <ol aria-label="Moves" className="flex flex-wrap content-start gap-1">
       {moves.map(({ turn }, index) => (

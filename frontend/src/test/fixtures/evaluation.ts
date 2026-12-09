@@ -1,5 +1,12 @@
-import type { EvaluatedMove, EvaluationSet, MoveQualityTotals } from '@/features/games'
+import type {
+  EvaluatedMoveResponse as EvaluatedMove,
+  EvaluationSetResponse,
+  TotalsResponse as MoveQualityTotals,
+} from '@/shared/api/contract.ts'
 import { recordedGame } from './game.ts'
+
+// What the API sends, so typed by the contract's response types, not by the viewer's parsed ones.
+export type EvaluationSet = Omit<EvaluationSetResponse, 'moves'> & { moves: EvaluatedMove[] }
 
 /**
  * Evaluation sets of the recorded Game (`./game.ts`), shaped like `GET /api/games/{id}/evaluations`.

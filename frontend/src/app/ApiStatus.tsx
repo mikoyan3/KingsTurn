@@ -1,8 +1,9 @@
+import type { ReactElement } from 'react'
 import { useHealth } from './health.ts'
 import { cn } from '@/shared/lib/utils.ts'
 
 /** Small API health readout in the app shell. A dot plus text, so it never relies on colour alone. */
-export function ApiStatus() {
+export function ApiStatus(): ReactElement {
   const health = useHealth()
 
   let text = 'Checking API…'

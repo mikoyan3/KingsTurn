@@ -4,9 +4,13 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
 import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { App } from '@/app/App.tsx'
-import type { EvaluationSet } from './api/evaluations.ts'
-import { GAME_POLL_INTERVAL_MS, type Game, type Turn } from './api/games.ts'
-import { latestEvaluationSet, olderEvaluationSet } from '@/test/fixtures/evaluation.ts'
+import type { GameResponse as Game, TurnResponse as Turn } from '@/shared/api/contract.ts'
+import { GAME_POLL_INTERVAL_MS } from './api/games.ts'
+import {
+  latestEvaluationSet,
+  olderEvaluationSet,
+  type EvaluationSet,
+} from '@/test/fixtures/evaluation.ts'
 import {
   AFTER_E4,
   AFTER_E5,

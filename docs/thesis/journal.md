@@ -106,6 +106,52 @@ backend files that name them, guarded by the existing suite (626 passed).
 
 **Open questions:** none for the rename. The python-chess adapter still reads `info["score"]`, which
 is the library's API and stays.
+## 2026-12-09 — Frontend state types make impossible states unrepresentable (#159, spec #146)
+
+**Built:** the Game viewer no longer reads the generated `GameResponse` as it is. `api/game.ts` checks
+the response with the generated schema, then narrows it: a Game by its `status` (a result,
+termination and end time only once it has finished), each Turn by its `outcome` (a Move has
+`move_uci` and `move_san`, a Forfeit its `forfeit_reason`, an aborted Turn neither), and each
+Evaluation into `centipawns` or `mate`. Switches over the unions end in `unreachable(value: never)`.
+A type test (`turn.test.ts`, checked by `tsc`) shows that leaving out a Turn outcome is a compile
+error. The Harness version form checks the request with the generated `NewHarnessVersionRequest`
+schema before it sends it; a Turn budget field keeps its text, so an emptied field is "Enter a whole
+number of at least 1." instead of a silent 0. The rest is refactoring: a `useMoveSelection` hook,
+return types on exported hooks and components, read-only props, no casts, no unneeded `useMemo`, no
+exports without a consumer, one `formatWords`, a `SUBMIT_MOVE` constant.
+
+**Why this way:** the unions are derived from the generated schemas (`omit` / `extend` / `unwrap`),
+never written by hand or by editing generated files, so a renamed field still breaks the build. The
+Turn variants are keyed by the generated `TurnOutcome` (`satisfies Record<TurnOutcome, …>`), so a new
+outcome fails the type check at the schema as well as at every switch. Parsing the generated schema
+first keeps the error for a wrong field in the contract's words (the existing contract test asserts
+them); the narrowing comes second. Test fixtures stay typed by the contract's response types: they are
+what the API sends, not what the viewer reads.
+
+**Surprises / problems:**
+
+- **Zod's `.pipe` refuses the narrowing step at the type level**: the variants take fewer fields
+  than the generated schema gives, and `.pipe` wants the second schema's input to accept the first's
+  output. A `.transform` that runs the union's `safeParse` and re-reports its issues does the same
+  without a cast. The Evaluation's pipe type-checks, because there both shapes keep the same keys.
+- **A plain `vitest run` passed while `tsc` failed**: Vitest strips types, so the type test and the
+  migration are only guarded by `npm run typecheck` (CI and `scripts/check.sh`). The red output of the
+  type test is therefore `tsc`'s, not Vitest's.
+- **One `moveLabel` case went away**: "a Move without SAN shows its UCI" is now unrepresentable, since
+  the backend always records both notations for a Move; such a response is a contract error.
+- **The form's old test hid the bug's shape**: `toBeInvalid()` already passed on the old form,
+  because the emptied field held 0 and `min={1}` made it invalid in the DOM. The real failure was
+  that nothing told the user and the 0 would have been sent.
+
+**AI-assisted development notes:** `/tdd` with the two agreed seams (the type test, the page test
+through `<App>` with MSW); everything else was guarded by the existing page tests, which stayed
+unchanged apart from their type imports. `replay.test.ts` now runs its fixtures through the viewer's
+schema (`zGame`) before replaying them, which is why the schema lives in its own module with a
+production consumer (`api/games.ts`).
+
+**Open questions:** `formatTime` and the poll constants are exported for their tests only; is a
+test a consumer under GEN-6? `formatGameCost` was removed as unused; the Spending screen (#30) will
+need a 2-decimal Game cost again.
 
 ## 2026-12-09 — Every screen shows its loading, error and empty states (#157, spec #146)
 

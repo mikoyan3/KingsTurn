@@ -1,4 +1,11 @@
-import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  skipToken,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseMutationResult,
+  type UseQueryResult,
+} from '@tanstack/react-query'
 import { z } from 'zod'
 import { getJson, sendJson } from '@/shared/api/client.ts'
 import {
@@ -38,10 +45,10 @@ export type HarnessDiff = HarnessDiffResponse
 
 const VERSIONS_KEY = ['harness-versions'] as const
 
-const zHarnessVersions = z.array(zHarnessVersionEntryResponse)
+const zHarnessVersions = z.array(zHarnessVersionEntryResponse).readonly()
 
 /** Every Harness version, oldest first. */
-export function useHarnessVersions() {
+export function useHarnessVersions(): UseQueryResult<readonly HarnessVersion[]> {
   return useQuery({
     queryKey: VERSIONS_KEY,
     queryFn: ({ signal }) => getJson('/api/harness-versions', zHarnessVersions, signal),
@@ -54,7 +61,7 @@ export function harnessExportUrl(versionId: string): string {
 }
 
 /** Render a draft's exact prompts for the sample position. */
-export function usePreviewHarness() {
+export function usePreviewHarness(): UseMutationResult<HarnessPreview, Error, HarnessDraft> {
   return useMutation({
     mutationFn: (draft: HarnessDraft) =>
       sendJson('POST', '/api/harness-versions/preview', draft, zHarnessPreviewResponse),
@@ -62,7 +69,11 @@ export function usePreviewHarness() {
 }
 
 /** Store a new version made from an existing one, then re-read the list. */
-export function useCreateHarnessVersion() {
+export function useCreateHarnessVersion(): UseMutationResult<
+  HarnessVersion,
+  Error,
+  NewHarnessVersion
+> {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (version: NewHarnessVersion) =>
@@ -72,7 +83,10 @@ export function useCreateHarnessVersion() {
 }
 
 /** How `rightId` differs from `leftId`; idle until both are chosen. */
-export function useHarnessDiff(leftId: string | null, rightId: string | null) {
+export function useHarnessDiff(
+  leftId: string | null,
+  rightId: string | null,
+): UseQueryResult<HarnessDiff> {
   return useQuery({
     queryKey: ['harness-diff', leftId, rightId],
     queryFn:

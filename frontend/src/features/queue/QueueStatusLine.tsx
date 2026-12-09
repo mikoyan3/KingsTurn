@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react'
 import { Link } from 'react-router'
 import { useQueueControl, useQueueStatus } from './api.ts'
 import { Button } from '@/shared/ui/button.tsx'
@@ -8,7 +9,7 @@ import { formatSpend } from '@/shared/lib/format.ts'
  * so far, why the queue is held at a Spending cap (#27), and the "Stop after current Game"
  * control. Shown in the app shell on every screen.
  */
-export function QueueStatusLine() {
+export function QueueStatusLine(): ReactElement | null {
   const status = useQueueStatus()
   const control = useQueueControl()
 

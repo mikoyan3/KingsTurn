@@ -1,4 +1,11 @@
-import type { Game, InfrastructureEvent, ModelCall, ToolCall, Turn } from '@/features/games'
+// What the API sends, so typed by the contract's response types, not by the viewer's parsed ones.
+import type {
+  GameResponse as Game,
+  InfrastructureEventResponse as InfrastructureEvent,
+  ModelCallResponse as ModelCall,
+  ToolCallResponse as ToolCall,
+  TurnResponse as Turn,
+} from '@/shared/api/contract.ts'
 
 /**
  * A recorded Game, shaped like `GET /api/games/{id}`: 1. e4 e5 2. Nf3, then Black forfeits by

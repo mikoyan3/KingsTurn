@@ -128,7 +128,8 @@ frontend/src/
                        TurnTrace, GameSummary, WinningChancesGraph) · replay.ts (a Game as the viewer
                        shows it) · toolCalls.ts · moveClasses.ts (the fixed move-class symbols)
     harness-versions/  index.ts · HarnessesPage · api.ts (Harness version hooks, the TurnBudget type)
-                       · components/ (list, form, preview, comparison) · draft.ts
+                       · components/ (list, form, preview, comparison) · draft.ts (the form's
+                       draft, checked with the generated NewHarnessVersionRequest schema, #159)
     queue/             index.ts · QueueStatusLine (the Game queue in the app shell) · api.ts
                        (useQueueStatus: polls while a Game is running or queued; useQueueControl)
     experiments/       index.ts · ExperimentsPage (/) · api.ts (useExperiments)
@@ -180,18 +181,28 @@ frontend/src/
   only the first two (plus the Rolldown runtime). A new library used by one heavy screen belongs in a group
   of its own the same way; check `dist/index.html`'s `modulepreload` links after a build.
 - **Game viewer (#20):** reads `GET /api/games/{id}` and `GET /api/experiments` (for the Turn budget).
-  `lib/replay.ts` turns the Game into one entry per Turn: the position after it (chess.js applies the
+  `api/game.ts` parses the response into unions derived from the generated schemas (#159): the
+  generated `GameResponse` first, then the variant its `status` names (queued/running with
+  `turn_in_progress`; finished with `result`, `termination` and `finished_at`; aborted), and each Turn
+  by its `outcome` (a Move with `move_uci` and `move_san`, a Forfeit with `forfeit_reason`, an aborted
+  Turn with neither). Switches over these end in `unreachable()` (`shared/lib/unreachable.ts`), so a
+  new outcome or status is a compile error until it is handled. `turn.test.ts` is a type test that
+  `tsc` checks.
+  `replay.ts` turns the Game into one entry per Turn: the position after it (chess.js applies the
   played move to the Turn's FEN), the last move's squares, and one ghost arrow per Illegal move attempt
   it can place. UCI names both squares; SAN names the target and a piece type, so the origin is the one
   own piece of that type the SAN's file or rank allows; an attempt that is unreadable, names no piece or
   could mean several pieces gets no arrow (it is still in the Turn trace). The board is `inert` (its
   pieces are focusable in react-chessboard) and repeats position, last move and ghost arrows as
-  screen-reader text. The viewer follows the newest move until the user picks an earlier one.
+  screen-reader text. The viewer follows the newest move until the user picks an earlier one
+  (`useMoveSelection`, which also owns the ← / → keys).
 - **Move quality in the viewer (#126):** once the Game has ended, `useEvaluationSets` reads
   `GET /api/games/{id}/evaluations`; while none exists it re-fetches every 10 s, at most 30 times, since the
   worker evaluates a Game shortly after it ends and a Game that is never evaluated must not keep the API
   awake. The response is parsed with the generated `zEvaluationSetResponse` (ADR-0030); each judged Move
-  carries its Evaluations as `best_evaluation`, `second_evaluation` and `evaluation_after` (#170, #171).
+  carries its Evaluations as `best_evaluation`, `second_evaluation` and `evaluation_after` (#170, #171),
+  and each Evaluation becomes `{ kind: 'centipawns', centipawns }` or `{ kind: 'mate', mate }` (#159); one
+  with both or neither set breaks the contract.
   The newest set is shown; a select lists every set (date, Engine, nodes) to compare a re-evaluation.
   From the shown set: the move list marks each judged move with its class symbol (a screen reader hears the
   class name instead); the **Game summary** above the board gives the result, how the Game ended (with the

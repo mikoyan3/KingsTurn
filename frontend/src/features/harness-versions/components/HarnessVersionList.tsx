@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react'
 import { type HarnessVersion, harnessExportUrl } from '../api.ts'
 import { Button, buttonVariants } from '@/shared/ui/button.tsx'
 import { formatDate } from '@/shared/lib/format.ts'
@@ -6,10 +7,10 @@ import { formatDate } from '@/shared/lib/format.ts'
 export function HarnessVersionList({
   versions,
   onNewVersion,
-}: {
-  versions: HarnessVersion[]
+}: Readonly<{
+  versions: readonly HarnessVersion[]
   onNewVersion: (version: HarnessVersion) => void
-}) {
+}>): ReactElement {
   const names = new Map(versions.map((version) => [version.id, version.name]))
   return (
     <ul aria-label="Harness versions" className="flex flex-col gap-3">

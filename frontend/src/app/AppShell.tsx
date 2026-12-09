@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { buttonVariants } from '@/shared/ui/button.tsx'
 import { ApiStatus } from './ApiStatus.tsx'
@@ -16,7 +17,7 @@ const SCREENS = [
  * App frame: header with the main navigation and API status, the Game queue's status line, then the
  * current screen.
  */
-export function AppShell() {
+export function AppShell(): ReactElement {
   return (
     <div className="flex min-h-svh flex-col">
       <header className="border-b">

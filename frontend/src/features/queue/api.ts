@@ -1,4 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseMutationResult,
+  type UseQueryResult,
+} from '@tanstack/react-query'
 import { getJson, postJson } from '@/shared/api/client.ts'
 import { zQueueStatusResponse, type QueueStatusResponse } from '@/shared/api/contract.ts'
 
@@ -15,7 +21,7 @@ const QUEUE_KEY = ['queue'] as const
 /** How often the status is re-read while Games are running or waiting (product design §3). */
 export const QUEUE_POLL_MS = 3000
 
-export function fetchQueueStatus(signal?: AbortSignal): Promise<QueueStatus> {
+function fetchQueueStatus(signal?: AbortSignal): Promise<QueueStatus> {
   return getJson('/api/queue', zQueueStatusResponse, signal)
 }
 
@@ -24,7 +30,7 @@ export function fetchQueueStatus(signal?: AbortSignal): Promise<QueueStatus> {
  * queue that is neither stopped nor held at a Spending cap: any other queue is re-read when the
  * window regains focus, so the scale-to-zero API can sleep.
  */
-export function useQueueStatus() {
+export function useQueueStatus(): UseQueryResult<QueueStatus> {
   return useQuery({
     queryKey: QUEUE_KEY,
     queryFn: ({ signal }) => fetchQueueStatus(signal),
@@ -41,7 +47,7 @@ export function useQueueStatus() {
 }
 
 /** "Stop after current Game" (`stop: true`) or "Resume queue" (`stop: false`). */
-export function useQueueControl() {
+export function useQueueControl(): UseMutationResult<QueueStatus, Error, boolean> {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (stop: boolean) =>

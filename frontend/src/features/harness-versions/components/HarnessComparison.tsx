@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useState, type ReactElement } from 'react'
 import { type DiffRow, type HarnessVersion, useHarnessDiff } from '../api.ts'
 import { Label } from '@/shared/ui/label.tsx'
 import { NativeSelect, NativeSelectOption } from '@/shared/ui/native-select.tsx'
@@ -41,7 +41,7 @@ function keyed(rows: readonly DiffRow[]): { key: string; row: DiffRow }[] {
   })
 }
 
-function TextDiffTable({ field, rows }: { field: string; rows: DiffRow[] }) {
+function TextDiffTable({ field, rows }: Readonly<{ field: string; rows: readonly DiffRow[] }>) {
   return (
     <table aria-label={LABELS[field] ?? field} className="w-full table-fixed font-mono text-xs">
       <caption className="mb-1 text-left font-sans text-sm font-medium">
@@ -87,7 +87,9 @@ function display(value: string | number | null): string {
 }
 
 /** Compare (product design §7): a side-by-side text diff of two versions and a table of settings. */
-export function HarnessComparison({ versions }: { versions: HarnessVersion[] }) {
+export function HarnessComparison({
+  versions,
+}: Readonly<{ versions: readonly HarnessVersion[] }>): ReactElement {
   const [leftId, setLeftId] = useState<string | null>(null)
   const [rightId, setRightId] = useState<string | null>(null)
   const diff = useHarnessDiff(leftId, rightId)
