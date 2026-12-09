@@ -102,6 +102,15 @@ def test_a_key_sent_again_with_another_request_is_refused_and_queues_nothing(
     assert queue_status(api)["queued"] == 2  # only the first request's pair
 
 
+def test_a_key_used_for_game_pairs_is_refused_for_a_single_game(api: AppClient) -> None:
+    assert post_pairs(api, "one-action", pairs=1)[0] == 201
+
+    status, problem = post_game(api, "one-action", game_body(api))
+
+    assert (status, problem["code"]) == (422, "idempotency_key_reused")
+    assert queue_status(api)["queued"] == 2  # only the pair
+
+
 def test_requests_sent_at_once_with_one_key_queue_once(api: AppClient) -> None:
     body = game_body(api)
     at_once = 6

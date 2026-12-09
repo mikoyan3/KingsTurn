@@ -64,6 +64,9 @@ they check.
   "retry of the same action while the form is open" enough?
 - Should the Harnesses screen start paging once the versions grow past a few dozen, and with which
   page size?
+
+---
+
 ## 2026-12-09 — Contract: the score fields leave the API (#171, spec #146)
 
 **Built:** the last step of the expand–migrate–contract rename. Every judged Move of
