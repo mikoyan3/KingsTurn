@@ -18,6 +18,33 @@ Entry template:
 
 ---
 
+## 2026-12-09 — Python modules are ARCH-1's unit; `slots` only on mutable dataclasses (#167, spec #146)
+
+**Built:** The owner's decision on the two audit findings left open as "noted, consistency wins",
+recorded in ADR-0033, `CODING_STANDARDS.md` (ARCH-1, PY-5) and research-design §15. The private-import
+check that #150 wrote for the HTTP adapter now covers every module in `backend/src`; the two mutable
+dataclasses (`TurnRecord`, `CheckResult`) set `slots=True`.
+
+**Why this way:** Both rules exist for something the code already has by other means: the
+dependency-rule test (#163) guards the layer boundaries more strictly than entry points would, and
+`frozen=True` already refuses a misspelt assignment on value objects. Making the code match the
+letter of the rules (package re-exports, `slots` on 75 dataclasses) would be a wide diff with no
+behaviour to test and some real costs (import cycles, two paths per name; `slots` breaking
+zero-argument `super()` and `cached_property`). Leaving rule and code in disagreement would teach
+readers that a MUST can be ignored.
+
+**Surprises / problems:** The repo-wide private-import test passed on its first run: no module
+outside the HTTP adapter imports another's private names either. It was shown to fail on a scratch
+change (`from kingsturn.domain.chess_rules import _TERMINATIONS` and a relative `._scratch` import in
+`domain/sides.py`), then reverted.
+
+**AI-assisted development notes:** Claude proposed the decision after reading the audit and counting
+both patterns in the code; the owner agreed. Done in the main session (no subagent), one PR.
+
+**Open questions:** Nothing checks `slots=True` on a new mutable dataclass; review has to.
+
+---
+
 ## 2026-12-09 — The glossary, architecture map and ADR pointers match the code (#172, spec #146)
 
 **Built:** A docs-only pass, written after every other code ticket of spec #146 had landed on the

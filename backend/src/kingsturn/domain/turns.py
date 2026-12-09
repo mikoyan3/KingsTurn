@@ -142,7 +142,7 @@ class InfrastructureEvent:
         )
 
 
-@dataclass
+@dataclass(slots=True)
 class TurnRecord:
     """One Turn of one Player, built up by the Agent loop."""
 
