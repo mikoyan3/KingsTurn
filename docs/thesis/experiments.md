@@ -822,6 +822,31 @@ Lichess source (`lila/modules/analyse/.../AccuracyPercent.scala`, `scalachess/..
   its move history, so the Engine knows earlier repetitions.
 - **Forfeited Turns** have no Move and are not judged; an aborted Game is not evaluated.
 
+### Rating and leaderboard, as applied (2026-12-09, #31)
+
+`backend/src/kingsturn/domain/ratings.py` and `application/experiment_results.py`; served by
+`GET /api/experiments/{id}/results`. Reasoning in research design §12 (update) and §18.
+
+- **Input:** the Experiment's finished Games, in queue order. A result `1-0` / `1/2-1/2` / `0-1` gives
+  White 1 / ½ / 0. A Forfeit is the loss already stored as the result. Aborted Games are not counted.
+- **Model:** Bradley–Terry, P(i beats j) = 1 / (1 + exp(θⱼ − θᵢ)), with a draw as half a win and half
+  a loss. **Prior:** each Agent also draws one virtual Game with a reference Agent of θ = 0.
+- **Fit:** the exact maximum likelihood, by Newton's method with step halving, until no θ moves more
+  than 10⁻¹⁰.
+- **Scale:** Rating = 1500 + (400 / ln 10) · (θ − mean θ). The Experiment's mean Rating is 1500, and a
+  400-point difference is 10:1 odds.
+- **Interval:** 95%, the 2.5th and 97.5th percentiles of the Rating over 1,000 bootstrap resamples of
+  Game pairs (seed 31). A pair is a Game and the earliest unpaired Game between the same two Agents,
+  from the same start position, with the colours swapped. A Game with no partner is a unit of its own.
+- **Provisional:** an Agent with fewer than 10 finished Games.
+- **Worked examples** (the tests): A beats B 2–0 gives 1675.80 / 1324.20. A scores 3 of 4 (draws or
+  not) gives 1582.42 / 1417.58.
+- **Leaderboard rates:** Blunders per 100 judged Moves; Illegal move attempts and Malformed tool calls
+  per 100 Turns; tool calls per Turn (skipped calls left out); cost per Move (null if any model call is
+  unpriced); latency per Turn (the sum of its model calls' latency). Accuracy, average centipawn loss
+  and the move-class counts are over the Agent's Moves in the **oldest** Evaluation set of each finished
+  Game (Referee settings v1).
+
 ## Referee settings
 
 | Setting | Value |

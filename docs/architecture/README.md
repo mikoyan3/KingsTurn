@@ -91,7 +91,8 @@ backend/src/kingsturn/
                  text_tool_calls: the `text` Tool-call protocol's parser; pricing: Price tables;
                  spending: the Spending caps check; opening_suite; opening_book (parses and looks up);
                  referee: Referee settings; move_quality: Move quality metrics v1;
-                 evaluations: the Evaluation set of a Game
+                 evaluations: the Evaluation set of a Game; ratings: Bradley-Terry Ratings with
+                 the virtual-draw prior and the Game-pair bootstrap (#31)
   application/   agent_loop (one Turn), model_call_recording (one model call's trace records),
                  text_protocol (what the Model is told under `text`), turn_tools (BoardTurnTools:
                  the Tool functions, each returning a Tool call outcome), tool_call_outcome (the
@@ -102,7 +103,8 @@ backend/src/kingsturn/
                  spending_guard (may the next queued Game start?), game_evaluation (GameEvaluator:
                  a finished Game judged by the Referee), harness_versions (preview, new version);
                  experiments (creating an Experiment, reusing or creating its Agents; the
-                 pre-start estimate before it exists, #30);
+                 pre-start estimate before it exists, #30); experiment_results (an Experiment's
+                 leaderboard and head-to-head matrix, #31);
                  game_read_model (the Game read model: a Game with its Turns and their trace, read
                  back with its totals, #105);
                  ports/: model_client (ModelClient, async, ADR-0015), tools (ToolServer, ToolSession,
@@ -110,14 +112,16 @@ backend/src/kingsturn/
                  ExperimentReadModel, #106; GameRepository with read_game returning the read model;
                  GameQueue; SpendRepository, the spend the Spending caps read), evaluations
                  (EvaluationRepository), harness_versions (HarnessVersionRepository), experiments
-                 (ExperimentRepository: add_experiment, agents_for, list_games, #30), referee
+                 (ExperimentRepository: add_experiment, agents_for, list_games, #30),
+                 experiment_results (ResultsRepository: what results are computed from, #31), referee
                  (Referee), clock (Clock), pages (UnknownCursor: lists read a page at a time),
                  json_value (JsonValue / JsonObject)
   adapters/
     http/        FastAPI routers, all under /api: health, games (Experiments; start and read a Game:
                  the Game read model as JSON), queue (Game pairs, their estimate, the queue status,
                  stop and resume), evaluations (evaluate a Game, list its Evaluation sets),
-                 harness_versions (list, read, preview, new version, diff, export).
+                 harness_versions (list, read, preview, new version, diff, export), results (an
+                 Experiment's leaderboard and head-to-head matrix, #31).
                  game_responses.py: the response models of games, queue and harness_versions (#165).
                  dependencies.py: repositories, clock, Model client and Referee as typed Depends
                  providers, the only reader of app.state (#150); no persistence tables are imported
@@ -141,7 +145,8 @@ backend/src/kingsturn/
                  SqlSpendRepository (spend.py), SqlEvaluationRepository (evaluations.py),
                  SqlConfigurationRepository (configuration.py, also the Harness version repository
                  and the Experiment repository: creating Experiments with their Agents, an
-                 Experiment's Games list, #30);
+                 Experiment's Games list, #30); SqlResultsRepository (results.py: an
+                 Experiment's finished Games and per-Agent sums, #31);
                  rows.py (shared row mapping), pages.py (keyset pages); main.py wires each
 ```
 
@@ -169,7 +174,7 @@ frontend/src/
                        Evaluation sets once it has ended) · components/ (GameBoard, the only
                        react-chessboard user; MoveList, TurnTrace, GameSummary, WinningChancesGraph) ·
                        replay.ts (a Game as the viewer shows it) · useMoveSelection.ts · toolCalls.ts
-                       (the one-line tool call summary) · moveClasses.ts (the fixed move-class symbols)
+                       (the one-line tool call summary)
     harness-versions/  index.ts · HarnessesPage · api.ts (Harness version hooks, the TurnBudget type)
                        · components/ (list, form, preview, comparison) · draft.ts (the form's
                        draft, checked with the generated NewHarnessVersionRequest schema, #159)
@@ -178,9 +183,11 @@ frontend/src/
     experiments/       index.ts · ExperimentsPage (/: the list) · NewExperimentPage (/experiments/new)
                        · ExperimentDetailPage (/experiments/:id: tabs Agents, Games, Results, Cost)
                        · api.ts (an Experiment, its Games, create, the two pre-start estimates,
-                       queue Game pairs) · status.ts (Experiment status labels, Game count) ·
+                       queue Game pairs, its results) · status.ts (Experiment status labels, Game count) ·
                        components/ (experiment, Agent and Game columns; QueuePairsForm;
-                       EstimateLine, the pre-start estimate against the caps, #27)
+                       EstimateLine, the pre-start estimate against the caps, #27; ResultsTab with
+                       leaderboardColumns, HeadToHeadMatrix and MoveClassChart, #31) ·
+                       resultsFormat.ts (how the Results tab writes its numbers)
     models/            index.ts · ModelsPage (/models) · api.ts (useModels: the lineup, re-read
                        on window focus) · components/ (lineupColumns, the data table's column
                        definitions; PriceCell, AccessCheckCell)
@@ -189,7 +196,8 @@ frontend/src/
                        themselves are in api/generated/, written by `npm run generate:api`, ADR-0030) ·
                        lib/format.ts (the one display formatter:
                        DD-MM-YYYY dates, 24 h times, USD, grouped numbers) · lib/unreachable.ts
-                       (exhaustive switches) · lib/utils.ts ·
+                       (exhaustive switches) · lib/utils.ts · lib/moveClasses.ts (the fixed
+                       move-class symbols; shared since the Results tab, #31) ·
                        components/Page.tsx (the screen layout) · components/DataTable.tsx (the
                        TanStack data table every list uses, with dataTableFeatures.ts, its one
                        feature set, and columnMeta.ts, the column `meta` fields; shared since

@@ -631,6 +631,33 @@ during the Game.
 
 **Rejected:** Elo; Glicko-2.
 
+**Update 2026-12-09, implementing Ratings (#31):**
+
+- **A virtual draw keeps every Rating finite.** Each Agent also draws one virtual Game with a fixed
+  reference Agent. An Agent that lost (or won) every Game would otherwise have a maximum-likelihood
+  Rating of −∞ (or +∞). The prior pulls small samples a little towards the middle, and its weight
+  shrinks as Games accumulate. This is the prior BayesElo and LMArena-style fits use. The fit is
+  the exact maximum of the likelihood with the virtual Games. The Ratings are then shifted so their
+  mean is 1500, which moves the reference with them and changes no difference between Agents.
+  *Rejected:* a Gaussian prior (MAP), whose width is one more number to justify; clamping the MLE
+  to a floor, which is arbitrary and leaves the interval meaningless at the floor; and tying the
+  virtual opponent to the moving average Agent. That last one was tried and dropped: it has no
+  clean likelihood, and a three-Agent test showed its fixed point is not a maximum of anything (an
+  expected score of 3.9935 against an actual 4).
+- **Newton's method finds the maximum.** Zermelo's/Hunter's MM iteration and Newman's (2023)
+  converge only slowly in the direction the virtual Games alone pin down (the overall scale). With
+  at most 16 Agents the Newton system is small, so a few steps reach 10⁻¹⁰, with step halving as a
+  guard.
+- **Game pairs for the bootstrap are matched by seats.** Games carry no pair id. A finished Game
+  pairs with the earliest unpaired finished Game between the same two Agents, from the same
+  starting position, with the colours swapped. A Game whose partner was aborted or is unplayed is a
+  unit of its own. *Rejected:* a stored pair id, which needs a migration and a fallback for older
+  Games anyway.
+- **The bootstrap draws 1,000 resamples with a fixed seed**, so the same Games always give the same
+  interval. It takes the 2.5th and 97.5th percentiles of each Agent's refitted Rating. On the
+  slowest case (16 Agents, 960 Games) this takes about 3.5 s, well under a second for the planned
+  Experiments of 2–4 Agents.
+
 ## 13. Repository visibility
 
 **Question:** How does the project keep its CI/CD running when the private repository runs out of
@@ -775,3 +802,43 @@ Agent per Experiment (scatters one configuration's Games); a stored status colum
 with the Games); an estimate only on the queue form (the cap would be set before the cost is seen);
 creating the Experiment and queueing its first round-robin in one step (queueing spends money and
 stays a separate, explicit act).
+
+## 18. What the leaderboard counts
+
+**Question:** The Results tab (#31) shows a leaderboard, a head-to-head matrix and the move-class
+distribution (product design §5, views 1–3). Which Games and which Evaluations feed them, and how is
+each rate defined?
+
+**Decision:**
+
+- **Only finished Games count.** An Aborted Game has no result and is not counted in Experiment
+  results (ADR-0016). Its Turns are not counted in the rates either, so every number on the
+  leaderboard comes from the same set of Games.
+- **Move quality comes from each Game's oldest Evaluation set**, the one the worker made with
+  Referee settings v1. Every Game of an Experiment is then judged under the same settings, even
+  after some Games were re-evaluated with others. A Game without an Evaluation set is left out of
+  the quality metrics only.
+- **The rates:**
+  - Blunders per 100 judged Moves;
+  - Illegal move attempts and Malformed tool calls per 100 Turns;
+  - tool calls per Turn, with skipped calls left out (they reached no Tool);
+  - cost per Move: the Agent's model-call cost over its Moves, unknown if any call has no price;
+  - latency per Turn: the sum of a Turn's model-call latencies, averaged.
+
+  A rate with nothing to divide by is shown as a dash, never as 0.
+- **Forfeits** counts the Games an Agent lost by a Forfeit.
+- **Results are computed on request**, never stored. The leaderboard is ordered by Rating.
+
+**Why:**
+
+- **One set of Games for every column.** A cost or error rate that included Aborted Games would
+  describe different Games from the Rating beside it.
+- **One Referee setting per Experiment.** Mixing settings would make Accuracy differences partly an
+  artefact of the Engine search.
+- **Skipped calls are not the Agent's tool use.** They were never run.
+- **Computing on request cannot go stale.** A new Game or Evaluation set changes the results at once,
+  and at thesis scale (tens of Games) the request stays fast.
+
+**Rejected:** the newest Evaluation set (mixes Referee settings within an Experiment); counting
+Aborted Games' Turns in the rates; storing results (would need invalidation on every Game and
+Evaluation set).

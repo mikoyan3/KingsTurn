@@ -3551,3 +3551,67 @@ API: `POST /api/experiments`, `POST /api/experiments/estimate`, `GET /api/experi
 - An Experiment cannot be edited or deleted. Should a `new` Experiment (no Games) be editable?
 - The estimate forms ask the API on every keystroke of the cap or the number of pairs. Harmless at
   one researcher, but a short debounce would spare the scale-to-zero API.
+
+## 2026-12-09: Leaderboard and Bradley–Terry Ratings (#31, from #14)
+
+**What was built:** The Results tab of an Experiment. `GET /api/experiments/{id}/results` computes,
+from the Experiment's finished Games, a leaderboard and the head-to-head cells:
+- each Agent's W/D/L, score and Forfeits;
+- its Bradley–Terry Rating with a 95% interval, provisional below 10 Games;
+- Accuracy and average centipawn loss;
+- Blunders per 100 Moves, Illegal attempts and Malformed calls per 100 Turns;
+- tool calls per Turn, cost per Move and latency per Turn.
+
+The tab shows the sortable leaderboard, the head-to-head matrix and a 100% stacked bar of move
+classes per Agent (product design §5, views 1–3).
+
+**Why it was built this way:**
+
+- **Seams from the spec (#14):** seam 2 for the Ratings (pure domain, worked examples), seam 1 for
+  the leaderboard (three Games played by the worker with the fake Model and the scripted fake
+  Referee on Postgres, every value worked by hand), seam 4 for the tab (through `<App>` and MSW).
+- **The owner picked three methodology choices** before any code (research design §12 update,
+  §18): a virtual draw per Agent as the prior that keeps an all-loss Agent finite; the oldest
+  Evaluation set of each Game for move quality, so an Experiment is judged under one Referee
+  setting; and Game pairs for the bootstrap matched by seats, without a stored pair id.
+- **The API scenario is asymmetric on purpose.** In g3 the second Agent forfeits after its opponent
+  plays one move. The two Agents' quality metrics then differ, so a bug that credits a Move to the
+  wrong colour would fail the test. In the plain Fool's-mate pair both Agents play the same four
+  moves, and such a bug would pass.
+- **Ratings are computed on request**, not stored: they cannot go stale, and the bootstrap's fixed
+  seed makes the same Games give the same interval every time.
+- **The move-class colours are a diverging scale** (teal for good play, gray Good, red for bad),
+  because the classes are ordered and have a polarity. A categorical palette would hide the order.
+  Each arm was checked with the dataviz skill's validator in both themes. The warm pole is red,
+  not orange, to stay clear of the dark theme's orange accent.
+
+**What was surprising:**
+
+- **The first prior was wrong, and a test caught it.** I first tied the virtual opponent to the
+  moving average Agent (strengths kept at a geometric mean of 1). The two-Agent tests passed by
+  symmetry. A three-Agent test checks the fit's defining property: every Agent's expected score
+  equals its actual score. It failed (3.9935 against 4), because that iteration has no likelihood
+  behind it. The prior is now a draw with a fixed reference, the fit is the exact maximum, and the
+  Ratings are shifted to a mean of 1500 afterwards.
+- **MM and Newman's iteration were too slow.** The virtual draws are the only thing that pins the
+  overall scale, and both methods crawl along that direction: 638 steps for one fit, 14 s for the
+  test file. Newton's method on the small dense system takes a few steps. The whole test file now
+  runs in about 1 s, and the slowest realistic Experiment (16 Agents, 960 Games, 1,000 resamples) in
+  about 3.5 s.
+- **`dict(session.execute(...))` fails.** A SQLAlchemy `Result` has a `keys()` method, so `dict()`
+  reads it as a mapping and subscripts it. A comprehension works; Ruff's C416 suggests the broken
+  form, so it carries a `noqa` with the reason.
+- **The move-class symbols moved to `shared/`.** The games feature already imports the experiments
+  feature, so the Results tab could not import them from games without a cycle.
+- **The dev container's Vite again missed edits** on the Windows bind mount. Restarting the `web`
+  container picked them up.
+
+**Open questions:**
+
+- **The intervals are wide at thesis scale.** With 3 Games, L's interval is 1500–1676. How many Game
+  pairs per pairing make the Ratings worth citing? The 10-Game provisional mark is a floor, not a
+  target.
+- **No chart has an SVG export yet.** Neither this one nor the Game viewer's, though the UI skill
+  asks for one.
+- **The Agents' order in the matrix is the leaderboard's (by Rating).** If the order changes as
+  Games finish, is a fixed order (as picked) better for reading the matrix over time?
