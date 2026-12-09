@@ -919,3 +919,50 @@ for); Lichess's full divider (adds back-rank and "mixedness" rules that are hard
 the thesis for little gain at this scale); a heatmap chart (the UI skill keeps matrices as tables);
 one line per Agent with cycled colours (the dataviz skill forbids reusing a hue); exporting through
 `foreignObject` of the HTML figure (renders differently across browsers and in Inkscape).
+
+## 20. What the Spending screen and the Cost tab count
+
+**Status:** proposed by Claude while building #33 (2026-12-09); for the owner to confirm.
+
+**Question:** The researcher must always know where the credit went (product design §2): global
+spend against the global cap, by Experiment and by Model, and for each Experiment its spend per
+Agent, per Game and per Move. Which model calls count, which Games, and how is the cost per Move
+defined?
+
+**Decision:**
+
+- **Every amount is a sum of the stored model calls' `cost_usd`,** the same sums the Spending caps
+  check (ADR-0027) and the Game viewer shows. So the Experiment rows, the Model rows, the Agent
+  rows and the Game rows each add up to the spend they break down, and the global spend equals the
+  queue status line's.
+- **Unpriced model calls add nothing and are counted apart** (`unpriced_model_calls`), per Model on
+  the Spending screen and per Experiment on the Cost tab. The screens say how many there were.
+- **Every Game counts, Aborted and running ones too.** Their Turns were paid for. This differs from
+  the leaderboard (§18), which counts finished Games only because its columns describe results.
+- **Cost per Move** is the spend over the Moves bought (Turns that ended in a Move), as on the
+  leaderboard. It is unknown (a dash) with no Move, and when any model call had no price, since the
+  spend is then incomplete and the rate would look cheaper than it was.
+- **The Price table is named twice:** the version new model calls are priced with, and the versions
+  the stored costs actually used, if any differ.
+- **Order:** Experiments and Models most spent first; Agents in the Experiment's order; Games in
+  play order, queued ones included with nothing spent.
+- **Computed on request,** like the results: one SQL sum by Model, and one by Game and Agent that
+  the application folds into the Agent rows, the Game rows and the total. A Turn's model calls are
+  summed first, so a Turn counts once. The Cost tab comes from that one statement, so one snapshot,
+  and its rows add up even while a Game is being played. (Two statements would not: under
+  PostgreSQL's default isolation each statement sees its own snapshot, even in one transaction.)
+  Nothing is stored.
+
+**Why:**
+
+- **The same sums everywhere mean the numbers can be checked against each other.** A breakdown that
+  did not add up to the cap's spend would make the researcher doubt both.
+- **Credit is spent on Aborted Games too.** Leaving them out would hide exactly the waste (Provider
+  failures, orphaned Games) the screen exists to show.
+- **A per-Move rate from incomplete sums would mislead** in the cheap direction, the one that matters
+  for the Tier argument (§4).
+
+**Rejected:** cost per Turn as the headline rate (a Forfeit's Turns buy no Move, and the leaderboard
+and the quality-vs-cost scatter already use per Move); finished Games only (hides spend); summing
+in the frontend from Game reads (one request per Game, and a second place for the money rule);
+showing unpriced calls as $0 without a count (looks free).

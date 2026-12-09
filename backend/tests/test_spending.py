@@ -10,7 +10,7 @@ from dataclasses import replace
 from decimal import Decimal
 
 from game_seats import in_memory_seats
-from kingsturn.domain.spending import check_spending_caps, estimate_game_cost
+from kingsturn.domain.spending import check_spending_caps, cost_per_move, estimate_game_cost
 
 
 def test_a_game_between_agents_that_have_not_played_is_estimated_from_a_typical_turn() -> None:
@@ -93,3 +93,16 @@ def test_a_game_whose_cost_cannot_be_estimated_is_refused() -> None:
     assert refusal == (
         "The next Game's cost cannot be estimated: a Model has no price in the Price table."
     )
+
+
+def test_cost_per_move_is_unknown_without_a_move_or_with_an_unpriced_call() -> None:
+    # The Cost tab (#33): the spend over the Moves, like the leaderboard's (research design §19).
+    assert cost_per_move(Decimal("0.0003"), moves=4, unpriced_model_calls=0) == Decimal("0.000075")
+    assert cost_per_move(Decimal(0), moves=0, unpriced_model_calls=0) is None
+    assert cost_per_move(Decimal("0.0003"), moves=4, unpriced_model_calls=1) is None
+
+
+def test_cost_per_move_has_the_scale_of_a_stored_cost() -> None:
+    # A JSON decimal string, never 28 digits or exponent form ("3.3E-11").
+    assert str(cost_per_move(Decimal(1), moves=3, unpriced_model_calls=0)) == "0.3333333333"
+    assert str(cost_per_move(Decimal("0E-10"), moves=3, unpriced_model_calls=0)) == "0"

@@ -532,6 +532,103 @@
         }
       }
     },
+    "/api/spending": {
+      "get": {
+        "tags": [
+          "spending"
+        ],
+        "summary": "Get Spending",
+        "description": "The Spending screen: global spend against the global cap, by Experiment and by Model.",
+        "operationId": "get_spending_api_spending_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendingResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Problem Details with `code` `no_database`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/experiments/{experiment_id}/cost": {
+      "get": {
+        "tags": [
+          "spending",
+          "experiments"
+        ],
+        "summary": "Get Experiment Cost",
+        "description": "The Experiment's Cost tab: its spend against its cap, by Agent, by Game and per Move.\n\nEvery Game counts, Aborted ones too: their Turns were paid for.",
+        "operationId": "get_experiment_cost_api_experiments__experiment_id__cost_get",
+        "parameters": [
+          {
+            "name": "experiment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Experiment Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperimentCostResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem Details with `code` `no_such_experiment`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Problem Details with `code` `no_database`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem Details with `code` `validation_failed` and the wrong fields.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/games": {
       "post": {
         "tags": [
@@ -1665,6 +1762,64 @@
         "title": "AgentChoiceRequest",
         "description": "One Agent, picked as a Model of the Lineup x a Harness version."
       },
+      "AgentCostResponse": {
+        "properties": {
+          "spend_usd": {
+            "type": "string",
+            "title": "Spend Usd"
+          },
+          "model_calls": {
+            "type": "integer",
+            "title": "Model Calls"
+          },
+          "unpriced_model_calls": {
+            "type": "integer",
+            "title": "Unpriced Model Calls",
+            "description": "Model calls whose Model had no price in the Price table: they add nothing to the spend."
+          },
+          "turns": {
+            "type": "integer",
+            "title": "Turns"
+          },
+          "moves": {
+            "type": "integer",
+            "title": "Moves",
+            "description": "Turns that ended in a Move."
+          },
+          "cost_per_move_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Per Move Usd",
+            "description": "USD per Move: the spend over the Moves played. ``null`` with no Move, or when a model call had no price (the spend is then incomplete)."
+          },
+          "agent": {
+            "$ref": "#/components/schemas/AgentRefResponse"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          }
+        },
+        "type": "object",
+        "required": [
+          "spend_usd",
+          "model_calls",
+          "unpriced_model_calls",
+          "turns",
+          "moves",
+          "cost_per_move_usd",
+          "agent",
+          "model"
+        ],
+        "title": "AgentCostResponse",
+        "description": "One Agent's Turns in the Experiment's Games and what they cost."
+      },
       "AgentRefResponse": {
         "properties": {
           "id": {
@@ -1974,6 +2129,78 @@
         ],
         "title": "EvaluationTotalsResponse"
       },
+      "ExperimentCostResponse": {
+        "properties": {
+          "spend_usd": {
+            "type": "string",
+            "title": "Spend Usd"
+          },
+          "model_calls": {
+            "type": "integer",
+            "title": "Model Calls"
+          },
+          "unpriced_model_calls": {
+            "type": "integer",
+            "title": "Unpriced Model Calls",
+            "description": "Model calls whose Model had no price in the Price table: they add nothing to the spend."
+          },
+          "turns": {
+            "type": "integer",
+            "title": "Turns"
+          },
+          "moves": {
+            "type": "integer",
+            "title": "Moves",
+            "description": "Turns that ended in a Move."
+          },
+          "cost_per_move_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Per Move Usd",
+            "description": "USD per Move: the spend over the Moves played. ``null`` with no Move, or when a model call had no price (the spend is then incomplete)."
+          },
+          "spending_cap_usd": {
+            "type": "string",
+            "title": "Spending Cap Usd"
+          },
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/AgentCostResponse"
+            },
+            "type": "array",
+            "title": "Agents",
+            "description": "In the Experiment's Agents' order."
+          },
+          "games": {
+            "items": {
+              "$ref": "#/components/schemas/GameCostResponse"
+            },
+            "type": "array",
+            "title": "Games",
+            "description": "In the order the worker plays them."
+          }
+        },
+        "type": "object",
+        "required": [
+          "spend_usd",
+          "model_calls",
+          "unpriced_model_calls",
+          "turns",
+          "moves",
+          "cost_per_move_usd",
+          "spending_cap_usd",
+          "agents",
+          "games"
+        ],
+        "title": "ExperimentCostResponse",
+        "description": "The Experiment's spend against its Spending cap, per Agent, per Game and per Move."
+      },
       "ExperimentResponse": {
         "properties": {
           "id": {
@@ -2060,6 +2287,36 @@
         "title": "ExperimentResultsResponse",
         "description": "The leaderboard (best Rating first) and the head-to-head cells of every pairing played."
       },
+      "ExperimentSpendResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "spend_usd": {
+            "type": "string",
+            "title": "Spend Usd"
+          },
+          "spending_cap_usd": {
+            "type": "string",
+            "title": "Spending Cap Usd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "spend_usd",
+          "spending_cap_usd"
+        ],
+        "title": "ExperimentSpendResponse",
+        "description": "One Experiment's spend against its Spending cap."
+      },
       "ExperimentStatus": {
         "type": "string",
         "enum": [
@@ -2093,6 +2350,73 @@
           "model"
         ],
         "title": "GameAgentResponse"
+      },
+      "GameCostResponse": {
+        "properties": {
+          "spend_usd": {
+            "type": "string",
+            "title": "Spend Usd"
+          },
+          "model_calls": {
+            "type": "integer",
+            "title": "Model Calls"
+          },
+          "unpriced_model_calls": {
+            "type": "integer",
+            "title": "Unpriced Model Calls",
+            "description": "Model calls whose Model had no price in the Price table: they add nothing to the spend."
+          },
+          "turns": {
+            "type": "integer",
+            "title": "Turns"
+          },
+          "moves": {
+            "type": "integer",
+            "title": "Moves",
+            "description": "Turns that ended in a Move."
+          },
+          "cost_per_move_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Per Move Usd",
+            "description": "USD per Move: the spend over the Moves played. ``null`` with no Move, or when a model call had no price (the spend is then incomplete)."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "white_agent": {
+            "$ref": "#/components/schemas/AgentRefResponse"
+          },
+          "black_agent": {
+            "$ref": "#/components/schemas/AgentRefResponse"
+          },
+          "status": {
+            "$ref": "#/components/schemas/GameStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "spend_usd",
+          "model_calls",
+          "unpriced_model_calls",
+          "turns",
+          "moves",
+          "cost_per_move_usd",
+          "id",
+          "white_agent",
+          "black_agent",
+          "status"
+        ],
+        "title": "GameCostResponse",
+        "description": "One Game of the Experiment and what its stored Turns cost (a queued Game: nothing yet)."
       },
       "GameCountsResponse": {
         "properties": {
@@ -3405,6 +3729,37 @@
         "title": "ModelResponse",
         "description": "One Model of the lineup."
       },
+      "ModelSpendResponse": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model",
+            "description": "The Model's deployment name."
+          },
+          "spend_usd": {
+            "type": "string",
+            "title": "Spend Usd"
+          },
+          "model_calls": {
+            "type": "integer",
+            "title": "Model Calls"
+          },
+          "unpriced_model_calls": {
+            "type": "integer",
+            "title": "Unpriced Model Calls",
+            "description": "Model calls whose Model had no price in the Price table: they add nothing to the spend."
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "spend_usd",
+          "model_calls",
+          "unpriced_model_calls"
+        ],
+        "title": "ModelSpendResponse",
+        "description": "What one Model's stored model calls cost, across every Experiment."
+      },
       "MoveClass": {
         "type": "string",
         "enum": [
@@ -4005,6 +4360,60 @@
         ],
         "title": "SpendEstimateResponse",
         "description": "What the planned Game pairs are estimated to cost, against the spend so far and the caps.\n\nAmounts are USD decimal strings. The estimate is deliberately high: each Game is priced from\nthe Agents' measured cost per Turn x 1.5 where they have played, else from a typical Turn\n(3 model calls of 6,000 input tokens and the Harness's output-token limit), 60 Turns a side."
+      },
+      "SpendingResponse": {
+        "properties": {
+          "spend_usd": {
+            "type": "string",
+            "title": "Spend Usd",
+            "description": "USD of every priced model call stored so far."
+          },
+          "cap_usd": {
+            "type": "string",
+            "title": "Cap Usd",
+            "description": "The global Spending cap."
+          },
+          "price_table_version": {
+            "type": "string",
+            "title": "Price Table Version",
+            "description": "The Price table new model calls are priced with."
+          },
+          "recorded_price_table_versions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Recorded Price Table Versions",
+            "description": "The Price table versions the stored costs were computed with."
+          },
+          "experiments": {
+            "items": {
+              "$ref": "#/components/schemas/ExperimentSpendResponse"
+            },
+            "type": "array",
+            "title": "Experiments",
+            "description": "Every Experiment, most spent first."
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/ModelSpendResponse"
+            },
+            "type": "array",
+            "title": "Models",
+            "description": "Every Model that has played, most spent first."
+          }
+        },
+        "type": "object",
+        "required": [
+          "spend_usd",
+          "cap_usd",
+          "price_table_version",
+          "recorded_price_table_versions",
+          "experiments",
+          "models"
+        ],
+        "title": "SpendingResponse",
+        "description": "Global spend against the global Spending cap, by Experiment and by Model."
       },
       "StartGameRequest": {
         "properties": {

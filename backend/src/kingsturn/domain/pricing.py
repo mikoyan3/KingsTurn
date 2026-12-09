@@ -12,7 +12,8 @@ from types import MappingProxyType
 
 _MILLION = Decimal(1_000_000)
 # Prices have two decimals per 1M tokens, so a cost is exact at 8 places; 10 leaves room.
-_PRECISION = Decimal("0.0000000001")
+COST_PRECISION = Decimal("0.0000000001")
+"""The scale of every stored cost (``model_calls.cost_usd`` is ``Numeric(18, 10)``)."""
 
 
 @dataclass(frozen=True)
@@ -49,7 +50,7 @@ class PriceTable:
         reasoning_cost = Decimal(reasoning_tokens) * (reasoning_price or Decimal(0))
         output_cost = Decimal(output_tokens - reasoning_tokens) * price.output_per_million
         input_cost = Decimal(input_tokens) * price.input_per_million
-        return ((input_cost + output_cost + reasoning_cost) / _MILLION).quantize(_PRECISION)
+        return ((input_cost + output_cost + reasoning_cost) / _MILLION).quantize(COST_PRECISION)
 
 
 def total_cost(costs: Iterable[Decimal | None]) -> Decimal | None:

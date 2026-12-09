@@ -4,9 +4,9 @@ import { BrowserRouter, Route, Routes } from 'react-router'
 import { ExperimentDetailPage, ExperimentsPage, NewExperimentPage } from '@/features/experiments'
 import { HarnessesPage } from '@/features/harness-versions'
 import { ModelsPage } from '@/features/models'
+import { SpendingPage } from '@/features/spending'
 import { AppShell } from './AppShell.tsx'
 import { ComparePage } from './placeholders/ComparePage.tsx'
-import { SpendingPage } from './placeholders/SpendingPage.tsx'
 import { ScreenErrorBoundary } from './ScreenErrorBoundary.tsx'
 
 // The Game viewer brings Recharts, react-chessboard and chess.js: load it only when a Game is opened,

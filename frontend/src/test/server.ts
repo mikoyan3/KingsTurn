@@ -8,6 +8,7 @@ import { v1, v2 } from './fixtures/harnessVersions.ts'
 import { healthy } from './fixtures/health.ts'
 import { lineup } from './fixtures/models.ts'
 import { idleQueue } from './fixtures/queue.ts'
+import { baselineCost, spending } from './fixtures/spending.ts'
 
 /**
  * The API every test starts from: healthy, with an idle queue, two Experiments (the recorded Game's,
@@ -35,6 +36,12 @@ export const defaultHandlers = [
         : { leaderboard: [], head_to_head: [], games_awaiting_evaluation: 0 },
     ),
   ),
+  http.get('/api/experiments/:id/cost', ({ params }) =>
+    params.id === baseline.id
+      ? HttpResponse.json(baselineCost)
+      : problem(404, 'no_such_experiment', 'No Experiment has this id.'),
+  ),
+  http.get('/api/spending', () => HttpResponse.json(spending)),
   http.post('/api/experiments/estimate', () => HttpResponse.json(estimate)),
   http.post('/api/experiments/:id/game-pairs/estimate', () => HttpResponse.json(estimate)),
   http.get('/api/harness-versions', () => HttpResponse.json([v1, v2])),

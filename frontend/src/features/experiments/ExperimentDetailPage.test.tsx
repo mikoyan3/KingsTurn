@@ -125,12 +125,4 @@ describe('Experiment detail', () => {
       'Game pairs need two different Agents',
     )
   })
-
-  it('has a Cost tab, filled by later work', async () => {
-    openBaseline()
-    const user = userEvent.setup()
-
-    await user.click(await screen.findByRole('tab', { name: 'Cost' }))
-    expect(screen.getByRole('tabpanel')).toHaveTextContent('To come')
-  })
 })

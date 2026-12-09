@@ -3693,3 +3693,67 @@ It downloads as SVG or PNG, always in the light theme.
   font. For thesis figures, SVG is the better download; should the PNG embed the font?
 - **The Game viewer's winning-chances graph has no export yet.** `chartExport.ts` lives in the
   experiments feature until a second feature needs it (ARCH-6).
+
+## 2026-12-09: Spending screen and Experiment Cost tab (#33, from #14)
+
+**What was built:** The two screens that say where the credit went. `GET /api/spending` serves the
+global spend against the global Spending cap, broken down by Experiment (each against its own cap)
+and by Model, with the current Price table version and the versions stored costs used.
+`GET /api/experiments/{id}/cost` serves an Experiment's spend against its cap, per Agent and per
+Game, with Turns, Moves and cost per Move. The Spending screen (a feature of its own,
+`features/spending/`) and the Experiment's Cost tab render them as two summary lines and four data
+tables.
+
+**Why it was built this way:**
+
+- **The ticket was labelled frontend, but no endpoint existed.** The queue status had a single
+  total, and the Experiments list a per-Experiment total. A breakdown by Model, Agent and Game needed
+  new SQL, so the slice went full-stack: a `SpendBreakdownRepository` port, implemented by the same
+  `SqlSpendRepository` that the caps read, so both read the same sums.
+- **Seams:** an API test per breakdown on Postgres, with the worker playing Fool's mate with the fake
+  Model in both seeded Experiments (every expected value worked by hand from Price table v1); a pure
+  domain test for cost per Move; component tests through `<App>` and MSW with money formatting.
+  "Totals match the API's recorded costs" is pinned in both places. The API tests check that
+  each breakdown adds up to the queue status's spend and to the Game read model's `cost_usd`. The
+  frontend fixtures are consistent with `baseline.spend_usd`.
+- **The Experiment rows reuse `list_experiments`,** which already carried each Experiment's spend
+  and cap since #30. Only the Model, Agent and Game sums are new queries.
+- **Per-Turn sums first, then per Agent or Game,** so a Turn with several model calls still counts
+  as one Turn. A plain join of Turns and model calls would have counted it once per call.
+- **Every Game counts, Aborted ones too** (research design §20), unlike the leaderboard. So the
+  Cost tab's cost per Move can differ from the leaderboard's. That difference is written down in
+  `experiments.md` for whoever cites a cost.
+
+**What was surprising:**
+
+- **The SQL for the by-Model, by-Agent and by-Game sums went in with the port,** ahead of the API
+  tests that drive it. Those tests then passed on their first run, so their slices had no red run.
+  After review, a deliberate fault was put into the SQL for each one, one at a time (Models sorted
+  least spent first, Moves counted as Forfeits, Turns of every Experiment counted), and the tests
+  were run against it. The third fault **passed** the by-Game test: counting both Experiments'
+  Turns doubled the spend and the Moves alike, so the cost per Move it checked did not change. The
+  test now also checks that the Game rows add up to the Experiment's spend, and it fails under that
+  fault. A test that has never failed can hide a gap like this.
+- **The tiny fake-Model costs format badly.** $0.0003 per Game shows as `$0.0003`, and a
+  per-Move cost of $0.000072 as `$0.0001`. The frontend fixtures use realistic amounts (about $0.42
+  per Game) so the formatting tests read like the real screens.
+- **The review caught a stale final reading.** The Cost tab polls while the Experiment is
+  `active`. The poll that ran alongside the switch to `idle` could miss the last Game's final Turns,
+  and nothing read again afterwards. `live` is now part of the query key, so the switch itself
+  triggers one more read. The first test of this was flaky: the poll and the re-read start in the
+  same tick. The test now refetches only the Experiment. The review also caught that `Decimal`
+  arithmetic gives exponent strings ("0E-10") and 28-digit quotients. Cost per Move is now quantized
+  to the stored cost's scale (`COST_PRECISION`).
+- **One transaction would not have made the Cost tab consistent.** The Agent and Game tallies came
+  from two statements, so they could see different Turns while a Game was being played. Wrapping
+  them in one session does not help: under PostgreSQL's default READ COMMITTED isolation, each
+  statement takes its own snapshot. The fix is one statement grouped by Game and Agent, folded both
+  ways in the application (`test_spending_report.py`), so the rows add up by construction.
+
+**Open questions:**
+
+- **Should the screens poll?** The Cost tab re-reads every 3 s while the Experiment is `active`, and
+  once more when it stops. The Spending screen re-reads only on focus. Is that enough while an
+  Experiment runs in another tab?
+- **A spend-over-time chart** (cumulative spend by day against the cap) would show the burn rate.
+  It is not in product design §2, so it was left out.

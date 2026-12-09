@@ -4,6 +4,7 @@ import { useExperiment, useExperimentGames, type Experiment } from './api.ts'
 import { agentColumns } from './components/agentColumns.tsx'
 import { gameColumns } from './components/gameColumns.tsx'
 import { QueuePairsForm } from './components/QueuePairsForm.tsx'
+import { CostTab } from './components/CostTab.tsx'
 import { ResultsTab } from './components/ResultsTab.tsx'
 import { gameCount, statusLabel } from './status.ts'
 import { DataTable } from '@/shared/components/DataTable.tsx'
@@ -14,7 +15,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs.tsx'
 /**
  * The main working screen (product design §2, #30): one Experiment, its spend against its
  * Spending cap, and the tabs Agents, Games (the list, and queueing Game pairs), Results and Cost.
- * Cost is filled by a later ticket.
+ * The Cost tab shows where its spend went (#33).
  */
 export function ExperimentDetailPage(): ReactElement {
   const { experimentId = '' } = useParams()
@@ -61,7 +62,7 @@ export function ExperimentDetailPage(): ReactElement {
           <ResultsTab experiment={shown} />
         </TabsContent>
         <TabsContent value="cost">
-          <ToCome what="The cost by Agent and by Game" />
+          <CostTab experiment={shown} />
         </TabsContent>
       </Tabs>
     </Page>
@@ -92,8 +93,4 @@ function GamesList({ experiment }: Readonly<{ experiment: Experiment }>): ReactE
     )
   }
   return <DataTable label="Games" columns={gameColumns} data={games.data} />
-}
-
-function ToCome({ what }: Readonly<{ what: string }>): ReactElement {
-  return <p className="text-sm text-muted-foreground">{`To come: ${what}.`}</p>
 }

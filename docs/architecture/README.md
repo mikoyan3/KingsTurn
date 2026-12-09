@@ -89,7 +89,7 @@ backend/src/kingsturn/
                  harness: Harness version, Agent (and agent_name), Turn budget, the Turn message;
                  harness_diff; experiments: GameCounts and the Experiment status they give;
                  text_tool_calls: the `text` Tool-call protocol's parser; pricing: Price tables;
-                 spending: the Spending caps check; opening_suite; opening_book (parses and looks up);
+                 spending: the Spending caps check and cost per Move (#33); opening_suite; opening_book (parses and looks up);
                  referee: Referee settings; move_quality: Move quality metrics v1;
                  evaluations: the Evaluation set of a Game; ratings: Bradley-Terry Ratings with
                  the virtual-draw prior and the Game-pair bootstrap (#31); game_phases (opening,
@@ -106,7 +106,8 @@ backend/src/kingsturn/
                  experiments (creating an Experiment, reusing or creating its Agents; the
                  pre-start estimate before it exists, #30); experiment_results (an Experiment's
                  leaderboard and head-to-head matrix, #31; per-phase Accuracy, tool use, tool
-                 sequences, Illegal attempts by move number, #32);
+                 sequences, Illegal attempts by move number, #32); spending_report (the Spending
+                 screen and an Experiment's Cost tab: where the credit went, #33);
                  game_read_model (the Game read model: a Game with its Turns and their trace, read
                  back with its totals, #105);
                  ports/: model_client (ModelClient, async, ADR-0015), tools (ToolServer, ToolSession,
@@ -115,7 +116,9 @@ backend/src/kingsturn/
                  GameQueue; SpendRepository, the spend the Spending caps read), evaluations
                  (EvaluationRepository), harness_versions (HarnessVersionRepository), experiments
                  (ExperimentRepository: add_experiment, agents_for, list_games, #30),
-                 experiment_results (ResultsRepository: what results are computed from, #31), referee
+                 experiment_results (ResultsRepository: what results are computed from, #31),
+                 spending (SpendBreakdownRepository: the stored cost by Model, and by Game and Agent
+                 in one statement, #33), referee
                  (Referee), clock (Clock), pages (UnknownCursor: lists read a page at a time),
                  json_value (JsonValue / JsonObject)
   adapters/
@@ -123,7 +126,8 @@ backend/src/kingsturn/
                  the Game read model as JSON), queue (Game pairs, their estimate, the queue status,
                  stop and resume), evaluations (evaluate a Game, list its Evaluation sets),
                  harness_versions (list, read, preview, new version, diff, export), results (an
-                 Experiment's leaderboard and head-to-head matrix, #31).
+                 Experiment's leaderboard and head-to-head matrix, #31), spending (the Spending
+                 screen's `/spending` and the Cost tab's `/experiments/{id}/cost`, #33).
                  game_responses.py: the response models of games, queue and harness_versions (#165).
                  dependencies.py: repositories, clock, Model client and Referee as typed Depends
                  providers, the only reader of app.state (#150); no persistence tables are imported
@@ -144,7 +148,7 @@ backend/src/kingsturn/
                  (run after every migration).
                  repositories/: one class per port (#165): SqlGameRepository (games.py, with
                  turn_rows.py writing and game_reads.py reading), SqlGameQueue (game_queue.py),
-                 SqlSpendRepository (spend.py), SqlEvaluationRepository (evaluations.py),
+                 SqlSpendRepository (spend.py: also the spend breakdown, #33), SqlEvaluationRepository (evaluations.py),
                  SqlConfigurationRepository (configuration.py, also the Harness version repository
                  and the Experiment repository: creating Experiments with their Agents, an
                  Experiment's Games list, #30); SqlResultsRepository (results.py: an
@@ -168,7 +172,7 @@ frontend/src/
   app/                 main.tsx; App.tsx: providers (TanStack Query) + client-side routes (React
                        Router), the Game viewer loaded on demand (React.lazy); AppShell (header, main
                        navigation), ScreenErrorBoundary, ApiStatus + its useHealth hook (health.ts);
-                       placeholders/ for the Spending and Compare screens until their tickets
+                       placeholders/ for the Compare screen until its ticket
   features/
     games/             index.ts · GameViewerPage (/games/:gameId) · api/ (games.ts: useGame, polls
                        while the Game is queued or running; game.ts: the response parsed into status
@@ -185,14 +189,19 @@ frontend/src/
     experiments/       index.ts · ExperimentsPage (/: the list) · NewExperimentPage (/experiments/new)
                        · ExperimentDetailPage (/experiments/:id: tabs Agents, Games, Results, Cost)
                        · api.ts (an Experiment, its Games, create, the two pre-start estimates,
-                       queue Game pairs, its results) · status.ts (Experiment status labels, Game count) ·
+                       queue Game pairs, its results, its cost) · status.ts (Experiment and Game
+                       status labels, Game count) ·
                        components/ (experiment, Agent and Game columns; QueuePairsForm;
-                       EstimateLine, the pre-start estimate against the caps, #27; ResultsTab with
+                       EstimateLine, the pre-start estimate against the caps, #27; CostTab with
+                       costColumns, the spend by Agent and by Game, #33; ResultsTab with
                        leaderboardColumns, HeadToHeadMatrix and MoveClassChart, #31;
                        PhaseAccuracyChart, ToolUseHeatmap, ToolSequencesTable,
                        QualityCostScatter, IllegalByMoveChart, each chart in a ChartFigure with its
                        data table and downloads, #32) · resultsFormat.ts (how the Results tab
                        writes its numbers) · chartExport.ts (a chart as a light-theme SVG or PNG)
+    spending/          index.ts · SpendingPage (/spending: the global spend against the global
+                       cap, by Experiment and by Model, #33) · api.ts (useSpending) · components/
+                       (spendColumns: the Experiment and Model tables' columns)
     models/            index.ts · ModelsPage (/models) · api.ts (useModels: the lineup, re-read
                        on window focus) · components/ (lineupColumns, the data table's column
                        definitions; PriceCell, AccessCheckCell)
@@ -208,7 +217,8 @@ frontend/src/
                        feature set, and columnMeta.ts, the column `meta` fields; shared since
                        #30) · ui/ (shadcn/ui primitives, generated by the shadcn CLI)
   test/                setup.ts (starts MSW) · server.ts (the MSW server, its default handlers, and
-                       recordRequests) · fixtures/ (one typed fixture per API resource) · nth.ts
+                       recordRequests) · fixtures/ (one typed fixture per API resource) · nth.ts ·
+                       tableRows.ts (a data table's rows by column header)
   index.css            Tailwind v4 + theme tokens (shadcn CSS variables, light/dark, glass utilities)
 ```
 
@@ -222,7 +232,7 @@ frontend/src/
   `harness-versions`, `models`, `queue` (the New Experiment form picks Models and Harness versions;
   queueing Game pairs re-reads the queue status by its `QUEUE_KEY`). `games` is loaded only by `App.tsx`'s dynamic `import('@/features/games')`
   (code splitting below); other code may take its types (`import type`) but not its values. Code moves to `shared/` only once two
-  features need it (ARCH-6). New screens (spending, compare) become features of their own.
+  features need it (ARCH-6). New screens become features of their own (spending, #33; compare next).
 - **Models screen (#29):** reads `GET /api/models` (`adapters/http/models.py`). The lineup is the
   domain constant `LINEUP` (`domain/lineup.py`): each Model's family, reasoning mode (its Tier
   follows from it), Tool-call protocols and dated model-access check result. The route joins it with

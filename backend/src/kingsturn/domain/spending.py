@@ -11,7 +11,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from uuid import UUID
 
 from kingsturn.domain.harness import Agent
-from kingsturn.domain.pricing import CURRENT_PRICE_TABLE, PriceTable
+from kingsturn.domain.pricing import COST_PRECISION, CURRENT_PRICE_TABLE, PriceTable
 
 
 @dataclass(frozen=True)
@@ -96,6 +96,19 @@ def check_spending_caps(
                 f"{_usd(estimate)} estimated for the next Game > {_usd(cap)}."
             )
     return None
+
+
+def cost_per_move(spend_usd: Decimal, moves: int, unpriced_model_calls: int) -> Decimal | None:
+    """USD per Move: the spend over the Moves it bought (#33, research design §19).
+
+    ``None`` with no Move to divide by, and when a model call had no price: the spend is then
+    incomplete, and a rate from it would look cheaper than it was.
+    """
+    if moves == 0 or unpriced_model_calls:
+        return None
+    per_move = (spend_usd / moves).quantize(COST_PRECISION, rounding=ROUND_HALF_UP)
+    # A zero at that scale prints as "0E-10": served as a JSON string, it must read "0".
+    return per_move if per_move else Decimal(0)
 
 
 def _usd(amount: Decimal) -> str:

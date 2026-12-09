@@ -40,6 +40,24 @@ export const zAgentRefResponse = z.object({
 export type AgentRefResponse = z.infer<typeof zAgentRefResponse>
 
 /**
+ * AgentCostResponse
+ *
+ * One Agent's Turns in the Experiment's Games and what they cost.
+ */
+export const zAgentCostResponse = z.object({
+  spend_usd: z.string(),
+  model_calls: z.int(),
+  unpriced_model_calls: z.int(),
+  turns: z.int(),
+  moves: z.int(),
+  cost_per_move_usd: z.string().nullable(),
+  agent: zAgentRefResponse,
+  model: z.string(),
+})
+
+export type AgentCostResponse = z.infer<typeof zAgentCostResponse>
+
+/**
  * DatabaseHealthResponse
  *
  * Database state. ``schema_up_to_date`` is ``null`` when the database cannot be asked.
@@ -75,6 +93,20 @@ export const zEvaluateRequest = z.object({
 })
 
 export type EvaluateRequest = z.infer<typeof zEvaluateRequest>
+
+/**
+ * ExperimentSpendResponse
+ *
+ * One Experiment's spend against its Spending cap.
+ */
+export const zExperimentSpendResponse = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  spend_usd: z.string(),
+  spending_cap_usd: z.string(),
+})
+
+export type ExperimentSpendResponse = z.infer<typeof zExperimentSpendResponse>
 
 /**
  * ExperimentStatus
@@ -132,6 +164,45 @@ export type GamePhase = z.infer<typeof zGamePhase>
 export const zGameStatus = z.enum(['queued', 'running', 'finished', 'aborted'])
 
 export type GameStatus = z.infer<typeof zGameStatus>
+
+/**
+ * GameCostResponse
+ *
+ * One Game of the Experiment and what its stored Turns cost (a queued Game: nothing yet).
+ */
+export const zGameCostResponse = z.object({
+  spend_usd: z.string(),
+  model_calls: z.int(),
+  unpriced_model_calls: z.int(),
+  turns: z.int(),
+  moves: z.int(),
+  cost_per_move_usd: z.string().nullable(),
+  id: z.uuid(),
+  white_agent: zAgentRefResponse,
+  black_agent: zAgentRefResponse,
+  status: zGameStatus,
+})
+
+export type GameCostResponse = z.infer<typeof zGameCostResponse>
+
+/**
+ * ExperimentCostResponse
+ *
+ * The Experiment's spend against its Spending cap, per Agent, per Game and per Move.
+ */
+export const zExperimentCostResponse = z.object({
+  spend_usd: z.string(),
+  model_calls: z.int(),
+  unpriced_model_calls: z.int(),
+  turns: z.int(),
+  moves: z.int(),
+  cost_per_move_usd: z.string().nullable(),
+  spending_cap_usd: z.string(),
+  agents: z.array(zAgentCostResponse),
+  games: z.array(zGameCostResponse),
+})
+
+export type ExperimentCostResponse = z.infer<typeof zExperimentCostResponse>
 
 /**
  * GameCreatedResponse
@@ -264,6 +335,20 @@ export const zModelPriceResponse = z.object({
 })
 
 export type ModelPriceResponse = z.infer<typeof zModelPriceResponse>
+
+/**
+ * ModelSpendResponse
+ *
+ * What one Model's stored model calls cost, across every Experiment.
+ */
+export const zModelSpendResponse = z.object({
+  model: z.string(),
+  spend_usd: z.string(),
+  model_calls: z.int(),
+  unpriced_model_calls: z.int(),
+})
+
+export type ModelSpendResponse = z.infer<typeof zModelSpendResponse>
 
 /**
  * MoveClass
@@ -486,6 +571,22 @@ export const zSpendEstimateResponse = z.object({
 })
 
 export type SpendEstimateResponse = z.infer<typeof zSpendEstimateResponse>
+
+/**
+ * SpendingResponse
+ *
+ * Global spend against the global Spending cap, by Experiment and by Model.
+ */
+export const zSpendingResponse = z.object({
+  spend_usd: z.string(),
+  cap_usd: z.string(),
+  price_table_version: z.string(),
+  recorded_price_table_versions: z.array(z.string()),
+  experiments: z.array(zExperimentSpendResponse),
+  models: z.array(zModelSpendResponse),
+})
+
+export type SpendingResponse = z.infer<typeof zSpendingResponse>
 
 /**
  * StartGameRequest
