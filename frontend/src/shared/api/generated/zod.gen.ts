@@ -790,7 +790,11 @@ export type TurnBudgetRequest = z.infer<typeof zTurnBudgetRequest>
  * A Harness version's whole configuration, as the form sends it (for preview or saving).
  */
 export const zHarnessDraftRequest = z.object({
-  name: z.string().min(1).max(200),
+  name: z
+    .string()
+    .min(1)
+    .max(200)
+    .regex(/^[^\x00-\x1f\x7f-\x9f]*$/),
   system_prompt: z.string().min(1).max(16000),
   turn_message_template: z.string().min(1).max(4000),
   no_tool_call_reminder: z.string().min(1).max(1000),
@@ -809,7 +813,11 @@ export type HarnessDraftRequest = z.infer<typeof zHarnessDraftRequest>
  * A new version made from an existing one: its configuration and why it changed.
  */
 export const zNewHarnessVersionRequest = z.object({
-  name: z.string().min(1).max(200),
+  name: z
+    .string()
+    .min(1)
+    .max(200)
+    .regex(/^[^\x00-\x1f\x7f-\x9f]*$/),
   system_prompt: z.string().min(1).max(16000),
   turn_message_template: z.string().min(1).max(4000),
   no_tool_call_reminder: z.string().min(1).max(1000),

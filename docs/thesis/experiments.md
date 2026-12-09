@@ -336,7 +336,7 @@ hold, so a version that exceeds one cannot be made. No stored version comes clos
 
 | Field | Limit | Longest seeded | Why this value |
 | --- | --- | --- | --- |
-| Name | 200 (since #28) | 14 | A label, not prose. |
+| Name | 200 (since #28) | 14 | A label, not prose. One line: line breaks and other control characters are refused (#190), since the name is written into PGN headers. |
 | System prompt | 16,000 | about 350 (`native-bare-v2`) | About 4,000 tokens: room for strategy guidance, worked examples or a long persona, which later Harness versions may try. It stays well inside every lineup Model's context window. |
 | Turn message template | 4,000 | about 170 | It is rendered and sent with every model call of every Turn, so it is the costliest text per Game. 1,000 tokens leaves room for a richer per-Turn frame. |
 | No-tool-call reminder | 1,000 | 75 | A nudge back to the Tools after a reply without a tool call, not a second prompt. |
@@ -988,7 +988,8 @@ exported, in `turns.csv`.
   (`??`, `?`, `?!`, `!!`). Great is KingsTurn's own class, not a chess program's "brilliant".
 - Headers: `Date` (the UTC day the Game started), `Annotator` (the Engine and its nodes), and
   KingsTurn's own `KingsTurnGameId`, `KingsTurnStatus` and `KingsTurnTermination`. An Aborted Game has
-  the result `*`. A double quote in an Agent's name is written as a single one.
+  the result `*`. A double quote in a header is written as a single one,
+  and any run of whitespace as one space (#190).
 
 ## Experiments cited in the thesis
 

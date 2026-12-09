@@ -2870,6 +2870,7 @@
             "type": "string",
             "maxLength": 200,
             "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$",
             "title": "Name"
           },
           "system_prompt": {
@@ -4030,6 +4031,7 @@
             "type": "string",
             "maxLength": 200,
             "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f]*$",
             "title": "Name"
           },
           "system_prompt": {

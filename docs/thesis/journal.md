@@ -3805,3 +3805,27 @@ batch against the documented columns before the code, not one at a time.
   Experiment could take longer than the ingress allows a request. Measure it on the first full-size
   Experiment; if it comes close, send the zip while it is built.
 - Should the figures used in the thesis be committed? `analysis/figures/` is git-ignored for now.
+
+## 2026-12-09: A line break in a Harness version name corrupted the PGN (#190)
+
+**What was built:** Harness version names are one line of text: the API and the form refuse line breaks
+and other control characters. Both PGN writers (the stored PGN and the annotated one) now build their
+headers in one place, `pgn_record` in `domain/chess_rules.py`, which writes every value on one line and
+without double quotes.
+
+**Why this way:** Refusing the name fixes the cause. Cleaning the header as well covers a name stored
+before the rule, since a stored Harness version never changes (ADR-0006). Stored PGNs are not
+rewritten: no seeded version has such a name, and the PGN download and the Export bundle are built
+fresh from the Game.
+
+**Surprises / problems:**
+
+- **The first diagnosis was wrong.** Reading python-chess's source in the review of #34 suggested that it
+  raises on a line break, so the Game could never close. The test written to reproduce that showed the
+  Game closing normally. python-chess makes that check only for headers outside the standard seven, so
+  the White and Black headers were written broken, without an error, and read back as `?`.
+- **Escapes in shell edits, again.** `sed` turned the escapes of the new pattern into real control
+  characters, the trap `docs/agents/shell-and-tools.md` describes. The text hygiene check caught it.
+
+**AI-assisted development notes:** Found by the code review of #34. The wrong diagnosis is a reason to
+reproduce a review finding before filing it.

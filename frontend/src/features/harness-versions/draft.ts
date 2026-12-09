@@ -106,14 +106,20 @@ export function checkNewVersion(
   const problems = new Map<string, string>()
   for (const issue of checked.error.issues) {
     const path = issue.path.map(String).join('.')
-    if (!problems.has(path)) problems.set(path, problemAt(issue.path, issue.message))
+    if (!problems.has(path)) problems.set(path, problemWith(issue))
   }
   return { ok: false, problems }
 }
 
-/** The sentence the form shows for a refused field: its own for the note and the Turn budget. */
-function problemAt(path: readonly PropertyKey[], message: string): string {
+/**
+ * The sentence the form shows for a refused field: its own for the note, the Turn budget and a name
+ * with a tab or line break (#190), where the schema's message would show its pattern.
+ */
+function problemWith({ path, message, code }: z.core.$ZodIssue): string {
   const [field, limit] = path
+  if (field === 'name' && code === 'invalid_format') {
+    return 'Write the name on one line, without tabs.'
+  }
   if (field === 'change_note') return 'Write what changed and why before saving.'
   if (field === 'turn_budget' && isLimit(limit)) {
     const least = budgetFields[limit].minValue
