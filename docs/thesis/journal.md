@@ -18,6 +18,43 @@ Entry template:
 
 ---
 
+## 2026-12-09 — Harness version and queue requests are bounded; a blank Change note is refused (#152, spec #146)
+
+**Built:** the audit's SEC-2. `HarnessDraftRequest` gets maximum lengths on the system prompt
+(16,000), the Turn message template (4,000) and the no-tool-call reminder (1,000). The Change note is
+stripped, must not be blank and has a 2,000 limit. `agent_ids` on both Game-pair POSTs holds at most
+16. Each limit is a named constant beside its request model, and each refusal is a 422
+`validation_failed` naming the field. The regenerated contract carries the limits as `.max(n)`, and
+the Harness version form reads `maxLength` from it. `ApiError` now carries the field messages of a
+`validation_failed`, so the form shows the API's message under the refused field, not only in the
+alert at the bottom.
+
+**Why this way:** The limits bound Harness content, so they are part of the experimental setup. They
+are recorded in `experiments.md` and research design §14. They are set at 10–45× the longest seeded
+value, so a real Harness experiment never hits them; they stop mistakes. Reading `maxLength` from
+the generated Zod schema means the form and the API cannot drift apart: change a constant, run
+`generate:api`, and the form follows.
+
+**Surprises / problems:**
+
+- **A blank Change note was already refused, with the wrong code.** The application checked it and
+  raised `InvalidHarnessVersion`, so the API answered `invalid_harness_version` with no field name.
+  The existing test only checked for a 422, so it could not tell the difference. The test now asserts
+  `validation_failed` on `change_note`, which turned it red. The application check stays, as a guard
+  for any other caller.
+- **Pydantic's `strip_whitespace` runs before the length checks.** A note of spaces therefore fails
+  `min_length=1`, and the stripped value is what gets stored.
+
+**AI-assisted development notes:** Worked test-first, one slice per limit at the HTTP API against
+Postgres. Each new limit test was red with 201 (stored). The blank-note test was red with
+`invalid_harness_version`, and the Agent-list test with `agent_not_in_experiment`. Then two page
+tests through `<App>` with MSW: the field message shown at the field (red: no accessible
+description), and `maxLength` at input (red: no `maxlength` attribute).
+
+**Open questions:** Should the Name limit (200, from #28) move to the same constants style? Left
+unchanged here. Omitting `agent_ids` still queues every Agent of the Experiment, however many it has.
+That is bounded by the Experiment, not by the request.
+
 ## 2026-12-08 — Expand: Evaluation and Turn Tools names in the backend (#169, spec #146)
 
 **Built:** the first step of the expand–migrate–contract rename the standards audit asked for

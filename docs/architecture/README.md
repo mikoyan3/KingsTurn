@@ -427,7 +427,10 @@ flowchart LR
   `ProblemType` (status, title, `code`) in one table and installs the handlers in `create_app`, so every
   error, a refused request body included, is `application/problem+json` with a stable `code`. Each route
   lists the codes it can answer in its OpenAPI `responses`. The frontend's `shared/api/client.ts` throws
-  an `ApiError` carrying the `code` and a sentence for the UI.
+  an `ApiError` carrying the `code` and a sentence for the UI; for `validation_failed` it also
+  carries each refused body field's message by path, so a form shows it at the field (#152).
+  Request text and list fields have maximum lengths (`MAX_*` constants beside the request models,
+  values in `docs/thesis/experiments.md`); the frontend reads them from the generated contract.
 - **The API contract (#156, ADR-0030).** The OpenAPI document FastAPI builds from the response and
   request models is the one definition of the API. `scripts/dump_openapi.py` writes it to
   `frontend/openapi.json` (no database needed), and `npm run generate:api` turns it into Zod schemas

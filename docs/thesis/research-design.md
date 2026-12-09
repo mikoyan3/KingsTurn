@@ -639,3 +639,33 @@ unlimited for public repositories, so CI, CD and the issue-graph workflow stay a
 
 **Rejected:** staying private and trimming workflows (less coverage, constant budget watching); a
 self-hosted runner on the owner's PC (runs only while the PC is on); paying for extra minutes.
+
+## 14. Length limits on Harness content
+
+**Question:** How long may a Harness version's prompts and Change note be, and how many Agents may
+one queueing request name?
+
+**Decision:** Fixed character limits at the API boundary (#152): system prompt 16,000, Turn message
+template 4,000, no-tool-call reminder 1,000, Change note 2,000 (stripped, and not blank), and 16
+Agents per queueing request. Longer input is refused with a `validation_failed` naming the field.
+The form reads the same limits from the generated API contract. The values and their reasons are in
+[`experiments.md`](experiments.md).
+
+**Why:**
+
+- **The limits are part of the experimental setup.** They bound what a Harness version can contain,
+  so they are recorded with the Harness data, not left as an implementation detail.
+- **They are generous by design.** Each is 10 to 45 times the longest seeded value. A Harness
+  experiment, such as a system prompt with strategy guidance and examples, should not hit a limit;
+  only a mistake, such as a pasted file, should.
+- **Characters, not tokens.** A token limit depends on each Model's tokenizer. Characters are checked
+  the same way for every Model, and 16,000 characters is about 4,000 tokens for the lineup's
+  English-text tokenizers.
+- **The Turn message template gets the tighter limit.** It is sent with every model call, so its
+  length multiplies through a Game's cost far more than the system prompt's does.
+- **A blank Change note is a request error.** The rule is now checked where the request is read, so
+  the client gets the field name, the same as for every other field rule.
+
+**Rejected:** no limits (a pasted file could become a Harness version and make every model call
+fail or cost a lot); limits in tokens (they would differ by Model and need a tokenizer per
+Provider); a database column limit only (the error would arrive late and without a field name).
