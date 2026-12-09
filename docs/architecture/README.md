@@ -216,6 +216,15 @@ request. The app shell's status line (`features/queue/QueueStatusLine.tsx`) show
 every model request of its Turns. The Foundry adapter puts it on the wire only for deployments in
 `SEED_ACCEPTED_BY`.
 
+Both queueing POSTs (`/api/games` and `/game-pairs`) take an optional `Idempotency-Key` header
+(#166, ADR-0031; `adapters/http/idempotency.py`). `application/game_queue.py` fingerprints what the
+request asks for and passes key and fingerprint to `GameRepository.queue_games`, which stores them
+with the queued Games' ids in table `idempotency_keys` (migration `0014`) in the queueing transaction.
+A repeat returns the stored ids, so the route answers the first response and nothing is queued; a key
+stored with another fingerprint raises `IdempotencyKeyReused` (422 `idempotency_key_reused`). Two
+requests with one key at once queue once: the second's `INSERT … ON CONFLICT DO NOTHING` waits for
+the first's transaction.
+
 ### Spending caps (#27, ADR-0027)
 
 Before each claim the worker asks `SpendingGuard` (`application/spending_guard.py`) about the next
@@ -427,6 +436,13 @@ flowchart LR
   `app.dependency_overrides[provider]`. `tests/test_dependency_rule.py` keeps the HTTP adapter off the
   persistence tables and SQL repositories (ADR-0022), and keeps `app.state`, the wall clock and other
   modules' private names out of the routes.
+- **Paged lists (#166, ADR-0031).** `GET /api/experiments`, `GET /api/harness-versions` and
+  `GET /api/games/{id}/evaluations` take `limit` and `cursor` (`adapters/http/pages.py`). Without
+  `limit` they serve the whole list, as before. With it, the route asks the port for `limit + 1` items
+  after the cursor (`after=`, `application/ports/pages.py`) and, if more follow, sets a
+  `Link: <…>; rel="next"` header; the body stays an array. The SQL adapters page by keyset
+  (`repositories/pages.py`: the rows after the cursor's row in the list's unique order) and raise
+  `UnknownCursor` (422 `invalid_cursor`) for a cursor that names no item of the list.
 - **Errors (#151, ADR-0029).** Routes and dependencies raise the application's exceptions
   (`NoSuchGame`, `CannotSchedule`, …) or the adapter's `NoDatabase` / `NoModelClient` / `NoReferee`;
   they never raise an `HTTPException`. `adapters/http/problems.py` maps each exception class to a

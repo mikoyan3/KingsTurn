@@ -3152,3 +3152,45 @@ test value were found.
 - Are the GHCR image packages still private? They keep their own visibility, but the CLI token lacked
   `read:packages`, so this was not checked. Check under GitHub → Packages.
 - Should the issue-graph schedule become less frequent anyway, to be a good citizen on free runners?
+
+## 2026-12-09: Queueing Games is idempotent and the lists page (#166, spec #146)
+
+**What:** The two POSTs that queue Games take an `Idempotency-Key` header. The key, a SHA-256
+fingerprint of what was asked and the queued Games' ids go into a new table `idempotency_keys`
+(migration `0014`, expand-only) in the same transaction as the Games. A repeat answers the first
+response and queues nothing; the same key with another request is 422 `idempotency_key_reused`. The
+Experiments, Harness versions and Evaluation-set lists take `limit` and a cursor, page by keyset and
+link the next page in a `Link` header; without `limit` they answer exactly as before. ADR-0031 records
+both designs; ADR-0029 gains the two codes.
+
+**Why this shape:**
+
+- **The ids, not the response body, are stored.** Storing the HTTP response in the adapter is the
+  generic approach, but it would be a second transaction after the queueing one, and a crash between
+  the two is exactly the double-queue the key exists to prevent. The response of a queueing POST is a
+  function of the Games' ids, so storing the ids in the queueing transaction stores the response
+  atomically.
+- **Concurrency comes free from PostgreSQL.** `INSERT … ON CONFLICT DO NOTHING` on the key makes a
+  second request with the same key wait for the first's transaction, then read its row. No "in
+  progress" state, no 409, no lock table. A test sends six requests at once and sees one Game.
+- **Pages without changing a single response.** A page envelope would have changed every list
+  response and the generated client at once. The RFC 8288 `Link` header adds paging beside the array
+  body, and the default (no `limit`) is the whole list, so the golden `GET /api/experiments` test and
+  every screen test pass unchanged.
+
+**What was surprising:**
+
+- **No screen queues Games yet.** The ticket asks the frontend to send a key per user action, but the
+  only callers of the queueing POSTs today are tests and scripts; the queue form is #30. Adding a
+  client hook nobody calls would be test-only code in `src` (spec story 37), so the frontend part is
+  the regenerated contract and the error sentences, and ADR-0031 states what #30 must do.
+- **The tests' HTTP responses are `httpx2` objects.** Starlette's `TestClient` now prefers the
+  `httpx2` package, so annotating a helper with `httpx.Response` fails mypy. The new tests return
+  `(status, body)` tuples instead.
+
+**Open questions:**
+
+- Should #30's "Queue Game pairs" keep its key across a page reload (e.g. in session storage), or is
+  "retry of the same action while the form is open" enough?
+- Should the Harnesses screen start paging once the versions grow past a few dozen, and with which
+  page size?

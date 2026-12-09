@@ -7,6 +7,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- Queueing Games is safe to retry, and the list endpoints page (#166, spec #146, audit API-6,
+  ADR-0031). `POST /api/games` and `POST /api/experiments/{id}/game-pairs` take an optional
+  `Idempotency-Key` header: a repeat with the same key queues nothing and answers the first
+  response, and a key reused for a different request is refused with 422 `idempotency_key_reused`.
+  The key is stored with the queued Games in one transaction (table `idempotency_keys`, migration
+  `0014`, expand-only). `GET /api/experiments`, `GET /api/harness-versions` and
+  `GET /api/games/{id}/evaluations` take `limit` and `cursor` and link the next page in a `Link`
+  header (`rel="next"`); without `limit` they serve the whole list as before. An unknown cursor is
+  422 `invalid_cursor`. The API contract is regenerated.
+
 - `.claude/settings.json` allows `gh pr create`, `gh pr checks`, `gh pr view` and the CI monitor
   without a permission prompt, so agents can open and watch PRs on their own (retrospective item 8;
   the owner added the rules).

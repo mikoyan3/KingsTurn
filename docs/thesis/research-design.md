@@ -497,6 +497,19 @@ this way are not migrated (see `experiments.md`).
 - **Each Experiment's cap is stored with it (default $10); the global cap is a setting (default $60).**
   The pre-start estimate is an API endpoint; a screen for it is not part of #27.
 
+**Implementation (2026-12-09, #166, ADR-0031): a retried request never queues Games twice.**
+
+- **The choice.** Queueing a Game or Game pairs takes an idempotency key, one per user action. A
+  repeat with the same key queues nothing and gets the first answer; the same key with a different
+  request is refused. The key is stored with the queued Games in one transaction and kept for good.
+- **Why it matters for the thesis.** A duplicated batch would spend credit twice and would also
+  change the design of an Experiment: a pairing would get more Game pairs than planned, and the
+  extra Games would sit in the queue order of §8. With the key, the number of Games per pairing is
+  exactly what was asked, even when the network or the user retries.
+- **Rejected:** deduplicating identical requests without a key (queueing "one more pair" twice on
+  purpose is legitimate); keys that expire (a purge job and a rule to explain, for a table that stays
+  tiny).
+
 **Open infrastructure risk:** PostgreSQL Flexible Server storage costs about $4.40/month even while the
 server is stopped (32 GB minimum at $0.137/GB). That is about $50 over the credit's lifetime unless
 Azure for Students free services cover it. To be checked in Cost Management. If it is charged, running
