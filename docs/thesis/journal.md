@@ -57,6 +57,7 @@ backend files that name them, guarded by the existing suite (626 passed).
 
 **Open questions:** none for the rename. The python-chess adapter still reads `info["score"]`, which
 is the library's API and stays.
+
 ## 2026-12-09 — Every screen shows its loading, error and empty states (#157, spec #146)
 
 **Built:** the audit's R-12, R-8, R-14 and R-15 findings in the frontend. The Harnesses screen says
