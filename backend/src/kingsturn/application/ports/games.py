@@ -8,6 +8,7 @@ from typing import Protocol
 from uuid import UUID
 
 from kingsturn.application.game_read_model import GameReadModel
+from kingsturn.domain.experiments import NO_GAMES, GameCounts
 from kingsturn.domain.games import GameEnding, GameSeats, GameStatus
 from kingsturn.domain.harness import Agent
 from kingsturn.domain.opening_suite import DEFAULT_OPENING_SUITE
@@ -21,7 +22,8 @@ class ExperimentReadModel:
 
     The Agents are domain values (``domain/harness.py``), in the order the database returns them.
     ``opening_suite`` is the version of the Opening suite its Game pairs start from (#26), and
-    ``spending_cap_usd`` its Spending cap (#27).
+    ``spending_cap_usd`` its Spending cap (#27). ``games`` counts its Games by status and
+    ``spend_usd`` is what their priced model calls cost so far (#30).
     """
 
     id: UUID
@@ -29,6 +31,8 @@ class ExperimentReadModel:
     agents: tuple[Agent, ...]
     opening_suite: str = DEFAULT_OPENING_SUITE
     spending_cap_usd: Decimal = DEFAULT_EXPERIMENT_SPENDING_CAP_USD
+    games: GameCounts = NO_GAMES
+    spend_usd: Decimal = Decimal(0)
 
 
 class ConfigurationRepository(Protocol):

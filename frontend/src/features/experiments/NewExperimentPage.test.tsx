@@ -1,0 +1,120 @@
+import { QueryClient } from '@tanstack/react-query'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw/http'
+import { describe, expect, it } from 'vitest'
+import { App } from '@/app/App.tsx'
+import { estimate, fresh } from '@/test/fixtures/experiments.ts'
+import { v1, v2 } from '@/test/fixtures/harnessVersions.ts'
+import { problem } from '@/test/fixtures/problems.ts'
+import { server } from '@/test/server.ts'
+
+// The default handlers (`@/test/server.ts`) serve the lineup (`gpt-4.1-mini`, `gpt-oss-120b`) and
+// the Harness versions `v1` and `v2` the Agents are picked from.
+function openNewExperiment() {
+  window.history.pushState({}, '', '/experiments/new')
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(<App queryClient={queryClient} />)
+}
+
+/** Answers `POST /api/experiments` with `fresh` and keeps every body it was sent. */
+function acceptCreation(): unknown[] {
+  const bodies: unknown[] = []
+  server.use(
+    http.post('/api/experiments', async ({ request }) => {
+      bodies.push(await request.json())
+      return HttpResponse.json(fresh, { status: 201 })
+    }),
+  )
+  return bodies
+}
+
+/** Answers `POST /api/experiments/estimate` with `estimate` and keeps every body it was sent. */
+function answerEstimates(): unknown[] {
+  const bodies: unknown[] = []
+  server.use(
+    http.post('/api/experiments/estimate', async ({ request }) => {
+      bodies.push(await request.json())
+      return HttpResponse.json(estimate)
+    }),
+  )
+  return bodies
+}
+
+async function fillTwoAgents() {
+  const user = userEvent.setup()
+  await user.type(await screen.findByLabelText('Name'), 'Harness v1 vs v2')
+  await user.selectOptions(await screen.findByLabelText('Model of Agent 1'), 'gpt-4.1-mini')
+  await user.selectOptions(screen.getByLabelText('Harness version of Agent 1'), v1.name)
+  await user.click(screen.getByRole('button', { name: 'Add Agent' }))
+  await user.selectOptions(screen.getByLabelText('Model of Agent 2'), 'gpt-oss-120b')
+  await user.selectOptions(screen.getByLabelText('Harness version of Agent 2'), v2.name)
+  const cap = screen.getByLabelText('Spending cap (USD)')
+  await user.clear(cap)
+  await user.type(cap, '5')
+  return user
+}
+
+describe('New Experiment', () => {
+  it('creates the Experiment through the API and opens it', async () => {
+    answerEstimates()
+    const created = acceptCreation()
+    openNewExperiment()
+
+    const user = await fillTwoAgents()
+    await user.click(screen.getByRole('button', { name: 'Create Experiment' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: fresh.name })).toBeInTheDocument()
+    expect(created).toEqual([
+      {
+        name: 'Harness v1 vs v2',
+        opening_suite: 'v1',
+        spending_cap_usd: '5',
+        agents: [
+          { model: 'gpt-4.1-mini', harness_version_id: v1.id },
+          { model: 'gpt-oss-120b', harness_version_id: v2.id },
+        ],
+      },
+    ])
+  })
+
+  it('shows the pre-start estimate of the round-robin against the Spending caps', async () => {
+    const asked = answerEstimates()
+    openNewExperiment()
+
+    await fillTwoAgents()
+
+    const shown = await screen.findByRole('status', { name: 'Pre-start estimate' })
+    expect(shown).toHaveTextContent('2 Games: about $1.23')
+    expect(shown).toHaveTextContent('Within the Experiment’s cap ($5.00) and the global cap')
+    expect(asked.at(-1)).toMatchObject({ pairs: 1, spending_cap_usd: '5' })
+  })
+
+  it('says what is missing while the Experiment cannot be created', async () => {
+    openNewExperiment()
+
+    const create = await screen.findByRole('button', { name: 'Create Experiment' })
+
+    expect(create).toBeDisabled()
+    expect(create).toHaveAccessibleDescription(
+      'Still needed: a name, a Model and a Harness version for every Agent.',
+    )
+  })
+
+  it('says why the API refused the Experiment', async () => {
+    answerEstimates()
+    server.use(
+      http.post('/api/experiments', () =>
+        problem(409, 'experiment_name_taken', 'An Experiment named … already exists'),
+      ),
+    )
+    openNewExperiment()
+
+    const user = await fillTwoAgents()
+    await user.click(screen.getByRole('button', { name: 'Create Experiment' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Another Experiment already has this name. Choose another name.',
+    )
+  })
+})

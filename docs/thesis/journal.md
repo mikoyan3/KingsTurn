@@ -3496,3 +3496,58 @@ unverified, the price says so in words.
 
 - The check script still prints a Markdown table for `experiments.md`. Should it also print the
   `LINEUP` entries to paste into `domain/lineup.py`? That is worth doing the next time the check runs.
+
+## 2026-12-09: Experiments screens (#30, from #14)
+
+**What was built:** Experiments became the app's working space. The home screen lists every
+Experiment with its Agents, Game count, spend against its Spending cap and Experiment status. "New
+Experiment" names an Experiment, picks its Agents as Model × Harness version pairs, its Opening suite
+and its Spending cap, and shows the pre-start estimate of a round-robin. The detail screen has the
+tabs Agents, Games (the Games list linking to the Game viewer, and a form that queues N Game pairs
+between two Agents or as a round-robin, with its estimate), Results and Cost (both "to come"). New
+API: `POST /api/experiments`, `POST /api/experiments/estimate`, `GET /api/experiments/{id}`,
+`GET /api/experiments/{id}/games`; `GET /api/experiments` gained `games`, `spend_usd` and `status`.
+
+**Why it was built this way:**
+
+- **Seams agreed with the owner before any test:** the HTTP API on Postgres for the backend, the
+  screens rendered through `<App>` against MSW for the frontend. The owner chose the Experiment
+  status vocabulary (`new`/`active`/`idle`) and a pre-start estimate before creation (research
+  design §17).
+- **Agents are made at creation** (from the clarification on the issue, carried over from #28): a
+  pair reuses its Agent or creates one, which closes #28's open gap ("a version can be made but not
+  played until an Agent and Experiment use it").
+- **The pre-start estimate is tested against the queue's estimate,** not against numbers worked out
+  by hand: the same body estimated before creating and after creating must give the same response.
+  That test found a real difference on its first run: the estimate echoed the cap as sent (`5`)
+  while the stored cap reads `5.00`. The API now rounds the cap to cents before using it.
+- **The Models table became shared.** The Experiments, Agents and Games lists are the second user of
+  the TanStack data table, so `ModelLineupTable` moved to `shared/components/DataTable.tsx` (ARCH-6).
+  Making it generic over TanStack's feature set did not type-check under
+  `exactOptionalPropertyTypes`; fixing one feature set for every table (`dataTableFeatures`, sorting)
+  and making the table generic over its rows only did.
+
+**What was surprising:**
+
+- The golden `GET /api/experiments` fixture from #106 had to change for the first time. The change
+  is additive only (every earlier field kept its value), checked field by field before it was
+  regenerated.
+- The refusal cases of `POST /api/experiments` (taken name, unknown suite, Model outside the Lineup,
+  unknown Harness version, a pair twice) passed on their first run: the code written for the first
+  slice already handled them. They stay as tests of those branches, not red-first slices.
+- Vite in the dev container did not see the new files on the Windows bind mount until the container
+  restarted.
+- The review (`/code-review high`) found one real bug: a Harness version may have a 200-character
+  name, and the Agent name built from it overflowed the 200-character column, a 500. Such a pair is
+  now refused as `invalid_experiment` (red test first). It also led to polling an `active`
+  Experiment and its Games every 3 s, disabling the queue form for an Experiment of one Agent, and
+  naming what is still missing under a disabled "Create Experiment".
+
+**Open questions:**
+
+- The Agents of an Experiment are listed by id, so their order is arbitrary. A position column on
+  `experiment_agents` would keep the order they were picked in; worth it once the leaderboard shows
+  them.
+- An Experiment cannot be edited or deleted. Should a `new` Experiment (no Games) be editable?
+- The estimate forms ask the API on every keystroke of the cap or the number of pairs. Harmless at
+  one researcher, but a short debounce would spare the scale-to-zero API.

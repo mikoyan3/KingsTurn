@@ -1,11 +1,11 @@
-"""Experiments and Games: list the configuration, start a Game, read a Game with its trace.
+"""Games: start a Game, read a Game with its trace. Experiments are in ``experiments.py``.
 
 The response models are in ``game_responses.py``.
 """
 
 from uuid import UUID
 
-from fastapi import APIRouter, Request, Response, status
+from fastapi import APIRouter, status
 from pydantic import BaseModel
 
 from kingsturn.adapters.http import problems
@@ -16,14 +16,8 @@ from kingsturn.adapters.http.dependencies import (
     ModelClientDep,
     SeedSourceDep,
 )
-from kingsturn.adapters.http.game_responses import (
-    AgentResponse,
-    ExperimentResponse,
-    GameCreatedResponse,
-    GameResponse,
-)
+from kingsturn.adapters.http.game_responses import GameCreatedResponse, GameResponse
 from kingsturn.adapters.http.idempotency import IdempotencyKeyHeader
-from kingsturn.adapters.http.pages import CursorQuery, LimitQuery, fetch_size, page
 from kingsturn.adapters.http.problems import problem_responses
 from kingsturn.application.game_queue import queue_single_game
 from kingsturn.application.ports.games import NoSuchGame
@@ -38,39 +32,6 @@ class StartGameRequest(BaseModel):
     experiment_id: UUID
     white_agent_id: UUID
     black_agent_id: UUID
-
-
-@router.get(
-    "/experiments", responses=problem_responses(problems.INVALID_CURSOR, problems.NO_DATABASE)
-)
-def list_experiments(
-    configuration: ConfigurationDep,
-    request: Request,
-    response: Response,
-    limit: LimitQuery = None,
-    cursor: CursorQuery = None,
-) -> list[ExperimentResponse]:
-    """The Experiments with their Agents and Harness versions, oldest first.
-
-    Every one without ``limit``; with it, a page, and a ``Link`` header to the next (ADR-0031).
-    """
-    experiments = page(
-        configuration.list_experiments(after=cursor, limit=fetch_size(limit)),
-        limit,
-        id_of=lambda experiment: experiment.id,
-        request=request,
-        response=response,
-    )
-    return [
-        ExperimentResponse(
-            id=experiment.id,
-            name=experiment.name,
-            opening_suite=experiment.opening_suite,
-            spending_cap_usd=experiment.spending_cap_usd,
-            agents=[AgentResponse.of(agent) for agent in experiment.agents],
-        )
-        for experiment in experiments
-    ]
 
 
 # A plain ``def``: FastAPI runs it in its threadpool, so its synchronous database work never blocks

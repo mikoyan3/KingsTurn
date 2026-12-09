@@ -16,6 +16,30 @@ export const zAccessCheckResponse = z.object({
 export type AccessCheckResponse = z.infer<typeof zAccessCheckResponse>
 
 /**
+ * AgentChoiceRequest
+ *
+ * One Agent, picked as a Model of the Lineup x a Harness version.
+ */
+export const zAgentChoiceRequest = z.object({
+  model: z.string(),
+  harness_version_id: z.uuid(),
+})
+
+export type AgentChoiceRequest = z.infer<typeof zAgentChoiceRequest>
+
+/**
+ * AgentRefResponse
+ *
+ * An Agent named in a list: its id and name.
+ */
+export const zAgentRefResponse = z.object({
+  id: z.uuid(),
+  name: z.string(),
+})
+
+export type AgentRefResponse = z.infer<typeof zAgentRefResponse>
+
+/**
  * DatabaseHealthResponse
  *
  * Database state. ``schema_up_to_date`` is ``null`` when the database cannot be asked.
@@ -53,6 +77,17 @@ export const zEvaluateRequest = z.object({
 export type EvaluateRequest = z.infer<typeof zEvaluateRequest>
 
 /**
+ * ExperimentStatus
+ *
+ * Where an Experiment stands, from its Games. More Game pairs can always be queued.
+ *
+ * The stored and served strings never change.
+ */
+export const zExperimentStatus = z.enum(['new', 'active', 'idle'])
+
+export type ExperimentStatus = z.infer<typeof zExperimentStatus>
+
+/**
  * GameAgentResponse
  */
 export const zGameAgentResponse = z.object({
@@ -62,6 +97,20 @@ export const zGameAgentResponse = z.object({
 })
 
 export type GameAgentResponse = z.infer<typeof zGameAgentResponse>
+
+/**
+ * GameCountsResponse
+ *
+ * How many of an Experiment's Games are in each Game status.
+ */
+export const zGameCountsResponse = z.object({
+  queued: z.int(),
+  running: z.int(),
+  finished: z.int(),
+  aborted: z.int(),
+})
+
+export type GameCountsResponse = z.infer<typeof zGameCountsResponse>
 
 /**
  * GameStatus
@@ -86,6 +135,22 @@ export const zGameCreatedResponse = z.object({
 })
 
 export type GameCreatedResponse = z.infer<typeof zGameCreatedResponse>
+
+/**
+ * GameSummaryResponse
+ *
+ * One Game in an Experiment's Games list. ``GET /api/games/{id}`` has the whole Game.
+ */
+export const zGameSummaryResponse = z.object({
+  id: z.uuid(),
+  white_agent: zAgentRefResponse,
+  black_agent: zAgentRefResponse,
+  status: zGameStatus,
+  result: z.string().nullable(),
+  termination: z.string().nullable(),
+})
+
+export type GameSummaryResponse = z.infer<typeof zGameSummaryResponse>
 
 /**
  * HarnessPreviewResponse
@@ -184,6 +249,40 @@ export type ModelPriceResponse = z.infer<typeof zModelPriceResponse>
 export const zMoveClass = z.enum(['blunder', 'mistake', 'inaccuracy', 'good', 'best', 'great'])
 
 export type MoveClass = z.infer<typeof zMoveClass>
+
+/**
+ * NewExperimentEstimateRequest
+ *
+ * An Experiment not yet created, and how many Game pairs per pairing to estimate.
+ */
+export const zNewExperimentEstimateRequest = z.object({
+  agents: z.array(zAgentChoiceRequest).min(1).max(16),
+  opening_suite: z.string().optional().default('v1'),
+  spending_cap_usd: z
+    .union([z.number().gt(0).lte(1000), z.string()])
+    .optional()
+    .default('10'),
+  pairs: z.int().gte(1).lte(50),
+})
+
+export type NewExperimentEstimateRequest = z.infer<typeof zNewExperimentEstimateRequest>
+
+/**
+ * NewExperimentRequest
+ *
+ * A new Experiment: its name, Agents, Opening suite and Spending cap.
+ */
+export const zNewExperimentRequest = z.object({
+  agents: z.array(zAgentChoiceRequest).min(1).max(16),
+  opening_suite: z.string().optional().default('v1'),
+  spending_cap_usd: z
+    .union([z.number().gt(0).lte(1000), z.string()])
+    .optional()
+    .default('10'),
+  name: z.string().min(1).max(200),
+})
+
+export type NewExperimentRequest = z.infer<typeof zNewExperimentRequest>
 
 /**
  * PositionEvaluationResponse
@@ -623,6 +722,9 @@ export const zExperimentResponse = z.object({
   opening_suite: z.string(),
   spending_cap_usd: z.string(),
   agents: z.array(zAgentResponse),
+  games: zGameCountsResponse,
+  spend_usd: z.string(),
+  status: zExperimentStatus,
 })
 
 export type ExperimentResponse = z.infer<typeof zExperimentResponse>
@@ -750,6 +852,8 @@ export const zProblem = z.object({
     'invalid_harness_version',
     'game_not_finished',
     'harness_version_name_taken',
+    'invalid_experiment',
+    'experiment_name_taken',
     'idempotency_key_reused',
     'invalid_cursor',
     'validation_failed',
@@ -785,6 +889,8 @@ export const zValidationProblem = z.object({
     'invalid_harness_version',
     'game_not_finished',
     'harness_version_name_taken',
+    'invalid_experiment',
+    'experiment_name_taken',
     'idempotency_key_reused',
     'invalid_cursor',
     'validation_failed',

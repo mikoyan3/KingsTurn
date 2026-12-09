@@ -7,6 +7,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- The Experiments screens (#30, spec #14). The home screen lists every Experiment with its Agents,
+  Game count, spend against its Spending cap and Experiment status (`new`, `active`, `idle`). "New
+  Experiment" creates one from a name, Agents picked as Model × Harness version pairs, an Opening
+  suite and a Spending cap, and shows the pre-start estimate of a round-robin first. The detail
+  screen has the tabs Agents, Games (each Game links to the Game viewer; N Game pairs between two
+  Agents, or a round-robin, are queued from here with their estimate), Results and Cost (to come).
+  New API: `POST /api/experiments` (a pair reuses its Agent or creates one named
+  `<model> · <harness version name>`; 422 `invalid_experiment`, 409 `experiment_name_taken`),
+  `POST /api/experiments/estimate` (stores nothing), `GET /api/experiments/{id}` and
+  `GET /api/experiments/{id}/games` (paged like the other lists). `GET /api/experiments` gains
+  `games` (counts by status), `spend_usd` and `status`. The Models screen's TanStack table moved to
+  `shared/components/DataTable.tsx` for the new lists to share. The API contract is regenerated.
+
 - The Models screen (#29, spec #14). `GET /api/models` serves the Model lineup: each Model's
   deployment, family, Tier, reasoning mode, Tool-call protocols, last model-access check result
   (with its date) and its current Price table entry (`null` when there is none), marked unverified

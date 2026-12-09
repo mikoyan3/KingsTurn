@@ -27,6 +27,18 @@ def total_spend_usd(session: Session, experiment_id: UUID | None = None) -> Deci
     return Decimal(session.scalar(statement) or 0)
 
 
+def spend_by_experiment(session: Session, experiment_ids: Collection[UUID]) -> dict[UUID, Decimal]:
+    """USD of every priced model call stored in each Experiment's Games; absent when none (#30)."""
+    statement = (
+        select(GameRow.experiment_id, func.sum(ModelCallRow.cost_usd))
+        .join(TurnRow, ModelCallRow.turn_id == TurnRow.id)
+        .join(GameRow, TurnRow.game_id == GameRow.id)
+        .where(GameRow.experiment_id.in_(list(experiment_ids)))
+        .group_by(GameRow.experiment_id)
+    )
+    return {experiment_id: Decimal(cost or 0) for experiment_id, cost in session.execute(statement)}
+
+
 class SqlSpendRepository:
     """The spend so far and the Agents' measured cost per Turn, from the stored model calls."""
 

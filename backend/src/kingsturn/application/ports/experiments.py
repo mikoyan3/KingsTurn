@@ -1,0 +1,85 @@
+"""Persistence port for making Experiments and reading their Games (#30)."""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from decimal import Decimal
+from typing import Protocol
+from uuid import UUID
+
+from kingsturn.application.ports.games import ExperimentReadModel
+from kingsturn.domain.games import GameStatus
+from kingsturn.domain.harness import Agent
+
+
+@dataclass(frozen=True)
+class AgentChoice:
+    """One Agent of a new Experiment, picked as a Model x Harness version pair."""
+
+    model: str
+    harness_version_id: UUID
+
+
+@dataclass(frozen=True)
+class NewExperiment:
+    """An Experiment to store, already checked by ``application/experiments.py``."""
+
+    id: UUID
+    name: str
+    created_at: datetime
+    opening_suite: str
+    spending_cap_usd: Decimal
+    agents: tuple[AgentChoice, ...]
+
+
+@dataclass(frozen=True)
+class GameSummary:
+    """One Game of an Experiment as its Games list shows it (#30)."""
+
+    id: UUID
+    white_agent_id: UUID
+    white_agent_name: str
+    black_agent_id: UUID
+    black_agent_name: str
+    status: GameStatus
+    result: str | None
+    termination: str | None
+
+
+class ExperimentNameTaken(Exception):  # noqa: N818 - domain wording
+    """Another Experiment already has this name."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__(f"An Experiment named {name!r} already exists")
+        self.name = name
+
+
+class ExperimentRepository(Protocol):
+    """Stores new Experiments, with the Agents they include."""
+
+    def add_experiment(self, experiment: NewExperiment) -> ExperimentReadModel:
+        """Store the Experiment, reusing or creating one Agent per Model x Harness version pair.
+
+        A pair that already has an Agent reuses it; a new pair creates exactly one, named by
+        ``domain.harness.agent_name``. All of it is one transaction. Raises
+        ``ExperimentNameTaken`` and ``UnknownHarnessVersion``.
+        """
+        ...
+
+    def agents_for(self, choices: Sequence[AgentChoice]) -> tuple[Agent, ...]:
+        """The Agents these pairs would be played by, storing nothing: each pair's Agent if it
+        has one, else an unsaved Agent with a fresh id and the name it would be given.
+
+        Raises ``UnknownHarnessVersion``.
+        """
+        ...
+
+    def list_games(
+        self, experiment_id: UUID, *, after: UUID | None = None, limit: int | None = None
+    ) -> list[GameSummary] | None:
+        """The Experiment's Games in the order the worker plays them: a page of them
+        (``ports/pages.py``). ``None`` if there is no such Experiment.
+
+        Raises ``UnknownCursor`` if ``after`` names no Game of the Experiment.
+        """
+        ...

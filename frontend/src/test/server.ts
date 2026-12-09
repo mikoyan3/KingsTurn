@@ -1,15 +1,16 @@
 import { http, HttpResponse } from 'msw/http'
 import { setupServer } from 'msw/node'
 import { onTestFinished } from 'vitest'
-import { experiments } from './fixtures/experiments.ts'
+import { baseline, baselineGames, estimate, experiments } from './fixtures/experiments.ts'
+import { problem } from './fixtures/problems.ts'
 import { v1, v2 } from './fixtures/harnessVersions.ts'
 import { healthy } from './fixtures/health.ts'
 import { lineup } from './fixtures/models.ts'
 import { idleQueue } from './fixtures/queue.ts'
 
 /**
- * The API every test starts from: healthy, with an idle queue, the recorded Game's Experiment, two
- * Harness versions and a Model lineup. A test overrides only what differs with `server.use(...)`;
+ * The API every test starts from: healthy, with an idle queue, two Experiments (the recorded Game's,
+ * with its Games, and a new one), two Harness versions and a Model lineup. A test overrides only what differs with `server.use(...)`;
  * `setup.ts` resets the overrides after each test. Paths are relative: MSW resolves them against jsdom's
  * `location`, as the browser resolves the app's same-origin `/api/...` requests.
  */
@@ -17,6 +18,17 @@ export const defaultHandlers = [
   http.get('/api/health', () => HttpResponse.json(healthy)),
   http.get('/api/queue', () => HttpResponse.json(idleQueue)),
   http.get('/api/experiments', () => HttpResponse.json(experiments)),
+  http.get('/api/experiments/:id', ({ params }) => {
+    const found = experiments.find((experiment) => experiment.id === params.id)
+    return found
+      ? HttpResponse.json(found)
+      : problem(404, 'no_such_experiment', 'No Experiment has this id.')
+  }),
+  http.get('/api/experiments/:id/games', ({ params }) =>
+    HttpResponse.json(params.id === baseline.id ? baselineGames : []),
+  ),
+  http.post('/api/experiments/estimate', () => HttpResponse.json(estimate)),
+  http.post('/api/experiments/:id/game-pairs/estimate', () => HttpResponse.json(estimate)),
   http.get('/api/harness-versions', () => HttpResponse.json([v1, v2])),
   http.get('/api/models', () => HttpResponse.json(lineup)),
 ]

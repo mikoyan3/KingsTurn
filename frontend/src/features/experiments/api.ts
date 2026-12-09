@@ -1,21 +1,146 @@
-import { useQuery, type UseQueryResult } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseMutationResult,
+  type UseQueryResult,
+} from '@tanstack/react-query'
 import { z } from 'zod'
-import { getJson } from '@/shared/api/client.ts'
-import { zExperimentResponse, type ExperimentResponse } from '@/shared/api/contract.ts'
+import { getJson, sendJson } from '@/shared/api/client.ts'
+import {
+  zExperimentResponse,
+  zGameSummaryResponse,
+  zQueuedGamesResponse,
+  zSpendEstimateResponse,
+  type ExperimentResponse,
+  type GameSummaryResponse,
+  type NewExperimentEstimateRequest,
+  type NewExperimentRequest,
+  type QueueGamePairsRequest,
+  type QueuedGamesResponse,
+  type SpendEstimateResponse,
+} from '@/shared/api/contract.ts'
+import { QUEUE_KEY } from '@/features/queue'
 
-/** `GET /api/experiments`, typed by the generated API contract (ADR-0030). */
+/**
+ * An Experiment with its Agents, its Games counted by status, its spend so far against its
+ * Spending cap and its Experiment status (`new`, `active`, `idle`), typed by the generated API
+ * contract (ADR-0030). Served by `GET /api/experiments` and `GET /api/experiments/{id}`.
+ */
 export type Experiment = ExperimentResponse
+/** One Game of an Experiment's Games list (`GET /api/experiments/{id}/games`). */
+export type ExperimentGame = GameSummaryResponse
+/** A pre-start estimate against the Experiment's and the global Spending cap (#27). */
+export type SpendEstimate = SpendEstimateResponse
+export type NewExperiment = NewExperimentRequest
+export type NewExperimentEstimate = NewExperimentEstimateRequest
+export type QueuePairs = QueueGamePairsRequest
+
+const EXPERIMENTS_KEY = ['experiments'] as const
+
+/** How often an `active` Experiment and its Games are re-read (product design §3: 2–3 s). */
+export const EXPERIMENT_POLL_MS = 3000
 
 const zExperiments = z.array(zExperimentResponse).readonly()
+const zExperimentGames = z.array(zGameSummaryResponse).readonly()
 
-function fetchExperiments(signal?: AbortSignal): Promise<readonly Experiment[]> {
-  return getJson('/api/experiments', zExperiments, signal)
+function experimentPath(experimentId: string): string {
+  return `/api/experiments/${encodeURIComponent(experimentId)}`
 }
 
 /** Every Experiment with its Agents and their Harness versions (which carry the Turn budget). */
 export function useExperiments(): UseQueryResult<readonly Experiment[]> {
   return useQuery({
-    queryKey: ['experiments'],
-    queryFn: ({ signal }) => fetchExperiments(signal),
+    queryKey: EXPERIMENTS_KEY,
+    queryFn: ({ signal }) => getJson('/api/experiments', zExperiments, signal),
+  })
+}
+
+/** One Experiment, as the list shows it. */
+export function useExperiment(experimentId: string): UseQueryResult<Experiment> {
+  return useQuery({
+    queryKey: [...EXPERIMENTS_KEY, experimentId],
+    queryFn: ({ signal }) => getJson(experimentPath(experimentId), zExperimentResponse, signal),
+    refetchInterval: ({ state }) => (state.data?.status === 'active' ? EXPERIMENT_POLL_MS : false),
+  })
+}
+
+/**
+ * The Experiment's Games, in the order the worker plays them. Re-read every
+ * {@link EXPERIMENT_POLL_MS} while `live` (the Experiment is `active`), so statuses and results
+ * follow the worker; otherwise only on window focus, so the scale-to-zero API can sleep.
+ */
+export function useExperimentGames(
+  experimentId: string,
+  live: boolean,
+): UseQueryResult<readonly ExperimentGame[]> {
+  return useQuery({
+    queryKey: [...EXPERIMENTS_KEY, experimentId, 'games'],
+    queryFn: ({ signal }) =>
+      getJson(`${experimentPath(experimentId)}/games`, zExperimentGames, signal),
+    refetchInterval: live ? EXPERIMENT_POLL_MS : false,
+  })
+}
+
+/** `POST /api/experiments`: create an Experiment, reusing or creating its Agents. */
+export function useCreateExperiment(): UseMutationResult<Experiment, Error, NewExperiment> {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (experiment: NewExperiment) =>
+      sendJson('POST', '/api/experiments', experiment, zExperimentResponse),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: EXPERIMENTS_KEY }),
+  })
+}
+
+/**
+ * The pre-start estimate of an Experiment not yet created: a round-robin of `pairs` Game pairs
+ * (`POST /api/experiments/estimate`, which stores nothing). Not asked while `plan` is `null` (the
+ * form is not yet valid); the last estimate stays shown while a changed one loads.
+ */
+export function useNewExperimentEstimate(
+  plan: NewExperimentEstimate | null,
+): UseQueryResult<SpendEstimate> {
+  return useQuery({
+    queryKey: ['experiment-estimate', plan],
+    queryFn: () => sendJson('POST', '/api/experiments/estimate', plan, zSpendEstimateResponse),
+    enabled: plan !== null,
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** The pre-start estimate of queueing Game pairs in an existing Experiment (#27). */
+export function usePairsEstimate(
+  experimentId: string,
+  plan: QueuePairs | null,
+): UseQueryResult<SpendEstimate> {
+  return useQuery({
+    queryKey: [...EXPERIMENTS_KEY, experimentId, 'estimate', plan],
+    queryFn: () =>
+      sendJson(
+        'POST',
+        `${experimentPath(experimentId)}/game-pairs/estimate`,
+        plan,
+        zSpendEstimateResponse,
+      ),
+    enabled: plan !== null,
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** `POST /api/experiments/{id}/game-pairs`: queue Game pairs; the lists and the queue re-read. */
+export function useQueuePairs(
+  experimentId: string,
+): UseMutationResult<QueuedGamesResponse, Error, QueuePairs> {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (plan: QueuePairs) =>
+      sendJson('POST', `${experimentPath(experimentId)}/game-pairs`, plan, zQueuedGamesResponse),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: EXPERIMENTS_KEY }),
+        queryClient.invalidateQueries({ queryKey: QUEUE_KEY }),
+      ])
+    },
   })
 }

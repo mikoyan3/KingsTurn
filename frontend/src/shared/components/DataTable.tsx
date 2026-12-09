@@ -1,9 +1,9 @@
-import { useTable } from '@tanstack/react-table'
+import { useTable, type RowData } from '@tanstack/react-table'
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 import type { ReactElement } from 'react'
-import type { Model } from '../api.ts'
 import { cn } from '@/shared/lib/utils.ts'
-import { lineupColumns, lineupFeatures } from './lineupColumns.tsx'
+import './columnMeta.ts'
+import { dataTableFeatures, type DataTableColumns } from './dataTableFeatures.ts'
 import {
   Table,
   TableBody,
@@ -16,20 +16,24 @@ import {
 const ARIA_SORT = { asc: 'ascending', desc: 'descending' } as const
 
 /**
- * The lineup as a TanStack data table (shadcn data-table pattern, columns in `lineupColumns.tsx`),
- * in the API's order until a sortable header is clicked. A column's `meta` says which cell is the
- * row header and how its cells look.
+ * A TanStack data table (the shadcn data-table pattern): the columns are defined in the feature,
+ * the rows are shown in the given order until a sortable header is clicked. A column's `meta`
+ * (`columnMeta.ts`) says which cell is the row header and how its cells look. `label` names the
+ * table for assistive technology. Shared since the Experiments screens (#30) list rows too.
  */
-export function ModelLineupTable({ models }: Readonly<{ models: readonly Model[] }>): ReactElement {
-  const table = useTable({
-    key: 'model-lineup',
-    features: lineupFeatures,
-    columns: lineupColumns,
-    data: models,
-  })
+export function DataTable<TData extends RowData>({
+  label,
+  columns,
+  data,
+}: Readonly<{
+  label: string
+  columns: DataTableColumns<TData>
+  data: readonly TData[]
+}>): ReactElement {
+  const table = useTable({ key: label, features: dataTableFeatures, columns, data })
 
   return (
-    <Table aria-label="Model lineup">
+    <Table aria-label={label}>
       <TableHeader>
         {table.getHeaderGroups().map((group) => (
           <TableRow key={group.id}>

@@ -1,5 +1,8 @@
-// The experiments feature: the Experiments screen and the Experiment API.
-// Other code imports from here only; everything else in this folder is internal.
+// The experiments feature: the Experiments list, the New Experiment form, the Experiment detail
+// screen, and the Experiment API. Other code imports from here only; everything else in this
+// folder is internal.
 export { ExperimentsPage } from './ExperimentsPage.tsx'
+export { ExperimentDetailPage } from './ExperimentDetailPage.tsx'
+export { NewExperimentPage } from './NewExperimentPage.tsx'
 export { useExperiments } from './api.ts'
-export type { Experiment } from './api.ts'
+export type { Experiment, ExperimentGame, SpendEstimate } from './api.ts'
