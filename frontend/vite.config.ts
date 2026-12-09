@@ -47,5 +47,8 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     restoreMocks: true,
+    // Above the 5 s `findBy…` budget (src/test/setup.ts), so a missing element fails with Testing
+    // Library's message naming it, not with a bare test timeout.
+    testTimeout: 15_000,
   },
 })
