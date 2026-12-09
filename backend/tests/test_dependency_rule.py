@@ -101,25 +101,33 @@ def test_no_http_module_reads_the_wall_clock() -> None:
                 )
 
 
+def _private(name: str) -> bool:
+    """A ``_private`` name or module; a ``__dunder__`` one (``__main__``) is not."""
+    return name.startswith("_") and not name.startswith("__")
+
+
 def test_no_module_imports_another_modules_private_names() -> None:
     """ARCH-1 for Python (ADR-0033): a module is used through its public names only."""
     offending = []
     for path in sorted(PACKAGE.rglob("*.py")):
+        where = path.relative_to(PACKAGE).as_posix()
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
+            if isinstance(node, ast.Import):  # ``import kingsturn.domain._helpers``
+                for alias in node.names:
+                    if alias.name.startswith("kingsturn") and any(
+                        _private(part) for part in alias.name.split(".")
+                    ):
+                        offending.append(f"{where}:{node.lineno} imports {alias.name}")
+                continue
             if not isinstance(node, ast.ImportFrom):
                 continue
             source = node.module or ""
             if node.level == 0 and not source.startswith("kingsturn"):
                 continue  # another package's names are its own business
-            private = [
-                alias.name
-                for alias in node.names
-                if alias.name.startswith("_") and not alias.name.startswith("__")
-            ]
-            private += [part for part in source.split(".") if part.startswith("_")]
+            private = [alias.name for alias in node.names if _private(alias.name)]
+            private += [part for part in source.split(".") if _private(part)]
             if private:
-                where = path.relative_to(PACKAGE).as_posix()
                 offending.append(f"{where}:{node.lineno} imports {private} from {source or '.'}")
     assert offending == [], "\n".join(offending)
 
