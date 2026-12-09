@@ -1,22 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getJson, postJson } from '@/shared/api/client.ts'
+import { zQueueStatusResponse, type QueueStatusResponse } from '@/shared/api/contract.ts'
 
-/** Response of `GET /api/queue` (backend `adapters/http/queue.py`, #26). */
-export interface QueueStatus {
-  /** The Game being played, or `null` when none is. */
-  running: { id: string; white_agent: string; black_agent: string } | null
-  /** Games waiting to be played. */
-  queued: number
-  /** USD of every priced model call so far, across all Games, as a decimal string. */
-  spend_usd: string
-  /** The worker claims no further Game once the running one is over. */
-  stop_requested: boolean
-  /**
-   * Why the next queued Game does not start: it could break the Experiment's or the global
-   * Spending cap (#27). `null` when nothing holds the queue.
-   */
-  held_reason: string | null
-}
+/**
+ * `GET /api/queue` (backend `adapters/http/queue.py`, #26), typed by the generated API contract
+ * (ADR-0030): the running Game (`null` when none is), how many wait, the spend so far as a decimal
+ * string, whether the worker stops after the running Game, and why a Spending cap holds the queue
+ * (`held_reason`, #27; `null` when nothing does).
+ */
+export type QueueStatus = QueueStatusResponse
 
 const QUEUE_KEY = ['queue'] as const
 
@@ -24,7 +16,7 @@ const QUEUE_KEY = ['queue'] as const
 export const QUEUE_POLL_MS = 3000
 
 export function fetchQueueStatus(signal?: AbortSignal): Promise<QueueStatus> {
-  return getJson<QueueStatus>('/api/queue', signal)
+  return getJson('/api/queue', zQueueStatusResponse, signal)
 }
 
 /**
@@ -53,7 +45,7 @@ export function useQueueControl() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (stop: boolean) =>
-      postJson<QueueStatus>(stop ? '/api/queue/stop-after-current' : '/api/queue/resume'),
+      postJson(stop ? '/api/queue/stop-after-current' : '/api/queue/resume', zQueueStatusResponse),
     onSuccess: (status) => queryClient.setQueryData(QUEUE_KEY, status),
   })
 }

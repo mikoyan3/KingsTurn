@@ -34,7 +34,8 @@ step "backend: ruff, format, mypy"
   uv run --quiet ruff format --config ../scripts/ruff.toml --check ../scripts ../.claude/hooks
   if ! $fast; then
     step "backend: pytest"
-    uv run --quiet pytest -q
+    # --cov applies the coverage floor (`fail_under` in pyproject.toml), as CI does.
+    uv run --quiet pytest -q --cov --cov-report=term:skip-covered
   fi
 )
 
@@ -44,6 +45,9 @@ if [[ ! -d frontend/node_modules ]]; then
   step "backend checks passed"
   exit 0
 fi
+
+step "frontend: generated API contract is current"
+scripts/check_api_contract.sh
 
 step "frontend: lint, format, types"
 (

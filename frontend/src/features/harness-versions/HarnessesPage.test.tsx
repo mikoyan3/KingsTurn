@@ -70,7 +70,10 @@ describe('Harnesses', () => {
     server.use(
       http.post('/api/harness-versions', async ({ request }) => {
         sent = await request.json()
-        return HttpResponse.json({ ...v2, id: 'new', name: 'native-bare-v3' }, { status: 201 })
+        return HttpResponse.json(
+          { ...v2, id: '00000000-0000-4000-8000-000000000103', name: 'native-bare-v3' },
+          { status: 201 },
+        )
       }),
     )
     const user = userEvent.setup()

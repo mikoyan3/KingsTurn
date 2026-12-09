@@ -29,7 +29,7 @@ from kingsturn.application.ports.games import (
     GameNoLongerRunning,
     RunningGame,
 )
-from kingsturn.application.ports.model_client import ModelRequest, ModelResponse
+from kingsturn.application.ports.model_client import ModelClient, ModelRequest, ModelResponse
 from kingsturn.application.spending_guard import SpendingGuard
 from kingsturn.domain.chess_rules import GameOutcome, GameResult, IllegalMoveKind, Termination
 from kingsturn.domain.games import AbortedEnding, DecidedEnding, GameSeats
@@ -86,7 +86,7 @@ class Seeded:
 
     def worker(
         self,
-        model: FakeModelClient,
+        model: ModelClient,
         referee: Any = None,
         referee_settings: RefereeSettings = REFEREE_SETTINGS_V1,
     ) -> GameWorker:
@@ -183,7 +183,7 @@ def test_stop_after_current_finishes_the_running_game_and_leaves_the_rest_queued
 ) -> None:
     first, second = seeded.queue(), seeded.queue()
     model = FakeModelClient(submit_move(m) for m in FOOLS_MATE * 2)
-    worker = seeded.worker(StopsTheQueueOnItsFirstCall(seeded.games, model))  # type: ignore[arg-type]
+    worker = seeded.worker(StopsTheQueueOnItsFirstCall(seeded.games, model))
 
     async def drain() -> list[UUID | None]:
         return [await worker.run_once() for _ in range(2)]

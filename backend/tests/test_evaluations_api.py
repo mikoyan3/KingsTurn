@@ -64,7 +64,8 @@ def evaluations(api: AppClient, game_id: str) -> list[dict[str, Any]]:
 
 def judged(evaluation: dict[str, Any]) -> list[dict[str, Any]]:
     """What the Referee and the metrics produced, without the set's own id and time."""
-    return evaluation["moves"]  # type: ignore[no-any-return]
+    moves: list[dict[str, Any]] = evaluation["moves"]
+    return moves
 
 
 def test_a_known_short_game_gets_the_same_evaluations_on_repeated_runs(api: AppClient) -> None:

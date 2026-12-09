@@ -47,7 +47,8 @@ const featureBoundaries = [
 ]
 
 export default tseslint.config(
-  { ignores: ['dist', 'coverage'] },
+  // src/shared/api/generated is written by `npm run generate:api` (ADR-0030): not ours to lint.
+  { ignores: ['dist', 'coverage', 'src/shared/api/generated'] },
   {
     files: ['**/*.{ts,tsx}'],
     // Type-aware (CODING_STANDARDS TOOL-1, TS-13): the rules read the types of tsconfig.app.json

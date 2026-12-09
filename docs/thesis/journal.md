@@ -18,6 +18,41 @@ Entry template:
 
 ---
 
+## 2026-12-09 — One SQL repository per port (#165, spec #146)
+
+**Built:** the 927-line `repositories.py`, whose `SqlGameRepository` served four ports, became the
+package `adapters/persistence/repositories/`: `SqlGameRepository` (Games), `SqlGameQueue`,
+`SqlSpendRepository`, `SqlEvaluationRepository` and `SqlConfigurationRepository`, all opening their
+sessions from one `sessionmaker` on `Database`. The Games adapter's row writing (`turn_rows.py`) and
+row reading (`game_reads.py`) got their own modules, so no persistence module is over 300 lines.
+`main.py` builds every adapter once (`SqlRepositories.of(database)`) and hands the same objects to the
+routes and the worker; before, the worker built its own. The Games router's response models moved to
+`adapters/http/game_responses.py`.
+
+**Why this way:** audit GEN-11 and the Divergent Change smell: one class changed for queue, spend,
+Evaluation and Game reasons alike, and `main.py` aliased it three times on `app.state`.
+
+**Surprises / problems:**
+
+- **There was no spend port to split along.** The spend reads (`spend_usd`,
+  `measured_cost_per_turn`) were part of the `GameQueue` port. A spend class alone would not have
+  satisfied `GameQueue`, so the port was split too: `SpendRepository` is new, and `SpendingGuard`
+  takes the queue (for `next_queued`) and the spend separately. The queue's status still shows the
+  spend so far; it shares the SQL (`total_spend_usd`) with the spend adapter instead of copying it.
+- **The contract tests call one object for every port**, because the in-memory double is one object.
+  Their fixtures now get `tests/sql_ports.py`, which hands each call to the one SQL class that
+  implements it, and fails if two would. The assertions did not change.
+- **The OpenAPI document did not move a byte.** Pydantic names schemas by class, not by module, so
+  moving the response models changed nothing the frontend's generated client sees. #156 typed some
+  of the same fields as enums in parallel; the merge carried its changes into the new module.
+
+**Open questions:**
+
+- `game_responses.py` is about 440 lines. It holds only declarations; splitting it (Game trace vs.
+  configuration) is possible if it grows.
+- The two `ToolCallReadModel` builders (from JSON and from rows) now sit side by side in
+  `game_reads.py`; the audit's Duplicated Code smell is still open.
+
 ## 2026-12-08 — Expand: Evaluation and Turn Tools names in the backend (#169, spec #146)
 
 **Built:** the first step of the expand–migrate–contract rename the standards audit asked for
@@ -76,6 +111,86 @@ first (`/tdd`), with a scripted bulk rename and hand edits for locals and docstr
 `EvaluationSetResponse` (glossary: Evaluation set) in the contract step, together with `GameEvaluation`
 in the domain? Both are schema/type names only, not JSON fields, but the domain's `GameEvaluation`
 uses "Evaluation" for the set, which the glossary reserves for one position.
+## 2026-12-08 — A test guards the whole dependency rule; explained suppressions; a coverage floor (#163, spec #146)
+
+**Built:** `tests/test_dependency_rule.py` now checks all of CLAUDE.md rule 4 from the import graph,
+not only the HTTP→persistence part: the domain imports only `kingsturn.domain`, the standard library
+(`sys.stdlib_module_names`) and python-chess; the application imports only the domain, itself, the
+standard library, anyio and python-chess. Relative imports are resolved before the check, so
+`from ..adapters import x` cannot slip past. The earlier guards (#106, #149, #150, #168) are kept.
+A new `tests/test_suppressions.py` reads comments with `tokenize` and fails on a `# type: ignore`
+or `# noqa` without a code and a reason (on the same line or in the comment directly above), and mypy
+gets `enable_error_code = ["ignore-without-code"]`. Two ignores in the tests went away instead of
+being explained: the worker fixture now takes the `ModelClient` port rather than `FakeModelClient`,
+and `judged()` annotates its value. A coverage floor `fail_under = 93` sits in
+`[tool.coverage.report]`; CI already ran `pytest --cov`, and `scripts/check.sh` now does too.
+
+**Coverage measured today** (integration branch at `8295edd` plus this ticket's test-only changes):
+**94.31%** (lines and branches) in the API container with Stockfish, as CI runs it; **93.30%** on the
+Windows host without Stockfish, where 7 Referee tests skip. The floor is the lower number rounded
+down, so `scripts/check.sh` passes on a machine without Stockfish and CI has about 1.3 points of slack.
+
+**Why this way:** an allow-list (what a layer *may* import) rather than a deny-list of known SDKs,
+so a new dependency is refused by default and someone has to decide to allow it. python-chess is
+allowed in the application as well as the domain: the application handles the domain's boards and
+moves, and python-chess is the domain's own chess vocabulary, not an I/O SDK. The red runs were
+scratch edits (Pydantic and an application port imported into `domain/spending.py`; httpx, a relative
+`..adapters.http` import and `kingsturn.config` into `application/spending_guard.py`), reverted after.
+
+**Surprises / problems:** the retrospective had already put `tests` under mypy (the audit's TOOL-1
+predates it), and strict mode's `warn_unused_ignores` showed every remaining ignore is still needed.
+Most of the audit's "ignore without a reason" cases already had the reason in a comment on the line
+above, which is why the suppression test accepts that form. One Stockfish test
+(`test_re_evaluating_with_other_settings_stores_a_second_set_and_keeps_the_first`) failed once when
+the container suite and the host suite ran at the same time on one machine, and passed alone and in
+a later full container run: a load-sensitive timing to watch.
+
+**Open questions:** should the floor ratchet up automatically (e.g. a CI step that proposes a higher
+`fail_under`), or stay a manual decision per ticket? The `from kingsturn import config` form is
+reported as importing `kingsturn`, which is correct but less specific than it could be.
+## 2026-12-08 — The frontend API client is generated from OpenAPI (#156, spec #146)
+
+**What:** `npm run generate:api` dumps FastAPI's OpenAPI document (`scripts/dump_openapi.py`, no
+database needed) to `frontend/openapi.json` and generates a Zod schema with its inferred TypeScript
+type for every API schema (Hey API's `openapi-ts`, zod plugin; ADR-0030). Both are committed;
+`scripts/check_api_contract.sh` regenerates them in CI and in `scripts/check.sh` and fails on a
+difference. `getJson`, `postJson` and `sendJson` take a schema and return what it parsed. A response
+that breaks the contract becomes a `ContractError` that the screen's error state shows, naming the
+request and the wrong field. The hand-written response types are gone.
+
+**Why:** The audit found every response typed by hand and cast with `as T`, so a backend change could
+make the UI show wrong data without any error. For the thesis that is the worst kind of failure: a
+screenshot of wrong numbers looks exactly like a screenshot of right ones.
+
+**What was surprising:**
+
+- **The generated contract was weaker than the hand-written one.** The Pydantic response models
+  declared `status`, `outcome`, `validity`, `tool_call_protocol` and `reasoning_effort` as `str`,
+  while the hand-written frontend types had the literal unions. So the first generated contract would
+  have accepted a Game with status `"paused"`. The fix was in the backend: the response models now use
+  the domain enums, so OpenAPI lists the values. Generating the contract showed that the backend had
+  been under-declaring it. `color` stays a string, because the domain's `color_name` (#168)
+  returns `str`.
+- **Two generated artefacts can disagree.** Hey API's TypeScript types declare a computed field
+  `readonly price_table_versions: Array<string>`, while its Zod schema returns a frozen
+  `readonly string[]`, and the two don't type-check against each other. Using the types inferred from
+  the schemas leaves one artefact, so the compiler's promise is exactly what the runtime checks.
+- **The test fixtures broke the contract.** IDs like `game-1` aren't UUIDs, and several fixtures
+  lacked fields the API has always sent (`nul_replaced`, `seed`, `price_table_versions`). Because MSW
+  responses now go through the same schemas, a fixture that drifts from the API fails its test. The
+  fixtures now use UUIDs and have builders for tool calls and Infrastructure events.
+- **Validation needs a skew policy.** A newer API with an extra Problem `code` should still show its
+  `detail`, so the Problem schema's `code` is widened to any string when the client reads an error.
+  The sentence table is keyed by the generated code enum, so a new code fails the type check until it
+  has a sentence. Unknown response fields are stripped, so adding a field is never a breaking change.
+
+**Open questions:**
+
+- Should request bodies be validated with the generated schemas before sending? Today the API
+  validates them and answers `validation_failed`, which the form already shows. Client-side checks
+  would mostly duplicate it, except for the bounds #152 adds.
+- `@hey-api/openapi-ts` is pre-1.0. An upgrade will show up as a diff in `zod.gen.ts`, which the
+  staleness check forces us to review. Is that enough protection, or should it be pinned exactly?
 
 ## 2026-12-08 — Domain helpers in the domain; the Opening book is read at the edge (#168, spec #146)
 
@@ -3037,37 +3152,3 @@ test value were found.
 - Are the GHCR image packages still private? They keep their own visibility, but the CLI token lacked
   `read:packages`, so this was not checked. Check under GitHub → Packages.
 - Should the issue-graph schedule become less frequent anyway, to be a good citizen on free runners?
-
-## 2026-12-09: One SQL repository per port (#165, from #146)
-
-**What:** The 927-line `repositories.py`, whose `SqlGameRepository` served four ports, became the
-package `adapters/persistence/repositories/`: `SqlGameRepository` (Games), `SqlGameQueue`,
-`SqlSpendRepository`, `SqlEvaluationRepository` and `SqlConfigurationRepository`, all opening their
-sessions from one `sessionmaker` on `Database`. The Games adapter's row writing (`turn_rows.py`) and
-row reading (`game_reads.py`) got their own modules, so no persistence module is over 300 lines.
-`main.py` builds every adapter once (`SqlRepositories.of(database)`) and hands the same objects to the
-routes and the worker; before, the worker built its own. The Games router's response models moved to
-`adapters/http/game_responses.py`.
-
-**Why:** Audit GEN-11 and the Divergent Change smell: one class changed for queue, spend, Evaluation
-and Game reasons alike, and `main.py` aliased it three times on `app.state`.
-
-**What was surprising:**
-
-- **There was no spend port to split along.** The spend reads (`spend_usd`,
-  `measured_cost_per_turn`) were part of the `GameQueue` port. A spend class alone would not have
-  satisfied `GameQueue`, so the port was split too: `SpendRepository` is new, and `SpendingGuard`
-  takes the queue (for `next_queued`) and the spend separately. The queue's status still shows the
-  spend so far; it shares the SQL (`total_spend_usd`) with the spend adapter instead of copying it.
-- **The contract tests call one object for every port**, because the in-memory double is one object.
-  Their fixtures now get `tests/sql_ports.py`, which hands each call to the one SQL class that
-  implements it, and fails if two would. The assertions did not change.
-- **The OpenAPI document did not move a byte.** Pydantic names schemas by class, not by module, so
-  moving the response models changed nothing the frontend's generated client sees.
-
-**Open questions:**
-
-- `game_responses.py` is 430 lines. It holds only declarations; splitting it (Game trace vs.
-  configuration) is possible if it grows.
-- The two `ToolCallReadModel` builders (from JSON and from rows) now sit side by side in
-  `game_reads.py`; the audit's Duplicated Code smell is still open.

@@ -21,7 +21,7 @@ environment does not tell you by itself.
   commit; never pipe a check into `tail`/`head` before `&&`, as the pipe hides its exit code.
 - Backend tests on the host: `docker compose up -d db`, then `cd backend; uv run pytest`. No database
   URL is needed: the tests default to the Compose `db` on `127.0.0.1:${POSTGRES_HOST_PORT:-5432}`.
-  Six Stockfish tests skip on the host (no `stockfish` binary); CI and the `api` container run them.
+  The Stockfish tests (seven today) skip on the host (no `stockfish` binary); CI and the `api` container run them.
 - Full parity run: `docker compose run --rm api uv run pytest`. The `api` service already mounts
   `backend/src` and `backend/tests`; add no `-v`.
 - In a worktree, give Compose its own project and port so parallel sessions don't collide, and stop

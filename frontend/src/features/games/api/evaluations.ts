@@ -1,55 +1,31 @@
 import { useQuery } from '@tanstack/react-query'
+import { z } from 'zod'
 import { getJson } from '@/shared/api/client.ts'
+import {
+  zEvaluationResponse,
+  type EvaluatedMoveResponse,
+  type EvaluationResponse,
+  type MoveClass,
+  type PositionEvaluationResponse,
+  type TotalsResponse,
+} from '@/shared/api/contract.ts'
 
 /**
- * Response of `GET /api/games/{id}/evaluations` (backend `adapters/http/evaluations.py`): every
- * Evaluation set of a Game, oldest first. Winning chances run from −1 to +1, from the mover's view.
+ * `GET /api/games/{id}/evaluations` (backend `adapters/http/evaluations.py`): every Evaluation set
+ * of a Game, oldest first. Winning chances run from −1 to +1, from the mover's view. The types are
+ * the generated API contract's (ADR-0030).
  */
-export type MoveClass = 'blunder' | 'mistake' | 'inaccuracy' | 'good' | 'best' | 'great'
-
+export type Evaluation = EvaluationResponse
+export type EvaluatedMove = EvaluatedMoveResponse
+export type MoveQualityTotals = TotalsResponse
 /** An Evaluation: centipawns, or moves to mate (0: checkmated). Exactly one is set. */
-export interface Score {
-  centipawns: number | null
-  mate: number | null
-}
+export type Score = PositionEvaluationResponse
+export type { MoveClass }
 
-export interface EvaluatedMove {
-  ply: number
-  color: 'white' | 'black'
-  move_uci: string
-  move_class: MoveClass
-  best_move_uci: string
-  best_score: Score
-  second_move_uci: string | null
-  second_score: Score | null
-  score_after: Score
-  winning_chances_before: number
-  winning_chances_after: number
-  loss: number
-  centipawn_loss: number
-  accuracy: number
-}
-
-export interface MoveQualityTotals {
-  moves: number
-  accuracy: number | null
-  average_centipawn_loss: number | null
-  class_counts: Record<MoveClass, number>
-}
-
-export interface Evaluation {
-  id: string
-  game_id: string
-  engine: string
-  settings: { nodes: number; hash_mb: number; threads: number; multipv: number }
-  metric_definitions_version: string
-  evaluated_at: string
-  totals: { white: MoveQualityTotals; black: MoveQualityTotals; game: MoveQualityTotals }
-  moves: EvaluatedMove[]
-}
+const zEvaluations = z.array(zEvaluationResponse)
 
 export function fetchEvaluations(gameId: string, signal?: AbortSignal): Promise<Evaluation[]> {
-  return getJson<Evaluation[]>(`/api/games/${encodeURIComponent(gameId)}/evaluations`, signal)
+  return getJson(`/api/games/${encodeURIComponent(gameId)}/evaluations`, zEvaluations, signal)
 }
 
 /**

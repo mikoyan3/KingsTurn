@@ -13,8 +13,10 @@ import {
   AFTER_NF3,
   WHITE_NOTE,
   gameWithNotes,
+  infrastructureEvent,
   recordedGame,
   recordedTurn,
+  toolCall,
 } from '@/test/fixtures/game.ts'
 import { problem } from '@/test/fixtures/problems.ts'
 import { nth } from '@/test/nth.ts'
@@ -212,24 +214,22 @@ describe('Game viewer', () => {
       tool_calls: [nth(recordedTurn(0).tool_calls, 0)],
       model_calls: recordedTurn(0).model_calls.slice(0, 1),
       infrastructure_events: [
-        {
+        infrastructureEvent({
           sequence: 1,
           model_call_sequence: 2,
           kind: 'transient_failure',
           message: 'HTTP 429: rate limited',
-          latency_ms: 300,
-          raw_request: null,
+          status_code: 429,
           raw_response: '{"error": "rate limited"}',
-        },
-        {
+        }),
+        infrastructureEvent({
           sequence: 2,
           model_call_sequence: null,
           kind: 'provider_unavailable',
           message: 'Provider unavailable after retries',
           latency_ms: 30_000,
           raw_request: '{"request": "retry"}',
-          raw_response: null,
-        },
+        }),
       ],
     }
     serveGame({ ...recordedGame, status: 'aborted', turns: [aborted] })
@@ -267,6 +267,24 @@ describe('Game viewer', () => {
         'Could not load the Game: There is no Game with this ID. Check the link.',
       ),
     ).toBeInTheDocument()
+  })
+
+  it('refuses a Game that breaks the API contract, naming the field that is wrong', async () => {
+    // A status the API contract does not have: the viewer must not guess how to show it.
+    server.use(
+      http.get(`/api/games/${recordedGame.id}`, () =>
+        HttpResponse.json({ ...recordedGame, status: 'paused' }),
+      ),
+    )
+
+    openGame()
+
+    const message = await screen.findByText(/^Could not load the Game: /)
+    expect(message).toHaveTextContent(
+      `Could not load the Game: The API's response to GET /api/games/${recordedGame.id} breaks the API contract (status: `,
+    )
+    expect(message.textContent).toMatch(/\(status: .*"queued".*\)\.$/)
+    expect(screen.queryByRole('list', { name: 'Moves' })).not.toBeInTheDocument()
   })
 })
 
@@ -411,7 +429,7 @@ describe('Game viewer with the Referee Evaluations', () => {
     ).toEqual(['Stockfish 15.1 · 1,000,000 nodes', 'Stockfish 15.1 · 20,000 nodes'])
     expect(screen.getByRole('button', { name: '1… e5 Mistake' })).toBeInTheDocument()
 
-    await user.selectOptions(picker, 'evaluation-1')
+    await user.selectOptions(picker, olderEvaluation.id)
 
     expect(screen.getByRole('button', { name: '1… e5 Inaccuracy' })).toBeInTheDocument()
   })
@@ -520,26 +538,15 @@ describe('Game viewer polling', () => {
         agent_id: recordedGame.white_agent.id,
         model_call_count: 2,
         tool_calls: [
-          {
-            sequence: 1,
-            model_call_sequence: 1,
-            call_id: 'call_1',
-            name: 'list_legal_moves',
-            arguments: '{}',
-            result: 'Nf3 Nc3 d4',
-            validity: 'valid',
-            illegal_move_kind: null,
-          },
-          {
+          toolCall({ sequence: 1, name: 'list_legal_moves', result: 'Nf3 Nc3 d4' }),
+          toolCall({
             sequence: 2,
-            model_call_sequence: 2,
-            call_id: 'call_2',
             name: 'submit_move',
             arguments: '{"move": "Ke3"}',
             result: 'Illegal move.',
             validity: 'illegal_move',
             illegal_move_kind: 'piece_cannot_move_there',
-          },
+          }),
         ],
       },
     })

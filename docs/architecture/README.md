@@ -104,7 +104,10 @@ backend/src/kingsturn/
     engines/     Stockfish via python-chess UCI                                 (TBD)
 ```
 
-Dependency rule: `adapters → application → domain`, never the reverse.
+Dependency rule: `adapters → application → domain`, never the reverse. `tests/test_dependency_rule.py`
+reads the import graph (#163): the domain imports only itself, the standard library and python-chess;
+the application imports only the domain, itself (its ports included), the standard library, anyio
+(ADR-0015) and python-chess. No SDK (Pydantic, httpx, SQLAlchemy, FastAPI, MCP) reaches either layer.
 
 ### Frontend
 
@@ -129,7 +132,10 @@ frontend/src/
     queue/             index.ts · QueueStatusLine (the Game queue in the app shell) · api.ts
                        (useQueueStatus: polls while a Game is running or queued; useQueueControl)
     experiments/       index.ts · ExperimentsPage (/) · api.ts (useExperiments)
-  shared/              api/client.ts (the fetch client) · lib/format.ts (the one display formatter:
+  shared/              api/client.ts (the fetch client: every response parsed by its schema) ·
+                       api/contract.ts (the generated API contract's schemas and types; the files
+                       themselves are in api/generated/, written by `npm run generate:api`, ADR-0030) ·
+                       lib/format.ts (the one display formatter:
                        DD-MM-YYYY dates, 24 h times, USD, grouped numbers) · lib/utils.ts ·
                        components/Page.tsx (the screen layout) · ui/ (shadcn/ui primitives, generated
                        by the shadcn CLI)
@@ -428,6 +434,15 @@ flowchart LR
   error, a refused request body included, is `application/problem+json` with a stable `code`. Each route
   lists the codes it can answer in its OpenAPI `responses`. The frontend's `shared/api/client.ts` throws
   an `ApiError` carrying the `code` and a sentence for the UI.
+- **The API contract (#156, ADR-0030).** The OpenAPI document FastAPI builds from the response and
+  request models is the one definition of the API. `scripts/dump_openapi.py` writes it to
+  `frontend/openapi.json` (no database needed), and `npm run generate:api` turns it into Zod schemas
+  with their inferred types (`frontend/src/shared/api/generated/zod.gen.ts`, Hey API's `openapi-ts`).
+  Both files are committed; `scripts/check_api_contract.sh` (CI's frontend job and
+  `scripts/check.sh`) regenerates them and fails on a difference. The frontend's fetch helpers take a
+  schema and return what it parsed; a response that breaks the contract throws a `ContractError` that
+  the screen's error state shows. A response model's enum fields use the domain enums, not `str`, so
+  the contract carries them.
 - **Harness versions (#28).** `HarnessVersionRepository` (`application/ports/harness_versions.py`) lists,
   reads and adds `HarnessVersionEntry` values: a domain `HarnessVersion` with its lineage (`based_on_id`,
   Change note, `created_at`). It has no update: a stored version never changes (ADR-0006).

@@ -93,7 +93,7 @@ def start_game(
         queued_at=now(),
         seed=seed,
     )
-    return GameCreatedResponse(id=game_id, status=str(GameStatus.QUEUED))
+    return GameCreatedResponse(id=game_id, status=GameStatus.QUEUED)
 
 
 @router.get(
