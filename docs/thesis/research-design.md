@@ -922,7 +922,12 @@ one line per Agent with cycled colours (the dataviz skill forbids reusing a hue)
 
 ## 20. What the Spending screen and the Cost tab count
 
-**Status:** proposed by Claude while building #33 (2026-12-09); for the owner to confirm.
+**Status:** proposed by Claude while building #33 and confirmed by the owner on 2026-12-09, choosing
+each as built over the alternatives: Aborted Games counted (not finished Games only, which would
+match the leaderboard, nor counted with their spend flagged apart); cost per Move unknown when a
+model call had no price (not a lower bound from the priced calls); and the Spending screen
+re-read on window focus only (not polled while a Game runs: the queue status line already shows
+the running total, and the scale-to-zero API stays asleep).
 
 **Question:** The researcher must always know where the credit went (product design §2): global
 spend against the global cap, by Experiment and by Model, and for each Experiment its spend per
