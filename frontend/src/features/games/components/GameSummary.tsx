@@ -1,4 +1,4 @@
-import type { Evaluation, MoveClass, MoveQualityTotals } from '../api/evaluations.ts'
+import type { EvaluationSet, MoveClass, MoveQualityTotals } from '../api/evaluations.ts'
 import type { Game } from '../api/games.ts'
 import { formatNumber } from '@/shared/lib/format.ts'
 import { MOVE_CLASSES } from '../moveClasses.ts'
@@ -13,10 +13,10 @@ const COUNTED: MoveClass[] = ['great', 'best', 'inaccuracy', 'mistake', 'blunder
  */
 export function GameSummary({
   game,
-  evaluation,
+  evaluationSet,
 }: {
   game: Game
-  evaluation: Evaluation | undefined
+  evaluationSet: EvaluationSet | undefined
 }) {
   return (
     <section aria-labelledby="game-summary-title" className="flex flex-col gap-3">
@@ -29,8 +29,8 @@ export function GameSummary({
         <dt className="text-muted-foreground">Ended by</dt>
         <dd>{ending(game)}</dd>
       </dl>
-      {evaluation ? (
-        <MoveQualityTable game={game} evaluation={evaluation} />
+      {evaluationSet ? (
+        <MoveQualityTable game={game} evaluationSet={evaluationSet} />
       ) : (
         <p className="text-sm text-muted-foreground">Not evaluated by the Referee yet.</p>
       )}
@@ -38,17 +38,17 @@ export function GameSummary({
   )
 }
 
-function MoveQualityTable({ game, evaluation }: { game: Game; evaluation: Evaluation }) {
+function MoveQualityTable({ game, evaluationSet }: { game: Game; evaluationSet: EvaluationSet }) {
   const rows = [
     {
       name: `${game.white_agent.name} (White)`,
       color: 'white',
-      totals: evaluation.totals.white,
+      totals: evaluationSet.totals.white,
     },
     {
       name: `${game.black_agent.name} (Black)`,
       color: 'black',
-      totals: evaluation.totals.black,
+      totals: evaluationSet.totals.black,
     },
   ] as const
   return (

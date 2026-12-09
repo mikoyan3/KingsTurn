@@ -52,6 +52,33 @@ Evaluation and Game reasons alike, and `main.py` aliased it three times on `app.
   configuration) is possible if it grows.
 - The two `ToolCallReadModel` builders (from JSON and from rows) now sit side by side in
   `game_reads.py`; the audit's Duplicated Code smell is still open.
+## 2026-12-09 — Migrate: the frontend reads the Evaluation fields (#170, spec #146)
+
+**Built:** the second step of the expand–contract rename. The test fixtures now send only
+`best_evaluation`, `second_evaluation` and `evaluation_after`; the Game viewer's six Evaluation tests
+failed (the response no longer matched the generated schema, so the page showed nothing), and went
+green once `features/games/api/evaluations.ts` parsed each judged Move with a schema *picked* from the
+generated `zEvaluatedMoveResponse`, field by field, leaving the deprecated `score` names out. Zod drops
+unknown keys, so the API's deprecated copies are discarded at the boundary. The frontend's `Score`
+alias became `Evaluation`, and what the frontend used to call an `Evaluation` (a whole set) is now
+`EvaluationSet`, matching the glossary.
+
+**Why this way:** the generated contract (ADR-0030) still requires the deprecated fields until #171,
+and it must never be hand-edited. Picking the needed fields in the feature's API module keeps the
+contract untouched while guaranteeing that no component can read a `score` field: the type itself has
+none. A `.omit()` of the old names would have worked too, but would have had to spell "score" in the
+code, and would silently let any future field through.
+
+**Surprises / problems:** no component actually read the Evaluation values yet (the viewer shows
+classes, Winning chances, loss and totals), so the migration was almost entirely in types, names and
+the parse. The real risk was the opposite direction: had the fixtures kept sending both names, the
+tests would never notice the frontend depending on the old ones.
+
+**AI-assisted development notes:** an agent implemented the ticket from the spec brief; the stopgap
+of sending each Evaluation twice in the fixtures (added after #169) was what made the red step possible.
+
+**Open questions:** after #171 the pick could go back to the plain generated schema; keep it if the
+explicit list of read fields proves useful, otherwise simplify.
 
 ## 2026-12-08 — Expand: Evaluation and Turn Tools names in the backend (#169, spec #146)
 

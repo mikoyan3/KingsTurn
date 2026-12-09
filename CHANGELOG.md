@@ -229,6 +229,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   `best_score`, `second_score` and `score_after` (equal values), which OpenAPI marks `deprecated`
   until #171 removes them. The OpenAPI schema `ScoreResponse` is renamed `PositionEvaluationResponse`.
   No database, Tool text or `GET /api/games/{id}` change.
+- The web app reads the Evaluation fields, step two of the expand–contract rename (#170, spec #146).
+  The Game viewer parses only `best_evaluation`, `second_evaluation` and `evaluation_after` of each
+  judged Move and drops the deprecated copies, so #171 can remove them from the API. In the frontend
+  the position value is `Evaluation` (was `Score`) and a whole set is `EvaluationSet`
+  (`useEvaluationSets`); no frontend identifier or UI text says "score".
 - The backend gates cover the whole dependency rule (#163). `tests/test_dependency_rule.py` checks
   that the domain imports only itself, the standard library and python-chess, and that the
   application imports only the domain, itself, the standard library, anyio and python-chess.
