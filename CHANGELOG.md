@@ -212,6 +212,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- Harness version and queue requests are bounded (#152, spec #146). `POST /api/harness-versions`
+  and `/preview` refuse a system prompt over 16,000 characters, a Turn message template over 4,000
+  and a no-tool-call reminder over 1,000; `POST /api/harness-versions` also refuses a Change note
+  over 2,000 or one that is blank after stripping (it was `invalid_harness_version`, now
+  `validation_failed` naming `change_note`), and stores it stripped. Both Game-pair POSTs refuse
+  more than 16 `agent_ids`. Each refusal is a 422 `validation_failed` naming the field. The Harness
+  version form limits each text field at input (`maxLength` from the generated contract) and shows
+  the API's message for a refused field under that field; `ApiError` carries the field messages.
+  The limits are recorded in `docs/thesis/experiments.md`.
+
 - One SQL repository per port (#165, spec #146, audit GEN-11). The 927-line
   `adapters/persistence/repositories.py` is now the package `repositories/`: `SqlGameRepository`
   (Games), `SqlGameQueue` (Game queue), `SqlSpendRepository` (spend) and `SqlEvaluationRepository`

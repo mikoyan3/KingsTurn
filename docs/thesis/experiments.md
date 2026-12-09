@@ -324,6 +324,25 @@ appendix; the file's `format` field is `kingsturn.harness-version/1`, and any ch
 A version is saved only if its preview renders: the Tool set must exist and the Turn message template may
 use only `{fen}`, `{side_to_move}`, `{move_number}` and `{opponent_last_move}`.
 
+### Length limits on Harness content (2026-12-09, #152)
+
+The API refuses longer text with a 422 `validation_failed` naming the field, and the form stops
+typing at the limit. The limits are characters, not tokens. They bound what a Harness version can
+hold, so a version that exceeds one cannot be made. No stored version comes close.
+
+| Field | Limit | Longest seeded | Why this value |
+| --- | --- | --- | --- |
+| Name | 200 (since #28) | 14 | A label, not prose. |
+| System prompt | 16,000 | about 350 (`native-bare-v2`) | About 4,000 tokens: room for strategy guidance, worked examples or a long persona, which later Harness versions may try. It stays well inside every lineup Model's context window. |
+| Turn message template | 4,000 | about 170 | It is rendered and sent with every model call of every Turn, so it is the costliest text per Game. 1,000 tokens leaves room for a richer per-Turn frame. |
+| No-tool-call reminder | 1,000 | 75 | A nudge back to the Tools after a reply without a tool call, not a second prompt. |
+| Change note | 2,000 | 103 | A paragraph on what changed and why. Stored stripped; a blank note is refused. |
+| Agents named when queueing Game pairs | 16 | 2 per Experiment | 16 Agents make 120 pairings. The lineup has three Models, so this is far above any planned Experiment and only stops a runaway request. |
+
+A long system prompt makes each model call cost more. The spend estimate (#27) assumes a typical Turn
+of 6,000 input tokens until an Agent has played, so a version near the limit is underestimated for its
+first Games. Once it has played, the estimate uses the measured cost.
+
 ## Turn budget defaults
 
 See ADR-0010. Each Harness version records its own values; these are the defaults.

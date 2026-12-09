@@ -35,6 +35,8 @@ _QUEUE_PROBLEMS = problem_responses(problems.NO_DATABASE)
 
 MAX_PAIRS = 50
 """The most Game pairs per pairing one request may queue: a guard against a typo, not a budget."""
+MAX_AGENTS = 16
+"""The most Agents one request may name: 120 pairings, far above any planned Experiment (#152)."""
 
 
 class QueueGamePairsRequest(BaseModel):
@@ -43,9 +45,10 @@ class QueueGamePairsRequest(BaseModel):
     pairs: int = Field(ge=1, le=MAX_PAIRS, description="Game pairs per pairing of two Agents.")
     agent_ids: list[UUID] | None = Field(
         default=None,
-        description="At least two Agents of the Experiment, each once. Every pairing of them gets "
-        "``pairs`` Game pairs, pairings in the order the Agents are given. Omitted: every Agent of "
-        "the Experiment (a round-robin).",
+        max_length=MAX_AGENTS,
+        description="At least two Agents of the Experiment, each once, at most 16. Every pairing "
+        "of them gets ``pairs`` Game pairs, pairings in the order the Agents are given. Omitted: "
+        "every Agent of the Experiment (a round-robin).",
     )
 
 

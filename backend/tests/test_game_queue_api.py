@@ -120,6 +120,21 @@ def test_a_request_the_queue_cannot_schedule_is_refused(
     assert queue_status(api)["queued"] == 0
 
 
+def test_a_list_of_more_than_16_agents_is_refused(api: AppClient) -> None:
+    experiment = seeded(api)
+    agent_ids = [f"00000000-0000-4000-8000-{n:012d}" for n in range(17)]
+
+    response = api.post(
+        f"/api/experiments/{experiment['id']}/game-pairs", json={"pairs": 1, "agent_ids": agent_ids}
+    )
+
+    assert response.status_code == 422, response.text
+    body = response.json()
+    assert body["code"] == "validation_failed"
+    assert [error["loc"] for error in body["errors"]] == [["body", "agent_ids"]]
+    assert queue_status(api)["queued"] == 0
+
+
 def test_an_experiment_naming_an_unknown_opening_suite_is_refused(
     api: AppClient, database: Database
 ) -> None:

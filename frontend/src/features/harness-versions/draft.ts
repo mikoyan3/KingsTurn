@@ -1,4 +1,25 @@
+import type { z } from 'zod'
+import { zNewHarnessVersionRequest } from '@/shared/api/contract.ts'
 import type { HarnessDraft, HarnessVersion } from './api.ts'
+
+const fields = zNewHarnessVersionRequest.shape
+
+/** A text field's longest accepted length, as the API contract declares it (`undefined`: none). */
+function maxLengthOf(field: z.ZodString): number | undefined {
+  return field.maxLength ?? undefined
+}
+
+/**
+ * The longest text each form field accepts, read from the generated API contract so the form and
+ * the API's limits (#152, recorded in experiments.md) cannot drift apart.
+ */
+export const MAX_LENGTH = {
+  name: maxLengthOf(fields.name),
+  system_prompt: maxLengthOf(fields.system_prompt),
+  turn_message_template: maxLengthOf(fields.turn_message_template),
+  no_tool_call_reminder: maxLengthOf(fields.no_tool_call_reminder),
+  change_note: maxLengthOf(fields.change_note),
+}
 
 /**
  * Every Tool set the backend serves (`adapters/mcp/server.py` STANDARD_TOOL_SETS): each base set

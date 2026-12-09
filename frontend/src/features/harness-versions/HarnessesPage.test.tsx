@@ -241,6 +241,48 @@ describe('Harnesses', () => {
     )
   })
 
+  it('shows the message of a field the API refused at that field', async () => {
+    server.use(
+      http.post('/api/harness-versions', () =>
+        problem(422, 'validation_failed', '1 field is not valid.', [
+          {
+            loc: ['body', 'system_prompt'],
+            msg: 'String should have at most 16000 characters',
+            type: 'string_too_long',
+          },
+        ]),
+      ),
+    )
+    const user = userEvent.setup()
+    openHarnesses()
+    await user.click(await screen.findByRole('button', { name: 'New version from native-bare-v2' }))
+
+    await user.type(screen.getByLabelText('What changed and why'), 'Longer prompt.')
+    await user.click(screen.getByRole('button', { name: 'Save new version' }))
+
+    await screen.findByRole('alert')
+    const prompt = screen.getByLabelText('System prompt')
+    expect(prompt).toHaveAccessibleDescription('String should have at most 16000 characters')
+    expect(prompt).toBeInvalid()
+    expect(screen.getByLabelText('Turn message template')).toBeValid()
+  })
+
+  it('limits each text field to the length the API accepts', async () => {
+    const user = userEvent.setup()
+    openHarnesses()
+
+    await user.click(await screen.findByRole('button', { name: 'New version from native-bare-v2' }))
+
+    const form = screen.getByRole('form', { name: 'New version from native-bare-v2' })
+    const maxLength = (label: string) =>
+      within(form).getByLabelText(label).getAttribute('maxlength')
+    expect(maxLength('Name')).toBe('200')
+    expect(maxLength('System prompt')).toBe('16000')
+    expect(maxLength('Turn message template')).toBe('4000')
+    expect(maxLength('Reminder when no tool is called')).toBe('1000')
+    expect(maxLength('What changed and why')).toBe('2000')
+  })
+
   it('hides a preview once the draft changes', async () => {
     server.use(
       http.post('/api/harness-versions/preview', () =>
