@@ -190,9 +190,8 @@ frontend/src/
 - **Move quality in the viewer (#126):** once the Game has ended, `useEvaluationSets` reads
   `GET /api/games/{id}/evaluations`; while none exists it re-fetches every 10 s, at most 30 times, since the
   worker evaluates a Game shortly after it ends and a Game that is never evaluated must not keep the API
-  awake. Of each judged Move the web app parses only the `evaluation`-named fields (`best_evaluation`,
-  `second_evaluation`, `evaluation_after`; #170); the deprecated copies the API still sends until #171 are
-  dropped by the parse.
+  awake. The response is parsed with the generated `zEvaluationSetResponse` (ADR-0030); each judged Move
+  carries its Evaluations as `best_evaluation`, `second_evaluation` and `evaluation_after` (#170, #171).
   The newest set is shown; a select lists every set (date, Engine, nodes) to compare a re-evaluation.
   From the shown set: the move list marks each judged move with its class symbol (a screen reader hears the
   class name instead); the **Game summary** above the board gives the result, how the Game ended (with the
@@ -484,10 +483,10 @@ From the outside in:
   `hash_mb`; defaults are Referee settings v1; one thread and MultiPV 2 always) evaluates during the
   request and returns `201` with the new set; `GET` lists every set, oldest first. `404` for an unknown
   Game, `409` for one that is not finished, `503` without a database or a Referee. Each judged Move
-  carries its Evaluations as `best_evaluation`, `second_evaluation` and `evaluation_after`; the same
-  values under the old names `best_score`, `second_score` and `score_after` are still sent and are
-  marked `deprecated` in OpenAPI (expand–contract rename, #169; the web app moves in #170, #171
-  removes the old names). The stored columns (`best_centipawns`, `after_mate`, …) are unchanged.
+  carries its Evaluations as `best_evaluation`, `second_evaluation` and `evaluation_after` (the old
+  `score` names were removed by the expand–contract rename, #169 to #171). The set's schema is
+  `EvaluationSetResponse`, built from the domain's `EvaluationSet`. The stored columns
+  (`best_centipawns`, `after_mate`, …) are unchanged.
 - **Worker (`application/game_worker.py`):** after a Game it played is over, it evaluates it with
   `referee_settings` (v1 in production) before claiming the next Game, and so does the start-up sweep
   for each Game it finishes. An aborted Game is skipped; a Referee failure is logged (`Game <id> could
@@ -495,7 +494,7 @@ From the outside in:
 - **Service (`application/game_evaluation.py`):** `GameEvaluator.evaluate(game_id, settings)` reads the
   Game through the Game repository port, replays its Moves from the start position, asks the `Referee`
   port once per position (none for a position where the Game is over), judges each Move with
-  `judge_move` and stores a new `GameEvaluation` through the `EvaluationRepository` port.
+  `judge_move` and stores a new `EvaluationSet` through the `EvaluationRepository` port.
 - **Domain:** `domain/move_quality.py` holds the metric definitions v1 (Winning chances, classes,
   Accuracy, centipawn loss, totals) as pure functions; `domain/referee.py` the Referee settings;
   `domain/evaluations.py` the Evaluation set values.

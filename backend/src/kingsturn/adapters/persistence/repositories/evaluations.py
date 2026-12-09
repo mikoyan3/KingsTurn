@@ -7,7 +7,7 @@ from sqlalchemy.orm import selectinload
 
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.tables import EvaluationRow, MoveEvaluationRow
-from kingsturn.domain.evaluations import EvaluatedMove, GameEvaluation
+from kingsturn.domain.evaluations import EvaluatedMove, EvaluationSet
 from kingsturn.domain.move_quality import Evaluation, MoveClass, MoveJudgement
 from kingsturn.domain.referee import RefereeSettings
 
@@ -18,7 +18,7 @@ class SqlEvaluationRepository:
     def __init__(self, database: Database) -> None:
         self._sessions = database.sessions
 
-    def add_evaluation(self, game_id: UUID, evaluation: GameEvaluation) -> None:
+    def add_evaluation(self, game_id: UUID, evaluation: EvaluationSet) -> None:
         """Insert a new Evaluation set of the Game with its judged Moves, in one transaction."""
         settings = evaluation.settings
         with self._sessions() as session, session.begin():
@@ -38,7 +38,7 @@ class SqlEvaluationRepository:
             session.flush()
             session.add_all(_move_evaluation_row(evaluation.id, move) for move in evaluation.moves)
 
-    def evaluations(self, game_id: UUID) -> list[GameEvaluation]:
+    def evaluations(self, game_id: UUID) -> list[EvaluationSet]:
         """Every Evaluation set of the Game, oldest first."""
         with self._sessions() as session:
             statement = (
@@ -47,7 +47,7 @@ class SqlEvaluationRepository:
                 .order_by(EvaluationRow.evaluated_at, EvaluationRow.id)
                 .options(selectinload(EvaluationRow.moves))
             )
-            return [_game_evaluation(row) for row in session.scalars(statement)]
+            return [_evaluation_set(row) for row in session.scalars(statement)]
 
 
 def _move_evaluation_row(evaluation_id: UUID, move: EvaluatedMove) -> MoveEvaluationRow:
@@ -81,8 +81,8 @@ def _evaluation(centipawns: int | None, mate: int | None) -> Evaluation | None:
     return Evaluation(centipawns=centipawns, mate=mate)
 
 
-def _game_evaluation(row: EvaluationRow) -> GameEvaluation:
-    return GameEvaluation(
+def _evaluation_set(row: EvaluationRow) -> EvaluationSet:
+    return EvaluationSet(
         id=row.id,
         game_id=row.game_id,
         engine=row.engine,

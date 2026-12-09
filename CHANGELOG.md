@@ -402,6 +402,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   or a Move that ended the Game by the rules) is logged at INFO as "Finished Game <id> from its stored
   Turns: ..." with the reason. Nothing stored or served changes.
 
+### Removed
+
+- **Breaking API change:** the deprecated `best_score`, `second_score` and `score_after` fields are
+  gone from every judged Move of `GET`/`POST /api/games/{id}/evaluations`, step three (contract) of
+  the expand–contract rename (#171, spec #146). Read `best_evaluation`, `second_evaluation` and
+  `evaluation_after` (same values, since #169); the web app has read only those since #170. The
+  OpenAPI schema of a whole set is renamed `EvaluationResponse` → `EvaluationSetResponse` (the
+  glossary's Evaluation set; the JSON is unchanged), and the domain's `GameEvaluation` is now
+  `EvaluationSet`. The frontend parses the generated schema directly again. No database change.
+
 ### Fixed
 
 - A Turn message template is refused the same way at preview and at Game start (#154). One render

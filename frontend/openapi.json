@@ -262,7 +262,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EvaluationResponse"
+                  "$ref": "#/components/schemas/EvaluationSetResponse"
                 }
               }
             }
@@ -336,7 +336,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/EvaluationResponse"
+                    "$ref": "#/components/schemas/EvaluationSetResponse"
                   },
                   "title": "Response List Evaluations Api Games  Game Id  Evaluations Get"
                 }
@@ -1149,9 +1149,8 @@
             "type": "string",
             "title": "Best Move Uci"
           },
-          "best_score": {
-            "$ref": "#/components/schemas/PositionEvaluationResponse",
-            "deprecated": true
+          "best_evaluation": {
+            "$ref": "#/components/schemas/PositionEvaluationResponse"
           },
           "second_move_uci": {
             "anyOf": [
@@ -1163,24 +1162,6 @@
               }
             ],
             "title": "Second Move Uci"
-          },
-          "second_score": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PositionEvaluationResponse"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "deprecated": true
-          },
-          "score_after": {
-            "$ref": "#/components/schemas/PositionEvaluationResponse",
-            "deprecated": true
-          },
-          "best_evaluation": {
-            "$ref": "#/components/schemas/PositionEvaluationResponse"
           },
           "second_evaluation": {
             "anyOf": [
@@ -1223,11 +1204,8 @@
           "move_uci",
           "move_class",
           "best_move_uci",
-          "best_score",
-          "second_move_uci",
-          "second_score",
-          "score_after",
           "best_evaluation",
+          "second_move_uci",
           "second_evaluation",
           "evaluation_after",
           "winning_chances_before",
@@ -1237,9 +1215,9 @@
           "accuracy"
         ],
         "title": "EvaluatedMoveResponse",
-        "description": "One Move judged by the Referee.\n\n``best_evaluation`` and ``second_evaluation`` are the Referee's two lines before the Move, from\nthe mover's view (``second_*`` is ``null`` with one legal move). ``evaluation_after`` is from\nthe opponent's view. Winning chances (-1 to +1) are from the mover's view; ``loss`` is their\ndrop.\n\n``best_score``, ``second_score`` and ``score_after`` are the same values under their old names,\ndeprecated: the API still sends them until the web app reads the new names (#169 to #171)."
+        "description": "One Move judged by the Referee.\n\n``best_evaluation`` and ``second_evaluation`` are the Referee's two lines before the Move, from\nthe mover's view (``second_*`` is ``null`` with one legal move). ``evaluation_after`` is from\nthe opponent's view. Winning chances (-1 to +1) are from the mover's view; ``loss`` is their\ndrop."
       },
-      "EvaluationResponse": {
+      "EvaluationSetResponse": {
         "properties": {
           "id": {
             "type": "string",
@@ -1289,7 +1267,7 @@
           "totals",
           "moves"
         ],
-        "title": "EvaluationResponse",
+        "title": "EvaluationSetResponse",
         "description": "One Evaluation set of a Game: the Engine, its settings, every judged Move and the totals."
       },
       "EvaluationTotalsResponse": {

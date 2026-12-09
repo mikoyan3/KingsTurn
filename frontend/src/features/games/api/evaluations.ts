@@ -2,8 +2,9 @@ import { useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 import { getJson } from '@/shared/api/client.ts'
 import {
-  zEvaluatedMoveResponse,
-  zEvaluationResponse,
+  zEvaluationSetResponse,
+  type EvaluatedMoveResponse,
+  type EvaluationSetResponse,
   type MoveClass,
   type PositionEvaluationResponse,
   type TotalsResponse,
@@ -15,36 +16,15 @@ import {
  * are the generated API contract's (ADR-0030).
  */
 
-/**
- * One judged Move of an Evaluation set. Picked field by field, so the web app reads only the
- * `evaluation` names: the deprecated copies the API still sends until #171 are dropped by the parse.
- */
-const zEvaluatedMove = zEvaluatedMoveResponse.pick({
-  ply: true,
-  color: true,
-  move_uci: true,
-  move_class: true,
-  best_move_uci: true,
-  best_evaluation: true,
-  second_move_uci: true,
-  second_evaluation: true,
-  evaluation_after: true,
-  winning_chances_before: true,
-  winning_chances_after: true,
-  loss: true,
-  centipawn_loss: true,
-  accuracy: true,
-})
-const zEvaluationSet = zEvaluationResponse.extend({ moves: z.array(zEvaluatedMove) })
-
-export type EvaluationSet = z.infer<typeof zEvaluationSet>
-export type EvaluatedMove = z.infer<typeof zEvaluatedMove>
+export type EvaluationSet = EvaluationSetResponse
+/** One judged Move of an Evaluation set. */
+export type EvaluatedMove = EvaluatedMoveResponse
 export type MoveQualityTotals = TotalsResponse
 /** An Evaluation: centipawns, or moves to mate (0: checkmated). Exactly one is set. */
 export type Evaluation = PositionEvaluationResponse
 export type { MoveClass }
 
-const zEvaluationSets = z.array(zEvaluationSet)
+const zEvaluationSets = z.array(zEvaluationSetResponse)
 
 export function fetchEvaluationSets(
   gameId: string,

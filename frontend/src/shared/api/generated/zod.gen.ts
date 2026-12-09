@@ -174,9 +174,6 @@ export type PositionEvaluationResponse = z.infer<typeof zPositionEvaluationRespo
  * the mover's view (``second_*`` is ``null`` with one legal move). ``evaluation_after`` is from
  * the opponent's view. Winning chances (-1 to +1) are from the mover's view; ``loss`` is their
  * drop.
- *
- * ``best_score``, ``second_score`` and ``score_after`` are the same values under their old names,
- * deprecated: the API still sends them until the web app reads the new names (#169 to #171).
  */
 export const zEvaluatedMoveResponse = z.object({
   ply: z.int(),
@@ -184,11 +181,8 @@ export const zEvaluatedMoveResponse = z.object({
   move_uci: z.string(),
   move_class: zMoveClass,
   best_move_uci: z.string(),
-  best_score: zPositionEvaluationResponse,
-  second_move_uci: z.string().nullable(),
-  second_score: zPositionEvaluationResponse.nullable(),
-  score_after: zPositionEvaluationResponse,
   best_evaluation: zPositionEvaluationResponse,
+  second_move_uci: z.string().nullable(),
   second_evaluation: zPositionEvaluationResponse.nullable(),
   evaluation_after: zPositionEvaluationResponse,
   winning_chances_before: z.number(),
@@ -387,11 +381,11 @@ export const zEvaluationTotalsResponse = z.object({
 export type EvaluationTotalsResponse = z.infer<typeof zEvaluationTotalsResponse>
 
 /**
- * EvaluationResponse
+ * EvaluationSetResponse
  *
  * One Evaluation set of a Game: the Engine, its settings, every judged Move and the totals.
  */
-export const zEvaluationResponse = z.object({
+export const zEvaluationSetResponse = z.object({
   id: z.uuid(),
   game_id: z.uuid(),
   engine: z.string(),
@@ -402,7 +396,7 @@ export const zEvaluationResponse = z.object({
   moves: z.array(zEvaluatedMoveResponse),
 })
 
-export type EvaluationResponse = z.infer<typeof zEvaluationResponse>
+export type EvaluationSetResponse = z.infer<typeof zEvaluationSetResponse>
 
 /**
  * TurnBudgetRequest
