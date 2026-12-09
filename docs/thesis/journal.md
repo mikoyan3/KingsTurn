@@ -57,6 +57,7 @@ backend files that name them, guarded by the existing suite (626 passed).
 
 **Open questions:** none for the rename. The python-chess adapter still reads `info["score"]`, which
 is the library's API and stays.
+
 ## 2026-12-09 — Harness version and queue requests are bounded; a blank Change note is refused (#152, spec #146)
 
 **Built:** the audit's SEC-2. `HarnessDraftRequest` gets maximum lengths on the system prompt
