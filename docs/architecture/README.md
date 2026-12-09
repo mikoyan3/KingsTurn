@@ -117,7 +117,8 @@ backend/src/kingsturn/
                  (EvaluationRepository), harness_versions (HarnessVersionRepository), experiments
                  (ExperimentRepository: add_experiment, agents_for, list_games, #30),
                  experiment_results (ResultsRepository: what results are computed from, #31),
-                 spending (SpendBreakdownRepository: the stored cost by Model, Agent and Game, #33), referee
+                 spending (SpendBreakdownRepository: the stored cost by Model, and by Game and Agent
+                 in one statement, #33), referee
                  (Referee), clock (Clock), pages (UnknownCursor: lists read a page at a time),
                  json_value (JsonValue / JsonObject)
   adapters/

@@ -946,8 +946,12 @@ defined?
   the stored costs actually used, if any differ.
 - **Order:** Experiments and Models most spent first; Agents in the Experiment's order; Games in
   play order, queued ones included with nothing spent.
-- **Computed on request,** like the results: two SQL sums grouped by Model, by Agent and by Game
-  (a Turn's model calls are summed first, so a Turn counts once). Nothing is stored.
+- **Computed on request,** like the results: one SQL sum by Model, and one by Game and Agent that
+  the application folds into the Agent rows, the Game rows and the total. A Turn's model calls are
+  summed first, so a Turn counts once. The Cost tab comes from that one statement, so one snapshot,
+  and its rows add up even while a Game is being played. (Two statements would not: under
+  PostgreSQL's default isolation each statement sees its own snapshot, even in one transaction.)
+  Nothing is stored.
 
 **Why:**
 

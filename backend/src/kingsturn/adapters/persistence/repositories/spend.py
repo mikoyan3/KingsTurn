@@ -5,7 +5,7 @@ from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import InstrumentedAttribute, Session
+from sqlalchemy.orm import Session
 
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.tables import AgentRow, GameRow, ModelCallRow, TurnRow
@@ -105,16 +105,9 @@ class SqlSpendRepository:
         with self._sessions() as session:
             return [version for version in session.scalars(statement) if version is not None]
 
-    def cost_by_agent(self, experiment_id: UUID) -> dict[UUID, CostTally]:
-        return self._tallies(TurnRow.agent_id, experiment_id)
-
-    def cost_by_game(self, experiment_id: UUID) -> dict[UUID, CostTally]:
-        return self._tallies(TurnRow.game_id, experiment_id)
-
-    def _tallies(
-        self, key: InstrumentedAttribute[UUID], experiment_id: UUID
-    ) -> dict[UUID, CostTally]:
-        # Summed per Turn first, so a Turn with several model calls is still one Turn.
+    def cost_by_game_and_agent(self, experiment_id: UUID) -> dict[tuple[UUID, UUID], CostTally]:
+        # Summed per Turn first, so a Turn with several model calls is still one Turn. One
+        # statement, so one snapshot: the Cost tab's rows add up while a Game is being played.
         calls = (
             select(
                 ModelCallRow.turn_id,
@@ -127,7 +120,8 @@ class SqlSpendRepository:
         )
         statement = (
             select(
-                key,
+                TurnRow.game_id,
+                TurnRow.agent_id,
                 func.coalesce(func.sum(calls.c.cost), 0),
                 func.coalesce(func.sum(calls.c.calls), 0),
                 func.coalesce(func.sum(calls.c.unpriced), 0),
@@ -137,11 +131,11 @@ class SqlSpendRepository:
             .join(GameRow, TurnRow.game_id == GameRow.id)
             .outerjoin(calls, calls.c.turn_id == TurnRow.id)
             .where(GameRow.experiment_id == experiment_id)
-            .group_by(key)
+            .group_by(TurnRow.game_id, TurnRow.agent_id)
         )
         with self._sessions() as session:
             return {
-                row_key: CostTally(
+                (game_id, agent_id): CostTally(
                     # A zero at the column's scale is "0E-10": served as "0" instead.
                     spend_usd=Decimal(cost or 0),
                     model_calls=int(n_calls),
@@ -149,5 +143,7 @@ class SqlSpendRepository:
                     turns=turns,
                     moves=moves,
                 )
-                for row_key, cost, n_calls, unpriced, turns, moves in session.execute(statement)
+                for game_id, agent_id, cost, n_calls, unpriced, turns, moves in session.execute(
+                    statement
+                )
             }

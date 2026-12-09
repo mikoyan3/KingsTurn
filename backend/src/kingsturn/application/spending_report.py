@@ -4,6 +4,7 @@ Read each time they are asked for, from the stored model calls; nothing is store
 the same sums the Spending caps check, so a breakdown adds up to the spend it breaks down.
 """
 
+from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
 from decimal import Decimal
@@ -108,21 +109,25 @@ def experiment_cost(
 ) -> ExperimentCost:
     """The Experiment's cost by Agent (in its Agents' order) and by Game (in play order).
 
-    Raises ``NoSuchExperiment`` if there is no such Experiment.
+    The Agent rows, Game rows and total are folded from one snapshot of the stored cost, so they
+    add up even while a Game is being played. Raises ``NoSuchExperiment`` if there is no such
+    Experiment.
     """
     experiment = configuration.get_experiment(experiment_id)
     games = experiments.list_games(experiment_id)
     if experiment is None or games is None:
         raise NoSuchExperiment(experiment_id)
-    by_agent = spend.cost_by_agent(experiment_id)
-    by_game = spend.cost_by_game(experiment_id)
+    tallies = spend.cost_by_game_and_agent(experiment_id)
+    by_agent: dict[UUID, list[CostTally]] = defaultdict(list)
+    by_game: dict[UUID, list[CostTally]] = defaultdict(list)
+    for (game_id, agent_id), tally in tallies.items():
+        by_agent[agent_id].append(tally)
+        by_game[game_id].append(tally)
     return ExperimentCost(
         experiment=experiment,
-        total=_sum(by_game.values()),
-        agents=tuple(
-            AgentCost(agent, by_agent.get(agent.id, NOTHING_SPENT)) for agent in experiment.agents
-        ),
-        games=tuple(GameCost(game, by_game.get(game.id, NOTHING_SPENT)) for game in games),
+        total=_sum(tallies.values()),
+        agents=tuple(AgentCost(agent, _sum(by_agent[agent.id])) for agent in experiment.agents),
+        games=tuple(GameCost(game, _sum(by_game[game.id])) for game in games),
     )
 
 

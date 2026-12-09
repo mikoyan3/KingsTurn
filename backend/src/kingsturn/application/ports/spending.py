@@ -59,10 +59,11 @@ class SpendBreakdownRepository(Protocol):
         """The Price table versions the stored costs were computed with, in name order."""
         ...
 
-    def cost_by_agent(self, experiment_id: UUID) -> Mapping[UUID, CostTally]:
-        """Each Agent's Turns in the Experiment's Games, by Agent id; absent without a Turn."""
-        ...
+    def cost_by_game_and_agent(self, experiment_id: UUID) -> Mapping[tuple[UUID, UUID], CostTally]:
+        """Each Agent's Turns in each of the Experiment's Games, by ``(game id, agent id)``.
 
-    def cost_by_game(self, experiment_id: UUID) -> Mapping[UUID, CostTally]:
-        """Each of the Experiment's Games, by Game id; absent without a stored Turn."""
+        Read in one statement, so one snapshot: the Cost tab folds it into its Agent rows, Game
+        rows and total, which then add up even while a Game is being played. A pair without a
+        stored Turn is absent.
+        """
         ...

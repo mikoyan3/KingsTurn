@@ -131,6 +131,8 @@ def test_the_cost_tab_shows_each_games_spend_matching_the_game(played: AppClient
     assert finished["white_agent"]["name"] == game["white_agent"]["name"]
     assert [row["id"] for row in rest] == [g["id"] for g in queued]
     assert all(Decimal(row["spend_usd"]) == 0 and row["cost_per_move_usd"] is None for row in rest)
+    assert sum(Decimal(row["spend_usd"]) for row in body["games"]) == Decimal(body["spend_usd"])
+    assert Decimal(body["spend_usd"]) == ONE_GAME  # the other Experiment's Game is not in it
     assert Decimal(body["cost_per_move_usd"]) == ONE_GAME / 4
 
 

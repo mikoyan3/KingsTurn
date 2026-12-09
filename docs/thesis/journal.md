@@ -3727,8 +3727,13 @@ tables.
 **What was surprising:**
 
 - **The SQL for the by-Model, by-Agent and by-Game sums went in with the port,** ahead of the API
-  tests that drive it. Those tests then passed on their first run, so their slices have no red run.
-  The red runs were the 404 of the first API test, the domain test, and both component suites.
+  tests that drive it. Those tests then passed on their first run, so their slices had no red run.
+  After review, a deliberate fault was put into the SQL for each one, one at a time (Models sorted
+  least spent first, Moves counted as Forfeits, Turns of every Experiment counted), and the tests
+  were run against it. The third fault **passed** the by-Game test: counting both Experiments'
+  Turns doubled the spend and the Moves alike, so the cost per Move it checked did not change. The
+  test now also checks that the Game rows add up to the Experiment's spend, and it fails under that
+  fault. A test that has never failed can hide a gap like this.
 - **The tiny fake-Model costs format badly.** $0.0003 per Game shows as `$0.0003`, and a
   per-Move cost of $0.000072 as `$0.0001`. The frontend fixtures use realistic amounts (about $0.42
   per Game) so the formatting tests read like the real screens.
@@ -3739,13 +3744,16 @@ tables.
   same tick. The test now refetches only the Experiment. The review also caught that `Decimal`
   arithmetic gives exponent strings ("0E-10") and 28-digit quotients. Cost per Move is now quantized
   to the stored cost's scale (`COST_PRECISION`).
+- **One transaction would not have made the Cost tab consistent.** The Agent and Game tallies came
+  from two statements, so they could see different Turns while a Game was being played. Wrapping
+  them in one session does not help: under PostgreSQL's default READ COMMITTED isolation, each
+  statement takes its own snapshot. The fix is one statement grouped by Game and Agent, folded both
+  ways in the application (`test_spending_report.py`), so the rows add up by construction.
 
 **Open questions:**
 
 - **Should the screens poll?** The Cost tab re-reads every 3 s while the Experiment is `active`, and
   once more when it stops. The Spending screen re-reads only on focus. Is that enough while an
   Experiment runs in another tab?
-- **The Cost tab's tallies come from separate reads.** While a Game runs, the Agent rows can briefly
-  disagree with the total until the next poll. Should one transaction read both?
 - **A spend-over-time chart** (cumulative spend by day against the cap) would show the burn rate.
   It is not in product design §2, so it was left out.
