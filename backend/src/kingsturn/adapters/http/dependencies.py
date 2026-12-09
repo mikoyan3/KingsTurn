@@ -18,6 +18,7 @@ from kingsturn.adapters.persistence.database import Database
 from kingsturn.application.game_queue import SeedSource
 from kingsturn.application.ports.clock import Clock
 from kingsturn.application.ports.evaluations import EvaluationRepository
+from kingsturn.application.ports.experiment_results import ResultsRepository
 from kingsturn.application.ports.experiments import ExperimentRepository
 from kingsturn.application.ports.games import ConfigurationRepository, GameQueue, GameRepository
 from kingsturn.application.ports.harness_versions import HarnessVersionRepository
@@ -48,6 +49,14 @@ def configuration_repository(request: Request) -> ConfigurationRepository:
     if configuration is None:
         raise NoDatabase
     return configuration
+
+
+def results_repository(request: Request) -> ResultsRepository:
+    """What an Experiment's results are computed from (#31); 503 without a database."""
+    results: ResultsRepository | None = request.app.state.results_repository
+    if results is None:
+        raise NoDatabase
+    return results
 
 
 def experiment_repository(request: Request) -> ExperimentRepository:
@@ -165,6 +174,7 @@ def database(request: Request) -> Database | None:
 
 ConfigurationDep = Annotated[ConfigurationRepository, Depends(configuration_repository)]
 ExperimentsDep = Annotated[ExperimentRepository, Depends(experiment_repository)]
+ResultsDep = Annotated[ResultsRepository, Depends(results_repository)]
 GamesDep = Annotated[GameRepository, Depends(game_repository)]
 EvaluationsDep = Annotated[EvaluationRepository, Depends(evaluation_repository)]
 QueueDep = Annotated[GameQueue, Depends(game_queue)]
