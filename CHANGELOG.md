@@ -222,6 +222,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- The glossary, the architecture map and the ADR pointers describe the code as it is (#172, spec #146).
+  `CONTEXT.md` lists the five Tool call outcomes (adding Note written) and defines the `skipped`
+  validity. `docs/architecture/README.md` lists today's backend and frontend modules, ports and routers,
+  says Experiment and Game instead of "Run", shows the Game worker inside the API container, and fixes
+  stale statements (Playwright tests, Game log IDs, the `AppDependencies` fields, the risks table).
+  ADR-0019 and ADR-0021 carry "Amended by" lines pointing to ADR-0026 and ADR-0022.
+
 - Frontend state types make impossible states unrepresentable (#159, spec #146, audit TS-3, TS-5,
   TS-6, TS-10, TS-11, R-7, R-9, GEN-5, GEN-6, GEN-8). The Game viewer parses a Game into unions
   derived from the generated schemas: a Turn is a Move, a Forfeit or an aborted Turn, each with only

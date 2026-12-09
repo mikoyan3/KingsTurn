@@ -3,6 +3,9 @@
 - **Status:** Accepted
 - **Date:** 2026-12-07
 - **Issue / PR:** #105 (spec #91)
+- **Amended by:** [ADR-0022](0022-http-adapter-reads-through-ports-and-generated-illegal-move-kinds.md):
+  the Illegal move kind list in the API docs is generated from the enumeration, superseding the last
+  consequence below
 
 ## Context
 

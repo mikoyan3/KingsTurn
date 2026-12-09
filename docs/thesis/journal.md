@@ -18,6 +18,48 @@ Entry template:
 
 ---
 
+## 2026-12-09 — The glossary, architecture map and ADR pointers match the code (#172, spec #146)
+
+**Built:** A docs-only pass, written after every other code ticket of spec #146 had landed on the
+integration branch, so it describes the tree as it will merge. `CONTEXT.md`'s Tool call outcome now
+has five variants (Note written was missing) and defines the stored `validity` values, including
+`skipped`. The architecture map's module list was rebuilt from a walk of `backend/src/kingsturn` and
+`frontend/src`; "Run" is gone from the goals, context and container diagrams. ADR-0019 and ADR-0021
+gained "Amended by" lines.
+
+**Why this way:**
+
+- **`skipped` is a validity, not an outcome.** The audit asked for a glossary line "under Tool call
+  outcome". Reading `agent_loop.py` showed that a skipped call never reaches `run_tool_call`: the loop
+  records it before any Tool runs and applies no Turn budget rule to it. Calling it a sixth outcome
+  would have been wrong, so the entry lists the four stored `validity` strings and says which
+  outcomes map to `valid`, and that `skipped` is the loop's own.
+- **Pointer lines, not edits.** ADR-0001 says accepted ADRs are not edited. An "Amended by" line in the
+  header is metadata like `Status`, in the form ADR-0011 already uses ("Amends:"), so the body of
+  ADR-0019 (`ORDER BY started_at, id`) and ADR-0021 (the hand-written list) stays as decided, and a
+  reader is sent to the ADR that changed it.
+- **Every module, not only the ones the audit named.** The audit's list predates the spec's tickets,
+  which added `dependencies.py` (#150), `problems.py` (#151), `pages.py` and `idempotency.py` (#166),
+  the `repositories/` package (#165), `board_facts.py` and `sides.py` (#168), and the `clock`,
+  `pages` and `json_value` ports. A list made from the directory tree cannot
+  miss one the way a list made from findings can.
+
+**Surprises / problems:** The container diagram still showed a "Run executor" Container Apps Job
+that has never existed: Games are played by the worker inside the API process (ADR-0019), and the
+only Job is the migration job. The map also claimed "a few Playwright end-to-end tests" (there are
+none) and said a Game logs under the ID of the `POST /api/games` request, which stopped being true
+when the worker took over play (#66); it logs as `game-<id>`. Three statements that no ticket touched
+had been stale for weeks: docs drift where no test looks.
+
+**AI-assisted development notes:** One subagent on a worktree of the integration branch. Every
+changed sentence was checked against a file and line before it was written; a script confirmed that
+every file path the map and the glossary name exists in the repository.
+
+**Open questions:** ADR-0022 still says the configuration rows are mapped "in `repositories.py`",
+now `repositories/configuration.py` and `rows.py`. Left as written, since it is a record of the
+decision, not a map; worth a pointer only if readers trip over it. There is no ADR index file to
+update; `docs/README.md` links the folder.
+
 ## 2026-12-09 — Queueing Games is idempotent and the lists page (#166, spec #146)
 
 **Built:** The two POSTs that queue Games take an `Idempotency-Key` header. The key, a SHA-256
