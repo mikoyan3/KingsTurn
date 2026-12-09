@@ -6,7 +6,7 @@ import { formatTurnCost } from '@/shared/lib/format.ts'
 
 const column = createColumnHelper<DataTableFeatures, LeaderboardRow>()
 
-const NUMERIC = { cellClassName: 'tabular-nums text-right' }
+const NUMERIC = { cellClassName: 'tabular-nums text-right whitespace-nowrap' }
 
 /**
  * A sortable numeric column (product design §5): highest first on the first click, a missing value
