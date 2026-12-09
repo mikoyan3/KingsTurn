@@ -1150,7 +1150,8 @@
             "title": "Best Move Uci"
           },
           "best_score": {
-            "$ref": "#/components/schemas/ScoreResponse"
+            "$ref": "#/components/schemas/PositionEvaluationResponse",
+            "deprecated": true
           },
           "second_move_uci": {
             "anyOf": [
@@ -1166,15 +1167,33 @@
           "second_score": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ScoreResponse"
+                "$ref": "#/components/schemas/PositionEvaluationResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "deprecated": true
+          },
+          "score_after": {
+            "$ref": "#/components/schemas/PositionEvaluationResponse",
+            "deprecated": true
+          },
+          "best_evaluation": {
+            "$ref": "#/components/schemas/PositionEvaluationResponse"
+          },
+          "second_evaluation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PositionEvaluationResponse"
               },
               {
                 "type": "null"
               }
             ]
           },
-          "score_after": {
-            "$ref": "#/components/schemas/ScoreResponse"
+          "evaluation_after": {
+            "$ref": "#/components/schemas/PositionEvaluationResponse"
           },
           "winning_chances_before": {
             "type": "number",
@@ -1208,6 +1227,9 @@
           "second_move_uci",
           "second_score",
           "score_after",
+          "best_evaluation",
+          "second_evaluation",
+          "evaluation_after",
           "winning_chances_before",
           "winning_chances_after",
           "loss",
@@ -1215,7 +1237,7 @@
           "accuracy"
         ],
         "title": "EvaluatedMoveResponse",
-        "description": "One Move judged by the Referee.\n\n``best_score`` and ``second_score`` are the Referee's two lines before the Move, from the\nmover's view (``second_*`` is ``null`` with one legal move). ``score_after`` is from the\nopponent's view. Winning chances (-1 to +1) are from the mover's view; ``loss`` is their drop."
+        "description": "One Move judged by the Referee.\n\n``best_evaluation`` and ``second_evaluation`` are the Referee's two lines before the Move, from\nthe mover's view (``second_*`` is ``null`` with one legal move). ``evaluation_after`` is from\nthe opponent's view. Winning chances (-1 to +1) are from the mover's view; ``loss`` is their\ndrop.\n\n``best_score``, ``second_score`` and ``score_after`` are the same values under their old names,\ndeprecated: the API still sends them until the web app reads the new names (#169 to #171)."
       },
       "EvaluationResponse": {
         "properties": {
@@ -2333,6 +2355,39 @@
         "title": "NewHarnessVersionRequest",
         "description": "A new version made from an existing one: its configuration and why it changed."
       },
+      "PositionEvaluationResponse": {
+        "properties": {
+          "centipawns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Centipawns"
+          },
+          "mate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "centipawns",
+          "mate"
+        ],
+        "title": "PositionEvaluationResponse",
+        "description": "An Evaluation: centipawns, or moves to mate (0: checkmated), from the stated side's view."
+      },
       "QueueGamePairsRequest": {
         "properties": {
           "pairs": {
@@ -2490,39 +2545,6 @@
         ],
         "title": "RunningGameResponse",
         "description": "The Game being played."
-      },
-      "ScoreResponse": {
-        "properties": {
-          "centipawns": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Centipawns"
-          },
-          "mate": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Mate"
-          }
-        },
-        "type": "object",
-        "required": [
-          "centipawns",
-          "mate"
-        ],
-        "title": "ScoreResponse",
-        "description": "An Evaluation: centipawns, or moves to mate (0: checkmated), from the stated side's view."
       },
       "SettingDiffResponse": {
         "properties": {

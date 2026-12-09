@@ -24,8 +24,8 @@ function totals(fields: Partial<MoveQualityTotals>): MoveQualityTotals {
 function move(
   fields: Partial<EvaluatedMove> & Pick<EvaluatedMove, 'ply' | 'color' | 'move_uci'>,
 ): EvaluatedMove {
-  return {
-    move_class: 'good',
+  const judged = {
+    move_class: 'good' as const,
     best_move_uci: fields.move_uci,
     best_score: { centipawns: 30, mate: null },
     second_move_uci: 'd2d4',
@@ -37,6 +37,13 @@ function move(
     centipawn_loss: 0,
     accuracy: 100,
     ...fields,
+  }
+  // The API sends each Evaluation twice while the deprecated `score` names remain (#169 → #171).
+  return {
+    ...judged,
+    best_evaluation: judged.best_score,
+    second_evaluation: judged.second_score,
+    evaluation_after: judged.score_after,
   }
 }
 

@@ -6,7 +6,7 @@ import {
   type EvaluatedMoveResponse,
   type EvaluationResponse,
   type MoveClass,
-  type ScoreResponse,
+  type PositionEvaluationResponse,
   type TotalsResponse,
 } from '@/shared/api/contract.ts'
 
@@ -19,7 +19,7 @@ export type Evaluation = EvaluationResponse
 export type EvaluatedMove = EvaluatedMoveResponse
 export type MoveQualityTotals = TotalsResponse
 /** An Evaluation: centipawns, or moves to mate (0: checkmated). Exactly one is set. */
-export type Score = ScoreResponse
+export type Score = PositionEvaluationResponse
 export type { MoveClass }
 
 const zEvaluations = z.array(zEvaluationResponse)

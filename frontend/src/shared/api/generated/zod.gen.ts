@@ -154,6 +154,53 @@ export const zMoveClass = z.enum(['blunder', 'mistake', 'inaccuracy', 'good', 'b
 export type MoveClass = z.infer<typeof zMoveClass>
 
 /**
+ * PositionEvaluationResponse
+ *
+ * An Evaluation: centipawns, or moves to mate (0: checkmated), from the stated side's view.
+ */
+export const zPositionEvaluationResponse = z.object({
+  centipawns: z.int().nullable(),
+  mate: z.int().nullable(),
+})
+
+export type PositionEvaluationResponse = z.infer<typeof zPositionEvaluationResponse>
+
+/**
+ * EvaluatedMoveResponse
+ *
+ * One Move judged by the Referee.
+ *
+ * ``best_evaluation`` and ``second_evaluation`` are the Referee's two lines before the Move, from
+ * the mover's view (``second_*`` is ``null`` with one legal move). ``evaluation_after`` is from
+ * the opponent's view. Winning chances (-1 to +1) are from the mover's view; ``loss`` is their
+ * drop.
+ *
+ * ``best_score``, ``second_score`` and ``score_after`` are the same values under their old names,
+ * deprecated: the API still sends them until the web app reads the new names (#169 to #171).
+ */
+export const zEvaluatedMoveResponse = z.object({
+  ply: z.int(),
+  color: z.string(),
+  move_uci: z.string(),
+  move_class: zMoveClass,
+  best_move_uci: z.string(),
+  best_score: zPositionEvaluationResponse,
+  second_move_uci: z.string().nullable(),
+  second_score: zPositionEvaluationResponse.nullable(),
+  score_after: zPositionEvaluationResponse,
+  best_evaluation: zPositionEvaluationResponse,
+  second_evaluation: zPositionEvaluationResponse.nullable(),
+  evaluation_after: zPositionEvaluationResponse,
+  winning_chances_before: z.number(),
+  winning_chances_after: z.number(),
+  loss: z.number(),
+  centipawn_loss: z.int(),
+  accuracy: z.number(),
+})
+
+export type EvaluatedMoveResponse = z.infer<typeof zEvaluatedMoveResponse>
+
+/**
  * QueueGamePairsRequest
  *
  * How many Game pairs to queue, and among which Agents of the Experiment.
@@ -217,46 +264,6 @@ export const zQueueStatusResponse = z.object({
 })
 
 export type QueueStatusResponse = z.infer<typeof zQueueStatusResponse>
-
-/**
- * ScoreResponse
- *
- * An Evaluation: centipawns, or moves to mate (0: checkmated), from the stated side's view.
- */
-export const zScoreResponse = z.object({
-  centipawns: z.int().nullable(),
-  mate: z.int().nullable(),
-})
-
-export type ScoreResponse = z.infer<typeof zScoreResponse>
-
-/**
- * EvaluatedMoveResponse
- *
- * One Move judged by the Referee.
- *
- * ``best_score`` and ``second_score`` are the Referee's two lines before the Move, from the
- * mover's view (``second_*`` is ``null`` with one legal move). ``score_after`` is from the
- * opponent's view. Winning chances (-1 to +1) are from the mover's view; ``loss`` is their drop.
- */
-export const zEvaluatedMoveResponse = z.object({
-  ply: z.int(),
-  color: z.string(),
-  move_uci: z.string(),
-  move_class: zMoveClass,
-  best_move_uci: z.string(),
-  best_score: zScoreResponse,
-  second_move_uci: z.string().nullable(),
-  second_score: zScoreResponse.nullable(),
-  score_after: zScoreResponse,
-  winning_chances_before: z.number(),
-  winning_chances_after: z.number(),
-  loss: z.number(),
-  centipawn_loss: z.int(),
-  accuracy: z.number(),
-})
-
-export type EvaluatedMoveResponse = z.infer<typeof zEvaluatedMoveResponse>
 
 /**
  * SettingDiffResponse
