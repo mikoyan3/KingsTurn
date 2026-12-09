@@ -32,6 +32,15 @@ from kingsturn.domain.harness_diff import DiffKind, compare
 EXPORT_FORMAT = "kingsturn.harness-version/1"
 """The ``format`` field of an exported Harness version: bumped if the export's shape changes."""
 
+MAX_SYSTEM_PROMPT_CHARS = 16_000
+"""The longest system prompt a Harness version may have (#152, recorded in experiments.md)."""
+MAX_TURN_MESSAGE_TEMPLATE_CHARS = 4_000
+"""The longest Turn message template: it is sent, rendered, with every model call."""
+MAX_NO_TOOL_CALL_REMINDER_CHARS = 1_000
+"""The longest no-tool-call reminder: a nudge back to the Tools, not a second prompt."""
+MAX_CHANGE_NOTE_CHARS = 2_000
+"""The longest Change note: a paragraph on what changed and why, quoted in experiments.md."""
+
 router = APIRouter(tags=["harness versions"])
 
 _ONE_VERSION_PROBLEMS = problem_responses(problems.NO_SUCH_HARNESS_VERSION, problems.NO_DATABASE)
@@ -171,12 +180,13 @@ class HarnessDraftRequest(BaseModel):
     """A Harness version's whole configuration, as the form sends it (for preview or saving)."""
 
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
-    system_prompt: str = Field(min_length=1)
+    system_prompt: str = Field(min_length=1, max_length=MAX_SYSTEM_PROMPT_CHARS)
     turn_message_template: str = Field(
         min_length=1,
+        max_length=MAX_TURN_MESSAGE_TEMPLATE_CHARS,
         description="Placeholders: {fen}, {side_to_move}, {move_number}, {opponent_last_move}.",
     )
-    no_tool_call_reminder: str = Field(min_length=1)
+    no_tool_call_reminder: str = Field(min_length=1, max_length=MAX_NO_TOOL_CALL_REMINDER_CHARS)
     tool_set: str = Field(min_length=1, max_length=64)
     tool_call_protocol: Literal["native", "text"]
     temperature: float | None = Field(ge=0, le=2)
@@ -202,7 +212,10 @@ class NewHarnessVersionRequest(HarnessDraftRequest):
     """A new version made from an existing one: its configuration and why it changed."""
 
     based_on_id: UUID = Field(description="The version this one was made from.")
-    change_note: str = Field(description="What changed and why. Required, not blank.")
+    change_note: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_CHANGE_NOTE_CHARS),
+    ] = Field(description="What changed and why. Required, not blank; stored stripped.")
 
 
 class HarnessPreviewResponse(BaseModel):
