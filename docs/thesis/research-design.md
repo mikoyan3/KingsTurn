@@ -851,8 +851,11 @@ Evaluation set).
 
 ## 19. The remaining Results views: phases, tool use, move numbers, export
 
-**Status:** proposed by Claude while building #32; the owner has not confirmed it yet. The game
-phase boundaries and the move-number bands are the choices most worth a second look.
+**Status:** proposed by Claude while building #32 and confirmed by the owner on 2026-12-09, choosing
+each as built over the alternatives below: the material rule with the opening to move 10 (not move
+15, Lichess's full divider or thirds of the Game); bands of 10 moves (not 5, single move numbers or
+plies since the Game's start); and Malformed calls counted under the name the Model called (not
+only the Harness's Tools, nor only valid calls).
 
 **Question:** Product design §5, views 4–8, needs definitions the leaderboard did not: what a game
 phase is, how tool use and tool sequences are counted, what "move number" means for an Illegal move
@@ -907,8 +910,12 @@ attempt, and how a chart becomes a thesis figure.
 - **Light-theme export from the stylesheet.** A figure must look the same whoever exports it.
   Reading the computed style would bake the exporter's theme into the thesis.
 
-**Rejected:** phases by ply count alone (wrong for Games from suite positions and for early
-trades); Lichess's full divider (adds back-rank and "mixedness" rules that are hard to explain in
+**Rejected:** phases by ply count alone, or thirds of each Game (wrong for Games from suite
+positions and for early trades); the opening to move 15 (suite positions already start a few moves
+in, but a longer opening would also swallow real middlegame play); bands of 5 moves or single move
+numbers (too few Turns late in a Game); plies since the Game's start (not the move number a chess
+reader sees); counting only the Harness's Tools or only valid calls (hides what the Model reached
+for); Lichess's full divider (adds back-rank and "mixedness" rules that are hard to explain in
 the thesis for little gain at this scale); a heatmap chart (the UI skill keeps matrices as tables);
 one line per Agent with cycled colours (the dataviz skill forbids reusing a hue); exporting through
 `foreignObject` of the HTML figure (renders differently across browsers and in Inkscape).

@@ -3685,8 +3685,10 @@ It downloads as SVG or PNG, always in the light theme.
 
 **Open questions:**
 
-- **The owner has not confirmed the phase and band definitions yet** (research design §19). The
-  endgame rule and the 10-move bands are the ones to look at.
+- ~~Are the phase and band definitions right?~~ **Settled the same day:** the owner confirmed all
+  three as built, after weighing an opening to move 15, Lichess's full divider, thirds of a Game,
+  finer bands, plies since the start, and narrower tool counting (research design §19). Open still:
+  once real Games are in, does the endgame bucket hold enough judged Moves per Agent to compare?
 - **The PNG falls back to the system sans-serif.** An SVG drawn as an image cannot load the Geist web
   font. For thesis figures, SVG is the better download; should the PNG embed the font?
 - **The Game viewer's winning-chances graph has no export yet.** `chartExport.ts` lives in the
