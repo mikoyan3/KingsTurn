@@ -55,8 +55,9 @@ class Finding:
 
 def unannounced(
     start_fen: str, moves_by_ply: dict[str, tuple[int, str | None]], calls: Iterable[StoredCall]
-) -> list[tuple[int, StoredCall, str]]:
-    """The calls whose position the Game ends in, while their text did not say so.
+) -> tuple[list[tuple[int, StoredCall, str]], list[StoredCall]]:
+    """The calls whose position the Game ends in, while their text did not say so, and the calls
+    that could not be re-judged (their stored move no longer reads), which are not checked.
 
     ``moves_by_ply`` maps each Turn id to its ply and the Move it played (``None`` for none).
     """
@@ -67,22 +68,25 @@ def unannounced(
         if move_uci is not None:
             board.push_uci(move_uci)
     found = []
+    unchecked = []
     for call in calls:
         position = boards[call.turn_id].copy()
         if call.name == "try_move":
             try:
                 position.push(read_move(position, json.loads(call.arguments)["move"]).move)
             except (MoveRejected, KeyError, ValueError, TypeError):
+                unchecked.append(call)
                 continue
         outcome = game_outcome(position)
         if outcome is not None and not any(sign in call.result for sign in ANNOUNCED):
             found.append((moves_by_ply[call.turn_id][0], call, outcome.termination.value))
-    return found
+    return found, unchecked
 
 
 def main(database_url: str) -> int:
     engine = create_engine(database_url)
     findings: list[Finding] = []
+    unchecked: list[tuple[str, StoredCall]] = []
     with engine.connect() as connection:
         games = connection.execute(GAMES).all()
         for game_id, start_fen in games:
@@ -92,16 +96,23 @@ def main(database_url: str) -> int:
                 StoredCall(str(row[0]), row[1], row[2], row[3], row[4])
                 for row in connection.execute(TOOL_CALLS, {"game_id": game_id}).all()
             ]
+            missed, skipped = unannounced(start_fen, moves, calls)
             findings += [
-                Finding(str(game_id), ply, call, termination)
-                for ply, call, termination in unannounced(start_fen, moves, calls)
+                Finding(str(game_id), ply, call, termination) for ply, call, termination in missed
             ]
-    print(f"Games checked: {len(games)}. Tool calls that missed the ending: {len(findings)}.")
+            unchecked += [(str(game_id), call) for call in skipped]
+    # A clean result is claimed only for the calls actually re-judged: the unchecked are listed.
+    print(
+        f"Games checked: {len(games)}. Tool calls that missed the ending: {len(findings)}. "
+        f"Tool calls that could not be re-judged: {len(unchecked)}."
+    )
     for finding in findings:
         print(
             f"game {finding.game_id} ply {finding.ply} call {finding.call.sequence} "
             f"{finding.call.name}({finding.call.arguments}): {finding.termination}"
         )
+    for game_id, call in unchecked:
+        print(f"unchecked: game {game_id} call {call.sequence} {call.name}({call.arguments})")
     return 0
 
 

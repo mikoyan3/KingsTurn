@@ -222,6 +222,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- Review fixes for spec #146. `scripts/find_unannounced_draws.py` also counts and lists the Tool
+  calls it could not re-judge, so "no Game affected" is claimed only for calls actually checked. The
+  API's shutdown closes the Foundry client even if closing the Referee fails. ADR-0032 records why
+  the accessibility lint is the `eslint-plugin-jsx-a11y-x` fork (#158).
 - The glossary, the architecture map and the ADR pointers describe the code as it is (#172, spec #146).
   `CONTEXT.md` lists the five Tool call outcomes (adding Note written) and defines the `skipped`
   validity. `docs/architecture/README.md` lists today's backend and frontend modules, ports and routers,

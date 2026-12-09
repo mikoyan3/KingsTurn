@@ -170,10 +170,12 @@ def create_app(
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
                     await task
-            if isinstance(dependencies.referee, StockfishReferee):
-                await dependencies.referee.aclose()
-            if isinstance(dependencies.model_client, FoundryModelClient):
-                await dependencies.model_client.aclose()
+            # Each close runs even if an earlier one fails (an engine process already gone).
+            async with contextlib.AsyncExitStack() as closing:
+                if isinstance(dependencies.model_client, FoundryModelClient):
+                    closing.push_async_callback(dependencies.model_client.aclose)
+                if isinstance(dependencies.referee, StockfishReferee):
+                    closing.push_async_callback(dependencies.referee.aclose)
 
     app = FastAPI(
         lifespan=lifespan,
