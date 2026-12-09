@@ -1,0 +1,54 @@
+"""The Model lineup: the Models Experiments may use, and what is known about each (#29).
+
+The lineup and its Tiers are decided in ``docs/thesis/experiments.md`` (2026-12-03). The
+model-access check (``adapters/providers/check.py``) runs by hand and spends real tokens, so its
+results are recorded here with the date of the run, as they are in ``experiments.md``: a new run
+that changes a result updates both.
+"""
+
+from dataclasses import dataclass
+from datetime import date
+
+from kingsturn.domain.harness import ToolCallProtocol
+
+NON_REASONING_TIER = 1
+REASONING_TIER = 2
+
+
+@dataclass(frozen=True)
+class AccessCheckResult:
+    """One Model's result in a run of the model-access check (spec #14, Step 0)."""
+
+    checked_on: date
+    reachable: bool
+    native_tool_calls: bool
+    """Whether the Model answered the ``submit_move`` check with a native tool call."""
+
+
+@dataclass(frozen=True)
+class LineupModel:
+    """A Model of the lineup, named by its Foundry deployment."""
+
+    deployment: str
+    family: str
+    reasoning: bool
+    protocols: tuple[ToolCallProtocol, ...]
+    """The Tool-call protocols the Model can play on, as the Models screen reports them. Not
+    enforced: an Agent is not checked against them when it is made or queued."""
+    access_check: AccessCheckResult | None
+    """The last model-access check's result; ``None`` if the Model was never checked."""
+
+    @property
+    def tier(self) -> int:
+        """Tier 1 holds the non-reasoning Models, Tier 2 the reasoning ones (CONTEXT.md: Tier)."""
+        return REASONING_TIER if self.reasoning else NON_REASONING_TIER
+
+
+_BOTH_PROTOCOLS = (ToolCallProtocol.NATIVE, ToolCallProtocol.TEXT)
+_CHECK_OF_2026_12_03 = AccessCheckResult(date(2026, 12, 3), reachable=True, native_tool_calls=True)
+
+LINEUP: tuple[LineupModel, ...] = (
+    LineupModel("gpt-4.1-mini", "OpenAI", False, _BOTH_PROTOCOLS, _CHECK_OF_2026_12_03),
+    LineupModel("Llama-3.3-70B-Instruct", "Meta", False, _BOTH_PROTOCOLS, _CHECK_OF_2026_12_03),
+    LineupModel("gpt-oss-120b", "OpenAI", True, _BOTH_PROTOCOLS, _CHECK_OF_2026_12_03),
+)

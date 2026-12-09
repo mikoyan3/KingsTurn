@@ -17,7 +17,7 @@ and code: Experiment, Agent, Harness version, Turn, Strike…).
 - `app/`: `main.tsx`, `App.tsx` (providers, routes), the app shell, `ScreenErrorBoundary`, API status.
 - `features/<feature>/`: everything one feature owns: its screen (`<Name>Page.tsx`), its API hooks
   (`api.ts`, or `api/` when there are several), `components/`, helpers, and the tests next to the code
-  they test. Today: `games`, `harness-versions`, `queue`, `experiments`.
+  they test. Today: `games`, `harness-versions`, `queue`, `experiments`, `models`.
 - `shared/`: the fetch client (`api/client.ts`), the generated API contract (`api/contract.ts`),
   `lib/format.ts`, `lib/utils.ts`, the `Page` layout (`components/Page.tsx`) and the shadcn
   primitives (`ui/`).
@@ -84,7 +84,13 @@ Rules:
 ## Tables
 
 - Use the shadcn data-table pattern on TanStack Table: column definitions in a separate file, sorting
-  on numeric columns, tabular numbers (`tabular-nums`).
+  on numeric columns, tabular numbers (`tabular-nums`). The reference is the Models screen
+  (`features/models/components/`): `lineupColumns.tsx` and `ModelLineupTable.tsx`. It is
+  **TanStack Table v9**: features are opt-in (`tableFeatures({ rowSortingFeature, … })`),
+  `createColumnHelper<typeof features, Row>()`, `sortFn` (not v8's `sortingFn`), and
+  `<table.FlexRender>`. Most examples online are still v8. A column's rendering (row header, cell
+  classes) goes in its `meta` (`columnMeta.ts`), not in id checks in the table component. Sortable
+  headers are buttons, and the `<th>` carries `aria-sort`.
 - Rates are shown per 100 moves or per 100 Turns, labelled with the unit.
 - Heatmaps (Agent × Tool) and the head-to-head matrix are tables with a colour-scaled cell background,
   not charts.

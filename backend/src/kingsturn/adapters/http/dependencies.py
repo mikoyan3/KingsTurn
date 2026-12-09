@@ -25,6 +25,8 @@ from kingsturn.application.ports.referee import Referee
 from kingsturn.application.ports.tools import ToolServer
 from kingsturn.application.spending_guard import SpendingGuard
 from kingsturn.config import Settings
+from kingsturn.domain.lineup import LineupModel
+from kingsturn.domain.pricing import PriceTable
 
 
 class NoDatabase(Exception):  # noqa: N818 - names the missing collaborator, as the code does
@@ -127,6 +129,19 @@ def seed_source(request: Request) -> SeedSource:
     return seeds
 
 
+def lineup(request: Request) -> tuple[LineupModel, ...]:
+    """The Model lineup the Models screen lists (#29)."""
+    models: tuple[LineupModel, ...] = request.app.state.dependencies.lineup
+    return models
+
+
+def price_table(request: Request) -> PriceTable:
+    """The Price table the Models screen shows: the current one in production, which is also the
+    one the Agent loop prices model calls with (it takes ``CURRENT_PRICE_TABLE`` itself)."""
+    table: PriceTable = request.app.state.dependencies.price_table
+    return table
+
+
 def settings(request: Request) -> Settings:
     """The settings the app was built with."""
     built: Settings = request.app.state.settings
@@ -151,5 +166,7 @@ ModelClientDep = Annotated[ModelClient, Depends(model_client)]
 RefereeDep = Annotated[Referee, Depends(referee)]
 ToolServerDep = Annotated[ToolServer, Depends(tool_server)]
 SeedSourceDep = Annotated[SeedSource, Depends(seed_source)]
+LineupDep = Annotated[tuple[LineupModel, ...], Depends(lineup)]
+PriceTableDep = Annotated[PriceTable, Depends(price_table)]
 SettingsDep = Annotated[Settings, Depends(settings)]
 DatabaseDep = Annotated[Database | None, Depends(database)]

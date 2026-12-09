@@ -1201,10 +1201,61 @@
           }
         }
       }
+    },
+    "/api/models": {
+      "get": {
+        "tags": [
+          "models"
+        ],
+        "summary": "List Models",
+        "description": "Every Model of the lineup, in lineup order, with its current Price table entry.\n\n``price`` is ``null`` for a Model the current Price table has no price for: its costs are\nunknown. ``access_check`` is ``null`` for a Model the model-access check never ran on.",
+        "operationId": "list_models_api_models_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ModelResponse"
+                  },
+                  "type": "array",
+                  "title": "Response List Models Api Models Get"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AccessCheckResponse": {
+        "properties": {
+          "checked_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Checked On"
+          },
+          "reachable": {
+            "type": "boolean",
+            "title": "Reachable"
+          },
+          "native_tool_calls": {
+            "type": "boolean",
+            "title": "Native Tool Calls"
+          }
+        },
+        "type": "object",
+        "required": [
+          "checked_on",
+          "reachable",
+          "native_tool_calls"
+        ],
+        "title": "AccessCheckResponse",
+        "description": "The Model's result in the last run of the model-access check."
+      },
       "AgentResponse": {
         "properties": {
           "id": {
@@ -2427,6 +2478,106 @@
         ],
         "title": "ModelCallResponse",
         "description": "One model call, with its exact raw request and response."
+      },
+      "ModelPriceResponse": {
+        "properties": {
+          "price_table_version": {
+            "type": "string",
+            "title": "Price Table Version"
+          },
+          "verified": {
+            "type": "boolean",
+            "title": "Verified"
+          },
+          "input_per_million": {
+            "type": "string",
+            "title": "Input Per Million"
+          },
+          "output_per_million": {
+            "type": "string",
+            "title": "Output Per Million"
+          },
+          "reasoning_per_million": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reasoning Per Million"
+          }
+        },
+        "type": "object",
+        "required": [
+          "price_table_version",
+          "verified",
+          "input_per_million",
+          "output_per_million",
+          "reasoning_per_million"
+        ],
+        "title": "ModelPriceResponse",
+        "description": "The Model's entry in the current Price table: USD per 1M tokens, as decimal strings.\n\n``verified`` is false until the table has been checked with the Provider; costs computed from\nan unverified table must not be cited. ``reasoning_per_million`` is ``null`` when reasoning\ntokens are billed as output tokens."
+      },
+      "ModelResponse": {
+        "properties": {
+          "deployment": {
+            "type": "string",
+            "title": "Deployment"
+          },
+          "family": {
+            "type": "string",
+            "title": "Family"
+          },
+          "tier": {
+            "type": "integer",
+            "title": "Tier"
+          },
+          "reasoning": {
+            "type": "boolean",
+            "title": "Reasoning"
+          },
+          "protocols": {
+            "items": {
+              "$ref": "#/components/schemas/ToolCallProtocol"
+            },
+            "type": "array",
+            "title": "Protocols"
+          },
+          "access_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AccessCheckResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelPriceResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "deployment",
+          "family",
+          "tier",
+          "reasoning",
+          "protocols",
+          "access_check",
+          "price"
+        ],
+        "title": "ModelResponse",
+        "description": "One Model of the lineup."
       },
       "MoveClass": {
         "type": "string",

@@ -66,6 +66,14 @@ export function formatTurnCost(amountUsd: number): string {
   return turnCost.format(amountUsd)
 }
 
+/**
+ * A Price table entry, USD per 1M tokens, from the API's decimal string: `'0.4'` → `$0.40`.
+ * Prices have two decimals (backend `domain/pricing.py`), so the number is exact here.
+ */
+export function formatPricePerMillion(decimal: string): string {
+  return gameCost.format(Number(decimal))
+}
+
 /** Counts and other large numbers: `1234567` → `1,234,567`. */
 export function formatNumber(value: number): string {
   return grouped.format(value)
