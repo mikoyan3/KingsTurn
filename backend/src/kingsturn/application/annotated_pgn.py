@@ -12,7 +12,7 @@ import chess
 import chess.pgn
 
 from kingsturn.application.game_read_model import GameReadModel
-from kingsturn.domain.chess_rules import GameResult, replay
+from kingsturn.domain.chess_rules import GameResult, pgn_record
 from kingsturn.domain.evaluations import EvaluatedMove, EvaluationSet
 from kingsturn.domain.move_quality import Evaluation, MoveClass
 
@@ -28,15 +28,12 @@ _BEST_MOVE_PLAYED = (MoveClass.BEST, MoveClass.GREAT)
 
 def annotated_pgn(game: GameReadModel, evaluation: EvaluationSet | None) -> str:
     """The Game's Moves so far as PGN, annotated from ``evaluation`` if it has one."""
-    moves = (turn.move_uci for turn in game.turns if turn.move_uci is not None)
-    record = chess.pgn.Game.from_board(replay(game.start_fen, moves))
     headers = _headers(game)
     if evaluation is not None:
         # A Game can have several Evaluation sets: say which Engine and search judged this file.
         headers["Annotator"] = f"{evaluation.engine}, {evaluation.settings.nodes} nodes"
-    for name, value in headers.items():
-        # python-chess writes a double quote unescaped, which would end the header's value early.
-        record.headers[name] = value.replace('"', "'")
+    moves = (turn.move_uci for turn in game.turns if turn.move_uci is not None)
+    record = pgn_record(game.start_fen, moves, headers)
     if evaluation is not None:
         judged = {move.ply: move for move in evaluation.moves}
         for node in record.mainline():

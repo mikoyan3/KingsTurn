@@ -41,6 +41,10 @@ MAX_NO_TOOL_CALL_REMINDER_CHARS = 1_000
 """The longest no-tool-call reminder: a nudge back to the Tools, not a second prompt."""
 MAX_CHANGE_NOTE_CHARS = 2_000
 """The longest Change note: a paragraph on what changed and why, quoted in experiments.md."""
+ONE_LINE_TEXT = r"^[^\x00-\x1f\x7f-\x9f]*$"
+"""A name is one line of text: no line breaks or control characters (#190). An Agent's name carries
+its Harness version's, and is written into PGN headers. Also the form's check (ADR-0030), so the
+pattern must mean the same in JavaScript."""
 
 router = APIRouter(tags=["harness versions"])
 
@@ -199,7 +203,12 @@ class TurnBudgetRequest(BaseModel):
 class HarnessDraftRequest(BaseModel):
     """A Harness version's whole configuration, as the form sends it (for preview or saving)."""
 
-    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    name: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True, min_length=1, max_length=200, pattern=ONE_LINE_TEXT
+        ),
+    ]
     system_prompt: str = Field(min_length=1, max_length=MAX_SYSTEM_PROMPT_CHARS)
     turn_message_template: str = Field(
         min_length=1,

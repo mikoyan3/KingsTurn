@@ -525,6 +525,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Fixed
 
+- A line break in a Harness version name no longer corrupts the player names in a Game's PGN (#190).
+  The API and the form refuse line breaks and other control characters in the name, and every PGN
+  header is written on one line without double quotes. A NUL in the name now answers 422, not 500.
+
 - The Harness version form no longer saves an emptied Turn budget field as 0 (#159, spec #146,
   audit R-11). It checks the new version with the generated `NewHarnessVersionRequest` schema before
   sending it and shows each problem at its field ("Enter a whole number of at least 1."); the API's

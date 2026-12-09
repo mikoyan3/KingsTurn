@@ -310,6 +310,26 @@ describe('Harnesses', () => {
     )
   })
 
+  it('asks for a name without tabs or line breaks before sending', async () => {
+    const requests = recordRequests()
+    const user = userEvent.setup()
+    openHarnesses()
+    await user.click(
+      await screen.findByRole('button', { name: 'New version from this (native-bare-v2)' }),
+    )
+    const name = screen.getByLabelText('Name')
+    await user.clear(name)
+    await user.click(name)
+    await user.paste('steady\tv1')
+    await user.type(screen.getByLabelText('What changed and why'), 'Renamed.')
+
+    await user.click(screen.getByRole('button', { name: 'Save new version' }))
+
+    expect(name).toBeInvalid()
+    expect(name).toHaveAccessibleDescription('Write the name on one line, without tabs.')
+    expect(requests).not.toContain('POST /api/harness-versions')
+  })
+
   it('shows the message of a field the API refused at that field', async () => {
     server.use(
       http.post('/api/harness-versions', () =>

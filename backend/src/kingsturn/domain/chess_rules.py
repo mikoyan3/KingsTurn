@@ -11,7 +11,7 @@
 - ``replay``: rebuild a position from the recorded Moves.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -423,8 +423,19 @@ def game_pgn(
     start_fen: str, moves_uci: Iterable[str], result: GameResult, headers: dict[str, str]
 ) -> str:
     """The Game as PGN. A non-standard start position is written with SetUp/FEN headers."""
-    game = chess.pgn.Game.from_board(replay(start_fen, moves_uci))
+    return str(pgn_record(start_fen, moves_uci, {**headers, "Result": str(result)}))
+
+
+def pgn_record(
+    start_fen: str, moves_uci: Iterable[str], headers: Mapping[str, str]
+) -> chess.pgn.Game:
+    """The Game as a PGN record with ``headers``, each written so that any PGN reader can read it.
+
+    A PGN header is one line in double quotes, and python-chess writes a player's name as it is
+    (#190). So any run of whitespace, line breaks included, becomes one space, and a double quote a
+    single one.
+    """
+    record = chess.pgn.Game.from_board(replay(start_fen, moves_uci))
     for name, value in headers.items():
-        game.headers[name] = value
-    game.headers["Result"] = str(result)
-    return str(game)
+        record.headers[name] = " ".join(value.split()).replace('"', "'")
+    return record
