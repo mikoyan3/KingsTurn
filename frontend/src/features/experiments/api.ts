@@ -10,10 +10,12 @@ import { z } from 'zod'
 import { getJson, sendJson } from '@/shared/api/client.ts'
 import {
   zExperimentResponse,
+  zExperimentResultsResponse,
   zGameSummaryResponse,
   zQueuedGamesResponse,
   zSpendEstimateResponse,
   type ExperimentResponse,
+  type ExperimentResultsResponse,
   type GameSummaryResponse,
   type NewExperimentEstimateRequest,
   type NewExperimentRequest,
@@ -36,6 +38,9 @@ export type SpendEstimate = SpendEstimateResponse
 export type NewExperiment = NewExperimentRequest
 export type NewExperimentEstimate = NewExperimentEstimateRequest
 export type QueuePairs = QueueGamePairsRequest
+/** The leaderboard (best Rating first) and head-to-head cells of an Experiment (#31). */
+export type ExperimentResults = ExperimentResultsResponse
+export type LeaderboardRow = ExperimentResults['leaderboard'][number]
 
 const EXPERIMENTS_KEY = ['experiments'] as const
 
@@ -80,6 +85,31 @@ export function useExperimentGames(
     queryFn: ({ signal }) =>
       getJson(`${experimentPath(experimentId)}/games`, zExperimentGames, signal),
     refetchInterval: live ? EXPERIMENT_POLL_MS : false,
+  })
+}
+
+/**
+ * How often the results are re-read while they can still change. Slower than the Games list: a
+ * Game takes minutes, and each read refits the Ratings whenever a Game has finished since.
+ */
+export const RESULTS_POLL_MS = 10_000
+
+/**
+ * The Experiment's leaderboard and head-to-head matrix (`GET /api/experiments/{id}/results`, #31),
+ * computed from its finished Games. Re-read every {@link RESULTS_POLL_MS} while `live` (the
+ * Experiment is `active`) and while a finished Game still awaits its Evaluation set, which the
+ * worker stores just after the Game ends: the Experiment may already be `idle` by then.
+ */
+export function useExperimentResults(
+  experimentId: string,
+  live: boolean,
+): UseQueryResult<ExperimentResults> {
+  return useQuery({
+    queryKey: [...EXPERIMENTS_KEY, experimentId, 'results'],
+    queryFn: ({ signal }) =>
+      getJson(`${experimentPath(experimentId)}/results`, zExperimentResultsResponse, signal),
+    refetchInterval: ({ state }) =>
+      live || (state.data?.games_awaiting_evaluation ?? 0) > 0 ? RESULTS_POLL_MS : false,
   })
 }
 

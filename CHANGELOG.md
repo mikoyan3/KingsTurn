@@ -7,6 +7,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- The Results tab: leaderboard, Bradley–Terry Ratings, head-to-head matrix and move-class
+  distribution (#31, spec #14). `GET /api/experiments/{id}/results` serves each Agent's W/D/L,
+  score, Forfeits, Rating, Accuracy, average centipawn loss and rates, all over the Experiment's
+  finished Games. The Rating is on the Elo scale with the Experiment mean at 1500 and a 95%
+  interval from resampling Game pairs, provisional below 10 Games. The rates are Blunders per 100
+  Moves, Illegal attempts and Malformed calls per 100 Turns, tool calls and latency per Turn, and
+  cost per Move. The response also carries the head-to-head cells. Move quality comes from each
+  Game's oldest Evaluation set. The Results tab shows a sortable leaderboard with every rate
+  labelled with its unit, the head-to-head matrix, and a 100% stacked bar of move classes per
+  Agent on a new diverging colour scale (`--move-*` tokens). `MOVE_CLASSES` moved to
+  `shared/lib/moveClasses.ts`. The API contract is regenerated. The response's
+  `games_awaiting_evaluation` counts finished Games whose Evaluation set is not stored yet. The
+  tab re-reads every 10 s while the Experiment is active or such a Game exists, and the Rating fit
+  is cached for unchanged Games.
+
 - The Experiments screens (#30, spec #14). The home screen lists every Experiment with its Agents,
   Game count, spend against its Spending cap and Experiment status (`new`, `active`, `idle`). "New
   Experiment" creates one from a name, Agents picked as Model × Harness version pairs, an Opening

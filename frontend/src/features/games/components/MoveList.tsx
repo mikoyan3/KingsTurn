@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react'
 import type { MoveClass } from '../api/evaluations.ts'
 import { buttonVariants } from '@/shared/ui/button.tsx'
-import { MOVE_CLASSES } from '../moveClasses.ts'
+import { MOVE_CLASSES } from '@/shared/lib/moveClasses.ts'
 import { moveLabel, type ReplayedMove } from '../replay.ts'
 import { cn } from '@/shared/lib/utils.ts'
 

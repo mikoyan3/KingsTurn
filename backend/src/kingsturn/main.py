@@ -20,6 +20,7 @@ from kingsturn.adapters.http import (
     health,
     models,
     queue,
+    results,
 )
 from kingsturn.adapters.http.problems import install_problem_details
 from kingsturn.adapters.mcp.server import McpToolServer
@@ -29,6 +30,7 @@ from kingsturn.adapters.persistence.repositories import (
     SqlEvaluationRepository,
     SqlGameQueue,
     SqlGameRepository,
+    SqlResultsRepository,
     SqlSpendRepository,
 )
 from kingsturn.adapters.providers.foundry import FoundryModelClient, entra_token_provider
@@ -100,6 +102,7 @@ class SqlRepositories:
     spend: SqlSpendRepository
     evaluations: SqlEvaluationRepository
     configuration: SqlConfigurationRepository
+    results: SqlResultsRepository
 
     @classmethod
     def of(cls, database: Database) -> "SqlRepositories":
@@ -109,6 +112,7 @@ class SqlRepositories:
             spend=SqlSpendRepository(database),
             evaluations=SqlEvaluationRepository(database),
             configuration=SqlConfigurationRepository(database),
+            results=SqlResultsRepository(database),
         )
 
 
@@ -215,6 +219,7 @@ def create_app(
     )
     app.state.harness_versions = app.state.configuration_repository
     app.state.experiments = app.state.configuration_repository
+    app.state.results_repository = None if repositories is None else repositories.results
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -226,6 +231,7 @@ def create_app(
     app.add_middleware(RequestIdMiddleware)
     app.include_router(health.router, prefix="/api")
     app.include_router(experiments.router, prefix="/api")
+    app.include_router(results.router, prefix="/api")
     app.include_router(games.router, prefix="/api")
     app.include_router(evaluations.router, prefix="/api")
     app.include_router(queue.router, prefix="/api")

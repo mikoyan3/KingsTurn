@@ -3,7 +3,7 @@ import type { ReactElement } from 'react'
 import type { Game } from '../api/game.ts'
 import { formatNumber, formatWords } from '@/shared/lib/format.ts'
 import { unreachable } from '@/shared/lib/unreachable.ts'
-import { MOVE_CLASSES } from '../moveClasses.ts'
+import { MOVE_CLASSES } from '@/shared/lib/moveClasses.ts'
 
 /** The classes counted in the table, best first; Good is the unmarked rest. */
 const COUNTED: readonly MoveClass[] = ['great', 'best', 'inaccuracy', 'mistake', 'blunder']

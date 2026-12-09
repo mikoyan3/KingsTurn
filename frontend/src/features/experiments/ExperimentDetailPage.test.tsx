@@ -126,13 +126,11 @@ describe('Experiment detail', () => {
     )
   })
 
-  it('has Results and Cost tabs, filled by later work', async () => {
+  it('has a Cost tab, filled by later work', async () => {
     openBaseline()
     const user = userEvent.setup()
 
-    await user.click(await screen.findByRole('tab', { name: 'Results' }))
-    expect(screen.getByRole('tabpanel')).toHaveTextContent('To come')
-    await user.click(screen.getByRole('tab', { name: 'Cost' }))
+    await user.click(await screen.findByRole('tab', { name: 'Cost' }))
     expect(screen.getByRole('tabpanel')).toHaveTextContent('To come')
   })
 })
