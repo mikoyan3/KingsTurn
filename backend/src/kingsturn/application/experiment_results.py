@@ -78,10 +78,14 @@ class HeadToHead:
 
 @dataclass(frozen=True)
 class ExperimentResults:
-    """The leaderboard, best Rating first, and the head-to-head cells of every pairing played."""
+    """The leaderboard, best Rating first, and the head-to-head cells of every pairing played.
+
+    ``games_awaiting_evaluation`` counts the finished Games whose move quality is not in yet.
+    """
 
     leaderboard: tuple[LeaderboardRow, ...]
     head_to_head: tuple[HeadToHead, ...]
+    games_awaiting_evaluation: int
 
 
 def experiment_results(repository: ResultsRepository, experiment_id: UUID) -> ExperimentResults:
@@ -116,7 +120,11 @@ def experiment_results(repository: ResultsRepository, experiment_id: UUID) -> Ex
         HeadToHead(agent_id, opponent_id, record)
         for (agent_id, opponent_id), record in pairings.items()
     )
-    return ExperimentResults(leaderboard=tuple(rows), head_to_head=cells)
+    return ExperimentResults(
+        leaderboard=tuple(rows),
+        head_to_head=cells,
+        games_awaiting_evaluation=inputs.games_awaiting_evaluation,
+    )
 
 
 def _pairing_records(games: list[ScoredGame]) -> dict[tuple[UUID, UUID], Record]:

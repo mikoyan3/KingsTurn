@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.tables import (
+    AgentRow,
     EvaluationRow,
     ExperimentRow,
     GameRow,
@@ -44,12 +45,35 @@ class SqlResultsRepository:
             experiment = session.get(ExperimentRow, experiment_id)
             if experiment is None:
                 return None
+            games = _finished_games(session, experiment_id)
             return ResultsInputs(
-                agents=tuple(ExperimentAgent(row.id, row.name) for row in experiment.agents),
-                games=_finished_games(session, experiment_id),
+                agents=_agents(session, experiment, games),
+                games=games,
                 play=_play(session, experiment_id),
                 move_quality=_move_quality(session, experiment_id),
+                games_awaiting_evaluation=_games_awaiting_evaluation(session, experiment_id),
             )
+
+
+def _agents(
+    session: Session, experiment: ExperimentRow, games: tuple[FinishedGame, ...]
+) -> tuple[ExperimentAgent, ...]:
+    """The Experiment's Agents, plus any Agent that played one of its finished Games unlisted.
+
+    The API only queues Games between an Experiment's Agents, but nothing in the schema ties the
+    two, and the fit must rate every player of every Game it is given.
+    """
+    listed = {row.id: row.name for row in experiment.agents}
+    unlisted = {
+        agent_id
+        for game in games
+        for agent_id in (game.white_agent_id, game.black_agent_id)
+        if agent_id not in listed
+    }
+    if unlisted:
+        rows = session.execute(select(AgentRow.id, AgentRow.name).where(AgentRow.id.in_(unlisted)))
+        listed.update(rows.tuples().all())
+    return tuple(ExperimentAgent(agent_id, name) for agent_id, name in listed.items())
 
 
 def _is_finished_game_of(experiment_id: UUID) -> ColumnElement[bool]:
@@ -130,6 +154,15 @@ def _play(session: Session, experiment_id: UUID) -> dict[UUID, AgentPlay]:
             cost_usd=None if cost is None else Decimal(cost),
         )
     return play
+
+
+def _games_awaiting_evaluation(session: Session, experiment_id: UUID) -> int:
+    """The finished Games with no Evaluation set yet."""
+    evaluated = select(EvaluationRow.id).where(EvaluationRow.game_id == GameRow.id).exists()
+    count = session.scalar(
+        select(func.count()).where(_is_finished_game_of(experiment_id), ~evaluated)
+    )
+    return count or 0
 
 
 def _move_quality(session: Session, experiment_id: UUID) -> dict[UUID, MoveQualityTotals]:

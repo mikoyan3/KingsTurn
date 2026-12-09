@@ -89,9 +89,16 @@ export function useExperimentGames(
 }
 
 /**
+ * How often the results are re-read while they can still change. Slower than the Games list: a
+ * Game takes minutes, and each read refits the Ratings whenever a Game has finished since.
+ */
+export const RESULTS_POLL_MS = 10_000
+
+/**
  * The Experiment's leaderboard and head-to-head matrix (`GET /api/experiments/{id}/results`, #31),
- * computed from its finished Games. Re-read every {@link EXPERIMENT_POLL_MS} while `live`, so
- * results follow Games as they finish.
+ * computed from its finished Games. Re-read every {@link RESULTS_POLL_MS} while `live` (the
+ * Experiment is `active`) and while a finished Game still awaits its Evaluation set, which the
+ * worker stores just after the Game ends: the Experiment may already be `idle` by then.
  */
 export function useExperimentResults(
   experimentId: string,
@@ -101,7 +108,8 @@ export function useExperimentResults(
     queryKey: [...EXPERIMENTS_KEY, experimentId, 'results'],
     queryFn: ({ signal }) =>
       getJson(`${experimentPath(experimentId)}/results`, zExperimentResultsResponse, signal),
-    refetchInterval: live ? EXPERIMENT_POLL_MS : false,
+    refetchInterval: ({ state }) =>
+      live || (state.data?.games_awaiting_evaluation ?? 0) > 0 ? RESULTS_POLL_MS : false,
   })
 }
 

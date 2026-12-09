@@ -132,6 +132,10 @@ class ExperimentResultsResponse(BaseModel):
 
     leaderboard: list[LeaderboardRowResponse]
     head_to_head: list[HeadToHeadResponse]
+    games_awaiting_evaluation: int = Field(
+        description="Finished Games with no Evaluation set yet: their move quality is not in the "
+        "leaderboard. The worker evaluates each Game just after it finishes."
+    )
 
 
 @router.get(
@@ -150,4 +154,5 @@ def get_experiment_results(experiment_id: UUID, results: ResultsDep) -> Experime
     return ExperimentResultsResponse(
         leaderboard=[LeaderboardRowResponse.of(row) for row in computed.leaderboard],
         head_to_head=[HeadToHeadResponse.of(cell) for cell in computed.head_to_head],
+        games_awaiting_evaluation=computed.games_awaiting_evaluation,
     )

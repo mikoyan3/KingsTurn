@@ -17,7 +17,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   Game's oldest Evaluation set. The Results tab shows a sortable leaderboard with every rate
   labelled with its unit, the head-to-head matrix, and a 100% stacked bar of move classes per
   Agent on a new diverging colour scale (`--move-*` tokens). `MOVE_CLASSES` moved to
-  `shared/lib/moveClasses.ts`. The API contract is regenerated.
+  `shared/lib/moveClasses.ts`. The API contract is regenerated. The response's
+  `games_awaiting_evaluation` counts finished Games whose Evaluation set is not stored yet. The
+  tab re-reads every 10 s while the Experiment is active or such a Game exists, and the Rating fit
+  is cached for unchanged Games.
 
 - The Experiments screens (#30, spec #14). The home screen lists every Experiment with its Agents,
   Game count, spend against its Spending cap and Experiment status (`new`, `active`, `idle`). "New

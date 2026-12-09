@@ -68,13 +68,15 @@ class ResultsInputs:
     ``games`` are the finished Games in queue order. ``play`` has an entry for each Agent with a
     Turn in them; ``move_quality`` for each Agent with a judged Move in the oldest Evaluation set of
     each finished Game (decided 2026-12-09, #31: every Game is judged under the settings the worker
-    used, Referee settings v1).
+    used, Referee settings v1). ``games_awaiting_evaluation`` counts the finished Games with no
+    Evaluation set yet: the worker evaluates a Game just after it finishes.
     """
 
     agents: tuple[ExperimentAgent, ...]
     games: tuple[FinishedGame, ...]
     play: Mapping[UUID, AgentPlay]
     move_quality: Mapping[UUID, MoveQualityTotals]
+    games_awaiting_evaluation: int
 
 
 class ResultsRepository(Protocol):

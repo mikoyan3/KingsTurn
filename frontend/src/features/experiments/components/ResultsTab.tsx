@@ -4,6 +4,7 @@ import { HeadToHeadMatrix } from './HeadToHeadMatrix.tsx'
 import { leaderboardColumns } from './leaderboardColumns.tsx'
 import { MoveClassChart } from './MoveClassChart.tsx'
 import { DataTable } from '@/shared/components/DataTable.tsx'
+import { formatNumber } from '@/shared/lib/format.ts'
 
 /**
  * The Results tab (#31, product design §5): the leaderboard, the head-to-head matrix and the
@@ -32,9 +33,18 @@ export function ResultsTab({ experiment }: Readonly<{ experiment: Experiment }>)
       </p>
     )
   }
+  const awaiting = results.data.games_awaiting_evaluation
   return (
     <div className="flex flex-col gap-8">
       <section className="flex flex-col gap-2">
+        {awaiting > 0 && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {awaiting === 1
+              ? '1 finished Game awaits its evaluation; move quality will include it shortly.'
+              : `${formatNumber(awaiting)} finished Games await their evaluation; move quality ` +
+                'will include them shortly.'}
+          </p>
+        )}
         <p className="text-sm text-muted-foreground">
           Ratings are Bradley–Terry on the Elo scale, the Experiment’s average Agent at 1500, with a
           95% interval; provisional below 10 Games.

@@ -30,7 +30,9 @@ export const defaultHandlers = [
   ),
   http.get('/api/experiments/:id/results', ({ params }) =>
     HttpResponse.json(
-      params.id === baseline.id ? baselineResults : { leaderboard: [], head_to_head: [] },
+      params.id === baseline.id
+        ? baselineResults
+        : { leaderboard: [], head_to_head: [], games_awaiting_evaluation: 0 },
     ),
   ),
   http.post('/api/experiments/estimate', () => HttpResponse.json(estimate)),

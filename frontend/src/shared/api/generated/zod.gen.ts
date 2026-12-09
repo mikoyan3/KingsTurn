@@ -440,6 +440,7 @@ export type LeaderboardRowResponse = z.infer<typeof zLeaderboardRowResponse>
 export const zExperimentResultsResponse = z.object({
   leaderboard: z.array(zLeaderboardRowResponse),
   head_to_head: z.array(zHeadToHeadResponse),
+  games_awaiting_evaluation: z.int(),
 })
 
 export type ExperimentResultsResponse = z.infer<typeof zExperimentResultsResponse>

@@ -1,14 +1,15 @@
 import { QueryClient } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { App } from '@/app/App.tsx'
 import { baseline } from '@/test/fixtures/experiments.ts'
 import { BLACK, WHITE } from '@/test/fixtures/game.ts'
 import { baselineResults } from '@/test/fixtures/results.ts'
 import { nth } from '@/test/nth.ts'
-import { server } from '@/test/server.ts'
+import { recordRequests, server } from '@/test/server.ts'
+import { RESULTS_POLL_MS } from './api.ts'
 
 // The default handlers (`@/test/server.ts`) serve `baselineResults` for `baseline`.
 async function openResults() {
@@ -68,6 +69,18 @@ describe('Experiment results', () => {
     )
   })
 
+  it('sorts a lower-is-better column lowest first', async () => {
+    const user = await openResults()
+    const leaderboard = await screen.findByRole('table', { name: 'Leaderboard' })
+
+    await user.click(within(leaderboard).getByRole('button', { name: 'Avg centipawn loss' }))
+
+    expect(agentOrder(leaderboard)).toEqual([BLACK.name, WHITE.name])
+    expect(
+      within(leaderboard).getByRole('columnheader', { name: 'Avg centipawn loss' }),
+    ).toHaveAttribute('aria-sort', 'ascending')
+  })
+
   it('shows the head-to-head matrix, each cell an Agent’s record against an opponent', async () => {
     await openResults()
 
@@ -104,5 +117,48 @@ describe('Experiment results', () => {
     await openResults()
 
     expect(await screen.findByText('No finished Games yet', { exact: false })).toBeInTheDocument()
+  })
+
+  describe('once the Experiment is idle', () => {
+    function idleWith(gamesAwaitingEvaluation: number): void {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+      onTestFinished(() => {
+        vi.useRealTimers()
+      })
+      server.use(
+        http.get('/api/experiments/:id', () => HttpResponse.json({ ...baseline, status: 'idle' })),
+        http.get('/api/experiments/:id/results', () =>
+          HttpResponse.json({
+            ...baselineResults,
+            games_awaiting_evaluation: gamesAwaitingEvaluation,
+          }),
+        ),
+      )
+    }
+
+    it('keeps re-reading the results while a finished Game awaits its evaluation', async () => {
+      idleWith(1)
+      await openResults()
+      await screen.findByRole('table', { name: 'Leaderboard' })
+      const requests = recordRequests()
+
+      await act(() => vi.advanceTimersByTimeAsync(RESULTS_POLL_MS))
+
+      expect(requests).toContain(`GET /api/experiments/${baseline.id}/results`)
+      expect(within(screen.getByRole('tabpanel')).getByRole('status')).toHaveTextContent(
+        '1 finished Game awaits its evaluation',
+      )
+    })
+
+    it('stops re-reading once every finished Game is evaluated', async () => {
+      idleWith(0)
+      await openResults()
+      await screen.findByRole('table', { name: 'Leaderboard' })
+      const requests = recordRequests()
+
+      await act(() => vi.advanceTimersByTimeAsync(RESULTS_POLL_MS))
+
+      expect(requests).not.toContain(`GET /api/experiments/${baseline.id}/results`)
+    })
   })
 })

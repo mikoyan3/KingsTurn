@@ -22,7 +22,7 @@ from app_client import AppClient, app_client, wait_until_over
 from fakes import FakeModelClient, FakeReferee, submit_move
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.seed import EXPERIMENT_ID, seed_slice_one
-from known_games import FOOLS_MATE_LINES
+from known_games import FOOLS_MATE, FOOLS_MATE_LINES
 
 G, L = "gpt-4.1-mini", "Llama-3.3-70B-Instruct"
 ILLEGAL = "e4"  # a Black pawn on e7 cannot reach e4
@@ -200,6 +200,33 @@ def test_the_head_to_head_matrix_counts_each_agents_results_against_each_other(
     assert sorted(
         (c["agent_id"], c["opponent_id"], c["wins"], c["draws"], c["losses"]) for c in cells
     ) == sorted([(ids[G], ids[L], 1, 0, 2), (ids[L], ids[G], 2, 0, 1)])
+
+
+def test_every_finished_game_evaluated_leaves_none_awaiting(played: dict[str, Any]) -> None:
+    assert played["games_awaiting_evaluation"] == 0
+
+
+def test_a_finished_game_without_an_evaluation_set_is_awaiting_evaluation(
+    database: Database,
+) -> None:
+    # Without a Referee the worker plays Games but evaluates none.
+    with app_client(database, FakeModelClient(submit_move(m) for m in FOOLS_MATE)) as no_referee:
+        seed_slice_one(database)
+        game = no_referee.post(
+            "/api/games",
+            json={
+                "experiment_id": str(EXPERIMENT_ID),
+                "white_agent_id": agent_ids(no_referee)[G],
+                "black_agent_id": agent_ids(no_referee)[L],
+            },
+        ).json()
+        wait_until_over(no_referee, game["id"])
+
+        body = results(no_referee)
+
+    assert body["games_awaiting_evaluation"] == 1
+    assert row(body, L)["wins"] == 1
+    assert row(body, L)["accuracy"] is None
 
 
 def test_an_experiment_without_finished_games_rates_everyone_1500(api: AppClient) -> None:

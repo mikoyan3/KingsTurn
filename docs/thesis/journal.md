@@ -3605,6 +3605,21 @@ classes per Agent (product design §5, views 1–3).
   feature, so the Results tab could not import them from games without a cycle.
 - **The dev container's Vite again missed edits** on the Windows bind mount. Restarting the `web`
   container picked them up.
+- **The review (`/code-review high`) found three real problems:**
+  - **Polling was expensive.** Every 3 s poll reran the 1,000-resample bootstrap. The fit is now
+    cached for unchanged Games, and the tab polls every 10 s.
+  - **Results could go stale.** Polling stopped when the Experiment turned `idle`, but the last
+    Game's Evaluation set arrives just after that. The API now reports
+    `games_awaiting_evaluation`, and the tab keeps polling while it is above 0.
+  - **The Newton fit could stop early.** It tested convergence on the halved step instead of the
+    Newton step.
+
+  It also found:
+  - lower-is-better columns sorting worst-first;
+  - a W–D–L column that sorted exactly like Score;
+  - a KeyError (500) for a Game whose Agent is not listed for its Experiment.
+
+  All six are fixed. The polling and sorting fixes are red-first.
 
 **Open questions:**
 

@@ -827,7 +827,13 @@ each rate defined?
 
   A rate with nothing to divide by is shown as a dash, never as 0.
 - **Forfeits** counts the Games an Agent lost by a Forfeit.
-- **Results are computed on request**, never stored. The leaderboard is ordered by Rating.
+- **Results are computed on request**, never stored. The leaderboard is ordered by Rating. The
+  Rating fit is cached for unchanged Games, so re-reading the tab while nothing has finished costs
+  no bootstrap. The tab re-reads every 10 s while the Experiment is `active`, and while a finished
+  Game still awaits its Evaluation set (`games_awaiting_evaluation`). The worker stores that set
+  just after the Game ends, when the Experiment may already be `idle`.
+- **Sorting puts the better end first:** the first click on a loss, error, cost or latency column
+  shows the lowest value on top.
 
 **Why:**
 

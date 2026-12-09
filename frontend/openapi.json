@@ -2044,12 +2044,18 @@
             },
             "type": "array",
             "title": "Head To Head"
+          },
+          "games_awaiting_evaluation": {
+            "type": "integer",
+            "title": "Games Awaiting Evaluation",
+            "description": "Finished Games with no Evaluation set yet: their move quality is not in the leaderboard. The worker evaluates each Game just after it finishes."
           }
         },
         "type": "object",
         "required": [
           "leaderboard",
-          "head_to_head"
+          "head_to_head",
+          "games_awaiting_evaluation"
         ],
         "title": "ExperimentResultsResponse",
         "description": "The leaderboard (best Rating first) and the head-to-head cells of every pairing played."

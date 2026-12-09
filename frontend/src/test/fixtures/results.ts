@@ -52,4 +52,5 @@ export const baselineResults: ExperimentResults = {
     { agent_id: BLACK.id, opponent_id: WHITE.id, wins: 2, draws: 0, losses: 1 },
     { agent_id: WHITE.id, opponent_id: BLACK.id, wins: 1, draws: 0, losses: 2 },
   ],
+  games_awaiting_evaluation: 0,
 }

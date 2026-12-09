@@ -5,6 +5,7 @@ Game's result. The fit is shown on the Elo scale with the Experiment's average A
 a 95% interval from resampling Game pairs, and is provisional below 10 Games.
 """
 
+import functools
 import math
 import random
 import statistics
@@ -26,6 +27,8 @@ _VIRTUAL_DRAW = 0.5
 _CONVERGED = 1e-10
 """The largest change in any log-strength at which the fit has converged."""
 _MAX_ITERATIONS = 100
+_CACHED_RATINGS = 32
+"""How many fits (Agents and Games) are kept: a few Experiments being looked at at once."""
 _WHITE_SCORE = {"1-0": 1.0, "1/2-1/2": 0.5, "0-1": 0.0}
 """White's score for each stored result. A Forfeit is stored as the loss it is (ADR-0010)."""
 
@@ -66,8 +69,15 @@ def rate(agents: Sequence[UUID], games: Sequence[ScoredGame]) -> dict[UUID, Rati
     """The Rating of each of ``agents`` from ``games`` (finished Games, in queue order).
 
     The interval comes from refitting ``BOOTSTRAP_RESAMPLES`` resamples of the Game pairs, drawn
-    with a fixed seed so the same Games always give the same interval.
+    with a fixed seed so the same Games always give the same interval. Being a pure function of
+    its inputs, the result is cached: the Results tab asks again while Games are played, and the
+    bootstrap is rerun only when a Game has finished since.
     """
+    return dict(_rate(tuple(agents), tuple(games)))
+
+
+@functools.lru_cache(maxsize=_CACHED_RATINGS)
+def _rate(agents: tuple[UUID, ...], games: tuple[ScoredGame, ...]) -> dict[UUID, Rating]:
     fitted = _fit(agents, games)
     units = _game_pairs(games)
     draw = random.Random(BOOTSTRAP_SEED)  # noqa: S311 - resampling Games, not security
@@ -122,14 +132,14 @@ def _fit(agents: Sequence[UUID], games: Sequence[ScoredGame]) -> dict[UUID, floa
     strength = [0.0] * size
     for _ in range(_MAX_ITERATIONS):
         step = _newton_step(strength, score)
+        # Converged when the full Newton step is tiny, never because a halved step moved little.
+        if max(abs(change) for change in step) < _CONVERGED:
+            break
+        current = _log_likelihood(strength, score)
         scale = 1.0
-        while _log_likelihood(_moved(strength, step, scale), score) < _log_likelihood(
-            strength, score
-        ):
+        while _log_likelihood(_moved(strength, step, scale), score) < current:
             scale /= 2
         strength = _moved(strength, step, scale)
-        if max(abs(change) * scale for change in step) < _CONVERGED:
-            break
     mean = sum(strength) / size
     return {
         agent: ANCHOR + _ELO_PER_NATURAL_LOG * (strength[i] - mean) for agent, i in index.items()
