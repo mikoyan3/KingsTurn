@@ -50,5 +50,8 @@ export default defineConfig({
     // Above the 5 s `findBy…` budget (src/test/setup.ts), so a missing element fails with Testing
     // Library's message naming it, not with a bare test timeout.
     testTimeout: 15_000,
+    // `beforeAll` hooks that preload a lazy feature transform its whole module graph, which takes
+    // well over the default 10 s on a busy machine; no hook waits on behaviour.
+    hookTimeout: 30_000,
   },
 })
