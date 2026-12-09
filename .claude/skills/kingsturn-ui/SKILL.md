@@ -18,8 +18,9 @@ and code: Experiment, Agent, Harness version, Turn, Strike…).
 - `features/<feature>/`: everything one feature owns: its screen (`<Name>Page.tsx`), its API hooks
   (`api.ts`, or `api/` when there are several), `components/`, helpers, and the tests next to the code
   they test. Today: `games`, `harness-versions`, `queue`, `experiments`.
-- `shared/`: the fetch client (`api/client.ts`), `lib/format.ts`, `lib/utils.ts`, the `Page` layout
-  (`components/Page.tsx`) and the shadcn primitives (`ui/`).
+- `shared/`: the fetch client (`api/client.ts`), the generated API contract (`api/contract.ts`),
+  `lib/format.ts`, `lib/utils.ts`, the `Page` layout (`components/Page.tsx`) and the shadcn
+  primitives (`ui/`).
 - `test/`: setup, the MSW server (`server.ts`) and shared fixtures (`fixtures/`, one per API resource).
 
 Rules:
@@ -64,6 +65,12 @@ Rules:
 
 - All API data goes through TanStack Query hooks in the feature's `api.ts` (one hook per endpoint). Components do
   not call `fetch` directly.
+- Response types and schemas come from the generated API contract (`@/shared/api/contract.ts`,
+  ADR-0030): pass the schema to `getJson` / `postJson` / `sendJson` and name the type after the
+  generated one (`export type Game = GameResponse`). Never write a response type by hand or cast a
+  response. After a backend API change run `npm run generate:api` and commit `openapi.json` and
+  `src/shared/api/generated/`; CI fails while they are stale. Fixtures in `src/test/fixtures/` are
+  typed by the same types, and MSW's responses are parsed by the same schemas.
 - In-progress Games are polled: `refetchInterval` 2000–3000 ms while the Game is running, off when it
   has ended (product design §3).
 

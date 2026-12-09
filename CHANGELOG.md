@@ -294,6 +294,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   that timed out on slow machines now releases the viewer's module itself. Tests that checked several
   behaviours are split. The suite passes in random order (`vitest run --sequence.shuffle`).
 
+- The frontend's API client is generated from the OpenAPI document and validates every response
+  (#156, ADR-0030, audit API-1, TS-7, ARCH-8; new dependency `zod` 4, devDependency
+  `@hey-api/openapi-ts`). `npm run generate:api` dumps FastAPI's document (`scripts/dump_openapi.py`)
+  and generates a Zod schema and its inferred type for every API schema; both are committed, and
+  `scripts/check_api_contract.sh` fails CI and `scripts/check.sh` when they are stale. The fetch
+  helpers take a schema and return what it parsed, so a response that breaks the contract shows the
+  screen's error state with the request and the wrong fields named. The hand-written response types
+  are gone. The Game, Turn, tool-call and Harness-version responses declare their enums in OpenAPI
+  (the JSON is unchanged).
+
 - Named values and no test-only code in `src` (#154). `GameResult` and `FinishReason` enums, Tool-name
   constants, the `<tool_result>` tags and the truncation and timeout limits replace their literals.
   The test-only `queue_game` port method and `truncate_all_tables` left `src` (tests queue through

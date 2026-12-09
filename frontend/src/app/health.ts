@@ -1,18 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { getJson } from '@/shared/api/client.ts'
+import { zHealthResponse, type HealthResponse } from '@/shared/api/contract.ts'
 
-/**
- * Response of `GET /api/health`. Only the fields the UI shows are typed; the API may send more
- * (for example a database status) and they are ignored.
- */
-export interface Health {
-  status: 'ok'
-  version: string
-  environment: string
-}
+/** `GET /api/health`, typed by the generated API contract (ADR-0030). */
+export type Health = HealthResponse
 
 export function fetchHealth(signal?: AbortSignal): Promise<Health> {
-  return getJson<Health>('/api/health', signal)
+  return getJson('/api/health', zHealthResponse, signal)
 }
 
 /**

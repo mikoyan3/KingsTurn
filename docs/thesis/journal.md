@@ -113,6 +113,49 @@ a later full container run: a load-sensitive timing to watch.
 **Open questions:** should the floor ratchet up automatically (e.g. a CI step that proposes a higher
 `fail_under`), or stay a manual decision per ticket? The `from kingsturn import config` form is
 reported as importing `kingsturn`, which is correct but less specific than it could be.
+## 2026-12-08 — The frontend API client is generated from OpenAPI (#156, spec #146)
+
+**What:** `npm run generate:api` dumps FastAPI's OpenAPI document (`scripts/dump_openapi.py`, no
+database needed) to `frontend/openapi.json` and generates a Zod schema with its inferred TypeScript
+type for every API schema (Hey API's `openapi-ts`, zod plugin; ADR-0030). Both are committed;
+`scripts/check_api_contract.sh` regenerates them in CI and in `scripts/check.sh` and fails on a
+difference. `getJson`, `postJson` and `sendJson` take a schema and return what it parsed. A response
+that breaks the contract becomes a `ContractError` that the screen's error state shows, naming the
+request and the wrong field. The hand-written response types are gone.
+
+**Why:** The audit found every response typed by hand and cast with `as T`, so a backend change could
+make the UI show wrong data without any error. For the thesis that is the worst kind of failure: a
+screenshot of wrong numbers looks exactly like a screenshot of right ones.
+
+**What was surprising:**
+
+- **The generated contract was weaker than the hand-written one.** The Pydantic response models
+  declared `status`, `outcome`, `validity`, `tool_call_protocol` and `reasoning_effort` as `str`,
+  while the hand-written frontend types had the literal unions. So the first generated contract would
+  have accepted a Game with status `"paused"`. The fix was in the backend: the response models now use
+  the domain enums, so OpenAPI lists the values. Generating the contract showed that the backend had
+  been under-declaring it. `color` stays a string, because the domain's `color_name` (#168)
+  returns `str`.
+- **Two generated artefacts can disagree.** Hey API's TypeScript types declare a computed field
+  `readonly price_table_versions: Array<string>`, while its Zod schema returns a frozen
+  `readonly string[]`, and the two don't type-check against each other. Using the types inferred from
+  the schemas leaves one artefact, so the compiler's promise is exactly what the runtime checks.
+- **The test fixtures broke the contract.** IDs like `game-1` aren't UUIDs, and several fixtures
+  lacked fields the API has always sent (`nul_replaced`, `seed`, `price_table_versions`). Because MSW
+  responses now go through the same schemas, a fixture that drifts from the API fails its test. The
+  fixtures now use UUIDs and have builders for tool calls and Infrastructure events.
+- **Validation needs a skew policy.** A newer API with an extra Problem `code` should still show its
+  `detail`, so the Problem schema's `code` is widened to any string when the client reads an error.
+  The sentence table is keyed by the generated code enum, so a new code fails the type check until it
+  has a sentence. Unknown response fields are stripped, so adding a field is never a breaking change.
+
+**Open questions:**
+
+- Should request bodies be validated with the generated schemas before sending? Today the API
+  validates them and answers `validation_failed`, which the form already shows. Client-side checks
+  would mostly duplicate it, except for the bounds #152 adds.
+- `@hey-api/openapi-ts` is pre-1.0. An upgrade will show up as a diff in `zod.gen.ts`, which the
+  staleness check forces us to review. Is that enough protection, or should it be pinned exactly?
 
 ## 2026-12-08 — Domain helpers in the domain; the Opening book is read at the edge (#168, spec #146)
 

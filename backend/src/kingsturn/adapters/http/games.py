@@ -28,7 +28,14 @@ from kingsturn.application.game_read_model import (
 from kingsturn.application.ports.games import NoSuchGame
 from kingsturn.domain.chess_rules import IllegalMoveKind
 from kingsturn.domain.games import GameStatus
-from kingsturn.domain.harness import Agent, HarnessVersion, TurnBudget
+from kingsturn.domain.harness import (
+    Agent,
+    HarnessVersion,
+    ReasoningEffort,
+    ToolCallProtocol,
+    TurnBudget,
+)
+from kingsturn.domain.turns import ToolCallValidity, TurnOutcome
 
 router = APIRouter(tags=["games"])
 
@@ -66,9 +73,9 @@ class HarnessVersionResponse(_Response):
     turn_message_template: str
     no_tool_call_reminder: str
     tool_set: str
-    tool_call_protocol: str
+    tool_call_protocol: ToolCallProtocol
     temperature: float | None
-    reasoning_effort: str | None
+    reasoning_effort: ReasoningEffort | None
     turn_budget: TurnBudgetResponse
 
     @classmethod
@@ -80,7 +87,7 @@ class HarnessVersionResponse(_Response):
             turn_message_template=version.turn_message_template,
             no_tool_call_reminder=version.no_tool_call_reminder,
             tool_set=version.tool_set,
-            tool_call_protocol=str(version.tool_call_protocol),
+            tool_call_protocol=version.tool_call_protocol,
             temperature=version.temperature,
             reasoning_effort=version.reasoning_effort,
             turn_budget=TurnBudgetResponse.of(version.turn_budget),
@@ -133,7 +140,7 @@ class GameCreatedResponse(BaseModel):
     """The Game that was queued. Poll ``GET /api/games/{id}`` for its progress."""
 
     id: UUID
-    status: str
+    status: GameStatus
 
 
 class ModelCallResponse(_Response):
@@ -202,7 +209,7 @@ class ToolCallResponse(_Response):
     name: str
     arguments: str
     result: str
-    validity: str
+    validity: ToolCallValidity
     nul_replaced: bool
     illegal_move_kind: str | None = Field(description=_illegal_move_kind_description())
     notation_mismatch: bool | None
@@ -221,7 +228,7 @@ class ToolCallResponse(_Response):
             name=call.name,
             arguments=call.arguments,
             result=call.result,
-            validity=str(call.validity),
+            validity=call.validity,
             nul_replaced=call.nul_replaced,
             illegal_move_kind=None
             if call.illegal_move_kind is None
@@ -282,7 +289,7 @@ class TurnResponse(_Response):
         description="Whether note_written was cut to the Turn budget's Note length. Null if this "
         "Turn wrote no Note."
     )
-    outcome: str
+    outcome: TurnOutcome
     move_uci: str | None
     move_san: str | None
     forfeit_reason: str | None
@@ -319,7 +326,7 @@ class TurnResponse(_Response):
             note_received=turn.note_received,
             note_written=turn.note_written,
             note_truncated=turn.note_truncated,
-            outcome=str(turn.outcome),
+            outcome=turn.outcome,
             move_uci=turn.move_uci,
             move_san=turn.move_san,
             forfeit_reason=None if turn.forfeit_reason is None else str(turn.forfeit_reason),
@@ -382,7 +389,7 @@ class GameResponse(_Response):
     white_agent: GameAgentResponse
     black_agent: GameAgentResponse
     start_fen: str
-    status: str
+    status: GameStatus
     result: str | None
     termination: str | None
     forfeit_reason: str | None
@@ -429,7 +436,7 @@ class GameResponse(_Response):
             white_agent=GameAgentResponse.of(game.white),
             black_agent=GameAgentResponse.of(game.black),
             start_fen=game.start_fen,
-            status=str(game.status),
+            status=game.status,
             result=game.result,
             termination=None if game.termination is None else str(game.termination),
             forfeit_reason=None if game.forfeit_reason is None else str(game.forfeit_reason),
@@ -502,7 +509,7 @@ def start_game(
         queued_at=now(),
         seed=seed,
     )
-    return GameCreatedResponse(id=game_id, status=str(GameStatus.QUEUED))
+    return GameCreatedResponse(id=game_id, status=GameStatus.QUEUED)
 
 
 @router.get(

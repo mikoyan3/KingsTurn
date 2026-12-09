@@ -1,79 +1,50 @@
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { z } from 'zod'
 import { getJson, sendJson } from '@/shared/api/client.ts'
+import {
+  zHarnessDiffResponse,
+  zHarnessPreviewResponse,
+  zHarnessVersionEntryResponse,
+  type DiffRowResponse,
+  type HarnessDiffResponse,
+  type HarnessDraftRequest,
+  type HarnessPreviewResponse,
+  type HarnessVersionEntryResponse,
+  type NewHarnessVersionRequest,
+  type TurnBudgetResponse,
+} from '@/shared/api/contract.ts'
+
+// The Harness version API, typed by the generated API contract (ADR-0030).
 
 /** The limits a Harness version puts on one Turn. */
-export interface TurnBudget {
-  max_model_calls: number
-  max_output_tokens: number
-  max_illegal_move_attempts: number
-  max_malformed_tool_calls: number
-  max_note_chars: number
-}
-
-/** A Harness version's whole configuration, as the form edits it (backend `HarnessDraftRequest`). */
-export interface HarnessDraft {
-  name: string
-  system_prompt: string
-  turn_message_template: string
-  no_tool_call_reminder: string
-  tool_set: string
-  tool_call_protocol: 'native' | 'text'
-  temperature: number | null
-  reasoning_effort: 'low' | 'medium' | 'high' | null
-  turn_budget: TurnBudget
-}
-
-/** A stored Harness version with its lineage (`GET /api/harness-versions`, #28). Never changes. */
-export interface HarnessVersion extends HarnessDraft {
-  id: string
-  /** The version this one was made from; `null` for a first version. */
-  based_on_id: string | null
-  /** What changed and why. */
-  change_note: string | null
-  created_at: string
-}
-
+export type TurnBudget = TurnBudgetResponse
+/** A Harness version's whole configuration, as the form edits it (`HarnessDraftRequest`). */
+export type HarnessDraft = HarnessDraftRequest
+/**
+ * A stored Harness version with its lineage (`GET /api/harness-versions`, #28): `based_on_id` is
+ * the version it was made from (`null` for a first version), `change_note` what changed and why.
+ */
+export type HarnessVersion = HarnessVersionEntryResponse
 /** A new version made from an existing one (`POST /api/harness-versions`). */
-export interface NewHarnessVersion extends HarnessDraft {
-  based_on_id: string
-  change_note: string
-}
-
-/** What a Model would receive in the sample position (`POST /api/harness-versions/preview`). */
-export interface HarnessPreview {
-  fen: string
-  system_prompt: string
-  turn_message: string
-  /** Tools sent as native function definitions; empty under `text`. */
-  function_names: string[]
-}
-
-export interface DiffRow {
-  kind: 'same' | 'changed' | 'removed' | 'added'
-  left: string | null
-  right: string | null
-}
-
+export type NewHarnessVersion = NewHarnessVersionRequest
+/**
+ * What a Model would receive in the sample position (`POST /api/harness-versions/preview`);
+ * `function_names` is empty under the `text` protocol.
+ */
+export type HarnessPreview = HarnessPreviewResponse
+export type DiffRow = DiffRowResponse
 /** Two versions compared (`GET /api/harness-versions/{left}/diff/{right}`). */
-export interface HarnessDiff {
-  left: HarnessVersion
-  right: HarnessVersion
-  texts: { field: string; changed: boolean; rows: DiffRow[] }[]
-  settings: {
-    field: string
-    left: string | number | null
-    right: string | number | null
-    changed: boolean
-  }[]
-}
+export type HarnessDiff = HarnessDiffResponse
 
 const VERSIONS_KEY = ['harness-versions'] as const
+
+const zHarnessVersions = z.array(zHarnessVersionEntryResponse)
 
 /** Every Harness version, oldest first. */
 export function useHarnessVersions() {
   return useQuery({
     queryKey: VERSIONS_KEY,
-    queryFn: ({ signal }) => getJson<HarnessVersion[]>('/api/harness-versions', signal),
+    queryFn: ({ signal }) => getJson('/api/harness-versions', zHarnessVersions, signal),
   })
 }
 
@@ -86,7 +57,7 @@ export function harnessExportUrl(versionId: string): string {
 export function usePreviewHarness() {
   return useMutation({
     mutationFn: (draft: HarnessDraft) =>
-      sendJson<HarnessPreview>('POST', '/api/harness-versions/preview', draft),
+      sendJson('POST', '/api/harness-versions/preview', draft, zHarnessPreviewResponse),
   })
 }
 
@@ -95,7 +66,7 @@ export function useCreateHarnessVersion() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (version: NewHarnessVersion) =>
-      sendJson<HarnessVersion>('POST', '/api/harness-versions', version),
+      sendJson('POST', '/api/harness-versions', version, zHarnessVersionEntryResponse),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: VERSIONS_KEY }),
   })
 }
@@ -107,7 +78,7 @@ export function useHarnessDiff(leftId: string | null, rightId: string | null) {
     queryFn:
       leftId !== null && rightId !== null
         ? ({ signal }) =>
-            getJson<HarnessDiff>(`/api/harness-versions/${leftId}/diff/${rightId}`, signal)
+            getJson(`/api/harness-versions/${leftId}/diff/${rightId}`, zHarnessDiffResponse, signal)
         : skipToken,
   })
 }
