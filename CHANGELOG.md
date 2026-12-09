@@ -221,6 +221,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   version form limits each text field at input (`maxLength` from the generated contract) and shows
   the API's message for a refused field under that field; `ApiError` carries the field messages.
   The limits are recorded in `docs/thesis/experiments.md`.
+
 - One SQL repository per port (#165, spec #146, audit GEN-11). The 927-line
   `adapters/persistence/repositories.py` is now the package `repositories/`: `SqlGameRepository`
   (Games), `SqlGameQueue` (Game queue), `SqlSpendRepository` (spend) and `SqlEvaluationRepository`

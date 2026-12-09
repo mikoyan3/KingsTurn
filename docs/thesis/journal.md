@@ -54,6 +54,7 @@ description), and `maxLength` at input (red: no `maxlength` attribute).
 **Open questions:** Should the Name limit (200, from #28) move to the same constants style? Left
 unchanged here. Omitting `agent_ids` still queues every Agent of the Experiment, however many it has.
 That is bounded by the Experiment, not by the request.
+
 ## 2026-12-09 — One SQL repository per port (#165, spec #146)
 
 **Built:** the 927-line `repositories.py`, whose `SqlGameRepository` served four ports, became the
