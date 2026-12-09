@@ -113,7 +113,66 @@ def test_a_new_version_needs_a_change_note(api: TestClient, note: str) -> None:
         "/api/harness-versions", json=draft_from(v1, name="native-bare-v3", change_note=note)
     )
 
-    assert response.status_code == 422
+    assert refused_field(response) == ["body", "change_note"]
+    assert len(versions(api)) == 2
+
+
+def refused_field(response: Any) -> list[str | int]:
+    """The one field a ``validation_failed`` refusal names."""
+    assert response.status_code == 422, response.text[:200]
+    body = response.json()
+    assert body["code"] == "validation_failed"
+    [error] = body["errors"]
+    loc: list[str | int] = error["loc"]
+    return loc
+
+
+def test_a_system_prompt_over_16000_characters_is_refused(api: TestClient) -> None:
+    v1 = versions(api)[0]
+
+    response = api.post(
+        "/api/harness-versions",
+        json=draft_from(v1, name="native-bare-v3", system_prompt="x" * 16_001),
+    )
+
+    assert refused_field(response) == ["body", "system_prompt"]
+    assert len(versions(api)) == 2
+
+
+def test_a_turn_message_template_over_4000_characters_is_refused(api: TestClient) -> None:
+    v1 = versions(api)[0]
+    template = v1["turn_message_template"] + "x" * (4_001 - len(v1["turn_message_template"]))
+
+    response = api.post(
+        "/api/harness-versions",
+        json=draft_from(v1, name="native-bare-v3", turn_message_template=template),
+    )
+
+    assert refused_field(response) == ["body", "turn_message_template"]
+    assert len(versions(api)) == 2
+
+
+def test_a_no_tool_call_reminder_over_1000_characters_is_refused(api: TestClient) -> None:
+    v1 = versions(api)[0]
+
+    response = api.post(
+        "/api/harness-versions",
+        json=draft_from(v1, name="native-bare-v3", no_tool_call_reminder="x" * 1_001),
+    )
+
+    assert refused_field(response) == ["body", "no_tool_call_reminder"]
+    assert len(versions(api)) == 2
+
+
+def test_a_change_note_over_2000_characters_is_refused(api: TestClient) -> None:
+    v1 = versions(api)[0]
+
+    response = api.post(
+        "/api/harness-versions",
+        json=draft_from(v1, name="native-bare-v3", change_note="x" * 2_001),
+    )
+
+    assert refused_field(response) == ["body", "change_note"]
     assert len(versions(api)) == 2
 
 

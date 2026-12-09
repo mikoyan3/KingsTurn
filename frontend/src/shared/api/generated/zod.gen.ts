@@ -201,7 +201,7 @@ export type EvaluatedMoveResponse = z.infer<typeof zEvaluatedMoveResponse>
  */
 export const zQueueGamePairsRequest = z.object({
   pairs: z.int().gte(1).lte(50),
-  agent_ids: z.array(z.uuid()).nullish(),
+  agent_ids: z.array(z.uuid()).max(16).nullish(),
 })
 
 export type QueueGamePairsRequest = z.infer<typeof zQueueGamePairsRequest>
@@ -420,9 +420,9 @@ export type TurnBudgetRequest = z.infer<typeof zTurnBudgetRequest>
  */
 export const zHarnessDraftRequest = z.object({
   name: z.string().min(1).max(200),
-  system_prompt: z.string().min(1),
-  turn_message_template: z.string().min(1),
-  no_tool_call_reminder: z.string().min(1),
+  system_prompt: z.string().min(1).max(16000),
+  turn_message_template: z.string().min(1).max(4000),
+  no_tool_call_reminder: z.string().min(1).max(1000),
   tool_set: z.string().min(1).max(64),
   tool_call_protocol: z.enum(['native', 'text']),
   temperature: z.number().gte(0).lte(2).nullable(),
@@ -439,16 +439,16 @@ export type HarnessDraftRequest = z.infer<typeof zHarnessDraftRequest>
  */
 export const zNewHarnessVersionRequest = z.object({
   name: z.string().min(1).max(200),
-  system_prompt: z.string().min(1),
-  turn_message_template: z.string().min(1),
-  no_tool_call_reminder: z.string().min(1),
+  system_prompt: z.string().min(1).max(16000),
+  turn_message_template: z.string().min(1).max(4000),
+  no_tool_call_reminder: z.string().min(1).max(1000),
   tool_set: z.string().min(1).max(64),
   tool_call_protocol: z.enum(['native', 'text']),
   temperature: z.number().gte(0).lte(2).nullable(),
   reasoning_effort: z.enum(['low', 'medium', 'high']).nullable(),
   turn_budget: zTurnBudgetRequest,
   based_on_id: z.uuid(),
-  change_note: z.string(),
+  change_note: z.string().min(1).max(2000),
 })
 
 export type NewHarnessVersionRequest = z.infer<typeof zNewHarnessVersionRequest>

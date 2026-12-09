@@ -5,12 +5,13 @@ import {
   type TurnBudget,
   useCreateHarnessVersion,
 } from '../api.ts'
+import { ApiError } from '@/shared/api/client.ts'
 import { Button } from '@/shared/ui/button.tsx'
 import { Input } from '@/shared/ui/input.tsx'
 import { Label } from '@/shared/ui/label.tsx'
 import { NativeSelect, NativeSelectOption } from '@/shared/ui/native-select.tsx'
 import { Textarea } from '@/shared/ui/textarea.tsx'
-import { TOOL_SETS, draftFrom } from '../draft.ts'
+import { MAX_LENGTH, TOOL_SETS, draftFrom } from '../draft.ts'
 
 const BUDGET_FIELDS: { key: keyof TurnBudget; label: string }[] = [
   { key: 'max_model_calls', label: 'Model calls' },
@@ -20,12 +21,35 @@ const BUDGET_FIELDS: { key: keyof TurnBudget; label: string }[] = [
   { key: 'max_note_chars', label: 'Note characters' },
 ]
 
-function Field({ label, children }: { label: string; children: (id: string) => ReactNode }) {
+/** What a control needs to announce the API's message for its field. */
+interface FieldErrorProps {
+  'aria-invalid'?: true
+  'aria-describedby'?: string
+}
+
+/** A labelled control; `error` (the API's message for this field) is shown under it. */
+function Field({
+  label,
+  error,
+  children,
+}: {
+  label: string
+  error?: string | undefined
+  children: (id: string, errorProps: FieldErrorProps) => ReactNode
+}) {
   const id = useId()
+  const errorId = useId()
+  const errorProps: FieldErrorProps =
+    error === undefined ? {} : { 'aria-invalid': true, 'aria-describedby': errorId }
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={id}>{label}</Label>
-      {children(id)}
+      {children(id, errorProps)}
+      {error !== undefined && (
+        <p id={errorId} className="text-xs text-destructive">
+          {error}
+        </p>
+      )}
     </div>
   )
 }
@@ -59,6 +83,12 @@ export function HarnessVersionForm({
   const create = useCreateHarnessVersion()
   const noteHintId = useId()
   const title = `New version from ${source.name}`
+  /** The API's message for the field at `path`, if the last save was refused for it. */
+  const refused = (path: string) =>
+    create.error instanceof ApiError ? create.error.fieldMessage(path) : undefined
+  const noteProblem = noteMissing
+    ? 'Write what changed and why before saving.'
+    : refused('change_note')
 
   const set = <K extends keyof HarnessDraft>(key: K, value: HarnessDraft[K]) =>
     setDraft((current) => ({ ...current, [key]: value }))
@@ -82,26 +112,38 @@ export function HarnessVersionForm({
       className="flex flex-col gap-4 rounded-lg border p-4"
     >
       <h2 className="font-heading text-lg font-medium">{title}</h2>
-      <Field label="Name">
-        {(id) => <Input id={id} value={draft.name} onChange={(e) => set('name', e.target.value)} />}
+      <Field label="Name" error={refused('name')}>
+        {(id, errorProps) => (
+          <Input
+            id={id}
+            {...errorProps}
+            maxLength={MAX_LENGTH.name}
+            value={draft.name}
+            onChange={(e) => set('name', e.target.value)}
+          />
+        )}
       </Field>
-      <Field label="System prompt">
-        {(id) => (
+      <Field label="System prompt" error={refused('system_prompt')}>
+        {(id, errorProps) => (
           <Textarea
             id={id}
+            {...errorProps}
             rows={8}
             className="font-mono"
+            maxLength={MAX_LENGTH.system_prompt}
             value={draft.system_prompt}
             onChange={(e) => set('system_prompt', e.target.value)}
           />
         )}
       </Field>
-      <Field label="Turn message template">
-        {(id) => (
+      <Field label="Turn message template" error={refused('turn_message_template')}>
+        {(id, errorProps) => (
           <Textarea
             id={id}
+            {...errorProps}
             rows={5}
             className="font-mono"
+            maxLength={MAX_LENGTH.turn_message_template}
             value={draft.turn_message_template}
             onChange={(e) => set('turn_message_template', e.target.value)}
           />
@@ -111,12 +153,14 @@ export function HarnessVersionForm({
         Placeholders: {'{fen}'}, {'{side_to_move}'}, {'{move_number}'}, {'{opponent_last_move}'}. A
         Note, if the Agent wrote one, follows the message.
       </p>
-      <Field label="Reminder when no tool is called">
-        {(id) => (
+      <Field label="Reminder when no tool is called" error={refused('no_tool_call_reminder')}>
+        {(id, errorProps) => (
           <Textarea
             id={id}
+            {...errorProps}
             rows={2}
             className="font-mono"
+            maxLength={MAX_LENGTH.no_tool_call_reminder}
             value={draft.no_tool_call_reminder}
             onChange={(e) => set('no_tool_call_reminder', e.target.value)}
           />
@@ -194,10 +238,11 @@ export function HarnessVersionForm({
         <legend className="mb-2 text-sm font-medium">Turn budget (limits per Turn)</legend>
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
           {BUDGET_FIELDS.map(({ key, label }) => (
-            <Field key={key} label={label}>
-              {(id) => (
+            <Field key={key} label={label} error={refused(`turn_budget.${key}`)}>
+              {(id, errorProps) => (
                 <Input
                   id={id}
+                  {...errorProps}
                   type="number"
                   min={1}
                   step={1}
@@ -216,8 +261,9 @@ export function HarnessVersionForm({
             id={id}
             rows={3}
             required
-            aria-invalid={noteMissing || undefined}
+            aria-invalid={noteProblem !== undefined || undefined}
             aria-describedby={noteHintId}
+            maxLength={MAX_LENGTH.change_note}
             value={note}
             onChange={(e) => {
               setNote(e.target.value)
@@ -229,12 +275,12 @@ export function HarnessVersionForm({
       <p
         id={noteHintId}
         className={
-          noteMissing ? '-mt-2 text-xs text-destructive' : '-mt-2 text-xs text-muted-foreground'
+          noteProblem !== undefined
+            ? '-mt-2 text-xs text-destructive'
+            : '-mt-2 text-xs text-muted-foreground'
         }
       >
-        {noteMissing
-          ? 'Write what changed and why before saving.'
-          : 'Required. It records the reasoning behind this version.'}
+        {noteProblem ?? 'Required. It records the reasoning behind this version.'}
       </p>
       {children?.(draft)}
       {create.isError && (
