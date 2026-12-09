@@ -123,8 +123,8 @@ frontend/src/
                        placeholders/ for the Models, Spending and Compare screens until their tickets
   features/
     games/             index.ts · GameViewerPage (/games/:gameId) · api/ (useGame: polls while the
-                       Game is queued or running; useEvaluations: the Game's Evaluation sets once it
-                       has ended) · components/ (GameBoard, the only react-chessboard user; MoveList,
+                       Game is queued or running; useEvaluationSets: the Game's Evaluation sets once
+                       it has ended) · components/ (GameBoard, the only react-chessboard user; MoveList,
                        TurnTrace, GameSummary, WinningChancesGraph) · replay.ts (a Game as the viewer
                        shows it) · toolCalls.ts · moveClasses.ts (the fixed move-class symbols)
     harness-versions/  index.ts · HarnessesPage · api.ts (Harness version hooks, the TurnBudget type)
@@ -187,9 +187,12 @@ frontend/src/
   could mean several pieces gets no arrow (it is still in the Turn trace). The board is `inert` (its
   pieces are focusable in react-chessboard) and repeats position, last move and ghost arrows as
   screen-reader text. The viewer follows the newest move until the user picks an earlier one.
-- **Move quality in the viewer (#126):** once the Game has ended, `useEvaluations` reads
+- **Move quality in the viewer (#126):** once the Game has ended, `useEvaluationSets` reads
   `GET /api/games/{id}/evaluations`; while none exists it re-fetches every 10 s, at most 30 times, since the
-  worker scores a Game shortly after it ends and a Game that is never scored must not keep the API awake.
+  worker evaluates a Game shortly after it ends and a Game that is never evaluated must not keep the API
+  awake. Of each judged Move the web app parses only the `evaluation`-named fields (`best_evaluation`,
+  `second_evaluation`, `evaluation_after`; #170); the deprecated copies the API still sends until #171 are
+  dropped by the parse.
   The newest set is shown; a select lists every set (date, Engine, nodes) to compare a re-evaluation.
   From the shown set: the move list marks each judged move with its class symbol (a screen reader hears the
   class name instead); the **Game summary** above the board gives the result, how the Game ended (with the
@@ -449,7 +452,10 @@ flowchart LR
   `ProblemType` (status, title, `code`) in one table and installs the handlers in `create_app`, so every
   error, a refused request body included, is `application/problem+json` with a stable `code`. Each route
   lists the codes it can answer in its OpenAPI `responses`. The frontend's `shared/api/client.ts` throws
-  an `ApiError` carrying the `code` and a sentence for the UI.
+  an `ApiError` carrying the `code` and a sentence for the UI; for `validation_failed` it also
+  carries each refused body field's message by path, so a form shows it at the field (#152).
+  Request text and list fields have maximum lengths (`MAX_*` constants beside the request models,
+  values in `docs/thesis/experiments.md`); the frontend reads them from the generated contract.
 - **The API contract (#156, ADR-0030).** The OpenAPI document FastAPI builds from the response and
   request models is the one definition of the API. `scripts/dump_openapi.py` writes it to
   `frontend/openapi.json` (no database needed), and `npm run generate:api` turns it into Zod schemas

@@ -222,6 +222,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- Harness version and queue requests are bounded (#152, spec #146). `POST /api/harness-versions`
+  and `/preview` refuse a system prompt over 16,000 characters, a Turn message template over 4,000
+  and a no-tool-call reminder over 1,000; `POST /api/harness-versions` also refuses a Change note
+  over 2,000 or one that is blank after stripping (it was `invalid_harness_version`, now
+  `validation_failed` naming `change_note`), and stores it stripped. Both Game-pair POSTs refuse
+  more than 16 `agent_ids`. Each refusal is a 422 `validation_failed` naming the field. The Harness
+  version form limits each text field at input (`maxLength` from the generated contract) and shows
+  the API's message for a refused field under that field; `ApiError` carries the field messages.
+  The limits are recorded in `docs/thesis/experiments.md`.
+
 - One SQL repository per port (#165, spec #146, audit GEN-11). The 927-line
   `adapters/persistence/repositories.py` is now the package `repositories/`: `SqlGameRepository`
   (Games), `SqlGameQueue` (Game queue), `SqlSpendRepository` (spend) and `SqlEvaluationRepository`
@@ -239,6 +249,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   `best_score`, `second_score` and `score_after` (equal values), which OpenAPI marks `deprecated`
   until #171 removes them. The OpenAPI schema `ScoreResponse` is renamed `PositionEvaluationResponse`.
   No database, Tool text or `GET /api/games/{id}` change.
+- The web app reads the Evaluation fields, step two of the expand–contract rename (#170, spec #146).
+  The Game viewer parses only `best_evaluation`, `second_evaluation` and `evaluation_after` of each
+  judged Move and drops the deprecated copies, so #171 can remove them from the API. In the frontend
+  the position value is `Evaluation` (was `Score`) and a whole set is `EvaluationSet`
+  (`useEvaluationSets`); no frontend identifier or UI text says "score".
 - The backend gates cover the whole dependency rule (#163). `tests/test_dependency_rule.py` checks
   that the domain imports only itself, the standard library and python-chess, and that the
   application imports only the domain, itself, the standard library, anyio and python-chess.

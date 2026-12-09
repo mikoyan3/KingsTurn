@@ -1,6 +1,6 @@
 import type { KeyboardEvent } from 'react'
 import { CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis } from 'recharts'
-import type { Evaluation } from '../api/evaluations.ts'
+import type { EvaluationSet } from '../api/evaluations.ts'
 import {
   ChartContainer,
   ChartTooltip,
@@ -26,18 +26,18 @@ interface Point {
  * point is a Tab stop.
  */
 export function WinningChancesGraph({
-  evaluation,
+  evaluationSet,
   labels,
   selectedPly,
   onSelect,
 }: {
-  evaluation: Evaluation
+  evaluationSet: EvaluationSet
   /** The move list's label of each ply (`1… e5`). */
   labels: ReadonlyMap<number, string>
   selectedPly: number | undefined
   onSelect: (ply: number) => void
 }) {
-  const data: Point[] = evaluation.moves.map((judged) => ({
+  const data: Point[] = evaluationSet.moves.map((judged) => ({
     ply: judged.ply,
     label: labels.get(judged.ply) ?? `Ply ${judged.ply}`,
     white: judged.color === 'white' ? judged.winning_chances_after : -judged.winning_chances_after,

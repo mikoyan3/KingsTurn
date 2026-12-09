@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import { useParams } from 'react-router'
 import { useExperiments } from '@/features/experiments'
-import { useEvaluations, type Evaluation } from './api/evaluations.ts'
+import { useEvaluationSets, type EvaluationSet } from './api/evaluations.ts'
 import { isGameLive, useGame, type Game } from './api/games.ts'
 import { GameBoard } from './components/GameBoard.tsx'
 import { GameSummary } from './components/GameSummary.tsx'
@@ -34,15 +34,15 @@ function GameViewer({ game }: { game: Game }) {
   // Selecting the newest move goes back to following it, so new Turns keep it in view.
   const select = (index: number) => setPinned(index >= moves.length - 1 ? null : index)
   const budget = useTurnBudget(game.experiment_id, move?.turn.agent_id)
-  const evaluations = useEvaluations(game.id, game.status === 'finished')
-  const sets = evaluations.data ?? []
+  const evaluationSets = useEvaluationSets(game.id, game.status === 'finished')
+  const sets = evaluationSets.data ?? []
   // `null` shows the newest set, so one the worker adds later is shown when it arrives.
   const [chosenSet, setChosenSet] = useState<string | null>(null)
-  const evaluation: Evaluation | undefined =
+  const evaluationSet: EvaluationSet | undefined =
     sets.find((candidate) => candidate.id === chosenSet) ?? sets.at(-1)
   const classes = useMemo(
-    () => new Map(evaluation?.moves.map((judged) => [judged.ply, judged.move_class])),
-    [evaluation],
+    () => new Map(evaluationSet?.moves.map((judged) => [judged.ply, judged.move_class])),
+    [evaluationSet],
   )
   const labels = useMemo(
     () => new Map(moves.map(({ turn }) => [turn.ply, moveLabel(turn)])),
@@ -51,7 +51,7 @@ function GameViewer({ game }: { game: Game }) {
   // Off by default: the researcher should not read the Game through the Engine (product design §4).
   const [showBestMove, setShowBestMove] = useState(false)
   const bestMoveSwitchId = useId()
-  const judged = evaluation?.moves.find((candidate) => candidate.ply === move?.turn.ply)
+  const judged = evaluationSet?.moves.find((candidate) => candidate.ply === move?.turn.ply)
   const bestMove = showBestMove && judged ? uciSquares(judged.best_move_uci) : null
   const selectPly = (ply: number) => select(moves.findIndex(({ turn }) => turn.ply === ply))
 
@@ -70,7 +70,7 @@ function GameViewer({ game }: { game: Game }) {
 
   return (
     <Page title={`${game.white_agent.name} vs ${game.black_agent.name}`}>
-      <GameSummary game={game} evaluation={evaluation} />
+      <GameSummary game={game} evaluationSet={evaluationSet} />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,560px)_minmax(0,1fr)]">
         {/* Announces the selected move, so stepping with ← / → is heard, not only seen. */}
         <p aria-live="polite" className="sr-only">
@@ -83,7 +83,7 @@ function GameViewer({ game }: { game: Game }) {
             ghostArrows={move?.ghostArrows ?? []}
             bestMove={bestMove}
           />
-          {evaluation && (
+          {evaluationSet && (
             <label htmlFor={bestMoveSwitchId} className="flex items-center gap-2 text-sm">
               <Switch
                 id={bestMoveSwitchId}
@@ -95,11 +95,11 @@ function GameViewer({ game }: { game: Game }) {
           )}
         </div>
         <div className="flex flex-col gap-6">
-          {evaluation && (
+          {evaluationSet && (
             <label className="flex flex-col gap-1 text-sm">
               <span className="text-muted-foreground">Evaluation set</span>
               <select
-                value={evaluation.id}
+                value={evaluationSet.id}
                 onChange={(event) => setChosenSet(event.target.value)}
                 className="h-8 rounded-md border bg-background px-2 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
               >
@@ -113,9 +113,9 @@ function GameViewer({ game }: { game: Game }) {
             </label>
           )}
           <MoveList moves={moves} selected={selected} onSelect={select} classes={classes} />
-          {evaluation && (
+          {evaluationSet && (
             <WinningChancesGraph
-              evaluation={evaluation}
+              evaluationSet={evaluationSet}
               labels={labels}
               selectedPly={move?.turn.ply}
               onSelect={selectPly}

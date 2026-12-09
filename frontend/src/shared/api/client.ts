@@ -23,12 +23,28 @@ const API_BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? ''
 export class ApiError extends Error {
   readonly status: number
   readonly code: string | null
+  /**
+   * For `validation_failed`: each refused field's message by its path in the request body
+   * (`system_prompt`, `turn_budget.max_model_calls`), so a form can show it at the field.
+   */
+  readonly fields: ReadonlyMap<string, string>
 
-  constructor(status: number, code: string | null, message: string) {
+  constructor(
+    status: number,
+    code: string | null,
+    message: string,
+    fields: ReadonlyMap<string, string> = new Map(),
+  ) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.code = code
+    this.fields = fields
+  }
+
+  /** The API's message for the field at `path`, if it refused that field. */
+  fieldMessage(path: string): string | undefined {
+    return this.fields.get(path)
   }
 }
 
@@ -121,7 +137,17 @@ async function apiError(response: Response, request: string): Promise<ApiError> 
   if (!parsed.success) {
     return new ApiError(response.status, null, `${request} failed: HTTP ${response.status}`)
   }
-  return new ApiError(response.status, parsed.data.code, describe(parsed.data))
+  const problem = parsed.data
+  return new ApiError(response.status, problem.code, describe(problem), fieldMessages(problem))
+}
+
+/** `validation_failed`'s body fields as `path → message` (the leading `body` dropped). */
+function fieldMessages(problem: AnyProblem): Map<string, string> {
+  const fields = new Map<string, string>()
+  for (const { loc, msg } of problem.errors ?? []) {
+    if (loc[0] === 'body' && loc.length > 1) fields.set(loc.slice(1).map(String).join('.'), msg)
+  }
+  return fields
 }
 
 /**

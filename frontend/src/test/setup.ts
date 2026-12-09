@@ -1,7 +1,12 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll } from 'vitest'
 import { server } from './server.ts'
+
+// `findBy…` waits for the DOM, never for a timer (#161), so a longer budget cannot let a wrong
+// screen pass; it only stops a loaded machine from failing the first render of a heavy page
+// (the Game viewer with its board and charts) at Testing Library's default 1 s.
+configure({ asyncUtilTimeout: 5_000 })
 
 beforeAll(() => {
   // A request no handler answers fails the test instead of reaching the real network (MSW 3 calls

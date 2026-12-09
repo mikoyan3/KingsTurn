@@ -1815,17 +1815,20 @@
           },
           "system_prompt": {
             "type": "string",
+            "maxLength": 16000,
             "minLength": 1,
             "title": "System Prompt"
           },
           "turn_message_template": {
             "type": "string",
+            "maxLength": 4000,
             "minLength": 1,
             "title": "Turn Message Template",
             "description": "Placeholders: {fen}, {side_to_move}, {move_number}, {opponent_last_move}."
           },
           "no_tool_call_reminder": {
             "type": "string",
+            "maxLength": 1000,
             "minLength": 1,
             "title": "No Tool Call Reminder"
           },
@@ -2470,17 +2473,20 @@
           },
           "system_prompt": {
             "type": "string",
+            "maxLength": 16000,
             "minLength": 1,
             "title": "System Prompt"
           },
           "turn_message_template": {
             "type": "string",
+            "maxLength": 4000,
             "minLength": 1,
             "title": "Turn Message Template",
             "description": "Placeholders: {fen}, {side_to_move}, {move_number}, {opponent_last_move}."
           },
           "no_tool_call_reminder": {
             "type": "string",
+            "maxLength": 1000,
             "minLength": 1,
             "title": "No Tool Call Reminder"
           },
@@ -2538,8 +2544,10 @@
           },
           "change_note": {
             "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
             "title": "Change Note",
-            "description": "What changed and why. Required, not blank."
+            "description": "What changed and why. Required, not blank; stored stripped."
           }
         },
         "type": "object",
@@ -2608,14 +2616,15 @@
                   "type": "string",
                   "format": "uuid"
                 },
-                "type": "array"
+                "type": "array",
+                "maxItems": 16
               },
               {
                 "type": "null"
               }
             ],
             "title": "Agent Ids",
-            "description": "At least two Agents of the Experiment, each once. Every pairing of them gets ``pairs`` Game pairs, pairings in the order the Agents are given. Omitted: every Agent of the Experiment (a round-robin)."
+            "description": "At least two Agents of the Experiment, each once, at most 16. Every pairing of them gets ``pairs`` Game pairs, pairings in the order the Agents are given. Omitted: every Agent of the Experiment (a round-robin)."
           }
         },
         "type": "object",

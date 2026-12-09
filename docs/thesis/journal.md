@@ -18,6 +18,43 @@ Entry template:
 
 ---
 
+## 2026-12-09 — Harness version and queue requests are bounded; a blank Change note is refused (#152, spec #146)
+
+**Built:** the audit's SEC-2. `HarnessDraftRequest` gets maximum lengths on the system prompt
+(16,000), the Turn message template (4,000) and the no-tool-call reminder (1,000). The Change note is
+stripped, must not be blank and has a 2,000 limit. `agent_ids` on both Game-pair POSTs holds at most
+16. Each limit is a named constant beside its request model, and each refusal is a 422
+`validation_failed` naming the field. The regenerated contract carries the limits as `.max(n)`, and
+the Harness version form reads `maxLength` from it. `ApiError` now carries the field messages of a
+`validation_failed`, so the form shows the API's message under the refused field, not only in the
+alert at the bottom.
+
+**Why this way:** The limits bound Harness content, so they are part of the experimental setup. They
+are recorded in `experiments.md` and research design §14. They are set at 10–45× the longest seeded
+value, so a real Harness experiment never hits them; they stop mistakes. Reading `maxLength` from
+the generated Zod schema means the form and the API cannot drift apart: change a constant, run
+`generate:api`, and the form follows.
+
+**Surprises / problems:**
+
+- **A blank Change note was already refused, with the wrong code.** The application checked it and
+  raised `InvalidHarnessVersion`, so the API answered `invalid_harness_version` with no field name.
+  The existing test only checked for a 422, so it could not tell the difference. The test now asserts
+  `validation_failed` on `change_note`, which turned it red. The application check stays, as a guard
+  for any other caller.
+- **Pydantic's `strip_whitespace` runs before the length checks.** A note of spaces therefore fails
+  `min_length=1`, and the stripped value is what gets stored.
+
+**AI-assisted development notes:** Worked test-first, one slice per limit at the HTTP API against
+Postgres. Each new limit test was red with 201 (stored). The blank-note test was red with
+`invalid_harness_version`, and the Agent-list test with `agent_not_in_experiment`. Then two page
+tests through `<App>` with MSW: the field message shown at the field (red: no accessible
+description), and `maxLength` at input (red: no `maxlength` attribute).
+
+**Open questions:** Should the Name limit (200, from #28) move to the same constants style? Left
+unchanged here. Omitting `agent_ids` still queues every Agent of the Experiment, however many it has.
+That is bounded by the Experiment, not by the request.
+
 ## 2026-12-09 — One SQL repository per port (#165, spec #146)
 
 **Built:** the 927-line `repositories.py`, whose `SqlGameRepository` served four ports, became the
@@ -52,6 +89,33 @@ Evaluation and Game reasons alike, and `main.py` aliased it three times on `app.
   configuration) is possible if it grows.
 - The two `ToolCallReadModel` builders (from JSON and from rows) now sit side by side in
   `game_reads.py`; the audit's Duplicated Code smell is still open.
+## 2026-12-09 — Migrate: the frontend reads the Evaluation fields (#170, spec #146)
+
+**Built:** the second step of the expand–contract rename. The test fixtures now send only
+`best_evaluation`, `second_evaluation` and `evaluation_after`; the Game viewer's six Evaluation tests
+failed (the response no longer matched the generated schema, so the page showed nothing), and went
+green once `features/games/api/evaluations.ts` parsed each judged Move with a schema *picked* from the
+generated `zEvaluatedMoveResponse`, field by field, leaving the deprecated `score` names out. Zod drops
+unknown keys, so the API's deprecated copies are discarded at the boundary. The frontend's `Score`
+alias became `Evaluation`, and what the frontend used to call an `Evaluation` (a whole set) is now
+`EvaluationSet`, matching the glossary.
+
+**Why this way:** the generated contract (ADR-0030) still requires the deprecated fields until #171,
+and it must never be hand-edited. Picking the needed fields in the feature's API module keeps the
+contract untouched while guaranteeing that no component can read a `score` field: the type itself has
+none. A `.omit()` of the old names would have worked too, but would have had to spell "score" in the
+code, and would silently let any future field through.
+
+**Surprises / problems:** no component actually read the Evaluation values yet (the viewer shows
+classes, Winning chances, loss and totals), so the migration was almost entirely in types, names and
+the parse. The real risk was the opposite direction: had the fixtures kept sending both names, the
+tests would never notice the frontend depending on the old ones.
+
+**AI-assisted development notes:** an agent implemented the ticket from the spec brief; the stopgap
+of sending each Evaluation twice in the fixtures (added after #169) was what made the red step possible.
+
+**Open questions:** after #171 the pick could go back to the plain generated schema; keep it if the
+explicit list of read fields proves useful, otherwise simplify.
 
 ## 2026-12-08 — Expand: Evaluation and Turn Tools names in the backend (#169, spec #146)
 

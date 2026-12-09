@@ -4,9 +4,9 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
 import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { App } from '@/app/App.tsx'
-import type { Evaluation } from './api/evaluations.ts'
+import type { EvaluationSet } from './api/evaluations.ts'
 import { GAME_POLL_INTERVAL_MS, type Game, type Turn } from './api/games.ts'
-import { latestEvaluation, olderEvaluation } from '@/test/fixtures/evaluation.ts'
+import { latestEvaluationSet, olderEvaluationSet } from '@/test/fixtures/evaluation.ts'
 import {
   AFTER_E4,
   AFTER_E5,
@@ -31,7 +31,7 @@ beforeAll(() => import('@/features/games'))
  * The rest of the API is the default one (`@/test/server.ts`): healthy, with an idle queue and the
  * recorded Game's Experiment.
  */
-function serveGame(game: Game = recordedGame, evaluations: Evaluation[] = []) {
+function serveGame(game: Game = recordedGame, evaluations: EvaluationSet[] = []) {
   server.use(
     http.get(`/api/games/${game.id}`, () => HttpResponse.json(game)),
     http.get(`/api/games/${game.id}/evaluations`, () => HttpResponse.json(evaluations)),
@@ -290,7 +290,7 @@ describe('Game viewer', () => {
 
 describe('Game viewer with the Referee Evaluations', () => {
   it('marks each judged move with its class symbol, named for screen readers', async () => {
-    serveGame(recordedGame, [olderEvaluation, latestEvaluation])
+    serveGame(recordedGame, [olderEvaluationSet, latestEvaluationSet])
 
     openGame()
 
@@ -307,7 +307,7 @@ describe('Game viewer with the Referee Evaluations', () => {
   })
 
   it('selects a move by clicking its point on the Winning-chances graph', async () => {
-    serveGame(recordedGame, [latestEvaluation])
+    serveGame(recordedGame, [latestEvaluationSet])
     const user = userEvent.setup()
     openGame()
 
@@ -336,7 +336,7 @@ describe('Game viewer with the Referee Evaluations', () => {
   })
 
   it("draws the Referee's best move as an arrow only when it is switched on", async () => {
-    serveGame(recordedGame, [latestEvaluation])
+    serveGame(recordedGame, [latestEvaluationSet])
     const user = userEvent.setup()
     openGame()
     await user.click(await screen.findByRole('button', { name: '1… e5 Mistake' }))
@@ -357,7 +357,7 @@ describe('Game viewer with the Referee Evaluations', () => {
   })
 
   it('sums the Game up: its result, how it ended and the totals of each Agent', async () => {
-    serveGame(recordedGame, [latestEvaluation])
+    serveGame(recordedGame, [latestEvaluationSet])
     openGame()
 
     const summary = await screen.findByRole('region', { name: 'Game summary' })
@@ -417,7 +417,7 @@ describe('Game viewer with the Referee Evaluations', () => {
   })
 
   it('shows the newest Evaluation set and lets an older one be chosen', async () => {
-    serveGame(recordedGame, [olderEvaluation, latestEvaluation])
+    serveGame(recordedGame, [olderEvaluationSet, latestEvaluationSet])
     const user = userEvent.setup()
     openGame()
     const picker = await screen.findByRole('combobox', { name: 'Evaluation set' })
@@ -429,7 +429,7 @@ describe('Game viewer with the Referee Evaluations', () => {
     ).toEqual(['Stockfish 15.1 · 1,000,000 nodes', 'Stockfish 15.1 · 20,000 nodes'])
     expect(screen.getByRole('button', { name: '1… e5 Mistake' })).toBeInTheDocument()
 
-    await user.selectOptions(picker, olderEvaluation.id)
+    await user.selectOptions(picker, olderEvaluationSet.id)
 
     expect(screen.getByRole('button', { name: '1… e5 Inaccuracy' })).toBeInTheDocument()
   })

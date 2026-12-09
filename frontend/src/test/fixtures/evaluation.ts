@@ -1,4 +1,4 @@
-import type { EvaluatedMove, Evaluation, MoveQualityTotals } from '@/features/games'
+import type { EvaluatedMove, EvaluationSet, MoveQualityTotals } from '@/features/games'
 import { recordedGame } from './game.ts'
 
 /**
@@ -24,13 +24,13 @@ function totals(fields: Partial<MoveQualityTotals>): MoveQualityTotals {
 function move(
   fields: Partial<EvaluatedMove> & Pick<EvaluatedMove, 'ply' | 'color' | 'move_uci'>,
 ): EvaluatedMove {
-  const judged = {
-    move_class: 'good' as const,
+  return {
+    move_class: 'good',
     best_move_uci: fields.move_uci,
-    best_score: { centipawns: 30, mate: null },
+    best_evaluation: { centipawns: 30, mate: null },
     second_move_uci: 'd2d4',
-    second_score: { centipawns: 20, mate: null },
-    score_after: { centipawns: -30, mate: null },
+    second_evaluation: { centipawns: 20, mate: null },
+    evaluation_after: { centipawns: -30, mate: null },
     winning_chances_before: 0.05,
     winning_chances_after: 0.05,
     loss: 0,
@@ -38,16 +38,9 @@ function move(
     accuracy: 100,
     ...fields,
   }
-  // The API sends each Evaluation twice while the deprecated `score` names remain (#169 → #171).
-  return {
-    ...judged,
-    best_evaluation: judged.best_score,
-    second_evaluation: judged.second_score,
-    evaluation_after: judged.score_after,
-  }
 }
 
-export const latestEvaluation: Evaluation = {
+export const latestEvaluationSet: EvaluationSet = {
   id: '00000000-0000-4000-8000-00000000e002',
   game_id: recordedGame.id,
   engine: 'Stockfish 15.1',
@@ -100,12 +93,12 @@ export const latestEvaluation: Evaluation = {
 }
 
 /** An older set of the same Game, made with fewer nodes; it calls `e5` only an Inaccuracy. */
-export const olderEvaluation: Evaluation = {
-  ...latestEvaluation,
+export const olderEvaluationSet: EvaluationSet = {
+  ...latestEvaluationSet,
   id: '00000000-0000-4000-8000-00000000e001',
-  settings: { ...latestEvaluation.settings, nodes: 20_000, hash_mb: 16 },
+  settings: { ...latestEvaluationSet.settings, nodes: 20_000, hash_mb: 16 },
   evaluated_at: '2026-12-03T10:18:00Z',
-  moves: latestEvaluation.moves.map((judged) =>
+  moves: latestEvaluationSet.moves.map((judged) =>
     judged.ply === 2 ? { ...judged, move_class: 'inaccuracy', loss: 0.12 } : judged,
   ),
 }
