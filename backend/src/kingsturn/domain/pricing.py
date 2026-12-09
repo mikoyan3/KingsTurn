@@ -79,3 +79,10 @@ PRICE_TABLE_V1 = PriceTable(
 
 # The table new model calls are priced with.
 CURRENT_PRICE_TABLE = PRICE_TABLE_V1
+
+_PRICE_TABLES = {table.version: table for table in (PRICE_TABLE_V1,)}
+
+
+def price_table(version: str) -> PriceTable:
+    """The Price table a stored cost names. Every version ever used is kept, so it is there."""
+    return _PRICE_TABLES[version]

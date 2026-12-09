@@ -894,6 +894,102 @@ settings stay distinguishable. Measured: about 2 s per position in the dev conta
 on repeated searches. CI runs the real-Engine tests on Ubuntu's own `stockfish` package; only the image's
 pinned version produces numbers for the thesis.
 
+## Export bundle
+
+The input to all thesis analysis (product design §8, research design §21): one zip per Experiment, from
+"Download Export bundle" on the Experiment screen (`GET /api/experiments/{id}/export`). The notebooks in
+`analysis/` read it.
+
+### Format `kingsturn.experiment/1` (2026-12-09, #34)
+
+The `format` field of `experiment.json` names the format; any change to a file or column bumps it.
+
+| File | Content |
+| --- | --- |
+| `experiment.json` | The configuration, and every Game's header |
+| `games.pgn` | Every Game that is over, annotated |
+| `moves.csv` | One row per Move, with its judgement |
+| `turns.csv` | One row per Turn, forfeited and aborted ones too |
+| `tool_calls.csv` | One row per tool call, skipped ones too |
+| `model_calls.jsonl` | One JSON object per answered model call, with its raw request and response |
+
+**Rules for every file**
+
+- **Which Games.** Finished and aborted Games are exported in full, in play order. A queued or running
+  Game appears only in `experiment.json`'s `games`. **Results count finished Games only** (§18 of the
+  research design), so filter on `game_status == "finished"` to match the Results tab.
+- **Which Evaluations.** Each Game's oldest Evaluation set, the one the Results tab counts. The judgement
+  columns are empty if the Game has none.
+- **Values.** UTF-8; times are ISO 8601 in UTC (`2026-12-09T21:15:39.818612Z`); money is a USD decimal
+  string without an exponent; an unknown or absent value is empty in CSV and `null` in JSON; booleans are
+  `true` / `false`. CSV texts can hold line breaks, inside quotes.
+- **Joining.** The CSV and JSONL rows start with the same nine columns: `game_id`, `game_status`, `ply`,
+  `move_number`, `color`, `agent_id`, `agent`, `model`, `harness_version` (the last is its name). A Turn
+  is `game_id` + `ply`. A tool call belongs to the model call of its Turn whose `sequence` is the tool
+  call's `model_call_sequence`. `ply` counts from the standard initial position, so a Game from a suite
+  position does not start at 1.
+
+**`experiment.json`**
+
+| Field | Content |
+| --- | --- |
+| `format`, `exported_at` | The format above, and when the bundle was made |
+| `id`, `name`, `spending_cap_usd` | The Experiment |
+| `agents` | `id`, `name`, `model`, `harness_version_id` |
+| `harness_versions` | Each version in full, with its lineage, as `GET /api/harness-versions/{id}` serves it |
+| `opening_suite` | `version` and its `positions` (`name`, `moves_san`, `fen`) |
+| `evaluation_setups` | Each distinct setup the Games were judged with: `engine`, `referee_settings` (`nodes`, `hash_mb`, `threads`, `multipv`), `metric_definitions_version` |
+| `price_tables` | Each Price table the costs used: `version`, `verified`, `usd_per_million_tokens` by Model (`input`, `output`, `reasoning`) |
+| `games` | Every Game: `id`, `white_agent_id`, `black_agent_id`, `start_fen`, `seed`, `status`, `result`, `termination`, `forfeit_reason`, `started_at` (the queue time while queued), `finished_at`, `evaluated_at`, `evaluation_setup` (its index in `evaluation_setups`) |
+
+**`moves.csv`**, after the nine shared columns
+
+| Column | Content |
+| --- | --- |
+| `fen_before`, `game_phase` | The position before the Move and its Game phase |
+| `move_uci`, `move_san` | The Move |
+| `best_move_uci`, `best_centipawns`, `best_mate` | The Referee's best line before the Move, from the mover's view (either centipawns or mate) |
+| `second_move_uci`, `second_centipawns`, `second_mate` | Its second line; empty with one legal move |
+| `after_centipawns`, `after_mate` | The Evaluation after the Move, **from the opponent's view** (mate 0: checkmated) |
+| `move_class` | `great`, `best`, `good`, `inaccuracy`, `mistake` or `blunder` |
+| `winning_chances_before`, `winning_chances_after`, `loss` | Winning chances for the mover (−1 to 1), and their loss |
+| `centipawn_loss`, `accuracy` | 0 to 1000, and 0 to 100 |
+
+**`turns.csv`**, after the nine shared columns
+
+| Column | Content |
+| --- | --- |
+| `fen_before`, `turn_message` | The position, and the Turn message as sent |
+| `outcome` | `move`, `forfeit` or `aborted` |
+| `move_uci`, `move_san`, `forfeit_reason` | The Move, or why the Turn was forfeited |
+| `model_calls`, `tool_calls` | How many of each (skipped tool calls included) |
+| `illegal_move_attempts`, `malformed_tool_calls` | The Strikes |
+| `input_tokens`, `output_tokens`, `reasoning_tokens` | Sums over the model calls; output includes reasoning |
+| `latency_ms`, `cost_usd` | Sums over the model calls; the cost is empty if any call had no price |
+| `note_received`, `note_written`, `note_truncated` | The Notes of the `+memory` layer |
+| `infrastructure_events` | The kinds of the Turn's Infrastructure events in order, separated by spaces |
+
+**`tool_calls.csv`**, after the nine shared columns: `sequence`, `model_call_sequence`, `call_id`, `name`,
+`arguments` (as the Model wrote them), `result` (as the Model was told), `validity`, `illegal_move_kind`,
+`notation_mismatch`, `nul_replaced` (ADR-0017).
+
+**`model_calls.jsonl`**, after the nine shared fields: `sequence`, `input_tokens`, `output_tokens`,
+`reasoning_tokens`, `latency_ms`, `retries`, `finish_reason`, `cost_usd`, `price_table_version`,
+`nul_replaced`, `raw_request`, `raw_response` (both as the exact stored text, not parsed). A failed
+attempt that got no usable answer is an Infrastructure event, not a model call: only its kind is
+exported, in `turns.csv`.
+
+**`games.pgn`**, and the PGN of one Game ("Download PGN" in the Game viewer, `GET /api/games/{id}/pgn`)
+
+- Each judged Move has a comment: `[%eval …]` (the Evaluation after the Move in pawns or `#` moves to
+  mate, **from White's view**, as Lichess writes it), then its class, then the Referee's best move if a
+  better one was there: `{ [%eval -0.60] Inaccuracy. Best was e4. }`. A mating Move has no `[%eval]`.
+- Blunder, Mistake, Inaccuracy and Great also carry the PGN symbols `$4`, `$2`, `$6` and `$3`
+  (`??`, `?`, `?!`, `!!`). Great is KingsTurn's own class, not a chess program's "brilliant".
+- Headers: `Date` (the UTC day the Game started), `Annotator` (the Engine and its nodes), and
+  KingsTurn's own `KingsTurnGameId`, `KingsTurnStatus` and `KingsTurnTermination`. An Aborted Game has
+  the result `*`. A double quote in an Agent's name is written as a single one.
+
 ## Experiments cited in the thesis
 
 | Experiment | Date | Agents | Referee settings | Purpose | Result summary |

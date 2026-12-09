@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 import { useParams } from 'react-router'
-import { useExperiment, useExperimentGames, type Experiment } from './api.ts'
+import { exportBundleUrl, useExperiment, useExperimentGames, type Experiment } from './api.ts'
 import { agentColumns } from './components/agentColumns.tsx'
 import { gameColumns } from './components/gameColumns.tsx'
 import { QueuePairsForm } from './components/QueuePairsForm.tsx'
@@ -10,6 +10,8 @@ import { gameCount, statusLabel } from './status.ts'
 import { DataTable } from '@/shared/components/DataTable.tsx'
 import { Page } from '@/shared/components/Page.tsx'
 import { formatNumber, formatSpend, formatUsd } from '@/shared/lib/format.ts'
+import { cn } from '@/shared/lib/utils.ts'
+import { buttonVariants } from '@/shared/ui/button.tsx'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs.tsx'
 
 /**
@@ -44,6 +46,13 @@ export function ExperimentDetailPage(): ReactElement {
           `Opening suite ${shown.opening_suite} · Spend ` +
           `${formatSpend(Number(shown.spend_usd))} of ${formatUsd(Number(shown.spending_cap_usd))}`}
       </p>
+      <a
+        href={exportBundleUrl(shown.id)}
+        download
+        className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'self-start')}
+      >
+        Download Export bundle
+      </a>
       <Tabs defaultValue="agents">
         <TabsList>
           <TabsTrigger value="agents">Agents</TabsTrigger>

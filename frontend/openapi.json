@@ -987,6 +987,135 @@
         }
       }
     },
+    "/api/games/{game_id}/pgn": {
+      "get": {
+        "tags": [
+          "exports"
+        ],
+        "summary": "Download Game Pgn",
+        "description": "The Game as a PGN file, annotated with its first Evaluation set's Evaluations and classes.\n\nNot annotated if the Game has no Evaluation set. A Game not yet over has the Moves so far and\nthe result ``*``.",
+        "operationId": "download_game_pgn_api_games__game_id__pgn_get",
+        "parameters": [
+          {
+            "name": "game_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Game Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/x-chess-pgn": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem Details with `code` `no_such_game`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Problem Details with `code` `no_database`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem Details with `code` `validation_failed` and the wrong fields.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/experiments/{experiment_id}/export": {
+      "get": {
+        "tags": [
+          "exports"
+        ],
+        "summary": "Export Experiment",
+        "description": "The Experiment's Export bundle: a zip of its configuration and all its Games that are over.\n\n``experiment.json``, ``games.pgn``, ``moves.csv``, ``turns.csv``, ``tool_calls.csv`` and\n``model_calls.jsonl``; every column is documented in docs/thesis/experiments.md.",
+        "operationId": "export_experiment_api_experiments__experiment_id__export_get",
+        "parameters": [
+          {
+            "name": "experiment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Experiment Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem Details with `code` `no_such_experiment`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Problem Details with `code` `no_database`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem Details with `code` `validation_failed` and the wrong fields.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/experiments/{experiment_id}/game-pairs": {
       "post": {
         "tags": [

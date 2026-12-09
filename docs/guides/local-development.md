@@ -42,6 +42,7 @@ this deletes all local data).
 | Backend coverage | `uv run pytest --cov` fails below the floor `fail_under` in `pyproject.toml` (93%, #163); CI and `scripts/check.sh` run it this way |
 | Frontend | `cd frontend; npm run lint; npm run format:check; npm run typecheck; npm test; npm run build` (`npm run format` applies Prettier) |
 | API contract (after a backend API change) | `cd frontend; npm run generate:api`, then commit `frontend/openapi.json` and `frontend/src/shared/api/generated/` (ADR-0030; `bash scripts/check_api_contract.sh` checks they are current, as CI does) |
+| Analysis notebooks | `cd analysis; uv run pytest` (runs each notebook on `sample-bundle.zip`; see `analysis/README.md`) |
 | Production images | `docker build --target runtime -t kingsturn-api backend` (same for `frontend`) |
 | What CI runs | `.github/workflows/ci.yml` — same commands, plus a Compose smoke test |
 

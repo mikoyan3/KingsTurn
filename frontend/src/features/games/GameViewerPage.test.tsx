@@ -70,6 +70,17 @@ describe('Game viewer', () => {
     )
     expect(screen.getByRole('figure', { name: 'Board' })).toHaveTextContent(`FEN: ${AFTER_NF3}`)
   })
+
+  it('downloads the Game as PGN', async () => {
+    serveGame()
+
+    openGame()
+
+    const link = await screen.findByRole('link', { name: 'Download PGN' })
+    expect(link).toHaveAttribute('href', `/api/games/${recordedGame.id}/pgn`)
+    expect(link).toHaveAttribute('download')
+  })
+
   it('steps through the Game with the arrow keys, showing each move and its ghost arrows', async () => {
     serveGame()
     const user = userEvent.setup()

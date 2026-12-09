@@ -108,6 +108,9 @@ backend/src/kingsturn/
                  leaderboard and head-to-head matrix, #31; per-phase Accuracy, tool use, tool
                  sequences, Illegal attempts by move number, #32); spending_report (the Spending
                  screen and an Experiment's Cost tab: where the credit went, #33);
+                 export_bundle (an Experiment as one zip, #34), with export_configuration (its
+                 experiment.json) and export_rows (its CSV and JSONL columns); annotated_pgn (a Game
+                 as PGN with Evaluations and move classes, #34);
                  game_read_model (the Game read model: a Game with its Turns and their trace, read
                  back with its totals, #105);
                  ports/: model_client (ModelClient, async, ADR-0015), tools (ToolServer, ToolSession,
@@ -127,7 +130,8 @@ backend/src/kingsturn/
                  stop and resume), evaluations (evaluate a Game, list its Evaluation sets),
                  harness_versions (list, read, preview, new version, diff, export), results (an
                  Experiment's leaderboard and head-to-head matrix, #31), spending (the Spending
-                 screen's `/spending` and the Cost tab's `/experiments/{id}/cost`, #33).
+                 screen's `/spending` and the Cost tab's `/experiments/{id}/cost`, #33), exports (the
+                 Export bundle `/experiments/{id}/export` and a Game's `/games/{id}/pgn`, #34).
                  game_responses.py: the response models of games, queue and harness_versions (#165).
                  dependencies.py: repositories, clock, Model client and Referee as typed Depends
                  providers, the only reader of app.state (#150); no persistence tables are imported
@@ -520,7 +524,13 @@ flowchart LR
   `test_a_game_covering_every_trace_field_family_is_served_exactly_as_before` pins the JSON byte for byte.
 - **Adding a trace field** touches, in order: the domain record, the table and migration, the mapping in
   `repositories/turn_rows.py` and `repositories/game_reads.py` (with NUL replacement if it is text), the read model, and one line of the HTTP response.
-  No logic lives in the HTTP adapter.
+  No logic lives in the HTTP adapter. To export it too, add the column in `application/export_rows.py` and
+  bump `EXPORT_FORMAT`.
+- **Read model to Export bundle (#34).** `write_export_bundle` (`application/export_bundle.py`) reads the
+  Experiment's Games one at a time, so an Experiment never has to fit in memory. `model_calls.jsonl`, the
+  largest file, is compressed straight into the zip; the PGN and CSV files grow in a temporary folder and
+  are added after it. The route sends the zip only once it is complete, so a failure answers with an error
+  instead of a truncated file. Format: `docs/thesis/experiments.md`, "Export bundle".
 - **Configuration.** The same shape serves the configuration. `ConfigurationRepository.list_experiments()`
   returns `ExperimentReadModel` values (an Experiment's id, name and its Agents, which are domain values
   with their domain Harness version), oldest Experiment first. `GET /api/experiments` and the Agent and
@@ -828,6 +838,7 @@ fake Model client. Nothing in the Agent loop, the Game runner or the HTTP adapte
   test module imports another, #162): `fakes.py` (`FakeModelClient`, `GatedModelClient`,
   `FakeClock`, `FakeReferee`), `app_client.py` (the one builder of the app under test, and the
   requests the API tests share), `known_games.py` (Fool's mate and its Referee lines),
+  `played_experiment.py` (three known Games, played and evaluated),
   `trace_records.py` (typed builders of trace records), `tool_turns.py` (one Turn through a Tool
   set), `clocks.py`, `game_seats.py` and `in_memory_games.py`; a contract suite every `ModelClient`
   must pass (`test_model_client_contract.py`), hypothesis property tests for the chess rules

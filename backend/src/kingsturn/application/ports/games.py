@@ -229,7 +229,7 @@ class GameRepository(Protocol):
         """A Game with its Agents, result, PGN and every stored Turn with its trace, or ``None``.
 
         The read model (CONTEXT.md: Game read model): what the HTTP API serves and the Export
-        bundle will be built from. A running Game reads with the Turns stored so far (#105).
+        bundle are built from. A running Game reads with the Turns stored so far (#105).
         """
         ...
 

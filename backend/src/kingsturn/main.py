@@ -15,6 +15,7 @@ from kingsturn.adapters.engine.stockfish import StockfishReferee, find_stockfish
 from kingsturn.adapters.http import (
     evaluations,
     experiments,
+    exports,
     games,
     harness_versions,
     health,
@@ -237,6 +238,7 @@ def create_app(
     app.include_router(spending.router, prefix="/api")
     app.include_router(games.router, prefix="/api")
     app.include_router(evaluations.router, prefix="/api")
+    app.include_router(exports.router, prefix="/api")
     app.include_router(queue.router, prefix="/api")
     app.include_router(harness_versions.router, prefix="/api")
     app.include_router(models.router, prefix="/api")

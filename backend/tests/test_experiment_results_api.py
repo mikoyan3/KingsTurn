@@ -1,17 +1,10 @@
 """An Experiment's results (#31, seam 1): the leaderboard and the head-to-head matrix.
 
-Three Games are played by the worker with the fake Model against real PostgreSQL, and evaluated
-with the scripted fake Referee (``known_games.FOOLS_MATE_LINES``), so no Stockfish is needed:
-
-- g1: G (gpt-4.1-mini) White, L (Llama) Black, Fool's mate: L wins.
-- g2: L White, G Black, Fool's mate again, but G first tries the illegal ``e4``: G wins.
-- g3: L White plays ``f3``, then G tries ``e4`` three times and forfeits: L wins.
-
-Every expected value is worked by hand below from the fake's fixed replies (100 input and 20
-output tokens, 5 ms per model call), the Price table and the Referee's scripted lines.
+The three Games g1, g2 and g3 are the ones ``played_experiment.py`` lists. Every
+expected value is worked by hand below from the fake's fixed replies (100 input and 20 output
+tokens, 5 ms per model call), the Price table and the Referee's scripted lines.
 """
 
-import time
 from collections.abc import Iterator
 from decimal import Decimal
 from typing import Any
@@ -23,52 +16,13 @@ from fakes import FakeModelClient, FakeReferee, Reply, submit_move, tool_call
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.seed import EXPERIMENT_ID, seed_slice_one
 from known_games import FOOLS_MATE, FOOLS_MATE_LINES
-
-G, L = "gpt-4.1-mini", "Llama-3.3-70B-Instruct"
-ILLEGAL = "e4"  # a Black pawn on e7 cannot reach e4
-EVALUATION_TIMEOUT_SECONDS = 10
+from played_experiment import G, L, agent_ids, play, play_three_games, three_games_client
 
 
 @pytest.fixture
 def api(database: Database) -> Iterator[AppClient]:
-    seed_slice_one(database)
-    script = [
-        *("f3", "e5", "g4", "Qh4#"),  # g1
-        *("f3", ILLEGAL, "e5", "g4", "Qh4#"),  # g2
-        *("f3", ILLEGAL, ILLEGAL, ILLEGAL),  # g3
-    ]
-    with app_client(
-        database,
-        FakeModelClient(submit_move(move) for move in script),
-        referee=FakeReferee(FOOLS_MATE_LINES),
-    ) as client:
+    with three_games_client(database) as client:
         yield client
-
-
-def agent_ids(api: AppClient) -> dict[str, str]:
-    experiment = api.get(f"/api/experiments/{EXPERIMENT_ID}").json()
-    return {agent["model"]: agent["id"] for agent in experiment["agents"]}
-
-
-def play(api: AppClient, white: str, black: str) -> str:
-    """Queue one Game, wait until it is over and its Evaluation set is stored; return its id."""
-    ids = agent_ids(api)
-    response = api.post(
-        "/api/games",
-        json={
-            "experiment_id": str(EXPERIMENT_ID),
-            "white_agent_id": ids[white],
-            "black_agent_id": ids[black],
-        },
-    )
-    assert response.status_code == 201, response.text
-    game_id: str = response.json()["id"]
-    wait_until_over(api, game_id)
-    deadline = time.monotonic() + EVALUATION_TIMEOUT_SECONDS
-    while not api.get(f"/api/games/{game_id}/evaluations").json():
-        assert api.polls.wait_for_more(1), "the worker stopped polling"
-        assert time.monotonic() < deadline, "the Game was never evaluated"
-    return game_id
 
 
 def results(api: AppClient) -> dict[str, Any]:
@@ -86,9 +40,7 @@ def row(body: dict[str, Any], model: str) -> dict[str, Any]:
 
 @pytest.fixture
 def played(api: AppClient) -> dict[str, Any]:
-    play(api, G, L)
-    play(api, L, G)
-    play(api, L, G)
+    play_three_games(api)
     return results(api)
 
 
@@ -187,7 +139,7 @@ def test_move_quality_comes_from_each_games_evaluation_set(played: dict[str, Any
 
 
 def test_accuracy_is_the_mean_of_the_agents_per_move_accuracy(api: AppClient) -> None:
-    game_ids = [play(api, G, L), play(api, L, G), play(api, L, G)]
+    game_ids = play_three_games(api)
     ids = agent_ids(api)
     per_move: dict[str, list[float]] = {ids[G]: [], ids[L]: []}
     for game_id in game_ids:
@@ -205,7 +157,7 @@ def test_accuracy_is_the_mean_of_the_agents_per_move_accuracy(api: AppClient) ->
 
 def test_accuracy_by_phase_puts_every_fools_mate_move_in_the_opening(api: AppClient) -> None:
     # Fool's mate never leaves move 2 with all pieces on the board: no middlegame, no endgame.
-    game_ids = [play(api, G, L), play(api, L, G), play(api, L, G)]
+    game_ids = play_three_games(api)
     ids = agent_ids(api)
     per_move: dict[str, list[float]] = {ids[G]: [], ids[L]: []}
     for game_id in game_ids:
@@ -267,9 +219,7 @@ def test_tool_sequences_list_each_turns_calls_in_order_most_common_first(
 def test_the_head_to_head_matrix_counts_each_agents_results_against_each_other(
     api: AppClient,
 ) -> None:
-    play(api, G, L)
-    play(api, L, G)
-    play(api, L, G)
+    play_three_games(api)
     ids = agent_ids(api)
 
     cells = results(api)["head_to_head"]

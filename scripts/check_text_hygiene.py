@@ -11,7 +11,18 @@ import subprocess
 import sys
 from pathlib import Path
 
-BINARY_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".ico", ".webp", ".woff", ".woff2", ".bin"}
+BINARY_SUFFIXES = {
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".gif",
+    ".ico",
+    ".webp",
+    ".woff",
+    ".woff2",
+    ".bin",
+    ".zip",
+}
 
 
 def tracked_files() -> list[str]:

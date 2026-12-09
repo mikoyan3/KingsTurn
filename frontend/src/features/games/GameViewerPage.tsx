@@ -3,15 +3,17 @@ import { useParams } from 'react-router'
 import { useExperiments } from '@/features/experiments'
 import { useEvaluationSets, type EvaluationSet } from './api/evaluations.ts'
 import { isGameLive, type Game, type LiveGame } from './api/game.ts'
-import { useGame } from './api/games.ts'
+import { gamePgnUrl, useGame } from './api/games.ts'
 import { GameBoard } from './components/GameBoard.tsx'
 import { GameSummary } from './components/GameSummary.tsx'
 import { MoveList } from './components/MoveList.tsx'
 import { TurnTrace } from './components/TurnTrace.tsx'
 import { WinningChancesGraph } from './components/WinningChancesGraph.tsx'
 import { Page } from '@/shared/components/Page.tsx'
+import { buttonVariants } from '@/shared/ui/button.tsx'
 import { Switch } from '@/shared/ui/switch.tsx'
 import { formatDateTime, formatNumber } from '@/shared/lib/format.ts'
+import { cn } from '@/shared/lib/utils.ts'
 import { moveLabel, replayGame, uciSquares } from './replay.ts'
 import { toolCallSummary } from './toolCalls.ts'
 import { useMoveSelection } from './useMoveSelection.ts'
@@ -52,6 +54,13 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
         evaluationSet={evaluationSet}
         evaluationSetsError={evaluationSets.error}
       />
+      <a
+        href={gamePgnUrl(game.id)}
+        download
+        className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'self-start')}
+      >
+        Download PGN
+      </a>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,560px)_minmax(0,1fr)]">
         {/* Announces the selected move, so stepping with ← / → is heard, not only seen. */}
         <p aria-live="polite" className="sr-only">
