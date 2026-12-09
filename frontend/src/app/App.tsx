@@ -1,7 +1,7 @@
 import { type QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { lazy, Suspense, type ReactElement } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router'
-import { ExperimentsPage } from '@/features/experiments'
+import { ExperimentDetailPage, ExperimentsPage, NewExperimentPage } from '@/features/experiments'
 import { HarnessesPage } from '@/features/harness-versions'
 import { ModelsPage } from '@/features/models'
 import { AppShell } from './AppShell.tsx'
@@ -36,6 +36,8 @@ export function App({ queryClient }: Readonly<{ queryClient: QueryClient }>): Re
         <Routes>
           <Route element={<AppShell />}>
             <Route index element={<ExperimentsPage />} />
+            <Route path="experiments/new" element={<NewExperimentPage />} />
+            <Route path="experiments/:experimentId" element={<ExperimentDetailPage />} />
             <Route path="harnesses" element={<HarnessesPage />} />
             <Route path="models" element={<ModelsPage />} />
             <Route path="spending" element={<SpendingPage />} />

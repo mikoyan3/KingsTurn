@@ -2,3 +2,4 @@
 // Other code imports from here only; everything else in this folder is internal.
 export { HarnessesPage } from './HarnessesPage.tsx'
 export type { HarnessVersion, TurnBudget } from './api.ts'
+export { useHarnessVersions } from './api.ts'

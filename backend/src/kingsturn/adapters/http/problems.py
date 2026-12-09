@@ -24,6 +24,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response
 
 from kingsturn.adapters.http.dependencies import NoDatabase, NoModelClient, NoReferee
+from kingsturn.application.experiments import InvalidExperiment
 from kingsturn.application.game_evaluation import GameNotEvaluable
 from kingsturn.application.game_queue import (
     AgentNotInExperiment,
@@ -32,6 +33,7 @@ from kingsturn.application.game_queue import (
     NoSuchExperiment,
 )
 from kingsturn.application.harness_versions import InvalidHarnessVersion, UnknownHarnessVersion
+from kingsturn.application.ports.experiments import ExperimentNameTaken
 from kingsturn.application.ports.games import IdempotencyKeyReused, NoSuchGame
 from kingsturn.application.ports.harness_versions import HarnessVersionNameTaken
 from kingsturn.application.ports.pages import UnknownCursor
@@ -54,6 +56,8 @@ ProblemCode = Literal[
     "invalid_harness_version",
     "game_not_finished",
     "harness_version_name_taken",
+    "invalid_experiment",
+    "experiment_name_taken",
     "idempotency_key_reused",
     "invalid_cursor",
     "validation_failed",
@@ -109,6 +113,8 @@ GAME_NOT_FINISHED = ProblemType(
 HARNESS_VERSION_NAME_TAKEN = ProblemType(
     "harness_version_name_taken", 409, "Harness version name taken"
 )
+INVALID_EXPERIMENT = ProblemType("invalid_experiment", 422, "Invalid Experiment")
+EXPERIMENT_NAME_TAKEN = ProblemType("experiment_name_taken", 409, "Experiment name taken")
 IDEMPOTENCY_KEY_REUSED = ProblemType(
     "idempotency_key_reused",
     422,
@@ -149,6 +155,8 @@ _EXCEPTIONS: dict[type[Exception], ProblemType] = {
     InvalidHarnessVersion: INVALID_HARNESS_VERSION,
     GameNotEvaluable: GAME_NOT_FINISHED,
     HarnessVersionNameTaken: HARNESS_VERSION_NAME_TAKEN,
+    InvalidExperiment: INVALID_EXPERIMENT,
+    ExperimentNameTaken: EXPERIMENT_NAME_TAKEN,
     IdempotencyKeyReused: IDEMPOTENCY_KEY_REUSED,
     UnknownCursor: INVALID_CURSOR,
 }

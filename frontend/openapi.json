@@ -53,7 +53,7 @@
     "/api/experiments": {
       "get": {
         "tags": [
-          "games"
+          "experiments"
         ],
         "summary": "List Experiments",
         "description": "The Experiments with their Agents and Harness versions, oldest first.\n\nEvery one without ``limit``; with it, a page, and a ``Link`` header to the next (ADR-0031).",
@@ -116,6 +116,330 @@
           },
           "422": {
             "description": "Problem Details with `code` `invalid_cursor`. Or `validation_failed` with the wrong fields.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationProblem"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Problem Details with `code` `no_database`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "experiments"
+        ],
+        "summary": "New Experiment",
+        "description": "Create an Experiment, reusing or creating one Agent per Model x Harness version pair.\n\n422 for a Model outside the Lineup, an unknown Opening suite or a pair given twice; 404 if a\nHarness version does not exist; 409 if the name is taken.",
+        "operationId": "new_experiment_api_experiments_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewExperimentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperimentResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem Details with `code` `no_such_harness_version`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Problem Details with `code` `experiment_name_taken`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem Details with `code` `invalid_experiment`. Or `validation_failed` with the wrong fields.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationProblem"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Problem Details with `code` `no_database`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/experiments/{experiment_id}": {
+      "get": {
+        "tags": [
+          "experiments"
+        ],
+        "summary": "Get Experiment",
+        "description": "One Experiment, as the list shows it: Agents, Games by status, spend and status.",
+        "operationId": "get_experiment_api_experiments__experiment_id__get",
+        "parameters": [
+          {
+            "name": "experiment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Experiment Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperimentResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem Details with `code` `no_such_experiment`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Problem Details with `code` `no_database`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem Details with `code` `validation_failed` and the wrong fields.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/experiments/{experiment_id}/games": {
+      "get": {
+        "tags": [
+          "experiments"
+        ],
+        "summary": "List Experiment Games",
+        "description": "The Experiment's Games in the order the worker plays them, with Agents, status, result.\n\nEvery one without ``limit``; with it, a page, and a ``Link`` header to the next (ADR-0031).",
+        "operationId": "list_experiment_games_api_experiments__experiment_id__games_get",
+        "parameters": [
+          {
+            "name": "experiment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Experiment Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The most items to serve. Omitted: every item, in one response. When more follow, the `Link` header has the URL of the next page (`rel=\"next\"`).",
+              "title": "Limit"
+            },
+            "description": "The most items to serve. Omitted: every item, in one response. When more follow, the `Link` header has the URL of the next page (`rel=\"next\"`)."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Where the page starts: copied from the previous page's `next` link, never built by hand. Omitted: the first page.",
+              "title": "Cursor"
+            },
+            "description": "Where the page starts: copied from the previous page's `next` link, never built by hand. Omitted: the first page."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GameSummaryResponse"
+                  },
+                  "title": "Response List Experiment Games Api Experiments  Experiment Id  Games Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem Details with `code` `no_such_experiment`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem Details with `code` `invalid_cursor`. Or `validation_failed` with the wrong fields.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationProblem"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Problem Details with `code` `no_database`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/experiments/estimate": {
+      "post": {
+        "tags": [
+          "experiments"
+        ],
+        "summary": "Estimate New Experiment Pairs",
+        "description": "The pre-start estimate of an Experiment not yet created: a round-robin of ``pairs`` Game\npairs among its Agents, against its Spending cap and the global one. Stores nothing.\n\nThe same numbers ``POST /api/experiments/{id}/game-pairs/estimate`` gives for the same\nround-robin once the Experiment exists.",
+        "operationId": "estimate_new_experiment_pairs_api_experiments_estimate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewExperimentEstimateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendEstimateResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem Details with `code` `no_such_harness_version`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem Details with `code` `invalid_experiment`, `cannot_schedule`. Or `validation_failed` with the wrong fields.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1256,6 +1580,47 @@
         "title": "AccessCheckResponse",
         "description": "The Model's result in the last run of the model-access check."
       },
+      "AgentChoiceRequest": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model",
+            "description": "A Model of the Lineup, by its deployment name."
+          },
+          "harness_version_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Harness Version Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "harness_version_id"
+        ],
+        "title": "AgentChoiceRequest",
+        "description": "One Agent, picked as a Model of the Lineup x a Harness version."
+      },
+      "AgentRefResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "AgentRefResponse",
+        "description": "An Agent named in a list: its id and name."
+      },
       "AgentResponse": {
         "properties": {
           "id": {
@@ -1572,6 +1937,18 @@
             },
             "type": "array",
             "title": "Agents"
+          },
+          "games": {
+            "$ref": "#/components/schemas/GameCountsResponse"
+          },
+          "spend_usd": {
+            "type": "string",
+            "title": "Spend Usd",
+            "description": "USD of every priced model call stored in its Games so far (a decimal string). Unpriced calls add nothing, and a Turn being played is not yet counted."
+          },
+          "status": {
+            "$ref": "#/components/schemas/ExperimentStatus",
+            "description": "``new``: no Game queued yet; ``active``: a Game is queued or running; ``idle``: Games played, none waiting."
           }
         },
         "type": "object",
@@ -1580,10 +1957,23 @@
           "name",
           "opening_suite",
           "spending_cap_usd",
-          "agents"
+          "agents",
+          "games",
+          "spend_usd",
+          "status"
         ],
         "title": "ExperimentResponse",
         "description": "An Experiment and the Agents it includes."
+      },
+      "ExperimentStatus": {
+        "type": "string",
+        "enum": [
+          "new",
+          "active",
+          "idle"
+        ],
+        "title": "ExperimentStatus",
+        "description": "Where an Experiment stands, from its Games. More Game pairs can always be queued.\n\nThe stored and served strings never change."
       },
       "GameAgentResponse": {
         "properties": {
@@ -1608,6 +1998,35 @@
           "model"
         ],
         "title": "GameAgentResponse"
+      },
+      "GameCountsResponse": {
+        "properties": {
+          "queued": {
+            "type": "integer",
+            "title": "Queued"
+          },
+          "running": {
+            "type": "integer",
+            "title": "Running"
+          },
+          "finished": {
+            "type": "integer",
+            "title": "Finished"
+          },
+          "aborted": {
+            "type": "integer",
+            "title": "Aborted"
+          }
+        },
+        "type": "object",
+        "required": [
+          "queued",
+          "running",
+          "finished",
+          "aborted"
+        ],
+        "title": "GameCountsResponse",
+        "description": "How many of an Experiment's Games are in each Game status."
       },
       "GameCreatedResponse": {
         "properties": {
@@ -1800,6 +2219,59 @@
         ],
         "title": "GameStatus",
         "description": "Where a Game is in its life: ``queued`` -> ``running`` -> ``finished`` or ``aborted``.\n\nThe values are the strings already stored and served; they must not change, as there is no\nmigration for them."
+      },
+      "GameSummaryResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "white_agent": {
+            "$ref": "#/components/schemas/AgentRefResponse"
+          },
+          "black_agent": {
+            "$ref": "#/components/schemas/AgentRefResponse"
+          },
+          "status": {
+            "$ref": "#/components/schemas/GameStatus"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result",
+            "description": "``1-0``, ``0-1`` or ``1/2-1/2``; ``null`` until over."
+          },
+          "termination": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Termination",
+            "description": "How it ended, e.g. ``checkmate``."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "white_agent",
+          "black_agent",
+          "status",
+          "result",
+          "termination"
+        ],
+        "title": "GameSummaryResponse",
+        "description": "One Game in an Experiment's Games list. ``GET /api/games/{id}`` has the whole Game."
       },
       "HarnessDiffResponse": {
         "properties": {
@@ -2591,6 +3063,103 @@
         ],
         "title": "MoveClass",
         "description": "The class of a Move. The stored strings never change."
+      },
+      "NewExperimentEstimateRequest": {
+        "properties": {
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/AgentChoiceRequest"
+            },
+            "type": "array",
+            "maxItems": 16,
+            "minItems": 1,
+            "title": "Agents",
+            "description": "Each Model x Harness version pair once. A pair that already has an Agent reuses it; a new pair creates one named ``<model> · <harness version name>``."
+          },
+          "opening_suite": {
+            "type": "string",
+            "title": "Opening Suite",
+            "description": "The Opening suite's version, e.g. ``v1``.",
+            "default": "v1"
+          },
+          "spending_cap_usd": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Spending Cap Usd",
+            "description": "The Experiment's Spending cap, USD (a decimal string, cents at most).",
+            "default": "10"
+          },
+          "pairs": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Pairs",
+            "description": "Game pairs per pairing of two Agents."
+          }
+        },
+        "type": "object",
+        "required": [
+          "agents",
+          "pairs"
+        ],
+        "title": "NewExperimentEstimateRequest",
+        "description": "An Experiment not yet created, and how many Game pairs per pairing to estimate."
+      },
+      "NewExperimentRequest": {
+        "properties": {
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/AgentChoiceRequest"
+            },
+            "type": "array",
+            "maxItems": 16,
+            "minItems": 1,
+            "title": "Agents",
+            "description": "Each Model x Harness version pair once. A pair that already has an Agent reuses it; a new pair creates one named ``<model> · <harness version name>``."
+          },
+          "opening_suite": {
+            "type": "string",
+            "title": "Opening Suite",
+            "description": "The Opening suite's version, e.g. ``v1``.",
+            "default": "v1"
+          },
+          "spending_cap_usd": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1000.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Spending Cap Usd",
+            "description": "The Experiment's Spending cap, USD (a decimal string, cents at most).",
+            "default": "10"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "agents",
+          "name"
+        ],
+        "title": "NewExperimentRequest",
+        "description": "A new Experiment: its name, Agents, Opening suite and Spending cap."
       },
       "NewHarnessVersionRequest": {
         "properties": {
@@ -3579,6 +4148,8 @@
               "invalid_harness_version",
               "game_not_finished",
               "harness_version_name_taken",
+              "invalid_experiment",
+              "experiment_name_taken",
               "idempotency_key_reused",
               "invalid_cursor",
               "validation_failed",
@@ -3639,6 +4210,8 @@
               "invalid_harness_version",
               "game_not_finished",
               "harness_version_name_taken",
+              "invalid_experiment",
+              "experiment_name_taken",
               "idempotency_key_reused",
               "invalid_cursor",
               "validation_failed",

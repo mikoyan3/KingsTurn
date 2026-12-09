@@ -22,7 +22,9 @@ from kingsturn.application.game_read_model import (
     TurnInProgressReadModel,
     TurnReadModel,
 )
+from kingsturn.application.ports.games import ExperimentReadModel
 from kingsturn.domain.chess_rules import IllegalMoveKind
+from kingsturn.domain.experiments import ExperimentStatus, GameCounts
 from kingsturn.domain.games import GameStatus
 from kingsturn.domain.harness import (
     Agent,
@@ -120,6 +122,46 @@ class ExperimentResponse(_Response):
         "No Game of it starts if its spend so far plus the Game's estimate would exceed it."
     )
     agents: list[AgentResponse]
+    games: "GameCountsResponse"
+    spend_usd: Decimal = Field(
+        description="USD of every priced model call stored in its Games so far (a decimal "
+        "string). Unpriced calls add nothing, and a Turn being played is not yet counted."
+    )
+    status: ExperimentStatus = Field(
+        description="``new``: no Game queued yet; ``active``: a Game is queued or running; "
+        "``idle``: Games played, none waiting."
+    )
+
+    @classmethod
+    def of(cls, experiment: ExperimentReadModel) -> "ExperimentResponse":
+        return cls(
+            id=experiment.id,
+            name=experiment.name,
+            opening_suite=experiment.opening_suite,
+            spending_cap_usd=experiment.spending_cap_usd,
+            agents=[AgentResponse.of(agent) for agent in experiment.agents],
+            games=GameCountsResponse.of(experiment.games),
+            spend_usd=experiment.spend_usd,
+            status=experiment.games.status,
+        )
+
+
+class GameCountsResponse(_Response):
+    """How many of an Experiment's Games are in each Game status."""
+
+    queued: int
+    running: int
+    finished: int
+    aborted: int
+
+    @classmethod
+    def of(cls, counts: GameCounts) -> "GameCountsResponse":
+        return cls(
+            queued=counts.queued,
+            running=counts.running,
+            finished=counts.finished,
+            aborted=counts.aborted,
+        )
 
 
 class GameCreatedResponse(BaseModel):

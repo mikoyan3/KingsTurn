@@ -56,6 +56,20 @@ class Agent:
     harness: HarnessVersion
 
 
+MAX_AGENT_NAME_CHARS = 200
+"""The longest Agent name (the stored column's length)."""
+
+
+def agent_name(model: str, harness_version_name: str) -> str | None:
+    """The name an Agent is given when an Experiment creates it (#30): ``<model> · <version>``.
+
+    ``None`` when that name would be longer than ``MAX_AGENT_NAME_CHARS``: a Harness version name
+    may itself be that long, so such a pair cannot have an Agent.
+    """
+    name = f"{model} · {harness_version_name}"
+    return name if len(name) <= MAX_AGENT_NAME_CHARS else None
+
+
 @dataclass(frozen=True)
 class TurnSituation:
     """What a Turn message tells the Agent about the position before it calls any Tool."""

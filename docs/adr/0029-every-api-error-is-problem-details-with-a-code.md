@@ -58,6 +58,8 @@ Every API error is [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) Problem De
 | `invalid_harness_version` | 422 | `InvalidHarnessVersion` | The draft could never be played (unknown Tool set, a template that does not render, no change note); `detail` says why. |
 | `game_not_finished` | 409 | `GameNotEvaluable` | Only a finished Game is evaluated. |
 | `harness_version_name_taken` | 409 | `HarnessVersionNameTaken` | Another Harness version has this name. |
+| `invalid_experiment` | 422 | `InvalidExperiment` | The new Experiment could never be played (no name, an unknown Opening suite, a Model outside the Lineup, a Model × Harness version pair given twice, a pair whose new Agent's name would be over 200 characters); `detail` says why (#30). |
+| `experiment_name_taken` | 409 | `ExperimentNameTaken` | Another Experiment has this name (#30). |
 | `idempotency_key_reused` | 422 | `IdempotencyKeyReused` | The `Idempotency-Key` was first sent with a different request; nothing was queued (ADR-0031). |
 | `invalid_cursor` | 422 | `UnknownCursor` | The list's `cursor` names no item of that list (ADR-0031). |
 | `validation_failed` | 422 | FastAPI's `RequestValidationError` | A field is missing, of the wrong type or out of range; `errors` lists each. |

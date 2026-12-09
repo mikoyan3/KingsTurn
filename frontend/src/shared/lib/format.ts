@@ -61,7 +61,12 @@ export function formatSpend(amountUsd: number): string {
   return (amountUsd < 1 ? turnCost : gameCost).format(amountUsd)
 }
 
-/** Cost of one Turn: `0.00123` → `$0.0012`. */
+/** A Spending cap or other whole budget, to the cent: `10` → `$10.00`. */
+export function formatUsd(amountUsd: number): string {
+  return gameCost.format(amountUsd)
+}
+
+/** Cost of one Turn:`0.00123` → `$0.0012`. */
 export function formatTurnCost(amountUsd: number): string {
   return turnCost.format(amountUsd)
 }

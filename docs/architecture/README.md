@@ -86,7 +86,8 @@ backend/src/kingsturn/
                  games: GameStatus, GameSeats, GameEnding, schedule_game_pairs / schedule_round_robin;
                  turns: the Turn record and its trace (TurnOutcome, ToolCallValidity,
                  InfrastructureEventKind), start_turn;
-                 harness: Harness version, Agent, Turn budget, the Turn message; harness_diff;
+                 harness: Harness version, Agent (and agent_name), Turn budget, the Turn message;
+                 harness_diff; experiments: GameCounts and the Experiment status they give;
                  text_tool_calls: the `text` Tool-call protocol's parser; pricing: Price tables;
                  spending: the Spending caps check; opening_suite; opening_book (parses and looks up);
                  referee: Referee settings; move_quality: Move quality metrics v1;
@@ -100,13 +101,16 @@ backend/src/kingsturn/
                  them); game_queue (queueing Games and Game pairs, with seeds and idempotency keys),
                  spending_guard (may the next queued Game start?), game_evaluation (GameEvaluator:
                  a finished Game judged by the Referee), harness_versions (preview, new version);
+                 experiments (creating an Experiment, reusing or creating its Agents; the
+                 pre-start estimate before it exists, #30);
                  game_read_model (the Game read model: a Game with its Turns and their trace, read
                  back with its totals, #105);
                  ports/: model_client (ModelClient, async, ADR-0015), tools (ToolServer, ToolSession,
                  TurnTools), games (ConfigurationRepository with list_experiments returning
                  ExperimentReadModel, #106; GameRepository with read_game returning the read model;
                  GameQueue; SpendRepository, the spend the Spending caps read), evaluations
-                 (EvaluationRepository), harness_versions (HarnessVersionRepository), referee
+                 (EvaluationRepository), harness_versions (HarnessVersionRepository), experiments
+                 (ExperimentRepository: add_experiment, agents_for, list_games, #30), referee
                  (Referee), clock (Clock), pages (UnknownCursor: lists read a page at a time),
                  json_value (JsonValue / JsonObject)
   adapters/
@@ -135,7 +139,9 @@ backend/src/kingsturn/
                  repositories/: one class per port (#165): SqlGameRepository (games.py, with
                  turn_rows.py writing and game_reads.py reading), SqlGameQueue (game_queue.py),
                  SqlSpendRepository (spend.py), SqlEvaluationRepository (evaluations.py),
-                 SqlConfigurationRepository (configuration.py, also the Harness version repository);
+                 SqlConfigurationRepository (configuration.py, also the Harness version repository
+                 and the Experiment repository: creating Experiments with their Agents, an
+                 Experiment's Games list, #30);
                  rows.py (shared row mapping), pages.py (keyset pages); main.py wires each
 ```
 
@@ -169,19 +175,25 @@ frontend/src/
                        draft, checked with the generated NewHarnessVersionRequest schema, #159)
     queue/             index.ts · QueueStatusLine (the Game queue in the app shell) · api.ts
                        (useQueueStatus: polls while a Game is running or queued; useQueueControl)
-    experiments/       index.ts · ExperimentsPage (/) · api.ts (useExperiments)
+    experiments/       index.ts · ExperimentsPage (/: the list) · NewExperimentPage (/experiments/new)
+                       · ExperimentDetailPage (/experiments/:id: tabs Agents, Games, Results, Cost)
+                       · api.ts (an Experiment, its Games, create, the two pre-start estimates,
+                       queue Game pairs) · status.ts (Experiment status labels, Game count) ·
+                       components/ (experiment, Agent and Game columns; QueuePairsForm;
+                       EstimateLine, the pre-start estimate against the caps, #27)
     models/            index.ts · ModelsPage (/models) · api.ts (useModels: the lineup, re-read
-                       on window focus) · components/ (ModelLineupTable, the first
-                       TanStack data table; lineupColumns, its column definitions;
-                       columnMeta.ts, the column `meta` fields; PriceCell, AccessCheckCell)
+                       on window focus) · components/ (lineupColumns, the data table's column
+                       definitions; PriceCell, AccessCheckCell)
   shared/              api/client.ts (the fetch client: every response parsed by its schema) ·
                        api/contract.ts (the generated API contract's schemas and types; the files
                        themselves are in api/generated/, written by `npm run generate:api`, ADR-0030) ·
                        lib/format.ts (the one display formatter:
                        DD-MM-YYYY dates, 24 h times, USD, grouped numbers) · lib/unreachable.ts
                        (exhaustive switches) · lib/utils.ts ·
-                       components/Page.tsx (the screen layout) · ui/ (shadcn/ui primitives, generated
-                       by the shadcn CLI)
+                       components/Page.tsx (the screen layout) · components/DataTable.tsx (the
+                       TanStack data table every list uses, with dataTableFeatures.ts, its one
+                       feature set, and columnMeta.ts, the column `meta` fields; shared since
+                       #30) · ui/ (shadcn/ui primitives, generated by the shadcn CLI)
   test/                setup.ts (starts MSW) · server.ts (the MSW server, its default handlers, and
                        recordRequests) · fixtures/ (one typed fixture per API resource) · nth.ts
   index.css            Tailwind v4 + theme tokens (shadcn CSS variables, light/dark, glass utilities)
@@ -194,7 +206,8 @@ frontend/src/
   `eslint.config.test.ts` checks the rule itself; `npm run lint` runs it in CI and in
   `scripts/check.sh`. Features may depend on each other only through those entry points and without
   cycles: today `games` → `experiments`, `harness-versions`, and `experiments` →
-  `harness-versions`. `games` is loaded only by `App.tsx`'s dynamic `import('@/features/games')`
+  `harness-versions`, `models`, `queue` (the New Experiment form picks Models and Harness versions;
+  queueing Game pairs re-reads the queue status by its `QUEUE_KEY`). `games` is loaded only by `App.tsx`'s dynamic `import('@/features/games')`
   (code splitting below); other code may take its types (`import type`) but not its values. Code moves to `shared/` only once two
   features need it (ARCH-6). New screens (spending, compare) become features of their own.
 - **Models screen (#29):** reads `GET /api/models` (`adapters/http/models.py`). The lineup is the

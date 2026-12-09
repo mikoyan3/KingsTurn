@@ -16,7 +16,8 @@ import { zQueueStatusResponse, type QueueStatusResponse } from '@/shared/api/con
  */
 export type QueueStatus = QueueStatusResponse
 
-const QUEUE_KEY = ['queue'] as const
+/** The queue status's query key: what queues Games (an Experiment's queue form) re-reads it by. */
+export const QUEUE_KEY = ['queue'] as const
 
 /** How often the status is re-read while Games are running or waiting (product design §3). */
 export const QUEUE_POLL_MS = 3000

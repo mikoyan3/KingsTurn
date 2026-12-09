@@ -739,3 +739,39 @@ and `experiments.md` together.
 repository and a port for three rows that change only by decision); calling the check on page load
 (costs tokens and minutes on every visit); a list written into the frontend (it would drift from
 the backend, the rule #143 also follows).
+
+## 17. How Experiments are created, and where they stand
+
+**Question:** The Experiments screens (#30) create Experiments from the UI. Until now the seed made
+every Experiment and its Agents. How are the Agents of a new Experiment made, what does the list
+show as an Experiment's status, and what does the pre-start estimate on the create form estimate?
+
+**Decision:**
+
+- **Agents are made when an Experiment is created**, never on a screen of their own. The researcher
+  picks Model × Harness version pairs. For each pair the API reuses the Agent that already plays it,
+  or creates exactly one, named `<model> · <harness version name>` (the seed's naming). The
+  creation is one transaction: a refused Experiment leaves no Agent behind.
+- **Experiment status** is derived from the Experiment's Games, never stored: `new` (no Game yet),
+  `active` (a Game is queued or running), `idle` (Games played, none waiting). There is no "done":
+  more Game pairs can always be queued.
+- **The create form's pre-start estimate** is the estimate of a round-robin of N Game pairs per
+  pairing among the chosen Agents (N defaults to 1), against the Experiment's cap and the global
+  cap. It is computed by the same Spending guard as the queue's estimate, with the Agents the
+  Experiment would reuse, so it gives the same numbers before and after the Experiment is created.
+  Nothing is stored for it.
+
+**Why:**
+
+- **One Agent per pair keeps an Agent's Games together** across Experiments. Ratings stay per
+  Experiment anyway (§12), and an Agent that has played already has a measured cost per Turn, which
+  makes the estimate sharper.
+- **A derived status cannot go stale.** The Games already say whether anything is waiting.
+- **The researcher sees the cost before committing to it.** The cap is chosen on the same form, so
+  the estimate is most useful there; queueing more later shows the same estimate again.
+
+**Rejected:** an Agents screen (an extra step with no decision in it: an Agent *is* its pair); a new
+Agent per Experiment (scatters one configuration's Games); a stored status column (could disagree
+with the Games); an estimate only on the queue form (the cap would be set before the cost is seen);
+creating the Experiment and queueing its first round-robin in one step (queueing spends money and
+stays a separate, explicit act).

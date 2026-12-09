@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 import { useModels } from './api.ts'
-import { ModelLineupTable } from './components/ModelLineupTable.tsx'
+import { lineupColumns } from './components/lineupColumns.tsx'
+import { DataTable } from '@/shared/components/DataTable.tsx'
 import { Page } from '@/shared/components/Page.tsx'
 
 /**
@@ -28,7 +29,9 @@ export function ModelsPage(): ReactElement {
           The lineup has no Models.
         </p>
       )}
-      {models.data && models.data.length > 0 && <ModelLineupTable models={models.data} />}
+      {models.data && models.data.length > 0 && (
+        <DataTable label="Model lineup" columns={lineupColumns} data={models.data} />
+      )}
     </Page>
   )
 }

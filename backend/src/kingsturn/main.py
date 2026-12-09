@@ -12,7 +12,15 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from kingsturn import __version__
 from kingsturn.adapters.engine.stockfish import StockfishReferee, find_stockfish
-from kingsturn.adapters.http import evaluations, games, harness_versions, health, models, queue
+from kingsturn.adapters.http import (
+    evaluations,
+    experiments,
+    games,
+    harness_versions,
+    health,
+    models,
+    queue,
+)
 from kingsturn.adapters.http.problems import install_problem_details
 from kingsturn.adapters.mcp.server import McpToolServer
 from kingsturn.adapters.persistence.database import Database
@@ -206,6 +214,7 @@ def create_app(
         None if repositories is None else repositories.configuration
     )
     app.state.harness_versions = app.state.configuration_repository
+    app.state.experiments = app.state.configuration_repository
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -216,6 +225,7 @@ def create_app(
     # Outermost, so every line written while handling a request carries its ID.
     app.add_middleware(RequestIdMiddleware)
     app.include_router(health.router, prefix="/api")
+    app.include_router(experiments.router, prefix="/api")
     app.include_router(games.router, prefix="/api")
     app.include_router(evaluations.router, prefix="/api")
     app.include_router(queue.router, prefix="/api")

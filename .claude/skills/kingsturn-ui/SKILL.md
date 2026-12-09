@@ -84,12 +84,15 @@ Rules:
 ## Tables
 
 - Use the shadcn data-table pattern on TanStack Table: column definitions in a separate file, sorting
-  on numeric columns, tabular numbers (`tabular-nums`). The reference is the Models screen
-  (`features/models/components/`): `lineupColumns.tsx` and `ModelLineupTable.tsx`. It is
-  **TanStack Table v9**: features are opt-in (`tableFeatures({ rowSortingFeature, … })`),
-  `createColumnHelper<typeof features, Row>()`, `sortFn` (not v8's `sortingFn`), and
-  `<table.FlexRender>`. Most examples online are still v8. A column's rendering (row header, cell
-  classes) goes in its `meta` (`columnMeta.ts`), not in id checks in the table component. Sortable
+  on numeric columns, tabular numbers (`tabular-nums`). Every list renders through the shared
+  `DataTable` (`shared/components/DataTable.tsx`, with `label` naming the table); a feature only
+  defines its columns, as `features/models/components/lineupColumns.tsx` does, with
+  `createColumnHelper<DataTableFeatures, Row>()` and typed as `DataTableColumns<Row>`
+  (`shared/components/dataTableFeatures.ts`, the one feature set: sorting). It is
+  **TanStack Table v9**: features are opt-in (`tableFeatures({ rowSortingFeature, … })`), `sortFn`
+  (not v8's `sortingFn`), and `<table.FlexRender>`. Most examples online are still v8. A column's
+  rendering (row header, cell classes) goes in its `meta` (`shared/components/columnMeta.ts`), not
+  in id checks in the table component. Sortable
   headers are buttons, and the `<th>` carries `aria-sort`.
 - Rates are shown per 100 moves or per 100 Turns, labelled with the unit.
 - Heatmaps (Agent × Tool) and the head-to-head matrix are tables with a colour-scaled cell background,

@@ -3,6 +3,8 @@
 Characterization tests: the JSON in ``fixtures/golden/experiments_slice_one.json`` was captured from
 ``main`` before the HTTP adapter read the configuration through the configuration repository port
 (#106), and it must stay byte for byte the same. The seeded ids are fixed, so nothing is normalised.
+It was regenerated once, in #30, which added ``games``, ``spend_usd`` and ``status`` to each
+Experiment; every field it had before kept its value.
 """
 
 from pathlib import Path

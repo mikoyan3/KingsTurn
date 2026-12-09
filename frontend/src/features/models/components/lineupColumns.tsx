@@ -1,33 +1,17 @@
-import {
-  createColumnHelper,
-  createSortedRowModel,
-  rowSortingFeature,
-  sortFn_basic,
-  tableFeatures,
-  type ColumnDef,
-} from '@tanstack/react-table'
+import { createColumnHelper } from '@tanstack/react-table'
 import type { Model } from '../api.ts'
 import { AccessCheckCell } from './AccessCheckCell.tsx'
-import './columnMeta.ts'
 import { PriceCell } from './PriceCell.tsx'
+import type { DataTableColumns, DataTableFeatures } from '@/shared/components/dataTableFeatures.ts'
 
-/** What the lineup table can do: sort, client-side (TanStack Table v9 features are opt-in). */
-export const lineupFeatures = tableFeatures({
-  rowSortingFeature,
-  sortedRowModel: createSortedRowModel(),
-  sortFns: { basic: sortFn_basic },
-})
-
-type LineupFeatures = typeof lineupFeatures
-
-const column = createColumnHelper<LineupFeatures, Model>()
+const column = createColumnHelper<DataTableFeatures, Model>()
 
 /**
  * The lineup's columns, in display order. Only Tier sorts: it is the one numeric column, and the
  * lineup is short enough to read in the API's order otherwise. Each column's `meta`
- * (`columnMeta.ts`) says how its cells render: the deployment is the row header.
+ * (`@/shared/components/columnMeta.ts`) says how its cells render: the deployment is the row header.
  */
-export const lineupColumns: ColumnDef<LineupFeatures, Model>[] = column.columns([
+export const lineupColumns: DataTableColumns<Model> = column.columns([
   column.accessor('deployment', {
     header: 'Deployment',
     enableSorting: false,
