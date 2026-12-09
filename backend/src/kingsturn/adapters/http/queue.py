@@ -16,7 +16,7 @@ from kingsturn.adapters.http.dependencies import (
     SeedSourceDep,
     SpendingGuardDep,
 )
-from kingsturn.adapters.http.games import GameCreatedResponse
+from kingsturn.adapters.http.game_responses import GameCreatedResponse
 from kingsturn.adapters.http.problems import problem_responses
 from kingsturn.application.game_queue import plan_game_pairs, queue_game_pairs
 from kingsturn.application.ports.games import GameQueue, QueueStatus

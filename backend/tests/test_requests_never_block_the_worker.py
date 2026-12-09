@@ -31,6 +31,7 @@ from kingsturn.adapters.http.dependencies import (
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.repositories import (
     SqlConfigurationRepository,
+    SqlEvaluationRepository,
     SqlGameRepository,
 )
 from kingsturn.adapters.persistence.seed import seed_slice_one
@@ -182,7 +183,7 @@ def test_the_worker_keeps_polling_while_an_evaluation_is_being_stored(
     game_id = post_game(api)["id"]
     assert api.post("/api/queue/resume").status_code == 200
     assert wait_until_over(api, game_id)["status"] == "finished"
-    held = gate(api, evaluation_repository, SqlGameRepository(database), "add_evaluation")
+    held = gate(api, evaluation_repository, SqlEvaluationRepository(database), "add_evaluation")
 
     response = assert_worker_polls_while_held(
         api, held, lambda client: client.post(f"/api/games/{game_id}/evaluations")

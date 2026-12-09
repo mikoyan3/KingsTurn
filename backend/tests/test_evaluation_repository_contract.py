@@ -14,10 +14,10 @@ import pytest
 from game_seats import START, Seats, in_memory_seats, postgres_seats, queue_one
 from in_memory_games import InMemoryGameRepository
 from kingsturn.adapters.persistence.database import Database
-from kingsturn.adapters.persistence.repositories import SqlGameRepository
 from kingsturn.domain.evaluations import EvaluatedMove, GameEvaluation
 from kingsturn.domain.move_quality import Evaluation, MoveClass, MoveJudgement
 from kingsturn.domain.referee import REFEREE_SETTINGS_V1, RefereeSettings
+from sql_ports import SqlPorts
 
 AT0 = datetime(2026, 12, 7, 12, 0, tzinfo=UTC)
 
@@ -45,7 +45,7 @@ def store(request: pytest.FixtureRequest) -> Store:
     if request.param == "in_memory":
         return Store(InMemoryGameRepository(), in_memory_seats())
     database: Database = request.getfixturevalue("database")
-    return Store(SqlGameRepository(database), postgres_seats(database))
+    return Store(SqlPorts(database), postgres_seats(database))
 
 
 def evaluation(game_id: UUID, *, evaluated_at: datetime = AT0, **changes: Any) -> GameEvaluation:

@@ -54,6 +54,40 @@ description), and `maxLength` at input (red: no `maxlength` attribute).
 **Open questions:** Should the Name limit (200, from #28) move to the same constants style? Left
 unchanged here. Omitting `agent_ids` still queues every Agent of the Experiment, however many it has.
 That is bounded by the Experiment, not by the request.
+## 2026-12-09 — One SQL repository per port (#165, spec #146)
+
+**Built:** the 927-line `repositories.py`, whose `SqlGameRepository` served four ports, became the
+package `adapters/persistence/repositories/`: `SqlGameRepository` (Games), `SqlGameQueue`,
+`SqlSpendRepository`, `SqlEvaluationRepository` and `SqlConfigurationRepository`, all opening their
+sessions from one `sessionmaker` on `Database`. The Games adapter's row writing (`turn_rows.py`) and
+row reading (`game_reads.py`) got their own modules, so no persistence module is over 300 lines.
+`main.py` builds every adapter once (`SqlRepositories.of(database)`) and hands the same objects to the
+routes and the worker; before, the worker built its own. The Games router's response models moved to
+`adapters/http/game_responses.py`.
+
+**Why this way:** audit GEN-11 and the Divergent Change smell: one class changed for queue, spend,
+Evaluation and Game reasons alike, and `main.py` aliased it three times on `app.state`.
+
+**Surprises / problems:**
+
+- **There was no spend port to split along.** The spend reads (`spend_usd`,
+  `measured_cost_per_turn`) were part of the `GameQueue` port. A spend class alone would not have
+  satisfied `GameQueue`, so the port was split too: `SpendRepository` is new, and `SpendingGuard`
+  takes the queue (for `next_queued`) and the spend separately. The queue's status still shows the
+  spend so far; it shares the SQL (`total_spend_usd`) with the spend adapter instead of copying it.
+- **The contract tests call one object for every port**, because the in-memory double is one object.
+  Their fixtures now get `tests/sql_ports.py`, which hands each call to the one SQL class that
+  implements it, and fails if two would. The assertions did not change.
+- **The OpenAPI document did not move a byte.** Pydantic names schemas by class, not by module, so
+  moving the response models changed nothing the frontend's generated client sees. #156 typed some
+  of the same fields as enums in parallel; the merge carried its changes into the new module.
+
+**Open questions:**
+
+- `game_responses.py` is about 440 lines. It holds only declarations; splitting it (Game trace vs.
+  configuration) is possible if it grows.
+- The two `ToolCallReadModel` builders (from JSON and from rows) now sit side by side in
+  `game_reads.py`; the audit's Duplicated Code smell is still open.
 
 ## 2026-12-08 — Expand: Evaluation and Turn Tools names in the backend (#169, spec #146)
 

@@ -1,9 +1,10 @@
 """Spending caps (#27, research design §9): may the next queued Game start?
 
 The worker asks before every claim; ``GET /api/queue`` asks to show why nothing starts. The check
-reads the spend so far and the Agents' measured cost per Turn from the Game queue, the Experiment's
-cap from the configuration, and leaves the arithmetic to ``domain/spending.py``. Asked only between
-Games, so a Game being played is never cut off: the worst overshoot is that one Game.
+reads the next queued Game from the Game queue, the spend so far and the Agents' measured cost per
+Turn from the spend repository, the Experiment's cap from the configuration, and leaves the
+arithmetic to ``domain/spending.py``. Asked only between Games, so a Game being played is never cut
+off: the worst overshoot is that one Game.
 """
 
 from collections.abc import Sequence
@@ -14,6 +15,7 @@ from kingsturn.application.ports.games import (
     ConfigurationRepository,
     ExperimentReadModel,
     GameQueue,
+    SpendRepository,
 )
 from kingsturn.domain.games import GameSeats
 from kingsturn.domain.pricing import CURRENT_PRICE_TABLE, PriceTable, total_cost
@@ -60,12 +62,14 @@ class SpendingGuard:
     def __init__(
         self,
         queue: GameQueue,
+        spend: SpendRepository,
         configuration: ConfigurationRepository,
         *,
         global_cap_usd: Decimal,
         price_table: PriceTable = CURRENT_PRICE_TABLE,
     ) -> None:
         self._queue = queue
+        self._spend = spend
         self._configuration = configuration
         self._global_cap_usd = global_cap_usd
         self._price_table = price_table
@@ -88,7 +92,7 @@ class SpendingGuard:
         where they have played, else from a typical Turn priced with the Price table.
         """
         agent_ids = {agent.id for seats in planned for agent in (seats.white, seats.black)}
-        measured = self._queue.measured_cost_per_turn(agent_ids)
+        measured = self._spend.measured_cost_per_turn(agent_ids)
         costs = [
             estimate_game_cost(
                 seats.white,
@@ -102,9 +106,9 @@ class SpendingGuard:
             games=len(planned),
             estimate_usd=total_cost(costs),
             price_table_version=self._price_table.version,
-            experiment_spend_usd=self._queue.spend_usd(experiment.id),
+            experiment_spend_usd=self._spend.spend_usd(experiment.id),
             experiment_cap_usd=experiment.spending_cap_usd,
-            global_spend_usd=self._queue.spend_usd(),
+            global_spend_usd=self._spend.spend_usd(),
             global_cap_usd=self._global_cap_usd,
         )
 
@@ -124,7 +128,7 @@ class SpendingGuard:
         experiment = self._configuration.get_experiment(seats.experiment_id)
         if experiment is None:  # a Game's Experiment always exists (foreign key)
             return "The next Game's Experiment does not exist."
-        measured = self._queue.measured_cost_per_turn([seats.white.id, seats.black.id])
+        measured = self._spend.measured_cost_per_turn([seats.white.id, seats.black.id])
         return check_spending_caps(
             estimate=estimate_game_cost(
                 seats.white,
@@ -132,8 +136,8 @@ class SpendingGuard:
                 measured_cost_per_turn=measured,
                 price_table=self._price_table,
             ),
-            experiment_spend=self._queue.spend_usd(seats.experiment_id),
+            experiment_spend=self._spend.spend_usd(seats.experiment_id),
             experiment_cap=experiment.spending_cap_usd,
-            global_spend=self._queue.spend_usd(),
+            global_spend=self._spend.spend_usd(),
             global_cap=self._global_cap_usd,
         )
