@@ -1,10 +1,12 @@
 import type { EvaluationSet, MoveClass, MoveQualityTotals } from '../api/evaluations.ts'
-import type { Game } from '../api/games.ts'
-import { formatNumber } from '@/shared/lib/format.ts'
+import type { ReactElement } from 'react'
+import type { Game } from '../api/game.ts'
+import { formatNumber, formatWords } from '@/shared/lib/format.ts'
+import { unreachable } from '@/shared/lib/unreachable.ts'
 import { MOVE_CLASSES } from '../moveClasses.ts'
 
 /** The classes counted in the table, best first; Good is the unmarked rest. */
-const COUNTED: MoveClass[] = ['great', 'best', 'inaccuracy', 'mistake', 'blunder']
+const COUNTED: readonly MoveClass[] = ['great', 'best', 'inaccuracy', 'mistake', 'blunder']
 
 /**
  * The Game in one glance (product design §4): its result, how it ended (with the Forfeit reason),
@@ -16,11 +18,11 @@ export function GameSummary({
   game,
   evaluationSet,
   evaluationSetsError,
-}: {
+}: Readonly<{
   game: Game
   evaluationSet: EvaluationSet | undefined
   evaluationSetsError: Error | null
-}) {
+}>): ReactElement {
   return (
     <section aria-labelledby="game-summary-title" className="flex flex-col gap-3">
       <h2 id="game-summary-title" className="text-sm font-medium">
@@ -28,7 +30,7 @@ export function GameSummary({
       </h2>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         <dt className="text-muted-foreground">Result</dt>
-        <dd className="tabular-nums">{game.result ?? 'Not decided'}</dd>
+        <dd className="tabular-nums">{game.status === 'finished' ? game.result : 'Not decided'}</dd>
         <dt className="text-muted-foreground">Ended by</dt>
         <dd>{ending(game)}</dd>
       </dl>
@@ -45,7 +47,10 @@ export function GameSummary({
   )
 }
 
-function MoveQualityTable({ game, evaluationSet }: { game: Game; evaluationSet: EvaluationSet }) {
+function MoveQualityTable({
+  game,
+  evaluationSet,
+}: Readonly<{ game: Game; evaluationSet: EvaluationSet }>) {
   const rows = [
     {
       name: `${game.white_agent.name} (White)`,
@@ -115,13 +120,21 @@ function MoveQualityTable({ game, evaluationSet }: { game: Game; evaluationSet: 
 
 /** How the Game ended: `Checkmate`, `Forfeit: illegal move limit`, or its status while unended. */
 function ending(game: Game): string {
-  if (game.termination === 'forfeit') return `Forfeit: ${words(game.forfeit_reason ?? 'unknown')}`
-  if (game.termination) return capitalised(words(game.termination))
-  if (game.status === 'aborted') return 'Aborted (no result)'
-  return 'Still being played'
+  switch (game.status) {
+    case 'queued':
+    case 'running':
+      return 'Still being played'
+    case 'aborted':
+      return 'Aborted (no result)'
+    case 'finished':
+      return game.termination === 'forfeit'
+        ? `Forfeit: ${formatWords(game.forfeit_reason ?? 'unknown')}`
+        : capitalised(formatWords(game.termination))
+    default:
+      return unreachable(game)
+  }
 }
 
-const words = (value: string): string => value.replaceAll('_', ' ')
 const capitalised = (value: string): string => value.charAt(0).toUpperCase() + value.slice(1)
 
 function decimal(value: MoveQualityTotals['accuracy'], digits: number): string {

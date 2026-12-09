@@ -1,5 +1,14 @@
-import type { EvaluatedMove, EvaluationSet, MoveQualityTotals } from '@/features/games'
+import type {
+  EvaluatedMoveResponse,
+  EvaluationResponse,
+  TotalsResponse as MoveQualityTotals,
+} from '@/shared/api/contract.ts'
 import { recordedGame } from './game.ts'
+
+// What the API sends, so typed by the contract's response types, not by the viewer's parsed ones.
+// Without the deprecated score copies, which the viewer drops (#171 removes them from the API).
+type EvaluatedMove = Omit<EvaluatedMoveResponse, 'best_score' | 'second_score' | 'score_after'>
+export type EvaluationSet = Omit<EvaluationResponse, 'moves'> & { moves: EvaluatedMove[] }
 
 /**
  * Evaluation sets of the recorded Game (`./game.ts`), shaped like `GET /api/games/{id}/evaluations`.

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   formatDate,
   formatDateTime,
-  formatGameCost,
+  formatWords,
   formatNumber,
   formatSpend,
   formatTime,
@@ -65,16 +65,6 @@ describe('formatSpend', () => {
   })
 })
 
-describe('formatGameCost', () => {
-  it('shows USD with 2 decimals', () => {
-    expect(formatGameCost(0.4567)).toBe('$0.46')
-  })
-
-  it('groups thousands', () => {
-    expect(formatGameCost(1234567)).toBe('$1,234,567.00')
-  })
-})
-
 describe('formatNumber', () => {
   it('groups large numbers with commas', () => {
     expect(formatNumber(1234567)).toBe('1,234,567')
@@ -82,5 +72,11 @@ describe('formatNumber', () => {
 
   it('leaves small numbers alone', () => {
     expect(formatNumber(42)).toBe('42')
+  })
+})
+
+describe('formatWords', () => {
+  it('spells an API identifier as words', () => {
+    expect(formatWords('malformed_tool_call_limit')).toBe('malformed tool call limit')
   })
 })

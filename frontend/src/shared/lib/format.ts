@@ -66,12 +66,12 @@ export function formatTurnCost(amountUsd: number): string {
   return turnCost.format(amountUsd)
 }
 
-/** Cost of one Game (or any larger total): `0.4567` → `$0.46`. */
-export function formatGameCost(amountUsd: number): string {
-  return gameCost.format(amountUsd)
-}
-
 /** Counts and other large numbers: `1234567` → `1,234,567`. */
 export function formatNumber(value: number): string {
   return grouped.format(value)
+}
+
+/** An API identifier as words: `illegal_move_limit` → `illegal move limit`. */
+export function formatWords(identifier: string): string {
+  return identifier.replaceAll('_', ' ')
 }

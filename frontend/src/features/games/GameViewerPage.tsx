@@ -1,8 +1,9 @@
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useId, useState, type ReactElement } from 'react'
 import { useParams } from 'react-router'
 import { useExperiments } from '@/features/experiments'
 import { useEvaluationSets, type EvaluationSet } from './api/evaluations.ts'
-import { isGameLive, useGame, type Game } from './api/games.ts'
+import { isGameLive, type Game, type LiveGame } from './api/game.ts'
+import { useGame } from './api/games.ts'
 import { GameBoard } from './components/GameBoard.tsx'
 import { GameSummary } from './components/GameSummary.tsx'
 import { MoveList } from './components/MoveList.tsx'
@@ -13,9 +14,10 @@ import { Switch } from '@/shared/ui/switch.tsx'
 import { formatDateTime, formatNumber } from '@/shared/lib/format.ts'
 import { moveLabel, replayGame, uciSquares } from './replay.ts'
 import { toolCallSummary } from './toolCalls.ts'
+import { useMoveSelection } from './useMoveSelection.ts'
 
 /** Watch and replay one Game, with the trace of each Turn (product design §3–4). */
-export function GameViewerPage() {
+export function GameViewerPage(): ReactElement {
   const { gameId = '' } = useParams()
   const game = useGame(gameId)
 
@@ -25,14 +27,9 @@ export function GameViewerPage() {
   return <Page title="Game">Loading the Game…</Page>
 }
 
-function GameViewer({ game }: { game: Game }) {
-  const moves = useMemo(() => replayGame(game), [game])
-  // `null` follows the latest Turn, so a running Game stays on its newest move.
-  const [pinned, setPinned] = useState<number | null>(null)
-  const selected = pinned ?? moves.length - 1
-  const move = moves[selected]
-  // Selecting the newest move goes back to following it, so new Turns keep it in view.
-  const select = (index: number) => setPinned(index >= moves.length - 1 ? null : index)
+function GameViewer({ game }: Readonly<{ game: Game }>) {
+  const moves = replayGame(game)
+  const { selected, move, select, selectPly } = useMoveSelection(moves)
   const budget = useTurnBudget(game.experiment_id, move?.turn.agent_id)
   const evaluationSets = useEvaluationSets(game.id, game.status === 'finished')
   const sets = evaluationSets.data ?? []
@@ -40,33 +37,13 @@ function GameViewer({ game }: { game: Game }) {
   const [chosenSet, setChosenSet] = useState<string | null>(null)
   const evaluationSet: EvaluationSet | undefined =
     sets.find((candidate) => candidate.id === chosenSet) ?? sets.at(-1)
-  const classes = useMemo(
-    () => new Map(evaluationSet?.moves.map((judged) => [judged.ply, judged.move_class])),
-    [evaluationSet],
-  )
-  const labels = useMemo(
-    () => new Map(moves.map(({ turn }) => [turn.ply, moveLabel(turn)])),
-    [moves],
-  )
+  const classes = new Map(evaluationSet?.moves.map((judged) => [judged.ply, judged.move_class]))
+  const labels = new Map(moves.map(({ turn }) => [turn.ply, moveLabel(turn)]))
   // Off by default: the researcher should not read the Game through the Engine (product design §4).
   const [showBestMove, setShowBestMove] = useState(false)
   const bestMoveSwitchId = useId()
   const judged = evaluationSet?.moves.find((candidate) => candidate.ply === move?.turn.ply)
   const bestMove = showBestMove && judged ? uciSquares(judged.best_move_uci) : null
-  const selectPly = (ply: number) => select(moves.findIndex(({ turn }) => turn.ply === ply))
-
-  // ← / → step through the Game from anywhere on the screen, except while typing in a field.
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.altKey || event.ctrlKey || event.metaKey || isTextField(event.target)) return
-      const step = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0
-      if (step === 0 || moves.length === 0) return
-      event.preventDefault()
-      select(Math.min(Math.max(selected + step, 0), moves.length - 1))
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  })
 
   return (
     <Page title={`${game.white_agent.name} vs ${game.black_agent.name}`}>
@@ -125,7 +102,7 @@ function GameViewer({ game }: { game: Game }) {
               onSelect={selectPly}
             />
           )}
-          {isGameLive(game.status) && <ThinkingIndicator game={game} />}
+          {isGameLive(game) && <ThinkingIndicator game={game} />}
           {move ? (
             <TurnTrace turn={move.turn} budget={budget} />
           ) : (
@@ -134,13 +111,6 @@ function GameViewer({ game }: { game: Game }) {
         </div>
       </div>
     </Page>
-  )
-}
-
-function isTextField(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
   )
 }
 
@@ -156,7 +126,7 @@ function useTurnBudget(experimentId: string, agentId: string | undefined) {
  * Who is to move in a running Game, and the tool calls of the Turn in progress so far (#123), as
  * the API serves them in `turn_in_progress` on every poll.
  */
-function ThinkingIndicator({ game }: { game: Game }) {
+function ThinkingIndicator({ game }: Readonly<{ game: LiveGame }>) {
   const labelId = useId()
   // Turns alternate from the side to move in the start position (the FEN's second field).
   const whiteStarts = game.start_fen.split(' ')[1] !== 'b'

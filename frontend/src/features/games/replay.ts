@@ -1,49 +1,50 @@
 import { Chess, type Color, type PieceSymbol, type Square } from 'chess.js'
-import type { Game, Turn } from './api/games.ts'
+import { unreachable } from '@/shared/lib/unreachable.ts'
+import type { Game, Turn } from './api/game.ts'
 
 /** One Turn as the Game viewer shows it. */
 export interface ReplayedMove {
-  turn: Turn
+  readonly turn: Turn
   /** The position after the Turn: after its move, or unchanged when the Turn ended without one. */
-  fen: string
+  readonly fen: string
   /** The squares of the move the Turn played, or `null` when it played none. */
-  lastMove: SquarePair | null
+  readonly lastMove: SquarePair | null
   /**
    * One arrow per Illegal move attempt of the Turn that names a piece and a square on the board
    * before the Turn. An attempt that cannot be placed (unreadable text, no such piece, more than one
    * piece it could mean) has no arrow; it is still listed in the Turn trace.
    */
-  ghostArrows: SquarePair[]
+  readonly ghostArrows: readonly SquarePair[]
 }
 
 /** A move drawn on the board, from one square to another (`e2` → `e4`). */
 export interface SquarePair {
-  from: string
-  to: string
+  readonly from: string
+  readonly to: string
 }
 
 /** Every Turn of the Game in order, with the position to show for it. */
-export function replayGame(game: Game): ReplayedMove[] {
+export function replayGame(game: Game): readonly ReplayedMove[] {
   return game.turns.map((turn) => ({
     turn,
-    fen: positionAfter(turn),
-    lastMove: turn.move_uci ? uciSquares(turn.move_uci) : null,
+    fen: turn.outcome === 'move' ? positionAfter(turn.fen_before, turn.move_uci) : turn.fen_before,
+    lastMove: turn.outcome === 'move' ? uciSquares(turn.move_uci) : null,
     ghostArrows: ghostArrows(turn),
   }))
 }
 
 /**
- * The position after the Turn's move. A move chess.js refuses (it would throw while rendering)
- * leaves the position as it was before the Turn; the move itself is still in the move list.
+ * The position after playing `uci` from `fen`. A move chess.js refuses (it would throw while
+ * rendering) leaves the position as it was before the Turn; the move itself is still in the move
+ * list.
  */
-function positionAfter(turn: Turn): string {
-  if (!turn.move_uci) return turn.fen_before
+function positionAfter(fen: string, uci: string): string {
   try {
-    const board = new Chess(turn.fen_before)
-    board.move(turn.move_uci)
+    const board = new Chess(fen)
+    board.move(uci)
     return board.fen()
   } catch {
-    return turn.fen_before
+    return fen
   }
 }
 
@@ -52,7 +53,7 @@ export function uciSquares(uci: string): SquarePair {
   return { from: uci.slice(0, 2), to: uci.slice(2, 4) }
 }
 
-function ghostArrows(turn: Turn): SquarePair[] {
+function ghostArrows(turn: Turn): readonly SquarePair[] {
   let board: Chess
   try {
     board = new Chess(turn.fen_before)
@@ -84,6 +85,14 @@ export function submittedMove(rawArguments: string): string | null {
 const UCI = /^([a-h][1-8])([a-h][1-8])[qrbn]?$/
 const SAN = /^([KQRBN])?([a-h])?([1-8])?x?([a-h][1-8])(?:=?[QRBN])?$/
 const CASTLING = /^(O-O-O|0-0-0|O-O|0-0)$/
+/** A SAN piece letter as chess.js names the piece. */
+const PIECE_BY_LETTER: Readonly<Record<string, PieceSymbol>> = {
+  K: 'k',
+  Q: 'q',
+  R: 'r',
+  B: 'b',
+  N: 'n',
+}
 
 /**
  * Where an illegal move text points on `board`, for `color`. UCI names both squares; SAN names
@@ -106,7 +115,8 @@ function placeAttempt(board: Chess, color: Color, text: string): SquarePair | nu
   const target = san?.[4]
   if (!san || !target) return null
   const [, pieceLetter, file, rank] = san
-  const type = (pieceLetter ?? 'P').toLowerCase() as PieceSymbol
+  const type = pieceLetter === undefined ? 'p' : PIECE_BY_LETTER[pieceLetter]
+  if (type === undefined) return null
   // A pawn move without a capture file stays on the target's file.
   const fromFile = file ?? (type === 'p' ? target.charAt(0) : undefined)
   const candidates = squaresOf(board, color, type).filter(
@@ -131,7 +141,18 @@ function squaresOf(board: Chess, color: Color, type: PieceSymbol): Square[] {
 export function moveLabel(turn: Turn): string {
   const number = Math.ceil(turn.ply / 2)
   const prefix = turn.color === 'white' ? `${number}.` : `${number}…`
-  const ending = turn.outcome === 'forfeit' ? 'Forfeit' : 'Aborted'
-  const text = turn.move_san ?? turn.move_uci ?? ending
-  return `${prefix} ${text}`
+  return `${prefix} ${turnText(turn)}`
+}
+
+function turnText(turn: Turn): string {
+  switch (turn.outcome) {
+    case 'move':
+      return turn.move_san
+    case 'forfeit':
+      return 'Forfeit'
+    case 'aborted':
+      return 'Aborted'
+    default:
+      return unreachable(turn)
+  }
 }

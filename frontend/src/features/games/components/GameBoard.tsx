@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactElement } from 'react'
 import { Chessboard } from 'react-chessboard'
 import type { SquarePair } from '../replay.ts'
 
@@ -18,13 +18,13 @@ export function GameBoard({
   lastMove,
   ghostArrows,
   bestMove = null,
-}: {
+}: Readonly<{
   fen: string
   lastMove: SquarePair | null
-  ghostArrows: SquarePair[]
+  ghostArrows: readonly SquarePair[]
   /** The Referee's best move to draw, or `null` for none (the default: it is off unless asked). */
   bestMove?: SquarePair | null
-}) {
+}>): ReactElement {
   const ghostColor = cssVariable('--board-ghost-arrow', 'rgba(220, 38, 38, 0.45)')
   const bestColor = cssVariable('--board-best-arrow', 'rgba(22, 163, 74, 0.8)')
   const highlight: CSSProperties = { backgroundColor: 'var(--board-last-move)' }

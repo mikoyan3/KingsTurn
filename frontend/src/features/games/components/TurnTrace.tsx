@@ -1,9 +1,9 @@
 import { ChevronRight } from 'lucide-react'
-import type { ReactNode } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import type { TurnBudget } from '@/features/harness-versions'
-import type { InfrastructureEvent, ModelCall, ToolCall, Turn } from '../api/games.ts'
+import type { InfrastructureEvent, ModelCall, ToolCall, Turn } from '../api/game.ts'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/shared/ui/collapsible.tsx'
-import { formatNumber, formatTurnCost } from '@/shared/lib/format.ts'
+import { formatNumber, formatTurnCost, formatWords } from '@/shared/lib/format.ts'
 import { toolCallSummary } from '../toolCalls.ts'
 
 /**
@@ -11,7 +11,10 @@ import { toolCallSummary } from '../toolCalls.ts'
  * and tool calls (each expandable to the raw text), and its statistics against the Turn budget.
  * `budget` is `undefined` until the Agent's Harness version has loaded; counts then show alone.
  */
-export function TurnTrace({ turn, budget }: { turn: Turn; budget: TurnBudget | undefined }) {
+export function TurnTrace({
+  turn,
+  budget,
+}: Readonly<{ turn: Turn; budget: TurnBudget | undefined }>): ReactElement {
   return (
     <div className="flex flex-col gap-4">
       <TurnStatistics turn={turn} budget={budget} />
@@ -45,7 +48,10 @@ export function TurnTrace({ turn, budget }: { turn: Turn; budget: TurnBudget | u
   )
 }
 
-function TurnStatistics({ turn, budget }: { turn: Turn; budget: TurnBudget | undefined }) {
+function TurnStatistics({
+  turn,
+  budget,
+}: Readonly<{ turn: Turn; budget: TurnBudget | undefined }>) {
   const latency = turn.model_calls.reduce((total, call) => total + call.latency_ms, 0)
   const against = (used: number, limit: number | undefined) =>
     limit === undefined ? formatNumber(used) : `${formatNumber(used)} / ${formatNumber(limit)}`
@@ -143,7 +149,7 @@ function toolCallEntry(call: ToolCall): Entry {
 function infrastructureEntry(event: InfrastructureEvent): Entry {
   return {
     key: `infrastructure-${event.sequence}`,
-    summary: `Infrastructure event · ${event.kind.replaceAll('_', ' ')}`,
+    summary: `Infrastructure event · ${formatWords(event.kind)}`,
     details: (
       <>
         <RawBlock label="Message">{event.message}</RawBlock>

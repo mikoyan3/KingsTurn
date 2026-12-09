@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { Game } from './api/games.ts'
+import type { GameResponse, TurnResponse } from '@/shared/api/contract.ts'
+import { nth } from '@/test/nth.ts'
+import { zGame, type Game, type Turn } from './api/game.ts'
 import {
   AFTER_E4,
   AFTER_E5,
@@ -10,14 +12,24 @@ import {
 } from '@/test/fixtures/game.ts'
 import { moveLabel, replayGame } from './replay.ts'
 
+/** `json` (what the API sends) as the viewer reads it, parsed by its schema for the Game. */
+function viewed(json: GameResponse): Game {
+  return zGame.parse(json)
+}
+
+/** One Turn of the recorded Game, as the viewer reads it. */
+function viewedTurn(json: TurnResponse): Turn {
+  return nth(viewed({ ...recordedGame, turns: [json] }).turns, 0)
+}
+
 describe('replayGame', () => {
   it('gives the position after each Turn, and the unchanged position after a Turn with no move', () => {
-    const moves = replayGame(recordedGame)
+    const moves = replayGame(viewed(recordedGame))
 
     expect(moves.map((move) => move.fen)).toEqual([AFTER_E4, AFTER_E5, AFTER_NF3, AFTER_NF3])
   })
   it('marks the squares of the move each Turn played, and none when it played none', () => {
-    const moves = replayGame(recordedGame)
+    const moves = replayGame(viewed(recordedGame))
 
     expect(moves.map((move) => move.lastMove)).toEqual([
       { from: 'e2', to: 'e4' },
@@ -27,7 +39,7 @@ describe('replayGame', () => {
     ])
   })
   it('draws a ghost arrow for each Illegal move attempt it can place on the board', () => {
-    const moves = replayGame(recordedGame)
+    const moves = replayGame(viewed(recordedGame))
 
     expect(moves.map((move) => move.ghostArrows)).toEqual([
       [{ from: 'e1', to: 'e3' }], // SAN `Ke3`
@@ -37,7 +49,7 @@ describe('replayGame', () => {
     ])
   })
   /** A one-Turn Game for White from the start position whose only tool call is `rawArguments`. */
-  function attemptFromStart(rawArguments: string): Game {
+  function attemptFromStart(rawArguments: string): GameResponse {
     const first = recordedTurn(0)
     const illegal = first.tool_calls.find((call) => call.validity === 'illegal_move')
     if (!illegal) throw new Error('The first recorded Turn has an Illegal move attempt')
@@ -56,7 +68,7 @@ describe('replayGame', () => {
     ['e2e5', { from: 'e2', to: 'e5' }],
     ['b1d3q', { from: 'b1', to: 'd3' }],
   ])('places the attempt %s', (move, arrow) => {
-    const [replayed] = replayGame(attemptFromStart(JSON.stringify({ move })))
+    const [replayed] = replayGame(viewed(attemptFromStart(JSON.stringify({ move }))))
 
     expect(replayed?.ghostArrows).toEqual(arrow ? [arrow] : [])
   })
@@ -64,7 +76,7 @@ describe('replayGame', () => {
   it.each(['not json', '{"square": "e4"}', '{"move": 42}'])(
     'draws no arrow for arguments it cannot read: %s',
     (rawArguments) => {
-      const [replayed] = replayGame(attemptFromStart(rawArguments))
+      const [replayed] = replayGame(viewed(attemptFromStart(rawArguments)))
 
       expect(replayed?.ghostArrows).toEqual([])
     },
@@ -74,7 +86,7 @@ describe('replayGame', () => {
     // Castling as king-takes-rook (Chess960 style) from the start position.
     const odd = { ...recordedTurn(0), move_uci: 'e1h1', move_san: 'O-O' }
 
-    const [replayed] = replayGame({ ...recordedGame, turns: [odd] })
+    const [replayed] = replayGame(viewed({ ...recordedGame, turns: [odd] }))
 
     expect(replayed?.fen).toBe(START_FEN)
     expect(replayed?.lastMove).toEqual({ from: 'e1', to: 'h1' })
@@ -82,12 +94,20 @@ describe('replayGame', () => {
 })
 
 describe('moveLabel', () => {
+  // A Move always has its SAN (the API sends both notations); one without breaks the contract.
   it.each([
     [{ move_san: 'e4' }, '1. e4'],
-    [{ move_san: null, move_uci: 'e2e4' }, '1. e2e4'],
-    [{ move_san: null, move_uci: null, outcome: 'forfeit' as const }, '1. Forfeit'],
+    [
+      {
+        move_san: null,
+        move_uci: null,
+        outcome: 'forfeit' as const,
+        forfeit_reason: 'illegal_move_limit',
+      },
+      '1. Forfeit',
+    ],
     [{ move_san: null, move_uci: null, outcome: 'aborted' as const }, '1. Aborted'],
   ])('labels %o as %s', (fields, label) => {
-    expect(moveLabel({ ...recordedTurn(0), ...fields })).toBe(label)
+    expect(moveLabel(viewedTurn({ ...recordedTurn(0), ...fields }))).toBe(label)
   })
 })
