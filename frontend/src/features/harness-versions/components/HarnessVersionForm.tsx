@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useId, useState, type ReactElement, type ReactNode } from 'react'
 import {
   type HarnessDraft,
   type HarnessVersion,
@@ -6,14 +6,25 @@ import {
   useCreateHarnessVersion,
 } from '../api.ts'
 import { ApiError } from '@/shared/api/client.ts'
+import { zNewHarnessVersionRequest } from '@/shared/api/contract.ts'
 import { Button } from '@/shared/ui/button.tsx'
 import { Input } from '@/shared/ui/input.tsx'
 import { Label } from '@/shared/ui/label.tsx'
 import { NativeSelect, NativeSelectOption } from '@/shared/ui/native-select.tsx'
 import { Textarea } from '@/shared/ui/textarea.tsx'
-import { MAX_LENGTH, TOOL_SETS, draftFrom } from '../draft.ts'
+import {
+  MAX_LENGTH,
+  TOOL_SETS,
+  budgetText,
+  checkNewVersion,
+  draftFrom,
+  numberIn,
+} from '../draft.ts'
 
-const BUDGET_FIELDS: { key: keyof TurnBudget; label: string }[] = [
+const { tool_call_protocol: zProtocol, reasoning_effort: zReasoningEffort } =
+  zNewHarnessVersionRequest.shape
+
+const BUDGET_FIELDS: readonly { key: keyof TurnBudget; label: string }[] = [
   { key: 'max_model_calls', label: 'Model calls' },
   { key: 'max_output_tokens', label: 'Output tokens per model call' },
   { key: 'max_illegal_move_attempts', label: 'Illegal move attempts' },
@@ -32,11 +43,11 @@ function Field({
   label,
   error,
   children,
-}: {
+}: Readonly<{
   label: string
   error?: string | undefined
   children: (id: string, errorProps: FieldErrorProps) => ReactNode
-}) {
+}>) {
   const id = useId()
   const errorId = useId()
   const errorProps: FieldErrorProps =
@@ -54,54 +65,55 @@ function Field({
   )
 }
 
-/** An empty field is `null` ("Provider default"); text that is not a number is `undefined`. */
-function numberOrNull(text: string): number | null | undefined {
-  if (text.trim() === '') return null
-  const value = Number(text)
-  return Number.isFinite(value) ? value : undefined
-}
-
 /**
  * "New version from this" (product design §7): the version's fields, pre-filled and editable, and
- * the required "what changed and why" note. Saving stores a new version; `source` never changes.
+ * the required "what changed and why" note. Saving checks the fields with the API contract's schema
+ * and shows what is wrong at each field; then it stores a new version. `source` never changes.
  */
 export function HarnessVersionForm({
   source,
   onSaved,
   onCancel,
   children,
-}: {
+}: Readonly<{
   source: HarnessVersion
   onSaved: (saved: HarnessVersion) => void
   onCancel: () => void
   /** Rendered under the fields with the current draft, e.g. the preview. */
   children?: (draft: HarnessDraft) => ReactNode
-}) {
+}>): ReactElement {
+  // The draft holds the last valid number of each Turn budget limit (for the preview); `budget`
+  // holds what is typed, so an emptied field stays empty instead of becoming 0.
   const [draft, setDraft] = useState<HarnessDraft>(() => draftFrom(source))
+  const [budget, setBudget] = useState(() => budgetText(source.turn_budget))
   const [note, setNote] = useState('')
-  const [noteMissing, setNoteMissing] = useState(false)
+  // Problems show from the first save on, and update as the fields change.
+  const [saveTried, setSaveTried] = useState(false)
   const create = useCreateHarnessVersion()
   const noteHintId = useId()
   const title = `New version from ${source.name}`
-  /** The API's message for the field at `path`, if the last save was refused for it. */
-  const refused = (path: string) =>
-    create.error instanceof ApiError ? create.error.fieldMessage(path) : undefined
-  const noteProblem = noteMissing
-    ? 'Write what changed and why before saving.'
-    : refused('change_note')
+  const checked = checkNewVersion(draft, budget, source.id, note)
+  /** What is wrong with the field at `path`: by the contract's schema, else as the API refused it. */
+  const problem = (path: string): string | undefined =>
+    (saveTried && !checked.ok ? checked.problems.get(path) : undefined) ??
+    (create.error instanceof ApiError ? create.error.fieldMessage(path) : undefined)
+  const noteProblem = problem('change_note')
 
-  const set = <K extends keyof HarnessDraft>(key: K, value: HarnessDraft[K]) =>
+  const set = <K extends keyof HarnessDraft>(key: K, value: HarnessDraft[K]) => {
     setDraft((current) => ({ ...current, [key]: value }))
-  const setBudget = (key: keyof TurnBudget, value: number) =>
-    setDraft((current) => ({ ...current, turn_budget: { ...current.turn_budget, [key]: value } }))
+  }
+  const setLimit = (key: keyof TurnBudget, text: string) => {
+    setBudget((current) => ({ ...current, [key]: text }))
+    setDraft((current) => ({
+      ...current,
+      turn_budget: { ...current.turn_budget, [key]: numberIn(text) ?? current.turn_budget[key] },
+    }))
+  }
 
   function save(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (note.trim() === '') {
-      setNoteMissing(true)
-      return
-    }
-    create.mutate({ ...draft, based_on_id: source.id, change_note: note }, { onSuccess: onSaved })
+    setSaveTried(true)
+    if (checked.ok) create.mutate(checked.version, { onSuccess: onSaved })
   }
 
   return (
@@ -112,7 +124,7 @@ export function HarnessVersionForm({
       className="flex flex-col gap-4 rounded-lg border p-4"
     >
       <h2 className="font-heading text-lg font-medium">{title}</h2>
-      <Field label="Name" error={refused('name')}>
+      <Field label="Name" error={problem('name')}>
         {(id, errorProps) => (
           <Input
             id={id}
@@ -123,7 +135,7 @@ export function HarnessVersionForm({
           />
         )}
       </Field>
-      <Field label="System prompt" error={refused('system_prompt')}>
+      <Field label="System prompt" error={problem('system_prompt')}>
         {(id, errorProps) => (
           <Textarea
             id={id}
@@ -136,7 +148,7 @@ export function HarnessVersionForm({
           />
         )}
       </Field>
-      <Field label="Turn message template" error={refused('turn_message_template')}>
+      <Field label="Turn message template" error={problem('turn_message_template')}>
         {(id, errorProps) => (
           <Textarea
             id={id}
@@ -153,7 +165,7 @@ export function HarnessVersionForm({
         Placeholders: {'{fen}'}, {'{side_to_move}'}, {'{move_number}'}, {'{opponent_last_move}'}. A
         Note, if the Agent wrote one, follows the message.
       </p>
-      <Field label="Reminder when no tool is called" error={refused('no_tool_call_reminder')}>
+      <Field label="Reminder when no tool is called" error={problem('no_tool_call_reminder')}>
         {(id, errorProps) => (
           <Textarea
             id={id}
@@ -172,9 +184,10 @@ export function HarnessVersionForm({
             <NativeSelect
               id={id}
               value={draft.tool_call_protocol}
-              onChange={(e) =>
-                set('tool_call_protocol', e.target.value as HarnessDraft['tool_call_protocol'])
-              }
+              onChange={(e) => {
+                const protocol = zProtocol.safeParse(e.target.value)
+                if (protocol.success) set('tool_call_protocol', protocol.data)
+              }}
             >
               <NativeSelectOption value="native">native</NativeSelectOption>
               <NativeSelectOption value="text">text</NativeSelectOption>
@@ -196,10 +209,11 @@ export function HarnessVersionForm({
             </NativeSelect>
           )}
         </Field>
-        <Field label="Temperature">
-          {(id) => (
+        <Field label="Temperature" error={problem('temperature')}>
+          {(id, errorProps) => (
             <Input
               id={id}
+              {...errorProps}
               type="number"
               min={0}
               max={2}
@@ -207,8 +221,9 @@ export function HarnessVersionForm({
               placeholder="Provider default"
               value={draft.temperature ?? ''}
               onChange={(e) => {
-                const value = numberOrNull(e.target.value)
-                // Text that is not a number keeps the last valid temperature, never a silent null.
+                // Empty is "Provider default" (`null`). Text that is not a number keeps the last
+                // valid temperature, never a silent null.
+                const value = e.target.value.trim() === '' ? null : numberIn(e.target.value)
                 if (value !== undefined) set('temperature', value)
               }}
             />
@@ -219,12 +234,10 @@ export function HarnessVersionForm({
             <NativeSelect
               id={id}
               value={draft.reasoning_effort ?? ''}
-              onChange={(e) =>
-                set(
-                  'reasoning_effort',
-                  (e.target.value || null) as HarnessDraft['reasoning_effort'],
-                )
-              }
+              onChange={(e) => {
+                const effort = zReasoningEffort.safeParse(e.target.value || null)
+                if (effort.success) set('reasoning_effort', effort.data)
+              }}
             >
               <NativeSelectOption value="">Not sent</NativeSelectOption>
               <NativeSelectOption value="low">low</NativeSelectOption>
@@ -238,7 +251,7 @@ export function HarnessVersionForm({
         <legend className="mb-2 text-sm font-medium">Turn budget (limits per Turn)</legend>
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
           {BUDGET_FIELDS.map(({ key, label }) => (
-            <Field key={key} label={label} error={refused(`turn_budget.${key}`)}>
+            <Field key={key} label={label} error={problem(`turn_budget.${key}`)}>
               {(id, errorProps) => (
                 <Input
                   id={id}
@@ -247,8 +260,10 @@ export function HarnessVersionForm({
                   min={1}
                   step={1}
                   className="tabular-nums"
-                  value={draft.turn_budget[key]}
-                  onChange={(e) => setBudget(key, Number(e.target.value))}
+                  value={budget[key]}
+                  onChange={(e) => {
+                    setLimit(key, e.target.value)
+                  }}
                 />
               )}
             </Field>
@@ -267,7 +282,6 @@ export function HarnessVersionForm({
             value={note}
             onChange={(e) => {
               setNote(e.target.value)
-              setNoteMissing(false)
             }}
           />
         )}

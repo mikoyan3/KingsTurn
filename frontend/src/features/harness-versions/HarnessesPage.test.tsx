@@ -91,6 +91,25 @@ describe('Harnesses', () => {
     expect(requests.filter((request) => request.startsWith('POST '))).toEqual([])
   })
 
+  it('refuses an empty Turn budget limit instead of saving it as 0', async () => {
+    const requests = recordRequests()
+    const user = userEvent.setup()
+    openHarnesses()
+    await user.click(
+      await screen.findByRole('button', { name: 'New version from this (native-bare-v2)' }),
+    )
+
+    await user.clear(screen.getByLabelText('Model calls'))
+    await user.type(screen.getByLabelText('What changed and why'), 'Fewer model calls.')
+    await user.click(screen.getByRole('button', { name: 'Save new version' }))
+
+    const modelCalls = screen.getByLabelText('Model calls')
+    expect(modelCalls).toBeInvalid()
+    expect(modelCalls).toHaveAccessibleDescription('Enter a whole number of at least 1.')
+    expect(screen.getByLabelText('Note characters')).toBeValid()
+    expect(requests.filter((request) => request.startsWith('POST '))).toEqual([])
+  })
+
   it('saves the changed copy as a new version with its note', async () => {
     let sent: unknown
     server.use(
