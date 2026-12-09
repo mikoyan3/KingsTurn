@@ -1,6 +1,7 @@
 """Model-access check (spec #14, Step 0): is every lineup Model reachable, with native tool calls?
 
-Spends real tokens (a few cents). Run by hand, never in CI::
+The Models it checks are the domain lineup (``domain/lineup.py``); record a new run's results there
+and in ``docs/thesis/experiments.md``. Spends real tokens (a few cents). Run by hand, never in CI::
 
     uv run python -m kingsturn.adapters.providers.check [--record DIR]
 
@@ -30,22 +31,8 @@ from kingsturn.application.ports.model_client import (
 )
 from kingsturn.application.ports.tools import SUBMIT_MOVE as SUBMIT_MOVE_TOOL_NAME
 from kingsturn.config import get_settings
+from kingsturn.domain.lineup import LINEUP, LineupModel
 from kingsturn.domain.pricing import PRICE_TABLE_V1
-
-
-@dataclass(frozen=True)
-class LineupModel:
-    """A deployment to check. Prices come from the domain Price table (v1, UNVERIFIED)."""
-
-    deployment: str
-    reasoning: bool
-
-
-LINEUP = (
-    LineupModel("gpt-4.1-mini", reasoning=False),
-    LineupModel("Llama-3.3-70B-Instruct", reasoning=False),
-    LineupModel("gpt-oss-120b", reasoning=True),
-)
 
 SUBMIT_MOVE = FunctionDefinition(
     name=SUBMIT_MOVE_TOOL_NAME,

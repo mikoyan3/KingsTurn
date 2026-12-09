@@ -3,6 +3,19 @@
 import * as z from 'zod'
 
 /**
+ * AccessCheckResponse
+ *
+ * The Model's result in the last run of the model-access check.
+ */
+export const zAccessCheckResponse = z.object({
+  checked_on: z.iso.date(),
+  reachable: z.boolean(),
+  native_tool_calls: z.boolean(),
+})
+
+export type AccessCheckResponse = z.infer<typeof zAccessCheckResponse>
+
+/**
  * DatabaseHealthResponse
  *
  * Database state. ``schema_up_to_date`` is ``null`` when the database cannot be asked.
@@ -143,6 +156,25 @@ export const zModelCallResponse = z.object({
 })
 
 export type ModelCallResponse = z.infer<typeof zModelCallResponse>
+
+/**
+ * ModelPriceResponse
+ *
+ * The Model's entry in the current Price table: USD per 1M tokens, as decimal strings.
+ *
+ * ``verified`` is false until the table has been checked with the Provider; costs computed from
+ * an unverified table must not be cited. ``reasoning_per_million`` is ``null`` when reasoning
+ * tokens are billed as output tokens.
+ */
+export const zModelPriceResponse = z.object({
+  price_table_version: z.string(),
+  verified: z.boolean(),
+  input_per_million: z.string(),
+  output_per_million: z.string(),
+  reasoning_per_million: z.string().nullable(),
+})
+
+export type ModelPriceResponse = z.infer<typeof zModelPriceResponse>
 
 /**
  * MoveClass
@@ -325,6 +357,23 @@ export type TextDiffResponse = z.infer<typeof zTextDiffResponse>
 export const zToolCallProtocol = z.enum(['native', 'text'])
 
 export type ToolCallProtocol = z.infer<typeof zToolCallProtocol>
+
+/**
+ * ModelResponse
+ *
+ * One Model of the lineup.
+ */
+export const zModelResponse = z.object({
+  deployment: z.string(),
+  family: z.string(),
+  tier: z.int(),
+  reasoning: z.boolean(),
+  protocols: z.array(zToolCallProtocol),
+  access_check: zAccessCheckResponse.nullable(),
+  price: zModelPriceResponse.nullable(),
+})
+
+export type ModelResponse = z.infer<typeof zModelResponse>
 
 /**
  * ToolCallValidity

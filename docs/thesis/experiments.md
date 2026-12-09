@@ -41,6 +41,10 @@ Command: `uv run python -m kingsturn.adapters.providers.check` (in `backend/`, s
 Endpoint: `https://aif-kingsturn-pp.services.ai.azure.com/openai/v1/chat/completions` for every Model,
 authenticated with Microsoft Entra ID. One adapter serves all five Models.
 
+The check reads the Lineup from `backend/src/kingsturn/domain/lineup.py`, which also records each
+Lineup Model's result with the date of the run; the Models screen shows it (#29). A new run that
+changes a result updates both that file and this section.
+
 Run of 2026-12-03:
 
 | Deployment | Reachable | Native tool call (`submit_move` from the start position) | Tokens in / out (reasoning) | ≈ Cost USD |

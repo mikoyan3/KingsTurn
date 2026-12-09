@@ -155,7 +155,7 @@ frontend/src/
   app/                 main.tsx; App.tsx: providers (TanStack Query) + client-side routes (React
                        Router), the Game viewer loaded on demand (React.lazy); AppShell (header, main
                        navigation), ScreenErrorBoundary, ApiStatus + its useHealth hook (health.ts);
-                       placeholders/ for the Models, Spending and Compare screens until their tickets
+                       placeholders/ for the Spending and Compare screens until their tickets
   features/
     games/             index.ts · GameViewerPage (/games/:gameId) · api/ (games.ts: useGame, polls
                        while the Game is queued or running; game.ts: the response parsed into status
@@ -170,6 +170,8 @@ frontend/src/
     queue/             index.ts · QueueStatusLine (the Game queue in the app shell) · api.ts
                        (useQueueStatus: polls while a Game is running or queued; useQueueControl)
     experiments/       index.ts · ExperimentsPage (/) · api.ts (useExperiments)
+    models/            index.ts · ModelsPage (/models) · api.ts (useModels: the lineup, re-read
+                       on window focus) · components/ModelLineupTable
   shared/              api/client.ts (the fetch client: every response parsed by its schema) ·
                        api/contract.ts (the generated API contract's schemas and types; the files
                        themselves are in api/generated/, written by `npm run generate:api`, ADR-0030) ·
@@ -192,7 +194,13 @@ frontend/src/
   cycles: today `games` → `experiments`, `harness-versions`, and `experiments` →
   `harness-versions`. `games` is loaded only by `App.tsx`'s dynamic `import('@/features/games')`
   (code splitting below); other code may take its types (`import type`) but not its values. Code moves to `shared/` only once two
-  features need it (ARCH-6). New screens (models, spending, compare) become features of their own.
+  features need it (ARCH-6). New screens (spending, compare) become features of their own.
+- **Models screen (#29):** reads `GET /api/models` (`adapters/http/models.py`). The lineup is the
+  domain constant `LINEUP` (`domain/lineup.py`): each Model's family, reasoning mode (its Tier
+  follows from it), Tool-call protocols and dated model-access check result. The route joins it with
+  the current Price table; both reach the route through `AppDependencies` (`LineupDep`,
+  `PriceTableDep`), so a test serves a Model without a price or a check result. No database is
+  involved. The model-access check (`adapters/providers/check.py`) checks the same `LINEUP`.
 - **Frontend gates** (#158): both tsconfigs are `strict` with `noUncheckedIndexedAccess` and
   `exactOptionalPropertyTypes` (`npm run typecheck`); ESLint runs `typescript-eslint`
   `strictTypeChecked` (type-aware, through the TypeScript project service) and the `jsx-a11y`

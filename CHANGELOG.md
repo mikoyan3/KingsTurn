@@ -7,6 +7,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- The Models screen (#29, spec #14). `GET /api/models` serves the Model lineup: each Model's
+  deployment, family, Tier, reasoning mode, Tool-call protocols, last model-access check result
+  (with its date) and its current Price table entry (`null` when there is none), marked unverified
+  while the table is. The lineup and the check results live in `domain/lineup.py`, which the
+  model-access check now reads too; the screen lists what the API serves, with nothing about the
+  lineup written in the frontend. The API contract is regenerated.
+
 - Queueing Games is safe to retry, and the list endpoints page (#166, spec #146, audit API-6,
   ADR-0031). `POST /api/games` and `POST /api/experiments/{id}/game-pairs` take an optional
   `Idempotency-Key` header: a repeat with the same key queues nothing and answers the first

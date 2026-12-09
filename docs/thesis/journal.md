@@ -3460,3 +3460,35 @@ test value were found.
 - Are the GHCR image packages still private? They keep their own visibility, but the CLI token lacked
   `read:packages`, so this was not checked. Check under GitHub → Packages.
 - Should the issue-graph schedule become less frequent anyway, to be a good citizen on free runners?
+
+## 2026-12-09: Models screen (#29, from #14)
+
+**What was built:** the Models screen and `GET /api/models`. The screen lists every Model of the
+Lineup: its deployment, family, Tier, reasoning mode, Tool-call protocols, the model-access check
+result with the date of the run, and its current Price table entry. While the Price table is
+unverified, the price says so in words.
+
+**Why it was built this way:**
+
+- **Seams agreed before any test:** the HTTP API (the real Lineup with literal expected values, plus
+  a Model with no price or check result, and a verified table with its own reasoning price), and the
+  page rendered through `<App>` against MSW, as the acceptance criterion asks.
+- **The Lineup became a domain constant** (research design §16). Before this, it was spread over
+  three places: a list in the check script, the Price table, and the check results in
+  `experiments.md`. Now the check script and the API read one list. The check results are copied
+  into code with their date because the check spends tokens and runs by hand.
+- **The Tier is derived, not stored.** The glossary defines Tier 1 as non-reasoning and Tier 2 as
+  reasoning. Storing both the reasoning mode and the Tier would let them disagree.
+- **A plain table, not TanStack Table.** Three rows with nothing to sort or filter did not justify a
+  new dependency. The leaderboard will need it, and will bring it then.
+
+**What was surprising:**
+
+- The two backend tests for a missing price and a verified table passed on their first run, because
+  the endpoint written for the first test already handled them. They stay as tests of the
+  `null`/verified branches that the real Lineup does not exercise. They were not red-first slices.
+
+**Open questions:**
+
+- The check script still prints a Markdown table for `experiments.md`. Should it also print the
+  `LINEUP` entries to paste into `domain/lineup.py`? That is worth doing the next time the check runs.

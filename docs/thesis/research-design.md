@@ -708,3 +708,34 @@ for `frozen=True` on value objects and `slots=True` only on mutable dataclasses 
 
 **Rejected:** a refactor to package entry points; `slots=True` on all 75 dataclasses; leaving the
 rules and the code in disagreement.
+
+## 16. Where the Model lineup lives
+
+**Question:** The Models screen (#29) needs the Lineup from the API: each Model's family, Tier,
+reasoning mode, Tool-call protocols, model-access check result and price. Until now the Lineup was a
+list inside the model-access check script, the prices were in the domain Price table, and the check
+results were only in `experiments.md`. Where should the API read them from?
+
+**Decision:** A domain constant, `LINEUP` in `domain/lineup.py`. Each entry names the Foundry
+deployment, its family, whether it reasons, its Tool-call protocols, and the result of the last
+model-access check with the date of the run. The Tier is derived from the reasoning mode, as the
+glossary defines it. `GET /api/models` joins the Lineup with the current Price table. The
+model-access check reads the same constant. A new check run that changes a result updates this file
+and `experiments.md` together.
+
+**Why:**
+
+- **The Lineup changes only by a decision.** A Model joins or leaves when the researcher decides
+  it, and that is recorded in `experiments.md`. A code change reviewed in a PR is the right record
+  for it, like the Price table and the Opening suite.
+- **One list, not three.** The check script, the API and the screen now read the same entries, so a
+  Model cannot be checked under one name and shown under another.
+- **The check stays a deliberate, manual act.** It spends real tokens and is run by hand, so its
+  results are written down rather than produced on every request.
+- **No database is needed.** The screen works before migrations run, and the data needs no
+  migration.
+
+**Rejected:** a `models` table filled by the seed and by a `check --save` option (a migration, a
+repository and a port for three rows that change only by decision); calling the check on page load
+(costs tokens and minutes on every visit); a list written into the frontend (it would drift from
+the backend, the rule #143 also follows).

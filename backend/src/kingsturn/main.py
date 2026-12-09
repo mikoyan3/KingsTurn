@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from kingsturn import __version__
 from kingsturn.adapters.engine.stockfish import StockfishReferee, find_stockfish
-from kingsturn.adapters.http import evaluations, games, harness_versions, health, queue
+from kingsturn.adapters.http import evaluations, games, harness_versions, health, models, queue
 from kingsturn.adapters.http.problems import install_problem_details
 from kingsturn.adapters.mcp.server import McpToolServer
 from kingsturn.adapters.persistence.database import Database
@@ -32,6 +32,8 @@ from kingsturn.application.ports.referee import Referee
 from kingsturn.application.ports.tools import ToolServer
 from kingsturn.application.spending_guard import SpendingGuard
 from kingsturn.config import Settings, get_settings
+from kingsturn.domain.lineup import LINEUP, LineupModel
+from kingsturn.domain.pricing import CURRENT_PRICE_TABLE, PriceTable
 from kingsturn.domain.referee import REFEREE_SETTINGS_V1, RefereeSettings
 from kingsturn.observability import RequestIdMiddleware, bound_request_id, configure_logging
 
@@ -58,6 +60,11 @@ class AppDependencies:
     spending_caps: bool = True
     # Called after every poll of the Game worker, so a test can wait for real polls (#148).
     worker_polled: Callable[[], None] = lambda: None
+    # The Model lineup and the Price table the Models screen lists (#29); tests pass their own to
+    # show a Model without a price or a check result. Only the Models screen reads these: Games
+    # are priced and capped with ``CURRENT_PRICE_TABLE`` whatever is passed here.
+    lineup: tuple[LineupModel, ...] = LINEUP
+    price_table: PriceTable = CURRENT_PRICE_TABLE
 
     @classmethod
     def from_settings(cls, settings: Settings) -> "AppDependencies":
@@ -213,6 +220,7 @@ def create_app(
     app.include_router(evaluations.router, prefix="/api")
     app.include_router(queue.router, prefix="/api")
     app.include_router(harness_versions.router, prefix="/api")
+    app.include_router(models.router, prefix="/api")
     return app
 
 
