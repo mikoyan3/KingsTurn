@@ -105,7 +105,7 @@ already done.)
 | Skill | Use it when |
 | --- | --- |
 | `/fewer-permission-prompts` | After a few sessions: proposes an allow-list of safe read-only commands so you get fewer approval prompts. You review and accept it. |
-| `/loop`, `/schedule` | Recurring checks (e.g. a nightly benchmark Run in the cloud). |
+| `/loop`, `/schedule` | Recurring checks (e.g. a nightly benchmark in the cloud). |
 | `anthropic-skills:consolidate-memory` | Occasional clean-up of Claude's memory notes. |
 
 ## Plugins you can switch off for this project

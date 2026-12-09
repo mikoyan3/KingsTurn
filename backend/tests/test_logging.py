@@ -21,8 +21,9 @@ from fakes import FakeClock
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.providers.foundry import FoundryModelClient
 from kingsturn.application.ports.model_client import ModelRequest, UserMessage
+from kingsturn.composition import AppDependencies
 from kingsturn.config import Settings
-from kingsturn.main import AppDependencies, create_app
+from kingsturn.main import create_app
 from kingsturn.observability import JsonFormatter, bound_request_id, configure_logging
 
 PASSWORD = "s3cret-pass"  # noqa: S105 - a fake credential the logs must not contain

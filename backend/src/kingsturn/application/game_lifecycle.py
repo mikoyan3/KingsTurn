@@ -16,9 +16,9 @@ keeps scheduling, polling and logging context.
 
 The orphan rule, and its limit: with one worker, every Game ``running`` when that worker starts is
 orphaned, because the only process that could have been playing it is the one that just started.
-``queued`` Games have no claim yet and are left to be played. With several workers or API replicas
-(#35), "running at start-up" proves nothing (a live worker may own the Game), so the rule needs an
-owner id or a heartbeat before the sweep may run in more than one process.
+``queued`` Games have no claim yet and are left to be played. With two workers at once, "running at
+start-up" would prove nothing (the other worker may own the Game), so a worker sweeps only while it
+holds the worker lock, which one process at a time can have (#35, ADR-0034).
 
 What the sweep does with an orphaned Game is decided by how its last stored Turn ended (#100):
 a Forfeit (stored before the Game was closed, ADR-0010) finishes the Game as a loss for the

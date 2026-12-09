@@ -6,7 +6,7 @@ body:
     id: observed
     attributes:
       label: What happened
-      description: Include the Run/Game id, logs or a screenshot if relevant.
+      description: Include the Experiment/Game id, logs or a screenshot if relevant.
     validations:
       required: true
   - type: textarea

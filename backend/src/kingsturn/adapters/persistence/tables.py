@@ -116,7 +116,8 @@ class GameRow(Base):
 
 
 class QueueControlRow(Base):
-    """The Game queue's one stored control (#26): whether the worker stops after the current Game.
+    """The Game queue's stored controls: whether the worker stops after the current Game (#26), and
+    until when no Game runner job is started for queued Games (#35; read by ``game_runner_demand``).
 
     At most one row (``id`` 1), written on first use. No row reads as "not stopping".
     """
@@ -125,6 +126,7 @@ class QueueControlRow(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
     stop_requested: Mapped[bool] = mapped_column(Boolean)
+    runner_paused_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class IdempotencyKeyRow(Base):

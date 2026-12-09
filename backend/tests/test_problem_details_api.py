@@ -20,8 +20,9 @@ from kingsturn.adapters.persistence.seed import (
     V2_EXPERIMENT_ID,
     seed_slice_one,
 )
+from kingsturn.composition import AppDependencies
 from kingsturn.config import Settings
-from kingsturn.main import AppDependencies, create_app
+from kingsturn.main import create_app
 
 UNKNOWN = "00000000-0000-4000-8000-000000000999"
 WHITE, BLACK = AGENT_IDS.values()

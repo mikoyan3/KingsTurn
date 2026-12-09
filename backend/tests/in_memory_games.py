@@ -76,6 +76,7 @@ class InMemoryGameRepository:
         self._lock = threading.RLock()
         self._queue_numbers = itertools.count(1)
         self._stop_requested = False
+        self.runner_paused_until: datetime | None = None
         self._idempotency_keys: dict[str, tuple[str, list[UUID]]] = {}
 
     # --- the port ----------------------------------------------------------------------------
@@ -278,6 +279,10 @@ class InMemoryGameRepository:
 
     def resume(self) -> None:
         self._stop_requested = False
+        self.runner_paused_until = None
+
+    def pause_runner(self, until: datetime) -> None:
+        self.runner_paused_until = until
 
     # --- helpers -----------------------------------------------------------------------------
 

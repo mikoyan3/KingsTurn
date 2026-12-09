@@ -40,29 +40,40 @@ flowchart LR
 flowchart TB
     subgraph Azure["Azure (francecentral)"]
         web[Web<br/>nginx: React SPA + /api proxy<br/>Container App, public]
-        api[API<br/>FastAPI + Game worker + Stockfish Referee<br/>Container App, internal only]
-        migrate[Migration job<br/>Container Apps Job]
+        signin{{Microsoft Entra sign-in<br/>named accounts only}}
+        api[API<br/>FastAPI, Stockfish Referee<br/>Container App, internal only]
+        runner[Game runner job<br/>Game worker + Stockfish Referee<br/>Container Apps Job, event-driven]
+        migrate[Migration job<br/>Container Apps Job, started by CD]
         kv[Key Vault]
         ai[Microsoft Foundry<br/>model deployments]
     end
     db[(PostgreSQL<br/>Flexible Server<br/>polandcentral)]
-    browser([Browser]) -->|HTTPS| web
+    browser([Browser]) -->|HTTPS| signin --> web
     web -->|/api/* HTTP inside environment| api
-    api -->|Games queue, traces, Evaluations| db
-    api -->|model calls| ai
-    api -->|MCP tools, in-process per Turn| api
+    api -->|queues Games, reads results| db
+    db -.->|game_runner_demand starts it| runner
+    runner -->|claims a Game; traces, Evaluations| db
+    runner -->|model calls| ai
+    runner -->|MCP tools, in-process per Turn| runner
     migrate -->|Alembic, before each rollout| db
-    api -.secrets.-> kv
+    api & runner & migrate -.secrets.-> kv
 ```
 
-The Game worker runs as a background task of the API process (ADR-0019): `POST /api/games` and
-`POST /api/experiments/{id}/game-pairs` only queue Games, and the worker claims and plays them one at a
-time, then has the Referee evaluate each finished Game. Moving the worker into a Container Apps Job of
-its own is a later ticket (#35). PostgreSQL lives in `polandcentral` because the B1ms tier was not
-available in France Central.
+`POST /api/games` and `POST /api/experiments/{id}/game-pairs` only queue Games (ADR-0019). The Game
+worker claims and plays them one at a time, then has the Referee evaluate each finished Game. In Azure
+the worker is hosted by the **Game runner job** (ADR-0034): Azure reads the view `game_runner_demand`
+every 30 seconds and starts an execution when a Game waits, which plays one Game and exits. Locally the
+API process hosts the worker as a background task. PostgreSQL lives in `polandcentral` because the B1ms
+tier was not available in France Central.
+
+The diagram is the target of #35. The owner builds the sign-in and the Game runner job by hand
+([portal guide](../guides/azure-portal-setup.md), Parts 6 and 7); its Inventory says what exists.
 
 The browser only ever talks to one origin (the web app); nginx forwards `/api/*` to the API, so there is
-no CORS configuration and the API is not exposed to the internet.
+no CORS configuration and the API is not exposed to the internet. Container Apps' built-in sign-in
+guards that origin (ADR-0013) and leaves only `/api/health/database` open, for CD. KingsTurn has no login
+code and never reads the `X-MS-CLIENT-PRINCIPAL*` headers the sign-in adds: anything inside the
+environment can call the API directly and forge them.
 
 Locally the same containers run via `docker compose`: `web` (Vite dev server, proxies `/api`), `api`, `db`,
 plus `web-prod` (the exact nginx image deployed to Azure) under the `prod` profile; see
@@ -74,9 +85,12 @@ plus `web-prod` (the exact nginx image deployed to Azure) under the `prod` profi
 
 ```
 backend/src/kingsturn/
-  main.py        create_app(settings, AppDependencies): builds the repositories, the Model client,
-                 the Referee and the Clock once, installs the routers and the Problem Details
-                 handlers, and runs the Game worker in its lifespan
+  composition.py the composition root: AppDependencies (Model client, Referee, ... from settings),
+                 the SQL repositories, the Clock and the Game worker; shared by the two hosts below
+  main.py        the API: create_app(settings, AppDependencies) installs the routers and the Problem
+                 Details handlers, and runs the Game worker in its lifespan unless
+                 KINGSTURN_GAME_WORKER_ENABLED is false
+  runner.py      the Game runner job: plays one queued Game and exits (#35)
   config.py      Settings from KINGSTURN_* environment variables
   observability.py  JSON logging, RequestIdMiddleware (#47)
   domain/        pure, no I/O (python-chess only).
@@ -122,7 +136,8 @@ backend/src/kingsturn/
                  experiment_results (ResultsRepository: what results are computed from, #31),
                  spending (SpendBreakdownRepository: the stored cost by Model, and by Game and Agent
                  in one statement, #33), referee
-                 (Referee), clock (Clock), pages (UnknownCursor: lists read a page at a time),
+                 (Referee), clock (Clock), worker_lock (WorkerLock: one worker at a time, #35),
+                 pages (UnknownCursor: lists read a page at a time),
                  json_value (JsonValue / JsonObject)
   adapters/
     http/        FastAPI routers, all under /api: health, games (Experiments; start and read a Game:
@@ -157,7 +172,8 @@ backend/src/kingsturn/
                  and the Experiment repository: creating Experiments with their Agents, an
                  Experiment's Games list, #30); SqlResultsRepository (results.py: an
                  Experiment's finished Games and per-Agent sums, #31);
-                 rows.py (shared row mapping), pages.py (keyset pages); main.py wires each
+                 rows.py (shared row mapping), pages.py (keyset pages); composition.py wires each.
+                 worker_lock.py: SqlWorkerLock, a PostgreSQL advisory lock (#35)
 ```
 
 Dependency rule: `adapters → application → domain`, never the reverse. `tests/test_dependency_rule.py`
@@ -399,15 +415,24 @@ where `ending` is a `GameEnding`: a `DecidedEnding` (outcome, and the Forfeit re
 Game row and refuses a Game that is not `running` (`GameNoLongerRunning`), so a Game is closed once.
 The Postgres adapter and the in-memory test double implement it; both pass the same contract suite.
 
-The worker (`application/game_worker.py`, `GameWorker.run_once` / `run_forever`) is a plain class over
-the `GameRepository` port: it schedules, polls and logs, and holds a `GameLifecycle` for the rest.
-Today the API process runs `run_forever` as a task of its FastAPI lifespan
-(only when a database and a Model client are configured); the same class can later run in a Container
-Apps Job (#35). Rules it keeps:
+The worker (`application/game_worker.py`) is a plain class over the `GameRepository` port: it
+schedules, polls and logs, and holds a `GameLifecycle` for the rest. It has two hosts (ADR-0034):
 
-- **One Game at a time** per worker; several workers are safe because `claim_next_queued` is atomic
+- **The API process, locally:** `run_forever` is a task of the FastAPI lifespan (when a database and a
+  Model client are configured and `KINGSTURN_GAME_WORKER_ENABLED` is not false).
+- **The Game runner job, in Azure:** each execution calls `run_one_game`, which sweeps, plays at most
+  one Game and returns. The view `game_runner_demand` (migration `0015`) says when an execution is
+  wanted: a Game is queued and the queue is neither stopped nor paused, or a Game is running (so a Game
+  whose runner died is swept even when no other waits).
+
+Rules it keeps:
+
+- **One worker at a time**, in any process: a worker sweeps and claims only while it holds the
+  `WorkerLock` port, a PostgreSQL session advisory lock that frees itself when its holder dies. It is
+  confirmed before each claim.
+- **One Game at a time**, and no Game twice: `claim_next_queued` is atomic
   (`SELECT … FOR UPDATE SKIP LOCKED` in one transaction that also sets `running`), so each queued Game
-  is played by exactly one of them, oldest first. While a Game is queued `started_at` is when it was
+  is handed out once, oldest first. While a Game is queued `started_at` is when it was
   queued; the claim overwrites it with the moment play begins.
 - **Each Game has its own log ID**: its lines carry `request_id` `game-<game id>` (see `observability`).
 - **A failing Game never stops the worker**: the runner has already marked it `aborted`; the worker
@@ -418,10 +443,11 @@ Apps Job (#35). Rules it keeps:
   finishes; queued Games stay queued until `POST /api/queue/resume`.
 - **Spending caps (#27, ADR-0027)**: then it asks the `SpendingGuard` whether the next queued Game may
   start. While the Game could break the Experiment's or the global cap, nothing is claimed and the
-  reason is logged once. The running Game is never interrupted.
+  reason is logged once. The running Game is never interrupted. The Game runner job then also asks for a
+  10-minute pause (`GameQueue.pause_runner`), so no execution starts at every poll of a held queue.
 - **Clean shutdown**: the lifespan cancels the worker task. A Game being played is left `running` with
   its Turns so far.
-- **Stale-Game sweep at start (#68)**: before it claims anything, `run_forever` calls `sweep()`, which
+- **Stale-Game sweep (#68)**: each time it gets the worker lock, before any claim, it calls `sweep()`, which
   asks the lifecycle to close every Game still `running` (`GameLifecycle.sweep_orphaned`; ADR-0016
   amendment). The decision
   follows the last stored Turn (#100): a Forfeit finishes the Game as a loss for the forfeiting side,
@@ -430,11 +456,10 @@ Apps Job (#35). Rules it keeps:
   PGN the runner would write (#119); an aborted Turn gets the `orphaned` event and the Game is aborted;
   anything else gets an interrupted Turn and the Game is aborted. Aborted Games have result `*` and the
   interrupted Turn stored as an aborted Turn carrying an `orphaned` infrastructure event (visible in
-  `GET /api/games/{id}`). `queued` Games are untouched. Valid only
-  while there is one worker: with several, "running at start-up" no longer proves a Game is orphaned
-  (it needs an owner id plus a lease or heartbeat, #35). A rollout overlap is such a case: the old
-  revision's Game writes are refused once the Game is aborted (`GameNoLongerRunning`), so it is lost,
-  not corrupted.
+  `GET /api/games/{id}`). `queued` Games are untouched. The
+  worker lock is what makes "still running" mean "orphaned". If a worker loses the lock in the middle
+  of a Game (its connection died) and another sweeps that Game, the first one's writes are refused
+  (`GameNoLongerRunning`), so the Game is lost, not corrupted.
 
 ### A Turn (the Agent loop)
 
@@ -535,7 +560,7 @@ flowchart LR
   returns `ExperimentReadModel` values (an Experiment's id, name and its Agents, which are domain values
   with their domain Harness version), oldest Experiment first. `GET /api/experiments` and the Agent and
   Harness version responses are built from them (`HarnessVersionResponse.of(version)`), so the HTTP
-  adapter holds no rows. The repositories the HTTP adapter uses are built in `main.py` and set on
+  adapter holds no rows. The repositories the HTTP adapter uses are built in `composition.py` and set by `main.py` on
   `app.state`. Routes never read `app.state` themselves: they take typed `Depends` providers from
   `adapters/http/dependencies.py` (`GamesDep`, `ConfigurationDep`, `ClockDep`, `ModelClientDep`, …),
   which answer 503 when the app was built without a database, Model client or Referee (#150). Every
@@ -625,7 +650,7 @@ From the outside in:
 - **Adapters:** `adapters/engine/stockfish.py` (`StockfishReferee`, python-chess UCI: one process, a
   lock, `ucinewgame` before every search, a 300 s bound per search, and a new process after any
   failure) and `SqlEvaluationRepository`, which implements the Evaluation repository
-  port (tables `evaluations` and `move_evaluations`, migration `0007`). `main.py` takes the binary from
+  port (tables `evaluations` and `move_evaluations`, migration `0007`). `composition.py` takes the binary from
   `Settings.stockfish_path` (`KINGSTURN_STOCKFISH_PATH`), else the adapter's `find_stockfish` looks on
   the PATH and at `/usr/games/stockfish` (the adapter never reads the environment itself, #164), and
   stops the Engine at shutdown. The evaluation routes check that a Game exists with the light
@@ -789,7 +814,7 @@ fake Model client. Nothing in the Agent loop, the Game runner or the HTTP adapte
 
 - **Concurrency:** async end to end on anyio (ADR-0015): the HTTP API, the Agent loop, model calls and
   the MCP SDK share one event loop. The application layer imports no `asyncio` (#149, enforced by
-  `test_dependency_rule.py`); asyncio appears only in the lifespan's background task (`main.py`) and
+  `test_dependency_rule.py`); asyncio appears only at the hosting edge (`main.py`, `runner.py`) and
   in the python-chess engine adapter, whose API is asyncio-based (ADR-0015 amendment). Database access
   is synchronous SQLAlchemy for now, so it never runs on that loop (#148, PY-9): a route handler
   that only touches repositories is a plain `def` (FastAPI runs it in its threadpool), and async code

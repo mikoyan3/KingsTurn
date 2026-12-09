@@ -14,8 +14,9 @@ from fastapi.testclient import TestClient
 from app_client import app_client
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.seed import seed_slice_one
+from kingsturn.composition import AppDependencies
 from kingsturn.config import Settings
-from kingsturn.main import AppDependencies, create_app
+from kingsturn.main import create_app
 
 GOLDEN_EXPERIMENTS = Path(__file__).parent / "fixtures" / "golden" / "experiments_slice_one.json"
 

@@ -15,6 +15,8 @@ money while they exist.
 | [3](#part-3--ai-models-microsoft-foundry) | Microsoft Foundry + model deployments | When the first model-provider ticket starts | Pay per token |
 | [4](#part-4--day-to-day-operations) | Logs, costs, stopping, tearing down | Ongoing | — |
 | [5](#part-5--the-migration-job) | Container Apps Job that migrates the database on each release (#46) | Before the next release with a migration — **now** (`0003` is pending) | ~€0 (runs for seconds per release, inside the free grant) |
+| [6](#part-6--sign-in-with-microsoft-entra) | Microsoft sign-in on the web app, for named accounts only (#35) | **Now**, before Part 7 | €0 |
+| [7](#part-7--the-game-runner-job) | Container Apps Job that plays the queued Games (#35) | After Part 6 | ~€0 for about 200 hours of play a month, plus model tokens |
 
 ## Names used throughout
 
@@ -29,6 +31,8 @@ append your initials, e.g. `pp`.
 | API container app | `ca-kingsturn-api` |
 | Web container app | `ca-kingsturn-web` |
 | Migration job | `caj-kingsturn-migrate` (jobs: lowercase, < 32 chars) |
+| Game runner job | `caj-kingsturn-runner` |
+| App registration (sign-in) | `kingsturn-web` |
 | Deploy identity (GitHub Actions) | `id-kingsturn-github` |
 | Key Vault 🌍 | `kv-kingsturn-pp` (3–24 chars) |
 | PostgreSQL server 🌍 | `psql-kingsturn-pol` (Poland Central) |
@@ -97,7 +101,7 @@ image packages are private, so Azure needs a token to pull them.
 > ⚠️ **Express vs standard.** Azure Container Apps has two environment flavours. **Express** (the newer,
 > "fastest way" option the portal may steer you to) is *not* suitable for KingsTurn: it has no
 > service discovery (the web app can't reach `http://ca-kingsturn-api`), no insecure HTTP between apps,
-> no Container Apps Jobs (we need them for long-running Runs), no system-assigned managed identity and
+> no Container Apps Jobs (we need them to play Games), no system-assigned managed identity and
 > no Key Vault references. We need a **standard environment with workload profiles**.
 >
 > Symptom that you got Express: creating the API app fails with
@@ -314,7 +318,7 @@ Which models we deploy is decided in planning; the steps are the same for each.
    - **Quota**: Foundry portal → *Quota* shows tokens-per-minute per model; new subscriptions get low limits.
    - **Partner models** (Llama, Mistral, …) may require an Azure Marketplace subscription, which student
      subscriptions can't always purchase. *Sold by Azure* models (e.g. Azure OpenAI) don't need it.
-   - Put a **cheap model** in front of every development workflow; save expensive models for experiment Runs.
+   - Put a **cheap model** in front of every development workflow; save expensive models for Experiments.
 
 ### 3.1 Further deployments and model access (Azure CLI)
 
@@ -354,7 +358,7 @@ az role assignment create --assignee-object-id "$(az ad signed-in-user show --qu
 | Which revision is live | Container app → **Application → Revisions and replicas** |
 | Stop the database when not experimenting | PostgreSQL server → **Overview → Stop** (it auto-starts after 7 days) |
 | Costs so far | **Cost Management → Cost analysis**, scope `rg-kingsturn-dev`, group by *Resource* |
-| Rotate the GHCR token | New token (1.1) → each container app **and the migration job** → **Settings → Registries** → edit password |
+| Rotate the GHCR token | New token (1.1) → each container app **and both jobs** → **Settings → Registries** → edit password |
 | Migrate the database by hand | `caj-kingsturn-migrate` → **Overview → Run now** (safe to repeat: migrating and seeding are idempotent) |
 | Did a migration run, and what did it print? | `caj-kingsturn-migrate` → **Monitoring → Execution history** → an execution → **Console logs** |
 | Delete *everything* | `rg-kingsturn-dev` → **Delete resource group** — irreversible; Key Vault stays soft-deleted for 90 days |
@@ -371,8 +375,8 @@ API. The job runs the same command the local `migrate` Compose service runs:
 `python -m kingsturn.adapters.persistence.migrations` (migrate to the newest revision, then seed the
 Slice 1 configuration; both are idempotent, so running it twice is harmless).
 
-This is the first job in the project, so you build it by hand (ADR-0011); the Game runner job (#35)
-will be a second one, which Claude can then create with the CLI.
+This is the first job in the project, so you build it by hand (ADR-0011). The Game runner job
+([Part 7](#part-7--the-game-runner-job)) is the second, and the first event-driven one.
 
 **Before you start:** Parts 1 and 2 are done — the environment `cae-kingsturn-dev`, the GHCR token from
 1.1, and the Key Vault secret `database-url` from 2.3 all exist.
@@ -498,6 +502,278 @@ Jobs Contributor** role. Grant it on **this job only**, not the resource group:
    gh variable set AZURE_MIGRATE_JOB_NAME --body caj-kingsturn-migrate
    ```
 4. CD now uses the job on every release (#46): see the [deployment guide](deployment.md#how-a-deploy-works).
+
+---
+
+## Part 6 — Sign-in with Microsoft Entra
+
+**What and why (#35, ADR-0013).** Anyone who finds the web app's address can open it today. Once Games
+can be played from it (Part 7), that person could spend the credit. Container Apps can put a Microsoft
+sign-in in front of an app without any code in the app. **Finish this part before you start Part 7.**
+
+**Signing in is not enough on its own.** Your subscription lives in the faculty's tenant, so by default
+*every ETF account* could sign in. Two locks limit it to the people you name:
+
+| Lock | Where | Who is stopped |
+| --- | --- | --- |
+| Allow-list of accounts | The web app's sign-in settings (6.2) | Anyone not listed gets **403**, after signing in |
+| Assignment required | The app's entry in Entra (6.4) | Anyone not assigned is refused by Microsoft, before reaching the app |
+
+Do the steps in this order. Once assignment is required, people can no longer approve the app's
+permissions for themselves (Entra then wants a tenant administrator, which you are not), so you sign in
+and approve *before* you turn it on.
+
+**Cost:** €0. **Time:** about 20 minutes. Do 6.1 to 6.3 in one sitting and merge nothing meanwhile:
+between 6.1 and 6.2 the release check cannot reach the app.
+
+### 6.1 Turn on sign-in
+
+1. `ca-kingsturn-web` → **Security → Authentication → Add identity provider** → **Microsoft**.
+   (The *web* app. The API has no public address, so it needs no sign-in of its own.)
+2. App registration: **Create new app registration**, name `kingsturn-web`, supported account types
+   **Current tenant – Single tenant**.
+3. Client secret expiration: the longest that covers your thesis defence. Put the date in your calendar:
+   when the secret expires, nobody can sign in.
+4. Container App authentication settings:
+   - Restrict access: **Require authentication**.
+   - Unauthenticated requests: **HTTP 302 Found redirect: recommended for websites**, to Microsoft.
+5. If the page offers **Additional checks**, leave them as they are. 6.2 sets the one we need.
+6. **Permissions** tab: leave `User.Read`. **Add**.
+
+### 6.2 Allow only your account, and keep the release check working
+
+Two settings are not on the portal page, so they are set through Azure's management API. The allow-list
+holds account **object IDs**. The second setting leaves one address open, `/api/health/database`, which
+every release polls. It answers only whether the database is up and its schema current.
+
+In PowerShell, signed in with `az login`:
+
+```powershell
+$app = az containerapp show -n ca-kingsturn-web -g rg-kingsturn-dev --query id -o tsv
+$url = "https://management.azure.com$app/authConfigs/current?api-version=2026-07-01"
+$auth = az rest --method get --url $url | ConvertFrom-Json
+$allowed = @(az ad signed-in-user show --query id -o tsv)
+
+$entra = $auth.properties.identityProviders.azureActiveDirectory
+if (-not $entra.validation) { $entra | Add-Member -Force validation ([pscustomobject]@{}) }
+if (-not $entra.validation.defaultAuthorizationPolicy) {
+  $entra.validation | Add-Member -Force defaultAuthorizationPolicy ([pscustomobject]@{})
+}
+$entra.validation.defaultAuthorizationPolicy | Add-Member -Force allowedPrincipals @{ identities = $allowed }
+$auth.properties.globalValidation | Add-Member -Force excludedPaths @("/api/health/database")
+
+@{ properties = $auth.properties } | ConvertTo-Json -Depth 20 | Set-Content -Encoding ascii auth.json
+az rest --method put --url $url --body "@auth.json"
+Remove-Item auth.json
+```
+
+The answer should show your object ID under `allowedPrincipals.identities` and the path under
+`excludedPaths`.
+
+> Write the path exactly like that. A wildcard (`/api/health/*`) could open more than the health check.
+
+### 6.3 Check it
+
+1. Open the web app's address in a **private window**: Microsoft's sign-in page appears. Sign in. The
+   first time, Microsoft asks you to approve the app's permissions: **Accept**. KingsTurn opens.
+2. From the repository root, in **Git Bash**:
+
+   ```bash
+   scripts/deploy/check-sign-in.sh https://<web app address>
+   curl https://<web app address>/api/health/database
+   ```
+
+   The first ends with *Anonymous visitors are refused.* The second still answers
+   `{"status":"ok","schema_up_to_date":true}` (start PostgreSQL if it is stopped).
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| *Need admin approval* when you sign in | The tenant does not let you approve the app, or 6.4 was done first | Set *Assignment required* back to **No** and sign in again. If it stays, stop here and tell Claude: the app registration then needs a tenant of your own |
+| **403** after signing in | Your object ID is not in the allow-list | Run 6.2 again, with `az login` as the account you sign in with |
+| `AADSTS50011` (redirect URI mismatch) | The app's address changed | Entra → *App registrations* → `kingsturn-web` → **Authentication**: the URI is `https://<web app address>/.auth/login/aad/callback` |
+| The health check redirects or answers 401 | `excludedPaths` is missing | Run 6.2 again |
+| `check-sign-in.sh` reports a path that answered 200 | The open path matches more than itself | Remove `excludedPaths` at once (set it to `@()` in 6.2) and tell Claude |
+
+### 6.4 Require assignment in Entra
+
+1. [entra.microsoft.com](https://entra.microsoft.com) → **Entra ID → Enterprise apps → All
+   applications** → `kingsturn-web`. (Clear the *Application type* filter if it is not listed.)
+2. **Manage → Users and groups → Add user/group** → yourself → **Assign**.
+3. **Manage → Properties → Assignment required? → Yes** → Save.
+4. Check again in a new private window: you still get in. Then ask someone else with an ETF account
+   to try: Microsoft refuses them (`AADSTS50105`). That is the "non-invited account is refused" check.
+
+### 6.5 Let CD check it on every release
+
+```powershell
+gh variable set AZURE_SIGN_IN_ENABLED --body true
+```
+
+From now on a release fails if the app ever answers an anonymous visitor. Add the app registration to
+the **Inventory** at the end of this guide, with the date its secret expires.
+
+### 6.6 Invite someone (e.g. the mentor)
+
+1. If they have no ETF account: Entra → **Users → New user → Invite external user**.
+2. Copy their **Object ID** from their page in Entra → **Users**.
+3. Run 6.2 with both accounts. Replace the `$allowed = …` line with:
+
+   ```powershell
+   $allowed = @((az ad signed-in-user show --query id -o tsv), "<their object ID>")
+   ```
+4. Assign them as in 6.4, step 2.
+5. If they get *Need admin approval*, set *Assignment required* to **No**, let them sign in once and
+   accept, and set it back to **Yes**. The allow-list keeps everybody else out meanwhile.
+
+To remove someone, undo steps 3 and 4.
+
+> **For developers.** The sign-in adds `X-MS-CLIENT-PRINCIPAL*` headers to each request. KingsTurn never
+> reads them, and must not use them to decide who may do what: inside the environment anything can call
+> the API directly and send any header it likes.
+
+---
+
+## Part 7 — The Game runner job
+
+**What and why (#35, [ADR-0034](../adr/0034-the-game-runner-job-plays-one-game-per-execution.md)).** The
+API scales to zero shortly after the last request, so it cannot play a Game that takes an hour. A second
+Container Apps Job plays them. The migration job is started by CD; this one is **event-driven**: every 30
+seconds Azure asks the database whether a runner is wanted, and starts one if so. It plays one Game, has
+Stockfish evaluate it, and exits. With nothing queued, nothing runs.
+
+The job does not migrate the database. The migration job from Part 5 already does, on every release.
+
+**Cost.** Azure's free monthly grant (180,000 vCPU-seconds) is about **200 hours** of a job this size,
+shared with the web app and the API. Beyond it, expect roughly $0.03 per hour of play (check the current
+price). **Model tokens cost extra** and are limited by the Spending caps: $10 per Experiment, $60 in all.
+
+**Before you start:** Part 6 is finished. The release with #35 is deployed (GitHub → *Actions → CD* is
+green), because it adds the `game_runner_demand` view and lets the API read the new form of the
+connection string. PostgreSQL is running.
+
+### 7.1 Make the connection string readable for Azure's scaler
+
+The scaler understands `postgresql://…` but not `postgresql+psycopg://…`. KingsTurn now accepts both.
+
+1. Key Vault `kv-kingsturn-pp` → **Secrets → `database-url`** → open the current version → **Show secret
+   value** → copy it.
+2. **New version**: the same value with `postgresql+psycopg://` changed to `postgresql://`. Nothing else
+   changes. → **Create**.
+3. Refresh it where it is used: `ca-kingsturn-api`, then `caj-kingsturn-migrate` → **Secrets →
+   `database-url` → Edit → Save**.
+4. Check: `https://<web app address>/api/health/database` still answers `ok`.
+
+> If the password contains `@`, `:`, `/`, `#` or `%`, it must already be percent-encoded in the secret.
+> Keep it exactly as it is.
+
+### 7.2 Tell the API to leave the Games to the job
+
+`ca-kingsturn-api` → **Containers → Edit and deploy** → `api` → **Environment variables → Add**:
+
+| Name | Value | Why |
+| --- | --- | --- |
+| `KINGSTURN_GAME_WORKER_ENABLED` | `false` | The API only queues Games |
+| `KINGSTURN_FOUNDRY_ENDPOINT` | `https://aif-kingsturn-pp.services.ai.azure.com` | Without it the API refuses to queue Games (503) |
+
+**Save → Create**. The API needs no role on Foundry: it never calls a Model.
+
+> The global Spending cap is $60 unless `KINGSTURN_GLOBAL_SPENDING_CAP_USD` says otherwise. If you change
+> it, set the **same value on the API and on the job**: the API shows the cap, the job enforces it.
+
+### 7.3 Create the job
+
+Search **Container App Jobs** → **Create**. Portal labels move around; the values are what matters.
+
+1. **Basics**: `rg-kingsturn-dev`, name `caj-kingsturn-runner`, **France Central**, the existing
+   environment `cae-kingsturn-dev`.
+   - **Trigger type: Event-driven.**
+   - Min executions **0**, max executions **1**, polling interval **30** seconds. Max 1 is what makes
+     Games play one at a time.
+   - **Replica timeout: 21600** seconds (6 hours). It limits *one Game*. A Game that is cut off is closed
+     as aborted by the next execution.
+   - **Replica retry limit: 0.** The next poll starts a new execution anyway.
+   - Parallelism **1**, replica completion count **1**.
+   - If the page insists on a scale rule now, enter the one from 7.5 without its authentication and
+     complete it there.
+2. **Container**: as in 5.1 (private, `ghcr.io`, `mikoyan3`, the GHCR token), with
+   - Name `runner`, image and tag `mikoyan3/kingsturn-api:latest`.
+   - **Command override:** `python`. **Arguments override:** `-m, kingsturn.runner`.
+   - **Consumption**, **0.25 CPU cores, 0.5 Gi memory**.
+   - Environment variables: `KINGSTURN_ENVIRONMENT` = `production` and `KINGSTURN_FOUNDRY_ENDPOINT` =
+     `https://aif-kingsturn-pp.services.ai.azure.com`.
+3. **Review + create → Create**.
+
+### 7.4 Give it the database and the Models
+
+1. Job → **Identity → System assigned → On** → Save.
+2. Key Vault → **Access control (IAM)** → **Key Vault Secrets User** → `caj-kingsturn-runner` (as in 5.2).
+3. Foundry resource `aif-kingsturn-pp` → **Access control (IAM) → Add role assignment** → **Cognitive
+   Services OpenAI User** → Managed identity → *Container App Job* → `caj-kingsturn-runner`.
+4. Wait five minutes for the roles. Job → **Secrets → Add**: `database-url`, **Key Vault reference**, the
+   versionless URL, identity **System assigned** (as in 5.2).
+5. Job → **Containers → Edit** → `runner` → **Environment variables**: `KINGSTURN_DATABASE_URL`,
+   **Reference a secret**, `database-url` → Save.
+
+### 7.5 Tell Azure when to start it
+
+Job → **Event-driven scaling** (or *Scale*) → **Add** a scale rule:
+
+| Field | Value |
+| --- | --- |
+| Rule name | `queued-games` |
+| Type | **Custom** |
+| Custom rule type | `postgresql` |
+| Metadata `query` | `SELECT wanted FROM game_runner_demand` |
+| Metadata `targetQueryValue` | `1` |
+| Authentication | secret `database-url`, trigger parameter `connection` |
+
+The rule for *when* a runner is wanted is in the database view, not here, so it changes with a release
+and never in the portal.
+
+**If the portal will not take these values**, the same rule with the CLI (Git Bash):
+
+```bash
+az containerapp job update -n caj-kingsturn-runner -g rg-kingsturn-dev \
+  --min-executions 0 --max-executions 1 --polling-interval 30 \
+  --scale-rule-name queued-games --scale-rule-type postgresql \
+  --scale-rule-metadata "query=SELECT wanted FROM game_runner_demand" "targetQueryValue=1" \
+  --scale-rule-auth "connection=database-url"
+```
+
+### 7.6 Play one Game
+
+This spends a few cents of model tokens at most with `gpt-4.1-mini`.
+
+1. With an empty queue, wait two minutes: **Execution history** stays empty.
+2. In the deployed app, queue **one** Game between two `gpt-4.1-mini` Agents.
+3. Within about a minute an execution appears as *Running* and the app shows the Game being played.
+4. When the Game ends, the execution becomes **Succeeded**, the Game shows its result and, a little
+   later, its Evaluations. No further execution starts.
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| The Game stays queued, no execution starts | The scaler cannot read the database, or the queue is stopped or held | The app's status line says if it is stopped or held. Otherwise job → **System logs**: check the rule (7.5), the secret's form (7.1), and that PostgreSQL runs |
+| Executions fail at once, again and again | Configuration; every poll tries again | Press **Stop after current Game** in the app to end the repeats, then read **Console logs**. If a Game is still shown as running, that is not enough: delete the scale rule (7.5) and add it back once the job is fixed |
+| `needs both KINGSTURN_DATABASE_URL and KINGSTURN_FOUNDRY_ENDPOINT` | A variable is missing | 7.3 and 7.4 |
+| The Game is aborted with an authentication error (401 or 403) | The Foundry role is missing or not active yet | 7.4, step 3; wait five minutes and queue another Game |
+| `Another Game worker is active` | The API still plays Games itself | 7.2 |
+| Nothing for 10 minutes after a cap was raised | A held queue pauses the job | Wait, or press *Stop after current Game* and then *Resume* |
+
+### 7.7 Let CD update it
+
+1. `caj-kingsturn-runner` → **Access control (IAM)** → **Container Apps Jobs Contributor** →
+   `id-kingsturn-github`. On this job only, as in 5.4.
+2. Tell CD the job's name:
+
+   ```powershell
+   gh variable set AZURE_RUNNER_JOB_NAME --body caj-kingsturn-runner
+   ```
+3. GitHub → **Actions → CD → Run workflow**. The last step points the job at the release's image.
+4. Add the job to the **Inventory**.
+
+> **Releasing while Games are queued.** CD waits up to 45 minutes for the Game being played to end, since
+> changing the job may stop it. If the step gives up, press **Stop after current Game**, wait, re-run the
+> failed CD job, and **Resume**.
 
 ---
 

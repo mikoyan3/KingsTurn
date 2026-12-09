@@ -5,8 +5,9 @@ from fastapi.testclient import TestClient
 
 from kingsturn import __version__
 from kingsturn.adapters.persistence.database import Database
+from kingsturn.composition import AppDependencies
 from kingsturn.config import Settings
-from kingsturn.main import AppDependencies, create_app
+from kingsturn.main import create_app
 
 
 def test_health_reports_ok_with_version_and_environment() -> None:

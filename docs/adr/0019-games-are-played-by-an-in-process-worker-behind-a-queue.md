@@ -3,6 +3,8 @@
 - **Status:** Accepted
 - **Date:** 2026-12-04
 - **Issue / PR:** #66
+- **Amended by:** [ADR-0034](0034-the-game-runner-job-plays-one-game-per-execution.md): in Azure a
+  Container Apps Job hosts the worker, and a lock allows one worker at a time
 - **Amended by:** [ADR-0026](0026-the-game-queue-is-ordered-stoppable-and-seeded-in-the-database.md):
   the claim orders by `started_at, queue_number` (insertion order), not `started_at, id`
 

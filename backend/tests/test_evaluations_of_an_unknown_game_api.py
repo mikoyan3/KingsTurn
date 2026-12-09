@@ -17,8 +17,9 @@ from fakes import FakeReferee
 from kingsturn.adapters.http.dependencies import game_repository
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.repositories import SqlGameRepository
+from kingsturn.composition import AppDependencies
 from kingsturn.config import Settings
-from kingsturn.main import AppDependencies, create_app
+from kingsturn.main import create_app
 
 
 class Recording:

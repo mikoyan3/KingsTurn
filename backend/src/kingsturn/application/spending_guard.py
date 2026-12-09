@@ -117,7 +117,8 @@ class SpendingGuard:
 
         The worker claims only after a check that saw a Game: a Game queued after the check is
         queued behind the one checked, so the claim never takes a Game nobody checked. (With
-        several workers another one could claim the checked Game first; there is one, ADR-0019.)
+        several workers another one could claim the checked Game first; the worker lock allows
+        one at a time, ADR-0034.)
         """
         seats = self._queue.next_queued()
         if seats is None:
