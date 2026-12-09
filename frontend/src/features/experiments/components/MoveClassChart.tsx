@@ -1,7 +1,9 @@
 import type { ReactElement } from 'react'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import type { ExperimentResults } from '../api.ts'
+import { ChartFigure } from './ChartFigure.tsx'
 import type { MoveClass } from '@/shared/api/contract.ts'
+import { formatNumber } from '@/shared/lib/format.ts'
 import { MOVE_CLASSES } from '@/shared/lib/moveClasses.ts'
 import {
   ChartContainer,
@@ -29,7 +31,7 @@ const AXIS_HEIGHT_PX = 48
  * The move-class distribution per Agent (product design §5, view 3): one 100% stacked bar per
  * Agent over its judged Moves, coloured on a diverging scale from Great to Blunder. The legend
  * names every class with its symbol, so colour is never the only signal; the counts are in the
- * tooltip.
+ * tooltip and the data table.
  */
 export function MoveClassChart({
   results,
@@ -46,10 +48,22 @@ export function MoveClassChart({
   })
 
   return (
-    <figure aria-labelledby="move-classes-title" className="flex flex-col gap-2">
-      <figcaption id="move-classes-title" className="text-sm font-medium">
-        Move classes per Agent
-      </figcaption>
+    <ChartFigure
+      title="Move classes per Agent"
+      config={config}
+      legend={ORDER.map((moveClass) => ({
+        label: legendName(moveClass),
+        color: `var(--move-${moveClass})`,
+      }))}
+      table={{
+        rowLabel: 'Agent',
+        columns: ORDER.map(legendName),
+        rows: results.leaderboard.map((row) => ({
+          header: row.agent.name,
+          cells: ORDER.map((moveClass) => formatNumber(row.move_classes[moveClass] ?? 0)),
+        })),
+      }}
+    >
       <ChartContainer
         config={config}
         className="aspect-auto w-full"
@@ -86,19 +100,7 @@ export function MoveClassChart({
           ))}
         </BarChart>
       </ChartContainer>
-      <ul aria-label="Legend" className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
-        {ORDER.map((moveClass) => (
-          <li key={moveClass} className="flex items-center gap-1.5">
-            <span
-              aria-hidden
-              className="size-3 rounded-sm"
-              style={{ backgroundColor: `var(--move-${moveClass})` }}
-            />
-            {legendName(moveClass)}
-          </li>
-        ))}
-      </ul>
-    </figure>
+    </ChartFigure>
   )
 }
 

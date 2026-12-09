@@ -15,9 +15,11 @@ from kingsturn.adapters.http.problems import problem_responses
 from kingsturn.application.experiment_results import (
     HeadToHead,
     LeaderboardRow,
+    ToolSequence,
     experiment_results,
 )
-from kingsturn.application.ports.experiment_results import ExperimentAgent
+from kingsturn.application.ports.experiment_results import ExperimentAgent, MoveNumberPlay
+from kingsturn.domain.game_phases import GamePhase
 from kingsturn.domain.move_quality import MoveClass
 from kingsturn.domain.ratings import Rating
 
@@ -53,6 +55,33 @@ class RatingResponse(BaseModel):
         )
 
 
+class ToolSequenceResponse(BaseModel):
+    """A sequence of tool calls in one Turn and how many of the Agent's Turns made it."""
+
+    tools: list[str] = Field(description="Tool names in call order; empty for no tool call.")
+    turns: int
+
+    @classmethod
+    def of(cls, sequence: ToolSequence) -> "ToolSequenceResponse":
+        return cls(tools=list(sequence.tools), turns=sequence.turns)
+
+
+class MoveNumberResponse(BaseModel):
+    """An Agent's Turns on one move number and the Illegal move attempts made in them."""
+
+    move_number: int = Field(description="The move number of the position before the Turn.")
+    turns: int
+    illegal_move_attempts: int
+
+    @classmethod
+    def of(cls, play: MoveNumberPlay) -> "MoveNumberResponse":
+        return cls(
+            move_number=play.move_number,
+            turns=play.turns,
+            illegal_move_attempts=play.illegal_move_attempts,
+        )
+
+
 class LeaderboardRowResponse(BaseModel):
     """One Agent's line on the leaderboard, over the Experiment's finished Games.
 
@@ -66,6 +95,7 @@ class LeaderboardRowResponse(BaseModel):
     losses: int
     score: float = Field(description="Points: a win is 1, a draw 1/2.")
     forfeits: int = Field(description="Games this Agent lost by a Forfeit.")
+    turns: int = Field(description="Its Turns in the finished Games.")
     rating: RatingResponse
     accuracy: float | None = Field(
         description="Mean per-move Accuracy (0-100) of its judged Moves."
@@ -75,6 +105,20 @@ class LeaderboardRowResponse(BaseModel):
     illegal_move_attempts_per_100_turns: float | None
     malformed_tool_calls_per_100_turns: float | None
     tool_calls_per_turn: float | None = Field(description="Skipped tool calls are not counted.")
+    tool_calls_per_turn_by_tool: dict[str, float] = Field(
+        description="Its calls of each Tool per Turn, by the name the Model called (Malformed "
+        "calls too, so a Tool the Harness lacks can appear); only names it called, skipped calls "
+        "not counted."
+    )
+    tool_sequences: list[ToolSequenceResponse] = Field(
+        description="Its 5 most common sequences of tool calls in a Turn, most Turns first, ties "
+        "by name. Skipped calls are left out."
+    )
+    illegal_move_attempts_by_move_number: list[MoveNumberResponse] = Field(
+        description="Its Turns and Illegal move attempts on each move number it played, lowest "
+        "first: the rate per Turn on a move number shows whether it loses track of the board as "
+        "the Game goes on."
+    )
     cost_per_move_usd: Decimal | None = Field(
         description="Its model calls' cost over its Moves (a decimal string); ``null`` if any "
         "call has no price."
@@ -82,6 +126,11 @@ class LeaderboardRowResponse(BaseModel):
     latency_per_turn_ms: float | None = Field(description="Model-call latency summed per Turn.")
     move_classes: dict[MoveClass, int] = Field(
         description="How many of its judged Moves fell in each move class."
+    )
+    accuracy_by_phase: dict[GamePhase, float | None] = Field(
+        description="Mean Accuracy of its judged Moves in each phase of the Game, by the position "
+        "before the Move: endgame with at most 6 queens, rooks, bishops and knights left, else "
+        "opening to move 10, else middlegame. ``null`` for a phase with no judged Move."
     )
 
     @classmethod
@@ -94,6 +143,7 @@ class LeaderboardRowResponse(BaseModel):
             losses=row.record.losses,
             score=row.record.score,
             forfeits=row.forfeits,
+            turns=row.turns,
             rating=RatingResponse.of(row.rating),
             accuracy=row.accuracy,
             average_centipawn_loss=row.average_centipawn_loss,
@@ -101,9 +151,15 @@ class LeaderboardRowResponse(BaseModel):
             illegal_move_attempts_per_100_turns=row.illegal_move_attempts_per_100_turns,
             malformed_tool_calls_per_100_turns=row.malformed_tool_calls_per_100_turns,
             tool_calls_per_turn=row.tool_calls_per_turn,
+            tool_calls_per_turn_by_tool=dict(row.tool_calls_per_turn_by_tool),
+            tool_sequences=[ToolSequenceResponse.of(s) for s in row.tool_sequences],
+            illegal_move_attempts_by_move_number=[
+                MoveNumberResponse.of(play) for play in row.illegal_move_attempts_by_move_number
+            ],
             cost_per_move_usd=row.cost_per_move_usd,
             latency_per_turn_ms=row.latency_per_turn_ms,
             move_classes=dict(row.move_classes),
+            accuracy_by_phase=dict(row.accuracy_by_phase),
         )
 
 

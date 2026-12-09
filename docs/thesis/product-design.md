@@ -132,7 +132,9 @@ spend the Azure credit. Built-in sign-in needs no login code and nothing extra t
 | 7 | Quality vs cost scatter (Accuracy against $ per move) | the Tier argument (research design §4) |
 | 8 | Illegal attempts by move number | losing track of the board over a Game |
 
-The leaderboard (1) and the move-class distribution (3) are built first.
+The leaderboard (1) and the move-class distribution (3) are built first (#31); views 4–8 follow in
+#32, with the definitions in research design §19. The tool-use heatmap (5) and the tool sequences
+(6) are tables; every chart downloads as SVG and PNG in the light theme.
 
 **Why:**
 

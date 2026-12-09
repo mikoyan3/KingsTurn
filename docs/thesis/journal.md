@@ -3630,3 +3630,64 @@ classes per Agent (product design §5, views 1–3).
   asks for one.
 - **The Agents' order in the matrix is the leaderboard's (by Rating).** If the order changes as
   Games finish, is a fixed order (as picked) better for reading the matrix over time?
+
+## 2026-12-09: Remaining Results views and chart export (#32, from #14)
+
+**What was built:** Product design §5, views 4–8, and chart export. Each leaderboard row of
+`GET /api/experiments/{id}/results` now carries the Agent's Turns, Accuracy by Game phase, tool calls
+per Turn by Tool, its five most common Tool sequences, and its Turns and Illegal move attempts per
+move number. The Results tab shows them as:
+- a bar chart of Accuracy by phase;
+- a tinted Agent × Tool table;
+- a table of Tool sequences;
+- a quality-vs-cost scatter (log cost axis);
+- a line chart of Illegal attempts per 100 Turns in bands of 10 moves.
+
+Every chart sits in a `ChartFigure`: title, export buttons, legend, and a "Show the data" table.
+It downloads as SVG or PNG, always in the light theme.
+
+**Why it was built this way:**
+
+- **Seams from the ticket:** an API test per aggregate on Postgres with the fake Model and fake
+  Referee, a pure domain test for the phase boundaries, component tests through `<App>` and MSW, and
+  a unit test of the exporter.
+- **One response, not a new endpoint.** The views describe the same Agents over the same Games, so
+  they ride on the leaderboard row. One request and one poll keep every view in step.
+- **The aggregates stay grouped in SQL** (per Agent and Tool, per Agent and sequence via an ordered
+  `array_agg`, per Agent and move number via `split_part` of the FEN). Only the phase needs Python,
+  because it reads the position. So that query returns one row per judged Move.
+- **The export resolves colours from the stylesheet, not the page.** Recharts draws
+  `var(--color-x)`, which a standalone file cannot resolve. Reading `getComputedStyle` would give
+  the reader's theme. The exporter reads the light `:root` block of `index.css?raw` instead, so the
+  figure is the same whoever exports it. It is also testable in jsdom, which has no var()
+  resolution.
+- **Every chart has a data table.** The dataviz skill asks for a table view, and the validator's
+  contrast warning for the light series colours makes it required. The tests read the numbers from
+  those tables rather than from SVG geometry.
+
+**What was surprising:**
+
+- **The old chart tokens failed the colour-blind check** (teal next to magenta, ΔE 2.5 for
+  deuteranopia). No earlier chart showed two series side by side, so nobody had checked. The new
+  order (aqua, violet, yellow, magenta) skips the reference palette's blue and orange, which are
+  KingsTurn's accents.
+- **Vitest blanks every CSS import, `?raw` included,** unless `test.css.include` matches it. It now
+  includes `.css?raw` only.
+- **A Tool the Harness lacks still shows in tool use.** The bare Harness has only `submit_move`, so
+  the API test's `get_board` call is Malformed. Counting it by name was deliberate (research design
+  §19), and the test exercises exactly that case.
+- **The dev container's Vite missed the edits again** (Windows bind mount). For the browser check I
+  ran a host Vite and served fixture numbers through a patched `fetch`: the dev database has no
+  finished Games, and real ones cost money. With the page in dark mode, the downloaded SVG had only
+  light-theme colours, and the PNG rendered.
+- **The first scatter clipped a label and showed one tick** on the log axis. The axis now pads a
+  factor of 2 each side, with 1-2-5 ticks per decade, and the labels sit above the dots.
+
+**Open questions:**
+
+- **The owner has not confirmed the phase and band definitions yet** (research design §19). The
+  endgame rule and the 10-move bands are the ones to look at.
+- **The PNG falls back to the system sans-serif.** An SVG drawn as an image cannot load the Geist web
+  font. For thesis figures, SVG is the better download; should the PNG embed the font?
+- **The Game viewer's winning-chances graph has no export yet.** `chartExport.ts` lives in the
+  experiments feature until a second feature needs it (ARCH-6).

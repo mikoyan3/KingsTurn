@@ -848,3 +848,67 @@ each rate defined?
 **Rejected:** the newest Evaluation set (mixes Referee settings within an Experiment); counting
 Aborted Games' Turns in the rates; storing results (would need invalidation on every Game and
 Evaluation set).
+
+## 19. The remaining Results views: phases, tool use, move numbers, export
+
+**Status:** proposed by Claude while building #32; the owner has not confirmed it yet. The game
+phase boundaries and the move-number bands are the choices most worth a second look.
+
+**Question:** Product design §5, views 4–8, needs definitions the leaderboard did not: what a game
+phase is, how tool use and tool sequences are counted, what "move number" means for an Illegal move
+attempt, and how a chart becomes a thesis figure.
+
+**Decision:**
+
+- **Game phase**, from the position before the Move alone (`domain/game_phases.py`):
+  - **endgame:** at most 6 queens, rooks, bishops and knights left, both sides together (the
+    material rule of Lichess's game divider);
+  - **opening:** otherwise, up to and including move 10;
+  - **middlegame:** everything else.
+
+  Accuracy by phase is the mean Accuracy of the Agent's judged Moves in each phase, from the same
+  Evaluation sets as the leaderboard (§18). A phase without a judged Move is a dash.
+- **Tool use** counts every tool call but the skipped ones, by the name the Model called. Malformed
+  calls count too, so a Tool the Harness does not offer can appear: that shows what the Model
+  reached for. Per Turn, over all the Agent's Turns. Shown as a table with a one-hue tinted cell
+  (kingsturn-ui: heatmaps are tables).
+- **Tool sequences:** a Turn's tool-call names in order, skipped calls left out; a Turn without a
+  call is the empty sequence. Each Agent's 5 most common, most Turns first, ties by name, with their
+  share of its Turns. A Tool repeated in a row is written once with a count (`submit_move ×3`), but
+  sequences are compared exactly.
+- **Move number** of an Illegal move attempt: the full-move number of the position before the Turn
+  (the FEN's sixth field). Games from the Opening suite start a few moves in, so this is the move
+  number a chess reader sees, not "how long the Agent has been playing". The API serves the Turns
+  and attempts per move number; the chart pools them in **bands of 10 moves** and plots attempts per
+  100 Turns in each band, one line per Agent, at most four Agents plus "Other Agents".
+- **Quality vs cost:** Accuracy against cost per move on a **log** axis. An Agent with no judged
+  Move or no known, non-zero cost is named in a note, not plotted.
+- **Chart export:** every chart downloads as SVG and PNG (twice the size), always in the light
+  theme. The export replaces each colour variable by its value in the light `:root` block of
+  `index.css`; it never reads the page's computed style, which follows the reader's theme. The
+  title and legend are drawn into the file.
+- **Chart colours:** the series tokens `--chart-1…4` are re-tuned to aqua, violet, yellow and magenta
+  (the first chart with several series showed the old ones fail the colour-blind check), and the
+  phases get a one-hue violet ramp (`--phase-*`). Both were checked with the dataviz skill's
+  validator in both themes.
+
+**Why:**
+
+- **Phase by material and move number, not by Game length.** Fractions of a Game ("first third")
+  would put move 20 of a short loss in the endgame. A material rule judges the position on the
+  board, which is what makes endgames hard, and still works for Games starting from suite
+  positions.
+- **Malformed calls in tool use.** The research questions are about how Models use the Tools they
+  are given. Calling a Tool that does not exist is part of that, and dropping it would hide it.
+- **Bands of 10 moves.** Few Games reach move 40, so a single move number late in a Game often has
+  one or two Turns, and its rate would swing between 0 and several hundred.
+- **Log cost axis.** Tiers differ in price by orders of magnitude; on a linear axis every cheap
+  Model would sit on the left edge.
+- **Light-theme export from the stylesheet.** A figure must look the same whoever exports it.
+  Reading the computed style would bake the exporter's theme into the thesis.
+
+**Rejected:** phases by ply count alone (wrong for Games from suite positions and for early
+trades); Lichess's full divider (adds back-rank and "mixedness" rules that are hard to explain in
+the thesis for little gain at this scale); a heatmap chart (the UI skill keeps matrices as tables);
+one line per Agent with cycled colours (the dataviz skill forbids reusing a hue); exporting through
+`foreignObject` of the HTML figure (renders differently across browsers and in Inkscape).

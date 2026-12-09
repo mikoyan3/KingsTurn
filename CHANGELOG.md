@@ -7,6 +7,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- The remaining Results views and chart export (#32, spec #14). Each leaderboard row of
+  `GET /api/experiments/{id}/results` now also carries the Agent's Turns, its Accuracy by Game
+  phase, its tool calls per Turn by Tool, its five most common Tool sequences, and its Turns and
+  Illegal move attempts per move number. The Results tab adds five views: Accuracy by game phase
+  (bars), tool use (a tinted Agent × Tool table), the most common Tool sequences, quality vs cost
+  (Accuracy against cost per move, log scale) and Illegal attempts per 100 Turns in bands of 10
+  moves. Every chart has a "Show the data" table and downloads as SVG or PNG, always in the light
+  theme. The chart series tokens `--chart-1…4` are re-tuned to pass the colour-blind check, and
+  `--phase-*` tokens are added. Vitest now reads `?raw` CSS imports as text.
+
 - The Results tab: leaderboard, Bradley–Terry Ratings, head-to-head matrix and move-class
   distribution (#31, spec #14). `GET /api/experiments/{id}/results` serves each Agent's W/D/L,
   score, Forfeits, Rating, Accuracy, average centipawn loss and rates, all over the Experiment's

@@ -1,8 +1,13 @@
 import type { ReactElement } from 'react'
 import { useExperimentResults, type Experiment } from '../api.ts'
 import { HeadToHeadMatrix } from './HeadToHeadMatrix.tsx'
+import { IllegalByMoveChart } from './IllegalByMoveChart.tsx'
 import { leaderboardColumns } from './leaderboardColumns.tsx'
 import { MoveClassChart } from './MoveClassChart.tsx'
+import { PhaseAccuracyChart } from './PhaseAccuracyChart.tsx'
+import { QualityCostScatter } from './QualityCostScatter.tsx'
+import { ToolSequencesTable } from './ToolSequencesTable.tsx'
+import { ToolUseHeatmap } from './ToolUseHeatmap.tsx'
 import { DataTable } from '@/shared/components/DataTable.tsx'
 import { formatNumber } from '@/shared/lib/format.ts'
 
@@ -57,6 +62,11 @@ export function ResultsTab({ experiment }: Readonly<{ experiment: Experiment }>)
       </section>
       <HeadToHeadMatrix results={results.data} />
       <MoveClassChart results={results.data} />
+      <PhaseAccuracyChart results={results.data} />
+      <ToolUseHeatmap results={results.data} />
+      <ToolSequencesTable results={results.data} />
+      <QualityCostScatter results={results.data} />
+      <IllegalByMoveChart results={results.data} />
     </div>
   )
 }

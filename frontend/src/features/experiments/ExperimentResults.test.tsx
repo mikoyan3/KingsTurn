@@ -27,6 +27,23 @@ function agentOrder(table: HTMLElement): string[] {
     .map((header) => header.textContent)
 }
 
+/** Opens the data table under the chart titled `title` and returns it. */
+async function chartData(
+  user: Awaited<ReturnType<typeof openResults>>,
+  title: string,
+): Promise<HTMLElement> {
+  const figure = await screen.findByRole('figure', { name: title })
+  await user.click(within(figure).getByText('Show the data'))
+  return within(figure).getByRole('table', { name: title })
+}
+
+/** The table row whose row header names `agent`; a row of a later table may repeat the Agent. */
+function rowOf(table: HTMLElement, agent: string): HTMLElement {
+  const row = within(table).getByRole('rowheader', { name: agent }).closest('tr')
+  if (!row) throw new Error(`no row for ${agent}`)
+  return row
+}
+
 describe('Experiment results', () => {
   it('shows each Agent with its record, Rating, interval and provisional mark', async () => {
     await openResults()
@@ -94,9 +111,121 @@ describe('Experiment results', () => {
     await openResults()
 
     const chart = await screen.findByRole('figure', { name: 'Move classes per Agent' })
+    const legend = within(chart).getByRole('list', { name: 'Legend' })
     for (const name of ['Great move !!', 'Best move ★', 'Blunder ??']) {
-      expect(within(chart).getByText(name)).toBeInTheDocument()
+      expect(within(legend).getByText(name)).toBeInTheDocument()
     }
+  })
+
+  it('shows each Agent’s Accuracy in each game phase, a dash where it played none', async () => {
+    const user = await openResults()
+
+    const data = await chartData(user, 'Accuracy by game phase')
+    expect(rowOf(data, WHITE.name)).toHaveTextContent(`${WHITE.name}72.560.0—`)
+    expect(rowOf(data, BLACK.name)).toHaveTextContent(`${BLACK.name}61.3——`)
+  })
+
+  it('shows each Agent’s calls of each Tool per Turn, 0 for a Tool it never called', async () => {
+    await openResults()
+
+    const heatmap = await screen.findByRole('table', { name: 'Tool use' })
+    const tools = within(heatmap)
+      .getAllByRole('columnheader')
+      .map((header) => header.textContent)
+    expect(tools).toEqual(['Agent', 'get_board', 'submit_move'])
+    expect(rowOf(heatmap, WHITE.name)).toHaveTextContent(`${WHITE.name}0.401.60`)
+    expect(rowOf(heatmap, BLACK.name)).toHaveTextContent(`${BLACK.name}0.001.00`)
+  })
+
+  it('shows a dash, not 0, for an Agent that has played no Turn', async () => {
+    server.use(
+      http.get('/api/experiments/:id/results', () =>
+        HttpResponse.json({
+          ...baselineResults,
+          leaderboard: baselineResults.leaderboard.map((row) =>
+            row.agent.id === BLACK.id
+              ? { ...row, games: 0, turns: 0, tool_calls_per_turn_by_tool: {}, tool_sequences: [] }
+              : row,
+          ),
+        }),
+      ),
+    )
+    await openResults()
+
+    const heatmap = await screen.findByRole('table', { name: 'Tool use' })
+    expect(rowOf(heatmap, BLACK.name)).toHaveTextContent(`${BLACK.name}——`)
+  })
+
+  it('pools all but the four most error-prone of six Agents as Other Agents', async () => {
+    const [first] = baselineResults.leaderboard
+    if (!first) throw new Error('no fixture row')
+    const six = [1, 2, 3, 4, 5, 6].map((n) => ({
+      ...first,
+      agent: { id: `00000000-0000-4000-8000-00000000090${String(n)}`, name: `Agent ${String(n)}` },
+      illegal_move_attempts_per_100_turns: n,
+    }))
+    server.use(
+      http.get('/api/experiments/:id/results', () =>
+        HttpResponse.json({ ...baselineResults, leaderboard: six, head_to_head: [] }),
+      ),
+    )
+    await openResults()
+
+    const figure = await screen.findByRole('figure', {
+      name: 'Illegal move attempts by move number',
+    })
+    const legend = within(within(figure).getByRole('list', { name: 'Legend' }))
+      .getAllByRole('listitem')
+      .map((item) => item.textContent)
+    expect(legend).toEqual(['Agent 3', 'Agent 4', 'Agent 5', 'Agent 6', 'Other Agents'])
+  })
+
+  it('lists each Agent’s most common tool sequences with their share of its Turns', async () => {
+    await openResults()
+
+    const sequences = await screen.findByRole('table', { name: 'Most common tool sequences' })
+    const rows = within(sequences)
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) => row.textContent)
+    expect(rows).toEqual([
+      `${BLACK.name}submit_move5 (100%)`,
+      `${WHITE.name}submit_move3 (50%)`,
+      'get_board → submit_move2 (33%)',
+      'submit_move ×31 (17%)',
+    ])
+  })
+
+  it('plots each Agent’s Accuracy against its cost per move', async () => {
+    const user = await openResults()
+
+    const data = await chartData(user, 'Quality vs cost')
+    expect(rowOf(data, WHITE.name)).toHaveTextContent(`${WHITE.name}72.5$0.000144`)
+    expect(rowOf(data, BLACK.name)).toHaveTextContent(`${BLACK.name}61.3$0.0000852`)
+  })
+
+  it('shows Illegal move attempts per 100 Turns in each band of ten moves', async () => {
+    const user = await openResults()
+
+    const data = await chartData(user, 'Illegal move attempts by move number')
+    const bands = within(data)
+      .getAllByRole('columnheader')
+      .map((header) => header.textContent)
+    expect(bands).toEqual(['Agent', 'Moves 1–10', 'Moves 11–20'])
+    // WHITE: 4 attempts in 5 Turns on moves 1–2, 1 in 1 Turn on move 14. BLACK never reached 11.
+    expect(rowOf(data, WHITE.name)).toHaveTextContent(`${WHITE.name}80.0100.0`)
+    expect(rowOf(data, BLACK.name)).toHaveTextContent(`${BLACK.name}0.0—`)
+  })
+
+  it('offers every chart as an SVG and a PNG download', async () => {
+    await openResults()
+    await screen.findByRole('table', { name: 'Leaderboard' })
+
+    for (const figure of screen.getAllByRole('figure')) {
+      expect(within(figure).getByRole('button', { name: 'Download SVG' })).toBeInTheDocument()
+      expect(within(figure).getByRole('button', { name: 'Download PNG' })).toBeInTheDocument()
+    }
+    expect(screen.getAllByRole('figure')).toHaveLength(4)
   })
 
   it('says so when no Game has finished yet', async () => {
