@@ -677,6 +677,9 @@ The scaler understands `postgresql://…` but not `postgresql+psycopg://…`. Ki
 
 **Save → Create**. The API needs no role on Foundry: it never calls a Model.
 
+> The global Spending cap is $60 unless `KINGSTURN_GLOBAL_SPENDING_CAP_USD` says otherwise. If you change
+> it, set the **same value on the API and on the job**: the API shows the cap, the job enforces it.
+
 ### 7.3 Create the job
 
 Search **Container App Jobs** → **Create**. Portal labels move around; the values are what matters.
@@ -750,7 +753,7 @@ This spends a few cents of model tokens at most with `gpt-4.1-mini`.
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | The Game stays queued, no execution starts | The scaler cannot read the database, or the queue is stopped or held | The app's status line says if it is stopped or held. Otherwise job → **System logs**: check the rule (7.5), the secret's form (7.1), and that PostgreSQL runs |
-| Executions fail at once, again and again | Configuration; every poll tries again | Press **Stop after current Game** in the app to end the repeats, then read **Console logs** |
+| Executions fail at once, again and again | Configuration; every poll tries again | Press **Stop after current Game** in the app to end the repeats, then read **Console logs**. If a Game is still shown as running, that is not enough: delete the scale rule (7.5) and add it back once the job is fixed |
 | `needs both KINGSTURN_DATABASE_URL and KINGSTURN_FOUNDRY_ENDPOINT` | A variable is missing | 7.3 and 7.4 |
 | The Game is aborted with an authentication error (401 or 403) | The Foundry role is missing or not active yet | 7.4, step 3; wait five minutes and queue another Game |
 | `Another Game worker is active` | The API still plays Games itself | 7.2 |

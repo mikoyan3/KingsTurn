@@ -64,7 +64,8 @@ with it. The Game worker was written so another process can host it. Five questi
 - A queued Game starts within about a minute (the scaler's 30-second poll plus the container's start).
 - After a cap is raised in the database, the queue can take 10 minutes to move unless it is resumed.
 - A misconfigured runner fails at once and is started again at every poll. Its execution history shows
-  it. "Stop after current Game" ends the repeats.
+  it. "Stop after current Game" ends the repeats, unless a Game is still marked running: then the job's
+  scale rule has to be removed until the runner is fixed.
 - Two workers at once are no longer possible, so playing Games in parallel would need this decision
   revisited together with ADR-0027's check-then-claim.
 - `games.status` and `queue_control` are now read by a view. A migration that changes the type of those

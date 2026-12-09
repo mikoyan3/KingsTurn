@@ -193,10 +193,12 @@ class GameWorker:
                 logger.exception("The stale-Game sweep failed; starting without it")
         return True
 
-    def _release_lock(self) -> None:
+    async def _release_lock(self) -> None:
         self._is_the_worker = False
         if self._lock is not None:
-            self._lock.release()
+            # Shielded: a worker that is being cancelled must still give the lock up.
+            with anyio.CancelScope(shield=True):
+                await anyio.to_thread.run_sync(self._lock.release)
 
     async def run_forever(self) -> None:
         """Sweep stale Games, then play queued Games as they arrive, until cancelled.
@@ -214,7 +216,7 @@ class GameWorker:
                 if played is None:
                     await self._sleep(self._poll_interval_seconds)
         finally:
-            self._release_lock()
+            await self._release_lock()
 
     async def run_one_game(self) -> UUID | None:
         """Sweep stale Games, play at most one queued Game, and stop: one Game runner job execution.
@@ -229,7 +231,8 @@ class GameWorker:
                 return None
             played = await self.run_once()
             if self._held_reason is not None and self._queue is not None:
-                self._queue.pause_runner(self._now() + HELD_QUEUE_PAUSE)
+                paused_until = self._now() + HELD_QUEUE_PAUSE
+                await anyio.to_thread.run_sync(self._queue.pause_runner, paused_until)
             return played
         finally:
-            self._release_lock()
+            await self._release_lock()

@@ -136,7 +136,8 @@ backend/src/kingsturn/
                  experiment_results (ResultsRepository: what results are computed from, #31),
                  spending (SpendBreakdownRepository: the stored cost by Model, and by Game and Agent
                  in one statement, #33), referee
-                 (Referee), clock (Clock), worker_lock (WorkerLock: one worker at a time, #35), pages (UnknownCursor: lists read a page at a time),
+                 (Referee), clock (Clock), worker_lock (WorkerLock: one worker at a time, #35),
+                 pages (UnknownCursor: lists read a page at a time),
                  json_value (JsonValue / JsonObject)
   adapters/
     http/        FastAPI routers, all under /api: health, games (Experiments; start and read a Game:

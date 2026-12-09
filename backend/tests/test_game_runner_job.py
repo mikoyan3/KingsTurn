@@ -27,7 +27,6 @@ def test_a_game_the_api_queued_is_played_by_the_runner(database: Database) -> No
 
     with app_client(database, api_model, settings=fast_settings(game_worker_enabled=False)) as api:
         game_id = post_game(api)["id"]
-        assert not api.polls.wait_for_more(1, timeout=0.2), "the API hosts no worker"
 
         exit_code = asyncio.run(
             run(Settings(), AppDependencies(database=database, model_client=runner_model))
@@ -36,7 +35,7 @@ def test_a_game_the_api_queued_is_played_by_the_runner(database: Database) -> No
         assert exit_code == 0
         assert read_game(api, game_id)["status"] == "finished"
         assert queue_status(api)["queued"] == 0
-    assert api_model.requests == []
+    assert api_model.requests == []  # a worker in the API would also have kept the lock
 
 
 def test_the_runner_leaves_the_queue_to_a_worker_that_is_already_active(

@@ -114,6 +114,13 @@ jobs:
       - name: Check anonymous visitors are refused
         if: vars.AZURE_SIGN_IN_ENABLED == 'true'
         run: scripts/deploy/check-sign-in.sh "$WEB_URL"
+      # Signed in again: the first login's token could expire during the wait below.
+      - uses: azure/login@v2
+        if: vars.AZURE_RUNNER_JOB_NAME != ''
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       - name: Give the Game runner job the release image (between two Games)
         if: vars.AZURE_RUNNER_JOB_NAME != ''
         run: |
