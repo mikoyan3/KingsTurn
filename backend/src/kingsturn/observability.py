@@ -94,6 +94,7 @@ def _install_record_factory() -> None:
         record.request_id = current_request_id()
         return record
 
+    # A marker attribute on the function object, so a second call does not wrap the factory again.
     factory.stamps_request_id = True  # type: ignore[attr-defined]
     logging.setLogRecordFactory(factory)
 

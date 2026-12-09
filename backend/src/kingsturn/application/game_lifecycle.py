@@ -31,12 +31,11 @@ a Forfeit: a Turn that was never stored never counts as played.
 """
 
 import logging
-from collections.abc import Callable
-from datetime import datetime
 from uuid import UUID
 
 import chess
 
+from kingsturn.application.ports.clock import Clock
 from kingsturn.application.ports.games import (
     ClaimedGame,
     GameNoLongerRunning,
@@ -45,6 +44,7 @@ from kingsturn.application.ports.games import (
 )
 from kingsturn.domain.chess_rules import (
     GameOutcome,
+    GameResult,
     forfeit_outcome,
     game_outcome,
     game_pgn,
@@ -68,7 +68,6 @@ from kingsturn.domain.turns import (
 
 logger = logging.getLogger(__name__)
 
-Clock = Callable[[], datetime]
 
 ORPHANED_MESSAGE = (
     "The Game was still running when the Game worker started: the process that was playing it "
@@ -228,7 +227,7 @@ def game_record_pgn(seats: GameSeats, board: chess.Board, ending: GameEnding) ->
 
     An aborted Game has no result (``*``); a decided one names its result and termination.
     """
-    result, termination = "*", ""
+    result, termination = GameResult.NONE, ""
     if isinstance(ending, DecidedEnding):
         result, termination = ending.outcome.result, ending.outcome.termination
     headers = {

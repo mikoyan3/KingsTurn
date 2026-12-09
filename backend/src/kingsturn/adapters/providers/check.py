@@ -28,6 +28,7 @@ from kingsturn.application.ports.model_client import (
     ProviderUnavailable,
     UserMessage,
 )
+from kingsturn.application.ports.tools import SUBMIT_MOVE as SUBMIT_MOVE_TOOL_NAME
 from kingsturn.config import get_settings
 from kingsturn.domain.pricing import PRICE_TABLE_V1
 
@@ -47,7 +48,7 @@ LINEUP = (
 )
 
 SUBMIT_MOVE = FunctionDefinition(
-    name="submit_move",
+    name=SUBMIT_MOVE_TOOL_NAME,
     description="Submit your chess move in SAN (e.g. Nf3) or UCI (e.g. g1f3). Ends your turn.",
     parameters={
         "type": "object",
@@ -61,6 +62,13 @@ TOOL_PROMPT = (
     "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1. "
     "Choose your move and submit it by calling the submit_move tool."
 )
+
+# Output tokens a check may use: a reasoning Model spends most of its budget before it answers.
+REASONING_OUTPUT_TOKENS = 4000
+PLAIN_OUTPUT_TOKENS = 300
+# Widest cell text in the printed table, so one long error does not break the Markdown layout.
+MAX_CELL_CHARS = 80
+MAX_TOOL_CALL_CELL_CHARS = 60
 
 
 @dataclass
@@ -98,7 +106,7 @@ def _count(result: CheckResult, model: LineupModel, response: ModelResponse) -> 
 async def check_model(client: ModelClient, model: LineupModel, record: Path | None) -> CheckResult:
     """Run the plain-reply and native-tool-call checks for one deployment."""
     result = CheckResult(model.deployment)
-    budget = 4000 if model.reasoning else 300
+    budget = REASONING_OUTPUT_TOKENS if model.reasoning else PLAIN_OUTPUT_TOKENS
     try:
         plain = await client.complete(
             ModelRequest(
@@ -111,7 +119,7 @@ async def check_model(client: ModelClient, model: LineupModel, record: Path | No
         _record(record, f"{model.deployment}-plain", plain.raw_response)
         result.reachable = "yes"
     except (ProviderUnavailable, ModelRequestRejected, ModelClientNotConfigured) as error:
-        result.reachable = f"no ({error})"[:80]
+        result.reachable = f"no ({error})"[:MAX_CELL_CHARS]
         return result
 
     try:
@@ -127,14 +135,15 @@ async def check_model(client: ModelClient, model: LineupModel, record: Path | No
         _record(record, f"{model.deployment}-tool-call", tooled.raw_response)
         if tooled.tool_calls:
             call = tooled.tool_calls[0]
-            result.native_tool_call = f"yes: {call.name}({call.arguments})"[:60]
+            shown = f"yes: {call.name}({call.arguments})"
+            result.native_tool_call = shown[:MAX_TOOL_CALL_CELL_CHARS]
         else:
             result.native_tool_call = "no tool call (answered in text)"
     except ModelRequestRejected as error:
         _record(record, f"{model.deployment}-tools-rejected", error.raw_response)
         result.native_tool_call = f"rejected (HTTP {error.status_code})"
     except ProviderUnavailable as error:
-        result.native_tool_call = f"provider unavailable ({error})"[:80]
+        result.native_tool_call = f"provider unavailable ({error})"[:MAX_CELL_CHARS]
     return result
 
 

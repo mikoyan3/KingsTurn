@@ -9,29 +9,32 @@ fixed node count on one thread that makes every Evaluation repeatable (research 
 
 import asyncio
 import contextlib
-import os
 import shutil
 from pathlib import Path
 
 import chess
 import chess.engine
 
-from kingsturn.domain.move_quality import EngineLine, Score
+from kingsturn.domain.move_quality import EngineLine, Evaluation
 from kingsturn.domain.referee import RefereeSettings
 
 # A bound on one search, far above the ~2 s that 1,000,000 nodes take, so a hung Engine cannot
 # stop the Game worker for good.
 SEARCH_TIMEOUT_SECONDS = 300.0
 
+# How long a failed Engine is given to quit before it is left to the operating system.
+QUIT_TIMEOUT_SECONDS = 5.0
+
 # Where the Debian ``stockfish`` package installs the binary (not on a non-root PATH).
 DEBIAN_STOCKFISH = Path("/usr/games/stockfish")
 
 
 def find_stockfish() -> str | None:
-    """The Stockfish binary: ``KINGSTURN_STOCKFISH_PATH``, else on the PATH, else Debian's."""
-    configured = os.environ.get("KINGSTURN_STOCKFISH_PATH")
-    if configured:
-        return configured
+    """The Stockfish binary when none is configured: on the PATH, else Debian's.
+
+    A configured path is ``Settings.stockfish_path`` (``KINGSTURN_STOCKFISH_PATH``), which the
+    composition root prefers; this adapter never reads the environment itself (audit ARCH-8).
+    """
     on_path = shutil.which("stockfish")
     if on_path:
         return on_path
@@ -90,7 +93,7 @@ class StockfishReferee:
         engine, self._engine, self._configured = self._engine, None, None
         if engine is not None:
             with contextlib.suppress(Exception):
-                async with asyncio.timeout(5):
+                async with asyncio.timeout(QUIT_TIMEOUT_SECONDS):
                     await engine.quit()
 
     async def _started(self, settings: RefereeSettings) -> chess.engine.UciProtocol:
@@ -106,5 +109,5 @@ class StockfishReferee:
 def _line(info: chess.engine.InfoDict, side_to_move: chess.Color) -> EngineLine:
     pov = info["score"].pov(side_to_move)
     mate = pov.mate()
-    score = Score(mate=mate) if mate is not None else Score(centipawns=pov.score())
-    return EngineLine(info["pv"][0].uci(), score)
+    evaluation = Evaluation(mate=mate) if mate is not None else Evaluation(centipawns=pov.score())
+    return EngineLine(info["pv"][0].uci(), evaluation)

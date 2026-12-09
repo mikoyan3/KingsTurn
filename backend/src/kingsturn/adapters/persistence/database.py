@@ -4,9 +4,10 @@ import logging
 from dataclasses import dataclass
 from typing import Literal
 
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session, sessionmaker
 
 from kingsturn.adapters.persistence.migrations import current_revision, head_revision
 
@@ -37,6 +38,8 @@ class Database:
             pool_pre_ping=True,
             connect_args={"connect_timeout": CONNECT_TIMEOUT_SECONDS},
         )
+        # The one session factory every SQL repository opens its sessions from (#165).
+        self.sessions: sessionmaker[Session] = sessionmaker(self.engine)
 
     def health(self) -> DatabaseHealth:
         """Report reachability and whether the schema matches the newest migration."""
@@ -53,19 +56,6 @@ class Database:
             )
             return DatabaseHealth(status="unreachable", schema_up_to_date=None)
         return DatabaseHealth(status="ok", schema_up_to_date=revision == head_revision())
-
-    def truncate_all_tables(self) -> None:
-        """Empty every application table (keeps the migration history). Used by tests."""
-        with self.engine.begin() as connection:
-            tables = connection.execute(
-                text(
-                    "SELECT tablename FROM pg_tables "
-                    "WHERE schemaname = 'public' AND tablename <> 'alembic_version'"
-                )
-            ).scalars()
-            names = ", ".join(f'"{name}"' for name in tables)
-            if names:
-                connection.execute(text(f"TRUNCATE {names} RESTART IDENTITY CASCADE"))
 
     def dispose(self) -> None:
         """Close every pooled connection."""

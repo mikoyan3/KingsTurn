@@ -8,9 +8,9 @@ import pytest
 
 from kingsturn.domain.move_quality import (
     EngineLine,
+    Evaluation,
     MoveClass,
     MoveJudgement,
-    Score,
     class_for_loss,
     judge_move,
     totals,
@@ -19,34 +19,34 @@ from kingsturn.domain.move_quality import (
 
 
 @pytest.mark.parametrize(
-    ("score", "expected"),
+    ("evaluation", "expected"),
     [
-        (Score(centipawns=0), 0.0),
+        (Evaluation(centipawns=0), 0.0),
         # 2 / (1 + e^(-0.368208)) - 1 = 0.18205...
-        (Score(centipawns=100), 0.18205),
-        (Score(centipawns=-100), -0.18205),
+        (Evaluation(centipawns=100), 0.18205),
+        (Evaluation(centipawns=-100), -0.18205),
         # 2 / (1 + e^(-3.68208)) - 1 = 0.95089...
-        (Score(centipawns=1000), 0.95089),
+        (Evaluation(centipawns=1000), 0.95089),
         # Lichess caps an Evaluation at ±1000 centipawns before converting it.
-        (Score(centipawns=5000), 0.95089),
-        (Score(centipawns=-5000), -0.95089),
+        (Evaluation(centipawns=5000), 0.95089),
+        (Evaluation(centipawns=-5000), -0.95089),
     ],
 )
-def test_winning_chances_follow_the_lichess_curve(score: Score, expected: float) -> None:
-    assert winning_chances(score) == pytest.approx(expected, abs=1e-5)
+def test_winning_chances_follow_the_lichess_curve(evaluation: Evaluation, expected: float) -> None:
+    assert winning_chances(evaluation) == pytest.approx(expected, abs=1e-5)
 
 
 @pytest.mark.parametrize(
-    ("score", "expected"),
+    ("evaluation", "expected"),
     [
-        (Score(mate=1), 1.0),  # the side to move mates in one
-        (Score(mate=12), 1.0),
-        (Score(mate=-3), -1.0),  # the side to move is mated in three
-        (Score(mate=0), -1.0),  # the side to move is checkmated
+        (Evaluation(mate=1), 1.0),  # the side to move mates in one
+        (Evaluation(mate=12), 1.0),
+        (Evaluation(mate=-3), -1.0),  # the side to move is mated in three
+        (Evaluation(mate=0), -1.0),  # the side to move is checkmated
     ],
 )
-def test_a_mate_score_is_a_whole_win_or_loss(score: Score, expected: float) -> None:
-    assert winning_chances(score) == expected
+def test_a_mate_evaluation_is_a_whole_win_or_loss(evaluation: Evaluation, expected: float) -> None:
+    assert winning_chances(evaluation) == expected
 
 
 @pytest.mark.parametrize(
@@ -70,8 +70,8 @@ def test_a_move_is_classed_by_the_winning_chances_it_loses(
     assert class_for_loss(loss) is expected
 
 
-def cp(value: int) -> Score:
-    return Score(centipawns=value)
+def cp(value: int) -> Evaluation:
+    return Evaluation(centipawns=value)
 
 
 def test_a_move_that_throws_away_a_level_position_is_a_blunder() -> None:
@@ -94,7 +94,7 @@ def test_a_move_that_throws_away_a_level_position_is_a_blunder() -> None:
 
 def test_letting_a_forced_mate_slip_to_plus_five_hundred_is_a_mistake() -> None:
     judged = judge_move(
-        lines=(EngineLine("h5f7", Score(mate=2)), EngineLine("h5h7", cp(500))),
+        lines=(EngineLine("h5f7", Evaluation(mate=2)), EngineLine("h5h7", cp(500))),
         played_uci="h5h7",
         after=cp(-500),
     )
@@ -109,9 +109,9 @@ def test_letting_a_forced_mate_slip_to_plus_five_hundred_is_a_mistake() -> None:
 
 def test_a_checkmating_move_wins_everything() -> None:
     judged = judge_move(
-        lines=(EngineLine("d8h4", Score(mate=1)), EngineLine("d8d7", cp(30))),
+        lines=(EngineLine("d8h4", Evaluation(mate=1)), EngineLine("d8d7", cp(30))),
         played_uci="d8h4",
-        after=Score(mate=0),  # the opponent is checkmated
+        after=Evaluation(mate=0),  # the opponent is checkmated
     )
 
     assert judged.winning_chances_after == 1.0

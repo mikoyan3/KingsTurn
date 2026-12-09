@@ -14,39 +14,16 @@ import chess
 import pytest
 
 from fakes import FakeModelClient, FakeReferee, submit_move
-from game_seats import START, in_memory_seats
+from game_seats import START, in_memory_seats, queue_one
 from in_memory_games import InMemoryGameRepository
 from kingsturn.adapters.mcp.server import McpToolServer
 from kingsturn.application.game_evaluation import GameEvaluator, GameNotEvaluable
 from kingsturn.application.game_worker import GameWorker
-from kingsturn.domain.move_quality import EngineLine, MoveClass, Score
+from kingsturn.domain.move_quality import EngineLine, Evaluation, MoveClass
 from kingsturn.domain.referee import REFEREE_SETTINGS_V1, RefereeSettings
+from known_games import FOOLS_MATE_LINES, FOOLS_MATE_UCI, cp
 
-FOOLS_MATE_UCI = ["f2f3", "e7e5", "g2g4", "d8h4"]
 EVALUATED_AT = datetime(2026, 12, 7, 12, tzinfo=UTC)
-
-
-def fen_after(*moves: str) -> str:
-    board = chess.Board()
-    for move in moves:
-        board.push_uci(move)
-    return board.fen()
-
-
-def cp(value: int) -> Score:
-    return Score(centipawns=value)
-
-
-# The Referee's lines for each position of Fool's Mate before the mate, from the mover's view.
-FOOLS_MATE_LINES = {
-    fen_after(): (EngineLine("e2e4", cp(30)), EngineLine("d2d4", cp(25))),
-    fen_after("f2f3"): (EngineLine("e7e5", cp(60)), EngineLine("d7d5", cp(55))),
-    fen_after("f2f3", "e7e5"): (EngineLine("e2e4", cp(-50)), EngineLine("d2d4", cp(-55))),
-    fen_after("f2f3", "e7e5", "g2g4"): (
-        EngineLine("d8h4", Score(mate=1)),
-        EngineLine("b8c6", cp(300)),
-    ),
-}
 
 
 class Played:
@@ -57,7 +34,8 @@ class Played:
         self._seats = in_memory_seats()
 
     def game(self, moves: list[str]) -> UUID:
-        game_id = self.games.queue_game(
+        game_id = queue_one(
+            self.games,
             experiment_id=self._seats.experiment_id,
             white=self._seats.white,
             black=self._seats.black,
@@ -99,7 +77,7 @@ def test_every_move_of_a_finished_game_is_judged_from_the_referees_lines(played:
     ]
     assert [move.best_move_uci for move in evaluation.moves] == ["e2e4", "e7e5", "e2e4", "d8h4"]
     # The mate needs no search: the position after it is checkmate.
-    assert evaluation.moves[-1].score_after == Score(mate=0)
+    assert evaluation.moves[-1].evaluation_after == Evaluation(mate=0)
     assert evaluation.moves[-1].judgement.winning_chances_after == 1.0
     assert len(referee.analysed) == 4
 
@@ -168,7 +146,8 @@ def test_the_evaluation_is_stored_and_read_back_with_the_games_earlier_ones(
 
 def test_a_game_that_is_not_finished_is_not_evaluated(played: Played) -> None:
     seats = in_memory_seats()
-    queued = played.games.queue_game(
+    queued = queue_one(
+        played.games,
         experiment_id=seats.experiment_id,
         white=seats.white,
         black=seats.black,
@@ -192,7 +171,7 @@ def test_a_forfeited_turn_has_no_move_to_judge(played: Played) -> None:
     evaluation = asyncio.run(played.evaluator(FakeReferee(FOOLS_MATE_LINES)).evaluate(game_id))
 
     assert [move.move_uci for move in evaluation.moves] == ["f2f3"]
-    assert evaluation.moves[0].score_after == cp(60)  # Black's best line after f3
+    assert evaluation.moves[0].evaluation_after == cp(60)  # Black's best line after f3
 
 
 def test_a_position_where_a_draw_can_be_claimed_is_a_draw_without_a_search(
@@ -212,5 +191,5 @@ def test_a_position_where_a_draw_can_be_claimed_is_a_draw_without_a_search(
     evaluation = asyncio.run(played.evaluator(referee).evaluate(game_id))
 
     assert len(evaluation.moves) == 7
-    assert evaluation.moves[-1].score_after == cp(0)
+    assert evaluation.moves[-1].evaluation_after == cp(0)
     assert len(referee.analysed) == 7

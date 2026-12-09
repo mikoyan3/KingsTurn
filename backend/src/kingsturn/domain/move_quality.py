@@ -38,7 +38,7 @@ _LOSS_THRESHOLDS = (
 
 
 @dataclass(frozen=True, kw_only=True)
-class Score:
+class Evaluation:
     """An Evaluation of a position from the side to move's point of view.
 
     Exactly one of ``centipawns`` or ``mate`` is set. ``mate`` is the number of moves to mate:
@@ -50,14 +50,14 @@ class Score:
 
     def __post_init__(self) -> None:
         if (self.centipawns is None) == (self.mate is None):
-            raise ValueError("a Score has either centipawns or a mate distance, not both")
+            raise ValueError("an Evaluation has either centipawns or a mate distance, not both")
 
 
-def winning_chances(score: Score) -> float:
-    """The Score as a value from -1 (lost) to +1 (won) for the side to move; mate is ±1."""
-    if score.mate is not None:
-        return 1.0 if score.mate > 0 else -1.0
-    return 2 / (1 + math.exp(-_WINNING_CHANCES_SLOPE * _centipawns(score))) - 1
+def winning_chances(evaluation: Evaluation) -> float:
+    """The Evaluation as a value from -1 (lost) to +1 (won) for the side to move; mate is ±1."""
+    if evaluation.mate is not None:
+        return 1.0 if evaluation.mate > 0 else -1.0
+    return 2 / (1 + math.exp(-_WINNING_CHANCES_SLOPE * _centipawns(evaluation))) - 1
 
 
 def class_for_loss(loss: float) -> MoveClass:
@@ -79,10 +79,10 @@ _ACCURACY_UNCERTAINTY_BONUS = 1.0
 
 @dataclass(frozen=True)
 class EngineLine:
-    """One line of the Referee's search (MultiPV): its first move in UCI and its Score."""
+    """One line of the Referee's search (MultiPV): its first move in UCI and its Evaluation."""
 
     move_uci: str
-    score: Score
+    evaluation: Evaluation
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -102,25 +102,27 @@ class MoveJudgement:
     accuracy: float
 
 
-def judge_move(*, lines: Sequence[EngineLine], played_uci: str, after: Score) -> MoveJudgement:
-    """Judge a Move from the Referee's lines before it and its Score of the position after it.
+def judge_move(*, lines: Sequence[EngineLine], played_uci: str, after: Evaluation) -> MoveJudgement:
+    """Judge a Move from the Referee's lines before it and its Evaluation of the position after it.
 
     ``lines`` are the before-position's MultiPV lines, best first, from the mover's point of
-    view. ``after`` is the Score of the position after the Move from the opponent's point of
+    view. ``after`` is the Evaluation of the position after the Move from the opponent's point of
     view (the side to move there). The Referee's top move is Best, or Great when every other
     move loses at least 0.20, whatever its loss (decided 2026-12-07, #125); any other Move is
     classed by its loss.
     """
     best = lines[0]
-    before = winning_chances(best.score)
+    before = winning_chances(best.evaluation)
     after_for_mover = -winning_chances(after)
     loss = before - after_for_mover
     if played_uci == best.move_uci:
-        is_only_move = len(lines) > 1 and before - winning_chances(lines[1].score) >= _GREAT_GAP
+        is_only_move = (
+            len(lines) > 1 and before - winning_chances(lines[1].evaluation) >= _GREAT_GAP
+        )
         move_class = MoveClass.GREAT if is_only_move else MoveClass.BEST
     else:
         move_class = class_for_loss(loss)
-    centipawn_loss = max(0, _centipawns(best.score) + _centipawns(after))
+    centipawn_loss = max(0, _centipawns(best.evaluation) + _centipawns(after))
     return MoveJudgement(
         move_class=move_class,
         winning_chances_before=before,
@@ -131,14 +133,14 @@ def judge_move(*, lines: Sequence[EngineLine], played_uci: str, after: Score) ->
     )
 
 
-def _centipawns(score: Score) -> int:
-    """The Score in centipawns, capped at ±1000; a mate counts as ±1000."""
-    match score:
-        case Score(mate=int(mate)):
+def _centipawns(evaluation: Evaluation) -> int:
+    """The Evaluation in centipawns, capped at ±1000; a mate counts as ±1000."""
+    match evaluation:
+        case Evaluation(mate=int(mate)):
             return _CENTIPAWN_CAP if mate > 0 else -_CENTIPAWN_CAP
-        case Score(centipawns=int(centipawns)):
+        case Evaluation(centipawns=int(centipawns)):
             return max(-_CENTIPAWN_CAP, min(_CENTIPAWN_CAP, centipawns))
-    raise ValueError(score)  # unreachable: a Score always has one of the two
+    raise ValueError(evaluation)  # unreachable: an Evaluation always has one of the two
 
 
 def _accuracy(before: float, after: float) -> float:

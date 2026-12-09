@@ -67,7 +67,7 @@ Setting = str | int | float | None
 class TextDiff:
     field: str
     changed: bool
-    rows: list[DiffRow]
+    rows: tuple[DiffRow, ...]
 
 
 @dataclass(frozen=True)
@@ -85,22 +85,22 @@ class SettingDiff:
 class HarnessComparison:
     """Two Harness versions compared: a text diff per prompt and template, a table of settings."""
 
-    texts: list[TextDiff]
-    settings: list[SettingDiff]
+    texts: tuple[TextDiff, ...]
+    settings: tuple[SettingDiff, ...]
 
 
 def compare(left: HarnessVersion, right: HarnessVersion) -> HarnessComparison:
     """How ``right`` differs from ``left``."""
-    texts = [
+    texts = tuple(
         TextDiff(
             field,
             getattr(left, field) != getattr(right, field),
-            side_by_side(getattr(left, field), getattr(right, field)),
+            tuple(side_by_side(getattr(left, field), getattr(right, field))),
         )
         for field in TEXT_FIELDS
-    ]
+    )
     old, new = _settings(left), _settings(right)
-    return HarnessComparison(texts, [SettingDiff(f, old[f], new[f]) for f in SETTING_FIELDS])
+    return HarnessComparison(texts, tuple(SettingDiff(f, old[f], new[f]) for f in SETTING_FIELDS))
 
 
 def _settings(version: HarnessVersion) -> dict[str, Setting]:

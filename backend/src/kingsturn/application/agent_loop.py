@@ -25,6 +25,7 @@ import chess
 from kingsturn.application.model_call_recording import ModelCallRecording, record_model_call
 from kingsturn.application.ports.model_client import (
     AssistantMessage,
+    FinishReason,
     Message,
     ModelCallFailure,
     ModelClient,
@@ -49,7 +50,7 @@ from kingsturn.application.tool_call_outcome import (
     ToolCallOutcome,
     ValidToolCall,
 )
-from kingsturn.application.turn_tools import MALFORMED, TurnTools, run_tool_call
+from kingsturn.application.turn_tools import MALFORMED, BoardTurnTools, run_tool_call
 from kingsturn.domain.chess_rules import IllegalMoveKind
 from kingsturn.domain.harness import Agent, ToolCallProtocol
 from kingsturn.domain.pricing import CURRENT_PRICE_TABLE, PriceTable
@@ -100,7 +101,7 @@ async def play_turn(
     record = start_turn(agent, board, turn_message, note_received)
     try:
         async with tool_server.open(
-            TurnTools(board, agent.harness.turn_budget.max_note_chars), agent.harness.tool_set
+            BoardTurnTools(board, agent.harness.turn_budget.max_note_chars), agent.harness.tool_set
         ) as session:
             await _Turn(agent, record, session, model_client, price_table, on_progress, seed).run()
     except Exception as error:
@@ -193,7 +194,7 @@ class _Turn:
         offered = [function.name for function in self._session.functions]
         # Only a reply that stopped (at the stop sequence or naturally) may end inside its block;
         # one cut off for any other reason (token limit, content filter) did not finish it.
-        stopped = response.finish_reason == "stop"
+        stopped = response.finish_reason == FinishReason.STOP
         parsed = parse_reply(response.content or "", offered, stopped=stopped)
         if isinstance(parsed, NoToolCall):
             # As under ``native``: a wasted model call and the reminder, not a Malformed tool call.

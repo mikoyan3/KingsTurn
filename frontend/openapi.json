@@ -1,0 +1,3524 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "KingsTurn API",
+    "description": "Configure AI chess agents, run games between them, and compare the results.",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Get Health",
+        "description": "Liveness: the API process is up. Used by Docker and Azure Container Apps probes.\n\nDeliberately does no I/O, so it answers instantly even when the database is stopped or slow;\nrestarting the API would not fix the database anyway.",
+        "operationId": "get_health_api_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/health/database": {
+      "get": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "Get Database Health",
+        "description": "Whether the database is reachable and its schema is at the newest migration.\n\nNot for probes: it opens a connection and may take up to the connect timeout to answer.",
+        "operationId": "get_database_health_api_health_database_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatabaseHealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/experiments": {
+      "get": {
+        "tags": [
+          "games"
+        ],
+        "summary": "List Experiments",
+        "description": "The Experiments with their Agents and Harness versions, oldest first.\n\nEvery one without ``limit``; with it, a page, and a ``Link`` header to the next (ADR-0031).",
+        "operationId": "list_experiments_api_experiments_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The most items to serve. Omitted: every item, in one response. When more follow, the `Link` header has the URL of the next page (`rel=\"next\"`).",
+              "title": "Limit"
+            },
+            "description": "The most items to serve. Omitted: every item, in one response. When more follow, the `Link` header has the URL of the next page (`rel=\"next\"`)."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Where the page starts: copied from the previous page's `next` link, never built by hand. Omitted: the first page.",
+              "title": "Cursor"
+            },
+            "description": "Where the page starts: copied from the previous page's `next` link, never built by hand. Omitted: the first page."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExperimentResponse"
+                  },
+                  "title": "Response List Experiments Api Experiments Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem Details with `code` `invalid_cursor`. Or `validation_failed` with the wrong fields.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationProblem"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Problem Details with `code` `no_database`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/games": {
+      "post": {
+        "tags": [
+          "games"
+        ],
+        "summary": "Start Game",
+        "description": "Queue a Game between two Agents of an Experiment and return at once.\n\nThe Game is recorded as ``queued``; a background worker in the API process plays queued Games\none at a time (``queued``, ``running``, then ``finished`` or ``aborted``). Every Turn is stored\nas it ends, so ``GET /api/games/{id}`` shows the Game's progress while it runs. A Turn\nforfeited by exceeding its Turn budget loses the Game; a Provider that stays unavailable, or an\ninternal error while a Turn is played, aborts it without a result.",
+        "operationId": "start_game_api_games_post",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Makes the request safe to retry. Sent again with the same key and body, the request queues nothing and answers what it first answered; with the same key and another body it is refused (422 `idempotency_key_reused`). One key per user action, e.g. a UUID. Omitted: every request queues.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Makes the request safe to retry. Sent again with the same key and body, the request queues nothing and answers what it first answered; with the same key and another body it is refused (422 `idempotency_key_reused`). One key per user action, e.g. a UUID. Omitted: every request queues."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartGameRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameCreatedResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem Details with `code` `no_such_experiment`, `no_such_agent`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem Details with `code` `agent_not_in_experiment`, `idempotency_key_reused`. Or `validation_failed` with the wrong fields.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationProblem"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Problem Details with `code` `no_database`, `no_model_client`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/games/{game_id}": {
+      "get": {
+        "tags": [
+          "games"
+        ],
+        "summary": "Get Game",
+        "description": "A Game with its result, PGN and every Turn's full trace.\n\nCosts (USD, decimal strings): each model call has ``cost_usd`` and ``price_table_version``,\neach Turn a total, and the Game a total. A total is ``null`` if any model call it covers is\nunpriced. Price table v1 is unverified (docs/thesis/experiments.md).",
+        "operationId": "get_game_api_games__game_id__get",
+        "parameters": [
+          {
+            "name": "game_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Game Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem Details with `code` `no_such_game`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Problem Details with `code` `no_database`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem Details with `code` `validation_failed` and the wrong fields.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/games/{game_id}/evaluations": {
+      "post": {
+        "tags": [
+          "evaluations"
+        ],
+        "summary": "Evaluate Game",
+        "description": "Evaluate a finished Game with the Referee and store the result as a new Evaluation set.\n\nEvery finished Game is evaluated once by the worker with Referee settings v1. This adds another\nset, e.g. with more nodes; earlier sets are never changed. The search runs during the request\n(about a second per position at 1,000,000 nodes). 404 for an unknown Game, 409 for one that is\nnot finished, 503 without a Referee.",
+        "operationId": "evaluate_game_api_games__game_id__evaluations_post",
+        "parameters": [
+          {
+            "name": "game_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Game Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/EvaluateRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluationSetResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem Details with `code` `no_such_game`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Problem Details with `code` `game_not_finished`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Problem Details with `code` `no_database`, `no_referee`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem Details with `code` `validation_failed` and the wrong fields.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "evaluations"
+        ],
+        "summary": "List Evaluations",
+        "description": "The Evaluation sets of a Game, oldest first (empty while none was made).\n\nEvery one without ``limit``; with it, a page, and a ``Link`` header to the next (ADR-0031).",
+        "operationId": "list_evaluations_api_games__game_id__evaluations_get",
+        "parameters": [
+          {
+            "name": "game_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Game Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The most items to serve. Omitted: every item, in one response. When more follow, the `Link` header has the URL of the next page (`rel=\"next\"`).",
+              "title": "Limit"
+            },
+            "description": "The most items to serve. Omitted: every item, in one response. When more follow, the `Link` header has the URL of the next page (`rel=\"next\"`)."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Where the page starts: copied from the previous page's `next` link, never built by hand. Omitted: the first page.",
+              "title": "Cursor"
+            },
+            "description": "Where the page starts: copied from the previous page's `next` link, never built by hand. Omitted: the first page."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EvaluationSetResponse"
+                  },
+                  "title": "Response List Evaluations Api Games  Game Id  Evaluations Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem Details with `code` `no_such_game`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem Details with `code` `invalid_cursor`. Or `validation_failed` with the wrong fields.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationProblem"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Problem Details with `code` `no_database`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/experiments/{experiment_id}/game-pairs": {
+      "post": {
+        "tags": [
+          "queue"
+        ],
+        "summary": "Queue Pairs",
+        "description": "Queue Game pairs among Agents of an Experiment and return at once.\n\nPair ``i`` of a pairing starts from position ``i`` of the Experiment's Opening suite and is\nplayed twice, colours swapped. Each Game gets its own sampling seed. The Games are played one\nat a time, in the order returned, after every Game already queued.",
+        "operationId": "queue_pairs_api_experiments__experiment_id__game_pairs_post",
+        "parameters": [
+          {
+            "name": "experiment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Experiment Id"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Makes the request safe to retry. Sent again with the same key and body, the request queues nothing and answers what it first answered; with the same key and another body it is refused (422 `idempotency_key_reused`). One key per user action, e.g. a UUID. Omitted: every request queues.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Makes the request safe to retry. Sent again with the same key and body, the request queues nothing and answers what it first answered; with the same key and another body it is refused (422 `idempotency_key_reused`). One key per user action, e.g. a UUID. Omitted: every request queues."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueueGamePairsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueuedGamesResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem Details with `code` `no_such_experiment`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem Details with `code` `agent_not_in_experiment`, `cannot_schedule`, `idempotency_key_reused`. Or `validation_failed` with the wrong fields.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationProblem"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Problem Details with `code` `no_database`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/experiments/{experiment_id}/game-pairs/estimate": {
+      "post": {
+        "tags": [
+          "queue"
+        ],
+        "summary": "Estimate Pairs",
+        "description": "Estimate what queueing these Game pairs would cost, before queueing anything (#27).\n\nTakes the same body as ``POST /api/experiments/{id}/game-pairs`` and plans the same Games.",
+        "operationId": "estimate_pairs_api_experiments__experiment_id__game_pairs_estimate_post",
+        "parameters": [
+          {
+            "name": "experiment_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Experiment Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QueueGamePairsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendEstimateResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem Details with `code` `no_such_experiment`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem Details with `code` `agent_not_in_experiment`, `cannot_schedule`. Or `validation_failed` with the wrong fields.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationProblem"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Problem Details with `code` `no_database`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/queue": {
+      "get": {
+        "tags": [
+          "queue"
+        ],
+        "summary": "Queue Status",
+        "description": "The running Game, how many Games wait, the spend so far, and whether the queue stops.",
+        "operationId": "queue_status_api_queue_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueStatusResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Problem Details with `code` `no_database`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/queue/stop-after-current": {
+      "post": {
+        "tags": [
+          "queue"
+        ],
+        "summary": "Stop After Current",
+        "description": "Let the running Game finish, then play no further Game until the queue is resumed.\n\nQueued Games stay queued. Stored, so it holds across restarts of the API.",
+        "operationId": "stop_after_current_api_queue_stop_after_current_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueStatusResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Problem Details with `code` `no_database`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/queue/resume": {
+      "post": {
+        "tags": [
+          "queue"
+        ],
+        "summary": "Resume",
+        "description": "Play queued Games again, oldest first.",
+        "operationId": "resume_api_queue_resume_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueStatusResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Problem Details with `code` `no_database`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/harness-versions": {
+      "get": {
+        "tags": [
+          "harness versions"
+        ],
+        "summary": "List Harness Versions",
+        "description": "The Harness versions with their change notes, oldest first.\n\nEvery one without ``limit``; with it, a page, and a ``Link`` header to the next (ADR-0031).",
+        "operationId": "list_harness_versions_api_harness_versions_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 500,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The most items to serve. Omitted: every item, in one response. When more follow, the `Link` header has the URL of the next page (`rel=\"next\"`).",
+              "title": "Limit"
+            },
+            "description": "The most items to serve. Omitted: every item, in one response. When more follow, the `Link` header has the URL of the next page (`rel=\"next\"`)."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Where the page starts: copied from the previous page's `next` link, never built by hand. Omitted: the first page.",
+              "title": "Cursor"
+            },
+            "description": "Where the page starts: copied from the previous page's `next` link, never built by hand. Omitted: the first page."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/HarnessVersionEntryResponse"
+                  },
+                  "title": "Response List Harness Versions Api Harness Versions Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem Details with `code` `invalid_cursor`. Or `validation_failed` with the wrong fields.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationProblem"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Problem Details with `code` `no_database`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "harness versions"
+        ],
+        "summary": "New Harness Version",
+        "description": "Store a new Harness version made from an existing one; the existing one never changes.\n\n422 without a change note or for a draft that preview refuses, 404 if ``based_on_id`` names\nno version, 409 if the name is taken.",
+        "operationId": "new_harness_version_api_harness_versions_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewHarnessVersionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HarnessVersionEntryResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem Details with `code` `no_such_harness_version`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Problem Details with `code` `harness_version_name_taken`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem Details with `code` `invalid_harness_version`. Or `validation_failed` with the wrong fields.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationProblem"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Problem Details with `code` `no_database`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/harness-versions/{version_id}": {
+      "get": {
+        "tags": [
+          "harness versions"
+        ],
+        "summary": "Get Harness Version",
+        "description": "One Harness version with its change note.",
+        "operationId": "get_harness_version_api_harness_versions__version_id__get",
+        "parameters": [
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HarnessVersionEntryResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem Details with `code` `no_such_harness_version`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Problem Details with `code` `no_database`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem Details with `code` `validation_failed` and the wrong fields.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/harness-versions/{version_id}/export": {
+      "get": {
+        "tags": [
+          "harness versions"
+        ],
+        "summary": "Export Harness Version",
+        "description": "The version as a JSON file to download, for a reproducibility appendix.\n\nThe body is the version as ``GET /api/harness-versions/{id}`` serves it, plus a ``format``\nfield naming the export's shape.",
+        "operationId": "export_harness_version_api_harness_versions__version_id__export_get",
+        "parameters": [
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HarnessVersionExportResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem Details with `code` `no_such_harness_version`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Problem Details with `code` `no_database`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem Details with `code` `validation_failed` and the wrong fields.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/harness-versions/{left_id}/diff/{right_id}": {
+      "get": {
+        "tags": [
+          "harness versions"
+        ],
+        "summary": "Diff Harness Versions",
+        "description": "How the right version differs from the left one, side by side.",
+        "operationId": "diff_harness_versions_api_harness_versions__left_id__diff__right_id__get",
+        "parameters": [
+          {
+            "name": "left_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Left Id"
+            }
+          },
+          {
+            "name": "right_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Right Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HarnessDiffResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Problem Details with `code` `no_such_harness_version`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Problem Details with `code` `no_database`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem Details with `code` `validation_failed` and the wrong fields.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/harness-versions/preview": {
+      "post": {
+        "tags": [
+          "harness versions"
+        ],
+        "summary": "Preview Harness Version Draft",
+        "description": "Render a draft's exact prompts for a sample position, without storing anything.\n\n422 if the draft could never be played: an unknown Tool set or a template that does not render.",
+        "operationId": "preview_harness_version_draft_api_harness_versions_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HarnessDraftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HarnessPreviewResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Problem Details with `code` `invalid_harness_version`. Or `validation_failed` with the wrong fields.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ValidationProblem"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AgentResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "harness_version": {
+            "$ref": "#/components/schemas/HarnessVersionResponse"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "model",
+          "harness_version"
+        ],
+        "title": "AgentResponse",
+        "description": "A Model plus a Harness version."
+      },
+      "DatabaseHealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "unreachable",
+              "not-configured"
+            ],
+            "title": "Status"
+          },
+          "schema_up_to_date": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Schema Up To Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "schema_up_to_date"
+        ],
+        "title": "DatabaseHealthResponse",
+        "description": "Database state. ``schema_up_to_date`` is ``null`` when the database cannot be asked."
+      },
+      "DiffRowResponse": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "same",
+              "changed",
+              "removed",
+              "added"
+            ],
+            "title": "Kind"
+          },
+          "left": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left"
+          },
+          "right": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Right"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "left",
+          "right"
+        ],
+        "title": "DiffRowResponse",
+        "description": "One row of a side-by-side diff: the left version's line and the right version's."
+      },
+      "EvaluateRequest": {
+        "properties": {
+          "nodes": {
+            "type": "integer",
+            "maximum": 100000000.0,
+            "minimum": 1000.0,
+            "title": "Nodes",
+            "description": "Nodes per position.",
+            "default": 1000000
+          },
+          "hash_mb": {
+            "type": "integer",
+            "maximum": 1024.0,
+            "minimum": 1.0,
+            "title": "Hash Mb",
+            "description": "Hash table size in MB.",
+            "default": 64
+          }
+        },
+        "type": "object",
+        "title": "EvaluateRequest",
+        "description": "The search limits for a new Evaluation set. One thread and two lines are always used."
+      },
+      "EvaluatedMoveResponse": {
+        "properties": {
+          "ply": {
+            "type": "integer",
+            "title": "Ply"
+          },
+          "color": {
+            "type": "string",
+            "title": "Color"
+          },
+          "move_uci": {
+            "type": "string",
+            "title": "Move Uci"
+          },
+          "move_class": {
+            "$ref": "#/components/schemas/MoveClass"
+          },
+          "best_move_uci": {
+            "type": "string",
+            "title": "Best Move Uci"
+          },
+          "best_evaluation": {
+            "$ref": "#/components/schemas/PositionEvaluationResponse"
+          },
+          "second_move_uci": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Second Move Uci"
+          },
+          "second_evaluation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PositionEvaluationResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evaluation_after": {
+            "$ref": "#/components/schemas/PositionEvaluationResponse"
+          },
+          "winning_chances_before": {
+            "type": "number",
+            "title": "Winning Chances Before"
+          },
+          "winning_chances_after": {
+            "type": "number",
+            "title": "Winning Chances After"
+          },
+          "loss": {
+            "type": "number",
+            "title": "Loss"
+          },
+          "centipawn_loss": {
+            "type": "integer",
+            "title": "Centipawn Loss"
+          },
+          "accuracy": {
+            "type": "number",
+            "title": "Accuracy"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ply",
+          "color",
+          "move_uci",
+          "move_class",
+          "best_move_uci",
+          "best_evaluation",
+          "second_move_uci",
+          "second_evaluation",
+          "evaluation_after",
+          "winning_chances_before",
+          "winning_chances_after",
+          "loss",
+          "centipawn_loss",
+          "accuracy"
+        ],
+        "title": "EvaluatedMoveResponse",
+        "description": "One Move judged by the Referee.\n\n``best_evaluation`` and ``second_evaluation`` are the Referee's two lines before the Move, from\nthe mover's view (``second_*`` is ``null`` with one legal move). ``evaluation_after`` is from\nthe opponent's view. Winning chances (-1 to +1) are from the mover's view; ``loss`` is their\ndrop."
+      },
+      "EvaluationSetResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "game_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Game Id"
+          },
+          "engine": {
+            "type": "string",
+            "title": "Engine"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/RefereeSettingsResponse"
+          },
+          "metric_definitions_version": {
+            "type": "string",
+            "title": "Metric Definitions Version"
+          },
+          "evaluated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Evaluated At"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/EvaluationTotalsResponse"
+          },
+          "moves": {
+            "items": {
+              "$ref": "#/components/schemas/EvaluatedMoveResponse"
+            },
+            "type": "array",
+            "title": "Moves"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "game_id",
+          "engine",
+          "settings",
+          "metric_definitions_version",
+          "evaluated_at",
+          "totals",
+          "moves"
+        ],
+        "title": "EvaluationSetResponse",
+        "description": "One Evaluation set of a Game: the Engine, its settings, every judged Move and the totals."
+      },
+      "EvaluationTotalsResponse": {
+        "properties": {
+          "white": {
+            "$ref": "#/components/schemas/TotalsResponse"
+          },
+          "black": {
+            "$ref": "#/components/schemas/TotalsResponse"
+          },
+          "game": {
+            "$ref": "#/components/schemas/TotalsResponse"
+          }
+        },
+        "type": "object",
+        "required": [
+          "white",
+          "black",
+          "game"
+        ],
+        "title": "EvaluationTotalsResponse"
+      },
+      "ExperimentResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "opening_suite": {
+            "type": "string",
+            "title": "Opening Suite",
+            "description": "The version of the Opening suite its Game pairs start from (docs/thesis/experiments.md)."
+          },
+          "spending_cap_usd": {
+            "type": "string",
+            "title": "Spending Cap Usd",
+            "description": "The Experiment's Spending cap on model-token spend, USD (a decimal string). No Game of it starts if its spend so far plus the Game's estimate would exceed it."
+          },
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/AgentResponse"
+            },
+            "type": "array",
+            "title": "Agents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "opening_suite",
+          "spending_cap_usd",
+          "agents"
+        ],
+        "title": "ExperimentResponse",
+        "description": "An Experiment and the Agents it includes."
+      },
+      "GameAgentResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "model"
+        ],
+        "title": "GameAgentResponse"
+      },
+      "GameCreatedResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/GameStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status"
+        ],
+        "title": "GameCreatedResponse",
+        "description": "The Game that was queued. Poll ``GET /api/games/{id}`` for its progress."
+      },
+      "GameResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "experiment_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Experiment Id"
+          },
+          "white_agent": {
+            "$ref": "#/components/schemas/GameAgentResponse"
+          },
+          "black_agent": {
+            "$ref": "#/components/schemas/GameAgentResponse"
+          },
+          "start_fen": {
+            "type": "string",
+            "title": "Start Fen"
+          },
+          "status": {
+            "$ref": "#/components/schemas/GameStatus"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "termination": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Termination"
+          },
+          "forfeit_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forfeit Reason"
+          },
+          "pgn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pgn"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed",
+            "description": "The sampling seed drawn when the Game was queued, sent with its model calls where the Provider accepts one. ``null`` for Games queued before seeds existed."
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/TurnResponse"
+            },
+            "type": "array",
+            "title": "Turns"
+          },
+          "turn_in_progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TurnInProgressResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Turn being played while the Game is ``running``, with its tool calls so far; ``null`` before the first model call of a Turn and once the Game is over."
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd",
+            "description": "Total USD of the Game: the sum of its Turn totals.\n\n``null`` if any model call in the Game is unpriced (a Model missing from the Price table),\nso a partial sum is never mistaken for the Game's cost. Per-call and per-Turn costs stay\nreadable; ``price_table_versions`` says which versions produced them.",
+            "readOnly": true
+          },
+          "price_table_versions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Price Table Versions",
+            "description": "The distinct Price table versions used by this Game's priced model calls, sorted.",
+            "readOnly": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "experiment_id",
+          "white_agent",
+          "black_agent",
+          "start_fen",
+          "status",
+          "result",
+          "termination",
+          "forfeit_reason",
+          "pgn",
+          "started_at",
+          "finished_at",
+          "seed",
+          "turns",
+          "turn_in_progress",
+          "cost_usd",
+          "price_table_versions"
+        ],
+        "title": "GameResponse",
+        "description": "A Game: result, PGN, and every Turn with its trace."
+      },
+      "GameStatus": {
+        "type": "string",
+        "enum": [
+          "queued",
+          "running",
+          "finished",
+          "aborted"
+        ],
+        "title": "GameStatus",
+        "description": "Where a Game is in its life: ``queued`` -> ``running`` -> ``finished`` or ``aborted``.\n\nThe values are the strings already stored and served; they must not change, as there is no\nmigration for them."
+      },
+      "HarnessDiffResponse": {
+        "properties": {
+          "left": {
+            "$ref": "#/components/schemas/HarnessVersionEntryResponse"
+          },
+          "right": {
+            "$ref": "#/components/schemas/HarnessVersionEntryResponse"
+          },
+          "texts": {
+            "items": {
+              "$ref": "#/components/schemas/TextDiffResponse"
+            },
+            "type": "array",
+            "title": "Texts"
+          },
+          "settings": {
+            "items": {
+              "$ref": "#/components/schemas/SettingDiffResponse"
+            },
+            "type": "array",
+            "title": "Settings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "left",
+          "right",
+          "texts",
+          "settings"
+        ],
+        "title": "HarnessDiffResponse",
+        "description": "Two versions compared: a line diff per prompt and template, a table of settings."
+      },
+      "HarnessDraftRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "system_prompt": {
+            "type": "string",
+            "maxLength": 16000,
+            "minLength": 1,
+            "title": "System Prompt"
+          },
+          "turn_message_template": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Turn Message Template",
+            "description": "Placeholders: {fen}, {side_to_move}, {move_number}, {opponent_last_move}."
+          },
+          "no_tool_call_reminder": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "No Tool Call Reminder"
+          },
+          "tool_set": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Tool Set"
+          },
+          "tool_call_protocol": {
+            "type": "string",
+            "enum": [
+              "native",
+              "text"
+            ],
+            "title": "Tool Call Protocol"
+          },
+          "temperature": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 2.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature"
+          },
+          "reasoning_effort": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reasoning Effort"
+          },
+          "turn_budget": {
+            "$ref": "#/components/schemas/TurnBudgetRequest"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "system_prompt",
+          "turn_message_template",
+          "no_tool_call_reminder",
+          "tool_set",
+          "tool_call_protocol",
+          "temperature",
+          "reasoning_effort",
+          "turn_budget"
+        ],
+        "title": "HarnessDraftRequest",
+        "description": "A Harness version's whole configuration, as the form sends it (for preview or saving)."
+      },
+      "HarnessPreviewResponse": {
+        "properties": {
+          "fen": {
+            "type": "string",
+            "title": "Fen",
+            "description": "The sample position."
+          },
+          "system_prompt": {
+            "type": "string",
+            "title": "System Prompt",
+            "description": "The exact system prompt; under `text` it describes the protocol and Tools."
+          },
+          "turn_message": {
+            "type": "string",
+            "title": "Turn Message",
+            "description": "The exact Turn message, with a sample Note if any."
+          },
+          "function_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Function Names",
+            "description": "The Tools sent as native function definitions (none under `text`)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "fen",
+          "system_prompt",
+          "turn_message",
+          "function_names"
+        ],
+        "title": "HarnessPreviewResponse",
+        "description": "What a Model would receive in the sample position (after 1. e4 e5 2. Nf3, Black to move)."
+      },
+      "HarnessVersionEntryResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "system_prompt": {
+            "type": "string",
+            "title": "System Prompt"
+          },
+          "turn_message_template": {
+            "type": "string",
+            "title": "Turn Message Template"
+          },
+          "no_tool_call_reminder": {
+            "type": "string",
+            "title": "No Tool Call Reminder"
+          },
+          "tool_set": {
+            "type": "string",
+            "title": "Tool Set"
+          },
+          "tool_call_protocol": {
+            "$ref": "#/components/schemas/ToolCallProtocol"
+          },
+          "temperature": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature"
+          },
+          "reasoning_effort": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reasoning Effort"
+          },
+          "turn_budget": {
+            "$ref": "#/components/schemas/TurnBudgetResponse"
+          },
+          "based_on_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Based On Id"
+          },
+          "change_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Note"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "system_prompt",
+          "turn_message_template",
+          "no_tool_call_reminder",
+          "tool_set",
+          "tool_call_protocol",
+          "temperature",
+          "reasoning_effort",
+          "turn_budget",
+          "based_on_id",
+          "change_note",
+          "created_at"
+        ],
+        "title": "HarnessVersionEntryResponse",
+        "description": "A Harness version with its lineage."
+      },
+      "HarnessVersionExportResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "system_prompt": {
+            "type": "string",
+            "title": "System Prompt"
+          },
+          "turn_message_template": {
+            "type": "string",
+            "title": "Turn Message Template"
+          },
+          "no_tool_call_reminder": {
+            "type": "string",
+            "title": "No Tool Call Reminder"
+          },
+          "tool_set": {
+            "type": "string",
+            "title": "Tool Set"
+          },
+          "tool_call_protocol": {
+            "$ref": "#/components/schemas/ToolCallProtocol"
+          },
+          "temperature": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature"
+          },
+          "reasoning_effort": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reasoning Effort"
+          },
+          "turn_budget": {
+            "$ref": "#/components/schemas/TurnBudgetResponse"
+          },
+          "based_on_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Based On Id"
+          },
+          "change_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Note"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "format": {
+            "type": "string",
+            "const": "kingsturn.harness-version/1",
+            "title": "Format",
+            "description": "The shape of the export; bumped if it changes."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "system_prompt",
+          "turn_message_template",
+          "no_tool_call_reminder",
+          "tool_set",
+          "tool_call_protocol",
+          "temperature",
+          "reasoning_effort",
+          "turn_budget",
+          "based_on_id",
+          "change_note",
+          "created_at",
+          "format"
+        ],
+        "title": "HarnessVersionExportResponse",
+        "description": "An exported Harness version: the version with its lineage, and the export's shape."
+      },
+      "HarnessVersionResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "system_prompt": {
+            "type": "string",
+            "title": "System Prompt"
+          },
+          "turn_message_template": {
+            "type": "string",
+            "title": "Turn Message Template"
+          },
+          "no_tool_call_reminder": {
+            "type": "string",
+            "title": "No Tool Call Reminder"
+          },
+          "tool_set": {
+            "type": "string",
+            "title": "Tool Set"
+          },
+          "tool_call_protocol": {
+            "$ref": "#/components/schemas/ToolCallProtocol"
+          },
+          "temperature": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature"
+          },
+          "reasoning_effort": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reasoning Effort"
+          },
+          "turn_budget": {
+            "$ref": "#/components/schemas/TurnBudgetResponse"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "system_prompt",
+          "turn_message_template",
+          "no_tool_call_reminder",
+          "tool_set",
+          "tool_call_protocol",
+          "temperature",
+          "reasoning_effort",
+          "turn_budget"
+        ],
+        "title": "HarnessVersionResponse",
+        "description": "A frozen Harness version."
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "local",
+              "test",
+              "dev",
+              "production"
+            ],
+            "title": "Environment"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "version",
+          "environment"
+        ],
+        "title": "HealthResponse",
+        "description": "Service status reported by ``GET /api/health``."
+      },
+      "InfrastructureEventResponse": {
+        "properties": {
+          "sequence": {
+            "type": "integer",
+            "title": "Sequence"
+          },
+          "model_call_sequence": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Call Sequence"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "status_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Code"
+          },
+          "retry_after_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retry After Seconds"
+          },
+          "latency_ms": {
+            "type": "integer",
+            "title": "Latency Ms"
+          },
+          "possibly_billed": {
+            "type": "boolean",
+            "title": "Possibly Billed"
+          },
+          "raw_request": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Request"
+          },
+          "raw_response": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raw Response"
+          },
+          "nul_replaced": {
+            "type": "boolean",
+            "title": "Nul Replaced"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sequence",
+          "model_call_sequence",
+          "kind",
+          "message",
+          "status_code",
+          "retry_after_seconds",
+          "latency_ms",
+          "possibly_billed",
+          "raw_request",
+          "raw_response",
+          "nul_replaced"
+        ],
+        "title": "InfrastructureEventResponse",
+        "description": "A Provider or platform failure, never charged to the Agent."
+      },
+      "ModelCallResponse": {
+        "properties": {
+          "sequence": {
+            "type": "integer",
+            "title": "Sequence"
+          },
+          "raw_request": {
+            "type": "string",
+            "title": "Raw Request"
+          },
+          "raw_response": {
+            "type": "string",
+            "title": "Raw Response"
+          },
+          "input_tokens": {
+            "type": "integer",
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "type": "integer",
+            "title": "Output Tokens"
+          },
+          "reasoning_tokens": {
+            "type": "integer",
+            "title": "Reasoning Tokens"
+          },
+          "latency_ms": {
+            "type": "integer",
+            "title": "Latency Ms"
+          },
+          "retries": {
+            "type": "integer",
+            "title": "Retries"
+          },
+          "finish_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finish Reason"
+          },
+          "nul_replaced": {
+            "type": "boolean",
+            "title": "Nul Replaced"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
+          "price_table_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Table Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sequence",
+          "raw_request",
+          "raw_response",
+          "input_tokens",
+          "output_tokens",
+          "reasoning_tokens",
+          "latency_ms",
+          "retries",
+          "finish_reason",
+          "nul_replaced",
+          "cost_usd",
+          "price_table_version"
+        ],
+        "title": "ModelCallResponse",
+        "description": "One model call, with its exact raw request and response."
+      },
+      "MoveClass": {
+        "type": "string",
+        "enum": [
+          "blunder",
+          "mistake",
+          "inaccuracy",
+          "good",
+          "best",
+          "great"
+        ],
+        "title": "MoveClass",
+        "description": "The class of a Move. The stored strings never change."
+      },
+      "NewHarnessVersionRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "system_prompt": {
+            "type": "string",
+            "maxLength": 16000,
+            "minLength": 1,
+            "title": "System Prompt"
+          },
+          "turn_message_template": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Turn Message Template",
+            "description": "Placeholders: {fen}, {side_to_move}, {move_number}, {opponent_last_move}."
+          },
+          "no_tool_call_reminder": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "No Tool Call Reminder"
+          },
+          "tool_set": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Tool Set"
+          },
+          "tool_call_protocol": {
+            "type": "string",
+            "enum": [
+              "native",
+              "text"
+            ],
+            "title": "Tool Call Protocol"
+          },
+          "temperature": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 2.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature"
+          },
+          "reasoning_effort": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reasoning Effort"
+          },
+          "turn_budget": {
+            "$ref": "#/components/schemas/TurnBudgetRequest"
+          },
+          "based_on_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Based On Id",
+            "description": "The version this one was made from."
+          },
+          "change_note": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Change Note",
+            "description": "What changed and why. Required, not blank; stored stripped."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "system_prompt",
+          "turn_message_template",
+          "no_tool_call_reminder",
+          "tool_set",
+          "tool_call_protocol",
+          "temperature",
+          "reasoning_effort",
+          "turn_budget",
+          "based_on_id",
+          "change_note"
+        ],
+        "title": "NewHarnessVersionRequest",
+        "description": "A new version made from an existing one: its configuration and why it changed."
+      },
+      "PositionEvaluationResponse": {
+        "properties": {
+          "centipawns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Centipawns"
+          },
+          "mate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "centipawns",
+          "mate"
+        ],
+        "title": "PositionEvaluationResponse",
+        "description": "An Evaluation: centipawns, or moves to mate (0: checkmated), from the stated side's view."
+      },
+      "QueueGamePairsRequest": {
+        "properties": {
+          "pairs": {
+            "type": "integer",
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Pairs",
+            "description": "Game pairs per pairing of two Agents."
+          },
+          "agent_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array",
+                "maxItems": 16
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Ids",
+            "description": "At least two Agents of the Experiment, each once, at most 16. Every pairing of them gets ``pairs`` Game pairs, pairings in the order the Agents are given. Omitted: every Agent of the Experiment (a round-robin)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "pairs"
+        ],
+        "title": "QueueGamePairsRequest",
+        "description": "How many Game pairs to queue, and among which Agents of the Experiment."
+      },
+      "QueueStatusResponse": {
+        "properties": {
+          "running": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunningGameResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "``null`` when no Game is running."
+          },
+          "queued": {
+            "type": "integer",
+            "title": "Queued",
+            "description": "Games waiting to be played."
+          },
+          "spend_usd": {
+            "type": "string",
+            "title": "Spend Usd",
+            "description": "USD of every priced model call stored so far, across all Games (a decimal string). Unpriced calls add nothing, and the Turn being played is not yet counted."
+          },
+          "stop_requested": {
+            "type": "boolean",
+            "title": "Stop Requested",
+            "description": "The worker claims no further Game once the running one is over."
+          },
+          "held_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held Reason",
+            "description": "Why the next queued Game does not start: it could break the Experiment's or the global Spending cap. ``null`` when nothing holds the queue. The Games behind it wait too, so the queue order is kept."
+          }
+        },
+        "type": "object",
+        "required": [
+          "running",
+          "queued",
+          "spend_usd",
+          "stop_requested",
+          "held_reason"
+        ],
+        "title": "QueueStatusResponse",
+        "description": "The Game queue at a glance, as the app's status line shows it."
+      },
+      "QueuedGamesResponse": {
+        "properties": {
+          "games": {
+            "items": {
+              "$ref": "#/components/schemas/GameCreatedResponse"
+            },
+            "type": "array",
+            "title": "Games"
+          }
+        },
+        "type": "object",
+        "required": [
+          "games"
+        ],
+        "title": "QueuedGamesResponse",
+        "description": "The queued Games, in the order the worker will play them."
+      },
+      "RefereeSettingsResponse": {
+        "properties": {
+          "nodes": {
+            "type": "integer",
+            "title": "Nodes"
+          },
+          "hash_mb": {
+            "type": "integer",
+            "title": "Hash Mb"
+          },
+          "threads": {
+            "type": "integer",
+            "title": "Threads"
+          },
+          "multipv": {
+            "type": "integer",
+            "title": "Multipv"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nodes",
+          "hash_mb",
+          "threads",
+          "multipv"
+        ],
+        "title": "RefereeSettingsResponse",
+        "description": "The Referee settings an Evaluation set was made with."
+      },
+      "RunningGameResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "white_agent": {
+            "type": "string",
+            "title": "White Agent",
+            "description": "The White Agent's name."
+          },
+          "black_agent": {
+            "type": "string",
+            "title": "Black Agent",
+            "description": "The Black Agent's name."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "white_agent",
+          "black_agent"
+        ],
+        "title": "RunningGameResponse",
+        "description": "The Game being played."
+      },
+      "SettingDiffResponse": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "left": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left"
+          },
+          "right": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Right"
+          },
+          "changed": {
+            "type": "boolean",
+            "title": "Changed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "field",
+          "left",
+          "right",
+          "changed"
+        ],
+        "title": "SettingDiffResponse"
+      },
+      "SpendEstimateResponse": {
+        "properties": {
+          "games": {
+            "type": "integer",
+            "title": "Games",
+            "description": "How many Games the request would queue."
+          },
+          "estimate_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimate Usd",
+            "description": "Their estimated cost, to the micro-dollar. ``null`` when a Model has no price in the Price table: such Games are never started."
+          },
+          "price_table_version": {
+            "type": "string",
+            "title": "Price Table Version",
+            "description": "The Price table the estimate priced with."
+          },
+          "experiment_spend_usd": {
+            "type": "string",
+            "title": "Experiment Spend Usd",
+            "description": "Spent so far in this Experiment."
+          },
+          "experiment_cap_usd": {
+            "type": "string",
+            "title": "Experiment Cap Usd",
+            "description": "The Experiment's Spending cap."
+          },
+          "global_spend_usd": {
+            "type": "string",
+            "title": "Global Spend Usd",
+            "description": "Spent so far across all Games."
+          },
+          "global_cap_usd": {
+            "type": "string",
+            "title": "Global Cap Usd",
+            "description": "The global Spending cap."
+          },
+          "within_caps": {
+            "type": "boolean",
+            "title": "Within Caps",
+            "description": "Whether the spend so far plus the estimate stays within both caps. If not, the worker holds the queue before the Game that would break a cap."
+          }
+        },
+        "type": "object",
+        "required": [
+          "games",
+          "estimate_usd",
+          "price_table_version",
+          "experiment_spend_usd",
+          "experiment_cap_usd",
+          "global_spend_usd",
+          "global_cap_usd",
+          "within_caps"
+        ],
+        "title": "SpendEstimateResponse",
+        "description": "What the planned Game pairs are estimated to cost, against the spend so far and the caps.\n\nAmounts are USD decimal strings. The estimate is deliberately high: each Game is priced from\nthe Agents' measured cost per Turn x 1.5 where they have played, else from a typical Turn\n(3 model calls of 6,000 input tokens and the Harness's output-token limit), 60 Turns a side."
+      },
+      "StartGameRequest": {
+        "properties": {
+          "experiment_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Experiment Id"
+          },
+          "white_agent_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "White Agent Id"
+          },
+          "black_agent_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Black Agent Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "experiment_id",
+          "white_agent_id",
+          "black_agent_id"
+        ],
+        "title": "StartGameRequest",
+        "description": "Who plays whom. Both Agents must belong to the Experiment; they may be the same Agent."
+      },
+      "TextDiffResponse": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "changed": {
+            "type": "boolean",
+            "title": "Changed"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/DiffRowResponse"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "field",
+          "changed",
+          "rows"
+        ],
+        "title": "TextDiffResponse"
+      },
+      "ToolCallProtocol": {
+        "type": "string",
+        "enum": [
+          "native",
+          "text"
+        ],
+        "title": "ToolCallProtocol",
+        "description": "How an Agent asks for a Tool (ADR-0007)."
+      },
+      "ToolCallResponse": {
+        "properties": {
+          "sequence": {
+            "type": "integer",
+            "title": "Sequence"
+          },
+          "model_call_sequence": {
+            "type": "integer",
+            "title": "Model Call Sequence"
+          },
+          "call_id": {
+            "type": "string",
+            "title": "Call Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "arguments": {
+            "type": "string",
+            "title": "Arguments"
+          },
+          "result": {
+            "type": "string",
+            "title": "Result"
+          },
+          "validity": {
+            "$ref": "#/components/schemas/ToolCallValidity"
+          },
+          "nul_replaced": {
+            "type": "boolean",
+            "title": "Nul Replaced"
+          },
+          "illegal_move_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Illegal Move Kind",
+            "description": "Why the move was rejected, when ``validity`` is ``illegal_move``: one of ``already_played`` (names a move already played in this Game; takes precedence), ``no_own_piece``, ``piece_cannot_move_there``, ``path_blocked``, ``leaves_king_in_check``, ``ambiguous`` or ``unreadable``. ``null`` for accepted moves, other tools, and calls recorded before this field existed."
+          },
+          "notation_mismatch": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notation Mismatch"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sequence",
+          "model_call_sequence",
+          "call_id",
+          "name",
+          "arguments",
+          "result",
+          "validity",
+          "nul_replaced",
+          "illegal_move_kind",
+          "notation_mismatch"
+        ],
+        "title": "ToolCallResponse",
+        "description": "One tool call, in order within the Turn."
+      },
+      "ToolCallValidity": {
+        "type": "string",
+        "enum": [
+          "valid",
+          "illegal_move",
+          "malformed",
+          "skipped"
+        ],
+        "title": "ToolCallValidity",
+        "description": "What a tool call counted as."
+      },
+      "TotalsResponse": {
+        "properties": {
+          "moves": {
+            "type": "integer",
+            "title": "Moves"
+          },
+          "accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy"
+          },
+          "average_centipawn_loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Centipawn Loss"
+          },
+          "class_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/MoveClass"
+            },
+            "type": "object",
+            "title": "Class Counts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "moves",
+          "accuracy",
+          "average_centipawn_loss",
+          "class_counts"
+        ],
+        "title": "TotalsResponse",
+        "description": "Totals over a side's Moves or the Game's: mean Accuracy, average centipawn loss, classes."
+      },
+      "TurnBudgetRequest": {
+        "properties": {
+          "max_model_calls": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Max Model Calls"
+          },
+          "max_output_tokens": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Max Output Tokens"
+          },
+          "max_illegal_move_attempts": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Max Illegal Move Attempts"
+          },
+          "max_malformed_tool_calls": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Max Malformed Tool Calls"
+          },
+          "max_note_chars": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Max Note Chars"
+          }
+        },
+        "type": "object",
+        "required": [
+          "max_model_calls",
+          "max_output_tokens",
+          "max_illegal_move_attempts",
+          "max_malformed_tool_calls",
+          "max_note_chars"
+        ],
+        "title": "TurnBudgetRequest",
+        "description": "The Turn budget of the new version (ADR-0010). Every limit is at least 1."
+      },
+      "TurnBudgetResponse": {
+        "properties": {
+          "max_model_calls": {
+            "type": "integer",
+            "title": "Max Model Calls"
+          },
+          "max_output_tokens": {
+            "type": "integer",
+            "title": "Max Output Tokens"
+          },
+          "max_illegal_move_attempts": {
+            "type": "integer",
+            "title": "Max Illegal Move Attempts"
+          },
+          "max_malformed_tool_calls": {
+            "type": "integer",
+            "title": "Max Malformed Tool Calls"
+          },
+          "max_note_chars": {
+            "type": "integer",
+            "title": "Max Note Chars"
+          }
+        },
+        "type": "object",
+        "required": [
+          "max_model_calls",
+          "max_output_tokens",
+          "max_illegal_move_attempts",
+          "max_malformed_tool_calls",
+          "max_note_chars"
+        ],
+        "title": "TurnBudgetResponse",
+        "description": "The limits every Turn of this Harness version runs under."
+      },
+      "TurnInProgressResponse": {
+        "properties": {
+          "ply": {
+            "type": "integer",
+            "title": "Ply"
+          },
+          "color": {
+            "type": "string",
+            "title": "Color"
+          },
+          "agent_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Agent Id"
+          },
+          "model_call_count": {
+            "type": "integer",
+            "title": "Model Call Count"
+          },
+          "tool_calls": {
+            "items": {
+              "$ref": "#/components/schemas/ToolCallResponse"
+            },
+            "type": "array",
+            "title": "Tool Calls"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ply",
+          "color",
+          "agent_id",
+          "model_call_count",
+          "tool_calls"
+        ],
+        "title": "TurnInProgressResponse",
+        "description": "The Turn being played in a running Game, as far as it has got.\n\nWho is playing it, how many model calls it has made and its tool calls so far, as the Game\nviewer lists them while it waits. Not a Turn: it is not in ``turns`` or any total, and once the\nTurn ends it is served there in full, with its model calls."
+      },
+      "TurnOutcome": {
+        "type": "string",
+        "enum": [
+          "move",
+          "forfeit",
+          "aborted"
+        ],
+        "title": "TurnOutcome",
+        "description": "How a Turn ended."
+      },
+      "TurnResponse": {
+        "properties": {
+          "ply": {
+            "type": "integer",
+            "title": "Ply"
+          },
+          "color": {
+            "type": "string",
+            "title": "Color"
+          },
+          "agent_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Agent Id"
+          },
+          "fen_before": {
+            "type": "string",
+            "title": "Fen Before"
+          },
+          "turn_message": {
+            "type": "string",
+            "title": "Turn Message"
+          },
+          "note_received": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note Received",
+            "description": "The Note shown at the end of this Turn message: the one the same Agent's previous Turn left with write_note (#23). Null without one."
+          },
+          "note_written": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note Written",
+            "description": "The Note this Turn left for the Agent's next Turn (the last write_note), after any truncation. Null if it wrote none."
+          },
+          "note_truncated": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note Truncated",
+            "description": "Whether note_written was cut to the Turn budget's Note length. Null if this Turn wrote no Note."
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/TurnOutcome"
+          },
+          "move_uci": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Move Uci"
+          },
+          "move_san": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Move San"
+          },
+          "forfeit_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forfeit Reason"
+          },
+          "model_call_count": {
+            "type": "integer",
+            "title": "Model Call Count"
+          },
+          "illegal_move_attempts": {
+            "type": "integer",
+            "title": "Illegal Move Attempts"
+          },
+          "malformed_tool_calls": {
+            "type": "integer",
+            "title": "Malformed Tool Calls"
+          },
+          "input_tokens": {
+            "type": "integer",
+            "title": "Input Tokens"
+          },
+          "output_tokens": {
+            "type": "integer",
+            "title": "Output Tokens"
+          },
+          "reasoning_tokens": {
+            "type": "integer",
+            "title": "Reasoning Tokens"
+          },
+          "model_calls": {
+            "items": {
+              "$ref": "#/components/schemas/ModelCallResponse"
+            },
+            "type": "array",
+            "title": "Model Calls"
+          },
+          "tool_calls": {
+            "items": {
+              "$ref": "#/components/schemas/ToolCallResponse"
+            },
+            "type": "array",
+            "title": "Tool Calls"
+          },
+          "infrastructure_events": {
+            "items": {
+              "$ref": "#/components/schemas/InfrastructureEventResponse"
+            },
+            "type": "array",
+            "title": "Infrastructure Events"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd",
+            "description": "Total USD of this Turn's model calls.\n\n``null`` if any model call is unpriced: an incomplete sum is not a total. A Turn with no\nmodel calls costs ``0``. Money is serialized as a decimal string (no float rounding).",
+            "readOnly": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "ply",
+          "color",
+          "agent_id",
+          "fen_before",
+          "turn_message",
+          "note_received",
+          "note_written",
+          "note_truncated",
+          "outcome",
+          "move_uci",
+          "move_san",
+          "forfeit_reason",
+          "model_call_count",
+          "illegal_move_attempts",
+          "malformed_tool_calls",
+          "input_tokens",
+          "output_tokens",
+          "reasoning_tokens",
+          "model_calls",
+          "tool_calls",
+          "infrastructure_events",
+          "cost_usd"
+        ],
+        "title": "TurnResponse",
+        "description": "One Turn and its full trace."
+      },
+      "FieldError": {
+        "description": "One field the request got wrong.",
+        "properties": {
+          "loc": {
+            "description": "Where the field is: `body`, `path` or `query`, then its path.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Loc",
+            "type": "array"
+          },
+          "msg": {
+            "description": "What is wrong with it.",
+            "title": "Msg",
+            "type": "string"
+          },
+          "type": {
+            "description": "Pydantic's error type, e.g. `greater_than_equal`.",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "FieldError",
+        "type": "object"
+      },
+      "Problem": {
+        "description": "An API error (RFC 9457 Problem Details), served as ``application/problem+json``.",
+        "properties": {
+          "type": {
+            "description": "`urn:kingsturn:problem:<code>`.",
+            "title": "Type",
+            "type": "string"
+          },
+          "title": {
+            "description": "A short summary of the kind of error; the same for every one.",
+            "title": "Title",
+            "type": "string"
+          },
+          "status": {
+            "description": "The HTTP status code.",
+            "title": "Status",
+            "type": "integer"
+          },
+          "detail": {
+            "description": "What went wrong with this request, as one sentence.",
+            "title": "Detail",
+            "type": "string"
+          },
+          "code": {
+            "description": "What a client branches on; stable. The list and meaning: ADR-0029.",
+            "enum": [
+              "no_database",
+              "no_model_client",
+              "no_referee",
+              "no_such_experiment",
+              "no_such_agent",
+              "no_such_game",
+              "no_such_harness_version",
+              "agent_not_in_experiment",
+              "cannot_schedule",
+              "invalid_harness_version",
+              "game_not_finished",
+              "harness_version_name_taken",
+              "idempotency_key_reused",
+              "invalid_cursor",
+              "validation_failed",
+              "not_found",
+              "method_not_allowed",
+              "http_error",
+              "internal_error"
+            ],
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "code"
+        ],
+        "title": "Problem",
+        "type": "object"
+      },
+      "ValidationProblem": {
+        "description": "A request refused before it was handled (`validation_failed`), with each wrong field.",
+        "properties": {
+          "type": {
+            "description": "`urn:kingsturn:problem:<code>`.",
+            "title": "Type",
+            "type": "string"
+          },
+          "title": {
+            "description": "A short summary of the kind of error; the same for every one.",
+            "title": "Title",
+            "type": "string"
+          },
+          "status": {
+            "description": "The HTTP status code.",
+            "title": "Status",
+            "type": "integer"
+          },
+          "detail": {
+            "description": "What went wrong with this request, as one sentence.",
+            "title": "Detail",
+            "type": "string"
+          },
+          "code": {
+            "description": "What a client branches on; stable. The list and meaning: ADR-0029.",
+            "enum": [
+              "no_database",
+              "no_model_client",
+              "no_referee",
+              "no_such_experiment",
+              "no_such_agent",
+              "no_such_game",
+              "no_such_harness_version",
+              "agent_not_in_experiment",
+              "cannot_schedule",
+              "invalid_harness_version",
+              "game_not_finished",
+              "harness_version_name_taken",
+              "idempotency_key_reused",
+              "invalid_cursor",
+              "validation_failed",
+              "not_found",
+              "method_not_allowed",
+              "http_error",
+              "internal_error"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "errors": {
+            "description": "Every field the request got wrong.",
+            "items": {
+              "$ref": "#/components/schemas/FieldError"
+            },
+            "title": "Errors",
+            "type": "array"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "code",
+          "errors"
+        ],
+        "title": "ValidationProblem",
+        "type": "object"
+      }
+    }
+  }
+}

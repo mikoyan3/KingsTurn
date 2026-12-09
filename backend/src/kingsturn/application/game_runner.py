@@ -18,7 +18,13 @@ from kingsturn.application.ports.games import ClaimedGame, GameNoLongerRunning
 from kingsturn.application.ports.model_client import ModelClient
 from kingsturn.application.ports.tools import ToolServer
 from kingsturn.domain.chess_rules import game_outcome
-from kingsturn.domain.harness import Agent, TurnSituation, render_turn_message
+from kingsturn.domain.harness import (
+    Agent,
+    TurnMessageTemplateError,
+    TurnSituation,
+    render_turn_message,
+)
+from kingsturn.domain.sides import side_name
 from kingsturn.domain.turns import InfrastructureEvent, TurnOutcome, TurnRecord, start_turn
 
 logger = logging.getLogger(__name__)
@@ -69,15 +75,15 @@ async def _play(
         note = notes[board.turn]
         situation = TurnSituation(
             fen=board.fen(),
-            side_to_move="White" if board.turn == chess.WHITE else "Black",
+            side_to_move=side_name(board.turn),
             move_number=board.fullmove_number,
             opponent_last_move=last_san,
             note=note,
         )
         try:
             message = render_turn_message(agent.harness.turn_message_template, situation)
-        except Exception as error:
-            logger.exception("Turn message of %s cannot be rendered", agent.name)
+        except TurnMessageTemplateError as error:
+            logger.warning("Turn message of %s cannot be rendered: %s", agent.name, error)
             turn = _unplayable_turn(agent, board, error, note)
         else:
             turn = await play_turn(

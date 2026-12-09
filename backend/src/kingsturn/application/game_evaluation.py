@@ -5,31 +5,30 @@ the move quality metrics (``domain/move_quality.py``) and stores the result as a
 set. A Game can be evaluated again with other Referee settings without replaying it; an earlier set
 is never changed.
 
-Positions where the Game is over need no search: checkmate scores mate 0 for the side to move; a
-draw by the rules (stalemate, insufficient material, or a draw that can be claimed, which KingsTurn
-ends the Game on) scores 0 centipawns.
+Positions where the Game is over need no search: checkmate is evaluated as mate 0 for the side to
+move; a draw by the rules (stalemate, insufficient material, or a draw that can be claimed, which
+KingsTurn ends the Game on) as 0 centipawns.
 """
 
-from collections.abc import Callable
-from datetime import datetime
 from uuid import UUID, uuid4
 
 import chess
+from anyio import to_thread
 
+from kingsturn.application.ports.clock import Clock
 from kingsturn.application.ports.evaluations import EvaluationRepository
 from kingsturn.application.ports.games import GameRepository
 from kingsturn.application.ports.referee import Referee
-from kingsturn.domain.evaluations import EvaluatedMove, GameEvaluation
+from kingsturn.domain.chess_rules import game_outcome
+from kingsturn.domain.evaluations import EvaluatedMove, EvaluationSet
 from kingsturn.domain.games import GameStatus
 from kingsturn.domain.move_quality import (
     METRIC_DEFINITIONS_VERSION,
     EngineLine,
-    Score,
+    Evaluation,
     judge_move,
 )
 from kingsturn.domain.referee import REFEREE_SETTINGS_V1, RefereeSettings
-
-Clock = Callable[[], datetime]
 
 
 class GameNotEvaluable(Exception):  # noqa: N818 - domain wording
@@ -53,12 +52,15 @@ class GameEvaluator:
 
     async def evaluate(
         self, game_id: UUID, settings: RefereeSettings = REFEREE_SETTINGS_V1
-    ) -> GameEvaluation:
+    ) -> EvaluationSet:
         """Evaluate a finished Game with ``settings``, store it and return it.
 
         Raises ``GameNotEvaluable`` for an unknown Game or one that is not finished.
+
+        The repositories are synchronous, so they are called in a worker thread: the event loop,
+        shared by the Game worker and the API, is never blocked by the database (#148).
         """
-        game = self._games.read_game(game_id)
+        game = await to_thread.run_sync(self._games.read_game, game_id)
         if game is None or game.status != GameStatus.FINISHED:
             raise GameNotEvaluable(game_id)
         board = chess.Board(game.start_fen)
@@ -67,21 +69,21 @@ class GameEvaluator:
         moves = []
         for index, (ply, color, move_uci) in enumerate(played):
             before, after = lines[index], lines[index + 1]
-            score_after = after[0].score
+            evaluation_after = after[0].evaluation
             moves.append(
                 EvaluatedMove(
                     ply=ply,
                     color=color,
                     move_uci=move_uci,
                     best_move_uci=before[0].move_uci,
-                    best_score=before[0].score,
+                    best_evaluation=before[0].evaluation,
                     second_move_uci=before[1].move_uci if len(before) > 1 else None,
-                    second_score=before[1].score if len(before) > 1 else None,
-                    score_after=score_after,
-                    judgement=judge_move(lines=before, played_uci=move_uci, after=score_after),
+                    second_evaluation=before[1].evaluation if len(before) > 1 else None,
+                    evaluation_after=evaluation_after,
+                    judgement=judge_move(lines=before, played_uci=move_uci, after=evaluation_after),
                 )
             )
-        evaluation = GameEvaluation(
+        evaluation = EvaluationSet(
             id=uuid4(),
             game_id=game_id,
             engine=self._referee.engine,
@@ -90,7 +92,7 @@ class GameEvaluator:
             evaluated_at=self._now(),
             moves=tuple(moves),
         )
-        self._evaluations.add_evaluation(game_id, evaluation)
+        await to_thread.run_sync(self._evaluations.add_evaluation, game_id, evaluation)
         return evaluation
 
     async def _lines(
@@ -106,15 +108,17 @@ class GameEvaluator:
     async def _search(
         self, board: chess.Board, settings: RefereeSettings
     ) -> tuple[EngineLine, ...]:
-        if board.is_checkmate():
-            return (_game_over_line(Score(mate=0)),)
-        if board.is_game_over(claim_draw=True):
-            # Stalemate, insufficient material, or a draw that can be claimed: KingsTurn ends the
-            # Game as soon as one can (experiments.md, "Chess rules"), so it is a draw.
-            return (_game_over_line(Score(centipawns=0)),)
+        # The rule that ends the Game, so a draw that can be claimed is a draw here too
+        # (experiments.md, "Chess rules") and the Referee never searches a finished position.
+        outcome = game_outcome(board)
+        if outcome is not None:
+            evaluation = (
+                Evaluation(mate=0) if outcome.winner is not None else Evaluation(centipawns=0)
+            )
+            return (_game_over_line(evaluation),)
         return await self._referee.analyse(board.copy(), settings)
 
 
-def _game_over_line(score: Score) -> EngineLine:
-    """The line of a position where the Game is over: no move, only its Score."""
-    return EngineLine("", score)
+def _game_over_line(evaluation: Evaluation) -> EngineLine:
+    """The line of a position where the Game is over: no move, only its Evaluation."""
+    return EngineLine("", evaluation)

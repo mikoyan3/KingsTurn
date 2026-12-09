@@ -11,13 +11,13 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from game_seats import START, Seats, in_memory_seats, postgres_seats
+from game_seats import START, Seats, in_memory_seats, postgres_seats, queue_one
 from in_memory_games import InMemoryGameRepository
 from kingsturn.adapters.persistence.database import Database
-from kingsturn.adapters.persistence.repositories import SqlGameRepository
-from kingsturn.domain.evaluations import EvaluatedMove, GameEvaluation
-from kingsturn.domain.move_quality import MoveClass, MoveJudgement, Score
+from kingsturn.domain.evaluations import EvaluatedMove, EvaluationSet
+from kingsturn.domain.move_quality import Evaluation, MoveClass, MoveJudgement
 from kingsturn.domain.referee import REFEREE_SETTINGS_V1, RefereeSettings
+from sql_ports import SqlPorts
 
 AT0 = datetime(2026, 12, 7, 12, 0, tzinfo=UTC)
 
@@ -30,7 +30,8 @@ class Store:
         self._seats = seats
 
     def game(self) -> UUID:
-        return self.repository.queue_game(  # type: ignore[no-any-return]
+        return queue_one(
+            self.repository,
             experiment_id=self._seats.experiment_id,
             white=self._seats.white,
             black=self._seats.black,
@@ -44,10 +45,10 @@ def store(request: pytest.FixtureRequest) -> Store:
     if request.param == "in_memory":
         return Store(InMemoryGameRepository(), in_memory_seats())
     database: Database = request.getfixturevalue("database")
-    return Store(SqlGameRepository(database), postgres_seats(database))
+    return Store(SqlPorts(database), postgres_seats(database))
 
 
-def evaluation(game_id: UUID, *, evaluated_at: datetime = AT0, **changes: Any) -> GameEvaluation:
+def evaluation(game_id: UUID, *, evaluated_at: datetime = AT0, **changes: Any) -> EvaluationSet:
     """An Evaluation set with every kind of value a stored set holds."""
     moves = (
         EvaluatedMove(
@@ -55,10 +56,10 @@ def evaluation(game_id: UUID, *, evaluated_at: datetime = AT0, **changes: Any) -
             color="white",
             move_uci="g2g4",
             best_move_uci="e2e4",
-            best_score=Score(centipawns=31),
+            best_evaluation=Evaluation(centipawns=31),
             second_move_uci="d2d4",
-            second_score=Score(centipawns=-12),
-            score_after=Score(mate=2),
+            second_evaluation=Evaluation(centipawns=-12),
+            evaluation_after=Evaluation(mate=2),
             judgement=MoveJudgement(
                 move_class=MoveClass.BLUNDER,
                 winning_chances_before=0.05700842,
@@ -73,10 +74,10 @@ def evaluation(game_id: UUID, *, evaluated_at: datetime = AT0, **changes: Any) -
             color="black",
             move_uci="e8f8",
             best_move_uci="e8f8",
-            best_score=Score(mate=-3),
+            best_evaluation=Evaluation(mate=-3),
             second_move_uci=None,
-            second_score=None,
-            score_after=Score(mate=0),
+            second_evaluation=None,
+            evaluation_after=Evaluation(mate=0),
             judgement=MoveJudgement(
                 move_class=MoveClass.BEST,
                 winning_chances_before=-1.0,
@@ -87,7 +88,7 @@ def evaluation(game_id: UUID, *, evaluated_at: datetime = AT0, **changes: Any) -
             ),
         ),
     )
-    value = GameEvaluation(
+    value = EvaluationSet(
         id=uuid4(),
         game_id=game_id,
         engine="Stockfish 17.1",

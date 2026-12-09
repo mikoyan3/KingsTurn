@@ -1,6 +1,6 @@
 # 0025. The opening book is the Lichess chess-openings dataset, vendored in the domain
 
-- **Status:** Accepted
+- **Status:** Accepted; amended 2026-12-08 by #168 (see "Amendment" below)
 - **Date:** 2026-12-07
 - **Issue / PR:** #23
 
@@ -38,3 +38,23 @@ avoid what the giveaway rule forbids: results, frequencies or win rates.
   inside the Turn, on the worker's event loop. If that matters once Games run in parallel, warm the book
   at start-up.
 - The dataset is CC0, so vendoring it needs no attribution. It is still cited in `experiments.md`.
+
+## Amendment (2026-12-08, #168): the book is read at the edge
+
+The standards audit (`docs/reviews/2026-12-standards-audit.md`, GEN-9 / PY-11) found that reading package
+files inside the domain breaks ADR-0002's "no I/O" rule. What changed:
+
+- The domain keeps the book's logic: `OpeningBook`, `BookLine` and `read_lines` in
+  `kingsturn/domain/opening_book.py` parse the text they are given and look positions up. They read no files.
+- Reading the vendored files moved to `kingsturn/adapters/opening_book.py` (`lichess_opening_book()`,
+  still once per process, and `OPENING_BOOK_VERSION`). The TSV files and the licence moved, unchanged, to
+  `kingsturn/adapters/opening_book_data/`.
+- The book reaches the Tools through the MCP adapter, not a new port: `McpToolServer` holds the book, and
+  its `+book` layer passes it to `TurnTools.lookup_opening(book)`. The Agent loop, Game runner and Game
+  worker still carry no book, so the "no wiring through the Game runner" part of the decision stands.
+- `lookup_opening`'s text and the `+book` layer version are unchanged.
+- The first `McpToolServer()` in a process now reads the book when it is built, not at the first
+  `lookup_opening` call. That is the warm-up the Consequences above suggested.
+
+A test (`test_the_domain_performs_no_file_io` in `backend/tests/test_dependency_rule.py`) keeps file
+system imports and file-reading calls out of the domain.

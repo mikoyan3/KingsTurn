@@ -18,6 +18,1021 @@ Entry template:
 
 ---
 
+## 2026-12-09 — The glossary, architecture map and ADR pointers match the code (#172, spec #146)
+
+**Built:** A docs-only pass, written after every other code ticket of spec #146 had landed on the
+integration branch, so it describes the tree as it will merge. `CONTEXT.md`'s Tool call outcome now
+has five variants (Note written was missing) and defines the stored `validity` values, including
+`skipped`. The architecture map's module list was rebuilt from a walk of `backend/src/kingsturn` and
+`frontend/src`; "Run" is gone from the goals, context and container diagrams. ADR-0019 and ADR-0021
+gained "Amended by" lines.
+
+**Why this way:**
+
+- **`skipped` is a validity, not an outcome.** The audit asked for a glossary line "under Tool call
+  outcome". Reading `agent_loop.py` showed that a skipped call never reaches `run_tool_call`: the loop
+  records it before any Tool runs and applies no Turn budget rule to it. Calling it a sixth outcome
+  would have been wrong, so the entry lists the four stored `validity` strings and says which
+  outcomes map to `valid`, and that `skipped` is the loop's own.
+- **Pointer lines, not edits.** ADR-0001 says accepted ADRs are not edited. An "Amended by" line in the
+  header is metadata like `Status`, in the form ADR-0011 already uses ("Amends:"), so the body of
+  ADR-0019 (`ORDER BY started_at, id`) and ADR-0021 (the hand-written list) stays as decided, and a
+  reader is sent to the ADR that changed it.
+- **Every module, not only the ones the audit named.** The audit's list predates the spec's tickets,
+  which added `dependencies.py` (#150), `problems.py` (#151), `pages.py` and `idempotency.py` (#166),
+  the `repositories/` package (#165), `board_facts.py` and `sides.py` (#168), and the `clock`,
+  `pages` and `json_value` ports. A list made from the directory tree cannot
+  miss one the way a list made from findings can.
+
+**Surprises / problems:** The container diagram still showed a "Run executor" Container Apps Job
+that has never existed: Games are played by the worker inside the API process (ADR-0019), and the
+only Job is the migration job. The map also claimed "a few Playwright end-to-end tests" (there are
+none) and said a Game logs under the ID of the `POST /api/games` request, which stopped being true
+when the worker took over play (#66); it logs as `game-<id>`. Three statements that no ticket touched
+had been stale for weeks: docs drift where no test looks.
+
+**AI-assisted development notes:** One subagent on a worktree of the integration branch. Every
+changed sentence was checked against a file and line before it was written; a script confirmed that
+every file path the map and the glossary name exists in the repository.
+
+**Open questions:** ADR-0022 still says the configuration rows are mapped "in `repositories.py`",
+now `repositories/configuration.py` and `rows.py`. Left as written, since it is a record of the
+decision, not a map; worth a pointer only if readers trip over it. There is no ADR index file to
+update; `docs/README.md` links the folder.
+
+## 2026-12-09 — Queueing Games is idempotent and the lists page (#166, spec #146)
+
+**Built:** The two POSTs that queue Games take an `Idempotency-Key` header. The key, a SHA-256
+fingerprint of what was asked and the queued Games' ids go into a new table `idempotency_keys`
+(migration `0014`, expand-only) in the same transaction as the Games. A repeat answers the first
+response and queues nothing; the same key with another request is 422 `idempotency_key_reused`. The
+Experiments, Harness versions and Evaluation-set lists take `limit` and a cursor, page by keyset and
+link the next page in a `Link` header; without `limit` they answer exactly as before. ADR-0031 records
+both designs; ADR-0029 gains the two codes.
+
+**Why this way:**
+
+- **The ids, not the response body, are stored.** Storing the HTTP response in the adapter is the
+  generic approach, but it would be a second transaction after the queueing one, and a crash between
+  the two is exactly the double-queue the key exists to prevent. The response of a queueing POST is a
+  function of the Games' ids, so storing the ids in the queueing transaction stores the response
+  atomically.
+- **Concurrency comes free from PostgreSQL.** `INSERT … ON CONFLICT DO NOTHING` on the key makes a
+  second request with the same key wait for the first's transaction, then read its row. No "in
+  progress" state, no 409, no lock table. A test sends six requests at once and sees one Game.
+- **Pages without changing a single response.** A page envelope would have changed every list
+  response and the generated client at once. The RFC 8288 `Link` header adds paging beside the array
+  body, and the default (no `limit`) is the whole list, so the golden `GET /api/experiments` test and
+  every screen test pass unchanged.
+
+**Surprises / problems:**
+
+- **No screen queues Games yet.** The ticket asks the frontend to send a key per user action, but the
+  only callers of the queueing POSTs today are tests and scripts; the queue form is #30. Adding a
+  client hook nobody calls would be test-only code in `src` (spec story 37), so the frontend part is
+  the regenerated contract and the error sentences, and ADR-0031 states what #30 must do.
+- **The tests' HTTP responses are `httpx2` objects.** Starlette's `TestClient` now prefers the
+  `httpx2` package, so annotating a helper with `httpx.Response` fails mypy. The new tests return
+  `(status, body)` tuples instead.
+
+**AI-assisted development notes:** implemented by a ticket subagent with the `/tdd` skill, one red
+test per slice at the HTTP seam against real PostgreSQL; the "different key queues again" test and
+the unknown-cursor test passed on their first run, since the slice before had already built what
+they check.
+
+**Open questions:**
+
+- Should #30's "Queue Game pairs" keep its key across a page reload (e.g. in session storage), or is
+  "retry of the same action while the form is open" enough?
+- Should the Harnesses screen start paging once the versions grow past a few dozen, and with which
+  page size?
+
+---
+
+## 2026-12-09 — Contract: the score fields leave the API (#171, spec #146)
+
+**Built:** the last step of the expand–migrate–contract rename. Every judged Move of
+`GET`/`POST /api/games/{id}/evaluations` now carries only `best_evaluation`, `second_evaluation` and
+`evaluation_after`; `best_score`, `second_score` and `score_after` are gone from the responses and
+from the OpenAPI document, and the generated client was regenerated. `test_evaluation_fields_api.py`
+now asserts the old names are absent, both in each judged Move and in the schema's properties and
+`required` list. The CHANGELOG lists it under *Removed* as a breaking API change.
+
+**Why this way:** #170 had already moved the web app to the new names and the API had sent both for
+a whole release step, so removing them cannot break a deployed web app that is at least at #170.
+
+**Two decisions:**
+
+1. *The frontend's field-by-field `pick` (#170's open question) is gone.* Now that the generated
+   `EvaluatedMoveResponse` has no score fields, the plain generated schema already keeps the frontend
+   type free of them, and the pick would only duplicate the contract: a new field the API adds would
+   be silently dropped until someone updated the list. `features/games/api/evaluations.ts` parses
+   with the generated `zEvaluationSetResponse` and aliases its types.
+2. *The set-level names follow the glossary (#169's open question).* CONTEXT.md reserves
+   "Evaluation" for one position and calls the whole thing an Evaluation set, but the domain class was
+   `GameEvaluation` and the response schema `EvaluationResponse`. Both are renamed, `EvaluationSet`
+   and `EvaluationSetResponse`, because it is a pure rename: the JSON is unchanged (only the OpenAPI
+   component name changes, and that name reaches no client except our own generated one, regenerated
+   here). Doing it in the contract step means the API's schema names change in the same breaking
+   release as the fields, not in a later one. Port methods (`add_evaluation`, `evaluations`) and
+   `GameEvaluator` keep their names: they read naturally ("evaluate a Game") and renaming them would
+   be churn without a glossary conflict.
+
+**Surprises / problems:** red-first needed some care because one change (removing the three fields)
+turns both tests green; both red outputs were captured before the model changed. Ruff rejects en
+dashes in Python docstrings (RUF002), so the test's docstring says "expand, migrate, contract".
+
+**AI-assisted development notes:** implemented by a ticket subagent under the spec #146 brief
+(`/tdd`, HTTP API seam against real PostgreSQL); the class renames were a word-bounded `sed` over the
+backend files that name them, guarded by the existing suite (626 passed).
+
+**Open questions:** none for the rename. The python-chess adapter still reads `info["score"]`, which
+is the library's API and stays.
+## 2026-12-09 — Frontend state types make impossible states unrepresentable (#159, spec #146)
+
+**Built:** the Game viewer no longer reads the generated `GameResponse` as it is. `api/game.ts` checks
+the response with the generated schema, then narrows it: a Game by its `status` (a result,
+termination and end time only once it has finished), each Turn by its `outcome` (a Move has
+`move_uci` and `move_san`, a Forfeit its `forfeit_reason`, an aborted Turn neither), and each
+Evaluation into `centipawns` or `mate`. Switches over the unions end in `unreachable(value: never)`.
+A type test (`turn.test.ts`, checked by `tsc`) shows that leaving out a Turn outcome is a compile
+error. The Harness version form checks the request with the generated `NewHarnessVersionRequest`
+schema before it sends it; a Turn budget field keeps its text, so an emptied field is "Enter a whole
+number of at least 1." instead of a silent 0. The rest is refactoring: a `useMoveSelection` hook,
+return types on exported hooks and components, read-only props, no casts, no unneeded `useMemo`, no
+exports without a consumer, one `formatWords`, a `SUBMIT_MOVE` constant.
+
+**Why this way:** the unions are derived from the generated schemas (`omit` / `extend` / `unwrap`),
+never written by hand or by editing generated files, so a renamed field still breaks the build. The
+Turn variants are keyed by the generated `TurnOutcome` (`satisfies Record<TurnOutcome, …>`), so a new
+outcome fails the type check at the schema as well as at every switch. Parsing the generated schema
+first keeps the error for a wrong field in the contract's words (the existing contract test asserts
+them); the narrowing comes second. Test fixtures stay typed by the contract's response types: they are
+what the API sends, not what the viewer reads.
+
+**Surprises / problems:**
+
+- **Zod's `.pipe` refuses the narrowing step at the type level**: the variants take fewer fields
+  than the generated schema gives, and `.pipe` wants the second schema's input to accept the first's
+  output. A `.transform` that runs the union's `safeParse` and re-reports its issues does the same
+  without a cast. The Evaluation's pipe type-checks, because there both shapes keep the same keys.
+- **A plain `vitest run` passed while `tsc` failed**: Vitest strips types, so the type test and the
+  migration are only guarded by `npm run typecheck` (CI and `scripts/check.sh`). The red output of the
+  type test is therefore `tsc`'s, not Vitest's.
+- **One `moveLabel` case went away**: "a Move without SAN shows its UCI" is now unrepresentable, since
+  the backend always records both notations for a Move; such a response is a contract error.
+- **The form's old test hid the bug's shape**: `toBeInvalid()` already passed on the old form,
+  because the emptied field held 0 and `min={1}` made it invalid in the DOM. The real failure was
+  that nothing told the user and the 0 would have been sent.
+
+**AI-assisted development notes:** `/tdd` with the two agreed seams (the type test, the page test
+through `<App>` with MSW); everything else was guarded by the existing page tests, which stayed
+unchanged apart from their type imports. `replay.test.ts` now runs its fixtures through the viewer's
+schema (`zGame`) before replaying them, which is why the schema lives in its own module with a
+production consumer (`api/games.ts`).
+
+**Open questions:** `formatTime` and the poll constants are exported for their tests only; is a
+test a consumer under GEN-6? `formatGameCost` was removed as unused; the Spending screen (#30) will
+need a 2-decimal Game cost again.
+
+## 2026-12-09 — Every screen shows its loading, error and empty states (#157, spec #146)
+
+**Built:** the audit's R-12, R-8, R-14 and R-15 findings in the frontend. The Harnesses screen says
+when there are no Harness versions (a `status` line instead of an empty list). The comparison panel
+says "Loading the comparison…" while the diff loads. The Game summary shows an `alert` when the
+Evaluation sets could not be loaded, instead of claiming the Game is "Not evaluated by the Referee
+yet". The queue status line shows "The queue could not be stopped/resumed: …" with the `ApiError`
+sentence. "New version from this" and "Export JSON" lose their `aria-label`: the visible text stays
+and the version name follows in `sr-only` text, so the accessible name starts with what is seen. Diff
+rows are keyed by their content plus an occurrence count. The vendored `chart.tsx` style injection
+carries a comment saying why it is safe.
+
+**Why this way:** A missing error state is worse than a missing loading state: the Game viewer
+turned an API failure into a false statement about the data ("not evaluated"), which a researcher
+could act on. Showing the failure where the data would be keeps the summary honest. For label-in-name
+(WCAG 2.5.3), the visible text must appear in the accessible name, preferably at its start, because
+a speech-input user says what they see ("click New version from this"); `sr-only` text after the
+visible text keeps the per-version disambiguation that the `aria-label` gave.
+
+**Surprises / problems:**
+
+- **Whitespace inside the `sr-only` span is dropped from the accessible name** by
+  dom-accessibility-api (`this(native-bare-v2)`), so the space sits outside the span. Browsers keep
+  it, but the test and the screen reader should agree.
+- **A test that a row keeps its DOM node across a changed comparison is not feasible today.** The
+  diff query has no `placeholderData`, so choosing another version unmounts the whole comparison while
+  the new one loads; index keys and content keys behave the same. The content keys matter as soon as
+  the comparison keeps showing the previous diff while it reloads, or a row gains state (a "copy"
+  button, an expanded line).
+- **Every red test timed out at 5 s rather than failing a `findBy…`**: the global `findBy…` budget
+  (#161) equals Vitest's test timeout, so the timeout wins. The red output names the test, not the
+  missing element.
+
+**AI-assisted development notes:** Test-first through `<App>` with MSW, one test per state, by role
+or label; the queue tests render the whole App, since the status line lives in its shell. The two
+accessible-name renames updated the existing tests' queries; no assertion was weakened.
+
+**Open questions:** Should `findBy…`'s budget sit below Vitest's test timeout, so a red page test
+shows which element was missing?
+
+## 2026-12-09 — Harness version and queue requests are bounded; a blank Change note is refused (#152, spec #146)
+
+**Built:** the audit's SEC-2. `HarnessDraftRequest` gets maximum lengths on the system prompt
+(16,000), the Turn message template (4,000) and the no-tool-call reminder (1,000). The Change note is
+stripped, must not be blank and has a 2,000 limit. `agent_ids` on both Game-pair POSTs holds at most
+16. Each limit is a named constant beside its request model, and each refusal is a 422
+`validation_failed` naming the field. The regenerated contract carries the limits as `.max(n)`, and
+the Harness version form reads `maxLength` from it. `ApiError` now carries the field messages of a
+`validation_failed`, so the form shows the API's message under the refused field, not only in the
+alert at the bottom.
+
+**Why this way:** The limits bound Harness content, so they are part of the experimental setup. They
+are recorded in `experiments.md` and research design §14. They are set at 10–45× the longest seeded
+value, so a real Harness experiment never hits them; they stop mistakes. Reading `maxLength` from
+the generated Zod schema means the form and the API cannot drift apart: change a constant, run
+`generate:api`, and the form follows.
+
+**Surprises / problems:**
+
+- **A blank Change note was already refused, with the wrong code.** The application checked it and
+  raised `InvalidHarnessVersion`, so the API answered `invalid_harness_version` with no field name.
+  The existing test only checked for a 422, so it could not tell the difference. The test now asserts
+  `validation_failed` on `change_note`, which turned it red. The application check stays, as a guard
+  for any other caller.
+- **Pydantic's `strip_whitespace` runs before the length checks.** A note of spaces therefore fails
+  `min_length=1`, and the stripped value is what gets stored.
+
+**AI-assisted development notes:** Worked test-first, one slice per limit at the HTTP API against
+Postgres. Each new limit test was red with 201 (stored). The blank-note test was red with
+`invalid_harness_version`, and the Agent-list test with `agent_not_in_experiment`. Then two page
+tests through `<App>` with MSW: the field message shown at the field (red: no accessible
+description), and `maxLength` at input (red: no `maxlength` attribute).
+
+**Open questions:** Should the Name limit (200, from #28) move to the same constants style? Left
+unchanged here. Omitting `agent_ids` still queues every Agent of the Experiment, however many it has.
+That is bounded by the Experiment, not by the request.
+
+## 2026-12-09 — One SQL repository per port (#165, spec #146)
+
+**Built:** the 927-line `repositories.py`, whose `SqlGameRepository` served four ports, became the
+package `adapters/persistence/repositories/`: `SqlGameRepository` (Games), `SqlGameQueue`,
+`SqlSpendRepository`, `SqlEvaluationRepository` and `SqlConfigurationRepository`, all opening their
+sessions from one `sessionmaker` on `Database`. The Games adapter's row writing (`turn_rows.py`) and
+row reading (`game_reads.py`) got their own modules, so no persistence module is over 300 lines.
+`main.py` builds every adapter once (`SqlRepositories.of(database)`) and hands the same objects to the
+routes and the worker; before, the worker built its own. The Games router's response models moved to
+`adapters/http/game_responses.py`.
+
+**Why this way:** audit GEN-11 and the Divergent Change smell: one class changed for queue, spend,
+Evaluation and Game reasons alike, and `main.py` aliased it three times on `app.state`.
+
+**Surprises / problems:**
+
+- **There was no spend port to split along.** The spend reads (`spend_usd`,
+  `measured_cost_per_turn`) were part of the `GameQueue` port. A spend class alone would not have
+  satisfied `GameQueue`, so the port was split too: `SpendRepository` is new, and `SpendingGuard`
+  takes the queue (for `next_queued`) and the spend separately. The queue's status still shows the
+  spend so far; it shares the SQL (`total_spend_usd`) with the spend adapter instead of copying it.
+- **The contract tests call one object for every port**, because the in-memory double is one object.
+  Their fixtures now get `tests/sql_ports.py`, which hands each call to the one SQL class that
+  implements it, and fails if two would. The assertions did not change.
+- **The OpenAPI document did not move a byte.** Pydantic names schemas by class, not by module, so
+  moving the response models changed nothing the frontend's generated client sees. #156 typed some
+  of the same fields as enums in parallel; the merge carried its changes into the new module.
+
+**Open questions:**
+
+- `game_responses.py` is about 440 lines. It holds only declarations; splitting it (Game trace vs.
+  configuration) is possible if it grows.
+- The two `ToolCallReadModel` builders (from JSON and from rows) now sit side by side in
+  `game_reads.py`; the audit's Duplicated Code smell is still open.
+## 2026-12-09 — Migrate: the frontend reads the Evaluation fields (#170, spec #146)
+
+**Built:** the second step of the expand–contract rename. The test fixtures now send only
+`best_evaluation`, `second_evaluation` and `evaluation_after`; the Game viewer's six Evaluation tests
+failed (the response no longer matched the generated schema, so the page showed nothing), and went
+green once `features/games/api/evaluations.ts` parsed each judged Move with a schema *picked* from the
+generated `zEvaluatedMoveResponse`, field by field, leaving the deprecated `score` names out. Zod drops
+unknown keys, so the API's deprecated copies are discarded at the boundary. The frontend's `Score`
+alias became `Evaluation`, and what the frontend used to call an `Evaluation` (a whole set) is now
+`EvaluationSet`, matching the glossary.
+
+**Why this way:** the generated contract (ADR-0030) still requires the deprecated fields until #171,
+and it must never be hand-edited. Picking the needed fields in the feature's API module keeps the
+contract untouched while guaranteeing that no component can read a `score` field: the type itself has
+none. A `.omit()` of the old names would have worked too, but would have had to spell "score" in the
+code, and would silently let any future field through.
+
+**Surprises / problems:** no component actually read the Evaluation values yet (the viewer shows
+classes, Winning chances, loss and totals), so the migration was almost entirely in types, names and
+the parse. The real risk was the opposite direction: had the fixtures kept sending both names, the
+tests would never notice the frontend depending on the old ones.
+
+**AI-assisted development notes:** an agent implemented the ticket from the spec brief; the stopgap
+of sending each Evaluation twice in the fixtures (added after #169) was what made the red step possible.
+
+**Open questions:** after #171 the pick could go back to the plain generated schema; keep it if the
+explicit list of read fields proves useful, otherwise simplify.
+
+## 2026-12-08 — Expand: Evaluation and Turn Tools names in the backend (#169, spec #146)
+
+**Built:** the first step of the expand–migrate–contract rename the standards audit asked for
+(ARCH-7, "score" and "toolbox" are words the glossary avoids). The domain's `Score` is now
+`Evaluation`, `EngineLine.score` is `EngineLine.evaluation`, and an `EvaluatedMove` has
+`best_evaluation`, `second_evaluation` and `evaluation_after`. The Evaluation-set API sends
+`best_evaluation`, `second_evaluation` and `evaluation_after` on every judged Move beside the old
+`best_score`, `second_score` and `score_after`, with the same values, and the OpenAPI document marks
+the old three `deprecated` (Pydantic's `Field(deprecated=…)`). The `Toolbox` port is now `TurnTools`.
+No backend identifier says "score" or "toolbox" any more, apart from the three deprecated fields and
+python-chess's own `info["score"]` / `pov.score()` in the Stockfish adapter, which are the library's API.
+
+**Why this way:** the API JSON is a public contract and the web and API Container Apps deploy
+separately, so a one-step rename would break whichever side deployed second. Expand (this ticket)
+adds the new fields; migrate (#170) moves the web app; contract (#171) removes the old fields. Only
+the backend changed here; the frontend still reads the old names and keeps working.
+
+The port rename collided with a name already taken: the concrete class in `application/turn_tools.py`
+was called `TurnTools`, and the port takes that name by the ticket. Three options were weighed:
+(1) name the port something else (`TurnToolsPort`) and keep the class, which contradicts the ticket
+and puts a pattern word into a domain name; (2) add a glossary entry separating "toolbox" from Tool
+set, which keeps a word the glossary already lists under *Avoid*; (3) give the port the domain name
+and rename the class after what it is. We chose (3): the port is `TurnTools` (the Turn's Tools, the
+phrase CONTEXT.md uses for the Tool call outcome), and the class is `BoardTurnTools`, the Turn's
+Tools computed from its board by the rules of chess (the giveaway rule, ADR-0009). Callers that build
+the Tools name `BoardTurnTools`; everything that only serves or calls them (the MCP adapter, the
+`ToolServer` port, the test servers) names the port. The module stays `application/turn_tools.py`.
+
+The per-position response model was `ScoreResponse`. `EvaluationResponse` already names the whole
+Evaluation set in the OpenAPI document (and the frontend API client is being generated from it in
+#156), so reusing that name for a single Evaluation would silently swap what a generated type means.
+The model is `PositionEvaluationResponse` instead; renaming the set's model to
+`EvaluationSetResponse` is left open below.
+
+**The database schema does not change.** The stored columns were already named by their content
+(`best_centipawns`, `best_mate`, `second_*`, `after_*` in `move_evaluations`), not "score"; only the
+repository's mapping helper (`_score` → `_evaluation`) and a docstring changed.
+
+**Tests:** one new HTTP API test file against real PostgreSQL, `test_evaluation_fields_api.py`. It
+plays Fool's mate with the fake Model and lets the worker evaluate it with the scripted `FakeReferee`,
+so it runs on the host without Stockfish. Red first: the new fields were missing (`KeyError:
+'best_evaluation'`), then the old ones were not marked deprecated in OpenAPI. The renames are pure
+refactors guarded by the existing suite: the golden Tool texts and the golden `GET /api/games/{id}`
+characterization pass unchanged. `test_evaluations_api.py` (real Stockfish) now reads
+`evaluation_after`.
+
+**Surprises / problems:** the brief's warning about the name clash was right; a blind `Toolbox` →
+`TurnTools` replace would have made the port and the class one name. The mechanical rename was done
+in two ordered passes (class first, then port). Pydantic 2.14 writes `"deprecated": true` beside the
+`$ref` (or `anyOf`) of a deprecated field, which is what OpenAPI 3.1 generators read.
+
+**AI-assisted development notes:** implemented by a ticket subagent under the spec #146 brief, test
+first (`/tdd`), with a scripted bulk rename and hand edits for locals and docstrings.
+
+**Open questions:** should the Evaluation set's own response model be renamed
+`EvaluationSetResponse` (glossary: Evaluation set) in the contract step, together with `GameEvaluation`
+in the domain? Both are schema/type names only, not JSON fields, but the domain's `GameEvaluation`
+uses "Evaluation" for the set, which the glossary reserves for one position.
+## 2026-12-08 — A test guards the whole dependency rule; explained suppressions; a coverage floor (#163, spec #146)
+
+**Built:** `tests/test_dependency_rule.py` now checks all of CLAUDE.md rule 4 from the import graph,
+not only the HTTP→persistence part: the domain imports only `kingsturn.domain`, the standard library
+(`sys.stdlib_module_names`) and python-chess; the application imports only the domain, itself, the
+standard library, anyio and python-chess. Relative imports are resolved before the check, so
+`from ..adapters import x` cannot slip past. The earlier guards (#106, #149, #150, #168) are kept.
+A new `tests/test_suppressions.py` reads comments with `tokenize` and fails on a `# type: ignore`
+or `# noqa` without a code and a reason (on the same line or in the comment directly above), and mypy
+gets `enable_error_code = ["ignore-without-code"]`. Two ignores in the tests went away instead of
+being explained: the worker fixture now takes the `ModelClient` port rather than `FakeModelClient`,
+and `judged()` annotates its value. A coverage floor `fail_under = 93` sits in
+`[tool.coverage.report]`; CI already ran `pytest --cov`, and `scripts/check.sh` now does too.
+
+**Coverage measured today** (integration branch at `8295edd` plus this ticket's test-only changes):
+**94.31%** (lines and branches) in the API container with Stockfish, as CI runs it; **93.30%** on the
+Windows host without Stockfish, where 7 Referee tests skip. The floor is the lower number rounded
+down, so `scripts/check.sh` passes on a machine without Stockfish and CI has about 1.3 points of slack.
+
+**Why this way:** an allow-list (what a layer *may* import) rather than a deny-list of known SDKs,
+so a new dependency is refused by default and someone has to decide to allow it. python-chess is
+allowed in the application as well as the domain: the application handles the domain's boards and
+moves, and python-chess is the domain's own chess vocabulary, not an I/O SDK. The red runs were
+scratch edits (Pydantic and an application port imported into `domain/spending.py`; httpx, a relative
+`..adapters.http` import and `kingsturn.config` into `application/spending_guard.py`), reverted after.
+
+**Surprises / problems:** the retrospective had already put `tests` under mypy (the audit's TOOL-1
+predates it), and strict mode's `warn_unused_ignores` showed every remaining ignore is still needed.
+Most of the audit's "ignore without a reason" cases already had the reason in a comment on the line
+above, which is why the suppression test accepts that form. One Stockfish test
+(`test_re_evaluating_with_other_settings_stores_a_second_set_and_keeps_the_first`) failed once when
+the container suite and the host suite ran at the same time on one machine, and passed alone and in
+a later full container run: a load-sensitive timing to watch.
+
+**Open questions:** should the floor ratchet up automatically (e.g. a CI step that proposes a higher
+`fail_under`), or stay a manual decision per ticket? The `from kingsturn import config` form is
+reported as importing `kingsturn`, which is correct but less specific than it could be.
+## 2026-12-08 — The frontend API client is generated from OpenAPI (#156, spec #146)
+
+**What:** `npm run generate:api` dumps FastAPI's OpenAPI document (`scripts/dump_openapi.py`, no
+database needed) to `frontend/openapi.json` and generates a Zod schema with its inferred TypeScript
+type for every API schema (Hey API's `openapi-ts`, zod plugin; ADR-0030). Both are committed;
+`scripts/check_api_contract.sh` regenerates them in CI and in `scripts/check.sh` and fails on a
+difference. `getJson`, `postJson` and `sendJson` take a schema and return what it parsed. A response
+that breaks the contract becomes a `ContractError` that the screen's error state shows, naming the
+request and the wrong field. The hand-written response types are gone.
+
+**Why:** The audit found every response typed by hand and cast with `as T`, so a backend change could
+make the UI show wrong data without any error. For the thesis that is the worst kind of failure: a
+screenshot of wrong numbers looks exactly like a screenshot of right ones.
+
+**What was surprising:**
+
+- **The generated contract was weaker than the hand-written one.** The Pydantic response models
+  declared `status`, `outcome`, `validity`, `tool_call_protocol` and `reasoning_effort` as `str`,
+  while the hand-written frontend types had the literal unions. So the first generated contract would
+  have accepted a Game with status `"paused"`. The fix was in the backend: the response models now use
+  the domain enums, so OpenAPI lists the values. Generating the contract showed that the backend had
+  been under-declaring it. `color` stays a string, because the domain's `color_name` (#168)
+  returns `str`.
+- **Two generated artefacts can disagree.** Hey API's TypeScript types declare a computed field
+  `readonly price_table_versions: Array<string>`, while its Zod schema returns a frozen
+  `readonly string[]`, and the two don't type-check against each other. Using the types inferred from
+  the schemas leaves one artefact, so the compiler's promise is exactly what the runtime checks.
+- **The test fixtures broke the contract.** IDs like `game-1` aren't UUIDs, and several fixtures
+  lacked fields the API has always sent (`nul_replaced`, `seed`, `price_table_versions`). Because MSW
+  responses now go through the same schemas, a fixture that drifts from the API fails its test. The
+  fixtures now use UUIDs and have builders for tool calls and Infrastructure events.
+- **Validation needs a skew policy.** A newer API with an extra Problem `code` should still show its
+  `detail`, so the Problem schema's `code` is widened to any string when the client reads an error.
+  The sentence table is keyed by the generated code enum, so a new code fails the type check until it
+  has a sentence. Unknown response fields are stripped, so adding a field is never a breaking change.
+
+**Open questions:**
+
+- Should request bodies be validated with the generated schemas before sending? Today the API
+  validates them and answers `validation_failed`, which the form already shows. Client-side checks
+  would mostly duplicate it, except for the bounds #152 adds.
+- `@hey-api/openapi-ts` is pre-1.0. An upgrade will show up as a diff in `zod.gen.ts`, which the
+  staleness check forces us to review. Is that enough protection, or should it be pinned exactly?
+
+## 2026-12-08 — Domain helpers in the domain; the Opening book is read at the edge (#168, spec #146)
+
+**Built:** the pure chess facts the Tools report (`material`, `occurrences`, `attackers`) moved from
+`application/turn_tools.py` to `domain/board_facts.py`; `attackers` now returns `Attacker` values
+(piece, square, pinned, en passant) and the Tools only word them. Side names come from
+`domain/sides.py`: `color_name` ("white", how Turns and Evaluated moves are recorded) and `side_name`
+("White", how texts name a side), replacing five copies. The wall-clock type is one `Clock` alias in
+`application/ports/clock.py`; the Foundry client's monotonic one is renamed `MonotonicClock`. The
+Harness comparison's frozen dataclasses hold tuples. The Opening book's file reading moved to
+`adapters/opening_book.py`, with the vendored files; `McpToolServer` holds the book and the `+book`
+layer passes it to `lookup_opening` (ADR-0025 amended).
+
+**Why this way:** the audit found the domain reading package files (against ADR-0002) and the Tools
+doing domain work. The open question was how the book reaches the Tools. Passing it to `TurnTools`'s
+constructor would have meant threading it through `play_turn`, the Game runner, the Game worker, the
+preview and about twenty test call sites: exactly the wiring ADR-0025 rejected, and a conflict magnet
+for the parallel test-support ticket (#162). The MCP adapter already owns the Tool set layers, so the
+`+book` layer is the natural holder: `book_layer(book)` registers `lookup_opening` and calls
+`tools.lookup_opening(book)`. The cost is that the `Toolbox` port's method takes an argument the Model
+never sees. Two side-name helpers rather than a `Side` enum: the recorded colour is a plain `str` in
+the read model, the API and the database, and an enum there is the Primitive Obsession smell the audit
+lists separately, a wider change than this ticket.
+
+**Surprises / problems:** the first draft of the no-file-I/O test used `str.startswith` on module
+names, which would also have flagged any module whose name begins with `io` or `os`; it now compares
+the top-level package. The standalone MCP server needs the Tool set names before it knows which book
+to load, so `TOOL_SET_NAMES` is built over an empty book (the names do not depend on it). Making the
+book eager in `McpToolServer()` means the API pays the 3–4 s parse at start-up rather than inside the
+first Turn that calls `lookup_opening`, the warm-up ADR-0025 already suggested.
+
+**AI-assisted development notes:** implemented by a subagent under spec #146's brief, test first: the
+dependency-rule test was red on `domain/opening_book.py imports ['importlib.resources']`, and the
+board-facts tests on the missing module. The golden Tool-text tests were the safety net for the
+moves and passed without edits.
+
+**Open questions:** should the recorded colour become a `Side` `StrEnum` across the read model and API
+(the audit's Primitive Obsession smell)? Should the `Toolbox` port take the book at construction
+instead, if a later change threads a Turn context through the runner anyway?
+## 2026-12-08 — Backend test support modules, builders, and one behaviour per test (#162, from #146)
+
+**Built:** the helpers that test modules copied or imported from each other moved into support
+modules beside `fakes.py`: `app_client.py` (the app builder and the shared API requests),
+`known_games.py` (Fool's mate and its Referee lines), `tool_turns.py` (one Turn through a Tool set,
+and the pinned `calculate` v1 definitions), `clocks.py` (the wall clock three files copied) and
+`trace_records.py` (a typed `ToolCallRecord` builder). `GatedModelClient` moved into `fakes.py`. No
+test module imports another any more. The repository contract tests build their Tool call records
+with the builder, and the round-trip test compares the read-back calls with `read_back(record)`
+instead of a hand-written 9-field tuple per call. `test_an_unknown_game_has_no_evaluations` and the
+standalone MCP server test each checked two behaviours and are split in two. Two small tests pin the
+two builders. #160's leftover is done: no backend test calls `time.sleep`.
+
+**Why this way:**
+
+- `app_client` returns an `AppClient`, a `TestClient` that also carries its app (for
+  `dependency_overrides` before the client starts) and its worker's `Polls`. Making the builder the
+  one place the API tests build a worker-running app is what makes the poll counter reach every
+  wait without a fixture threaded through 27 call sites. #160's `polls` fixture is gone: nothing
+  uses it.
+- `wait_until_over` reads the Game, and while it is still queued or running waits for one more
+  worker poll before reading again. The worker announces a poll only after its claim attempt has
+  returned, so the read after the poll that played the Game sees it over. A wall-clock deadline
+  stays only as a bound for a queue that keeps polling but never plays the Game.
+- `wait_for_evaluations` needs no loop at all: the worker evaluates a Game before announcing the
+  poll that played it, so of two more polls the second began after the wait, and by then the
+  evaluation is stored. One read, two polls, one read.
+- The PostgreSQL lock wait has an observable condition (`pg_stat_activity.wait_event_type = 'Lock'`,
+  which it already used) but no event: PostgreSQL announces nothing when a statement starts to wait.
+  The sleep between polls is gone; each query's round trip paces the polls instead. The deadline
+  bounds only a failing test.
+- The tests that build an app only to check `create_app`'s own configuration (health, logging,
+  OpenAPI) still call `create_app` directly: they have no worker and test the settings themselves.
+
+**Surprises / problems:**
+
+- Deriving the contract test's expectation from the records (`read_back`) could look tautological.
+  It is not here: the behaviour under test is "every field reads back as it was stored", so the
+  stored record *is* the independent source, and the comparison is now stricter than before
+  (whole `ToolCallReadModel` equality, `nul_replaced` included, instead of nine picked fields).
+- Under mypy strict on the tests, `AppClient.__enter__` keeps the subclass type because Starlette's
+  `TestClient.__enter__` returns `Self`; no cast was needed.
+
+**AI-assisted development notes:** implemented by a subagent under spec #146, test-first for the two
+new builders (`/tdd`); the moves rely on the existing suite (577 passed on the host, the Stockfish
+API tests in the `api` container).
+
+**Open questions:** the frontend half of the audit's GEN-5/TEST-6 items is #161's. The health and
+logging tests could also go through the builder if `create_app`'s settings handling ever moves.
+## 2026-12-08 — Route handlers are thin; queueing rules live in the application (#164, spec #146)
+
+**Built:** `queue_single_game` takes the configuration repository and the request's ids and checks the
+Experiment's members and both Agents itself, raising `NoSuchExperiment`, `NoSuchAgent` or
+`AgentNotInExperiment`, as `queue_game_pairs` already did for Game pairs; `POST /api/games` only calls
+it. `GameRepository` gained `game_status(game_id)`, a one-column query, which the two evaluation
+routes use to answer 404 instead of the full `read_game`. `FoundryModelClient.aclose()` closes its
+`httpx.AsyncClient`, and the lifespan calls it next to the Referee's. `find_stockfish` no longer reads
+`KINGSTURN_STOCKFISH_PATH`; `Settings.stockfish_path` is the one reader.
+
+**Why this way:** the membership rule was the one place where the HTTP adapter decided a domain
+question; with it in the application, the rule is tested on in-memory repositories in milliseconds and
+both queueing paths read the same. The rule keeps its two lookups (`experiment_agent_ids`, then
+`get_agent`) rather than switching to `get_experiment`: the #148 non-blocking test gates exactly that
+call, and the API tests had to pass unchanged. A status query rather than a bare `exists` was chosen
+because it answers more for the same cost (a future 409 check could use it). The evaluation service
+itself still raises `GameNotEvaluable` for an unknown Game, so the existence check stays in the route,
+now a light query; moving it into the service would have changed `test_game_evaluation.py`'s contract.
+
+**Surprises / problems:** the #148 test "the worker keeps polling while an evaluation request looks up
+its Game" gated `read_game` for an unknown Game, which is exactly the call this ticket removes; it now
+gates `game_status`. That is the only existing test edited besides `test_evaluations_api.py`, whose
+binary lookup now goes through `Settings` the way the app's does.
+
+**AI-assisted development notes:** implemented by a subagent under the spec's brief, one red test per
+slice (application rules, repository contract plus an HTTP spy, lifespan, Stockfish path).
+
+**Open questions:** `evaluate_game` still makes two calls (existence, then the evaluator). Folding the
+404/409 split into `GameEvaluator` would make the route a single call, at the cost of changing the
+evaluator's exception contract; left for the owner to decide.
+
+---
+
+## 2026-12-08 — The Provider's reply is validated by a schema; the ports carry JSON (#153, spec #146)
+
+**Built:** the Foundry adapter reads a 200 reply with a strict, frozen Pydantic model of the
+chat-completion fields KingsTurn uses (choices, message, tool calls, finish reason, usage) and
+`model_validate_json` on the raw text, replacing the hand-written `_object`/`_text`/`_count` checks.
+One parse decides both failure kinds: a `json_invalid` error means a gateway page
+(`provider_unavailable`), any other schema error a malformed reply (`request_rejected`, raw response
+kept, message naming the first failing field). The token provider's errors are caught by name only; the
+catch-all `except Exception` is gone. A recursive `JsonValue`/`JsonObject` type
+(`application/ports/json_value.py`, a PEP 695 `type` alias) replaces `Any` in the Tools and Model-client
+ports.
+
+**Why this way:** strict mode matters more than the schema itself. Pydantic's default lax mode would
+turn a token count of `"12"` into 12 and `true` into 1, so a schema "upgrade" would have silently
+accepted replies the old checks rejected; strict mode keeps every old rejection. JSON mode is needed
+because strict Python mode will not take a JSON array for a tuple field. The JSON type uses read-only
+`Sequence`/`Mapping`, so it is covariant and existing `dict[str, str]` schemas type-check without
+casts. azure-identity's `CredentialUnavailableError` and `AuthenticationRequiredError` both subclass
+azure-core's `ClientAuthenticationError` (checked in the installed 1.27.1 and the SDK's
+troubleshooting guide), so the existing named except already covered every credential failure: the
+catch-all only ever caught bugs, and labelled them "sign in with `az login`".
+
+**Surprises / problems:** the old checks had a real gap. `body.get("usage") or {}` treated any falsy
+value (`0`, `""`, `false`, `[]`) as "no usage", so such a reply was recorded as a free call; the same
+for `message` and `completion_tokens_details`. The red test for wrongly typed usage caught three of
+its six cases; the other three (a count as text, a fraction, a boolean) were already rejected. The
+"reply missing `choices`" test passed on its first run: the old code already rejected it, so it is a
+characterization test that pins the behaviour through the schema swap. Removing the catch-all meant
+rewriting the old `test_missing_credentials_are_a_configuration_error`, which simulated missing
+credentials with a `RuntimeError`; it now raises `CredentialUnavailableError`, what
+`DefaultAzureCredential` actually raises, and a new test pins that a `RuntimeError` is no longer
+disguised as missing credentials. The small research-data differences are in `experiments.md`
+("Provider-reply schema").
+
+**AI-assisted development notes:** implemented by a subagent under the spec's brief, test first at the
+Foundry client with `httpx.MockTransport` and the recorded fixtures, recording each failure through
+`record_model_call` so the tests assert the stored event kind, not only the exception class.
+
+**Open questions:** `_parameters` in the MCP adapter still returns `dict[str, Any]`, because it reads the
+MCP SDK's schema dictionary; it is adapter-internal, not a port signature.
+## 2026-12-08 — Every API error is Problem Details with a code (#151, spec #146)
+
+**Built:** `adapters/http/problems.py` holds one table from exception class to `ProblemType` (status,
+title, `code`) and installs a handler per class, plus handlers for FastAPI's validation errors,
+Starlette's own HTTP errors and any unhandled exception. Routes now only raise the application's
+exceptions; the three "not configured" 503s became adapter exceptions in `dependencies.py`.
+`start_game`'s inline checks raise `NoSuchExperiment`, the new `NoSuchAgent` and the new
+`AgentNotInExperiment` (a `CannotSchedule` subclass, so `queue_game_pairs` raises it too). The
+frontend's client throws an `ApiError` with the `code` and a sentence chosen by it. ADR-0029 lists
+the codes. One API test per error asserts the status, the content type and the code.
+
+**Why this way:** A client that branches on English text breaks when a sentence is reworded; a code is
+a contract. Starlette picks the handler of the nearest class in an exception's MRO, so a subclass
+(`AgentNotInExperiment`) gets its own code while its base (`CannotSchedule`) keeps the general one,
+without any `isinstance` ladder. `type` is a URN rather than a link, because links into the docs
+would break when the docs move, and the `code` already carries the meaning.
+
+**Surprises / problems:** FastAPI puts an additional response's `model` under the route's media type
+(`application/json`), so the error model could not be declared as `application/problem+json` through
+`responses=` alone. The routes declare the content with a `$ref`, and a small wrapper around
+`app.openapi` adds the `Problem` schemas and replaces FastAPI's default 422 (`HTTPValidationError`)
+with `ValidationProblem`. A route whose own 422s (`cannot_schedule`) share the status with
+validation errors documents `anyOf` both. The OpenAPI dicts declared on routes are shared between
+routes, so the wrapper builds new dicts rather than editing them in place. Starlette's test client
+returns a response type from a vendored `httpx2`, which mypy refuses where `httpx.Response` is
+annotated; the test uses a small `Protocol` instead.
+
+**AI-assisted development notes:** Worked test-first at the two seams the ticket named (HTTP API
+against Postgres, pages through `<App>` with MSW). Only some of the API tests could be seen red: the
+handler table was written with the first slice, so the tests for codes it already covered (the 503s,
+`start_game`'s three errors, `validation_failed`) passed on their first run.
+
+**Open questions:** `GameNotEvaluable` still means "unknown or not finished"; the route checks that
+the Game exists first, so the 409 is only "not finished". #164 moves `start_game`'s membership rules
+into the application, where the new exceptions already live.
+
+## 2026-12-08 — "Claimed nothing" tests wait for worker polls, not the clock (#160, from #146)
+
+**Built:** the stop-after-current test and the two Spending-cap tests used to prove a negative with
+`time.sleep(0.2)` ("many worker polls: none of them may claim a Game"). They now wait for three more
+polls of the Game worker, counted through the `AppDependencies.worker_polled` hook that #148 added.
+The counter moved from #148's test into `tests/worker_polls.py`, with a `polls` fixture in
+`conftest.py`, so all four files share one. The worker tests no longer share one module-level fake
+clock: each test gets a fresh `Ticks` from a function-scoped fixture. The note and `text`-protocol
+tests create their Harness version through `POST /api/harness-versions` instead of building the ORM
+row column by column.
+
+**Why this way:** a sleep proves nothing on a slow runner: if no poll happens in 0.2 s, the test
+passes without the worker ever having looked at the queue. Waiting for counted polls makes "the
+worker looked three times and claimed nothing" true by construction. The hook fires after a poll's
+claim attempt has returned, Game played or not, so of three polls at least two began after the wait
+started, and a Game claimed by any of them has been played (or has failed) before the wait returns.
+
+**Surprises / problems:**
+
+- The first version asserted the polls first. With the claim guard removed by hand, all three tests
+  failed, but with "the worker stopped polling": the wrongly claimed Game asked the fake Model for a
+  reply it did not have, `ScriptExhausted` (deliberately not an `Exception`) ended the worker, and
+  no poll came. A true failure with a misleading message. The tests now read the Game statuses
+  before asserting the polls, so the failure says what happened (`'running' != 'queued'`).
+- No endpoint creates an Experiment or its Agents yet, so `add_test_experiment` still writes those
+  two rows directly; only the Harness version, the row with the many columns, goes through the API.
+
+**AI-assisted development notes:** implemented by a subagent under spec #146. The guard-removal
+check was done by hand as the ticket asks, and it is what exposed the misleading failure message.
+
+**Open questions:** `time.sleep` is still used in three bounded polling loops that wait for a
+*positive* condition (`wait_until_over`, `wait_for_evaluations`, and the PostgreSQL lock wait in
+`test_game_repository_postgres.py`). They cannot pass wrongly, only time out. Replacing the first two
+with poll waits means passing the counter into every app the tests build (27 `create_app` calls);
+the lock wait has no event to wait on at all.
+
+---
+
+## 2026-12-08 — Frontend CI gates: strict tsconfig, jsx-a11y, type-aware lint (#158, from #146)
+
+**Built:** both tsconfigs carry `strict`, `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`;
+ESLint moves from `typescript-eslint` `strict` to `strictTypeChecked` (type-aware, through the
+TypeScript project service) and adds the `jsx-a11y` recommended rules. Prettier and its CI step were
+already in place from the retrospective, so no formatting commit was needed. Each gate was turned on
+first and its findings recorded before they were fixed: `tsc` found 1 (the `fetch` signal the audit
+predicted), jsx-a11y 1 (the best-move switch's `<label>`), `strictTypeChecked` 65.
+`eslint.config.test.ts` gained two tests that the a11y and the type-aware rules actually fire.
+
+**Why this way:**
+
+- Two `strictTypeChecked` options are loosened rather than "fixed" 46 times:
+  `restrict-template-expressions` allows numbers (a number in a template string is deliberate
+  formatting) and `no-confusing-void-expression` ignores arrow shorthands (`onClick={() =>
+  setOpen(true)}` is the React idiom; braces everywhere add noise, not safety). Every other option
+  stays strict, and the rule's own defaults are spelled out, because they would quietly allow `null`,
+  `any` and booleans in templates too (the first attempt did exactly that and hid three findings).
+- The fixes avoid casts: `skipToken` instead of `enabled` for the Harness diff query (the ids are then
+  narrowed to strings), destructuring with a `?? []` for the regex groups in `nextVersionName`, a
+  `fillOf()` guard instead of reading `.fill` off `any` in the vendored chart tooltip.
+- The jsx-a11y plugin is `eslint-plugin-jsx-a11y-x`, the eslint-community fork. The original package
+  declares ESLint ≤ 9 as its peer, and its "Support for ESLint v10" issue is still open; the fork has
+  the same rules under a `jsx-a11y-x/` prefix.
+
+**Surprises / problems:**
+
+- The ESLint config tests lint text that is not on disk, which the project service refuses ("was not
+  found by the project service"). The test's ESLint instance lets those paths fall back to a default
+  project, `tsconfig.app.json`; the rules themselves come from the real config.
+- The vendored shadcn chart tooltip passed `item.payload` as the formatter's fifth argument, which
+  Recharts types as the whole payload list. It now passes the list. Our only formatter reads just the
+  value, so nothing on screen changes.
+- jsx-a11y cannot see that a shadcn `Switch` is a control, so a `<label>` wrapping it fails
+  `label-has-associated-control`. `htmlFor` plus the switch's `id` gives the same accessible name.
+- Two of about eight full-suite runs had one test time out on a `findBy…` (once in
+  `GameViewerPage.test.tsx`, once the lazy-viewer test in `App.test.tsx`); each file alone passed, with
+  and without this change, and the next runs were green. The machine was also running other sessions'
+  backend suites, so it looks load-dependent; #161's fix for the lazy-viewer test may not cover it all.
+
+**AI-assisted development notes:** Claude Code implemented the ticket under the #146 brief; the red
+output of each gate is in the PR body.
+
+**Open questions:** type-aware lint is noticeably slower (it builds both TypeScript programs). If the
+pre-commit hook's `--fast` run starts to drag, lint could move out of it and stay in CI.
+
+---
+
+## 2026-12-08 — The Game worker runs on anyio; asyncio only at two edges (#149, spec #146)
+
+**Built:** `GameWorker` defaults its sleep to `anyio.sleep` and runs the stale-Game sweep through
+`anyio.to_thread.run_sync`, so `application/` no longer imports `asyncio`. A new test in
+`test_dependency_rule.py` walks every module under `application/` and fails on an `asyncio` import.
+ADR-0015 gained a dated amendment naming the two places asyncio stays: the lifespan's background task
+in `main.py` and the python-chess engine adapter.
+
+**Why this way:** ADR-0015 said "anyio, not asyncio", but nothing checked it, so the worker drifted
+(audit, ADR-0015 row). A rule that is only written down is a rule a future change breaks silently;
+an import-graph test makes it a CI failure. The rule was narrowed to the application layer rather
+than the whole package, because the two remaining uses are genuinely asyncio-bound: python-chess's
+engine API is asyncio, and Starlette's lifespan runs on asyncio. Rewriting them in anyio terms would
+only disguise that.
+
+**Is it a methodology decision?** No, so `research-design.md` is unchanged. The worker runs on
+anyio's asyncio backend, so the event loop and the code it runs are the same. The only behavioural
+difference is which thread pool the sweep uses (anyio's limiter instead of the loop's default
+executor), and the sweep runs once at worker start-up, before any Game, so no measured Turn or model
+latency can change.
+
+**Surprises / problems:** none in the code. The worker's tests passed unchanged, though they drive it
+with `asyncio.run`: anyio's functions work under a plain asyncio loop.
+
+**AI-assisted development notes:** implemented by a subagent under the spec's brief, test first at the
+agreed seams (the dependency-rule test red first, the worker tests with fakes unchanged).
+
+**Open questions:** the tests themselves still use `asyncio.run` and `asyncio.Event`; ADR-0015 governs
+`src`, and moving the tests to `pytest.mark.anyio` is left to whoever next touches them.
+
+---
+
+## 2026-12-08 — Typed HTTP dependencies and one injected clock (#150, from #146)
+
+**What:** every route now declares what it needs (`games: GamesDep`, `now: ClockDep`, …) through
+typed FastAPI `Depends` providers in one public module, `adapters/http/dependencies.py`. It is the
+only module that reads `app.state`; `main.py` still builds everything once. The queue routes had
+imported `_configuration` and `_game_repository` from the games module; they now ask the providers.
+The two queueing routes took `datetime.now(UTC)` themselves, while the Evaluation and Harness
+version routes already used the app's clock; all four now take `ClockDep`.
+
+**Why this way:** it is a prefactor for the error-shape and thin-handler tickets. Those will change
+what routes raise and call, and a route whose collaborators are explicit parameters is easier to
+move. It also gives tests one way to swap a collaborator, `app.dependency_overrides[provider]`,
+instead of overwriting attributes on `app.state`. The #148 never-block tests moved to it, as their
+journal entry asked. The 503 for a missing database, Model client or Referee moved into the
+providers, so a route never sees `None`.
+
+**How it is tested:** the refactor relies on the existing API suite staying green. The one new
+behaviour test queues a Game through each queueing route with the clock overridden to a fixed time,
+and reads the queued Game's timestamp back from `GET /api/games/{id}`. Before the change it showed
+the wall-clock time. The dependency-rule test also gained two AST checks: no HTTP module except the
+providers mentions `.state`, and none calls `datetime.now` or imports another module's `_private`
+name.
+
+**What was surprising:**
+
+- **Which error wins changed in one corner case.** FastAPI resolves dependencies before it validates
+  the body. A request with an invalid body to an app *without a database* used to get 422, and now
+  gets 503. With a database, nothing changes. No test covered the corner, and 503 is arguably the
+  more useful answer.
+- **`start_game` needs a Model client it never calls.** It only refuses to queue a Game nobody could
+  play. It takes `_model_client: ModelClientDep` as a parameter, placed after the configuration
+  repository, so a request to an app with neither still gets "No database is configured." first,
+  as before.
+
+**AI-assisted development notes:** implemented by a ticket subagent following the spec brief; the
+TDD skill's seam was the HTTP API against real PostgreSQL.
+
+**Open questions:**
+
+- `Clock` is imported from `application/game_lifecycle.py`, one of its three declarations; #168 is
+  to settle on one alias.
+- The providers are plain `def`s, so FastAPI runs each in its threadpool. They do no I/O, so `async
+  def` would avoid the hops; it has not mattered at this request rate.
+
+---
+
+## 2026-12-08 — Frontend tests on MSW, shared fixtures and no real timers (#161, from #146)
+
+**Built:** the frontend tests now mock the network with MSW instead of four hand-written `fetch`
+stubs, each with its own URL table. `src/test/server.ts` holds the default handlers (a healthy API,
+an idle queue, the Experiments, two Harness versions); a test overrides only what it is about with
+`server.use(...)`, and a request no handler answers fails the test. Each API resource has one typed
+fixture in `src/test/fixtures/` (health and queue are new, the Experiments moved out of the Game
+fixture). A small `nth(list, i)` helper, written test-first, replaces the `as HTMLElement` /
+`as ToolCall` casts, the Game polling tests advance time by `GAME_POLL_INTERVAL_MS`, and three
+tests that each checked two behaviours were split (the Game poll "follows / stops when it ends", the
+queue poll "re-reads / stops", and the queue's "stop / resume").
+
+**Why this way:** a shared default API turns each test into a statement of what differs, which is
+the part a reader needs. `recordRequests()` (MSW's `request:start` event) replaces counting calls on a
+`fetch` mock, so "the viewer never asked for the Evaluations" is still checkable.
+
+**Surprises / problems:**
+
+- The flaky "loading state while the Game viewer loads" test failed again here (the `findBy…` 1 s
+  timeout ran out while Vite transformed the viewer, ~1.3 s on this machine). The fix does not raise
+  the timeout: the test now mocks the viewer's module with a promise it resolves itself, after having
+  imported the real module. The loading state is checked while the module is held back, so it no
+  longer depends on how slow the import is, and the release is instant.
+- The "one poll fails" test used to sleep 50 ms to "let the 502 settle". There is nothing on screen to
+  wait for (a failed poll keeps showing the Game), so the test now waits for the injected
+  `QueryClient` to report the query as failed. That alone left a gap: TanStack Query tells React about
+  a change on a later `setTimeout(0)`, so the render could still be pending when the assertions ran.
+  In that one test the notification scheduler is set to `queueMicrotask`, so the render happens inside
+  the `act` that waits. Swapping the page's `data` / `isError` checks makes the test fail, as it
+  should.
+- The current MSW is 3.x, not the 2.x the spec assumed: handlers come from `msw/http`, and
+  `onUnhandledRequest` became `onUnhandledFrame`. The old option name is silently ignored at runtime
+  (only `tsc` caught it), which would have left unhandled requests as mere warnings.
+
+**AI-assisted development notes:** Context7 was checked for MSW's Node setup; it showed the 3.x entry
+points, while the brief named v2. The type checker, not the tests, found the renamed option.
+
+**Open questions:** should CI run Vitest with `--sequence.shuffle` permanently? It passed three times
+here, but a random order in CI would also catch order dependence that creeps in later. The DOM
+reach-ins the audit lists (`querySelector('[aria-hidden]')`, `th[scope="col"]`) remain; they check
+what is hidden from or exposed to screen readers, which role queries cannot express.
+
+---
+
+## 2026-12-08 — Named values, one Turn-message render helper, no test-only code in src (#154, spec #146)
+
+**Built:** `render_turn_message` now raises one domain `TurnMessageTemplateError` for every error
+`str.format` can raise, with the reason preview has always shown. Preview maps it to 422 and the Game
+runner aborts the Turn with it, catching only that exception. `GameResult` (PGN results, `*` for an
+aborted Game) and `FinishReason` enums, Tool-name constants beside the Tools port, named
+`<tool_result>` tags and named truncation and timeout limits replace the literals the audit listed.
+`queue_game` left the Games port and both adapters; tests queue through `queue_games` with a
+`queue_one` helper in `tests/game_seats.py`. The table-emptying helper moved to `tests/conftest.py`
+and quotes each table name with the dialect's identifier preparer. Every `# type: ignore` in `src`
+says why.
+
+**Why this way:** the two render call sites had already drifted (preview caught four exception types,
+the runner caught everything), which is the audit's PY-7 finding. Moving the catch into the domain
+function itself, rather than a wrapper beside it, leaves no way to render a Turn message without the
+check. `FinishReason` names only `stop`, the one value KingsTurn acts on: the Provider's finish
+reason is still stored as sent, so an enum-typed field would have rejected values like
+`content_filter` that the research data must keep. Tool names are plain `Final` strings, not a
+`StrEnum`, because they are handed to the MCP server's registration and any change in how that
+serializes would change a golden Tool text.
+
+**Surprises / problems:** the drift was a real bug, not only style. A template such as `{fen[x]}`
+raises `TypeError`, which preview did not catch: the request answered 500, while the same template in
+a Game produced an aborted Turn with a bare `TypeError: string indices must be integers` event. Both
+now give "The Turn message template cannot be rendered: string indices must be integers, not 'str'".
+The runner's event keeps its `internal_error` kind, so its message carries the exception name in
+front of the reason; a new event kind would have been a schema change for one rare case.
+
+**AI-assisted development notes:** implemented by a subagent under the spec's brief, test first at the
+two agreed seams (the HTTP API for preview, the Game runner with fakes); the rest relied on the
+existing suite and the golden Tool texts staying byte-identical.
+
+**Open questions:** the preview now derives the sample side's colour name from the board with
+`chess.COLOR_NAMES`, one more copy of colour naming until #168 brings the one colour helper. The
+frontend's literal `'submit_move'` (`features/games/toolCalls.ts`) is left to the frontend tickets.
+
+## 2026-12-08 — API requests never block a Game in progress (#148, from #146)
+
+**What:** three `async def` paths did synchronous SQLAlchemy work on the event loop that the Game
+worker shares: queueing a Game (`POST /api/games`), creating a Harness version, and requesting an
+evaluation (the route's existence check, and the Referee service's read and write). Queueing became a
+plain `def` handler, which FastAPI runs in its threadpool. The other two must stay async (preview
+calls the MCP Tool server; the Referee's search is async), so their repository calls go through
+`anyio.to_thread.run_sync`. The anyio call sits in the application layer, which ADR-0015 already
+allows.
+
+**Why it matters for the thesis:** the worker's latency measurements (model-call latency, Turn
+duration) are taken on that loop. A request holding the loop during a database round trip would add
+its time to whatever the worker was waiting on. That is noise in a measured variable that nothing in
+the stored data would reveal.
+
+**How it is tested:** each request is held inside a repository call by a gated wrapper around the
+real PostgreSQL repository. The test then waits for three more worker polls. Before the fix the
+polls never came and the wait timed out; afterwards they arrive within milliseconds. The worker
+announces each poll through a new `polled` callback (`AppDependencies.worker_polled`), so the test
+waits on events and never sleeps. #160 can reuse this signal for the "claimed nothing" tests.
+
+**What was surprising:**
+
+- **The bug was invisible to every existing test.** A database call takes milliseconds locally, so
+  no test could notice a stalled loop. Only holding the call open makes the stall observable.
+- **"Stop after current Game" made a clean test bed.** A stopped queue is still polled, so the worker
+  polls continuously without playing anything. No Game has to be scripted around the test.
+- **The Referee service had the same flaw in the worker itself.** `GameEvaluator` read and stored
+  synchronously in an `async` method. The worker evaluates Games one at a time, so this did not stall
+  a Game, but its two database calls briefly held up any API request arriving at that moment. The
+  same fix covers it.
+
+**Open questions:**
+
+- The gate swaps a repository on `app.state`. Once #150 introduces typed `Depends` providers, the
+  test should use `dependency_overrides` instead.
+- Should a test guard against new `async def` handlers that call repositories directly (an AST check
+  like the dependency-rule test), or are the behaviour tests and review enough?
+
+## 2026-12-08 — The Tools announce the draws the Game claims (#147, from #146)
+
+**What:** `try_move` and `get_game_state` now judge "is the Game over" with `game_outcome`, the same
+domain function that ends the Game. A `try_move` into a threefold repetition says `Status: threefold
+repetition. The game is drawn.`, and `get_game_state` in a position where the Game is over adds that
+status line as a ninth line. The Referee's search in the Game evaluation now calls `game_outcome` too,
+instead of its own `is_checkmate` / `is_game_over(claim_draw=True)` pair. The `observe` and `calculate`
+Tool sets are version 2 (experiments.md, research design §6).
+
+**Why:** the standards audit found the Tools used python-chess's `board.outcome()` without claims, so
+they knew only fivefold repetition and the 75-move rule, while the Game ends at the first claimable draw.
+An Agent could be told "White to move" in a position where its Game was over. That is a rules bug in the
+experiment, not only a style finding, because RQ2 compares how Agents use exactly these Tools.
+
+**What was surprising:**
+
+- **"Can be claimed" reaches one ply further than expected.** python-chess lets a draw be claimed when
+  the side to move *has a move* that would make the third repetition or the hundredth halfmove. So the
+  Game ends one ply before the repetition happens, when such a move exists (the existing evaluation test
+  already showed this: the knight shuffle ends after 7 Moves, not 8). For the Tools this means a
+  `try_move` can say `threefold repetition` about a position that has occurred only twice, because the
+  opponent could repeat it next. That is what the Game would do, so it is correct, but an Agent that
+  counts occurrences with `get_game_state` may find the wording odd.
+- **In a real Game, `get_game_state` never shows the new line.** The Game ends before any Turn starts in
+  a drawn position, so the fifty-move test uses a hand-built position (standalone mode can reach it).
+  The bug that mattered in play was always `try_move`.
+- **The Referee's search already behaved the same.** `is_game_over(claim_draw=True)` and
+  `outcome(claim_draw=True)` agree, so that part was a refactor with the existing threefold evaluation test
+  as its guard, not a red test.
+
+**Stored Games check:** `scripts/find_unannounced_draws.py` replays every stored Game and re-judges each
+valid `try_move` and `get_game_state` call with `game_outcome`; it reports the calls whose position the
+Game ends in while the stored text did not say so. Run on 2026-12-08 against a copy of the local
+development database (volume `kingsturn_db-data`, copied so the running stacks were not touched):
+`Games checked: 0. Tool calls that missed the ending: 0.` The local database has no Games and no tool
+calls at all, so there was nothing to be affected. A smoke run on hand-made data flagged the expected
+calls (a v1 `try_move` into threefold, and a `get_game_state` where a repeating move was available).
+
+**Open questions:**
+
+- Run the script against the Azure database (`psql-kingsturn-pol`) before any v1 `observe` or
+  `calculate` Games are pooled with v2 Games. As far as the seeds show, every Harness version so far uses
+  `bare`, which has neither Tool, so no stored Game should be affected.
+- Should the status line say *why* a draw is reached before the third occurrence ("the opponent can
+  repeat the position")? Left as is: the Game's Termination is `threefold_repetition` either way.
+
+## 2026-12-08 — The frontend organised by feature, with enforced entry points (#155)
+
+**Built:** `frontend/src` moved from folders by file type (`api/`, `components/`, `pages/`, `lib/`) to
+`app/`, `features/{games, harness-versions, queue, experiments}/`, `shared/` and `test/`, as the
+standards audit proposed (ARCH-1, ARCH-2, ARCH-6). Every file moved with `git mv`; only import paths
+changed, plus `TurnBudget`, which moved from the experiments API to harness-versions, where it is
+defined. Each feature has an `index.ts`, and ESLint's `no-restricted-imports` rejects any other way in.
+
+**Why this way:** each new screen (#29, #30, #32, #33) would have added files to folders every feature
+shares; with feature folders, an agent working one ticket reads and changes one folder. The rule is
+enforced by the linter rather than by review, because review is exactly where such drift slips
+through. The rule was written test-first: `eslint.config.test.ts` lints snippets as if they sat in a
+feature folder, through ESLint's Node API, and failed (no rule reported) before the rule existed.
+
+**Surprises / problems:** `no-restricted-imports` matches import strings, not resolved files, so
+"another feature's internals" has two shapes to catch: an alias path past the feature's name
+(`@/features/queue/api.ts`) and a relative path that climbs into a sibling feature
+(`../../queue/api.ts`). The second needs to know which feature the importing file is in, so the config
+builds one block per feature folder (ESLint replaces a rule's options per block instead of merging
+them). The rule does not see dynamic `import()`, which matters for the one there is: the Game viewer's
+code splitting (#129) now loads the whole games entry point lazily. That stays correct only while no
+other module imports games' values, so the architecture doc says so. A test that the lazy Game viewer
+shows "Loading…" (`App.test.tsx`) fails intermittently on this machine both before and after the move,
+because it waits on a real 1 s timeout while Vite transforms the viewer; #161 (no real timers) covers it.
+
+**AI-assisted development notes:** an implementer subagent did the move from the audit's proposed
+layout; the placeholder screens (Models, Spending, Compare) went to `app/placeholders/` instead of
+empty features, so a feature folder appears with its ticket.
+
+**Open questions:** should the placeholder screens become feature folders now, so the screen tickets
+only fill them in? Would `eslint-plugin-boundaries` be worth a dependency once there are seven
+features?
+
+---
+
 ## 2026-12-08 — Retrospective over 20 agent sessions: fixing the environment, not the code
 
 **Built:** a retrospective over the 20 Claude Code sessions of 2026-12-03 to 12-08 (about 3,400 tool

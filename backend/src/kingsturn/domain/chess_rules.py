@@ -18,6 +18,8 @@ from enum import StrEnum
 import chess
 import chess.pgn
 
+from kingsturn.domain.sides import color_name
+
 
 class Termination(StrEnum):
     """How a Game ended."""
@@ -30,11 +32,21 @@ class Termination(StrEnum):
     FORFEIT = "forfeit"
 
 
+class GameResult(StrEnum):
+    """A Game's result, in PGN notation."""
+
+    WHITE_WON = "1-0"
+    BLACK_WON = "0-1"
+    DRAW = "1/2-1/2"
+    NONE = "*"
+    """No result: the Game was aborted."""
+
+
 @dataclass(frozen=True)
 class GameOutcome:
-    """The result of a Game ("1-0", "0-1", "1/2-1/2"), why it ended, and the winner if any."""
+    """The result of a Game, why it ended, and the winner if any."""
 
-    result: str
+    result: GameResult
     termination: Termination
     winner: chess.Color | None
 
@@ -234,12 +246,16 @@ def _parse_uci(board: chess.Board, text: str, candidate: str) -> chess.Move | No
         ) from None
 
 
+# The example given when the ambiguous text names no piece or square to build one from.
+_ANY_DISAMBIGUATION_EXAMPLE = "Nhg3"
+
+
 def _disambiguation_example(board: chess.Board, candidate: str) -> str:
     """``"Rae1"`` for an ambiguous ``Re1``: the SAN with the origin file of one candidate piece."""
     piece_type = _SAN_PIECES.get(candidate[0])
     target = _san_target(candidate)
     if piece_type is None or target is None:
-        return "Nhg3"
+        return _ANY_DISAMBIGUATION_EXAMPLE
     square = chess.parse_square(target)
     origins = sorted(
         move.from_square
@@ -326,7 +342,7 @@ def _describe(board: chess.Board, square: chess.Square) -> str:
     piece = board.piece_at(square)
     if piece is None:
         return "empty square"
-    return f"{chess.COLOR_NAMES[piece.color]} {chess.piece_name(piece.piece_type)}"
+    return f"{color_name(piece.color)} {chess.piece_name(piece.piece_type)}"
 
 
 def _parse_san(board: chess.Board, text: str, candidate: str) -> chess.Move:
@@ -383,13 +399,16 @@ def game_outcome(board: chess.Board) -> GameOutcome | None:
     outcome = board.outcome(claim_draw=True)
     if outcome is None:
         return None
-    return GameOutcome(outcome.result(), _TERMINATIONS[outcome.termination], outcome.winner)
+    return GameOutcome(
+        GameResult(outcome.result()), _TERMINATIONS[outcome.termination], outcome.winner
+    )
 
 
 def forfeit_outcome(forfeiting: chess.Color) -> GameOutcome:
     """The Game lost by the side whose Turn was forfeited."""
     winner = not forfeiting
-    return GameOutcome("1-0" if winner == chess.WHITE else "0-1", Termination.FORFEIT, winner)
+    result = GameResult.WHITE_WON if winner == chess.WHITE else GameResult.BLACK_WON
+    return GameOutcome(result, Termination.FORFEIT, winner)
 
 
 def replay(start_fen: str, moves_uci: Iterable[str]) -> chess.Board:
@@ -400,10 +419,12 @@ def replay(start_fen: str, moves_uci: Iterable[str]) -> chess.Board:
     return board
 
 
-def game_pgn(start_fen: str, moves_uci: Iterable[str], result: str, headers: dict[str, str]) -> str:
+def game_pgn(
+    start_fen: str, moves_uci: Iterable[str], result: GameResult, headers: dict[str, str]
+) -> str:
     """The Game as PGN. A non-standard start position is written with SetUp/FEN headers."""
     game = chess.pgn.Game.from_board(replay(start_fen, moves_uci))
     for name, value in headers.items():
         game.headers[name] = value
-    game.headers["Result"] = result
+    game.headers["Result"] = str(result)
     return str(game)

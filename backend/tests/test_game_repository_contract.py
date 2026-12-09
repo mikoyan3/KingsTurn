@@ -12,19 +12,24 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import chess
 import pytest
 
-from game_seats import START, Seats, in_memory_seats, postgres_seats
+from game_seats import START, Seats, in_memory_seats, postgres_seats, queue_one
 from in_memory_games import InMemoryGameRepository
 from kingsturn.adapters.persistence import seed
 from kingsturn.adapters.persistence.database import Database
-from kingsturn.adapters.persistence.repositories import SqlGameRepository
 from kingsturn.application.ports.games import ClaimedGame, GameNoLongerRunning
-from kingsturn.domain.chess_rules import GameOutcome, IllegalMoveKind, Termination, forfeit_outcome
-from kingsturn.domain.games import AbortedEnding, DecidedEnding, GameSeats
+from kingsturn.domain.chess_rules import (
+    GameOutcome,
+    GameResult,
+    IllegalMoveKind,
+    Termination,
+    forfeit_outcome,
+)
+from kingsturn.domain.games import AbortedEnding, DecidedEnding, GameSeats, GameStatus
 from kingsturn.domain.turns import (
     ForfeitReason,
     InfrastructureEvent,
@@ -35,6 +40,8 @@ from kingsturn.domain.turns import (
     TurnOutcome,
     TurnRecord,
 )
+from sql_ports import SqlPorts
+from trace_records import read_back, tool_call_record
 
 ADAPTERS = ["in_memory", "postgres"]
 
@@ -46,6 +53,17 @@ ORPHANED = InfrastructureEvent(
 
 def at(seconds: int) -> datetime:
     return AT0 + timedelta(seconds=seconds)
+
+
+def illegal_e4() -> ToolCallRecord:
+    """Black's first call of a Turn: e4, an Illegal move attempt (a pawn cannot move there)."""
+    return tool_call_record(
+        1,
+        arguments='{"move": "e4"}',
+        result="Illegal move: e4 is not a legal move in this position.",
+        validity=ToolCallValidity.ILLEGAL_MOVE,
+        illegal_move_kind=IllegalMoveKind.PIECE_CANNOT_MOVE_THERE,
+    )
 
 
 @dataclass(frozen=True)
@@ -61,11 +79,12 @@ def store(request: pytest.FixtureRequest) -> Store:
     if request.param == "in_memory":
         return Store(InMemoryGameRepository(), in_memory_seats())
     database: Database = request.getfixturevalue("database")
-    return Store(SqlGameRepository(database), postgres_seats(database))
+    return Store(SqlPorts(database), postgres_seats(database))
 
 
 def queue(store: Store, queued_at: datetime = AT0) -> UUID:
-    game_id: UUID = store.games.queue_game(
+    game_id: UUID = queue_one(
+        store.games,
         experiment_id=store.seats.experiment_id,
         white=store.seats.white,
         black=store.seats.black,
@@ -127,7 +146,9 @@ def decisive_outcome() -> GameOutcome:
 
 
 def checkmate_outcome() -> GameOutcome:
-    return GameOutcome(result="0-1", termination=Termination.CHECKMATE, winner=chess.BLACK)
+    return GameOutcome(
+        result=GameResult.BLACK_WON, termination=Termination.CHECKMATE, winner=chess.BLACK
+    )
 
 
 # --- queueing and the claim ---------------------------------------------------------------------
@@ -137,6 +158,17 @@ def test_a_queued_game_is_stored_as_queued_with_no_turns(store: Store) -> None:
     game = load(store, queue(store))
 
     assert (game.status, game.result, game.finished_at, game.turns) == ("queued", None, None, ())
+
+
+def test_a_games_status_is_read_without_the_game_and_none_for_an_unknown_game(
+    store: Store,
+) -> None:
+    queued = queue(store)
+    running = start(store, at(-10))
+
+    assert store.games.game_status(queued) == GameStatus.QUEUED
+    assert store.games.game_status(running) == GameStatus.RUNNING
+    assert store.games.game_status(uuid4()) is None
 
 
 def test_claiming_takes_the_oldest_queued_game_and_marks_it_running(store: Store) -> None:
@@ -777,50 +809,29 @@ def test_tool_calls_read_back_with_their_validity_illegal_move_kind_and_notation
 ) -> None:
     game_id = start(store)
     calls = [
-        ToolCallRecord(
-            sequence=1,
-            model_call_sequence=1,
-            call_id="call_1",
-            name="submit_move",
+        tool_call_record(
+            1,
             arguments='{"move": "e5"}',
             result="Illegal move: e5 is not a legal move in this position.",
             validity=ToolCallValidity.ILLEGAL_MOVE,
             illegal_move_kind=IllegalMoveKind.PIECE_CANNOT_MOVE_THERE,
         ),
-        ToolCallRecord(
-            sequence=2,
-            model_call_sequence=2,
-            call_id="call_2",
+        tool_call_record(
+            2,
             name="no_such_tool",
             arguments="{}",
             result="Malformed tool call: there is no tool named no_such_tool.",
             validity=ToolCallValidity.MALFORMED,
         ),
-        ToolCallRecord(
-            sequence=3,
-            model_call_sequence=3,
-            call_id="call_3",
-            name="submit_move",
-            arguments='{"move": "f3"}',
-            result="Move accepted: f3.",
-            validity=ToolCallValidity.VALID,
-            notation_mismatch=False,
+        tool_call_record(
+            3, arguments='{"move": "f3"}', result="Move accepted: f3.", notation_mismatch=False
         ),
-        ToolCallRecord(
-            sequence=4,
-            model_call_sequence=4,
-            call_id="call_4",
-            name="submit_move",
-            arguments='{"move": "Qxh4#"}',
-            result="Move accepted: Qh4#.",
-            validity=ToolCallValidity.VALID,
-            notation_mismatch=True,
+        tool_call_record(
+            4, arguments='{"move": "Qxh4#"}', result="Move accepted: Qh4#.", notation_mismatch=True
         ),
-        ToolCallRecord(
-            sequence=5,
+        tool_call_record(
+            5,
             model_call_sequence=4,
-            call_id="call_5",
-            name="submit_move",
             arguments='{"move": "Nf3"}',
             result="Only one move is played per Turn.",
             validity=ToolCallValidity.SKIPPED,
@@ -830,77 +841,8 @@ def test_tool_calls_read_back_with_their_validity_illegal_move_kind_and_notation
 
     [turn] = read(store, game_id).turns
 
-    assert [
-        (
-            c.sequence,
-            c.model_call_sequence,
-            c.call_id,
-            c.name,
-            c.arguments,
-            c.result,
-            c.validity,
-            c.illegal_move_kind,
-            c.notation_mismatch,
-        )
-        for c in turn.tool_calls
-    ] == [
-        (
-            1,
-            1,
-            "call_1",
-            "submit_move",
-            '{"move": "e5"}',
-            "Illegal move: e5 is not a legal move in this position.",
-            "illegal_move",
-            "piece_cannot_move_there",
-            None,
-        ),
-        (
-            2,
-            2,
-            "call_2",
-            "no_such_tool",
-            "{}",
-            "Malformed tool call: there is no tool named no_such_tool.",
-            "malformed",
-            None,
-            None,
-        ),
-        (
-            3,
-            3,
-            "call_3",
-            "submit_move",
-            '{"move": "f3"}',
-            "Move accepted: f3.",
-            "valid",
-            None,
-            False,
-        ),
-        (
-            4,
-            4,
-            "call_4",
-            "submit_move",
-            '{"move": "Qxh4#"}',
-            "Move accepted: Qh4#.",
-            "valid",
-            None,
-            True,
-        ),
-        (
-            5,
-            4,
-            "call_5",
-            "submit_move",
-            '{"move": "Nf3"}',
-            "Only one move is played per Turn.",
-            "skipped",
-            None,
-            None,
-        ),
-    ]
-    assert all(c.nul_replaced is False for c in turn.tool_calls)
+    # Every field as recorded, and no NUL replaced: the calls contain none.
+    assert list(turn.tool_calls) == [read_back(call) for call in calls]
 
 
 def test_infrastructure_events_read_back_with_every_field(store: Store) -> None:
@@ -1018,20 +960,15 @@ def test_a_turn_reads_back_its_totals_and_the_sum_of_its_call_costs(store: Store
                 priced_call(2, "0.0000100000", "v1"),
             ],
             tool_calls=[
-                ToolCallRecord(
-                    sequence=1,
-                    model_call_sequence=1,
-                    call_id="call_1",
-                    name="submit_move",
+                tool_call_record(
+                    1,
                     arguments='{"move": "e5"}',
                     result="Illegal move",
                     validity=ToolCallValidity.ILLEGAL_MOVE,
                     illegal_move_kind=IllegalMoveKind.PIECE_CANNOT_MOVE_THERE,
                 ),
-                ToolCallRecord(
-                    sequence=2,
-                    model_call_sequence=2,
-                    call_id="call_2",
+                tool_call_record(
+                    2,
                     name="no_such_tool",
                     arguments="{}",
                     result="Malformed",
@@ -1124,25 +1061,8 @@ def test_a_running_game_reads_with_the_tool_calls_of_its_turn_in_progress(store:
         outcome=None,
         model_calls=[unpriced_call(1), unpriced_call(2)],
         tool_calls=[
-            ToolCallRecord(
-                sequence=1,
-                model_call_sequence=1,
-                call_id="call_1",
-                name="submit_move",
-                arguments='{"move": "e4"}',
-                result="Illegal move: e4 is not a legal move in this position.",
-                validity=ToolCallValidity.ILLEGAL_MOVE,
-                illegal_move_kind=IllegalMoveKind.PIECE_CANNOT_MOVE_THERE,
-            ),
-            ToolCallRecord(
-                sequence=2,
-                model_call_sequence=2,
-                call_id="call_2",
-                name="list_legal_moves",
-                arguments="{}",
-                result="a6 a5 b6 b5",
-                validity=ToolCallValidity.VALID,
-            ),
+            illegal_e4(),
+            tool_call_record(2, name="list_legal_moves", arguments="{}", result="a6 a5 b6 b5"),
         ],
     )
 
@@ -1198,18 +1118,7 @@ def interrupted_turn(store: Store, board: chess.Board) -> TurnRecord:
         board,
         outcome=None,
         model_calls=[priced_call(1, "0.000072", "v1"), unpriced_call(2)],
-        tool_calls=[
-            ToolCallRecord(
-                sequence=1,
-                model_call_sequence=1,
-                call_id="call_1",
-                name="submit_move",
-                arguments='{"move": "e4"}',
-                result="Illegal move: e4 is not a legal move in this position.",
-                validity=ToolCallValidity.ILLEGAL_MOVE,
-                illegal_move_kind=IllegalMoveKind.PIECE_CANNOT_MOVE_THERE,
-            )
-        ],
+        tool_calls=[illegal_e4()],
         infrastructure_events=[
             InfrastructureEvent(
                 kind=InfrastructureEventKind.TRANSIENT_FAILURE,

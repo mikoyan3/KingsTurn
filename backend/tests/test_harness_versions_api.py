@@ -13,21 +13,19 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from app_client import app_client
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.seed import (
     HARNESS_VERSION_ID,
     V2_HARNESS_VERSION_ID,
     seed_slice_one,
 )
-from kingsturn.config import Settings
-from kingsturn.main import AppDependencies, create_app
 
 
 @pytest.fixture
 def api(database: Database) -> Iterator[TestClient]:
     seed_slice_one(database)
-    app = create_app(Settings(), AppDependencies(database=database))
-    with TestClient(app) as client:
+    with app_client(database) as client:
         yield client
 
 
@@ -115,7 +113,66 @@ def test_a_new_version_needs_a_change_note(api: TestClient, note: str) -> None:
         "/api/harness-versions", json=draft_from(v1, name="native-bare-v3", change_note=note)
     )
 
-    assert response.status_code == 422
+    assert refused_field(response) == ["body", "change_note"]
+    assert len(versions(api)) == 2
+
+
+def refused_field(response: Any) -> list[str | int]:
+    """The one field a ``validation_failed`` refusal names."""
+    assert response.status_code == 422, response.text[:200]
+    body = response.json()
+    assert body["code"] == "validation_failed"
+    [error] = body["errors"]
+    loc: list[str | int] = error["loc"]
+    return loc
+
+
+def test_a_system_prompt_over_16000_characters_is_refused(api: TestClient) -> None:
+    v1 = versions(api)[0]
+
+    response = api.post(
+        "/api/harness-versions",
+        json=draft_from(v1, name="native-bare-v3", system_prompt="x" * 16_001),
+    )
+
+    assert refused_field(response) == ["body", "system_prompt"]
+    assert len(versions(api)) == 2
+
+
+def test_a_turn_message_template_over_4000_characters_is_refused(api: TestClient) -> None:
+    v1 = versions(api)[0]
+    template = v1["turn_message_template"] + "x" * (4_001 - len(v1["turn_message_template"]))
+
+    response = api.post(
+        "/api/harness-versions",
+        json=draft_from(v1, name="native-bare-v3", turn_message_template=template),
+    )
+
+    assert refused_field(response) == ["body", "turn_message_template"]
+    assert len(versions(api)) == 2
+
+
+def test_a_no_tool_call_reminder_over_1000_characters_is_refused(api: TestClient) -> None:
+    v1 = versions(api)[0]
+
+    response = api.post(
+        "/api/harness-versions",
+        json=draft_from(v1, name="native-bare-v3", no_tool_call_reminder="x" * 1_001),
+    )
+
+    assert refused_field(response) == ["body", "no_tool_call_reminder"]
+    assert len(versions(api)) == 2
+
+
+def test_a_change_note_over_2000_characters_is_refused(api: TestClient) -> None:
+    v1 = versions(api)[0]
+
+    response = api.post(
+        "/api/harness-versions",
+        json=draft_from(v1, name="native-bare-v3", change_note="x" * 2_001),
+    )
+
+    assert refused_field(response) == ["body", "change_note"]
     assert len(versions(api)) == 2
 
 
@@ -197,6 +254,11 @@ def test_preview_with_a_memory_tool_set_shows_a_sample_note(api: TestClient) -> 
         (
             {"turn_message_template": "Position: {fen"},
             "The Turn message template cannot be rendered: expected '}' before end of string",
+        ),
+        (
+            {"turn_message_template": "Position: {fen[x]}"},
+            "The Turn message template cannot be rendered: "
+            "string indices must be integers, not 'str'",
         ),
     ],
 )

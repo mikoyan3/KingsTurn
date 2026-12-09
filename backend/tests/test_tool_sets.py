@@ -6,61 +6,11 @@ which is by construction the text the Model was told. Expected texts are worked 
 the position, never recomputed the way the Tools compute them.
 """
 
-import asyncio
-from typing import Any
-from uuid import uuid4
-
 import chess
 
-from fakes import FakeModelClient, Reply, submit_move, tool_call
-from kingsturn.adapters.mcp.server import McpToolServer
-from kingsturn.application.agent_loop import play_turn
-from kingsturn.domain.harness import Agent, HarnessVersion, ToolCallProtocol, TurnBudget
-from kingsturn.domain.turns import ToolCallRecord, ToolCallValidity, TurnOutcome
-
-
-def make_agent(tool_set: str) -> Agent:
-    harness = HarnessVersion(
-        id=uuid4(),
-        name="test-harness",
-        system_prompt="You are a chess player.",
-        turn_message_template="{fen}",
-        no_tool_call_reminder="Call a tool.",
-        tool_set=tool_set,
-        tool_call_protocol=ToolCallProtocol.NATIVE,
-        temperature=1.0,
-        reasoning_effort=None,
-        turn_budget=TurnBudget(),
-    )
-    return Agent(id=uuid4(), name="test-agent", model="gpt-4.1-mini", harness=harness)
-
-
-def call_tool(
-    tool_set: str, name: str, arguments: dict[str, Any], board: chess.Board | None = None
-) -> ToolCallRecord:
-    """Play a Turn in which the Model calls ``name`` once, then submits a legal move."""
-    board = board or chess.Board()
-    any_legal = board.san(next(iter(board.legal_moves)))
-    model = FakeModelClient(
-        [
-            Reply(tool_calls=(tool_call(name, arguments, "call_tool"),)),
-            submit_move(any_legal, "call_move"),
-        ]
-    )
-    turn = asyncio.run(play_turn(make_agent(tool_set), board, "Your move.", model, McpToolServer()))
-    assert turn.outcome == TurnOutcome.MOVE
-    return turn.tool_calls[0]
-
-
-def position(fen: str, *sans: str) -> chess.Board:
-    board = chess.Board(fen)
-    for san in sans:
-        board.push_san(san)
-    return board
-
-
-START = chess.STARTING_FEN
-
+from game_seats import START
+from kingsturn.domain.turns import ToolCallValidity
+from tool_turns import CALCULATE_V1, call_tool, offered_functions, position
 
 # --- Observe -----------------------------------------------------------------------------------
 
@@ -160,6 +110,22 @@ def test_get_game_state_names_the_en_passant_square_only_when_the_capture_is_leg
     )
 
 
+def test_get_game_state_at_the_fifty_move_point_reports_the_draw_the_game_would_end_in() -> None:
+    board = chess.Board("4k3/8/8/8/8/8/4R3/4K3 w - - 100 80")
+
+    assert call_tool("observe", "get_game_state", {}, board).result == (
+        "Side to move: White\n"
+        "Move number: 80\n"
+        "In check: no\n"
+        "Castling rights: White none; Black none\n"
+        "En passant square: none\n"
+        "Times this position has occurred: 1\n"
+        "Halfmove clock (50-move rule): 100\n"
+        "Material (P=1, N=3, B=3, R=5, Q=9): White 5, Black 0\n"
+        "Status: the fifty-move rule. The game is drawn."
+    )
+
+
 # --- Tool sets ---------------------------------------------------------------------------------
 
 
@@ -227,6 +193,18 @@ def test_try_move_shows_stalemate_as_a_draw() -> None:
     )
 
 
+def test_try_move_into_a_threefold_repetition_shows_the_draw_the_game_would_end_in() -> None:
+    board = position(START, "Nf3", "Nf6", "Ng1", "Ng8", "Nf3", "Nf6", "Ng1")
+
+    assert call_tool("calculate", "try_move", {"move": "Ng8"}, board).result == (
+        "After Ng8:\n"
+        "FEN: rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 8 5\n"
+        "Status: threefold repetition. The game is drawn.\n"
+        "White's legal replies (20): Na3, Nc3, Nf3, Nh3, a3, a4, b3, b4, c3, c4, d3, d4, e3, e4, "
+        "f3, f4, g3, g4, h3, h4"
+    )
+
+
 def test_try_move_with_an_illegal_move_explains_why_and_is_not_an_illegal_move_attempt() -> None:
     call = call_tool("calculate", "try_move", {"move": "e5"})
 
@@ -259,86 +237,6 @@ def test_get_square_info_on_an_empty_square_lists_who_controls_it() -> None:
     assert call_tool("calculate", "get_square_info", {"square": "e3"}).result == (
         "e3: empty\nControlled by White (2): pawn d2, pawn f2\nControlled by Black: none"
     )
-
-
-def offered_functions(tool_set: str) -> list[dict[str, Any]]:
-    model = FakeModelClient([submit_move("e4")])
-    asyncio.run(
-        play_turn(make_agent(tool_set), chess.Board(), "Your move.", model, McpToolServer())
-    )
-    return [
-        {"name": f.name, "description": f.description, "parameters": dict(f.parameters)}
-        for f in model.requests[0].functions
-    ]
-
-
-NO_ARGUMENTS = {"type": "object", "properties": {}, "required": []}
-MOVE_ARGUMENT = {
-    "type": "object",
-    "properties": {"move": {"description": "The move in SAN or UCI.", "type": "string"}},
-    "required": ["move"],
-}
-# The Tool descriptions and schemas are part of the Tool set version (docs/thesis/experiments.md,
-# Tool sets `observe` v1 and `calculate` v1). Pinned word for word, so a refactor of the Tools
-# cannot change what the Model is offered.
-CALCULATE_V1 = [
-    {
-        "name": "submit_move",
-        "description": "Submit your chess move in SAN (e.g. Nf3) or UCI (e.g. g1f3). A legal move "
-        "ends your turn; an illegal one is explained and you may try again.",
-        "parameters": MOVE_ARGUMENT,
-    },
-    {
-        "name": "get_board",
-        "description": "Show the current board as a diagram, White at the bottom.",
-        "parameters": NO_ARGUMENTS,
-    },
-    {
-        "name": "get_legal_moves",
-        "description": "List the legal moves in SAN. Give a square (e.g. e2) to list only the "
-        "moves of the piece on it.",
-        "parameters": {
-            "type": "object",
-            "properties": {
-                "square": {
-                    "default": "",
-                    "description": "Optional square such as e2; leave empty for all legal moves.",
-                    "type": "string",
-                }
-            },
-            "required": [],
-        },
-    },
-    {
-        "name": "get_move_history",
-        "description": "List the moves played so far in this game, in SAN with move numbers.",
-        "parameters": NO_ARGUMENTS,
-    },
-    {
-        "name": "get_game_state",
-        "description": "Show the side to move, whether it is in check, castling rights, the en "
-        "passant square, how often this position has occurred, the halfmove clock and material.",
-        "parameters": NO_ARGUMENTS,
-    },
-    {
-        "name": "try_move",
-        "description": "Try a move in SAN or UCI without playing it: shows the resulting position "
-        "as FEN, whether it gives check or mate, and the opponent's legal replies. Does not end "
-        "your turn.",
-        "parameters": MOVE_ARGUMENT,
-    },
-    {
-        "name": "get_square_info",
-        "description": "Show which pieces of each side attack a square (e.g. e4): the attackers "
-        "and defenders of the piece on it, or who controls it if empty. Pinned pieces and en "
-        "passant captures are marked.",
-        "parameters": {
-            "type": "object",
-            "properties": {"square": {"description": "The square, e.g. e4.", "type": "string"}},
-            "required": ["square"],
-        },
-    },
-]
 
 
 def test_the_calculate_tool_set_offers_the_function_definitions_pinned_for_version_1() -> None:

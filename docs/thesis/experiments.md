@@ -107,8 +107,8 @@ Rule (ADR-0009): a Tool's output must be computable from the rules of chess and 
 | Tool set | Version | Layers | Since |
 | --- | --- | --- | --- |
 | `bare` | 1 | Core | 2026-12-03 (design) |
-| `observe` | 1 | Core + Observe | 2026-12-07 (built, #22) |
-| `calculate` | 1 | Core + Observe + Calculate | 2026-12-07 (built, #22) |
+| `observe` | 2 | Core + Observe | 2026-12-08 (#147; version 1 from 2026-12-07, #22) |
+| `calculate` | 2 | Core + Observe + Calculate | 2026-12-08 (#147; version 1 from 2026-12-07, #22) |
 | `+memory` | 1 | adds Memory to any set | 2026-12-07 (built, #23) |
 | `+book` | 1 | adds Knowledge to any set | 2026-12-07 (built, #23) |
 
@@ -147,7 +147,8 @@ Result texts (plain labelled text, decided 2026-12-07; examples are the test pos
   `Halfmove clock (50-move rule): 4`, `Material (P=1, N=3, B=3, R=5, Q=9): White 39, Black 38`.
 - `try_move`: `After Nf3:`, `FEN: …`, a status line (`Status: Black to move, not in check.` /
   `…, in check.` / `Status: checkmate. Black wins.` / `Status: stalemate. The game is drawn.`, likewise for
-  insufficient material, the 75-move rule and fivefold repetition), then
+  insufficient material, the 75-move rule and fivefold repetition; version 2 replaces the last two, see
+  below), then
   `Black's legal replies (20): …` or `White has no legal replies.`
 - `get_square_info`: `e5: Black pawn`, `Attacked by White (1): knight f3`,
   `Defended by Black (2): knight c6 (pinned to its king), pawn d6`; an empty square gets
@@ -163,6 +164,45 @@ the Harness version's Tool set is a Malformed tool call, as any unknown tool is.
 **Standalone mode.** `python -m kingsturn.adapters.mcp --tool-set calculate --fen "<FEN>" --moves e2e4 …`
 serves the same Tools over stdio for one fixed position (the moves give history and repetitions). The
 position never changes there: `submit_move` only says whether the move would be accepted.
+
+### Tool set version 2: the Tools announce the draws the Game claims (2026-12-08, #147)
+
+`observe` and `calculate` are version 2. The function definitions (names, descriptions, schemas) are
+unchanged; two result texts changed. The `bare` set and the `+memory` and `+book` layers are unchanged.
+
+- **Why.** Version 1 judged "is the game over" with python-chess's `board.outcome()`, which knows only
+  the automatic endings (fivefold repetition, the 75-move rule). The Game ends as soon as a draw *can be
+  claimed* (`game_outcome`, see *Chess rules*). So a `try_move` into a threefold repetition or to the
+  fifty-move point told the Agent "`<side>` to move" in a position where the Game was over (standards
+  audit 2026-12, GEN-5). Version 2 uses `game_outcome`, the one rule the Game, the Tools and the
+  Referee's search share.
+- **`try_move`.** The status line now reads `Status: threefold repetition. The game is drawn.` or
+  `Status: the fifty-move rule. The game is drawn.` wherever the Game would end that way. The version 1
+  lines for fivefold repetition and the 75-move rule are gone: those positions are claimable earlier,
+  so they now read as threefold repetition and the fifty-move rule, the Termination the Game stores.
+  Checkmate, stalemate, insufficient material and play-on lines are unchanged, and the `legal replies`
+  line is still listed after a claimable draw (the moves exist; the line describes the rules).
+- **`get_game_state`.** In a position where the Game is over it adds a ninth line, the same status line
+  `try_move` gives (e.g. `Status: the fifty-move rule. The game is drawn.`). Otherwise the eight lines
+  are unchanged. In a played Game the Turn never starts in such a position (the Game has already ended),
+  so the line shows only in standalone mode or a hand-built position.
+- **What "can be claimed" means** (python-chess, unchanged by this version): a threefold repetition or
+  fifty-move draw can be claimed when the position has occurred three times or the halfmove clock is 100,
+  **or when the side to move has a legal move that would make it so**. A `try_move` can therefore say
+  `threefold repetition` for a position that has occurred only twice, when the opponent could repeat it
+  a third time.
+- Pinned by `backend/tests/test_tool_sets.py` (`try_move` into a threefold repetition, `get_game_state`
+  at the fifty-move point); every other version 1 text is pinned unchanged by the same file.
+- **Stored Games.** `scripts/find_unannounced_draws.py` replays every stored Game and lists the valid
+  `try_move` and `get_game_state` calls whose position the Game ends in while their text did not say so.
+  The local development database had no Games on 2026-12-08 (journal, 2026-12-08, #147). Run it against
+  any database with version 1 Games before pooling them with version 2 Games.
+
+**Not a new version: the domain-helper refactor (2026-12-08, #168).** The chess facts the Tools report
+(material, repetitions, attackers) moved to `domain/board_facts.py`, side names to `domain/sides.py`,
+and the Opening book's file reading to `adapters/opening_book.py`. No Tool description, schema or result
+text changed: the golden Tool-text tests in `test_tool_sets.py` and `test_memory_and_knowledge_tools.py`
+pass unedited, so Tool set version 2 and `+book` version 1 still describe what the Model sees.
 
 ### Layers `+memory` and `+book`, version 1 (#23)
 
@@ -192,9 +232,9 @@ Pinned word for word by `backend/tests/test_memory_and_knowledge_tools.py` (`WRI
 | | |
 | --- | --- |
 | Source | [Lichess chess-openings](https://github.com/lichess-org/chess-openings), CC0-1.0 |
-| Version | commit `48a8c0e733facfdc9a3723fe882e51ec28014074` (2026-11-20), files `a.tsv` to `e.tsv` vendored unchanged in `backend/src/kingsturn/domain/opening_book_data/` |
+| Version | commit `48a8c0e733facfdc9a3723fe882e51ec28014074` (2026-11-20), files `a.tsv` to `e.tsv` vendored unchanged in `backend/src/kingsturn/adapters/opening_book_data/` (in `domain/` until #168; the files did not change) |
 | Size | 3,865 named lines (ECO code, name, moves in SAN) |
-| In code | `OPENING_BOOK_VERSION` in `kingsturn/domain/opening_book.py` |
+| In code | `OPENING_BOOK_VERSION` in `kingsturn/adapters/opening_book.py` (in `domain/opening_book.py` until #168) |
 
 - A position is in the book if it lies on any book line, at its end or on the way there. Positions are
   compared by EPD, so transpositions count. Book moves are the legal moves to another position in the book.
@@ -284,6 +324,25 @@ appendix; the file's `format` field is `kingsturn.harness-version/1`, and any ch
 A version is saved only if its preview renders: the Tool set must exist and the Turn message template may
 use only `{fen}`, `{side_to_move}`, `{move_number}` and `{opponent_last_move}`.
 
+### Length limits on Harness content (2026-12-09, #152)
+
+The API refuses longer text with a 422 `validation_failed` naming the field, and the form stops
+typing at the limit. The limits are characters, not tokens. They bound what a Harness version can
+hold, so a version that exceeds one cannot be made. No stored version comes close.
+
+| Field | Limit | Longest seeded | Why this value |
+| --- | --- | --- | --- |
+| Name | 200 (since #28) | 14 | A label, not prose. |
+| System prompt | 16,000 | about 350 (`native-bare-v2`) | About 4,000 tokens: room for strategy guidance, worked examples or a long persona, which later Harness versions may try. It stays well inside every lineup Model's context window. |
+| Turn message template | 4,000 | about 170 | It is rendered and sent with every model call of every Turn, so it is the costliest text per Game. 1,000 tokens leaves room for a richer per-Turn frame. |
+| No-tool-call reminder | 1,000 | 75 | A nudge back to the Tools after a reply without a tool call, not a second prompt. |
+| Change note | 2,000 | 103 | A paragraph on what changed and why. Stored stripped; a blank note is refused. |
+| Agents named when queueing Game pairs | 16 | 2 per Experiment | 16 Agents make 120 pairings. The lineup has three Models, so this is far above any planned Experiment and only stops a runaway request. |
+
+A long system prompt makes each model call cost more. The spend estimate (#27) assumes a typical Turn
+of 6,000 input tokens until an Agent has played, so a version near the limit is underestimated for its
+first Games. Once it has played, the estimate uses the measured cost.
+
 ## Turn budget defaults
 
 See ADR-0010. Each Harness version records its own values; these are the defaults.
@@ -342,7 +401,10 @@ Applied by `kingsturn.domain.chess_rules` since #44 (python-chess underneath).
     ` <move> was already played on move <N>.` (see "Illegal move kind" below).
 - **Endings.** Checkmate, stalemate and insufficient material end the Game. Threefold repetition and
   the fifty-move rule end it **as soon as a draw could be claimed**, because Agents have no way to claim
-  one. A forfeited Turn loses the Game (ADR-0010).
+  one. As in python-chess, a draw can also be claimed when the side to move has a move that would
+  complete it, so the Game ends one ply before the third occurrence or the hundredth halfmove when such a
+  move exists. A forfeited Turn loses the Game (ADR-0010). The Tools (Tool set version 2) and the
+  Referee's search use the same rule, `game_outcome` (#147).
 
 ## Provider retry policy
 
@@ -367,7 +429,7 @@ forfeited Turn loses the Game (ADR-0010):
 | Outcome | Cause | Charged to |
 | --- | --- | --- |
 | `ProviderUnavailable` | 408, 429, 5xx, timeouts, connection errors, non-JSON 200, token endpoint outage | nobody: infrastructure event |
-| `ModelClientNotConfigured` | 401, 403, 404, Entra authentication failure | nobody: operator fault, the run stops |
+| `ModelClientNotConfigured` | 401, 403, 404, Entra authentication failure (azure-core `ClientAuthenticationError`, incl. `CredentialUnavailableError`; #153) | nobody: operator fault, the run stops |
 | `ModelRequestRejected` | 400, 422: the Provider refused this request | decided by the Agent loop (#18) |
 | `MalformedResponse` (a `ModelRequestRejected`) | 200 whose body is not a well-formed completion; raw body kept | decided by the Agent loop (#18) |
 | any other exception (#54) | a KingsTurn bug, an MCP tool-server fault, an unrenderable Turn message template | nobody: `internal_error` event, Game aborted — unless the Turn's move was already accepted, then the move stands (#58) |
@@ -591,6 +653,26 @@ so every Game is priced as before. No migration, no schema change, and no change
 
 The stored strings of `InfrastructureEventKind` are unchanged, and the aborted-Game earlier attempts keep
 the same linking as the #98 entry above.
+
+### Provider-reply schema (2026-12-08, #153)
+
+**Small research-data change, at the edges only.** The Foundry adapter now reads a 200 reply through a
+strict schema instead of hand-written checks. Every recorded Foundry reply (`tests/fixtures/foundry`) is
+read to the same model-call record as before, and every event kind, status code and raw request/response
+that a real reply can produce is unchanged. What differs:
+
+- The message of a `request_rejected` event for a malformed 200 reply now names the first field that
+  failed, e.g. `HTTP 200 with a body that is not a chat completion (choices: Field required): …` where it
+  used to say `HTTP 200 without choices: …`. Analyses must not match on that message text.
+- A reply whose `usage` is a falsy non-object (`0`, `""`, `false`, `[]`), or whose `message` or
+  `completion_tokens_details` is, was read as zero tokens; it is now a malformed reply
+  (`request_rejected`, raw body kept). No such reply has been seen from Foundry.
+- A token-provider error that is not one of azure-identity's named errors (`ClientAuthenticationError`,
+  which `CredentialUnavailableError` and `AuthenticationRequiredError` subclass) was recorded as
+  `not_configured`; it is now a KingsTurn bug and recorded as `internal_error`. azure-identity raises
+  only the named errors, so no stored Game is affected.
+
+No migration and no schema change.
 
 ## Harness versions
 

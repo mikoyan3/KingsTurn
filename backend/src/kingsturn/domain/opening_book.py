@@ -1,9 +1,9 @@
 """The opening book behind ``lookup_opening``: fixed, published and versioned (ADR-0009).
 
 The one exception to the giveaway rule, kept in its own layer (``+book``): names and moves from a
-published book, never results, win rates or engine judgement. The book is the Lichess
-chess-openings dataset (CC0), vendored unchanged at one commit in ``opening_book_data/``; changing
-it is a new ``+book`` layer version (docs/thesis/experiments.md).
+published book, never results, win rates or engine judgement. Which book, and reading its files,
+is the edge's job (``kingsturn.adapters.opening_book``, ADR-0025): the domain only parses the
+text it is given and looks positions up.
 
 A position is *in the book* if it lies on any book line, at its end or on the way there. Positions
 are compared by EPD (placement, side to move, castling rights, a legal en passant square), so a
@@ -11,15 +11,10 @@ line reached by a transposition counts. A book line names the position it ends i
 the way is named after the last named position of the Game that led to it.
 """
 
-import functools
 from collections.abc import Iterable
 from dataclasses import dataclass
-from importlib.resources import files
 
 import chess
-
-OPENING_BOOK_VERSION = "lichess-org/chess-openings@48a8c0e733facfdc9a3723fe882e51ec28014074"
-"""The book's source and the commit vendored (2026-11-20)."""
 
 
 @dataclass(frozen=True)
@@ -93,14 +88,3 @@ def read_lines(tsv: str) -> Iterable[BookLine]:
         eco, name, pgn = row.split("\t")
         sans = tuple(token for token in pgn.split() if not token.endswith("."))
         yield BookLine(eco=eco, name=name, sans=sans)
-
-
-@functools.cache
-def lichess_opening_book() -> OpeningBook:
-    """The vendored book (``OPENING_BOOK_VERSION``), read once per process."""
-    data = files("kingsturn.domain").joinpath("opening_book_data")
-    return OpeningBook(
-        line
-        for part in "abcde"
-        for line in read_lines(data.joinpath(f"{part}.tsv").read_text(encoding="utf-8"))
-    )

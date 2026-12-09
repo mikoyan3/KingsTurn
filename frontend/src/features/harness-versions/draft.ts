@@ -1,0 +1,127 @@
+import type { z } from 'zod'
+import { zNewHarnessVersionRequest } from '@/shared/api/contract.ts'
+import type { HarnessDraft, HarnessVersion, NewHarnessVersion, TurnBudget } from './api.ts'
+
+const fields = zNewHarnessVersionRequest.shape
+const budgetFields = fields.turn_budget.shape
+
+/** A text field's longest accepted length, as the API contract declares it (`undefined`: none). */
+function maxLengthOf(field: z.ZodString): number | undefined {
+  return field.maxLength ?? undefined
+}
+
+/**
+ * The longest text each form field accepts, read from the generated API contract so the form and
+ * the API's limits (#152, recorded in experiments.md) cannot drift apart.
+ */
+export const MAX_LENGTH = {
+  name: maxLengthOf(fields.name),
+  system_prompt: maxLengthOf(fields.system_prompt),
+  turn_message_template: maxLengthOf(fields.turn_message_template),
+  no_tool_call_reminder: maxLengthOf(fields.no_tool_call_reminder),
+  change_note: maxLengthOf(fields.change_note),
+}
+
+/**
+ * Every Tool set the backend serves (`adapters/mcp/server.py` STANDARD_TOOL_SETS): each base set
+ * alone and with the optional layers. The API refuses any other name.
+ */
+export const TOOL_SETS = ['bare', 'observe', 'calculate'].flatMap((base) =>
+  ['', '+memory', '+book', '+memory+book'].map((layers) => `${base}${layers}`),
+)
+
+/** The name suggested for a version made from `name`: `…-v2` becomes `…-v3`, else `-v2` is added. */
+function nextVersionName(name: string): string {
+  const [, stem, number] = /^(.*-v)(\d+)$/.exec(name) ?? []
+  return stem !== undefined && number !== undefined ? `${stem}${Number(number) + 1}` : `${name}-v2`
+}
+
+/** The form's starting point for "New version from this": the version's fields, renamed. */
+export function draftFrom(version: HarnessVersion): HarnessDraft {
+  return {
+    name: nextVersionName(version.name),
+    system_prompt: version.system_prompt,
+    turn_message_template: version.turn_message_template,
+    no_tool_call_reminder: version.no_tool_call_reminder,
+    tool_set: version.tool_set,
+    tool_call_protocol: version.tool_call_protocol,
+    temperature: version.temperature,
+    reasoning_effort: version.reasoning_effort,
+    turn_budget: { ...version.turn_budget },
+  }
+}
+
+/** The text of each Turn budget field as typed: an empty field stays empty, never `0`. */
+export type BudgetText = Readonly<Record<keyof TurnBudget, string>>
+
+/** `value(key)` for each Turn budget limit. */
+function eachLimit<T>(value: (key: keyof TurnBudget) => T): Record<keyof TurnBudget, T> {
+  return {
+    max_model_calls: value('max_model_calls'),
+    max_output_tokens: value('max_output_tokens'),
+    max_illegal_move_attempts: value('max_illegal_move_attempts'),
+    max_malformed_tool_calls: value('max_malformed_tool_calls'),
+    max_note_chars: value('max_note_chars'),
+  }
+}
+
+/** The Turn budget fields' starting text. */
+export function budgetText(budget: TurnBudget): BudgetText {
+  return eachLimit((key) => String(budget[key]))
+}
+
+/**
+ * A number field's text as a number: `undefined` when it is empty or not a number, so the schema
+ * refuses it instead of reading `0`.
+ */
+export function numberIn(text: string): number | undefined {
+  if (text.trim() === '') return undefined
+  const value = Number(text)
+  return Number.isFinite(value) ? value : undefined
+}
+
+/** A new version the API contract accepts, or what is wrong with each refused field, by its path. */
+export type CheckedVersion =
+  | { readonly ok: true; readonly version: NewHarnessVersion }
+  | { readonly ok: false; readonly problems: ReadonlyMap<string, string> }
+
+/**
+ * The form's fields checked with the generated API contract's schema for a new version
+ * (`NewHarnessVersionRequest`), so the form refuses what the API would and names the field. The
+ * Change note is checked without its surrounding blanks, as the API checks it.
+ */
+export function checkNewVersion(
+  draft: HarnessDraft,
+  budget: BudgetText,
+  basedOnId: string,
+  changeNote: string,
+): CheckedVersion {
+  const checked = zNewHarnessVersionRequest.safeParse({
+    ...draft,
+    turn_budget: eachLimit((key) => numberIn(budget[key])),
+    based_on_id: basedOnId,
+    change_note: changeNote.trim(),
+  })
+  if (checked.success) return { ok: true, version: checked.data }
+  const problems = new Map<string, string>()
+  for (const issue of checked.error.issues) {
+    const path = issue.path.map(String).join('.')
+    if (!problems.has(path)) problems.set(path, problemAt(issue.path, issue.message))
+  }
+  return { ok: false, problems }
+}
+
+/** The sentence the form shows for a refused field: its own for the note and the Turn budget. */
+function problemAt(path: readonly PropertyKey[], message: string): string {
+  const [field, limit] = path
+  if (field === 'change_note') return 'Write what changed and why before saving.'
+  if (field === 'turn_budget' && isLimit(limit)) {
+    const least = budgetFields[limit].minValue
+    return least === null ? 'Enter a whole number.' : `Enter a whole number of at least ${least}.`
+  }
+  return message
+}
+
+function isLimit(key: PropertyKey | undefined): key is keyof TurnBudget {
+  return typeof key === 'string' && Object.hasOwn(budgetFields, key)
+}

@@ -1,5 +1,11 @@
-import type { Experiment } from '@/api/experiments.ts'
-import type { Game, ModelCall, ToolCall, Turn } from '@/api/games.ts'
+// What the API sends, so typed by the contract's response types, not by the viewer's parsed ones.
+import type {
+  GameResponse as Game,
+  InfrastructureEventResponse as InfrastructureEvent,
+  ModelCallResponse as ModelCall,
+  ToolCallResponse as ToolCall,
+  TurnResponse as Turn,
+} from '@/shared/api/contract.ts'
 
 /**
  * A recorded Game, shaped like `GET /api/games/{id}`: 1. e4 e5 2. Nf3, then Black forfeits by
@@ -16,8 +22,20 @@ export const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 
 export const AFTER_E5 = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2'
 export const AFTER_NF3 = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2'
 
-const WHITE = { id: 'agent-white', name: 'GPT baseline', model: 'gpt-test' }
-const BLACK = { id: 'agent-black', name: 'Claude baseline', model: 'claude-test' }
+/** The recorded Game's Agents; `GET /api/experiments` (`experiments.ts`) serves them too. */
+export const WHITE = {
+  id: '00000000-0000-4000-8000-00000000c001',
+  name: 'GPT baseline',
+  model: 'gpt-test',
+}
+export const BLACK = {
+  id: '00000000-0000-4000-8000-00000000c002',
+  name: 'Claude baseline',
+  model: 'claude-test',
+}
+
+/** The recorded Game's Experiment (`experiments.ts`). IDs are UUIDs, as the API contract says. */
+export const EXPERIMENT_ID = '00000000-0000-4000-8000-00000000b001'
 
 function modelCall(sequence: number, overrides: Partial<ModelCall> = {}): ModelCall {
   return {
@@ -30,8 +48,43 @@ function modelCall(sequence: number, overrides: Partial<ModelCall> = {}): ModelC
     latency_ms: 900,
     retries: 0,
     finish_reason: 'tool_calls',
+    nul_replaced: false,
     cost_usd: '0.00125',
+    price_table_version: '2026-12-01',
     ...overrides,
+  }
+}
+
+/** A valid tool call of model call `sequence`; `fields` say what differs. */
+export function toolCall(
+  fields: Partial<ToolCall> & Pick<ToolCall, 'sequence' | 'name' | 'result'>,
+): ToolCall {
+  return {
+    model_call_sequence: fields.sequence,
+    call_id: `call-${fields.sequence}`,
+    arguments: '{}',
+    validity: 'valid',
+    nul_replaced: false,
+    illegal_move_kind: null,
+    notation_mismatch: null,
+    ...fields,
+  }
+}
+
+/** An Infrastructure event; `fields` say what failed. */
+export function infrastructureEvent(
+  fields: Partial<InfrastructureEvent> &
+    Pick<InfrastructureEvent, 'sequence' | 'model_call_sequence' | 'kind' | 'message'>,
+): InfrastructureEvent {
+  return {
+    status_code: null,
+    retry_after_seconds: null,
+    latency_ms: 300,
+    possibly_billed: false,
+    raw_request: null,
+    raw_response: null,
+    nul_replaced: false,
+    ...fields,
   }
 }
 
@@ -49,7 +102,9 @@ function submit(
     arguments: JSON.stringify({ move }),
     result,
     validity: illegalKind ? 'illegal_move' : 'valid',
+    nul_replaced: false,
     illegal_move_kind: illegalKind,
+    notation_mismatch: illegalKind ? null : false,
   }
 }
 
@@ -79,8 +134,8 @@ function turn(fields: Partial<Turn> & Pick<Turn, 'ply' | 'color' | 'fen_before'>
 }
 
 export const recordedGame: Game = {
-  id: 'game-1',
-  experiment_id: 'experiment-1',
+  id: '00000000-0000-4000-8000-00000000a001',
+  experiment_id: EXPERIMENT_ID,
   white_agent: WHITE,
   black_agent: BLACK,
   start_fen: START_FEN,
@@ -92,6 +147,8 @@ export const recordedGame: Game = {
   started_at: '2026-12-03T10:15:00Z',
   finished_at: '2026-12-03T10:17:00Z',
   cost_usd: '0.00875',
+  seed: 1234,
+  price_table_versions: ['2026-12-01'],
   turn_in_progress: null,
   turns: [
     turn({
@@ -162,7 +219,7 @@ export const WHITE_NOTE = 'Plan: develop the kingside knight, then castle.'
  */
 export const gameWithNotes: Game = {
   ...recordedGame,
-  id: 'game-notes',
+  id: '00000000-0000-4000-8000-00000000a002',
   turns: recordedGame.turns.map((played) => {
     if (played.ply === 1) return { ...played, note_written: WHITE_NOTE, note_truncated: true }
     if (played.ply === 3) {
@@ -175,26 +232,6 @@ export const gameWithNotes: Game = {
     return played
   }),
 }
-
-/** `GET /api/experiments` for the recorded Game: both Agents share one Turn budget. */
-const TURN_BUDGET = {
-  max_model_calls: 6,
-  max_output_tokens: 4096,
-  max_illegal_move_attempts: 3,
-  max_malformed_tool_calls: 2,
-  max_note_chars: 500,
-}
-
-export const experiments: Experiment[] = [
-  {
-    id: 'experiment-1',
-    name: 'Baseline',
-    agents: [WHITE, BLACK].map((agent) => ({
-      ...agent,
-      harness_version: { id: 'harness-1', name: 'baseline v1', turn_budget: TURN_BUDGET },
-    })),
-  },
-]
 
 /** Turn `index` (0-based) of the recorded Game; throws rather than return `undefined`. */
 export function recordedTurn(index: number): Turn {

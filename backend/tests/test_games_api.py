@@ -13,40 +13,41 @@ waits until the Game is over, and reads it back with ``GET /api/games/{id}``. Th
 scripted per model call; Turns alternate White, Black, so one script serves both Agents.
 """
 
-import asyncio
 import json
 import logging
-import threading
-import time
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import chess
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from fakes import FakeModelClient, Reply, submit_move, tool_call
+from app_client import (
+    HARNESS_DRAFT_FIELDS,
+    AppClient,
+    app_client,
+    post_game,
+    read_game,
+    seeded,
+    start_game,
+    wait_until_over,
+)
+from fakes import FakeModelClient, GatedModelClient, Reply, submit_move, tool_call
+from game_seats import queue_one
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.repositories import (
     SqlConfigurationRepository,
     SqlGameRepository,
 )
-from kingsturn.adapters.persistence.seed import HARNESS_VERSION_ID, seed_slice_one
-from kingsturn.adapters.persistence.tables import AgentRow, ExperimentRow, HarnessVersionRow
-from kingsturn.application.ports.model_client import (
-    ModelRequest,
-    ModelResponse,
-    TransientFailure,
-)
-from kingsturn.config import Settings
-from kingsturn.main import AppDependencies, create_app
+from kingsturn.adapters.persistence.seed import seed_slice_one
+from kingsturn.adapters.persistence.tables import AgentRow, ExperimentRow
+from kingsturn.application.ports.model_client import TransientFailure
+from known_games import FOOLS_MATE
 
-FOOLS_MATE = ["f3", "e5", "g4", "Qh4#"]
 SEED = 7
 """Every Game these tests queue gets this sampling seed, so the served JSON is reproducible."""
 GOLDEN_GAME = Path(__file__).parent / "fixtures" / "golden" / "game_every_field_family.json"
@@ -57,65 +58,16 @@ def fake() -> FakeModelClient:
     return FakeModelClient()
 
 
-def api_client(database: Database, fake: FakeModelClient, **dependencies: Any) -> TestClient:
+def api_client(database: Database, fake: FakeModelClient, **dependencies: Any) -> AppClient:
+    """The seeded app, playing with ``fake`` and giving every Game the sampling seed ``SEED``."""
     seed_slice_one(database)
-    settings = Settings(game_poll_interval_seconds=0.01)
-    built = AppDependencies(
-        database=database, model_client=fake, seed_source=lambda: SEED, **dependencies
-    )
-    return TestClient(create_app(settings, built))
+    return app_client(database, fake, seed_source=lambda: SEED, **dependencies)
 
 
 @pytest.fixture
-def api(database: Database, fake: FakeModelClient) -> Iterator[TestClient]:
+def api(database: Database, fake: FakeModelClient) -> Iterator[AppClient]:
     with api_client(database, fake) as client:
         yield client
-
-
-def seeded(api: TestClient, harness: str = "native-bare-v1") -> dict[str, Any]:
-    """The seeded Experiment whose Agents use the named Harness version."""
-    experiments: list[dict[str, Any]] = api.get("/api/experiments").json()
-    [experiment] = [e for e in experiments if e["agents"][0]["harness_version"]["name"] == harness]
-    return experiment
-
-
-def post_game(
-    api: TestClient, white: int = 0, black: int = 1, harness: str = "native-bare-v1"
-) -> dict[str, Any]:
-    experiment = seeded(api, harness)
-    agents = experiment["agents"]
-    response = api.post(
-        "/api/games",
-        json={
-            "experiment_id": experiment["id"],
-            "white_agent_id": agents[white]["id"],
-            "black_agent_id": agents[black]["id"],
-        },
-    )
-    assert response.status_code == 201, response.text
-    created: dict[str, Any] = response.json()
-    return created
-
-
-def read_game(api: TestClient, game_id: str) -> dict[str, Any]:
-    game: dict[str, Any] = api.get(f"/api/games/{game_id}").json()
-    return game
-
-
-def wait_until_over(api: TestClient, game_id: str, timeout: float = 10.0) -> dict[str, Any]:
-    """Read the Game once the worker has finished with it (a bound only; it normally takes ms)."""
-    deadline = time.monotonic() + timeout
-    while (game := read_game(api, game_id))["status"] in ("queued", "running"):
-        assert time.monotonic() < deadline, f"Game still {game['status']} after {timeout}s"
-        time.sleep(0.005)
-    return game
-
-
-def start_game(
-    api: TestClient, white: int = 0, black: int = 1, harness: str = "native-bare-v1"
-) -> dict[str, Any]:
-    """Queue a Game and return it once the worker has played it."""
-    return wait_until_over(api, post_game(api, white, black, harness)["id"])
 
 
 def golden_game_json(body: str) -> str:
@@ -180,7 +132,7 @@ def test_a_game_covering_every_trace_field_family_is_served_exactly_as_before(
 # --- seeded configuration ----------------------------------------------------------------------
 
 
-def test_the_seeded_experiment_has_two_agents_on_the_native_bare_harness(api: TestClient) -> None:
+def test_the_seeded_experiment_has_two_agents_on_the_native_bare_harness(api: AppClient) -> None:
     experiment = seeded(api)
 
     assert [agent["model"] for agent in experiment["agents"]] == [
@@ -201,7 +153,7 @@ def test_the_seeded_experiment_has_two_agents_on_the_native_bare_harness(api: Te
 
 
 def test_native_bare_v2_allows_five_illegal_move_attempts_and_v1_is_unchanged(
-    api: TestClient,
+    api: AppClient,
 ) -> None:
     harnesses = {
         agent["harness_version"]["name"]: agent["harness_version"]
@@ -217,7 +169,7 @@ def test_native_bare_v2_allows_five_illegal_move_attempts_and_v1_is_unchanged(
     assert "Three illegal moves" not in v2["system_prompt"]
 
 
-def test_seeding_twice_changes_nothing(api: TestClient, database: Database) -> None:
+def test_seeding_twice_changes_nothing(api: AppClient, database: Database) -> None:
     seed_slice_one(database)
 
     assert len(api.get("/api/experiments").json()) == 2
@@ -226,43 +178,13 @@ def test_seeding_twice_changes_nothing(api: TestClient, database: Database) -> N
 # --- queued, running, finished (#66) ------------------------------------------------------------
 
 
-class GatedModelClient:
-    """Answers like ``inner``, but only when the test lets it: one ``release()`` per model call.
-
-    Each call announces itself on ``arrived`` before it waits, so the test can block on that instead
-    of sleeping. The wait happens in a thread so the app's event loop (which also serves the test's
-    HTTP requests) is never blocked.
-    """
-
-    def __init__(self, inner: FakeModelClient) -> None:
-        self._inner = inner
-        self._permits = threading.Semaphore(0)
-        self.arrived = threading.Semaphore(0)
-
-    def release(self, calls: int = 1) -> None:
-        for _ in range(calls):
-            self._permits.release()
-
-    def wait_for_call(self) -> None:
-        assert self.arrived.acquire(timeout=10), "the worker never made a model call"
-
-    async def complete(self, request: ModelRequest) -> ModelResponse:
-        self.arrived.release()
-        assert await asyncio.to_thread(self._permits.acquire, True, 10), "never released"
-        return await self._inner.complete(request)
-
-
 def test_a_game_is_queued_then_runs_then_finishes_and_its_turns_are_readable_meanwhile(
     database: Database, fake: FakeModelClient
 ) -> None:
     seed_slice_one(database)
     gated = GatedModelClient(fake)
     fake.add(*(submit_move(move) for move in FOOLS_MATE))
-    app = create_app(
-        Settings(game_poll_interval_seconds=0.01),
-        AppDependencies(database=database, model_client=gated),
-    )
-    with TestClient(app) as api:
+    with app_client(database, gated) as api:
         created = post_game(api)
 
         # The POST answered while the worker was still waiting for the Model.
@@ -289,11 +211,7 @@ def test_a_running_game_serves_the_tool_calls_of_its_turn_in_progress(
     seed_slice_one(database)
     gated = GatedModelClient(fake)
     fake.add(submit_move("e5"), *(submit_move(move) for move in FOOLS_MATE))
-    app = create_app(
-        Settings(game_poll_interval_seconds=0.01),
-        AppDependencies(database=database, model_client=gated),
-    )
-    with TestClient(app) as api:
+    with app_client(database, gated) as api:
         created = post_game(api)
         gated.wait_for_call()
         assert read_game(api, created["id"])["turn_in_progress"] is None
@@ -331,7 +249,7 @@ def test_a_running_game_serves_the_tool_calls_of_its_turn_in_progress(
         assert [turn["move_san"] for turn in game["turns"]] == FOOLS_MATE
 
 
-def test_two_games_are_played_one_after_the_other(api: TestClient, fake: FakeModelClient) -> None:
+def test_two_games_are_played_one_after_the_other(api: AppClient, fake: FakeModelClient) -> None:
     fake.add(*(submit_move(move) for move in FOOLS_MATE * 2))
     first, second = post_game(api), post_game(api, white=1, black=0)
 
@@ -347,7 +265,7 @@ def test_two_games_are_played_one_after_the_other(api: TestClient, fake: FakeMod
 
 
 def test_two_fake_agents_play_a_scripted_game_to_checkmate(
-    api: TestClient, fake: FakeModelClient
+    api: AppClient, fake: FakeModelClient
 ) -> None:
     fake.add(*(submit_move(move) for move in FOOLS_MATE))
 
@@ -364,7 +282,7 @@ def test_two_fake_agents_play_a_scripted_game_to_checkmate(
 
 
 def test_the_model_is_offered_submit_move_from_the_mcp_server(
-    api: TestClient, fake: FakeModelClient
+    api: AppClient, fake: FakeModelClient
 ) -> None:
     fake.add(*(submit_move(move) for move in FOOLS_MATE))
 
@@ -383,7 +301,7 @@ def test_the_model_is_offered_submit_move_from_the_mcp_server(
 
 
 def test_an_unexpected_model_client_error_aborts_the_game_with_an_internal_error_event(
-    api: TestClient, fake: FakeModelClient, caplog: pytest.LogCaptureFixture
+    api: AppClient, fake: FakeModelClient, caplog: pytest.LogCaptureFixture
 ) -> None:
     fake.add(submit_move("f3"), RuntimeError("boom"))
 
@@ -405,7 +323,7 @@ def test_an_unexpected_model_client_error_aborts_the_game_with_an_internal_error
 
 
 def test_the_full_text_of_a_long_internal_error_is_logged_though_the_trace_keeps_a_bound(
-    api: TestClient, fake: FakeModelClient, caplog: pytest.LogCaptureFixture
+    api: AppClient, fake: FakeModelClient, caplog: pytest.LogCaptureFixture
 ) -> None:
     # The stored message is bounded and tested at play_turn; the log keeps everything (#59).
     fake.add(RuntimeError("x" * 5000))
@@ -421,7 +339,7 @@ def test_the_full_text_of_a_long_internal_error_is_logged_though_the_trace_keeps
 
 
 def test_turn_messages_are_identical_for_agents_sharing_a_harness_version(
-    api: TestClient, fake: FakeModelClient
+    api: AppClient, fake: FakeModelClient
 ) -> None:
     fake.add(*(submit_move(move) for move in FOOLS_MATE))
     fake.add(*(submit_move(move) for move in FOOLS_MATE))
@@ -439,34 +357,42 @@ def test_turn_messages_are_identical_for_agents_sharing_a_harness_version(
 
 
 def add_test_experiment(
-    database: Database, harness_name: str, *, tool_set: str = "bare", protocol: str = "native"
+    api: AppClient,
+    database: Database,
+    harness_name: str,
+    *,
+    tool_set: str = "bare",
+    protocol: str = "native",
 ) -> None:
     """An Experiment whose two Agents play under a copy of native-bare-v1 named ``harness_name``,
     with the given Tool set and Tool-call protocol. Test setup only: no seeded Harness version uses
-    the Memory layer or the ``text`` protocol yet."""
+    the Memory layer or the ``text`` protocol yet.
+
+    The Harness version is made through ``POST /api/harness-versions`` (#160), so the test does
+    not depend on its table's columns. No endpoint makes an Experiment or Agents yet: those two
+    rows are still written directly."""
+    versions: list[dict[str, Any]] = api.get("/api/harness-versions").json()
+    [bare] = [version for version in versions if version["name"] == "native-bare-v1"]
+    response = api.post(
+        "/api/harness-versions",
+        json={
+            **{field: bare[field] for field in HARNESS_DRAFT_FIELDS},
+            "tool_set": tool_set,
+            "tool_call_protocol": protocol,
+            "name": harness_name,
+            "based_on_id": bare["id"],
+            "change_note": f"Test setup: the {tool_set} Tool set under the {protocol} protocol.",
+        },
+    )
+    assert response.status_code == 201, response.text
+    harness_version_id = UUID(response.json()["id"])
     with Session(database.engine) as session, session.begin():
-        bare = session.get(HarnessVersionRow, HARNESS_VERSION_ID)
-        assert bare is not None
-        harness = HarnessVersionRow(
-            id=uuid4(),
-            name=harness_name,
-            system_prompt=bare.system_prompt,
-            turn_message_template=bare.turn_message_template,
-            no_tool_call_reminder=bare.no_tool_call_reminder,
-            tool_set=tool_set,
-            tool_call_protocol=protocol,
-            temperature=1.0,
-            reasoning_effort=None,
-            max_model_calls=15,
-            max_output_tokens=8000,
-            max_illegal_move_attempts=3,
-            max_malformed_tool_calls=3,
-            max_note_chars=500,
-            created_at=datetime.now(UTC),
-        )
         agents = [
             AgentRow(
-                id=uuid4(), name=f"{model} · {harness_name}", model=model, harness_version=harness
+                id=uuid4(),
+                name=f"{model} · {harness_name}",
+                model=model,
+                harness_version_id=harness_version_id,
             )
             for model in ("gpt-4.1-mini", "Llama-3.3-70B-Instruct")
         ]
@@ -478,9 +404,9 @@ def add_test_experiment(
 
 
 def test_a_note_is_shown_in_the_same_agents_next_turn_and_served_on_both_turns(
-    api: TestClient, fake: FakeModelClient, database: Database
+    api: AppClient, fake: FakeModelClient, database: Database
 ) -> None:
-    add_test_experiment(database, "native-bare-memory-test", tool_set="bare+memory")
+    add_test_experiment(api, database, "native-bare-memory-test", tool_set="bare+memory")
     note = "Plan: push the g-pawn next."
     fake.add(
         Reply(tool_calls=(tool_call("write_note", {"text": note}, "call_note"),)),
@@ -515,9 +441,9 @@ def text_block(name: str, arguments: str) -> Reply:
 
 
 def test_a_game_plays_under_the_text_protocol_and_three_malformed_calls_forfeit_it(
-    api: TestClient, fake: FakeModelClient, database: Database
+    api: AppClient, fake: FakeModelClient, database: Database
 ) -> None:
-    add_test_experiment(database, "text-bare-test", protocol="text")
+    add_test_experiment(api, database, "text-bare-test", protocol="text")
     broken = Reply(content='<tool_call>\n{"name": "submit_move", "arguments": {"move": \n')
     fake.add(
         broken,
@@ -550,13 +476,13 @@ def test_a_game_plays_under_the_text_protocol_and_three_malformed_calls_forfeit_
 # --- API errors ---------------------------------------------------------------------------------
 
 
-def test_reading_an_unknown_game_is_404(api: TestClient) -> None:
+def test_reading_an_unknown_game_is_404(api: AppClient) -> None:
     response = api.get("/api/games/00000000-0000-4000-8000-00000000dead")
 
     assert response.status_code == 404
 
 
-def test_starting_a_game_with_an_unknown_agent_is_404(api: TestClient) -> None:
+def test_starting_a_game_with_an_unknown_agent_is_404(api: AppClient) -> None:
     experiment = seeded(api)
 
     response = api.post(
@@ -573,7 +499,7 @@ def test_starting_a_game_with_an_unknown_agent_is_404(api: TestClient) -> None:
 
 def test_starting_a_game_without_a_model_client_is_503(database: Database) -> None:
     seed_slice_one(database)
-    client = TestClient(create_app(Settings(), AppDependencies(database=database)))
+    client = app_client(database)
     experiment = client.get("/api/experiments").json()[0]
 
     response = client.post(
@@ -591,7 +517,7 @@ def test_starting_a_game_without_a_model_client_is_503(database: Database) -> No
 # --- cost (#67): the serialization; the totals are tested at the port -------------------------
 
 
-def test_costs_are_served_as_decimal_strings(api: TestClient, fake: FakeModelClient) -> None:
+def test_costs_are_served_as_decimal_strings(api: AppClient, fake: FakeModelClient) -> None:
     fake.add(*(submit_move(move) for move in FOOLS_MATE))  # 100 in / 20 out tokens per call
 
     game = start_game(api)  # White: gpt-4.1-mini, Black: Llama-3.3-70B-Instruct
@@ -615,7 +541,8 @@ def test_a_game_left_running_by_a_dead_process_is_aborted_when_the_app_starts(
     # Queued, then claimed: the only way a Game starts (ADR-0019), as a worker that died mid-Game
     # would have left it.
     games = SqlGameRepository(database)
-    game_id = games.queue_game(
+    game_id = queue_one(
+        games,
         experiment_id=experiment.id,
         white=white,
         black=black,
@@ -625,12 +552,8 @@ def test_a_game_left_running_by_a_dead_process_is_aborted_when_the_app_starts(
     claimed = games.claim_next_queued(claimed_at=datetime.now(UTC))
     assert claimed is not None
     assert claimed.game_id == game_id
-    app = create_app(
-        Settings(game_poll_interval_seconds=0.01),
-        AppDependencies(database=database, model_client=fake),
-    )
 
-    with TestClient(app) as client:
+    with app_client(database, fake) as client:
         game = wait_until_over(client, str(game_id))
 
     assert game["status"] == "aborted"

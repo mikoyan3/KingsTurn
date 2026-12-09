@@ -262,6 +262,26 @@ The catalogue is in [`experiments.md`](experiments.md). See
   citable (Zenodo), versioned by commit and freely licensed. It holds only names and moves, so it stays
   within ADR-0009's single exception. Polyglot books were rejected: they have no names, and their move
   weights come from game results, which the giveaway rule forbids.
+
+**Update 2026-12-08 (#147): the Tools tell the Agent the ending the Game applies.**
+
+- **One rule for "is the Game over".** `try_move` and `get_game_state` use `game_outcome`, the domain
+  function that ends the Game, so a threefold repetition or the fifty-move point reads `Status:
+  threefold repetition. The game is drawn.` and not "`<side>` to move". The Referee's search uses the same
+  function. *Why:* version 1 used python-chess's automatic endings only, so the Agent was told to play on
+  in positions where KingsTurn ends the Game. Any finding about how Agents handle repetitions would have
+  been measured against wrong information. The fix is a new Tool set version (`observe` and `calculate`
+  v2, [`experiments.md`](experiments.md)), so Games under v1 and v2 are not pooled without checking them
+  with `scripts/find_unannounced_draws.py`.
+- **`get_game_state` adds the status line only when the Game is over.** *Why:* the eight version 1 lines
+  stay byte-for-byte the same in every playable position, so the change touches only the positions that
+  were wrong. In a played Game this line never shows, because the Turn does not start once the Game is
+  over.
+- **`try_move` still lists the legal replies after a claimable draw.** *Why:* the line reports the rules
+  of chess for that position; the status line above it already says the Game ends there.
+- *Rejected:* a separate "a draw can be claimed" wording. Agents cannot claim draws; the Game claims it
+  for them at once, so for the Agent the position is simply drawn. Also rejected: changing the Game to
+  end only on fivefold and the 75-move rule, which would have made Games far longer for no research gain.
 - **"In book" means on any book line**, compared by position (EPD), so transpositions count. The answer is
   the opening's name and every book move from the position. *Why:* this is what a human gets from an
   opening reference, and it is fully determined by the book file, so the result text is reproducible.
@@ -477,6 +497,19 @@ this way are not migrated (see `experiments.md`).
 - **Each Experiment's cap is stored with it (default $10); the global cap is a setting (default $60).**
   The pre-start estimate is an API endpoint; a screen for it is not part of #27.
 
+**Implementation (2026-12-09, #166, ADR-0031): a retried request never queues Games twice.**
+
+- **The choice.** Queueing a Game or Game pairs takes an idempotency key, one per user action. A
+  repeat with the same key queues nothing and gets the first answer; the same key with a different
+  request is refused. The key is stored with the queued Games in one transaction and kept for good.
+- **Why it matters for the thesis.** A duplicated batch would spend credit twice and would also
+  change the design of an Experiment: a pairing would get more Game pairs than planned, and the
+  extra Games would sit in the queue order of §8. With the key, the number of Games per pairing is
+  exactly what was asked, even when the network or the user retries.
+- **Rejected:** deduplicating identical requests without a key (queueing "one more pair" twice on
+  purpose is legitimate); keys that expire (a purge job and a rule to explain, for a table that stays
+  tiny).
+
 **Open infrastructure risk:** PostgreSQL Flexible Server storage costs about $4.40/month even while the
 server is stopped (32 GB minimum at $0.137/GB). That is about $50 over the credit's lifetime unless
 Azure for Students free services cover it. To be checked in Cost Management. If it is charged, running
@@ -619,3 +652,33 @@ unlimited for public repositories, so CI, CD and the issue-graph workflow stay a
 
 **Rejected:** staying private and trimming workflows (less coverage, constant budget watching); a
 self-hosted runner on the owner's PC (runs only while the PC is on); paying for extra minutes.
+
+## 14. Length limits on Harness content
+
+**Question:** How long may a Harness version's prompts and Change note be, and how many Agents may
+one queueing request name?
+
+**Decision:** Fixed character limits at the API boundary (#152): system prompt 16,000, Turn message
+template 4,000, no-tool-call reminder 1,000, Change note 2,000 (stripped, and not blank), and 16
+Agents per queueing request. Longer input is refused with a `validation_failed` naming the field.
+The form reads the same limits from the generated API contract. The values and their reasons are in
+[`experiments.md`](experiments.md).
+
+**Why:**
+
+- **The limits are part of the experimental setup.** They bound what a Harness version can contain,
+  so they are recorded with the Harness data, not left as an implementation detail.
+- **They are generous by design.** Each is 10 to 45 times the longest seeded value. A Harness
+  experiment, such as a system prompt with strategy guidance and examples, should not hit a limit;
+  only a mistake, such as a pasted file, should.
+- **Characters, not tokens.** A token limit depends on each Model's tokenizer. Characters are checked
+  the same way for every Model, and 16,000 characters is about 4,000 tokens for the lineup's
+  English-text tokenizers.
+- **The Turn message template gets the tighter limit.** It is sent with every model call, so its
+  length multiplies through a Game's cost far more than the system prompt's does.
+- **A blank Change note is a request error.** The rule is now checked where the request is read, so
+  the client gets the field name, the same as for every other field rule.
+
+**Rejected:** no limits (a pasted file could become a Harness version and make every model call
+fail or cost a lot); limits in tokens (they would differ by Model and need a tokenizer per
+Provider); a database column limit only (the error would arrive late and without a field name).

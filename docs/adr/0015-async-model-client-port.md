@@ -46,3 +46,23 @@ synchronous signature, and no loop code existed yet (grill review 2026-12-04, fi
   are async too.
 - Database access stays synchronous SQLAlchemy for now. If it ever blocks the loop noticeably, it moves to
   a worker thread or to SQLAlchemy's async engine; that would be a new ADR.
+
+## Amendment (2026-12-08, #149): asyncio only at two edges
+
+The standards audit (`docs/reviews/2026-12-standards-audit.md`, ADR-0015 row) found the Game worker,
+in the application layer, sleeping with `asyncio.sleep` and running the stale-Game sweep with
+`asyncio.to_thread`. It now uses `anyio.sleep` and `anyio.to_thread.run_sync`, and
+`backend/tests/test_dependency_rule.py` fails if any module under `application/` imports `asyncio`.
+
+asyncio stays allowed in exactly two places, because the code there is bound to asyncio anyway:
+
+- **The hosting edge:** the FastAPI lifespan in `main.py` starts the worker with
+  `asyncio.create_task` and cancels it on shutdown. Starlette's lifespan runs on asyncio, and the
+  anyio equivalent (a task group spanning the `yield`) would change how a failing worker shows up at
+  shutdown for no gain.
+- **The python-chess engine adapter** (`adapters/engine/stockfish.py`): `chess.engine` is built on
+  asyncio (subprocess transports, `asyncio.timeout`, an `asyncio.Lock` around the one Engine
+  process), so wrapping it in anyio primitives would only hide which library it really needs.
+
+Everything else, including any new application code, is written against anyio. Running on anyio's
+asyncio backend changes nothing at run time: the same event loop runs the same code.

@@ -12,11 +12,11 @@ Their exact text is part of the Tool set version (docs/thesis/experiments.md).
 """
 
 import json
-from collections.abc import Iterable, Mapping
-from typing import Any
+from collections.abc import Iterable
 
 import chess
 
+from kingsturn.application.ports.json_value import JsonObject
 from kingsturn.application.ports.tools import ServerRefusal, ToolSession
 from kingsturn.application.tool_call_outcome import (
     AcceptedMove,
@@ -26,9 +26,11 @@ from kingsturn.application.tool_call_outcome import (
     ToolCallOutcome,
     ValidToolCall,
 )
-from kingsturn.domain.chess_rules import MoveRejected, read_move
+from kingsturn.domain.board_facts import Attacker, attackers, material, occurrences
+from kingsturn.domain.chess_rules import MoveRejected, Termination, game_outcome, read_move
 from kingsturn.domain.harness import TurnBudget
-from kingsturn.domain.opening_book import lichess_opening_book
+from kingsturn.domain.opening_book import OpeningBook
+from kingsturn.domain.sides import side_name
 
 MALFORMED = "Malformed tool call: "
 NOTE_SHOWN = "It will be shown in your next turn message."
@@ -57,7 +59,7 @@ def _malformed(reason: str) -> MalformedToolCall:
     return MalformedToolCall(result=f"{MALFORMED}{reason}", reason=reason)
 
 
-def _json_object(text: str) -> Mapping[str, Any] | None:
+def _json_object(text: str) -> JsonObject | None:
     try:
         value = json.loads(text)
     except json.JSONDecodeError:
@@ -65,8 +67,8 @@ def _json_object(text: str) -> Mapping[str, Any] | None:
     return value if isinstance(value, dict) else None
 
 
-class TurnTools:
-    """Tool functions bound to the position of one Turn."""
+class BoardTurnTools:
+    """The ``TurnTools`` of one Turn, computed from its board: the rules of chess, no engine."""
 
     def __init__(
         self, board: chess.Board, max_note_chars: int = TurnBudget().max_note_chars
@@ -102,7 +104,7 @@ class TurnTools:
             rows.append(f"{rank + 1} {cells} {rank + 1}")
         rows.append(files)
         rows.append(
-            f"{_side(self._board.turn)} to move. "
+            f"{side_name(self._board.turn)} to move. "
             "Uppercase is White, lowercase is Black, . is empty."
         )
         return ValidToolCall("\n".join(rows))
@@ -127,24 +129,29 @@ class TurnTools:
         return ValidToolCall(self._board.root().variation_san(self._board.move_stack))
 
     def get_game_state(self) -> ToolCallOutcome:
-        """Side to move, check, castling rights, en passant, repetitions, clock and material."""
+        """Side to move, check, castling rights, en passant, repetitions, clock and material.
+
+        A ninth line, the status line ``try_move`` gives, is added only when the Game is over here.
+        """
         board = self._board
         en_passant = None
         if board.ep_square is not None and board.has_legal_en_passant():
             en_passant = chess.square_name(board.ep_square)
+        ending = _ending(board)
         return ValidToolCall(
             "\n".join(
                 [
-                    f"Side to move: {_side(board.turn)}",
+                    f"Side to move: {side_name(board.turn)}",
                     f"Move number: {board.fullmove_number}",
                     f"In check: {'yes' if board.is_check() else 'no'}",
                     f"Castling rights: White {_castling(board, chess.WHITE)}; "
                     f"Black {_castling(board, chess.BLACK)}",
                     f"En passant square: {en_passant or 'none'}",
-                    f"Times this position has occurred: {_occurrences(board)}",
+                    f"Times this position has occurred: {occurrences(board)}",
                     f"Halfmove clock (50-move rule): {board.halfmove_clock}",
                     "Material (P=1, N=3, B=3, R=5, Q=9): "
-                    f"White {_material(board, chess.WHITE)}, Black {_material(board, chess.BLACK)}",
+                    f"White {material(board, chess.WHITE)}, Black {material(board, chess.BLACK)}",
+                    *([ending] if ending is not None else []),
                 ]
             )
         )
@@ -159,9 +166,11 @@ class TurnTools:
         san = after.san(chosen.move)
         after.push(chosen.move)
         if after.legal_moves.count() == 0:
-            replies = f"{_side(after.turn)} has no legal replies."
+            replies = f"{side_name(after.turn)} has no legal replies."
         else:
-            replies = f"{_side(after.turn)}'s legal replies {_san_list(after, after.legal_moves)}"
+            replies = (
+                f"{side_name(after.turn)}'s legal replies {_san_list(after, after.legal_moves)}"
+            )
         return ValidToolCall(
             "\n".join([f"After {san}:", f"FEN: {after.fen()}", _status(after), replies])
         )
@@ -179,8 +188,8 @@ class TurnTools:
                 "\n".join(
                     [
                         f"{name}: empty",
-                        f"Controlled by White{_attackers(board, chess.WHITE, target)}",
-                        f"Controlled by Black{_attackers(board, chess.BLACK, target)}",
+                        f"Controlled by White{_attackers_text(board, chess.WHITE, target)}",
+                        f"Controlled by Black{_attackers_text(board, chess.BLACK, target)}",
                     ]
                 )
             )
@@ -188,9 +197,9 @@ class TurnTools:
         return ValidToolCall(
             "\n".join(
                 [
-                    f"{name}: {_side(owner)} {chess.piece_name(piece.piece_type)}",
-                    f"Attacked by {_side(opponent)}{_attackers(board, opponent, target)}",
-                    f"Defended by {_side(owner)}{_attackers(board, owner, target)}",
+                    f"{name}: {side_name(owner)} {chess.piece_name(piece.piece_type)}",
+                    f"Attacked by {side_name(opponent)}{_attackers_text(board, opponent, target)}",
+                    f"Defended by {side_name(owner)}{_attackers_text(board, owner, target)}",
                 ]
             )
         )
@@ -211,9 +220,9 @@ class TurnTools:
             truncated=True,
         )
 
-    def lookup_opening(self) -> ToolCallOutcome:
-        """The opening book's name for this position and its book moves (ADR-0009 exception)."""
-        found = lichess_opening_book().lookup(self._board)
+    def lookup_opening(self, book: OpeningBook) -> ToolCallOutcome:
+        """``book``'s name for this position and its book moves (ADR-0009 exception, ADR-0025)."""
+        found = book.lookup(self._board)
         if found is None:
             return ValidToolCall("Not in the opening book.")
         if found.opening is None:
@@ -223,13 +232,6 @@ class TurnTools:
         if not found.book_moves:
             return ValidToolCall(f"{heading}\nBook moves: none, the book ends here.")
         return ValidToolCall(f"{heading}\nBook moves {_san_list(self._board, found.book_moves)}")
-
-
-def _side(color: chess.Color) -> str:
-    return "White" if color == chess.WHITE else "Black"
-
-
-PIECE_VALUES = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9}
 
 
 def _castling(board: chess.Board, color: chess.Color) -> str:
@@ -244,73 +246,47 @@ def _castling(board: chess.Board, color: chess.Color) -> str:
     return " and ".join(sides) or "none"
 
 
-def _occurrences(board: chess.Board) -> int:
-    """How often the current position has occurred in this Game, counting it now.
-
-    Positions are compared by their EPD (placement, side to move, castling rights and a legal en
-    passant square), the same things the repetition rule compares.
-    """
-    current = board.epd()
-    earlier = board.copy()
-    count = 1
-    while earlier.move_stack:
-        earlier.pop()
-        count += earlier.epd() == current
-    return count
-
-
-def _material(board: chess.Board, color: chess.Color) -> int:
-    return sum(
-        value * len(board.pieces(piece_type, color)) for piece_type, value in PIECE_VALUES.items()
-    )
-
-
 DRAW_REASONS = {
-    chess.Termination.STALEMATE: "stalemate",
-    chess.Termination.INSUFFICIENT_MATERIAL: "insufficient material",
-    chess.Termination.SEVENTYFIVE_MOVES: "the 75-move rule",
-    chess.Termination.FIVEFOLD_REPETITION: "fivefold repetition",
+    Termination.STALEMATE: "stalemate",
+    Termination.INSUFFICIENT_MATERIAL: "insufficient material",
+    Termination.THREEFOLD_REPETITION: "threefold repetition",
+    Termination.FIFTY_MOVES: "the fifty-move rule",
 }
 
 
 def _status(board: chess.Board) -> str:
-    """Whether the game would be over in ``board`` by the rules alone, else who moves and check."""
-    outcome = board.outcome()
-    if outcome is not None and outcome.winner is not None:
-        return f"Status: checkmate. {_side(outcome.winner)} wins."
-    if outcome is not None:
-        return f"Status: {DRAW_REASONS[outcome.termination]}. The game is drawn."
+    """How the Game would end in ``board`` (``game_outcome``), else who moves and check."""
+    ending = _ending(board)
+    if ending is not None:
+        return ending
     check = "in check" if board.is_check() else "not in check"
-    return f"Status: {_side(board.turn)} to move, {check}."
+    return f"Status: {side_name(board.turn)} to move, {check}."
 
 
-def _attackers(board: chess.Board, color: chess.Color, target: chess.Square) -> str:
-    """`` (count): piece square, ...`` for ``color``'s pieces attacking ``target``, or ``: none``.
+def _ending(board: chess.Board) -> str | None:
+    """The status line of a Game that is over in ``board``, by the same rule that ends the Game."""
+    outcome = game_outcome(board)
+    if outcome is None:
+        return None
+    if outcome.winner is not None:
+        return f"Status: checkmate. {side_name(outcome.winner)} wins."
+    return f"Status: {DRAW_REASONS[outcome.termination]}. The game is drawn."
 
-    A piece pinned to its own king is still listed, marked as pinned. A pawn that can legally take
-    the pawn on ``target`` en passant is listed too, marked as such, although it does not attack
-    the square itself.
-    """
-    placement = board.piece_map()
-    pieces = []
-    for origin in board.attackers(color, target):
-        piece_type = placement[origin].piece_type
-        pin = " (pinned to its king)" if board.is_pinned(color, origin) else ""
-        pieces.append(f"{chess.piece_name(piece_type)} {chess.square_name(origin)}{pin}")
-    if color == board.turn:
-        for move in board.legal_moves:
-            if board.is_en_passant(move) and _en_passant_victim(board) == target:
-                pieces.append(f"pawn {chess.square_name(move.from_square)} (en passant)")
+
+def _attackers_text(board: chess.Board, color: chess.Color, target: chess.Square) -> str:
+    """`` (count): piece square, ...`` for ``color``'s attackers of ``target``, or ``: none``."""
+    pieces = [_attacker_text(attacker) for attacker in attackers(board, color, target)]
     if not pieces:
         return ": none"
     return f" ({len(pieces)}): {', '.join(pieces)}"
 
 
-def _en_passant_victim(board: chess.Board) -> chess.Square | None:
-    """The square of the pawn that just moved two squares, if it can be taken en passant."""
-    if board.ep_square is None:
-        return None
-    return board.ep_square - 8 if board.turn == chess.WHITE else board.ep_square + 8
+def _attacker_text(attacker: Attacker) -> str:
+    """``knight e2``, marked ``(pinned to its king)`` or ``(en passant)`` where that applies."""
+    mark = " (pinned to its king)" if attacker.pinned else ""
+    if attacker.en_passant:
+        mark = " (en passant)"
+    return f"{chess.piece_name(attacker.piece_type)} {chess.square_name(attacker.square)}{mark}"
 
 
 def _san_list(board: chess.Board, moves: Iterable[chess.Move]) -> str:

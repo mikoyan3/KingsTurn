@@ -1,7 +1,7 @@
 # Architecture overview
 
 Current-state description of the system, structured after [arc42](https://arc42.org) (trimmed) with
-[C4](https://c4model.com) diagrams in Mermaid. Sections marked _TBD_ are filled as features land.
+[C4](https://c4model.com) diagrams in Mermaid. It is updated in the same PR as the code it describes.
 Decisions and their rationale live in [`../adr/`](../adr/); this page describes *what is*, not *why*.
 
 ## 1. Goals
@@ -11,9 +11,11 @@ and **Tournaments**, and compare them on results, move quality, legality, cost a
 
 Quality goals, in priority order:
 
-1. **Reproducibility** — every Run is fully traceable (Agent/Harness versions, prompts, tool calls, seeds).
+1. **Reproducibility** — every Game of an Experiment is fully traceable (Agent/Harness versions, prompts,
+   tool calls, seeds).
 2. **Extensibility** — adding a Provider, Tool or metric touches one adapter, not the core.
-3. **Cost control** — token spend is bounded per Run and visible.
+3. **Cost control** — token spend is bounded per Turn (Turn budget), per Experiment and globally
+   (Spending caps, ADR-0027), and visible.
 4. **Usability** — results are explorable in the UI without SQL.
 
 ## 2. Constraints
@@ -25,7 +27,7 @@ Quality goals, in priority order:
 
 ```mermaid
 flowchart LR
-    researcher([Researcher]) -->|configures runs, explores results| kt[KingsTurn]
+    researcher([Researcher]) -->|configures Experiments, queues Games, explores results| kt[KingsTurn]
     kt -->|prompts + tools| providers[(AI providers<br/>Microsoft Foundry, others)]
     kt -->|evaluates positions| engine[[Chess engine<br/>Stockfish]]
     gh[GitHub] -->|CI/CD| azure[(Azure)]
@@ -38,22 +40,26 @@ flowchart LR
 flowchart TB
     subgraph Azure["Azure (francecentral)"]
         web[Web<br/>nginx: React SPA + /api proxy<br/>Container App, public]
-        api[API<br/>FastAPI<br/>Container App, internal only]
-        runner[Run executor<br/>Container Apps Job]
-        db[(PostgreSQL<br/>Flexible Server)]
+        api[API<br/>FastAPI + Game worker + Stockfish Referee<br/>Container App, internal only]
+        migrate[Migration job<br/>Container Apps Job]
         kv[Key Vault]
         ai[Microsoft Foundry<br/>model deployments]
     end
+    db[(PostgreSQL<br/>Flexible Server<br/>polandcentral)]
     browser([Browser]) -->|HTTPS| web
     web -->|/api/* HTTP inside environment| api
-    api --> db
-    api -->|start Run| runner
-    runner --> db
-    runner -->|model calls| ai
-    runner -->|MCP tools| mcp[KingsTurn MCP server<br/>in-process / sidecar]
+    api -->|Games queue, traces, Evaluations| db
+    api -->|model calls| ai
+    api -->|MCP tools, in-process per Turn| api
+    migrate -->|Alembic, before each rollout| db
     api -.secrets.-> kv
-    runner -.secrets.-> kv
 ```
+
+The Game worker runs as a background task of the API process (ADR-0019): `POST /api/games` and
+`POST /api/experiments/{id}/game-pairs` only queue Games, and the worker claims and plays them one at a
+time, then has the Referee evaluate each finished Game. Moving the worker into a Container Apps Job of
+its own is a later ticket (#35). PostgreSQL lives in `polandcentral` because the B1ms tier was not
+available in France Central.
 
 The browser only ever talks to one origin (the web app); nginx forwards `/api/*` to the API, so there is
 no CORS configuration and the API is not exposed to the internet.
@@ -68,58 +74,132 @@ plus `web-prod` (the exact nginx image deployed to Azure) under the `prod` profi
 
 ```
 backend/src/kingsturn/
-  domain/        pure, no I/O. chess_rules: reading moves, endings, replay (done);
-                 games: GameStatus, GameSeats (who plays whom, from which position),
-                 GameEnding (how a Game is closed: decided, or aborted);
-                 turns: Turn records, start_turn (the Turn for the side to move);
-                 Agent, Harness, metrics                                          (TBD)
-  application/   agent_loop (one Turn), game_lifecycle (the Game lifecycle: claims, Turns, closing
-                 a Game for a reason, the orphaned-Game sweep, its PGN), game_runner (the play loop of
-                 one Game), game_worker (schedules, polls, logs; plays queued Games), turn_tools (Tool
-                 functions, each returning a Tool call outcome), tool_call_outcome (the outcome types);
+  main.py        create_app(settings, AppDependencies): builds the repositories, the Model client,
+                 the Referee and the Clock once, installs the routers and the Problem Details
+                 handlers, and runs the Game worker in its lifespan
+  config.py      Settings from KINGSTURN_* environment variables
+  observability.py  JSON logging, RequestIdMiddleware (#47)
+  domain/        pure, no I/O (python-chess only).
+                 chess_rules: reading moves (Illegal move kinds, Notation mismatch), endings, replay;
+                 board_facts: what the Observe and Calculate Tools report (material, repetitions,
+                 attackers); sides: how a side is named;
+                 games: GameStatus, GameSeats, GameEnding, schedule_game_pairs / schedule_round_robin;
+                 turns: the Turn record and its trace (TurnOutcome, ToolCallValidity,
+                 InfrastructureEventKind), start_turn;
+                 harness: Harness version, Agent, Turn budget, the Turn message; harness_diff;
+                 text_tool_calls: the `text` Tool-call protocol's parser; pricing: Price tables;
+                 spending: the Spending caps check; opening_suite; opening_book (parses and looks up);
+                 referee: Referee settings; move_quality: Move quality metrics v1;
+                 evaluations: the Evaluation set of a Game
+  application/   agent_loop (one Turn), model_call_recording (one model call's trace records),
+                 text_protocol (what the Model is told under `text`), turn_tools (BoardTurnTools:
+                 the Tool functions, each returning a Tool call outcome), tool_call_outcome (the
+                 five outcome types); game_runner (the play loop of one Game), game_lifecycle (the
+                 Game lifecycle: claims, Turns, closing a Game for a reason, the orphaned-Game sweep,
+                 its PGN), game_worker (schedules, polls, logs; plays queued Games, then evaluates
+                 them); game_queue (queueing Games and Game pairs, with seeds and idempotency keys),
+                 spending_guard (may the next queued Game start?), game_evaluation (GameEvaluator:
+                 a finished Game judged by the Referee), harness_versions (preview, new version);
                  game_read_model (the Game read model: a Game with its Turns and their trace, read
                  back with its totals, #105);
-                 ports: ModelClient (async, ADR-0015), ToolServer (over the Toolbox abstraction),
-                 Configuration- and GameRepository (the writes, and read_game returning the read model;
-                 list_experiments returning ExperimentReadModel, #106)
+                 ports/: model_client (ModelClient, async, ADR-0015), tools (ToolServer, ToolSession,
+                 TurnTools), games (ConfigurationRepository with list_experiments returning
+                 ExperimentReadModel, #106; GameRepository with read_game returning the read model;
+                 GameQueue; SpendRepository, the spend the Spending caps read), evaluations
+                 (EvaluationRepository), harness_versions (HarnessVersionRepository), referee
+                 (Referee), clock (Clock), pages (UnknownCursor: lists read a page at a time),
+                 json_value (JsonValue / JsonObject)
   adapters/
-    http/        FastAPI routers: health, experiments + games (start; read: the Game read model as JSON).
-                 Repositories come from app.state only; no persistence tables are imported (ADR-0022)
-    providers/   Foundry ModelClient (one OpenAI-compatible endpoint for all Models)
-                 + model-access check command
+    http/        FastAPI routers, all under /api: health, games (Experiments; start and read a Game:
+                 the Game read model as JSON), queue (Game pairs, their estimate, the queue status,
+                 stop and resume), evaluations (evaluate a Game, list its Evaluation sets),
+                 harness_versions (list, read, preview, new version, diff, export).
+                 game_responses.py: the response models of games, queue and harness_versions (#165).
+                 dependencies.py: repositories, clock, Model client and Referee as typed Depends
+                 providers, the only reader of app.state (#150); no persistence tables are imported
+                 (ADR-0022). problems.py: every error as RFC 9457 Problem Details with a code
+                 (ADR-0029). pages.py: `limit` / `cursor` and the `Link` header; idempotency.py:
+                 the Idempotency-Key header (#166, ADR-0031).
+                 Handlers are thin: validate, call one application function, respond; the rules
+                 (e.g. queue_single_game's Experiment membership) live in the application (#164)
+    providers/   Foundry ModelClient (one OpenAI-compatible endpoint for all Models; its HTTP
+                 client is closed by the lifespan at shutdown, #164)
+                 + model-access check command (check.py)
     mcp/         KingsTurn MCP server (MCP SDK v2), one per Turn, served in-process;
                  also runs standalone over stdio (`python -m kingsturn.adapters.mcp`)
-    persistence/ SQLAlchemy engine, tables, repositories, Alembic migrations (in-package),
-                 seeded Slice 1 configuration (run after every migration)
-    engines/     Stockfish via python-chess UCI                                 (TBD)
+    engine/      StockfishReferee: the Referee port over python-chess UCI (#125, ADR-0023)
+    opening_book.py  reads the vendored Lichess Opening book (opening_book_data/, ADR-0025)
+    persistence/ database.py (SQLAlchemy engine, the one session factory, health), orm.py and
+                 tables.py, Alembic migrations (in-package), seed.py: seeded Slice 1 configuration
+                 (run after every migration).
+                 repositories/: one class per port (#165): SqlGameRepository (games.py, with
+                 turn_rows.py writing and game_reads.py reading), SqlGameQueue (game_queue.py),
+                 SqlSpendRepository (spend.py), SqlEvaluationRepository (evaluations.py),
+                 SqlConfigurationRepository (configuration.py, also the Harness version repository);
+                 rows.py (shared row mapping), pages.py (keyset pages); main.py wires each
 ```
 
-Dependency rule: `adapters → application → domain`, never the reverse.
+Dependency rule: `adapters → application → domain`, never the reverse. `tests/test_dependency_rule.py`
+reads the import graph (#163): the domain imports only itself, the standard library and python-chess;
+the application imports only the domain, itself (its ports included), the standard library, anyio
+(ADR-0015) and python-chess. No SDK (Pydantic, httpx, SQLAlchemy, FastAPI, MCP) reaches either layer.
 
 ### Frontend
 
 A React SPA (ADR-0002, ADR-0014); conventions in the `kingsturn-ui` project skill.
 
+The code is organised by feature (CODING_STANDARDS ARCH-2, #155):
+
 ```
 frontend/src/
-  App.tsx              providers (TanStack Query) + client-side routes (React Router); the Game
-                       viewer is loaded on demand (React.lazy)
-  api/                 fetch client + one TanStack Query hook per endpoint
-                       (useHealth, useExperiments, useGame: polls while the Game is queued or running;
-                       useEvaluations: the Game's Evaluation sets once it has ended;
-                       useQueueStatus: polls while a Game is running or queued; useQueueControl)
-  components/ui/       shadcn/ui primitives, generated by the shadcn CLI (button, collapsible, chart,
-                       switch)
-  components/layout/   app shell: header, main navigation, API status, Game queue status line
-  components/game/     GameBoard (the only react-chessboard user), MoveList, TurnTrace, GameSummary,
-                       WinningChancesGraph (Recharts via the shadcn chart)
-  pages/               one component per screen: Experiments (/), Harnesses, Models, Spending, Compare,
-                       Game viewer (/games/:gameId)
-  lib/format.ts        the one display formatter: DD-MM-YYYY dates, 24 h times, USD, grouped numbers
-  lib/replay.ts        a Game as the viewer shows it: position, last move and ghost arrows per Turn
-  lib/moveClasses.ts   the fixed symbol and spoken name of each move class (!!, ★, ?!, ?, ??)
+  app/                 main.tsx; App.tsx: providers (TanStack Query) + client-side routes (React
+                       Router), the Game viewer loaded on demand (React.lazy); AppShell (header, main
+                       navigation), ScreenErrorBoundary, ApiStatus + its useHealth hook (health.ts);
+                       placeholders/ for the Models, Spending and Compare screens until their tickets
+  features/
+    games/             index.ts · GameViewerPage (/games/:gameId) · api/ (games.ts: useGame, polls
+                       while the Game is queued or running; game.ts: the response parsed into status
+                       and Turn-outcome unions; evaluations.ts: useEvaluationSets, the Game's
+                       Evaluation sets once it has ended) · components/ (GameBoard, the only
+                       react-chessboard user; MoveList, TurnTrace, GameSummary, WinningChancesGraph) ·
+                       replay.ts (a Game as the viewer shows it) · useMoveSelection.ts · toolCalls.ts
+                       (the one-line tool call summary) · moveClasses.ts (the fixed move-class symbols)
+    harness-versions/  index.ts · HarnessesPage · api.ts (Harness version hooks, the TurnBudget type)
+                       · components/ (list, form, preview, comparison) · draft.ts (the form's
+                       draft, checked with the generated NewHarnessVersionRequest schema, #159)
+    queue/             index.ts · QueueStatusLine (the Game queue in the app shell) · api.ts
+                       (useQueueStatus: polls while a Game is running or queued; useQueueControl)
+    experiments/       index.ts · ExperimentsPage (/) · api.ts (useExperiments)
+  shared/              api/client.ts (the fetch client: every response parsed by its schema) ·
+                       api/contract.ts (the generated API contract's schemas and types; the files
+                       themselves are in api/generated/, written by `npm run generate:api`, ADR-0030) ·
+                       lib/format.ts (the one display formatter:
+                       DD-MM-YYYY dates, 24 h times, USD, grouped numbers) · lib/unreachable.ts
+                       (exhaustive switches) · lib/utils.ts ·
+                       components/Page.tsx (the screen layout) · ui/ (shadcn/ui primitives, generated
+                       by the shadcn CLI)
+  test/                setup.ts (starts MSW) · server.ts (the MSW server, its default handlers, and
+                       recordRequests) · fixtures/ (one typed fixture per API resource) · nth.ts
   index.css            Tailwind v4 + theme tokens (shadcn CSS variables, light/dark, glass utilities)
 ```
+
+- **Feature entry points:** each feature's `index.ts` is its only public surface. Code outside the
+  feature imports `@/features/<name>`; inside it, files import each other with relative paths.
+  `no-restricted-imports` in `eslint.config.js` rejects a path past a feature's name
+  (`@/features/games/replay.ts`) and a relative path that climbs into another feature, and
+  `eslint.config.test.ts` checks the rule itself; `npm run lint` runs it in CI and in
+  `scripts/check.sh`. Features may depend on each other only through those entry points and without
+  cycles: today `games` → `experiments`, `harness-versions`, and `experiments` →
+  `harness-versions`. `games` is loaded only by `App.tsx`'s dynamic `import('@/features/games')`
+  (code splitting below); other code may take its types (`import type`) but not its values. Code moves to `shared/` only once two
+  features need it (ARCH-6). New screens (models, spending, compare) become features of their own.
+- **Frontend gates** (#158): both tsconfigs are `strict` with `noUncheckedIndexedAccess` and
+  `exactOptionalPropertyTypes` (`npm run typecheck`); ESLint runs `typescript-eslint`
+  `strictTypeChecked` (type-aware, through the TypeScript project service) and the `jsx-a11y`
+  recommended rules (`npm run lint`); Prettier checks the formatting (`npm run format:check`). CI and
+  `scripts/check.sh` run all three. Two `strictTypeChecked` options are loosened in
+  `eslint.config.js`, each with its reason: numbers in template strings, and void calls in arrow
+  shorthands. `eslint.config.test.ts` checks that the a11y and type-aware rules fire.
 
 - **Theme:** light and dark token sets in `index.css`; dark applies under `prefers-color-scheme: dark`,
   so the UI follows the system setting. Buttons are glass (`glass` / `glass-primary` utilities); the
@@ -139,16 +219,28 @@ frontend/src/
   only the first two (plus the Rolldown runtime). A new library used by one heavy screen belongs in a group
   of its own the same way; check `dist/index.html`'s `modulepreload` links after a build.
 - **Game viewer (#20):** reads `GET /api/games/{id}` and `GET /api/experiments` (for the Turn budget).
-  `lib/replay.ts` turns the Game into one entry per Turn: the position after it (chess.js applies the
+  `api/game.ts` parses the response into unions derived from the generated schemas (#159): the
+  generated `GameResponse` first, then the variant its `status` names (queued/running with
+  `turn_in_progress`; finished with `result`, `termination` and `finished_at`; aborted), and each Turn
+  by its `outcome` (a Move with `move_uci` and `move_san`, a Forfeit with `forfeit_reason`, an aborted
+  Turn with neither). Switches over these end in `unreachable()` (`shared/lib/unreachable.ts`), so a
+  new outcome or status is a compile error until it is handled. `turn.test.ts` is a type test that
+  `tsc` checks.
+  `replay.ts` turns the Game into one entry per Turn: the position after it (chess.js applies the
   played move to the Turn's FEN), the last move's squares, and one ghost arrow per Illegal move attempt
   it can place. UCI names both squares; SAN names the target and a piece type, so the origin is the one
   own piece of that type the SAN's file or rank allows; an attempt that is unreadable, names no piece or
   could mean several pieces gets no arrow (it is still in the Turn trace). The board is `inert` (its
   pieces are focusable in react-chessboard) and repeats position, last move and ghost arrows as
-  screen-reader text. The viewer follows the newest move until the user picks an earlier one.
-- **Move quality in the viewer (#126):** once the Game has ended, `useEvaluations` reads
+  screen-reader text. The viewer follows the newest move until the user picks an earlier one
+  (`useMoveSelection`, which also owns the ← / → keys).
+- **Move quality in the viewer (#126):** once the Game has ended, `useEvaluationSets` reads
   `GET /api/games/{id}/evaluations`; while none exists it re-fetches every 10 s, at most 30 times, since the
-  worker scores a Game shortly after it ends and a Game that is never scored must not keep the API awake.
+  worker evaluates a Game shortly after it ends and a Game that is never evaluated must not keep the API
+  awake. The response is parsed with the generated `zEvaluationSetResponse` (ADR-0030); each judged Move
+  carries its Evaluations as `best_evaluation`, `second_evaluation` and `evaluation_after` (#170, #171),
+  and each Evaluation becomes `{ kind: 'centipawns', centipawns }` or `{ kind: 'mate', mate }` (#159); one
+  with both or neither set breaks the contract.
   The newest set is shown; a select lists every set (date, Engine, nodes) to compare a re-evaluation.
   From the shown set: the move list marks each judged move with its class symbol (a screen reader hears the
   class name instead); the **Game summary** above the board gives the result, how the Game ended (with the
@@ -170,17 +262,26 @@ seed per Game (`AppDependencies.seed_source`, pinned in tests) and stores the ba
 `GameRepository.queue_games` in one transaction. The worker claims by queue time, then
 `games.queue_number`, so a batch plays in the order it was scheduled. `GET /api/queue` serves the
 running Game, the number queued, the spend so far (the sum of every priced model call) and the stop
-request. The app shell's status line (`components/layout/QueueStatusLine.tsx`) shows it and polls every
+request. The app shell's status line (`features/queue/QueueStatusLine.tsx`) shows it and polls every
 3 s only while a Game is running or queued, so an idle API can scale to zero. The Game's seed goes with
 every model request of its Turns. The Foundry adapter puts it on the wire only for deployments in
 `SEED_ACCEPTED_BY`.
+
+Both queueing POSTs (`/api/games` and `/game-pairs`) take an optional `Idempotency-Key` header
+(#166, ADR-0031; `adapters/http/idempotency.py`). `application/game_queue.py` fingerprints what the
+request asks for and passes key and fingerprint to `GameRepository.queue_games`, which stores them
+with the queued Games' ids in table `idempotency_keys` (migration `0014`) in the queueing transaction.
+A repeat returns the stored ids, so the route answers the first response and nothing is queued; a key
+stored with another fingerprint raises `IdempotencyKeyReused` (422 `idempotency_key_reused`). Two
+requests with one key at once queue once: the second's `INSERT … ON CONFLICT DO NOTHING` waits for
+the first's transaction.
 
 ### Spending caps (#27, ADR-0027)
 
 Before each claim the worker asks `SpendingGuard` (`application/spending_guard.py`) about the next
 queued Game. The guard reads the Game's seats (`GameQueue.next_queued`), the spend of its Experiment
-and of all Games (`spend_usd`), its Agents' measured cost per Turn (`measured_cost_per_turn`) and the
-Experiment's cap (configuration port). It leaves the arithmetic to `domain/spending.py`
+and of all Games (`SpendRepository.spend_usd`), its Agents' measured cost per Turn
+(`SpendRepository.measured_cost_per_turn`) and the Experiment's cap (configuration port). It leaves the arithmetic to `domain/spending.py`
 (`estimate_game_cost`, `check_spending_caps`). A reason means the worker claims nothing, and so does an
 empty queue at the moment of the check, so a Game queued in between is never claimed unchecked.
 `GET /api/queue` asks the same guard and serves the reason as `held_reason`; the status line shows it
@@ -210,7 +311,7 @@ sequenceDiagram
     participant R as Game runner
 
     C->>A: start a Game (Experiment, two Agents)
-    A->>DB: queue_game → status queued
+    A->>DB: queue_games → status queued
     A-->>C: 201 {id, status: queued}
     loop every poll interval while nothing is queued
         W->>L: claim_next
@@ -355,40 +456,75 @@ flowchart LR
 
 - **Write.** The Agent loop builds a `TurnRecord` (`domain/turns.py`); the Game lifecycle stores it through
   `GameRepository.add_turn` or `close_game`. The Postgres adapter maps the record to rows in
-  `adapters/persistence/repositories.py`. Every text field passes NUL replacement (ADR-0017), and the row
+  `adapters/persistence/repositories/turn_rows.py`. Every text field passes NUL replacement (ADR-0017), and the row
   carries its `nul_replaced` flag. The Turn totals (model call count, attempt counts, token sums) are stored
   as columns, as before; ADR-0021 keeps them.
 - **Storage to read model.** `GameRepository.read_game(game_id)` returns a `GameReadModel`
   (`application/game_read_model.py`): the Game header, its two Agents, status, result, termination, PGN,
   timestamps, and its Turns in ply order, each with its model calls, tool calls and infrastructure events
-  in sequence order. Rows become the read model in one place (`_game_read_model` in `repositories.py`).
+  in sequence order. Rows become the read model in one place (`game_read_model` in `repositories/game_reads.py`).
   The read model computes the derived values once: each Turn's cost (the sum of its model calls, unknown
   if any call is unpriced), the Game's cost (the sum of its Turns, with the same rule), and the sorted Price
   table versions used. The in-memory test double builds the same read model from its stored records.
   A running Game reads with the Turns stored so far.
-- **Read model to JSON.** `adapters/http/games.py` builds `GameResponse.of(read_model)`. It copies values
+- **Read model to JSON.** `adapters/http/games.py` builds `GameResponse.of(read_model)` (the model is in
+  `adapters/http/game_responses.py`). It copies values
   and enum strings and does no arithmetic, so the HTTP adapter imports no rows and computes no totals. The
   served JSON, its key order and the OpenAPI document are unchanged; the golden test
   `test_a_game_covering_every_trace_field_family_is_served_exactly_as_before` pins the JSON byte for byte.
 - **Adding a trace field** touches, in order: the domain record, the table and migration, the mapping in
-  `repositories.py` (with NUL replacement if it is text), the read model, and one line of the HTTP response.
+  `repositories/turn_rows.py` and `repositories/game_reads.py` (with NUL replacement if it is text), the read model, and one line of the HTTP response.
   No logic lives in the HTTP adapter.
 - **Configuration.** The same shape serves the configuration. `ConfigurationRepository.list_experiments()`
   returns `ExperimentReadModel` values (an Experiment's id, name and its Agents, which are domain values
   with their domain Harness version), oldest Experiment first. `GET /api/experiments` and the Agent and
   Harness version responses are built from them (`HarnessVersionResponse.of(version)`), so the HTTP
-  adapter holds no rows. The two repositories the HTTP adapter uses (configuration and Game) are set on
-  `app.state` in `main.py`; `tests/test_dependency_rule.py` keeps the HTTP adapter off the persistence
-  tables and SQL repositories (ADR-0022).
+  adapter holds no rows. The repositories the HTTP adapter uses are built in `main.py` and set on
+  `app.state`. Routes never read `app.state` themselves: they take typed `Depends` providers from
+  `adapters/http/dependencies.py` (`GamesDep`, `ConfigurationDep`, `ClockDep`, `ModelClientDep`, …),
+  which answer 503 when the app was built without a database, Model client or Referee (#150). Every
+  timestamp a route writes comes from `ClockDep`, and a test swaps any collaborator with
+  `app.dependency_overrides[provider]`. `tests/test_dependency_rule.py` keeps the HTTP adapter off the
+  persistence tables and SQL repositories (ADR-0022), and keeps `app.state`, the wall clock and other
+  modules' private names out of the routes.
+- **Paged lists (#166, ADR-0031).** `GET /api/experiments`, `GET /api/harness-versions` and
+  `GET /api/games/{id}/evaluations` take `limit` and `cursor` (`adapters/http/pages.py`). Without
+  `limit` they serve the whole list, as before. With it, the route asks the port for `limit + 1` items
+  after the cursor (`after=`, `application/ports/pages.py`) and, if more follow, sets a
+  `Link: <…>; rel="next"` header; the body stays an array. The SQL adapters page by keyset
+  (`repositories/pages.py`: the rows after the cursor's row in the list's unique order) and raise
+  `UnknownCursor` (422 `invalid_cursor`) for a cursor that names no item of the list.
+- **Errors (#151, ADR-0029).** Routes and dependencies raise the application's exceptions
+  (`NoSuchGame`, `CannotSchedule`, …) or the adapter's `NoDatabase` / `NoModelClient` / `NoReferee`;
+  they never raise an `HTTPException`. `adapters/http/problems.py` maps each exception class to a
+  `ProblemType` (status, title, `code`) in one table and installs the handlers in `create_app`, so every
+  error, a refused request body included, is `application/problem+json` with a stable `code`. Each route
+  lists the codes it can answer in its OpenAPI `responses`. The frontend's `shared/api/client.ts` throws
+  an `ApiError` carrying the `code` and a sentence for the UI; for `validation_failed` it also
+  carries each refused body field's message by path, so a form shows it at the field (#152).
+  Request text and list fields have maximum lengths (`MAX_*` constants beside the request models,
+  values in `docs/thesis/experiments.md`); the frontend reads them from the generated contract.
+- **The API contract (#156, ADR-0030).** The OpenAPI document FastAPI builds from the response and
+  request models is the one definition of the API. `scripts/dump_openapi.py` writes it to
+  `frontend/openapi.json` (no database needed), and `npm run generate:api` turns it into Zod schemas
+  with their inferred types (`frontend/src/shared/api/generated/zod.gen.ts`, Hey API's `openapi-ts`).
+  Both files are committed; `scripts/check_api_contract.sh` (CI's frontend job and
+  `scripts/check.sh`) regenerates them and fails on a difference. The frontend's fetch helpers take a
+  schema and return what it parsed; a response that breaks the contract throws a `ContractError` that
+  the screen's error state shows. A response model's enum fields use the domain enums, not `str`, so
+  the contract carries them.
 - **Harness versions (#28).** `HarnessVersionRepository` (`application/ports/harness_versions.py`) lists,
   reads and adds `HarnessVersionEntry` values: a domain `HarnessVersion` with its lineage (`based_on_id`,
   Change note, `created_at`). It has no update: a stored version never changes (ADR-0006).
-  `SqlConfigurationRepository` implements it, set on `app.state.harness_versions`.
+  `SqlConfigurationRepository` implements it; routes take it as `HarnessVersionsDep`.
   `application/harness_versions.py` previews a draft and stores a new version. Preview opens the app's
   real `ToolServer` for the draft's Tool set on the sample position, so the `text` system prompt lists
   exactly the Tools a Game would offer, and renders the Turn message with `render_turn_message`, as the
-  Game runner does. Saving first runs the preview, so a draft that could never be played (an unknown
-  Tool set, a template that does not render) is refused before it exists. The side-by-side diff and the
+  Game runner does. `render_turn_message` turns every error `str.format` can raise into one
+  `TurnMessageTemplateError`, so preview (422) and the Game runner (an aborted Turn with an
+  `internal_error` event) give the same reason for the same template (#154). Saving first runs the
+  preview, so a draft that could never be played (an unknown Tool set, a template that does not
+  render) is refused before it exists. The side-by-side diff and the
   settings table are pure domain functions (`domain/harness_diff.py`).
 
 ### The Turn in progress (#123, ADR-0024)
@@ -405,7 +541,7 @@ and never raises it into the Turn. The row also keeps the whole `TurnRecord` as 
 #131), returned by `running_games()` as `RunningGame.turn_in_progress`. When the stale-Game sweep aborts an
 orphaned Game, it stores that record (or an empty Turn, without one) as the interrupted Turn with the
 `orphaned` event; closing the Game deletes the snapshot. The Game viewer's "thinking…" indicator lists the snapshot's tool calls with the same
-one-line summary the Turn trace uses (`lib/toolCalls.ts`).
+one-line summary the Turn trace uses (`features/games/toolCalls.ts`).
 
 ### The Referee: evaluating a finished Game (#125, ADR-0023)
 
@@ -414,7 +550,11 @@ From the outside in:
 - **HTTP (`adapters/http/evaluations.py`):** `POST /api/games/{id}/evaluations` (body: `nodes`,
   `hash_mb`; defaults are Referee settings v1; one thread and MultiPV 2 always) evaluates during the
   request and returns `201` with the new set; `GET` lists every set, oldest first. `404` for an unknown
-  Game, `409` for one that is not finished, `503` without a database or a Referee.
+  Game, `409` for one that is not finished, `503` without a database or a Referee. Each judged Move
+  carries its Evaluations as `best_evaluation`, `second_evaluation` and `evaluation_after` (the old
+  `score` names were removed by the expand–contract rename, #169 to #171). The set's schema is
+  `EvaluationSetResponse`, built from the domain's `EvaluationSet`. The stored columns
+  (`best_centipawns`, `after_mate`, …) are unchanged.
 - **Worker (`application/game_worker.py`):** after a Game it played is over, it evaluates it with
   `referee_settings` (v1 in production) before claiming the next Game, and so does the start-up sweep
   for each Game it finishes. An aborted Game is skipped; a Referee failure is logged (`Game <id> could
@@ -422,21 +562,27 @@ From the outside in:
 - **Service (`application/game_evaluation.py`):** `GameEvaluator.evaluate(game_id, settings)` reads the
   Game through the Game repository port, replays its Moves from the start position, asks the `Referee`
   port once per position (none for a position where the Game is over), judges each Move with
-  `judge_move` and stores a new `GameEvaluation` through the `EvaluationRepository` port.
+  `judge_move` and stores a new `EvaluationSet` through the `EvaluationRepository` port.
 - **Domain:** `domain/move_quality.py` holds the metric definitions v1 (Winning chances, classes,
   Accuracy, centipawn loss, totals) as pure functions; `domain/referee.py` the Referee settings;
   `domain/evaluations.py` the Evaluation set values.
 - **Adapters:** `adapters/engine/stockfish.py` (`StockfishReferee`, python-chess UCI: one process, a
   lock, `ucinewgame` before every search, a 300 s bound per search, and a new process after any
-  failure) and `SqlGameRepository`, which implements both repository
-  ports (tables `evaluations` and `move_evaluations`, migration `0007`). `main.py` finds the binary via
-  `KINGSTURN_STOCKFISH_PATH`, the PATH or `/usr/games/stockfish`, and stops the Engine at shutdown.
+  failure) and `SqlEvaluationRepository`, which implements the Evaluation repository
+  port (tables `evaluations` and `move_evaluations`, migration `0007`). `main.py` takes the binary from
+  `Settings.stockfish_path` (`KINGSTURN_STOCKFISH_PATH`), else the adapter's `find_stockfish` looks on
+  the PATH and at `/usr/games/stockfish` (the adapter never reads the environment itself, #164), and
+  stops the Engine at shutdown. The evaluation routes check that a Game exists with the light
+  `GameRepository.game_status` query; the full read model is read only to evaluate it (#164).
 
 Tests, at the seams agreed for #125: `test_move_quality.py` (seam 2, hand-worked values),
 `test_game_evaluation.py` (the service with a scripted `FakeReferee` on the in-memory repository),
 `test_evaluation_repository_contract.py` (both adapters), worker tests in `test_game_worker.py`, and
 `test_evaluations_api.py` (seam 1, the real Stockfish and PostgreSQL; skipped locally without a binary,
-required in CI).
+required in CI). `test_evaluation_fields_api.py` (seam 1 with the scripted `FakeReferee`, so it runs
+without Stockfish) checks that the responses and the OpenAPI document carry the Evaluation field names
+and none of the removed `score` names (#169, #171). `test_evaluations_of_an_unknown_game_api.py` checks
+that an unknown Game answers 404 without its Turns being read (#164).
 
 ## 7. Deployment view
 
@@ -448,13 +594,13 @@ deployed API reports an up-to-date schema (ADR-0018).
 ### Illegal move kind (#79)
 
 `read_move` raises `MoveRejected(text, reason, kind)`; `kind` is a domain enum (`IllegalMoveKind`, seven
-stable snake_case values, see `docs/thesis/experiments.md`). `TurnTools.submit_move` returns an
+stable snake_case values, see `docs/thesis/experiments.md`). `BoardTurnTools.submit_move` returns an
 `IllegalMoveAttempt` outcome carrying that kind and reason, the Agent loop copies the kind into the
 `ToolCallRecord` of an `illegal_move` call, and the repository writes it to `tool_calls.illegal_move_kind`
 (nullable `text`, added by the expand-only migration `0005`, ADR-0018; `NULL` for every other call and
 for rows recorded earlier, which are not backfilled). `GET /api/games/{id}` returns it as
 `illegal_move_kind` on each tool call. The OpenAPI description of that field is generated from the
-enumeration (`_illegal_move_kind_description` in `adapters/http/games.py`, #106, ADR-0022), so the list
+enumeration (`_illegal_move_kind_description` in `adapters/http/game_responses.py`, #106, ADR-0022), so the list
 in the docs cannot drift from the code.
 
 ### Notation mismatch (#77, ADR-0020)
@@ -470,7 +616,9 @@ ADR-0018): `true`/`false` on that call, `NULL` on every other call and on rows r
 
 Each Tool classifies its own call. `application/tool_call_outcome.py` defines the outcome (CONTEXT.md):
 `ValidToolCall`, `IllegalMoveAttempt` (kind, reason), `AcceptedMove` (UCI and SAN move, Notation
-mismatch) and `MalformedToolCall` (reason), each with the result text the Model is told (#101, spec #90).
+mismatch), `MalformedToolCall` (reason) and `NoteWritten` (the Note and whether it was cut, #23), each
+with the result text the Model is told (#101, spec #90). The stored `validity` has a fourth value,
+`skipped`, that is not an outcome: the loop gives it to a call asked for after the Turn had ended.
 The Malformed classification is made by `run_tool_call` in `application/turn_tools.py`, once for every
 session: a call to a Tool that is not offered, arguments that are not a JSON object, and a call the server
 refuses (`ServerRefusal`, mapped to the same variant). None of these calls reaches a Tool. The message texts
@@ -478,18 +626,21 @@ are unchanged, and the `MALFORMED` prefix lives next to `run_tool_call`.
 
 The seam, from the outside in:
 
-- **Port (`application/ports/tools.py`):** `ToolServer.open(tools: Toolbox, tool_set)`. `Toolbox` is a
-  Protocol listing the Turn's Tool functions (today `submit_move`). The port does not name `TurnTools`.
+- **Port (`application/ports/tools.py`):** `ToolServer.open(tools: TurnTools, tool_set)`. `TurnTools` is
+  a Protocol listing the Turn's Tool functions, one per Tool name. The port does not name the concrete
+  `BoardTurnTools` (#169 renamed the port from `Toolbox`, a word the glossary avoids, and the class
+  after what it is: the Turn's Tools computed from its board).
   `ToolSession.call` returns a `ToolCallOutcome`, or a `ServerRefusal` when the server refused the call.
-- **Tools (`application/turn_tools.py`):** `TurnTools` holds the Turn's position and nothing else. It has
+- **Tools (`application/turn_tools.py`):** `BoardTurnTools` holds the Turn's position and nothing else. It has
   no flags; each call's outcome is its return value. `run_tool_call(session, name, raw_arguments)` is the
   one entry point the loop uses: it classifies the calls that never reach a Tool as Malformed tool calls
   and passes every other outcome through.
 - **Adapter (`adapters/mcp/server.py`):** the only code that knows MCP. Each Tool registration receives a
   `report` callable; a Tool passes its outcome to `report`, which keeps it for the session and returns
   its result text as the MCP result. The session returns the kept outcome, so the loop never parses text.
-  The Tool set registry (`STANDARD_TOOL_SETS`) is a parameter of `McpToolServer`; tests pass their own
-  Tool set to serve a Tool that is not a move. The standard sets are layered by composition (#22):
+  The Tool set registry is a parameter of `McpToolServer`; by default it is
+  `standard_tool_sets(lichess_opening_book())`, and tests pass their own Tool set to serve a Tool that is
+  not a move. The standard sets are layered by composition (#22):
   `observe_tool_set` registers the `bare` Tools and then the Observe Tools, `calculate_tool_set` the
   `observe` Tools and then the Calculate Tools, so a set never repeats a lower layer's code. The optional
   layers (#23) are registered the same way after the base set: `memory_layer` (`write_note`) and
@@ -500,10 +651,16 @@ The seam, from the outside in:
   side's last Note and passes it into the next Turn of that side only: `TurnSituation.note` makes
   `render_turn_message` append it, and `play_turn(note_received=…)` stores it on that Turn. The Note crosses
   Turns in the runner, never in the Tools, so a Turn's Tools still see only the Game.
-- **Opening book (#23, ADR-0025):** `domain/opening_book.py` reads the vendored Lichess files once per
-  process and answers `lookup(board)` by EPD. `TurnTools.lookup_opening` formats the answer.
+- **Opening book (#23, ADR-0025, amended #168):** `domain/opening_book.py` parses the book's text and
+  answers `lookup(board)` by EPD; it reads no files. `adapters/opening_book.py` reads the vendored Lichess
+  files (`adapters/opening_book_data/`) once per process. `McpToolServer` holds that book and its `+book`
+  layer (`book_layer(book)`) passes it to `BoardTurnTools.lookup_opening(book)`, which formats the answer.
+- **Chess facts (#168):** `domain/board_facts.py` computes what the Observe and Calculate Tools report
+  (`material`, `occurrences`, `attackers` with pins and en passant takers); `domain/sides.py` names a side
+  (`color_name` "white" for records, `side_name` "White" for texts). `turn_tools.py` only words them. The
+  wall clock the application reads has one alias, `application/ports/clock.py` `Clock`.
 - **Standalone mode (`adapters/mcp/__main__.py`, #22):** `python -m kingsturn.adapters.mcp` builds the same
-  server with `build_server` over a `TurnTools` for one fixed position (FEN plus UCI moves) and runs it over
+  server with `build_server` over a `BoardTurnTools` for one fixed position (FEN plus UCI moves) and runs it over
   stdio. Its `report` just returns the outcome's text, since no Agent loop records outcomes there.
 - **Loop (`application/agent_loop.py`):** calls `run_tool_call` and converts each outcome into a
   `ToolCallRecord` in one place (`_record_outcome`). An accepted move sets the record's move and ends the
@@ -549,6 +706,18 @@ of a port exception or a failure (checked by grep in the PR).
 (`ProviderUnavailable`, `ModelRequestRejected` and its subclass `MalformedResponse`,
 `ModelClientNotConfigured`). The loop catches the base class only, so a new failure needs no loop change.
 
+**Provider replies are validated by a schema** (#153). The Foundry adapter reads a 200 reply with a strict
+Pydantic model of the chat-completion fields it uses (`_Completion` in `adapters/providers/foundry.py`):
+a wrong JSON type is never coerced (a token count of `"12"`, `true` or `3.5`, a `usage` of `0`), unread
+fields are ignored and `null` counts as absent. A body that is not JSON is `ProviderUnavailable` (a
+gateway page); JSON that fails the schema is `MalformedResponse` (`request_rejected`), whose message names
+the first failing field, with the raw request and response kept. Token errors are caught by name only:
+azure-core's `ClientAuthenticationError` (which azure-identity's `CredentialUnavailableError` subclasses)
+is `not_configured`, its transport errors and `OSError` are retried as `ProviderUnavailable`, and anything
+else is a bug that reaches the Turn's fault boundary as `internal_error`. The ports carry Tool arguments
+and parameter schemas as `JsonObject` (`application/ports/json_value.py`, a recursive `JsonValue`), not
+`Any`.
+
 **How to add a port failure kind.** Only in the model-call recording module and the port:
 
 1. Add a `ModelCallFailure` subclass to `ports/model_client.py`, with the fields the trace needs.
@@ -563,7 +732,15 @@ fake Model client. Nothing in the Agent loop, the Game runner or the HTTP adapte
 ## 8. Cross-cutting concepts
 
 - **Concurrency:** async end to end on anyio (ADR-0015): the HTTP API, the Agent loop, model calls and
-  the MCP SDK share one event loop. Database access is synchronous SQLAlchemy for now.
+  the MCP SDK share one event loop. The application layer imports no `asyncio` (#149, enforced by
+  `test_dependency_rule.py`); asyncio appears only in the lifespan's background task (`main.py`) and
+  in the python-chess engine adapter, whose API is asyncio-based (ADR-0015 amendment). Database access
+  is synchronous SQLAlchemy for now, so it never runs on that loop (#148, PY-9): a route handler
+  that only touches repositories is a plain `def` (FastAPI runs it in its threadpool), and async code
+  calls a repository through
+  `anyio.to_thread.run_sync`. Otherwise a request would stall the Game worker, and so the Game it
+  plays. `test_requests_never_block_the_worker.py` holds requests open and waits for worker polls
+  (`AppDependencies.worker_polled`) meanwhile.
 - **Configuration:** 12-factor; environment variables parsed by `pydantic-settings` (`backend/src/kingsturn/config.py`).
 - **Secrets:** `.env` locally, Key Vault + managed identity in Azure.
 - **Observability (#47):** `backend/src/kingsturn/observability.py`. `create_app` calls
@@ -581,8 +758,8 @@ fake Model client. Nothing in the Agent loop, the Game runner or the HTTP adapte
   caused. This is done in `configure_logging`, so it holds however uvicorn is started. `RequestIdMiddleware` (outermost) gives each HTTP request an ID —
   a safe incoming `X-Request-ID` (`[A-Za-z0-9._-]{1,64}`) is kept, otherwise a new UUID — binds it in a
   contextvar for the request and returns it in the `X-Request-ID` response header. A log-record factory
-  stamps the ID on every record when it is created, so every handler sees it; a Game played inside
-  `POST /api/games` therefore logs under that request's ID. Logged today: a WARNING per Foundry retry
+  stamps the ID on every record when it is created, so every handler sees it. A Game is played by the
+  worker, not inside a request, so its lines carry the ID `game-<game id>` instead. Logged today: a WARNING per Foundry retry
   (`model`, `attempt`, `status_code`, `sleep_seconds`, `error`), a WARNING with traceback when the
   database health check fails (`database` URL with the password masked), and ERRORs for internal errors
   in a Turn or Game (#54). Container Apps collects stdout into Log Analytics. Next: OpenTelemetry →
@@ -600,18 +777,29 @@ fake Model client. Nothing in the Agent loop, the Game runner or the HTTP adapte
   through `create_app(settings, AppDependencies(...))` has a golden test of the served JSON and smoke
   tests for the lifecycle, the cost serialization and the error statuses (`test_games_api.py`), with fakes injected for external services and a real
   PostgreSQL (a throwaway database per test session); pure domain functions where edge cases are
-  many; a few Playwright end-to-end tests. Shared support in `backend/tests/`: `fakes.py`
-  (`FakeModelClient`, `FakeClock`), a contract suite every `ModelClient` must pass
-  (`test_model_client_contract.py`), hypothesis property tests for the chess rules (derandomised in
-  CI) and golden PGNs in `tests/fixtures/pgn/`.
+  many. There are no browser end-to-end tests yet; the frontend is tested with Vitest and MSW
+  (`frontend/src/test/`). Shared support in `backend/tests/` (support modules; no
+  test module imports another, #162): `fakes.py` (`FakeModelClient`, `GatedModelClient`,
+  `FakeClock`, `FakeReferee`), `app_client.py` (the one builder of the app under test, and the
+  requests the API tests share), `known_games.py` (Fool's mate and its Referee lines),
+  `trace_records.py` (typed builders of trace records), `tool_turns.py` (one Turn through a Tool
+  set), `clocks.py`, `game_seats.py` and `in_memory_games.py`; a contract suite every `ModelClient`
+  must pass (`test_model_client_contract.py`), hypothesis property tests for the chess rules
+  (derandomised in CI) and golden PGNs in `tests/fixtures/pgn/`. No backend test sleeps: the app
+  builder wires a poll counter into the Game worker (`worker_polls.Polls`, as
+  `AppDependencies.worker_polled`), so waiting for a Game to end reads it again after each worker
+  poll, and a test that shows the worker did *not* claim a Game (a stopped queue, a Spending cap)
+  waits for a few more polls, never for wall-clock time (#160, #162).
 - **Dependencies:** `create_app` takes an `AppDependencies` bundle (database, model client, tool
-  server). Production builds it from settings (Foundry when `KINGSTURN_FOUNDRY_ENDPOINT` is set); tests
-  pass their own, typically `FakeModelClient`.
+  server, Referee and its settings, the seed source, whether the Spending caps hold the worker, and a
+  worker-poll callback for tests). Production builds it from settings (Foundry when
+  `KINGSTURN_FOUNDRY_ENDPOINT` is set; Stockfish when a binary is configured or found); tests pass their
+  own, typically `FakeModelClient` and `FakeReferee`.
 
 ## 9. Risks and technical debt
 
 | Risk | Mitigation |
 | --- | --- |
-| Token costs during experiments | Per-Run budgets, cost recorded per Turn, cheap models for development. |
+| Token costs during experiments | Turn budgets, Spending caps per Experiment and globally checked before each Game (ADR-0027), cost recorded per model call, cheap models for development. |
 | Provider API drift | Provider adapters isolated behind `ModelClient` port; contract tests per adapter. |
-| Long Games exceed HTTP timeouts | Runs execute as background jobs, UI polls/streams progress. |
+| Long Games exceed HTTP timeouts | Requests only queue Games; the Game worker plays them in the background (ADR-0019) and the UI polls the Game while it is queued or running. |

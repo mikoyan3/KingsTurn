@@ -8,7 +8,7 @@ from typing import Protocol
 from uuid import UUID
 
 from kingsturn.application.game_read_model import GameReadModel
-from kingsturn.domain.games import GameEnding, GameSeats
+from kingsturn.domain.games import GameEnding, GameSeats, GameStatus
 from kingsturn.domain.harness import Agent
 from kingsturn.domain.opening_suite import DEFAULT_OPENING_SUITE
 from kingsturn.domain.spending import DEFAULT_EXPERIMENT_SPENDING_CAP_USD
@@ -42,13 +42,42 @@ class ConfigurationRepository(Protocol):
         """The Experiment with its Agents, or ``None``."""
         ...
 
-    def list_experiments(self) -> list[ExperimentReadModel]:
-        """Every Experiment with its Agents, oldest first."""
+    def list_experiments(
+        self, *, after: UUID | None = None, limit: int | None = None
+    ) -> list[ExperimentReadModel]:
+        """The Experiments with their Agents, oldest first: a page of them (``ports/pages.py``).
+
+        Raises ``UnknownCursor`` if ``after`` names no Experiment.
+        """
         ...
 
     def experiment_agent_ids(self, experiment_id: UUID) -> frozenset[UUID] | None:
         """The Agents included in an Experiment, or ``None`` if there is no such Experiment."""
         ...
+
+
+class NoSuchGame(LookupError):  # noqa: N818 - domain wording
+    """There is no Game with this id."""
+
+
+@dataclass(frozen=True)
+class IdempotencyKey:
+    """A client's key for one queueing request, and that request's fingerprint (#166, ADR-0031).
+
+    ``fingerprint`` says what was asked (which Experiment, Agents, how many pairs); a key may only
+    ever be sent again with the same fingerprint.
+    """
+
+    key: str
+    fingerprint: str
+
+
+class IdempotencyKeyReused(Exception):  # noqa: N818 - domain wording
+    """The idempotency key was first sent with a different request; nothing was queued."""
+
+    def __init__(self, key: str) -> None:
+        super().__init__(f"The idempotency key {key!r} was first sent with a different request.")
+        self.key = key
 
 
 class GameNoLongerRunning(Exception):  # noqa: N818 - domain wording, not an error of this worker
@@ -120,22 +149,21 @@ class GameRepository(Protocol):
     Only the Game lifecycle module (``application/game_lifecycle.py``) calls the writes below.
     """
 
-    def queue_game(
+    def queue_games(
         self,
+        games: Sequence[GameSeats],
         *,
-        experiment_id: UUID,
-        white: Agent,
-        black: Agent,
-        start_fen: str,
         queued_at: datetime,
-    ) -> UUID:
-        """Record a new queued Game, waiting for a worker, and return its id."""
-        ...
-
-    def queue_games(self, games: Sequence[GameSeats], *, queued_at: datetime) -> list[UUID]:
+        idempotency: IdempotencyKey | None = None,
+    ) -> list[UUID]:
         """Record queued Games in one transaction and return their ids, in the order given.
 
         Workers claim them in that order (#26), after every Game queued before them.
+
+        With ``idempotency`` (#166, ADR-0031), the key is stored with the ids in the same
+        transaction. If the key is already stored, nothing is queued and the ids it first queued
+        are returned; if it was stored with another fingerprint, ``IdempotencyKeyReused`` is
+        raised. Two calls with one key at the same time queue once: the second waits for the first.
         """
         ...
 
@@ -186,6 +214,13 @@ class GameRepository(Protocol):
         """Every Game stored as ``running``, oldest first (for the stale-Game sweep, #68)."""
         ...
 
+    def game_status(self, game_id: UUID) -> GameStatus | None:
+        """The Game's status, or ``None`` if there is no such Game.
+
+        The light existence check (audit API-4): it reads no Turn, unlike ``read_game``.
+        """
+        ...
+
     def read_game(self, game_id: UUID) -> GameReadModel | None:
         """A Game with its Agents, result, PGN and every stored Turn with its trace, or ``None``.
 
@@ -217,6 +252,17 @@ class GameQueue(Protocol):
         """Let the worker claim queued Games again. Idempotent."""
         ...
 
+    def next_queued(self) -> GameSeats | None:
+        """The seats of the Game the next claim would take, without claiming it (#27).
+
+        What the Spending caps are checked against before the worker claims (ADR-0019 order).
+        """
+        ...
+
+
+class SpendRepository(Protocol):
+    """The spend so far, read from the stored model calls (#27): what the Spending caps check."""
+
     def spend_usd(self, experiment_id: UUID | None = None) -> Decimal:
         """USD of every priced model call stored in the Experiment's Games, or in all Games (#27).
 
@@ -229,12 +275,5 @@ class GameQueue(Protocol):
 
         A Turn with no model call, or with an unpriced one, is not measured. An Agent with no
         measured Turn is left out (#27: the per-Game estimate then assumes a typical Turn).
-        """
-        ...
-
-    def next_queued(self) -> GameSeats | None:
-        """The seats of the Game the next claim would take, without claiming it (#27).
-
-        What the Spending caps are checked against before the worker claims (ADR-0019 order).
         """
         ...

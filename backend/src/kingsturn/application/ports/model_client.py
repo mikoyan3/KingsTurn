@@ -6,10 +6,11 @@ layer, and always return the exact raw request and response, because those are t
 a Turn.
 """
 
-from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from enum import StrEnum
+from typing import Protocol
 
+from kingsturn.application.ports.json_value import JsonObject
 from kingsturn.domain.harness import ReasoningEffort
 
 
@@ -19,7 +20,7 @@ class FunctionDefinition:
 
     name: str
     description: str
-    parameters: Mapping[str, Any]
+    parameters: JsonObject
 
 
 @dataclass(frozen=True)
@@ -105,6 +106,14 @@ class TransientFailure:
     latency_ms: int
     raw_response: str | None = None
     possibly_billed: bool = False
+
+
+class FinishReason(StrEnum):
+    """The finish reasons KingsTurn acts on. ``ModelResponse.finish_reason`` keeps the Provider's
+    value as sent, so others (a token limit, a content filter) are stored too."""
+
+    STOP = "stop"
+    """The reply ended naturally or at a stop sequence."""
 
 
 @dataclass(frozen=True)

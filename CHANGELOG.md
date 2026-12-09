@@ -7,6 +7,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- Queueing Games is safe to retry, and the list endpoints page (#166, spec #146, audit API-6,
+  ADR-0031). `POST /api/games` and `POST /api/experiments/{id}/game-pairs` take an optional
+  `Idempotency-Key` header: a repeat with the same key queues nothing and answers the first
+  response, and a key reused for a different request is refused with 422 `idempotency_key_reused`.
+  The key is stored with the queued Games in one transaction (table `idempotency_keys`, migration
+  `0014`, expand-only). `GET /api/experiments`, `GET /api/harness-versions` and
+  `GET /api/games/{id}/evaluations` take `limit` and `cursor` and link the next page in a `Link`
+  header (`rel="next"`); without `limit` they serve the whole list as before. An unknown cursor is
+  422 `invalid_cursor`. The API contract is regenerated.
+
 - `.claude/settings.json` allows `gh pr create`, `gh pr checks`, `gh pr view` and the CI monitor
   without a permission prompt, so agents can open and watch PRs on their own (retrospective item 8;
   the owner added the rules).
@@ -212,6 +222,155 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- Review fixes for spec #146. `scripts/find_unannounced_draws.py` also counts and lists the Tool
+  calls it could not re-judge, so "no Game affected" is claimed only for calls actually checked. The
+  API's shutdown closes the Foundry client even if closing the Referee fails. ADR-0032 records why
+  the accessibility lint is the `eslint-plugin-jsx-a11y-x` fork (#158).
+- The glossary, the architecture map and the ADR pointers describe the code as it is (#172, spec #146).
+  `CONTEXT.md` lists the five Tool call outcomes (adding Note written) and defines the `skipped`
+  validity. `docs/architecture/README.md` lists today's backend and frontend modules, ports and routers,
+  says Experiment and Game instead of "Run", shows the Game worker inside the API container, and fixes
+  stale statements (Playwright tests, Game log IDs, the `AppDependencies` fields, the risks table).
+  ADR-0019 and ADR-0021 carry "Amended by" lines pointing to ADR-0026 and ADR-0022.
+
+- Frontend state types make impossible states unrepresentable (#159, spec #146, audit TS-3, TS-5,
+  TS-6, TS-10, TS-11, R-7, R-9, GEN-5, GEN-6, GEN-8). The Game viewer parses a Game into unions
+  derived from the generated schemas: a Turn is a Move, a Forfeit or an aborted Turn, each with only
+  its own fields; a Game has a result only once it has finished; an Evaluation is centipawns or mate.
+  A response that breaks these rules is a contract error. Switches over them end in `unreachable()`
+  (`shared/lib/unreachable.ts`), so an unhandled Turn outcome is a compile error (a type test shows
+  it). The move selection is a `useMoveSelection` hook; exported hooks and components declare return
+  types and take read-only props; no type assertions remain outside `as const` and `shared/ui`; the
+  unneeded `useMemo`s, the exports nothing used and the copied `words` helper (now `formatWords`) are
+  gone; `submit_move` is a named constant.
+
+- Harness version and queue requests are bounded (#152, spec #146). `POST /api/harness-versions`
+  and `/preview` refuse a system prompt over 16,000 characters, a Turn message template over 4,000
+  and a no-tool-call reminder over 1,000; `POST /api/harness-versions` also refuses a Change note
+  over 2,000 or one that is blank after stripping (it was `invalid_harness_version`, now
+  `validation_failed` naming `change_note`), and stores it stripped. Both Game-pair POSTs refuse
+  more than 16 `agent_ids`. Each refusal is a 422 `validation_failed` naming the field. The Harness
+  version form limits each text field at input (`maxLength` from the generated contract) and shows
+  the API's message for a refused field under that field; `ApiError` carries the field messages.
+  The limits are recorded in `docs/thesis/experiments.md`.
+
+- One SQL repository per port (#165, spec #146, audit GEN-11). The 927-line
+  `adapters/persistence/repositories.py` is now the package `repositories/`: `SqlGameRepository`
+  (Games), `SqlGameQueue` (Game queue), `SqlSpendRepository` (spend) and `SqlEvaluationRepository`
+  (Evaluation sets) beside `SqlConfigurationRepository`, each opening sessions from the database's one
+  session factory, no module over 300 lines. The spend reads leave the `GameQueue` port for a new
+  `SpendRepository` port, which `SpendingGuard` takes. `main.py` builds each adapter once and wires it
+  to the routes and the worker. The Games router's response models move to
+  `adapters/http/game_responses.py`. No behaviour, database or OpenAPI change.
+
+- Evaluation and Turn Tools names in the backend, step one of an expand–contract rename (#169, spec
+  #146). The domain's `Score` is now `Evaluation` (and `EvaluatedMove.best_evaluation`,
+  `second_evaluation`, `evaluation_after`); the `Toolbox` port is now `TurnTools`, and its one
+  implementation `BoardTurnTools`. `GET`/`POST /api/games/{id}/evaluations` return
+  `best_evaluation`, `second_evaluation` and `evaluation_after` on each judged Move beside the old
+  `best_score`, `second_score` and `score_after` (equal values), which OpenAPI marks `deprecated`
+  until #171 removes them. The OpenAPI schema `ScoreResponse` is renamed `PositionEvaluationResponse`.
+  No database, Tool text or `GET /api/games/{id}` change.
+- The web app reads the Evaluation fields, step two of the expand–contract rename (#170, spec #146).
+  The Game viewer parses only `best_evaluation`, `second_evaluation` and `evaluation_after` of each
+  judged Move and drops the deprecated copies, so #171 can remove them from the API. In the frontend
+  the position value is `Evaluation` (was `Score`) and a whole set is `EvaluationSet`
+  (`useEvaluationSets`); no frontend identifier or UI text says "score".
+- The backend gates cover the whole dependency rule (#163). `tests/test_dependency_rule.py` checks
+  that the domain imports only itself, the standard library and python-chess, and that the
+  application imports only the domain, itself, the standard library, anyio and python-chess.
+  `tests/test_suppressions.py` fails on a `# type: ignore` or `# noqa` without a code and a reason,
+  and mypy refuses a bare ignore. A coverage floor of 93% (`fail_under`) applies in CI and in
+  `scripts/check.sh`.
+- Route handlers are thin (#164). `POST /api/games` calls `queue_single_game`, which now holds the
+  Experiment-membership and Agent rules and raises the application's exceptions (the same Problem
+  Details codes). The evaluation routes check a Game exists with a light status query
+  (`GameRepository.game_status`) instead of reading every Turn. The API's lifespan closes the Foundry
+  HTTP client at shutdown, and the Stockfish path comes only from `Settings`
+  (`KINGSTURN_STOCKFISH_PATH` is no longer read by the engine adapter itself).
+- The domain performs no file I/O (#168): the vendored Opening book is read by
+  `adapters/opening_book.py` (its files moved to `adapters/opening_book_data/`, unchanged) and
+  `McpToolServer` passes it to `lookup_opening` (ADR-0025 amended). The Tools' chess facts (material,
+  repetitions, attackers) live in `domain/board_facts.py`, side names in `domain/sides.py`, the wall
+  clock type in one `Clock` alias (`application/ports/clock.py`), and the Harness comparison's frozen
+  dataclasses hold tuples. No Tool text changed, so the Tool set version stays 2.
+
+- The Foundry client validates the Provider's chat-completion reply with a strict Pydantic schema
+  (#153). The event kinds and the raw-response recording are unchanged; a `usage` that is not an
+  object (`0`, `""`) or a `completion_tokens_details` that is not one is now a malformed reply
+  (`request_rejected`) instead of a call read as zero tokens. The malformed-reply message names the
+  failing field. Only azure-identity's named credential errors become `not_configured`; any other
+  token-provider error is recorded as `internal_error`. The ports type Tool arguments and parameter
+  schemas as a recursive `JsonValue`, not `Any`.
+- Every API error is RFC 9457 Problem Details (`application/problem+json`) with a stable `code`
+  (#151, ADR-0029, audit API-2, PY-8). A refused request body keeps its field list in `errors`.
+  Exceptions are mapped to HTTP errors in one table (`adapters/http/problems.py`); no route raises an
+  `HTTPException`. The OpenAPI document shows the `Problem` and `ValidationProblem` schemas and the
+  codes each route can answer. The UI shows a sentence per code (e.g. "There is no Game with this ID.
+  Check the link.") and the wrong fields for `validation_failed`.
+
+- Stricter frontend gates (#158). Both tsconfigs add `exactOptionalPropertyTypes` (and the node one
+  `noUncheckedIndexedAccess`). ESLint runs `typescript-eslint` `strictTypeChecked`, type-aware, and
+  the `jsx-a11y` recommended rules (new devDependency `eslint-plugin-jsx-a11y-x`, the eslint-community
+  fork that supports ESLint 10). Every new finding is fixed, none is disabled; the Game viewer's
+  "Referee's best move" label now names its switch with `htmlFor`. `npm run lint`, `typecheck` and
+  `format:check` run in CI. Nothing changes for the user.
+
+- The Game worker sleeps and runs the stale-Game sweep with anyio, not asyncio (#149). The
+  dependency-rule test fails if the application layer imports `asyncio`; ADR-0015 is amended to
+  allow asyncio only in the lifespan's background task and the python-chess engine adapter.
+
+- Typed HTTP dependencies and one injected clock (#150, audit PY-11, ARCH-1, GEN-9). Every route gets
+  its repositories, the clock, the Model client and the Referee through typed FastAPI `Depends`
+  providers in `adapters/http/dependencies.py`, the only module that reads `app.state`. The queue
+  routes no longer import the games module's private helpers, and both queueing routes stamp a Game
+  with the injected clock instead of `datetime.now`. Tests swap a dependency with
+  `app.dependency_overrides`. The API is unchanged.
+
+- The backend's "claimed nothing" tests wait for worker polls, not the clock (#160, audit TEST-5,
+  TEST-2). The stop-after-current and Spending-cap tests wait for three polls of the Game worker
+  (`tests/worker_polls.py`, wired into every test app by `tests/app_client.py` since #162) instead of sleeping 0.2 s, so a slow runner can no
+  longer let them pass without a single poll; removing the claim guard makes them fail. Each worker
+  test gets its own fake clock from a function-scoped fixture, and the note and `text`-protocol tests
+  create their Harness version through `POST /api/harness-versions`.
+
+- Backend test support modules, builders, and one behaviour per test (#162, audit GEN-5, TEST-6,
+  TEST-7). The copied helpers moved to support modules beside `fakes.py` (`app_client.py`,
+  `known_games.py`, `tool_turns.py`, `clocks.py`, `trace_records.py`), and no test module imports
+  another. `app_client` is the one builder of the app under test and wires the worker's poll counter
+  in, so waiting for a Game to end or to be evaluated reads again after each worker poll: no backend
+  test calls `time.sleep` any more. The repository contract tests build Tool call records through a
+  typed builder, and the tests that checked two behaviours are split. Production code is unchanged.
+
+- Frontend tests mock the network with MSW (#161; new devDependency `msw` 3.x). `src/test/server.ts`
+  serves default handlers (a healthy API, an idle queue, the Experiments and two Harness versions)
+  and each test overrides only what differs; an unhandled request fails the test. One typed fixture
+  per API resource lives in `src/test/fixtures/`, `nth()` replaces index casts, and the tests use the
+  exported poll constants. No test stubs `fetch` or waits on a real timer: the lazy Game viewer test
+  that timed out on slow machines now releases the viewer's module itself. Tests that checked several
+  behaviours are split. The suite passes in random order (`vitest run --sequence.shuffle`).
+
+- The frontend's API client is generated from the OpenAPI document and validates every response
+  (#156, ADR-0030, audit API-1, TS-7, ARCH-8; new dependency `zod` 4, devDependency
+  `@hey-api/openapi-ts`). `npm run generate:api` dumps FastAPI's document (`scripts/dump_openapi.py`)
+  and generates a Zod schema and its inferred type for every API schema; both are committed, and
+  `scripts/check_api_contract.sh` fails CI and `scripts/check.sh` when they are stale. The fetch
+  helpers take a schema and return what it parsed, so a response that breaks the contract shows the
+  screen's error state with the request and the wrong fields named. The hand-written response types
+  are gone. The Game, Turn, tool-call and Harness-version responses declare their enums in OpenAPI
+  (the JSON is unchanged).
+
+- Named values and no test-only code in `src` (#154). `GameResult` and `FinishReason` enums, Tool-name
+  constants, the `<tool_result>` tags and the truncation and timeout limits replace their literals.
+  The test-only `queue_game` port method and `truncate_all_tables` left `src` (tests queue through
+  `queue_games`; the table-emptying helper lives in `tests/conftest.py` and quotes table names with
+  the dialect), and every `# type: ignore` in `src` states its reason. The Tool texts are unchanged.
+
+- The frontend is organised by feature (#155): `src/app/`, `src/features/{games, harness-versions,
+  queue, experiments}/` (each with an `index.ts` entry point), `src/shared/` and `src/test/`.
+  `TurnBudget` belongs to harness-versions. ESLint's `no-restricted-imports` rejects imports into
+  another feature's internals, and `eslint.config.test.ts` tests the rule. Nothing changes for the user.
+
 - The repository is public (#177, ADR-0028), so GitHub Actions minutes on standard runners are free
   and unlimited. The private repository had used 90% of its 2,000 monthly minutes, mostly on the
   30-minute issue-graph schedule.
@@ -285,7 +444,46 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   or a Move that ended the Game by the rules) is logged at INFO as "Finished Game <id> from its stored
   Turns: ..." with the reason. Nothing stored or served changes.
 
+### Removed
+
+- **Breaking API change:** the deprecated `best_score`, `second_score` and `score_after` fields are
+  gone from every judged Move of `GET`/`POST /api/games/{id}/evaluations`, step three (contract) of
+  the expand–contract rename (#171, spec #146). Read `best_evaluation`, `second_evaluation` and
+  `evaluation_after` (same values, since #169); the web app has read only those since #170. The
+  OpenAPI schema of a whole set is renamed `EvaluationResponse` → `EvaluationSetResponse` (the
+  glossary's Evaluation set; the JSON is unchanged), and the domain's `GameEvaluation` is now
+  `EvaluationSet`. The frontend parses the generated schema directly again. No database change.
+
 ### Fixed
+
+- The Harness version form no longer saves an emptied Turn budget field as 0 (#159, spec #146,
+  audit R-11). It checks the new version with the generated `NewHarnessVersionRequest` schema before
+  sending it and shows each problem at its field ("Enter a whole number of at least 1."); the API's
+  own refusals still show there too.
+
+- Every screen shows its loading, error and empty states (#157, spec #146, audit R-8, R-12, R-14,
+  R-15). The Harnesses screen says when there are no Harness versions; the comparison says it is
+  loading; the Game viewer says when the Referee's Evaluation sets could not be loaded instead of
+  "Not evaluated by the Referee yet"; the queue status line shows a stop or resume the API refused.
+  "New version from this" and "Export JSON" keep their visible text at the start of their accessible
+  names (WCAG 2.5.3), now followed by the version name in screen-reader text. Diff rows
+  are keyed by their content, and the chart's style injection says why it is safe.
+- A Turn message template is refused the same way at preview and at Game start (#154). One render
+  helper turns every error `str.format` can raise into the same reason; a template such as
+  `{fen[x]}` made preview answer 500 instead of 422, and a Game playing it recorded a bare
+  `TypeError` instead of the reason preview gives.
+- API requests never block a Game in progress (#148, audit PY-9). Queueing a Game, creating a Harness
+  version and requesting an evaluation did synchronous database work on the event loop the Game
+  worker shares. `POST /api/games` is now a plain handler, and Harness version creation and the
+  Referee's evaluation call the repositories through `anyio.to_thread.run_sync`. The worker announces
+  each poll (`AppDependencies.worker_polled`), so tests wait for real polls instead of sleeping.
+
+- The Tools announce the draws the Game claims (#147): `try_move` into a threefold repetition or the
+  fifty-move rule now says `Status: threefold repetition. The game is drawn.` (or `the fifty-move
+  rule`) instead of "<side> to move", and `get_game_state` adds that status line when the Game is over
+  in its position. The Tools, the Game and the Referee's search share one rule, `game_outcome`. The
+  `observe` and `calculate` Tool sets are now version 2 (`docs/thesis/experiments.md`).
+  `scripts/find_unannounced_draws.py` lists stored Tool calls that missed an ending.
 
 - An aborted Turn keeps the transient failures before its final Provider failure (#98): when a model
   call fails after its retries and aborts the Game, every earlier failed attempt is stored as a

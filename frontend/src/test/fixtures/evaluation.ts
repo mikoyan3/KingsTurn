@@ -1,5 +1,12 @@
-import type { EvaluatedMove, Evaluation, MoveQualityTotals } from '@/api/evaluations.ts'
+import type {
+  EvaluatedMoveResponse as EvaluatedMove,
+  EvaluationSetResponse,
+  TotalsResponse as MoveQualityTotals,
+} from '@/shared/api/contract.ts'
 import { recordedGame } from './game.ts'
+
+// What the API sends, so typed by the contract's response types, not by the viewer's parsed ones.
+export type EvaluationSet = Omit<EvaluationSetResponse, 'moves'> & { moves: EvaluatedMove[] }
 
 /**
  * Evaluation sets of the recorded Game (`./game.ts`), shaped like `GET /api/games/{id}/evaluations`.
@@ -27,10 +34,10 @@ function move(
   return {
     move_class: 'good',
     best_move_uci: fields.move_uci,
-    best_score: { centipawns: 30, mate: null },
+    best_evaluation: { centipawns: 30, mate: null },
     second_move_uci: 'd2d4',
-    second_score: { centipawns: 20, mate: null },
-    score_after: { centipawns: -30, mate: null },
+    second_evaluation: { centipawns: 20, mate: null },
+    evaluation_after: { centipawns: -30, mate: null },
     winning_chances_before: 0.05,
     winning_chances_after: 0.05,
     loss: 0,
@@ -40,8 +47,8 @@ function move(
   }
 }
 
-export const latestEvaluation: Evaluation = {
-  id: 'evaluation-2',
+export const latestEvaluationSet: EvaluationSet = {
+  id: '00000000-0000-4000-8000-00000000e002',
   game_id: recordedGame.id,
   engine: 'Stockfish 15.1',
   settings: { nodes: 1_000_000, hash_mb: 64, threads: 1, multipv: 2 },
@@ -93,12 +100,12 @@ export const latestEvaluation: Evaluation = {
 }
 
 /** An older set of the same Game, made with fewer nodes; it calls `e5` only an Inaccuracy. */
-export const olderEvaluation: Evaluation = {
-  ...latestEvaluation,
-  id: 'evaluation-1',
-  settings: { ...latestEvaluation.settings, nodes: 20_000, hash_mb: 16 },
+export const olderEvaluationSet: EvaluationSet = {
+  ...latestEvaluationSet,
+  id: '00000000-0000-4000-8000-00000000e001',
+  settings: { ...latestEvaluationSet.settings, nodes: 20_000, hash_mb: 16 },
   evaluated_at: '2026-12-03T10:18:00Z',
-  moves: latestEvaluation.moves.map((judged) =>
+  moves: latestEvaluationSet.moves.map((judged) =>
     judged.ply === 2 ? { ...judged, move_class: 'inaccuracy', loss: 0.12 } : judged,
   ),
 }

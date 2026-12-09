@@ -1,0 +1,175 @@
+import { useId, useState, type ReactElement } from 'react'
+import { type DiffRow, type HarnessVersion, useHarnessDiff } from '../api.ts'
+import { Label } from '@/shared/ui/label.tsx'
+import { NativeSelect, NativeSelectOption } from '@/shared/ui/native-select.tsx'
+import { cn } from '@/shared/lib/utils.ts'
+
+const LABELS: Record<string, string> = {
+  system_prompt: 'System prompt',
+  turn_message_template: 'Turn message template',
+  no_tool_call_reminder: 'Reminder when no tool is called',
+  name: 'Name',
+  tool_call_protocol: 'Tool-call protocol',
+  tool_set: 'Tool set',
+  temperature: 'Temperature',
+  reasoning_effort: 'Reasoning effort',
+  max_model_calls: 'Model calls',
+  max_output_tokens: 'Output tokens per model call',
+  max_illegal_move_attempts: 'Illegal move attempts',
+  max_malformed_tool_calls: 'Malformed tool calls',
+  max_note_chars: 'Note characters',
+}
+
+/** A removed line is marked "−" and an added one "+", so the diff never depends on colour alone. */
+function side(text: string | null, mark: '−' | '+', changed: boolean) {
+  if (text === null) return ''
+  return changed ? `${mark} ${text}` : text
+}
+
+/**
+ * A key per row from its content, not its position: the same line keeps its key when lines are
+ * added above it. A line repeated in one diff (two blank lines, say) is told apart by how often its
+ * content came before.
+ */
+function keyed(rows: readonly DiffRow[]): { key: string; row: DiffRow }[] {
+  const seen = new Map<string, number>()
+  return rows.map((row) => {
+    const content = JSON.stringify([row.kind, row.left, row.right])
+    const count = seen.get(content) ?? 0
+    seen.set(content, count + 1)
+    return { key: `${content}#${String(count)}`, row }
+  })
+}
+
+function TextDiffTable({ field, rows }: Readonly<{ field: string; rows: readonly DiffRow[] }>) {
+  return (
+    <table aria-label={LABELS[field] ?? field} className="w-full table-fixed font-mono text-xs">
+      <caption className="mb-1 text-left font-sans text-sm font-medium">
+        {LABELS[field] ?? field}
+      </caption>
+      <thead className="sr-only">
+        <tr>
+          <th>Left</th>
+          <th>Right</th>
+        </tr>
+      </thead>
+      <tbody>
+        {keyed(rows).map(({ key, row }) => {
+          const changed = row.kind !== 'same'
+          return (
+            <tr key={key} className="align-top">
+              <td
+                className={cn(
+                  'px-2 whitespace-pre-wrap',
+                  changed && row.left !== null && 'bg-destructive/10',
+                )}
+              >
+                {side(row.left, '−', changed)}
+              </td>
+              <td
+                className={cn(
+                  'px-2 whitespace-pre-wrap',
+                  changed && row.right !== null && 'bg-primary/10',
+                )}
+              >
+                {side(row.right, '+', changed)}
+              </td>
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
+  )
+}
+
+function display(value: string | number | null): string {
+  return value === null ? '—' : String(value)
+}
+
+/** Compare (product design §7): a side-by-side text diff of two versions and a table of settings. */
+export function HarnessComparison({
+  versions,
+}: Readonly<{ versions: readonly HarnessVersion[] }>): ReactElement {
+  const [leftId, setLeftId] = useState<string | null>(null)
+  const [rightId, setRightId] = useState<string | null>(null)
+  const diff = useHarnessDiff(leftId, rightId)
+  const leftSelect = useId()
+  const rightSelect = useId()
+  const headingId = useId()
+
+  const picker = (
+    id: string,
+    label: string,
+    value: string | null,
+    onChange: (v: string | null) => void,
+  ) => (
+    <div className="flex items-center gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      <NativeSelect id={id} value={value ?? ''} onChange={(e) => onChange(e.target.value || null)}>
+        <NativeSelectOption value="">Choose a version</NativeSelectOption>
+        {versions.map((version) => (
+          <NativeSelectOption key={version.id} value={version.id}>
+            {version.name}
+          </NativeSelectOption>
+        ))}
+      </NativeSelect>
+    </div>
+  )
+
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border p-4">
+      <div className="flex flex-wrap items-center gap-4">
+        {picker(leftSelect, 'Compare', leftId, setLeftId)}
+        {picker(rightSelect, 'with', rightId, setRightId)}
+      </div>
+      {diff.isLoading && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Loading the comparison…
+        </p>
+      )}
+      {diff.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          The comparison could not be loaded.
+        </p>
+      )}
+      {diff.data && (
+        <section aria-labelledby={headingId} className="flex flex-col gap-4">
+          <h2 id={headingId} className="font-heading text-lg font-medium">
+            {diff.data.left.name} → {diff.data.right.name}
+          </h2>
+          {diff.data.texts.map((text) =>
+            text.changed ? (
+              <TextDiffTable key={text.field} field={text.field} rows={text.rows} />
+            ) : (
+              <p key={text.field} className="text-sm text-muted-foreground">
+                {LABELS[text.field] ?? text.field}: unchanged
+              </p>
+            ),
+          )}
+          <table aria-label="Settings" className="w-full text-sm">
+            <caption className="mb-1 text-left font-medium">Settings</caption>
+            <thead>
+              <tr className="text-left text-muted-foreground">
+                <th scope="col">Setting</th>
+                <th scope="col">{diff.data.left.name}</th>
+                <th scope="col">{diff.data.right.name}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {diff.data.settings.map((setting) => (
+                <tr key={setting.field} className={cn(setting.changed && 'font-medium')}>
+                  <th scope="row" className="text-left font-normal">
+                    {LABELS[setting.field] ?? setting.field}
+                    {setting.changed && <span className="sr-only"> (changed)</span>}
+                  </th>
+                  <td className="tabular-nums">{display(setting.left)}</td>
+                  <td className="tabular-nums">{display(setting.right)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+    </div>
+  )
+}
