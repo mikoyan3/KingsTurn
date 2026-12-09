@@ -1016,8 +1016,9 @@ could be mistaken for results, and they cannot be worked by hand).
 
 ## 22. How Games are played in Azure
 
-**Status:** built in #35 (2026-12-09, ADR-0034). The points the issue left open are decided here as built,
-and wait for the owner's confirmation.
+**Status:** proposed by Claude while building #35 (2026-12-09, ADR-0034) and confirmed by the owner on
+2026-12-10 as built: one Game per execution with a 6-hour limit, a Game whose runner dies is aborted and
+not resumed, and all Games of an Experiment are played in the same place.
 
 **Question:** The API stops when nobody uses it, and a Game can take hours. What plays the Games, and can
 the way they are hosted change an Experiment's results?

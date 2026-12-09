@@ -56,7 +56,8 @@ fake `az` and against the still open web app, where the sign-in check fails as i
 
 - Not proven until the owner has done Parts 6 and 7: that Azure's scaler accepts the Key Vault secret, that an
   earlier approval survives *Assignment required*, and that the open path matches only itself (CD checks it).
-- Is a 6-hour timeout enough for the slowest Models? Phi-4 has 20,000 tokens per minute.
+- Is a 6-hour timeout enough for the slowest Models? Phi-4 has 20,000 tokens per minute. The owner
+  confirmed the limit, with the rest of research design §22, on 2026-12-10; the first Phi-4 Games will tell.
 
 ---
 
