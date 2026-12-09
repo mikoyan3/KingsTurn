@@ -212,6 +212,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- Frontend state types make impossible states unrepresentable (#159, spec #146, audit TS-3, TS-5,
+  TS-6, TS-10, TS-11, R-7, R-9, GEN-5, GEN-6, GEN-8). The Game viewer parses a Game into unions
+  derived from the generated schemas: a Turn is a Move, a Forfeit or an aborted Turn, each with only
+  its own fields; a Game has a result only once it has finished; an Evaluation is centipawns or mate.
+  A response that breaks these rules is a contract error. Switches over them end in `unreachable()`
+  (`shared/lib/unreachable.ts`), so an unhandled Turn outcome is a compile error (a type test shows
+  it). The move selection is a `useMoveSelection` hook; exported hooks and components declare return
+  types and take read-only props; no type assertions remain outside `as const` and `shared/ui`; the
+  unneeded `useMemo`s, the exports nothing used and the copied `words` helper (now `formatWords`) are
+  gone; `submit_move` is a named constant.
+
 - Harness version and queue requests are bounded (#152, spec #146). `POST /api/harness-versions`
   and `/preview` refuse a system prompt over 16,000 characters, a Turn message template over 4,000
   and a no-tool-call reminder over 1,000; `POST /api/harness-versions` also refuses a Change note
@@ -413,6 +424,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   Turns: ..." with the reason. Nothing stored or served changes.
 
 ### Fixed
+
+- The Harness version form no longer saves an emptied Turn budget field as 0 (#159, spec #146,
+  audit R-11). It checks the new version with the generated `NewHarnessVersionRequest` schema before
+  sending it and shows each problem at its field ("Enter a whole number of at least 1."); the API's
+  own refusals still show there too.
 
 - Every screen shows its loading, error and empty states (#157, spec #146, audit R-8, R-12, R-14,
   R-15). The Harnesses screen says when there are no Harness versions; the comparison says it is
