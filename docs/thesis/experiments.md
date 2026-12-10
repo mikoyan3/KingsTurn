@@ -45,7 +45,37 @@ The check reads the Lineup from `backend/src/kingsturn/domain/lineup.py`, which 
 Lineup Model's result with the date of the run; the Models screen shows it (#29). A new run that
 changes a result updates both that file and this section.
 
-Run of 2026-12-03:
+Each Model gets three requests, one after another:
+
+1. **Plain reply:** is the deployment reachable? If not, the other two are skipped.
+2. **Native tool call:** `submit_move` as a function definition, from the start position.
+3. **`text` probe (#139, since 2026-12-10):** the first request of a `text` Turn, from the start position.
+   It has no function definitions and carries the stop sequence `</tool_call>`. The instructions and the
+   stop sequence are the Agent loop's own (`application/text_protocol.py`), and its parser reads the reply.
+   The system prompt before the instructions is `You are playing a game of chess.`. It runs even if the
+   Model rejected request 2.
+
+The output limit of each request is 300 tokens, or 4000 for a reasoning Model. No temperature, reasoning
+effort or seed is sent. The `text` result is one of:
+
+| Printed | Meaning for a `text` Turn |
+| --- | --- |
+| `accepted, well-formed block: <call>` | The deployment takes the request and the Model can write the block. |
+| `accepted, malformed block: <reason>` | The request is fine; this reply would count as a Malformed tool call. |
+| `accepted, no block (finish reason: <reason>)` | The request is fine; this reply would get the reminder. `length` means the check's output limit cut it off, which is far below a Turn's. |
+| `rejected (<the Provider's message>)` | Every `text` Turn would be aborted as `request_rejected`. |
+| `provider unavailable (<message>)` | Nothing learned; run the check again. |
+
+**`text` results per Model: NOT RUN YET.** The probe was built in #139 and has not been run on the real
+deployments. Fill in this table from the first run, with its date:
+
+| Deployment | `text` protocol | Run on |
+| --- | --- | --- |
+| gpt-4.1-mini | not run yet | — |
+| Llama-3.3-70B-Instruct | not run yet | — |
+| gpt-oss-120b | not run yet | — |
+
+Run of 2026-12-03 (before the `text` probe existed):
 
 | Deployment | Reachable | Native tool call (`submit_move` from the start position) | Tokens in / out (reasoning) | ≈ Cost USD |
 | --- | --- | --- | --- | --- |
@@ -307,8 +337,10 @@ tool call is stored with id `text_<model call number>`, the Tool's name (empty u
 unknown name may be any length and stays in the result text and the arguments),
 and as arguments the JSON of the arguments, or for a Malformed block the raw text between the tags.
 
-**Not checked yet:** whether reasoning deployments (o-series) accept the `stop` parameter. The
-calibration Experiment uses gpt-4.1-mini only; check before putting a reasoning Model on `text`.
+**Not checked yet:** whether each deployment, above all the reasoning one (gpt-oss-120b), accepts the
+`stop` parameter. The model-access check can now tell (#139, "Model-access check" above), but it has not
+been run. The calibration Experiment uses gpt-4.1-mini only; run the check before putting a reasoning
+Model on `text`.
 
 ## Harness versions and their lineage (#28)
 

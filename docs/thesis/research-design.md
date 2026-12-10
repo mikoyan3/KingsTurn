@@ -105,6 +105,22 @@ only the gpt-4.1-mini `native` vs `text` calibration Experiment.
   bad arguments), with no new column. *Why:* the wordings are versioned with the parser, so the kind can be
   read from the text; a column would have doubled the change for a low-priority Experiment.
 
+**Update 2026-12-10 (#139): how the model-access check probes `text`.** Proposed by Claude while building
+it; not confirmed by the owner yet.
+
+- **One request per Model, and it answers one question:** does the deployment accept a `text` request, stop
+  sequence included? Whether the reply held a well-formed block is recorded too, but one reply is an
+  observation, not a rate. It does not replace the check on 20 positions above.
+- **The protocol's parts are the Agent loop's own code** (instructions, stop sequence, parser). *Why:* a copy
+  could be accepted while the real request is rejected.
+- **The rest is fixed and short:** a one-sentence system prompt and a Turn message for the start position.
+  *Why:* a seeded Harness version would tie the check to content that has nothing to do with acceptance.
+- **The output limit is the check's own** (300 tokens, 4000 for a reasoning Model), not a Turn's 8000. *Why:*
+  it bounds the cost. The finish reason is printed when there is no block, so a reply cut off by this
+  limit is not mistaken for a Model that ignores the protocol.
+- **Rejected:** sending temperature and reasoning effort as a Harness version would. A rejection could then
+  have several causes, and those settings are not part of the protocol.
+
 ## 4. Tiers and the model lineup
 
 **Question:** What makes Models "the same tier" in a way that survives a thesis defence?

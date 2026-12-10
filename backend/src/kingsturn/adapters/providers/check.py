@@ -1,4 +1,9 @@
-"""Model-access check (spec #14, Step 0): is every lineup Model reachable, with native tool calls?
+"""Model-access check (spec #14, Step 0): what does each lineup Model's deployment accept?
+
+Three probes per Model: a plain reply (is it reachable?), a native tool call, and a request shaped
+like a Turn under the ``text`` Tool-call protocol (#139). The last one shows whether the deployment
+accepts the stop sequence every ``text`` model call carries, and whether the reply holds a
+well-formed tool call block. It is one request, not a measure of the malformed-call rate.
 
 The Models it checks are the domain lineup (``domain/lineup.py``); record a new run's results there
 and in ``docs/thesis/experiments.md``. Spends real tokens (a few cents). Run by hand, never in CI::
@@ -12,14 +17,17 @@ which is how the adapter's contract-test fixtures are produced.
 
 import argparse
 import json
+from collections.abc import Iterable
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
 
 import anyio
+import chess
 
 from kingsturn.adapters.providers.foundry import FoundryModelClient, entra_token_provider
 from kingsturn.application.ports.model_client import (
+    FinishReason,
     FunctionDefinition,
     ModelClient,
     ModelClientNotConfigured,
@@ -27,12 +35,17 @@ from kingsturn.application.ports.model_client import (
     ModelRequestRejected,
     ModelResponse,
     ProviderUnavailable,
+    SystemMessage,
     UserMessage,
 )
 from kingsturn.application.ports.tools import SUBMIT_MOVE as SUBMIT_MOVE_TOOL_NAME
+from kingsturn.application.text_protocol import STOP_SEQUENCES, text_system_prompt
 from kingsturn.config import get_settings
+from kingsturn.domain.harness import TurnSituation, render_turn_message
 from kingsturn.domain.lineup import LINEUP, LineupModel
 from kingsturn.domain.pricing import PRICE_TABLE_V1
+from kingsturn.domain.sides import side_name
+from kingsturn.domain.text_tool_calls import MalformedBlock, TextToolCall, parse_reply
 
 SUBMIT_MOVE = FunctionDefinition(
     name=SUBMIT_MOVE_TOOL_NAME,
@@ -50,12 +63,24 @@ TOOL_PROMPT = (
     "Choose your move and submit it by calling the submit_move tool."
 )
 
+# The ``text`` probe's own short Harness content; the protocol's instructions and stop sequence come
+# from ``application/text_protocol.py``, as in a real Turn.
+TEXT_SYSTEM_PROMPT = "You are playing a game of chess."
+TEXT_TURN_MESSAGE_TEMPLATE = (
+    "Position (FEN): {fen}\n"
+    "You play {side_to_move}. It is move {move_number}.\n"
+    "Submit your move with the submit_move tool."
+)
+
 # Output tokens a check may use: a reasoning Model spends most of its budget before it answers.
 REASONING_OUTPUT_TOKENS = 4000
 PLAIN_OUTPUT_TOKENS = 300
 # Widest cell text in the printed table, so one long error does not break the Markdown layout.
 MAX_CELL_CHARS = 80
 MAX_TOOL_CALL_CELL_CHARS = 60
+# Wider: holds the longest message the Foundry adapter gives a rejection (the first 200 characters
+# of the body), because the reason the ``text`` probe was rejected is the result.
+MAX_TEXT_CELL_CHARS = 240
 
 
 @dataclass(slots=True)
@@ -63,6 +88,7 @@ class CheckResult:
     deployment: str
     reachable: str = "-"
     native_tool_call: str = "-"
+    text_protocol: str = "-"
     input_tokens: int = 0
     output_tokens: int = 0
     reasoning_tokens: int = 0
@@ -91,7 +117,11 @@ def _count(result: CheckResult, model: LineupModel, response: ModelResponse) -> 
 
 
 async def check_model(client: ModelClient, model: LineupModel, record: Path | None) -> CheckResult:
-    """Run the plain-reply and native-tool-call checks for one deployment."""
+    """Run the plain-reply, native-tool-call and ``text``-protocol probes for one deployment.
+
+    An unreachable Model gets no further probe. One that rejects native tools still gets the
+    ``text`` probe: it may be able to play on ``text`` only.
+    """
     result = CheckResult(model.deployment)
     budget = REASONING_OUTPUT_TOKENS if model.reasoning else PLAIN_OUTPUT_TOKENS
     try:
@@ -131,7 +161,83 @@ async def check_model(client: ModelClient, model: LineupModel, record: Path | No
         result.native_tool_call = f"rejected (HTTP {error.status_code})"
     except ProviderUnavailable as error:
         result.native_tool_call = f"provider unavailable ({error})"[:MAX_CELL_CHARS]
+
+    try:
+        texted = await client.complete(
+            ModelRequest(
+                model=model.deployment,
+                messages=(
+                    SystemMessage(text_system_prompt(TEXT_SYSTEM_PROMPT, (SUBMIT_MOVE,))),
+                    UserMessage(_start_position_turn_message()),
+                ),
+                max_output_tokens=budget,
+                stop=STOP_SEQUENCES,
+            )
+        )
+        _count(result, model, texted)
+        _record(record, f"{model.deployment}-text", texted.raw_response)
+        result.text_protocol = _text_outcome(texted)[:MAX_TEXT_CELL_CHARS]
+    except ModelRequestRejected as error:
+        _record(record, f"{model.deployment}-text-rejected", error.raw_response)
+        result.text_protocol = f"rejected ({error})"[:MAX_TEXT_CELL_CHARS]
+    except ProviderUnavailable as error:
+        result.text_protocol = f"provider unavailable ({error})"[:MAX_TEXT_CELL_CHARS]
     return result
+
+
+def _text_outcome(response: ModelResponse) -> str:
+    """What an accepted ``text`` probe answered, read by the Agent loop's own parser."""
+    stopped = response.finish_reason == FinishReason.STOP
+    parsed = parse_reply(response.content or "", (SUBMIT_MOVE.name,), stopped=stopped)
+    match parsed:
+        case TextToolCall(name=name, arguments=arguments):
+            return f"accepted, well-formed block: {name}({arguments})"
+        case MalformedBlock(reason=reason):
+            return f"accepted, malformed block: {reason}"
+    return f"accepted, no block (finish reason: {response.finish_reason})"
+
+
+def _start_position_turn_message() -> str:
+    board = chess.Board()
+    return render_turn_message(
+        TEXT_TURN_MESSAGE_TEMPLATE,
+        TurnSituation(
+            fen=board.fen(),
+            side_to_move=side_name(board.turn),
+            move_number=board.fullmove_number,
+            opponent_last_move=None,
+        ),
+    )
+
+
+def results_table(results: Iterable[CheckResult]) -> str:
+    """The results as the Markdown table recorded in ``docs/thesis/experiments.md``."""
+    header = (
+        "Deployment",
+        "Reachable",
+        "Native tool call",
+        "`text` protocol",
+        "Tokens in / out (reasoning)",
+        "~ Cost USD",
+    )
+    rows = [
+        (
+            r.deployment,
+            r.reachable,
+            r.native_tool_call,
+            r.text_protocol,
+            f"{r.input_tokens} / {r.output_tokens} ({r.reasoning_tokens})",
+            f"{r.cost_usd:.4f}",
+        )
+        for r in results
+    ]
+    return "\n".join(_table_row(row) for row in (header, ("---",) * len(header), *rows))
+
+
+def _table_row(cells: Iterable[str]) -> str:
+    """One Markdown table row: a Provider message may hold line breaks and pipes."""
+    safe = (" ".join(cell.split()).replace("|", r"\|") for cell in cells)
+    return f"| {' | '.join(safe)} |"
 
 
 async def _main() -> int:
@@ -150,15 +256,7 @@ async def _main() -> int:
     )
 
     results = [await check_model(client, model, args.record) for model in LINEUP]
-    print(
-        "| Deployment | Reachable | Native tool call | Tokens in / out (reasoning) | ~ Cost USD |"
-    )
-    print("| --- | --- | --- | --- | --- |")
-    for r in results:
-        print(
-            f"| {r.deployment} | {r.reachable} | {r.native_tool_call} | "
-            f"{r.input_tokens} / {r.output_tokens} ({r.reasoning_tokens}) | {r.cost_usd:.4f} |"
-        )
+    print(results_table(results))
     print(f"\nTotal ~ ${sum(r.cost_usd for r in results):.4f} (approximate, unverified prices)")
     return 0
 

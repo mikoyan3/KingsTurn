@@ -44,6 +44,39 @@ Claude's permission check refused a scripted bulk edit of the CI workflow and th
 from a third-party container, so the files were edited one by one and the workflows were not linted.
 
 **Open questions:** The ruleset and the environment rules are documented; the owner still has to set them.
+## 2026-12-10 — The model-access check learns the `text` protocol (#139)
+
+**Built:** A third request per Model in the model-access check, shaped like the first model call of a `text`
+Turn. The printed table says whether the deployment accepted it and what the reply held. The check has
+not been run on the real deployments yet, so there are no results.
+
+**Why this way:**
+
+- **The failure it looks for is silent until it is expensive.** Every `text` model call carries `stop`. If a
+  deployment refuses that parameter, every Turn is aborted as `request_rejected`: the Agent is not
+  charged, but the Game is lost to the Experiment.
+- **The probe imports the protocol, it does not imitate it.** The instructions, the stop sequence and the
+  parser are the ones a Turn uses, so a later version of the protocol is probed without changing the check.
+- **"Accepted" and "wrote a good block" are separate answers.** The first is about the deployment and one
+  request settles it. The second is about the Model, and one reply only hints at it (research design §3).
+- **The Provider's message is the result.** The native column prints only the HTTP status of a rejection. Here
+  the reason decides what to do next, so the cell is wide enough for all the adapter keeps of it.
+
+**Surprises / problems:**
+
+- The ticket names o4-mini as the main suspect, but Azure retired it before it could be deployed. The only
+  reasoning Model left to ask is gpt-oss-120b.
+- A reply cut off at the output limit looks like a Model that ignores the protocol. The check therefore
+  prints the finish reason.
+- The check had no tests. Provider messages are often indented JSON, whose line breaks would have split a
+  table row.
+
+**AI-assisted development notes:** a ticket subagent with `/tdd` at the `check_model` seam, using the suite's
+scripted fake Model. Two behaviours (the probe still runs after a native rejection, and is skipped for an
+unreachable Model) were already true when their tests were written, so those tests only guard them.
+
+**Open questions:** What do the three deployments answer? And does a Provider that accepts `stop` also obey
+it? The saved raw response shows it; the table does not.
 
 ---
 
