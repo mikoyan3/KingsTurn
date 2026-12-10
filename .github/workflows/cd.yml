@@ -47,16 +47,39 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      actions: read # the CI run's artifacts
+      actions: read # the CI run's state and artifacts
       contents: read
       packages: write
     outputs:
       api-digest: ${{ steps.push.outputs.api-digest }}
       web-digest: ${{ steps.push.outputs.web-digest }}
+      superseded: ${{ steps.ci-run.outputs.superseded }}
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ env.RELEASE_SHA }}
+      # This run may have waited behind another release, or come from re-running an old commit's CI.
+      - name: Check the CI run still counts
+        id: ci-run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CI_RUN_ID: ${{ github.event.workflow_run.id }}
+          CI_RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+        run: |
+          actions="repos/$GITHUB_REPOSITORY/actions"
+          # A re-run of CI replaces the images before it has tested them.
+          conclusion="$(gh api "$actions/runs/$CI_RUN_ID" --jq .conclusion)"
+          if [[ "$conclusion" != "success" ]]; then
+            echo "::error::CI run $CI_RUN_ID is being re-run or no longer succeeds (conclusion: ${conclusion:-none})."
+            exit 1
+          fi
+          # Never replace a newer verified commit by accident. Re-running CD does it on purpose: a rollback.
+          newest="$(gh api --method GET "$actions/workflows/ci.yml/runs" \
+            -f branch=main -f event=push -f status=success -F per_page=1 --jq '.workflow_runs[0].run_number')"
+          if ((GITHUB_RUN_ATTEMPT == 1 && newest > CI_RUN_NUMBER)); then
+            echo "superseded=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::A newer commit has passed CI: publishing $RELEASE_SHA without deploying it."
+          fi
       - uses: actions/download-artifact@v8
         with:
           pattern: image-*
@@ -88,7 +111,10 @@ jobs:
   deploy-azure:
     name: Deploy to Azure Container Apps
     needs: publish-images
-    if: vars.AZURE_DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main'
+    if: >-
+      vars.AZURE_DEPLOY_ENABLED == 'true'
+      && github.ref == 'refs/heads/main'
+      && needs.publish-images.outputs.superseded != 'true'
     runs-on: ubuntu-latest
     # Includes up to 45 minutes of waiting for the Game being played (update-runner-azure.sh).
     timeout-minutes: 75

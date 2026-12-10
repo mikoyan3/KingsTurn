@@ -44,8 +44,8 @@ model credit.
 - When several merges arrive while CI is busy, GitHub keeps only the newest waiting run. The commits between
   are never released on their own; the newest one contains them.
 - **Re-running is deploying.** Re-running an old CD run deploys that commit again: the rollback, for 30 days
-  (GitHub's limit for re-runs, and how long the archives are kept). Re-running the failed CI run of an old
-  commit also deploys it once it succeeds, even if a newer one is live.
+  (GitHub's limit for re-runs, and how long the archives are kept). Re-running an old commit's *CI* run does
+  not: CD then publishes the images, sees that a newer commit has passed CI, and skips the deploy.
 - In Azure an image is named by digest. The CD run's summary and the image's
   `org.opencontainers.image.revision` label lead back to the commit.
 - The branch ruleset and the rules of the `production` environment are repository settings, not files. They
