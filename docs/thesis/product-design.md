@@ -349,7 +349,7 @@ format rules apply?
 ## 11. Redesign after the first real use
 
 **Status:** agreed with the owner on 2026-12-10 in two interview rounds and a choice between three prototypes;
-nothing is built yet. Where it differs from §2–§9, this section wins.
+nothing is built yet (spec #207). Where it differs from §2–§9, this section wins.
 
 **Prototype:** [`prototypes/2026-12-ui-redesign.html`](prototypes/2026-12-ui-redesign.html), "Final mix". It is
 throwaway code with invented data: it shows the look, and the text below decides.
@@ -378,6 +378,10 @@ throwaway code with invented data: it shows the look, and the text below decides
   thinking time.
 - **Referee:** still judges after the Game (ADR-0023). The viewer shows a clear "reviewing" state, then a
   labelled verdict: who played better, each side's Accuracy, and the turning point.
+- **Verdict rules:** the side with the higher Accuracy "played better"; a gap under 2 points is "evenly matched". The
+  turning point is the Move that lost its own side the most Winning chances. If that loss is below 0.10 (the
+  Inaccuracy threshold), the Game had no single turning point. The "reviewing" state shows no progress count,
+  because the API has none.
 - **Compare** is built (research design §26).
 - **Theme:** opens dark, with a visible light / dark / system switch. Replaces "following the system setting".
 - **Words on screen:** a Harness version is called an "AI setup", and an Agent is shown as its Model and setup.
@@ -397,7 +401,8 @@ throwaway code with invented data: it shows the look, and the text below decides
   opened "who is ahead" tile.
 - **Graphs:** head to head (overview, Compare); move classes, Accuracy of every Game, and Illegal move attempts
   by move number (play quality); the story of a Game (Game viewer); Tool heatmap (tool use). Each has a
-  one-sentence takeaway. Below 5 Games, numbers replace the Accuracy dots. The quality-vs-cost scatter goes.
+  one-sentence takeaway. Below 5 Games, numbers replace the Accuracy dots. The quality-vs-cost scatter and Accuracy by Game
+  phase leave the screen; their data stays in the API and the Export bundle.
 - **Harness form:** every Tool has a switch, with the old Tool sets as presets; `submit_move` is always on. The
   form warns, but does not block, when a version changes more than one thing (research design §25).
 - **Motion:** expressive: panels glide, numbers count, bars grow. Reduced when the system asks for it.
@@ -409,6 +414,8 @@ throwaway code with invented data: it shows the look, and the text below decides
 - **Pacing belongs to the viewer.** Games poll every 2.5 s while a model call took about 0.7 s, so several
   Moves arrived together and slid at once. Slowing the Agents instead would distort the latency data.
 - **The real time stays visible**, so a slowed replay cannot be mistaken for a slow Model.
+- **The better player can lose.** An Agent can play more accurately and still lose by a Forfeit, so the verdict
+  names the better play and the result separately.
 - **The Referee looked missing** because its review took over two minutes in Azure behind one grey line.
 
 **Rejected:** a board in perspective (harder to read); a sidebar; live judging after each Move (backend work
