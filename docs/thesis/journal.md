@@ -46,6 +46,35 @@ from a third-party container, so the files were edited one by one and the workfl
 **Open questions:** The ruleset and the environment rules are documented; the owner still has to set them.
 
 ---
+## 2026-12-10 — The Tool sets come from the API (#143, spec #14)
+
+**Built:** `GET /api/tool-sets` lists the Tool sets the app's `ToolServer` serves, each with its Tools'
+names and descriptions. The Harness version form takes its options from it and lists the chosen set's
+Tools under the settings. The copied `TOOL_SETS` list in the frontend is gone. This answers the open
+question of the #28 entry (2026-12-07): the form's list can no longer drift from the backend's.
+
+**Why this way:**
+
+- **The port names the sets, the session describes them.** `ToolServer` gained one property,
+  `tool_set_names`. The Tools are not a second list beside it: `list_tool_sets` opens a session per set,
+  as a Game and the preview do, and reads its function definitions. What the researcher reads when
+  choosing a set is therefore the text the Model gets, which is part of the Tool set's version.
+- **A served list has states a constant never had.** While it loads, after it fails, or when the base
+  version names a set that is no longer served, a plain `<select>` has no option for the draft's value,
+  and the browser then shows another set than the draft holds. For an experiment that is the worst kind
+  of error: a Harness version that differs from its base in a way nobody chose. The form always offers
+  the draft's own set and says what is wrong; only the researcher changes it.
+- **The form warns about an unserved set but does not block saving.** The API already refuses such a
+  draft, because saving runs the preview first. A second check in the form would be a second rule.
+
+**Surprises / problems:** the issue's file paths were already out of date after the move to feature
+folders (#146). Two tests wrap the Tool server in their own class, and both needed the new property.
+
+**AI-assisted development notes:** a subagent in its own worktree, test first, with the seams given in
+its brief. The test with a `ToolServer` holding its own sets passed at once: the first slice already
+read the names through the port, so there was no red run to keep.
+
+**Open questions:** none.
 
 ## 2026-12-10 — The first Game played by the job in Azure (#35)
 
