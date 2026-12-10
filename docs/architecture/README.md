@@ -66,8 +66,8 @@ every 30 seconds and starts an execution when a Game waits, which plays one Game
 API process hosts the worker as a background task. PostgreSQL lives in `polandcentral` because the B1ms
 tier was not available in France Central.
 
-The diagram is the target of #35. The owner builds the sign-in and the Game runner job by hand
-([portal guide](../guides/azure-portal-setup.md), Parts 6 and 7); its Inventory says what exists.
+Both the sign-in and the Game runner job exist since 2026-12-10
+([portal guide](../guides/azure-portal-setup.md), Parts 6 and 7).
 
 The browser only ever talks to one origin (the web app); nginx forwards `/api/*` to the API, so there is
 no CORS configuration and the API is not exposed to the internet. Container Apps' built-in sign-in
