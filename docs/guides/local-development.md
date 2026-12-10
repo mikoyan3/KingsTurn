@@ -45,6 +45,7 @@ this deletes all local data).
 | API contract (after a backend API change) | `cd frontend; npm run generate:api`, then commit `frontend/openapi.json` and `frontend/src/shared/api/generated/` (ADR-0030; `bash scripts/check_api_contract.sh` checks they are current, as CI does) |
 | Analysis notebooks | `cd analysis; uv run pytest` (runs each notebook on `sample-bundle.zip`; see `analysis/README.md`) |
 | Production images | `docker build --target runtime -t kingsturn-api backend` (same for `frontend`) |
+| Browser end-to-end tests | `bash scripts/e2e.sh` (once before: `cd frontend; npm ci; npx playwright install chromium`). Starts its own Compose stack with a fake Model (`compose.e2e.yaml`, web on port 15173), runs Playwright and removes the stack; it spends no tokens and leaves the development stack and its data alone. A failed test keeps its trace: `cd frontend; npx playwright show-report`. Not part of `check.sh` |
 | What CI runs | `.github/workflows/ci.yml` — same commands, plus a Compose smoke test of the runtime images it built |
 
 ## Database and migrations

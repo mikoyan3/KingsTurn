@@ -18,6 +18,36 @@ Entry template:
 
 ---
 
+## 2026-12-10 — Browser end-to-end tests, the last open item of the v1 spec (#202, spec #14)
+
+**Built:** Two Playwright tests. One queues a Game pair and watches a Game live until checkmate; the other
+replays a finished Game with ← / →, its Illegal move attempt, a raw request and the Referee's judgement.
+They run in CI and with `scripts/e2e.sh`, against a Compose stack in which only the Model is a fake.
+
+**Why this way:**
+
+- **Every ticket of the spec was closed, but the spec was not done.** Before closing #14 its text was read
+  against the repository. Its testing section asked for these tests, and no ticket had been cut for them.
+- **The fake Model lives with the tests.** A setting such as "use a fake Model" in the product would be one
+  wrong variable away from an Experiment full of invented Games. The test stack starts another entry point
+  (`backend/tests/e2e_app.py`) from the `dev` image; the runtime image does not contain it.
+- **The Game is Fool's mate.** It is short, its result is known without the code under test, and 2. g4 is a
+  Blunder at any search depth, so the test can use the real Stockfish with a short search.
+- **The test watches the pair's second Game.** It waits for the first one, so the viewer is always open
+  before the Game starts, and the test never races the worker.
+
+**Surprises / problems:** The first test takes 30 to 55 seconds on the owner's machine. The evaluation
+looked like the cause, so the stack searches 50,000 nodes instead of 1,000,000, but the next run was no
+faster. Measured afterwards: a Game takes about 8 s to play and 0.4–4 s to evaluate, while the Vite dev
+server needs almost 30 s for its first page after a fresh start.
+
+**AI-assisted development notes:** `/tdd`. The first test was red with no Model behind the stack; the second
+with the fake's illegal attempt switched off.
+
+**Open questions:** none.
+
+---
+
 ## 2026-12-10 — CD releases only what CI verified (#45)
 
 **Built:** CD now starts from a successful CI run on `main` and deploys the very images that run built and

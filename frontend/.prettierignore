@@ -3,3 +3,6 @@ node_modules
 package-lock.json
 # Written by scripts/dump_openapi.py (`npm run generate:api`); its layout is the script's.
 openapi.json
+# Written by `npm run test:e2e`.
+playwright-report
+test-results

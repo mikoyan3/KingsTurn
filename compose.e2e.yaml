@@ -1,0 +1,18 @@
+# The stack of the browser end-to-end tests (#202), started by scripts/e2e.sh on top of compose.yaml.
+# Its project name gives it its own database volume; only the web app is published, on its own port,
+# so it runs next to the development stack.
+
+name: kingsturn-e2e
+
+services:
+  db:
+    ports: !reset []
+
+  api:
+    # The production app with a fake Model (backend/tests/e2e_app.py): no model call leaves the stack.
+    command: ["uvicorn", "e2e_app:app", "--app-dir", "tests", "--host", "0.0.0.0", "--port", "8000"]
+    ports: !reset []
+
+  web:
+    ports: !override
+      - "127.0.0.1:${E2E_WEB_PORT:-15173}:5173"
