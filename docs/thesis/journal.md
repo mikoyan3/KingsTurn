@@ -18,6 +18,37 @@ Entry template:
 
 ---
 
+## 2026-12-10 — The UI redesign is agreed, before any code
+
+**Built:** No product code. The owner used the app and found it generic and hard to follow. Two interview rounds
+and a clickable prototype settled what changes: product design §11, research design §24–§26, and the prototype in
+`docs/thesis/prototypes/`.
+
+**Why this way:**
+
+- **Pictures before questions.** Each round came with a page of drawn options, some of them animated. The owner
+  could point at a look instead of describing it.
+- **Three compositions of the same five screens.** Palette, buttons and content were fixed first, so the choice
+  was only about composition. The owner chose a mix of all three.
+- **Tools can now be picked one by one.** This reverses a decision of §6. The old Tool sets stay as presets, and a
+  warning replaces the protection that fixed sets gave.
+
+**Surprises / problems:**
+
+- **"Both colours move at once" was not an animation fault.** The viewer polls every 2.5 s, but a model call took
+  about 0.7 s, so several Moves arrived together.
+- **"Only one Tool" was the Harness.** Both seeded versions use `bare`. Eight more Tools exist and no seeded
+  version offers them.
+- **There was no thinking to show.** gpt-4.1-mini had answered with the bare tool call. Showing a reason means
+  asking for one, which changes the Harness and may change the play (§24).
+
+**AI-assisted development notes:** `/grill-with-docs`, with the design skills for the prototypes. Screenshots at
+several window sizes caught overlaps that the code did not show.
+
+**Open questions:** Llama's colour and the main buttons are both orange. Is that confusing in daily use?
+
+---
+
 ## 2026-12-10 — Price table v2: the prices are verified (#204)
 
 **Built:** Price table v2, with Azure's list prices for the three lineup Models. New model calls use it.

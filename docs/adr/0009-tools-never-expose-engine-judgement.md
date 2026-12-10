@@ -2,6 +2,8 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-03
+- **Amended by:** [ADR-0036](0036-tools-are-chosen-one-by-one.md): Tools are chosen one by one, with the Tool
+  sets as presets
 
 ## Context
 

@@ -345,3 +345,73 @@ format rules apply?
   end to end at the lowest cost (about $0.70 per self-play Game).
 - **Running locally avoids Azure cost and deployment work** while the core is still changing.
 - **Stockfish is not needed in Slice 1.** Games are Agent vs Agent, so the Referee can come next.
+
+## 11. Redesign after the first real use
+
+**Status:** agreed with the owner on 2026-12-10 in two interview rounds and a choice between three prototypes;
+nothing is built yet. Where it differs from §2–§9, this section wins.
+
+**Prototype:** [`prototypes/2026-12-ui-redesign.html`](prototypes/2026-12-ui-redesign.html), "Final mix". It is
+throwaway code with invented data: it shows the look, and the text below decides.
+
+**Question:** The owner used the app and found it generic, hard to follow and lifeless. What changes?
+
+**Decision:**
+
+- **Reader:** someone with basic chess and basic AI knowledge. Plain words come first; raw data sits behind
+  "Technical details".
+- **Mood:** glass panels over strong blue and orange glows, a match scoreboard with plain-language
+  commentary, and a compact step-by-step list of how the Agent decided. The palette of §9 stays.
+- **Composition:** airy glass panels (prototype A) are the base. The Game and Experiment screens add a full-width
+  scoreboard on top (B). Under the board is a strip with one column per Turn and one block per step (C). After
+  the Game the verdict takes the strip's place, and a button switches between the two.
+- **Scoreboard with three or more Agents:** the Experiment screen shows a ranked scoreboard instead, one coloured
+  row per Agent, ranked by Rating; choosing two rows opens their head-to-head. With two Agents it stays two-sided. The prototype
+  shows only the two-sided one.
+- **Navigation:** a slim full-width glass bar on top, with the app's name in the left corner.
+- **Game viewer:** the Agents face each other, one on each side of the board, each with its own thinking and
+  Tools. The page does not scroll; Moves and Referee details open in a drawer or tabs.
+- **A Move on the board:** a ghost stays briefly on the square it left, a solid line with an arrowhead leads to
+  the new square, and that square pulses. The arrow stops at the square's edge, so it never covers the piece.
+- **Pace:** the viewer plays Turns one at a time, as thinking, Tools, Move. A Turn takes at least
+  2 seconds at normal speed. The viewer has pause, 1×/2×/4× and "Jump to live", and always shows the real
+  thinking time.
+- **Referee:** still judges after the Game (ADR-0023). The viewer shows a clear "reviewing" state, then a
+  labelled verdict: who played better, each side's Accuracy, and the turning point.
+- **Compare** is built (research design §26).
+- **Theme:** opens dark, with a visible light / dark / system switch. Replaces "following the system setting".
+- **Words on screen:** a Harness version is called an "AI setup", and an Agent is shown as its Model and setup.
+  Code, API and thesis keep the terms of `CONTEXT.md`.
+- **How an Agent decided:** its Explanation or Reasoning, then its steps, each with what the Tool answered.
+- **Look:** clear glass buttons (a soft pill with one thin edge); Bricolage Grotesque for headings, Hanken
+  Grotesk for text, Barlow Condensed only on scoreboards.
+- **Colour:** each Model keeps one colour everywhere. When two Agents share a Model, the second has a lighter tint
+  of it, as on the prototype's Compare screen, and both show their setup's name. A word or icon,
+  not the colour, shows who plays White.
+- **Home:** a new first screen with the running Game, or else the latest result, above the Experiments.
+- **Games:** each Game pair is shown as one small match, with final positions and advantage lines; a switch
+  changes to one slim row per Game.
+- **Experiment detail:** an overview of tiles that open to full size, instead of one long Results page: who is
+  ahead, Games, play quality, tool use, cost.
+- **Leaderboard:** the full table stays, with Ratings, their intervals and the "provisional" mark. It is inside the
+  opened "who is ahead" tile.
+- **Graphs:** head to head (overview, Compare); move classes, Accuracy of every Game, and Illegal move attempts
+  by move number (play quality); the story of a Game (Game viewer); Tool heatmap (tool use). Each has a
+  one-sentence takeaway. Below 5 Games, numbers replace the Accuracy dots. The quality-vs-cost scatter goes.
+- **Harness form:** every Tool has a switch, with the old Tool sets as presets; `submit_move` is always on. The
+  form warns, but does not block, when a version changes more than one thing (research design §25).
+- **Motion:** expressive: panels glide, numbers count, bars grow. Reduced when the system asks for it.
+
+**Why:**
+
+- **Colour follows the Model**, because Agents swap sides within a Game pair. Side colours would show the same
+  Model blue in one Game and orange in the next.
+- **Pacing belongs to the viewer.** Games poll every 2.5 s while a model call took about 0.7 s, so several
+  Moves arrived together and slid at once. Slowing the Agents instead would distort the latency data.
+- **The real time stays visible**, so a slowed replay cannot be mistaken for a slow Model.
+- **The Referee looked missing** because its review took over two minutes in Azure behind one grey line.
+
+**Rejected:** a board in perspective (harder to read); a sidebar; live judging after each Move (backend work
+and more compute); delaying the Agents themselves; icon-only navigation; tabs on Experiment detail; "lit edge"
+and "liquid" glass buttons; a dotted trail for a Move; prototypes A, B or C on their own; a
+showpiece animation at the end of a Game.
