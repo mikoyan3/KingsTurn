@@ -50,8 +50,9 @@ from a third-party container, so the files were edited one by one and the workfl
 ## 2026-12-10 — The model-access check learns the `text` protocol (#139)
 
 **Built:** A third request per Model in the model-access check, shaped like the first model call of a `text`
-Turn. The printed table says whether the deployment accepted it and what the reply held. The check has
-not been run on the real deployments yet, so there are no results.
+Turn. The printed table says whether the deployment accepted it and what the reply held. Run once
+on the real deployments (about $0.001): all three accept the request, and gpt-4.1-mini and Llama wrote a
+well-formed block. gpt-oss-120b answered with empty content (`experiments.md`, "Model-access check").
 
 **Why this way:**
 
@@ -71,6 +72,10 @@ not been run on the real deployments yet, so there are no results.
   reasoning Model left to ask is gpt-oss-120b.
 - A reply cut off at the output limit looks like a Model that ignores the protocol. The check therefore
   prints the finish reason.
+- The risk was not where the ticket looked for it. No deployment refuses `stop`, but the reasoning Model
+  decided on its move in its reasoning and then wrote no block at all.
+- The review found two ways the check could mislead: a 200 with an unreadable body was reported as a
+  rejection, and losing access mid-run ended it without a table. Both were fixed before the real run.
 - The check had no tests. Provider messages are often indented JSON, whose line breaks would have split a
   table row.
 
@@ -78,8 +83,8 @@ not been run on the real deployments yet, so there are no results.
 scripted fake Model. Two behaviours (the probe still runs after a native rejection, and is skipped for an
 unreachable Model) were already true when their tests were written, so those tests only guard them.
 
-**Open questions:** What do the three deployments answer? And does a Provider that accepts `stop` also obey
-it? The saved raw response shows it; the table does not.
+**Open questions:** Why was gpt-oss-120b's `text` reply empty, and how often does it happen? One reply cannot
+say. It matters only if a reasoning Model is to play under `text`.
 
 ---
 

@@ -106,7 +106,7 @@ only the gpt-4.1-mini `native` vs `text` calibration Experiment.
   read from the text; a column would have doubled the change for a low-priority Experiment.
 
 **Update 2026-12-10 (#139): how the model-access check probes `text`.** Proposed by Claude while building
-it; not confirmed by the owner yet.
+it; confirmed by the owner on 2026-12-10, before the first run.
 
 - **One request per Model, and it answers one question:** does the deployment accept a `text` request, stop
   sequence included? Whether the reply held a well-formed block is recorded too, but one reply is an
