@@ -64,7 +64,9 @@ effort or seed is sent. The `text` result is one of:
 | `accepted, malformed block: <reason>` | The request is fine; this reply would count as a Malformed tool call. |
 | `accepted, no block (finish reason: <reason>)` | The request is fine; this reply would get the reminder. `length` means the check's output limit cut it off, which is far below a Turn's. |
 | `rejected (<the Provider's message>)` | Every `text` Turn would be aborted as `request_rejected`. |
+| `unreadable reply (<message>)` | The Provider answered HTTP 200 with a body that is not a chat completion. Nothing was refused; read the saved response. |
 | `provider unavailable (<message>)` | Nothing learned; run the check again. |
+| `no access (<message>)` | KingsTurn's sign-in, role or deployment name is wrong. Fix it and run the check again. |
 
 **`text` results per Model: NOT RUN YET.** The probe was built in #139 and has not been run on the real
 deployments. Fill in this table from the first run, with its date:

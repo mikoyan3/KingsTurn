@@ -15,8 +15,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 - The model-access check probes the `text` Tool-call protocol (#139, spec #14). Each lineup Model gets
   one more request, shaped like a `text` Turn: no function definitions, the protocol's instructions
   for `submit_move` and the stop sequence `</tool_call>`. The printed table has a new column: accepted
-  (with a well-formed block, a malformed block or no block), rejected with the Provider's message, or
-  Provider unavailable. `--record` saves the raw answer as `<deployment>-text.json` or
+  (with a well-formed block, a malformed block or no block), rejected with the Provider's message,
+  unreadable reply, Provider unavailable or no access. Losing access mid-run no longer ends the check
+  without a table. `--record` saves the raw answer as `<deployment>-text.json` or
   `<deployment>-text-rejected.json`. Line breaks and pipes in a Provider's message no longer break
   the table.
 

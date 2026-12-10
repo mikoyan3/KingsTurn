@@ -29,6 +29,7 @@ from kingsturn.adapters.providers.foundry import FoundryModelClient, entra_token
 from kingsturn.application.ports.model_client import (
     FinishReason,
     FunctionDefinition,
+    MalformedResponse,
     ModelClient,
     ModelClientNotConfigured,
     ModelRequest,
@@ -161,6 +162,9 @@ async def check_model(client: ModelClient, model: LineupModel, record: Path | No
         result.native_tool_call = f"rejected (HTTP {error.status_code})"
     except ProviderUnavailable as error:
         result.native_tool_call = f"provider unavailable ({error})"[:MAX_CELL_CHARS]
+    except ModelClientNotConfigured as error:
+        # E.g. the sign-in expired mid-run: the results so far are still printed.
+        result.native_tool_call = f"no access ({error})"[:MAX_CELL_CHARS]
 
     try:
         texted = await client.complete(
@@ -177,11 +181,17 @@ async def check_model(client: ModelClient, model: LineupModel, record: Path | No
         _count(result, model, texted)
         _record(record, f"{model.deployment}-text", texted.raw_response)
         result.text_protocol = _text_outcome(texted)[:MAX_TEXT_CELL_CHARS]
+    except MalformedResponse as error:
+        # A kind of ``ModelRequestRejected``, but the Provider answered 200: nothing was refused.
+        _record(record, f"{model.deployment}-text-unreadable", error.raw_response)
+        result.text_protocol = f"unreadable reply ({error})"[:MAX_TEXT_CELL_CHARS]
     except ModelRequestRejected as error:
         _record(record, f"{model.deployment}-text-rejected", error.raw_response)
         result.text_protocol = f"rejected ({error})"[:MAX_TEXT_CELL_CHARS]
     except ProviderUnavailable as error:
         result.text_protocol = f"provider unavailable ({error})"[:MAX_TEXT_CELL_CHARS]
+    except ModelClientNotConfigured as error:
+        result.text_protocol = f"no access ({error})"[:MAX_TEXT_CELL_CHARS]
     return result
 
 

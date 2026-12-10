@@ -17,6 +17,8 @@ from kingsturn.adapters.providers.check import (
     results_table,
 )
 from kingsturn.application.ports.model_client import (
+    MalformedResponse,
+    ModelClientNotConfigured,
     ModelRequestRejected,
     ProviderUnavailable,
     SystemMessage,
@@ -185,3 +187,37 @@ def test_an_unreachable_model_gets_no_text_probe() -> None:
 
     assert len(model.requests) == 1
     assert (result.reachable, result.text_protocol) == ("no (HTTP 503)", "-")
+
+
+def test_an_unreadable_reply_to_the_text_probe_is_not_reported_as_a_rejection(
+    tmp_path: Path,
+) -> None:
+    unreadable = MalformedResponse(
+        "HTTP 200 with a body that is not a chat completion",
+        status_code=200,
+        raw_request="{}",
+        raw_response='{"choices": []}',
+    )
+
+    result = check_text(unreadable, record=tmp_path)
+
+    assert result.text_protocol == (
+        "unreadable reply (HTTP 200 with a body that is not a chat completion)"
+    )
+    assert [path.name for path in tmp_path.glob("*text*")] == ["gpt-4.1-mini-text-unreadable.json"]
+
+
+def test_lost_access_during_the_text_probe_keeps_the_earlier_results() -> None:
+    result = check_text(ModelClientNotConfigured("HTTP 403: no role", status_code=403))
+
+    assert result.native_tool_call == 'yes: submit_move({"move": "e4"})'
+    assert result.text_protocol == "no access (HTTP 403: no role)"
+
+
+def test_lost_access_during_the_native_probe_does_not_end_the_check() -> None:
+    no_access = ModelClientNotConfigured("HTTP 403: no role", status_code=403)
+
+    result = check(FakeModelClient([READY, no_access, Reply(content=BLOCK)]))
+
+    assert result.native_tool_call == "no access (HTTP 403: no role)"
+    assert result.text_protocol == 'accepted, well-formed block: submit_move({"move": "e4"})'
