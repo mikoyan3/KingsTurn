@@ -1107,7 +1107,7 @@ non-reasoning Models; a second model call after the Move (extra cost, and surely
 ## 25. Choosing Tools one by one
 
 **Status:** agreed with the owner on 2026-12-10; not built yet. Reverses the rejection of "free-form tool
-lists for each Harness" in §6.
+lists for each Harness" in §6. See [ADR-0036](../adr/0036-tools-are-chosen-one-by-one.md).
 
 **Question:** Does a Harness version name one of the fixed Tool sets, or are its Tools picked individually?
 
@@ -1125,7 +1125,8 @@ lists for each Harness" in §6.
 **Cost:** The ladder made each step mean exactly one thing. With free choice, that depends on the researcher
 changing one thing at a time.
 
-**Rejected:** fixed Tool sets only. The giveaway rule (ADR-0009) is unchanged: no Tool exposes the Engine.
+**Rejected:** fixed Tool sets only. The giveaway rule of ADR-0009 is unchanged: no Tool
+exposes the Engine.
 
 ## 26. Comparing Agents across Experiments
 

@@ -10,6 +10,9 @@ Stack (ADR-0014): **shadcn/ui** (Radix primitives + Tailwind CSS), **TanStack Qu
 Product decisions: `docs/thesis/product-design.md`. Vocabulary: `CONTEXT.md` (use its terms in UI text
 and code: Experiment, Agent, Harness version, Turn, Strike…).
 
+**Redesign agreed on 2026-12-10:** where this file differs from product design §11 (words on screen, theme,
+fonts, board arrows, Results views), §11 wins. Update the rule here in the PR that builds the change.
+
 ## Layout: feature folders
 
 `frontend/src/` is organised by feature (ARCH-2; map in `docs/architecture/README.md`):

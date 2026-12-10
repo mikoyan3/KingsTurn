@@ -373,8 +373,9 @@ throwaway code with invented data: it shows the look, and the text below decides
   Tools. The page does not scroll; Moves and Referee details open in a drawer or tabs.
 - **A Move on the board:** a ghost stays briefly on the square it left, a solid line with an arrowhead leads to
   the new square, and that square pulses. The arrow stops at the square's edge, so it never covers the piece.
-- **Pace:** the viewer plays Turns one at a time, at least 2 seconds each, as thinking, Tools, Move. It has
-  pause, 1×/2×/4× and "Jump to live", and always shows the real thinking time.
+- **Pace:** the viewer plays Turns one at a time, as thinking, Tools, Move. A Turn takes at least
+  2 seconds at normal speed. The viewer has pause, 1×/2×/4× and "Jump to live", and always shows the real
+  thinking time.
 - **Referee:** still judges after the Game (ADR-0023). The viewer shows a clear "reviewing" state, then a
   labelled verdict: who played better, each side's Accuracy, and the turning point.
 - **Compare** is built (research design §26).
@@ -384,7 +385,9 @@ throwaway code with invented data: it shows the look, and the text below decides
 - **How an Agent decided:** its Explanation or Reasoning, then its steps, each with what the Tool answered.
 - **Look:** clear glass buttons (a soft pill with one thin edge); Bricolage Grotesque for headings, Hanken
   Grotesk for text, Barlow Condensed only on scoreboards.
-- **Colour:** each Model keeps one colour everywhere. A word or icon, not the colour, shows who plays White.
+- **Colour:** each Model keeps one colour everywhere. When two Agents share a Model, the second has a lighter tint
+  of it, as on the prototype's Compare screen, and both show their setup's name. A word or icon,
+  not the colour, shows who plays White.
 - **Home:** a new first screen with the running Game, or else the latest result, above the Experiments.
 - **Games:** each Game pair is shown as one small match, with final positions and advantage lines; a switch
   changes to one slim row per Game.
@@ -408,4 +411,5 @@ throwaway code with invented data: it shows the look, and the text below decides
 
 **Rejected:** a board in perspective (harder to read); a sidebar; live judging after each Move (backend work
 and more compute); delaying the Agents themselves; icon-only navigation; tabs on Experiment detail; "lit edge"
-and "liquid" glass buttons; a dotted trail for a Move; prototypes A, B or C on their own; a showpiece animation at the end of a Game.
+and "liquid" glass buttons; a dotted trail for a Move; prototypes A, B or C on their own; a
+showpiece animation at the end of a Game.
