@@ -7,7 +7,7 @@ by hand — follow the [Azure portal setup guide](azure-portal-setup.md). Pipeli
 
 ```mermaid
 flowchart LR
-    pr[Pull request] --> ci[CI: lint · types · tests<br/>image builds · compose smoke<br/>docs gate]
+    pr[Pull request] --> ci[CI: lint · types · tests<br/>image builds · compose smoke<br/>browser tests · docs gate]
     ci -->|squash merge| main[CI on main: the same checks;<br/>builds the runtime images once<br/>and smoke-tests them]
     main -->|succeeded| pub[CD: copy those images to GHCR<br/>as sha-&lt;commit&gt;, same digest]
     pub -->|AZURE_DEPLOY_ENABLED = true| migrate[CD: OIDC login →<br/>migration job on the<br/>release image]

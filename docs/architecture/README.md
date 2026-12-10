@@ -871,9 +871,11 @@ fake Model client. Nothing in the Agent loop, the Game runner or the HTTP adapte
   through `create_app(settings, AppDependencies(...))` has a golden test of the served JSON and smoke
   tests for the lifecycle, the cost serialization and the error statuses (`test_games_api.py`), with fakes injected for external services and a real
   PostgreSQL (a throwaway database per test session); pure domain functions where edge cases are
-  many. There are no browser end-to-end tests yet; the frontend is tested with Vitest and MSW
-  (`frontend/src/test/`). Shared support in `backend/tests/` (support modules; no
-  test module imports another, #162): `fakes.py` (`FakeModelClient`, `GatedModelClient`,
+  many. The frontend is tested with Vitest and MSW (`frontend/src/test/`). Two Playwright tests
+  (`frontend/e2e/`, #202) check that the parts work together: in a real browser they queue a Game pair,
+  watch a Game live and replay one, against a Compose stack with PostgreSQL, Stockfish and the real Tool
+  server, where only the Model is a fake (`compose.e2e.yaml`, `backend/tests/e2e_app.py`).
+  Shared support in `backend/tests/` (support modules; no test module imports another, #162): `fakes.py` (`FakeModelClient`, `GatedModelClient`,
   `FakeClock`, `FakeReferee`), `app_client.py` (the one builder of the app under test, and the
   requests the API tests share), `known_games.py` (Fool's mate and its Referee lines),
   `played_experiment.py` (three known Games, played and evaluated),

@@ -7,6 +7,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- Browser end-to-end tests (#202, spec #14): Playwright queues a Game pair, watches a Game live until its
+  result, and replays one with its Turn trace and the Referee's judgement. `scripts/e2e.sh` runs them
+  against a Compose stack of their own with a fake Model, so they spend no tokens; CI runs them on every
+  PR.
+
 - `GET /api/tool-sets` (#143, spec #14): every Tool set the app's Tool server serves, in ladder order,
   each with its Tools' names and descriptions as a Model is offered them. The Harness version form
   takes its Tool set options from it, lists the chosen set's Tools, and no longer carries a copied

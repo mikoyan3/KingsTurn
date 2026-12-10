@@ -18,5 +18,12 @@
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true
   },
-  "include": ["vite.config.ts", "eslint.config.js", "eslint.config.test.ts", "openapi-ts.config.ts"]
+  "include": [
+    "vite.config.ts",
+    "eslint.config.js",
+    "eslint.config.test.ts",
+    "openapi-ts.config.ts",
+    "playwright.config.ts",
+    "e2e"
+  ]
 }
