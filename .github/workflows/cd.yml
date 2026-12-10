@@ -1,73 +1,120 @@
-# Continuous delivery.
-#   1. Every push to main publishes runtime images to GitHub Container Registry (GHCR).
-#   2. Deployment to Azure runs only once the infrastructure exists (created by hand in the portal,
+# Continuous delivery: releases exactly what CI verified (#45, ADR-0035).
+#   1. Starts when a CI run of a push to main has succeeded, and works on that run's commit. There is no
+#      manual trigger: to deploy again, re-run a CD run. A failed or cancelled CI run releases nothing.
+#   2. Publishes the images that CI run built and smoke-tested to GitHub Container Registry (GHCR) as
+#      sha-<commit>. Nothing is built here, and everything after this step names images by digest.
+#   3. Deployment to Azure runs only once the infrastructure exists (created by hand in the portal,
 #      see docs/guides/azure-portal-setup.md) and the repository variable AZURE_DEPLOY_ENABLED is
 #      'true'. Authentication uses OIDC federated credentials — no Azure secrets are stored in GitHub.
-#   3. Order of a deploy (#46, ADR-0018): migrate the database with the release's API image (a
+#   4. Order of a deploy (#46, ADR-0018): migrate the database with the release's API image (a
 #      Container Apps Job), then roll out the API and the web app, then fail unless the deployed API
 #      reports a reachable database at the newest migration. A failed migration stops the deploy
 #      before any app changes, so the running version keeps working on the (expand-only) schema.
-#   4. Last, the Game runner job gets the same API image, between two Games (#35, ADR-0034), and the
+#   5. Then the Game runner job gets the same API image, between two Games (#35, ADR-0034), and the
 #      web app must refuse anonymous visitors (ADR-0013). Each step is skipped until its repository
 #      variable is set, which is the last step of building that part (azure-portal-setup.md, 6 and 7).
+#   6. `latest` moves to the release once all of that succeeded.
 name: CD
 
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: read
 
+# One release at a time. GitHub keeps only the newest waiting run of a group, so runs that release
+# nothing (CI failed, or a fork's pull request from a branch named main) stay out of it: they would
+# push a verified release out of the queue.
 concurrency:
-  group: cd-main
+  group: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && 'cd-main' || format('cd-nothing-{0}', github.run_id) }}
   cancel-in-progress: false
+
+env:
+  # The commit CI verified. GITHUB_SHA is the tip of main here, which may be newer.
+  RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
 
 jobs:
   publish-images:
-    name: Publish image (${{ matrix.image }})
+    name: Publish the images CI tested
+    # Only pushes to this repository's main: a pull request's CI run builds images too.
+    if: >-
+      github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.head_branch == 'main'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     permissions:
+      actions: read # the CI run's state and artifacts
       contents: read
       packages: write
-    strategy:
-      matrix:
-        include:
-          - component: backend
-            image: kingsturn-api
-          - component: frontend
-            image: kingsturn-web
+    outputs:
+      api-digest: ${{ steps.push.outputs.api-digest }}
+      web-digest: ${{ steps.push.outputs.web-digest }}
+      superseded: ${{ steps.ci-run.outputs.superseded }}
     steps:
       - uses: actions/checkout@v7
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v4
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - id: meta
-        uses: docker/metadata-action@v6
+          ref: ${{ env.RELEASE_SHA }}
+      # This run may have waited behind another release, or come from re-running an old commit's CI.
+      - name: Check the CI run still counts
+        id: ci-run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CI_RUN_ID: ${{ github.event.workflow_run.id }}
+          CI_RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+        run: |
+          actions="repos/$GITHUB_REPOSITORY/actions"
+          # A re-run of CI replaces the images before it has tested them.
+          conclusion="$(gh api "$actions/runs/$CI_RUN_ID" --jq .conclusion)"
+          if [[ "$conclusion" != "success" ]]; then
+            echo "::error::CI run $CI_RUN_ID is being re-run or no longer succeeds (conclusion: ${conclusion:-none})."
+            exit 1
+          fi
+          # Never replace a newer verified commit by accident. Re-running CD does it on purpose: a rollback.
+          newest="$(gh api --method GET "$actions/workflows/ci.yml/runs" \
+            -f branch=main -f event=push -f status=success -F per_page=1 --jq '.workflow_runs[0].run_number')"
+          if ((GITHUB_RUN_ATTEMPT == 1 && newest > CI_RUN_NUMBER)); then
+            echo "superseded=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::A newer commit has passed CI: publishing $RELEASE_SHA without deploying it."
+          fi
+      - uses: actions/download-artifact@v8
         with:
-          images: ghcr.io/${{ github.repository_owner }}/${{ matrix.image }}
-          tags: |
-            type=sha,format=long
-            type=raw,value=latest,enable={{is_default_branch}}
-      - uses: docker/build-push-action@v7
-        with:
-          context: ${{ matrix.component }}
-          target: runtime
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=${{ matrix.component }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.component }}
+          pattern: image-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/images
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - name: Log in to GHCR
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: skopeo login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$GHCR_TOKEN"
+      - name: Push to GHCR as sha-<commit>
+        id: push
+        run: |
+          registry="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+          api="$(scripts/deploy/push-image.sh "$RUNNER_TEMP/images/backend.tar" "$registry/kingsturn-api:sha-$RELEASE_SHA")"
+          web="$(scripts/deploy/push-image.sh "$RUNNER_TEMP/images/frontend.tar" "$registry/kingsturn-web:sha-$RELEASE_SHA")"
+          {
+            echo "api-digest=$api"
+            echo "web-digest=$web"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "Commit \`$RELEASE_SHA\`"
+            echo
+            echo "- \`kingsturn-api@$api\`"
+            echo "- \`kingsturn-web@$web\`"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   deploy-azure:
     name: Deploy to Azure Container Apps
     needs: publish-images
-    if: vars.AZURE_DEPLOY_ENABLED == 'true'
+    if: >-
+      vars.AZURE_DEPLOY_ENABLED == 'true'
+      && github.ref == 'refs/heads/main'
+      && needs.publish-images.outputs.superseded != 'true'
     runs-on: ubuntu-latest
     # Includes up to 45 minutes of waiting for the Game being played (update-runner-azure.sh).
     timeout-minutes: 75
@@ -82,9 +129,18 @@ jobs:
       WEB_APP: ${{ vars.AZURE_WEB_APP_NAME }}
       MIGRATE_JOB: ${{ vars.AZURE_MIGRATE_JOB_NAME }}
       RUNNER_JOB: ${{ vars.AZURE_RUNNER_JOB_NAME }}
+      API_DIGEST: ${{ needs.publish-images.outputs.api-digest }}
+      WEB_DIGEST: ${{ needs.publish-images.outputs.web-digest }}
     steps:
       - uses: actions/checkout@v7
-      - uses: azure/login@v2
+        with:
+          ref: ${{ env.RELEASE_SHA }}
+      - name: Name the release's images by digest
+        run: |
+          registry="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+          echo "API_IMAGE=$registry/kingsturn-api@$API_DIGEST" >> "$GITHUB_ENV"
+          echo "WEB_IMAGE=$registry/kingsturn-web@$WEB_DIGEST" >> "$GITHUB_ENV"
+      - uses: azure/login@7184910d9eb2b1c5e48f7073824a90609bb9b6d6 # v2.3.1
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
@@ -95,16 +151,11 @@ jobs:
             echo "::error::Repository variable AZURE_MIGRATE_JOB_NAME is not set (docs/guides/azure-portal-setup.md, 5.4)."
             exit 1
           fi
-          owner="${GITHUB_REPOSITORY_OWNER,,}"
-          scripts/deploy/migrate-azure.sh "$RESOURCE_GROUP" "$MIGRATE_JOB" \
-            "ghcr.io/${owner}/kingsturn-api:sha-${GITHUB_SHA}"
+          scripts/deploy/migrate-azure.sh "$RESOURCE_GROUP" "$MIGRATE_JOB" "$API_IMAGE"
       - name: Roll out new images (API first, then web)
         run: |
-          owner="${GITHUB_REPOSITORY_OWNER,,}"
-          az containerapp update --name "$API_APP" --resource-group "$RESOURCE_GROUP" \
-            --image "ghcr.io/${owner}/kingsturn-api:sha-${GITHUB_SHA}"
-          az containerapp update --name "$WEB_APP" --resource-group "$RESOURCE_GROUP" \
-            --image "ghcr.io/${owner}/kingsturn-web:sha-${GITHUB_SHA}"
+          az containerapp update --name "$API_APP" --resource-group "$RESOURCE_GROUP" --image "$API_IMAGE"
+          az containerapp update --name "$WEB_APP" --resource-group "$RESOURCE_GROUP" --image "$WEB_IMAGE"
       - name: Check the deployed API sees an up-to-date database
         run: |
           fqdn="$(az containerapp show --name "$WEB_APP" --resource-group "$RESOURCE_GROUP" \
@@ -115,7 +166,7 @@ jobs:
         if: vars.AZURE_SIGN_IN_ENABLED == 'true'
         run: scripts/deploy/check-sign-in.sh "$WEB_URL"
       # Signed in again: the first login's token could expire during the wait below.
-      - uses: azure/login@v2
+      - uses: azure/login@7184910d9eb2b1c5e48f7073824a90609bb9b6d6 # v2.3.1
         if: vars.AZURE_RUNNER_JOB_NAME != ''
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
@@ -123,7 +174,27 @@ jobs:
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       - name: Give the Game runner job the release image (between two Games)
         if: vars.AZURE_RUNNER_JOB_NAME != ''
+        run: scripts/deploy/update-runner-azure.sh "$RESOURCE_GROUP" "$RUNNER_JOB" "$API_IMAGE"
+
+  promote-latest:
+    name: Move latest to the deployed release
+    needs: [publish-images, deploy-azure]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      packages: write
+    env:
+      API_DIGEST: ${{ needs.publish-images.outputs.api-digest }}
+      WEB_DIGEST: ${{ needs.publish-images.outputs.web-digest }}
+    steps:
+      - name: Log in to GHCR
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: skopeo login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$GHCR_TOKEN"
+      - name: Tag the deployed digests as latest
         run: |
-          owner="${GITHUB_REPOSITORY_OWNER,,}"
-          scripts/deploy/update-runner-azure.sh "$RESOURCE_GROUP" "$RUNNER_JOB" \
-            "ghcr.io/${owner}/kingsturn-api:sha-${GITHUB_SHA}"
+          registry="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+          for image in "kingsturn-api@$API_DIGEST" "kingsturn-web@$WEB_DIGEST"; do
+            skopeo copy --all --preserve-digests --retry-times 3 \
+              "docker://$registry/$image" "docker://$registry/${image%@*}:latest"
+          done

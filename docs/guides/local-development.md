@@ -27,7 +27,8 @@ docker compose up --build        # add --detach --wait to run in the background
 | api | http://localhost:8000/docs | FastAPI with interactive OpenAPI docs; reloads on change in `backend/src` |
 | migrate | (one-shot) | Applies database migrations and the seeded configuration, then exits; `api` starts only after it succeeded |
 | db | 127.0.0.1:5432 | PostgreSQL 17 (loopback only; change with `POSTGRES_HOST_PORT`); `docker compose exec db psql -U kingsturn` |
-| web-prod | http://localhost:8080 | Only with `docker compose --profile prod up --build`: the exact nginx image deployed to Azure (built SPA + `/api` proxy). Use it to check production behaviour. |
+| web-prod | http://localhost:8080 | Only with `docker compose --profile prod up --build`: the nginx image deployed to Azure (built SPA + `/api` proxy to api-prod). Use it to check production behaviour. |
+| api-prod | (through web-prod) | Same profile: the API's `runtime` image, non-root and without hot reload. It plays no Games, as in Azure; `api` does. |
 
 Ports bind to `127.0.0.1` only. Stop with `docker compose down` (add `--volumes` to wipe the database —
 this deletes all local data).
@@ -44,7 +45,7 @@ this deletes all local data).
 | API contract (after a backend API change) | `cd frontend; npm run generate:api`, then commit `frontend/openapi.json` and `frontend/src/shared/api/generated/` (ADR-0030; `bash scripts/check_api_contract.sh` checks they are current, as CI does) |
 | Analysis notebooks | `cd analysis; uv run pytest` (runs each notebook on `sample-bundle.zip`; see `analysis/README.md`) |
 | Production images | `docker build --target runtime -t kingsturn-api backend` (same for `frontend`) |
-| What CI runs | `.github/workflows/ci.yml` — same commands, plus a Compose smoke test |
+| What CI runs | `.github/workflows/ci.yml` — same commands, plus a Compose smoke test of the runtime images it built |
 
 ## Database and migrations
 

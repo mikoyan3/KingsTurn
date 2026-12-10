@@ -3,6 +3,8 @@
 - **Status:** Accepted
 - **Date:** 2026-12-04
 - **Issue / PR:** #46
+- **Amended by:** [ADR-0035](0035-cd-releases-the-images-ci-tested.md): the release image is named by its
+  digest, not by `sha-<commit>`
 
 ## Context
 

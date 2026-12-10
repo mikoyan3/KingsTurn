@@ -165,7 +165,8 @@ az rest --method get --url "https://management.azure.com$(az containerapp env sh
    - Untick **Use quickstart image**.
    - Name `api`. Image source: **Docker Hub or other registries**. Image type: **Private**.
    - Registry login server `ghcr.io`, user name `mikoyan3`, password: the token from 1.1.
-   - Image and tag: `mikoyan3/kingsturn-api:latest`.
+   - Image and tag: `mikoyan3/kingsturn-api:latest`. (On a fresh setup `latest` does not exist before the
+     first deploy: use `sha-<commit>` from the newest CD run's summary, here and in 1.4.)
    - Workload profile: **Consumption**. CPU and memory: **0.25 CPU cores, 0.5 Gi memory**.
    - Environment variables → Add: `KINGSTURN_ENVIRONMENT` = `production`.
 3. **Ingress**
@@ -211,7 +212,8 @@ for *this repository's `production` environment* — no password is stored anywh
 4. Note from the identity's **Overview**: *Client ID*; from **Subscriptions**: *Subscription ID*; from
    **Microsoft Entra ID → Overview**: *Tenant ID*.
 5. In GitHub, repository **Settings**:
-   - **Environments → New environment** `production`. (Optional: *Required reviewers* = you, to approve each deploy.)
+   - **Environments → New environment** `production`, limited to the branch `main` and with you as required
+     reviewer ([settings](development-workflow.md#the-production-environment)).
    - **Secrets and variables → Actions → Variables → New repository variable**, one per row:
 
      | Variable | Value |
@@ -225,7 +227,7 @@ for *this repository's `production` environment* — no password is stored anywh
      | `AZURE_DEPLOY_ENABLED` | `true` |
 
      (These are identifiers, not secrets. Claude can set them with `gh` if you prefer — just ask.)
-6. Test: GitHub → **Actions → CD → Run workflow** on `main`. The *Deploy to Azure Container Apps* job
+6. Test: GitHub → **Actions → CD** → the newest run → **Re-run all jobs**. The *Deploy to Azure Container Apps* job
    should go green, and each app gets a new **revision** (*Application → Revisions and replicas*).
    If it fails with *AuthorizationFailed*, the role assignment in step 3 hasn't propagated yet (wait
    5 minutes) or needs the broader **Contributor** role.
@@ -402,7 +404,7 @@ This is the first job in the project, so you build it by hand (ADR-0011). The Ga
    - Name `migrate`. Image source **Docker Hub or other registries**, image type **Private**.
    - Registry login server `ghcr.io`, user name `mikoyan3`, password: the GHCR token from 1.1.
    - Image and tag: `mikoyan3/kingsturn-api:latest` — the **API image**; the migration code ships in
-     it. CD will pin each run to the release's exact image (`sha-<commit>`).
+     it. CD will pin each run to the release's exact image (its digest).
    - **Command override:** `python`
    - **Arguments override:** `-m, kingsturn.adapters.persistence.migrations` (the portal takes
      arguments comma-separated).
@@ -789,7 +791,7 @@ the button is several dollars for Agents that have not played yet. It is deliber
    ```powershell
    gh variable set AZURE_RUNNER_JOB_NAME --body caj-kingsturn-runner
    ```
-3. GitHub → **Actions → CD → Run workflow**. The last step points the job at the release's image.
+3. GitHub → **Actions → CD** → the newest run → **Re-run all jobs**. The deploy job's last step points the job at the release's image.
 4. Add the job to the **Inventory**.
 
 > **Releasing while Games are queued.** CD waits up to 45 minutes for the Game being played to end, since

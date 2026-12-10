@@ -76,7 +76,7 @@ code and never reads the `X-MS-CLIENT-PRINCIPAL*` headers the sign-in adds: anyt
 environment can call the API directly and forge them.
 
 Locally the same containers run via `docker compose`: `web` (Vite dev server, proxies `/api`), `api`, `db`,
-plus `web-prod` (the exact nginx image deployed to Azure) under the `prod` profile; see
+plus `web-prod` and `api-prod` (the runtime images deployed to Azure) under the `prod` profile; see
 [local development](../guides/local-development.md).
 
 ## 5. Building blocks
@@ -668,7 +668,8 @@ that an unknown Game answers 404 without its Turns being read (#164).
 ## 7. Deployment view
 
 See [deployment guide](../guides/deployment.md), [Azure portal setup](../guides/azure-portal-setup.md)
-and ADR-0003. CI builds images; CD publishes them to GHCR, migrates the database with a Container Apps
+and ADR-0003. CI builds the runtime images and smoke-tests them. Once a CI run on `main` has succeeded, CD
+publishes those same images to GHCR and deploys them by digest (ADR-0035): it migrates the database with a Container Apps
 Job on the release image, rolls them out as new revisions of the two Container Apps, and fails unless the
 deployed API reports an up-to-date schema (ADR-0018).
 

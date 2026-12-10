@@ -2,8 +2,9 @@
 #   web  http://localhost:5173  (Vite dev server, proxies /api -> api)
 #   api  http://localhost:8000  (FastAPI, docs at /docs)
 #   db   PostgreSQL 17 (same major version as Azure Flexible Server), not published to the host
-# Production-like frontend (the image deployed to Azure): `docker compose --profile prod up --build`
-#   web-prod http://localhost:8080  (nginx serving the built SPA, proxies /api -> api)
+# The images deployed to Azure: `docker compose --profile prod up --build`
+#   web-prod http://localhost:8080  (nginx serving the built SPA, proxies /api -> api-prod)
+#   api-prod (the API's runtime image, reached only through web-prod, as in Azure)
 # Development-only credential fallbacks below can be overridden in .env (see .env.example).
 
 name: kingsturn
@@ -84,17 +85,39 @@ services:
       timeout: 3s
       retries: 20
 
+  api-prod:
+    profiles: ["prod"]
+    # CI names the image it built by digest here, and runs it instead of building another (#45).
+    image: ${KINGSTURN_API_IMAGE:-kingsturn-api-prod}
+    build:
+      context: ./backend
+      target: runtime
+    environment:
+      KINGSTURN_ENVIRONMENT: production
+      KINGSTURN_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-kingsturn}:${POSTGRES_PASSWORD:-kingsturn-dev-only}@db:5432/${POSTGRES_DB:-kingsturn}
+      # As in Azure, where the Game runner job plays the Games (ADR-0034). Here `api` plays them.
+      KINGSTURN_GAME_WORKER_ENABLED: "false"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
   web-prod:
     profiles: ["prod"]
+    image: ${KINGSTURN_WEB_IMAGE:-kingsturn-web-prod}
     build:
       context: ./frontend
       target: runtime
     environment:
-      API_UPSTREAM: http://api:8000
+      API_UPSTREAM: http://api-prod:8000
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
-      api:
+      api-prod:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]

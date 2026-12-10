@@ -18,6 +18,35 @@ Entry template:
 
 ---
 
+## 2026-12-10 — CD releases only what CI verified (#45)
+
+**Built:** CD now starts from a successful CI run on `main` and deploys the very images that run built and
+smoke-tested, by digest (ADR-0035). The smoke test runs the API's `runtime` image for the first time.
+Third-party actions are pinned to a commit, with a check that keeps them so.
+
+**Why this way:**
+
+- **The image travels as a file, not through GHCR.** The ticket allowed CI to push and CD to retag. But the
+  smoke test can only run an image by digest from a registry, so a commit that then fails would already be
+  public. CI hands over an archive instead, and tests it from a registry that lives as long as the job.
+- **No manual trigger.** Re-running a CD run does the same and is always tied to a verified commit.
+
+**Surprises / problems:**
+
+- **A queue that drops entries.** GitHub keeps one waiting run per concurrency group. With `workflow_run`,
+  CD also starts, and does nothing, after a failed CI run; in the shared group it would have pushed a
+  verified release out of the queue. Such runs now get a group of their own.
+- **CD cannot be tried before it is merged.** `workflow_run` always uses the workflow file on `main`. The
+  copy between registries is exercised by every PR's smoke test; the rest is first seen on `main`.
+
+**AI-assisted development notes:** `/implement` with `/tdd`. The pin check was red on 13 lines first.
+Claude's permission check refused a scripted bulk edit of the CI workflow and the linter `actionlint`
+from a third-party container, so the files were edited one by one and the workflows were not linted.
+
+**Open questions:** The ruleset and the environment rules are documented; the owner still has to set them.
+
+---
+
 ## 2026-12-10 — The first Game played by the job in Azure (#35)
 
 **Built:** The owner built the sign-in (guide Part 6) and prepared the connection string and the API.

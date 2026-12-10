@@ -23,6 +23,9 @@ step() { printf '\n== %s\n' "$*"; }
 step "text hygiene"
 uv run --no-project --quiet python -I scripts/check_text_hygiene.py
 
+step "third-party actions are pinned"
+uv run --no-project --quiet python -I scripts/check_action_pins.py
+
 step "backend: ruff, format, mypy"
 (
   cd backend

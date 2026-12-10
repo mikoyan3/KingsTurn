@@ -70,7 +70,8 @@ two agents on tickets that touch the same files; the graph's edges and area labe
 - Review the PR yourself (you are the tech lead; Claude is the team). Ask for `/security-review`
   when the change touches secrets, auth, input handling or infra.
 - **Squash-merge.** The issue closes, its dependents unblock, the frontier moves.
-- CD publishes images; once Azure is enabled, it deploys.
+- CI runs again on `main`. Only when it succeeds does CD publish and deploy the images that run tested
+  ([deployment guide](deployment.md), [ADR-0035](../adr/0035-cd-releases-the-images-ci-tested.md)).
 
 ### 6. Reflect — at the end of every phase
 
@@ -88,6 +89,46 @@ two agents on tickets that touch the same files; the graph's edges and area labe
 | PRs | One ticket each, `Closes #n`, template checklist complete, squash-merge |
 | Phases | GitHub milestones; each starts with a spec and ends with a roast + release |
 | Sessions | One ticket per session; `/clear` between tickets; `/handoff` when a session grows long |
+
+## Repository settings
+
+The workflows cannot protect themselves: whoever can push to `main` can change them. These two settings
+close that gap (#45). They live on GitHub, not in the repository, so they are written down here.
+
+### The `main` ruleset
+
+**Settings → Rules → Rulesets → New ruleset → New branch ruleset.** Name `main`, enforcement status
+**Active**, bypass list **empty**, target branches **Include default branch**. Tick:
+
+- **Restrict deletions** and **Block force pushes**.
+- **Require a pull request before merging**, required approvals **0**. GitHub does not let you approve
+  your own PR, so with 1 nothing could be merged.
+- **Require status checks to pass**. Add each check by its exact name, with **GitHub Actions** as source:
+
+  | Check | Workflow |
+  | --- | --- |
+  | `Backend (lint · types · tests)` | CI |
+  | `Dev scripts and text hygiene` | CI |
+  | `Analysis notebooks (lint · run on the sample bundle)` | CI |
+  | `Frontend (lint · format · types · tests · build)` | CI |
+  | `Docker image (backend)` | CI |
+  | `Docker image (frontend)` | CI |
+  | `Compose smoke test` | CI |
+  | `Docs updated with code` | Docs gate |
+
+  Leave *Require branches to be up to date* off: CI checks the merged result on `main` before CD releases it.
+
+A required check that no longer exists blocks every PR. When you rename a CI job, change the ruleset too.
+
+### The `production` environment
+
+**Settings → Environments → production:**
+
+- **Deployment branches and tags → Selected branches and tags → Add rule** → branch `main`. A workflow on
+  any other branch then cannot use the environment, and Azure trusts nothing but this environment.
+- **Required reviewers** → yourself. Leave **Prevent self-review** off, since you also start the releases.
+  Every release then waits for you under **Actions → CD → Review deployments**. The next release waits
+  behind it, so approve or reject each one.
 
 ## Claude sessions — practical rules
 
