@@ -63,8 +63,8 @@ def total_cost(costs: Iterable[Decimal | None]) -> Decimal | None:
     return total
 
 
-# UNVERIFIED: approximate public prices noted on 2026-12-03 (docs/thesis/experiments.md). Verify
-# against the Azure pricing page before any cost result is cited.
+# Approximate public prices noted on 2026-12-03, never checked themselves. Kept because stored costs
+# name it; v2 found the same prices on Azure's price list.
 PRICE_TABLE_V1 = PriceTable(
     version="v1",
     verified=False,
@@ -77,10 +77,24 @@ PRICE_TABLE_V1 = PriceTable(
     ),
 )
 
-# The table new model calls are priced with.
-CURRENT_PRICE_TABLE = PRICE_TABLE_V1
+# Azure's list prices for the lineup's Global Standard deployments in francecentral, read from the
+# Azure Retail Prices API on 2026-12-10 (#204; the meters are in docs/thesis/experiments.md).
+PRICE_TABLE_V2 = PriceTable(
+    version="v2",
+    verified=True,
+    prices=MappingProxyType(
+        {
+            "gpt-4.1-mini": ModelPrice(Decimal("0.40"), Decimal("1.60")),
+            "Llama-3.3-70B-Instruct": ModelPrice(Decimal("0.71"), Decimal("0.71")),
+            "gpt-oss-120b": ModelPrice(Decimal("0.15"), Decimal("0.60")),
+        }
+    ),
+)
 
-_PRICE_TABLES = {table.version: table for table in (PRICE_TABLE_V1,)}
+# The table new model calls are priced with.
+CURRENT_PRICE_TABLE = PRICE_TABLE_V2
+
+_PRICE_TABLES = {table.version: table for table in (PRICE_TABLE_V1, PRICE_TABLE_V2)}
 
 
 def price_table(version: str) -> PriceTable:

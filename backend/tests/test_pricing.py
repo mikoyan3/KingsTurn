@@ -1,10 +1,17 @@
-"""Price table v1 turns token counts into USD; a Model it does not list has no cost."""
+"""Price tables turn token counts into USD; a Model a table does not list has no cost."""
 
 from decimal import Decimal
 
 import pytest
 
-from kingsturn.domain.pricing import PRICE_TABLE_V1, ModelPrice, PriceTable, total_cost
+from kingsturn.domain.pricing import (
+    CURRENT_PRICE_TABLE,
+    PRICE_TABLE_V1,
+    ModelPrice,
+    PriceTable,
+    price_table,
+    total_cost,
+)
 
 
 @pytest.mark.parametrize(
@@ -54,9 +61,32 @@ def test_an_unknown_model_has_no_cost() -> None:
     assert PRICE_TABLE_V1.cost("some-new-model", 1000, 1000) is None
 
 
-def test_v1_is_marked_unverified() -> None:
-    assert PRICE_TABLE_V1.version == "v1"
+def test_v1_stays_readable_and_unverified() -> None:
+    """Stored costs name v1, so it is kept as it was."""
+    assert price_table("v1") is PRICE_TABLE_V1
     assert PRICE_TABLE_V1.verified is False
+
+
+def test_new_model_calls_are_priced_with_the_verified_v2() -> None:
+    assert CURRENT_PRICE_TABLE.version == "v2"
+    assert CURRENT_PRICE_TABLE.verified is True
+    assert price_table("v2") is CURRENT_PRICE_TABLE
+
+
+@pytest.mark.parametrize(
+    ("model", "input_price", "output_price"),
+    [
+        # Azure Retail Prices API, francecentral, Global Standard meters, read on 2026-12-10.
+        ("gpt-4.1-mini", "0.40", "1.60"),
+        ("Llama-3.3-70B-Instruct", "0.71", "0.71"),
+        ("gpt-oss-120b", "0.15", "0.60"),
+    ],
+)
+def test_v2_has_azures_list_prices(model: str, input_price: str, output_price: str) -> None:
+    table = price_table("v2")
+
+    assert table.cost(model, 1_000_000, 0) == Decimal(input_price)
+    assert table.cost(model, 0, 1_000_000) == Decimal(output_price)
 
 
 def test_total_cost_adds_priced_costs() -> None:

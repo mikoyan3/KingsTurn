@@ -220,7 +220,7 @@ def test_experiment_json_holds_the_whole_configuration(api: AppClient) -> None:
         }
     ]
     [price_table] = experiment["price_tables"]
-    assert (price_table["version"], price_table["verified"]) == ("v1", False)
+    assert (price_table["version"], price_table["verified"]) == ("v2", True)
     assert price_table["usd_per_million_tokens"][G] == {
         "input": "0.40",
         "output": "1.60",
@@ -338,7 +338,7 @@ def test_model_calls_jsonl_has_every_raw_request_and_response(api: AppClient) ->
     assert [list(call) for call in calls] == [MODEL_CALL_FIELDS] * len(calls)
     assert calls[0]["raw_request"] == first_turn["model_calls"][0]["raw_request"]
     assert calls[0]["raw_response"] == first_turn["model_calls"][0]["raw_response"]
-    assert (calls[0]["cost_usd"], calls[0]["price_table_version"]) == ("0.0000720000", "v1")
+    assert (calls[0]["cost_usd"], calls[0]["price_table_version"]) == ("0.0000720000", "v2")
 
 
 def test_a_game_without_an_evaluation_set_has_moves_without_a_judgement(

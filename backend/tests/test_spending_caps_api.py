@@ -129,7 +129,7 @@ def test_the_estimate_for_game_pairs_is_returned_without_queueing_anything(
     assert body == {
         "games": 4,
         "estimate_usd": "18.100800",  # 4 Games x $4.5252: neither Agent has played yet
-        "price_table_version": "v1",
+        "price_table_version": "v2",
         "experiment_spend_usd": "0",
         "experiment_cap_usd": "10.00",
         "global_spend_usd": "0",

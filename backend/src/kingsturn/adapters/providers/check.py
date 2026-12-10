@@ -44,7 +44,7 @@ from kingsturn.application.text_protocol import STOP_SEQUENCES, text_system_prom
 from kingsturn.config import get_settings
 from kingsturn.domain.harness import TurnSituation, render_turn_message
 from kingsturn.domain.lineup import LINEUP, LineupModel
-from kingsturn.domain.pricing import PRICE_TABLE_V1
+from kingsturn.domain.pricing import CURRENT_PRICE_TABLE
 from kingsturn.domain.sides import side_name
 from kingsturn.domain.text_tool_calls import MalformedBlock, TextToolCall, parse_reply
 
@@ -111,7 +111,7 @@ def _count(result: CheckResult, model: LineupModel, response: ModelResponse) -> 
     result.input_tokens += usage.input_tokens
     result.output_tokens += usage.output_tokens
     result.reasoning_tokens += usage.reasoning_tokens
-    cost = PRICE_TABLE_V1.cost(
+    cost = CURRENT_PRICE_TABLE.cost(
         model.deployment, usage.input_tokens, usage.output_tokens, usage.reasoning_tokens
     )
     result.cost_usd += cost or Decimal(0)
@@ -267,7 +267,8 @@ async def _main() -> int:
 
     results = [await check_model(client, model, args.record) for model in LINEUP]
     print(results_table(results))
-    print(f"\nTotal ~ ${sum(r.cost_usd for r in results):.4f} (approximate, unverified prices)")
+    total = sum(r.cost_usd for r in results)
+    print(f"\nTotal ~ ${total:.4f} (Price table {CURRENT_PRICE_TABLE.version})")
     return 0
 
 

@@ -22,7 +22,7 @@ def models(**dependencies: Any) -> list[dict[str, Any]]:
     return body
 
 
-def test_the_lineup_is_served_with_its_check_results_and_unverified_prices() -> None:
+def test_the_lineup_is_served_with_its_check_results_and_verified_prices() -> None:
     assert models() == [
         {
             "deployment": "gpt-4.1-mini",
@@ -36,8 +36,8 @@ def test_the_lineup_is_served_with_its_check_results_and_unverified_prices() -> 
                 "native_tool_calls": True,
             },
             "price": {
-                "price_table_version": "v1",
-                "verified": False,
+                "price_table_version": "v2",
+                "verified": True,
                 "input_per_million": "0.40",
                 "output_per_million": "1.60",
                 "reasoning_per_million": None,
@@ -55,8 +55,8 @@ def test_the_lineup_is_served_with_its_check_results_and_unverified_prices() -> 
                 "native_tool_calls": True,
             },
             "price": {
-                "price_table_version": "v1",
-                "verified": False,
+                "price_table_version": "v2",
+                "verified": True,
                 "input_per_million": "0.71",
                 "output_per_million": "0.71",
                 "reasoning_per_million": None,
@@ -74,8 +74,8 @@ def test_the_lineup_is_served_with_its_check_results_and_unverified_prices() -> 
                 "native_tool_calls": True,
             },
             "price": {
-                "price_table_version": "v1",
-                "verified": False,
+                "price_table_version": "v2",
+                "verified": True,
                 "input_per_million": "0.15",
                 "output_per_million": "0.60",
                 "reasoning_per_million": None,
