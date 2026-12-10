@@ -44,6 +44,9 @@ Claude's permission check refused a scripted bulk edit of the CI workflow and th
 from a third-party container, so the files were edited one by one and the workflows were not linted.
 
 **Open questions:** The ruleset and the environment rules are documented; the owner still has to set them.
+
+---
+
 ## 2026-12-10 — The model-access check learns the `text` protocol (#139)
 
 **Built:** A third request per Model in the model-access check, shaped like the first model call of a `text`
