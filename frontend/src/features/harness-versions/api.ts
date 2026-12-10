@@ -12,12 +12,14 @@ import {
   zHarnessDiffResponse,
   zHarnessPreviewResponse,
   zHarnessVersionEntryResponse,
+  zToolSetResponse,
   type DiffRowResponse,
   type HarnessDiffResponse,
   type HarnessDraftRequest,
   type HarnessPreviewResponse,
   type HarnessVersionEntryResponse,
   type NewHarnessVersionRequest,
+  type ToolSetResponse,
   type TurnBudgetResponse,
 } from '@/shared/api/contract.ts'
 
@@ -42,6 +44,8 @@ export type HarnessPreview = HarnessPreviewResponse
 export type DiffRow = DiffRowResponse
 /** Two versions compared (`GET /api/harness-versions/{left}/diff/{right}`). */
 export type HarnessDiff = HarnessDiffResponse
+/** A Tool set a Harness version can name, with its Tools as a Model is offered them. */
+export type ToolSet = ToolSetResponse
 
 const VERSIONS_KEY = ['harness-versions'] as const
 
@@ -52,6 +56,16 @@ export function useHarnessVersions(): UseQueryResult<readonly HarnessVersion[]> 
   return useQuery({
     queryKey: VERSIONS_KEY,
     queryFn: ({ signal }) => getJson('/api/harness-versions', zHarnessVersions, signal),
+  })
+}
+
+const zToolSets = z.array(zToolSetResponse).readonly()
+
+/** Every Tool set the API's Tool server serves (`GET /api/tool-sets`, #143), in ladder order. */
+export function useToolSets(): UseQueryResult<readonly ToolSet[]> {
+  return useQuery({
+    queryKey: ['tool-sets'],
+    queryFn: ({ signal }) => getJson('/api/tool-sets', zToolSets, signal),
   })
 }
 

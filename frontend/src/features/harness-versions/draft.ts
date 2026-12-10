@@ -1,6 +1,6 @@
 import type { z } from 'zod'
 import { zNewHarnessVersionRequest } from '@/shared/api/contract.ts'
-import type { HarnessDraft, HarnessVersion, NewHarnessVersion, TurnBudget } from './api.ts'
+import type { HarnessDraft, HarnessVersion, NewHarnessVersion, ToolSet, TurnBudget } from './api.ts'
 
 const fields = zNewHarnessVersionRequest.shape
 const budgetFields = fields.turn_budget.shape
@@ -23,12 +23,17 @@ export const MAX_LENGTH = {
 }
 
 /**
- * Every Tool set the backend serves (`adapters/mcp/server.py` STANDARD_TOOL_SETS): each base set
- * alone and with the optional layers. The API refuses any other name.
+ * The Tool set select's options: the served sets, after `current` if it is not one of them (the
+ * list is loading or failed, or the set is no longer served). Without its own option the browser
+ * would show another set than the draft holds.
  */
-export const TOOL_SETS = ['bare', 'observe', 'calculate'].flatMap((base) =>
-  ['', '+memory', '+book', '+memory+book'].map((layers) => `${base}${layers}`),
-)
+export function toolSetOptions(
+  served: readonly ToolSet[] | undefined,
+  current: string,
+): readonly string[] {
+  const names = served?.map(({ name }) => name) ?? []
+  return names.includes(current) ? names : [current, ...names]
+}
 
 /** The name suggested for a version made from `name`: `…-v2` becomes `…-v3`, else `-v2` is added. */
 function nextVersionName(name: string): string {

@@ -7,6 +7,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- `GET /api/tool-sets` (#143, spec #14): every Tool set the app's Tool server serves, in ladder order,
+  each with its Tools' names and descriptions as a Model is offered them. The Harness version form
+  takes its Tool set options from it, lists the chosen set's Tools, and no longer carries a copied
+  list. A version whose Tool set is no longer served keeps it in the form, marked as such, until the
+  researcher chooses another.
+
 - The Game runner job and Microsoft sign-in, live in Azure since 2026-12-10 (#35, ADR-0034, spec #14).
   `python -m kingsturn.runner` plays one queued Game and exits; a Container Apps Job runs it whenever
   the new view `game_runner_demand` (migration `0015`) asks for it. `KINGSTURN_GAME_WORKER_ENABLED=false`

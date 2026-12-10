@@ -4,6 +4,7 @@ import {
   type HarnessVersion,
   type TurnBudget,
   useCreateHarnessVersion,
+  useToolSets,
 } from '../api.ts'
 import { ApiError } from '@/shared/api/client.ts'
 import { zNewHarnessVersionRequest } from '@/shared/api/contract.ts'
@@ -14,12 +15,13 @@ import { NativeSelect, NativeSelectOption } from '@/shared/ui/native-select.tsx'
 import { Textarea } from '@/shared/ui/textarea.tsx'
 import {
   MAX_LENGTH,
-  TOOL_SETS,
   budgetText,
   checkNewVersion,
   draftFrom,
   numberIn,
+  toolSetOptions,
 } from '../draft.ts'
+import { ToolSetTools } from './ToolSetTools.tsx'
 
 const { tool_call_protocol: zProtocol, reasoning_effort: zReasoningEffort } =
   zNewHarnessVersionRequest.shape
@@ -32,13 +34,13 @@ const BUDGET_FIELDS: readonly { key: keyof TurnBudget; label: string }[] = [
   { key: 'max_note_chars', label: 'Note characters' },
 ]
 
-/** What a control needs to announce the API's message for its field. */
+/** What a control needs to announce what is wrong with its field. */
 interface FieldErrorProps {
   'aria-invalid'?: true
   'aria-describedby'?: string
 }
 
-/** A labelled control; `error` (the API's message for this field) is shown under it. */
+/** A labelled control; `error` (what is wrong with this field) is shown under it. */
 function Field({
   label,
   error,
@@ -90,6 +92,10 @@ export function HarnessVersionForm({
   // Problems show from the first save on, and update as the fields change.
   const [saveTried, setSaveTried] = useState(false)
   const create = useCreateHarnessVersion()
+  const toolSets = useToolSets()
+  // The API refuses such a draft; the form says so and never switches it to another set by itself.
+  const isToolSetUnserved =
+    toolSets.data !== undefined && !toolSets.data.some(({ name }) => name === draft.tool_set)
   const noteHintId = useId()
   const title = `New version from ${source.name}`
   const checked = checkNewVersion(draft, budget, source.id, note)
@@ -194,14 +200,22 @@ export function HarnessVersionForm({
             </NativeSelect>
           )}
         </Field>
-        <Field label="Tool set">
-          {(id) => (
+        <Field
+          label="Tool set"
+          error={
+            isToolSetUnserved
+              ? `The Tool set ${draft.tool_set} is no longer served. Choose another to save this version.`
+              : undefined
+          }
+        >
+          {(id, errorProps) => (
             <NativeSelect
               id={id}
+              {...errorProps}
               value={draft.tool_set}
               onChange={(e) => set('tool_set', e.target.value)}
             >
-              {TOOL_SETS.map((name) => (
+              {toolSetOptions(toolSets.data, draft.tool_set).map((name) => (
                 <NativeSelectOption key={name} value={name}>
                   {name}
                 </NativeSelectOption>
@@ -247,6 +261,7 @@ export function HarnessVersionForm({
           )}
         </Field>
       </div>
+      <ToolSetTools toolSets={toolSets} chosen={draft.tool_set} />
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-sm font-medium">Turn budget (limits per Turn)</legend>
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">

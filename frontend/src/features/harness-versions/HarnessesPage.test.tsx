@@ -75,6 +75,89 @@ describe('Harnesses', () => {
     expect(within(form).getByLabelText('What changed and why')).toHaveValue('')
   })
 
+  it('offers the Tool sets the API serves, in its order', async () => {
+    const user = userEvent.setup()
+    openHarnesses()
+    await user.click(
+      await screen.findByRole('button', { name: 'New version from this (native-bare-v2)' }),
+    )
+
+    const select = screen.getByLabelText('Tool set')
+    await within(select).findByRole('option', { name: 'scouting' })
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['bare', 'scouting'])
+  })
+
+  it("keeps the draft's Tool set and says so while the Tool sets load", async () => {
+    server.use(
+      http.get('/api/tool-sets', async () => {
+        await delay('infinite')
+        return HttpResponse.json(null)
+      }),
+    )
+    const user = userEvent.setup()
+    openHarnesses()
+    await user.click(
+      await screen.findByRole('button', { name: 'New version from this (native-bare-v2)' }),
+    )
+
+    expect(screen.getByLabelText('Tool set')).toHaveValue('bare')
+    expect(screen.getByText('Loading the Tool sets…')).toHaveRole('status')
+  })
+
+  it("keeps the draft's Tool set and shows why when the Tool sets fail to load", async () => {
+    server.use(http.get('/api/tool-sets', () => problem(500, 'internal_error', 'Unexpected error')))
+    const user = userEvent.setup()
+    openHarnesses()
+    await user.click(
+      await screen.findByRole('button', { name: 'New version from this (native-bare-v2)' }),
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The Tool sets could not be loaded: Something went wrong on the server.',
+    )
+    expect(screen.getByLabelText('Tool set')).toHaveValue('bare')
+  })
+
+  it('lists the Tools of the chosen Tool set', async () => {
+    const user = userEvent.setup()
+    openHarnesses()
+    await user.click(
+      await screen.findByRole('button', { name: 'New version from this (native-bare-v2)' }),
+    )
+    await screen.findByRole('option', { name: 'scouting' })
+
+    await user.selectOptions(screen.getByLabelText('Tool set'), 'scouting')
+
+    const tools = screen.getByRole('list', { name: 'Tools of scouting' })
+    expect(
+      within(tools)
+        .getAllByRole('listitem')
+        .map((tool) => tool.textContent),
+    ).toEqual(['submit_move: Submit your chess move.', 'scout_square: Describe one square.'])
+  })
+
+  it('keeps a Tool set that is no longer served and says that it cannot be saved', async () => {
+    server.use(
+      http.get('/api/harness-versions', () => HttpResponse.json([{ ...v1, tool_set: 'retired' }])),
+    )
+    const user = userEvent.setup()
+    openHarnesses()
+    await user.click(
+      await screen.findByRole('button', { name: 'New version from this (native-bare-v1)' }),
+    )
+    await screen.findByRole('option', { name: 'scouting' })
+
+    const select = screen.getByLabelText('Tool set')
+    expect(select).toHaveValue('retired')
+    expect(select).toHaveAccessibleDescription(
+      'The Tool set retired is no longer served. Choose another to save this version.',
+    )
+  })
+
   it('does not save a new version without a change note', async () => {
     const requests = recordRequests()
     const user = userEvent.setup()

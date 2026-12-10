@@ -668,6 +668,18 @@ export const zToolCallResponse = z.object({
 export type ToolCallResponse = z.infer<typeof zToolCallResponse>
 
 /**
+ * ToolResponse
+ *
+ * One Tool, named and described as the Model is told.
+ */
+export const zToolResponse = z.object({
+  name: z.string(),
+  description: z.string(),
+})
+
+export type ToolResponse = z.infer<typeof zToolResponse>
+
+/**
  * ToolSequenceResponse
  *
  * A sequence of tool calls in one Turn and how many of the Agent's Turns made it.
@@ -725,6 +737,18 @@ export const zExperimentResultsResponse = z.object({
 })
 
 export type ExperimentResultsResponse = z.infer<typeof zExperimentResultsResponse>
+
+/**
+ * ToolSetResponse
+ *
+ * One Tool set a Harness version can name.
+ */
+export const zToolSetResponse = z.object({
+  name: z.string(),
+  tools: z.array(zToolResponse),
+})
+
+export type ToolSetResponse = z.infer<typeof zToolSetResponse>
 
 /**
  * TotalsResponse

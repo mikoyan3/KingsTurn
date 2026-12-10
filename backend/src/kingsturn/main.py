@@ -20,6 +20,7 @@ from kingsturn.adapters.http import (
     queue,
     results,
     spending,
+    tool_sets,
 )
 from kingsturn.adapters.http.problems import install_problem_details
 from kingsturn.composition import (
@@ -109,6 +110,7 @@ def create_app(
     app.include_router(queue.router, prefix="/api")
     app.include_router(harness_versions.router, prefix="/api")
     app.include_router(models.router, prefix="/api")
+    app.include_router(tool_sets.router, prefix="/api")
     return app
 
 
