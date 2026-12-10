@@ -296,6 +296,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- CD releases only what CI verified (#45, ADR-0035). It starts when a CI run on `main` has succeeded,
+  publishes the images that run built and smoke-tested, and deploys them by digest; nothing is built
+  twice. `latest` moves only after a successful deploy. CD's *Run workflow* button is gone: re-run a CD
+  run instead. CI no longer cancels a running check on `main`. The smoke test runs the API's `runtime`
+  image (`api-prod`, new in the `prod` profile, which `web-prod` now talks to). Third-party actions are
+  pinned to a commit, checked by `scripts/check_action_pins.py`. The development workflow guide lists the
+  branch ruleset and the `production` environment's rules.
 - In Python the module is ARCH-1's unit, and `slots=True` is required only on mutable dataclasses
   (#167, ADR-0033). `CODING_STANDARDS.md` ARCH-1 and PY-5 now say so; a test refuses an import of
   another module's `_private` name anywhere in `backend/src` (it was checked for the HTTP adapter

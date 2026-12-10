@@ -1047,3 +1047,18 @@ Play all Games of an Experiment either in Azure or locally.
 **Rejected:** playing several Games in parallel (faster, but see above); one execution for a whole
 Experiment (no safe moment for a release, and one crash looks like any other); keeping the API always on
 (pays for idle time and still loses a Game at each release).
+
+## 23. Which software plays the Games in Azure
+
+**Status:** what to build was agreed in #45; passing the images on as files is Claude's choice (ADR-0035).
+
+**Question:** Can the deployed software differ from the software that was tested?
+
+**Decision:** No. CI builds each image once and tests it. Only if every check passes is that same image,
+identified by its digest, deployed to Azure. The Game runner job uses the same API image.
+
+**Why:** A result is only as trustworthy as the program that produced it. Before this, the deployed image
+was a second build that no test had run, and a commit with failing tests was deployed too.
+
+**Rejected:** building again at deploy time (base images change between two builds); publishing first and
+testing afterwards (a failing commit would already be public).
