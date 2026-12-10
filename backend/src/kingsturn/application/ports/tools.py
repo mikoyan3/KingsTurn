@@ -91,8 +91,14 @@ class ToolSession(Protocol):
 
 
 class ToolServer(Protocol):
-    """Opens a session over ``tools`` exposing the Tools of ``tool_set``."""
+    """Names the Tool sets it serves, and opens a session over a Turn's Tools for one of them."""
+
+    @property
+    def tool_set_names(self) -> tuple[str, ...]:
+        """Every Tool set ``open`` accepts, in the order a list of them shows (the ladder)."""
+        ...
 
     def open(self, tools: TurnTools, tool_set: str) -> AbstractAsyncContextManager[ToolSession]:
-        """A session for one Turn; closed when the Turn ends."""
+        """A session for one Turn over ``tools``, exposing the Tools of ``tool_set``; closed when
+        the Turn ends."""
         ...

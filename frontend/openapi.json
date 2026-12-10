@@ -1841,6 +1841,32 @@
           }
         }
       }
+    },
+    "/api/tool-sets": {
+      "get": {
+        "tags": [
+          "tool sets"
+        ],
+        "summary": "Get Tool Sets",
+        "description": "Every Tool set a Harness version can name, in ladder order, each with its Tools.\n\nThe Tools are read from the MCP server a Game opens, so they are what a Model is offered.",
+        "operationId": "get_tool_sets_api_tool_sets_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ToolSetResponse"
+                  },
+                  "type": "array",
+                  "title": "Response Get Tool Sets Api Tool Sets Get"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4692,6 +4718,25 @@
         "title": "ToolCallValidity",
         "description": "What a tool call counted as."
       },
+      "ToolResponse": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "description"
+        ],
+        "title": "ToolResponse",
+        "description": "One Tool, named and described as the Model is told."
+      },
       "ToolSequenceResponse": {
         "properties": {
           "tools": {
@@ -4714,6 +4759,29 @@
         ],
         "title": "ToolSequenceResponse",
         "description": "A sequence of tool calls in one Turn and how many of the Agent's Turns made it."
+      },
+      "ToolSetResponse": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/ToolResponse"
+            },
+            "type": "array",
+            "title": "Tools",
+            "description": "The set's Tools, in the order the Model is offered them."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "tools"
+        ],
+        "title": "ToolSetResponse",
+        "description": "One Tool set a Harness version can name."
       },
       "TotalsResponse": {
         "properties": {

@@ -108,6 +108,10 @@ class FailsOnClose:
     def __init__(self) -> None:
         self._inner = McpToolServer()
 
+    @property
+    def tool_set_names(self) -> tuple[str, ...]:
+        return self._inner.tool_set_names
+
     @asynccontextmanager
     async def open(self, tools: TurnTools, tool_set: str) -> AsyncIterator[ToolSession]:
         async with self._inner.open(tools, tool_set) as session:

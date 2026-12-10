@@ -245,6 +245,10 @@ class McpToolServer:
             standard_tool_sets(lichess_opening_book()) if tool_sets is None else tool_sets
         )
 
+    @property
+    def tool_set_names(self) -> tuple[str, ...]:
+        return tuple(self._tool_sets)
+
     @asynccontextmanager
     async def open(self, tools: TurnTools, tool_set: str) -> AsyncIterator[McpToolSession]:
         outcomes: list[ToolCallOutcome] = []
