@@ -366,7 +366,7 @@ throwaway code with invented data: it shows the look, and the text below decides
   scoreboard on top (B). Under the board is a strip with one column per Turn and one block per step (C). After
   the Game the verdict takes the strip's place, and a button switches between the two.
 - **Scoreboard with three or more Agents:** the Experiment screen shows a ranked scoreboard instead, one coloured
-  row per Agent; choosing two rows opens their head-to-head. With two Agents it stays two-sided. The prototype
+  row per Agent, ranked by Rating; choosing two rows opens their head-to-head. With two Agents it stays two-sided. The prototype
   shows only the two-sided one.
 - **Navigation:** a slim full-width glass bar on top, with the app's name in the left corner.
 - **Game viewer:** the Agents face each other, one on each side of the board, each with its own thinking and
@@ -393,6 +393,8 @@ throwaway code with invented data: it shows the look, and the text below decides
   changes to one slim row per Game.
 - **Experiment detail:** an overview of tiles that open to full size, instead of one long Results page: who is
   ahead, Games, play quality, tool use, cost.
+- **Leaderboard:** the full table stays, with Ratings, their intervals and the "provisional" mark. It is inside the
+  opened "who is ahead" tile.
 - **Graphs:** head to head (overview, Compare); move classes, Accuracy of every Game, and Illegal move attempts
   by move number (play quality); the story of a Game (Game viewer); Tool heatmap (tool use). Each has a
   one-sentence takeaway. Below 5 Games, numbers replace the Accuracy dots. The quality-vs-cost scatter goes.
