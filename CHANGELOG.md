@@ -7,12 +7,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
-- The Game runner job and Microsoft sign-in, ready to be built in Azure (#35, ADR-0034, spec #14).
+- The Game runner job and Microsoft sign-in, live in Azure since 2026-12-10 (#35, ADR-0034, spec #14).
   `python -m kingsturn.runner` plays one queued Game and exits; a Container Apps Job runs it whenever
   the new view `game_runner_demand` (migration `0015`) asks for it. `KINGSTURN_GAME_WORKER_ENABLED=false`
   keeps the API from playing Games itself. A PostgreSQL lock allows one Game worker at a time across
   all processes. CD gives the job each release's image between two Games and checks that anonymous
-  visitors are refused; both steps wait for their repository variable. The portal guide gains Part 6
+  visitors are refused. The portal guide gains Part 6
   (sign-in for named accounts only) and Part 7 (the job). `KINGSTURN_DATABASE_URL` also accepts a
   plain `postgresql://` URL.
 

@@ -682,6 +682,16 @@ The scaler understands `postgresql://…` but not `postgresql+psycopg://…`. Ki
 
 ### 7.3 Create the job
 
+> **Never create or save this job without its scale rule (7.5).** Azure accepts it, then tries for 20
+> minutes, refuses every change meanwhile (`ContainerAppsJobOperationInProgress`) and ends as *Failed*.
+> The system log says `spec.triggers: Required value`. The way out is to wait for *Failed*, then send the
+> secret, the variables, the command and the rule in **one** update.
+>
+> *Done 2026-12-10 by Claude with the CLI, at the owner's request,* and it went exactly that way:
+> `az containerapp job create --trigger-type Event …` without a rule, the roles of 7.4 and 7.7 with
+> `az role assignment create`, and after the failure one `az rest --method patch` on the job with the
+> values of 7.3 to 7.5. The job kept its identity, so the roles stayed valid.
+
 Search **Container App Jobs** → **Create**. Portal labels move around; the values are what matters.
 
 1. **Basics**: `rg-kingsturn-dev`, name `caj-kingsturn-runner`, **France Central**, the existing
@@ -693,8 +703,7 @@ Search **Container App Jobs** → **Create**. Portal labels move around; the val
      as aborted by the next execution.
    - **Replica retry limit: 0.** The next poll starts a new execution anyway.
    - Parallelism **1**, replica completion count **1**.
-   - If the page insists on a scale rule now, enter the one from 7.5 without its authentication and
-     complete it there.
+   - Enter the scale rule from 7.5 here already.
 2. **Container**: as in 5.1 (private, `ghcr.io`, `mikoyan3`, the GHCR token), with
    - Name `runner`, image and tag `mikoyan3/kingsturn-api:latest`.
    - **Command override:** `python`. **Arguments override:** `-m, kingsturn.runner`.
@@ -742,11 +751,14 @@ az containerapp job update -n caj-kingsturn-runner -g rg-kingsturn-dev \
 
 ### 7.6 Play one Game
 
-This spends a few cents of model tokens at most with `gpt-4.1-mini`.
+The app queues Game *pairs*, so this queues two Games; step 3 stops after the first. The estimate next to
+the button is several dollars for Agents that have not played yet. It is deliberately high (ADR-0027).
 
 1. With an empty queue, wait two minutes: **Execution history** stays empty.
-2. In the deployed app, queue **one** Game between two `gpt-4.1-mini` Agents.
-3. Within about a minute an execution appears as *Running* and the app shows the Game being played.
+2. In the deployed app open the Experiment *Slice 1: native-bare-v1 smoke test* → **Games** → **Queue Game
+   pairs**, with 1 pair.
+3. Within about a minute an execution appears as *Running* and the app shows the Game being played. Press
+   **Stop after current Game**.
 4. When the Game ends, the execution becomes **Succeeded**, the Game shows its result and, a little
    later, its Evaluations. No further execution starts.
 
@@ -788,9 +800,11 @@ Update this table whenever you create or delete something, so the guide and Azur
 | Container Apps environment | `cae-kingsturn-dev` | 2026-12-03 | `WorkloadProfiles` mode, created with the CLI (two portal attempts produced Express and were deleted) |
 | Container app (API) | `ca-kingsturn-api` | 2026-12-03 | Internal ingress :8000, insecure allowed, 0–1 replicas, health probes |
 | Container app (web) | `ca-kingsturn-web` | 2026-12-03 | External ingress :8080, `API_UPSTREAM=http://ca-kingsturn-api`, 0–1 replicas — verified end to end |
-| Managed identity | `id-kingsturn-github` | 2026-12-03 | Federated credential for `environment:production` (immutable-ID subject format). *Container Apps Contributor* on the resource group; *Container Apps Jobs Contributor* on `caj-kingsturn-migrate` only (2026-12-04, CLI) |
-| Key Vault | `kv-kingsturn-pp` | 2026-12-03 | RBAC; owner has *Key Vault Secrets Officer*. Secret `database-url`: version 2 (2026-12-04) fixed the host to `psql-kingsturn-pol`; API and job reference it versionless |
+| Managed identity | `id-kingsturn-github` | 2026-12-03 | Federated credential for `environment:production` (immutable-ID subject format). *Container Apps Contributor* on the resource group; *Container Apps Jobs Contributor* on `caj-kingsturn-migrate` (2026-12-04, CLI) and `caj-kingsturn-runner` (2026-12-10, CLI) only |
+| Key Vault | `kv-kingsturn-pp` | 2026-12-03 | RBAC; owner has *Key Vault Secrets Officer*. Secret `database-url`: version 2 (2026-12-04) fixed the host to `psql-kingsturn-pol`; version 3 (2026-12-10) uses the plain `postgresql://` form. The API and both jobs reference it versionless |
 | Container Apps job | `caj-kingsturn-migrate` | 2026-12-04 | Manual trigger, API image, `python -m kingsturn.adapters.persistence.migrations`, timeout 600 s, no retries, system identity with *Key Vault Secrets User*. First successful run 2026-12-04 02:29 UTC applied migration `0003` |
+| Sign-in on the web app | app registration `kingsturn-web` | 2026-12-10 | Single tenant, assignment required, allow-list in the app's sign-in settings: the owner only. `/api/health/database` is open. **Client secret expires 2027-06-07** |
+| Container Apps job | `caj-kingsturn-runner` | 2026-12-10 | Event-driven (`postgresql` rule `queued-games`, every 30 s, at most 1 execution), API image, `python -m kingsturn.runner`, 0.25 CPU / 0.5 Gi, timeout 21600 s, no retries. System identity with *Key Vault Secrets User* and *Cognitive Services OpenAI User*. Created with the CLI. First Game played 2026-12-10 01:43 UTC |
 | PostgreSQL flexible server | `psql-kingsturn-pol` | 2026-12-03 | **Poland Central**, B1ms, PG 17, 32 GiB, HA off; database `kingsturn`. Failed attempts in France Central and Italy North auto-deleted |
 | Foundry resource + project | `aif-kingsturn-pp` / `proj-kingsturn` | 2026-12-03 | France Central; owner needs the *Foundry User* role to use the project, and *Cognitive Services OpenAI User* (assigned 2026-12-03 by CLI) to call Models |
 | Model deployments | `gpt-4.1-mini` (portal), `gpt-oss-120b`, `Phi-4`, `Phi-4-reasoning`, `Llama-3.3-70B-Instruct` (CLI) | 2026-12-03 | Global Standard; capacities 100 / 1000 / 20 / 20 / 20 k tokens/min. Retirement: Phi-4 and Phi-4-reasoning 2027-01-17, gpt-4.1-mini 2027-04-14, gpt-oss-120b 2027-09-15 |

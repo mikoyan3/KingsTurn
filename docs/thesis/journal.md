@@ -18,6 +18,31 @@ Entry template:
 
 ---
 
+## 2026-12-10 — The first Game played by the job in Azure (#35)
+
+**Built:** The owner built the sign-in (guide Part 6) and prepared the connection string and the API.
+At the owner's request Claude built the Game runner job with the CLI. It is the second job of the
+project (ADR-0018), but the first event-driven one. A Game queued in the deployed app was played and
+evaluated by the job.
+
+**Measured:** queued to started within about a minute; about 25 seconds of play and a little over two
+minutes for the Referee on 0.25 CPU. For a short Game the evaluation, not the Models, takes most of
+the paid time.
+
+**Surprises / problems:**
+
+- **An event-driven job without a scale rule locks itself.** Claude created the job first and meant to
+  add the rule once the roles were active, as the guide said. Azure accepted it, retried for 20 minutes
+  and refused every change meanwhile. The guide now asks for the rule from the start.
+- **The app cannot queue a single Game,** only pairs. The guide's test said otherwise and is corrected.
+
+**Answers to yesterday's open questions:** the scaler accepts the Key Vault secret. The owner can still use
+the app with *Assignment required* on. The open health path matches only itself.
+
+**Open questions:** Sign-in as an account that was not invited has not been tried yet.
+
+---
+
 ## 2026-12-09 — The Game runner job and Entra sign-in, up to the portal (#35)
 
 **Built:** Everything #35 needs from the repository. The Game worker can be hosted by a Container Apps Job
