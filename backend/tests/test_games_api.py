@@ -525,7 +525,7 @@ def test_costs_are_served_as_decimal_strings(api: AppClient, fake: FakeModelClie
     assert game["cost_usd"] == "0.0003144000"
     assert [t["cost_usd"] for t in game["turns"]] == ["0.0000720000", "0.0000852000"] * 2
     assert game["turns"][0]["model_calls"][0]["cost_usd"] == "0.0000720000"
-    assert game["price_table_versions"] == ["v1"]
+    assert game["price_table_versions"] == ["v2"]
 
 
 def test_a_game_left_running_by_a_dead_process_is_aborted_when_the_app_starts(

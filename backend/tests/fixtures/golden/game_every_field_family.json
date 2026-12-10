@@ -53,7 +53,7 @@
           "finish_reason": "tool_calls",
           "nul_replaced": false,
           "cost_usd": "0.0000720000",
-          "price_table_version": "v1"
+          "price_table_version": "v2"
         },
         {
           "sequence": 2,
@@ -67,7 +67,7 @@
           "finish_reason": "tool_calls",
           "nul_replaced": false,
           "cost_usd": "0.0000720000",
-          "price_table_version": "v1"
+          "price_table_version": "v2"
         },
         {
           "sequence": 3,
@@ -81,7 +81,7 @@
           "finish_reason": "tool_calls",
           "nul_replaced": false,
           "cost_usd": "0.0000720000",
-          "price_table_version": "v1"
+          "price_table_version": "v2"
         }
       ],
       "tool_calls": [
@@ -223,7 +223,7 @@
           "finish_reason": "tool_calls",
           "nul_replaced": false,
           "cost_usd": "0.0000720000",
-          "price_table_version": "v1"
+          "price_table_version": "v2"
         },
         {
           "sequence": 2,
@@ -237,7 +237,7 @@
           "finish_reason": "tool_calls",
           "nul_replaced": false,
           "cost_usd": "0.0000720000",
-          "price_table_version": "v1"
+          "price_table_version": "v2"
         }
       ],
       "tool_calls": [
@@ -325,6 +325,6 @@
   "turn_in_progress": null,
   "cost_usd": null,
   "price_table_versions": [
-    "v1"
+    "v2"
   ]
 }

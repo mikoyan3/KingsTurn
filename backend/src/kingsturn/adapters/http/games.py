@@ -87,7 +87,7 @@ def get_game(game_id: UUID, games: GamesDep) -> GameResponse:
 
     Costs (USD, decimal strings): each model call has ``cost_usd`` and ``price_table_version``,
     each Turn a total, and the Game a total. A total is ``null`` if any model call it covers is
-    unpriced. Price table v1 is unverified (docs/thesis/experiments.md).
+    unpriced. The versions are documented in docs/thesis/experiments.md.
     """
     game = games.read_game(game_id)
     if game is None:

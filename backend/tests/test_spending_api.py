@@ -64,7 +64,7 @@ def test_global_spend_is_shown_against_the_global_cap_by_experiment(played: AppC
 
     assert Decimal(body["spend_usd"]) == 2 * ONE_GAME == Decimal(queue_status(played)["spend_usd"])
     assert Decimal(body["cap_usd"]) == 60
-    assert body["price_table_version"] == "v1"
+    assert body["price_table_version"] == "v2"
     by_name = {row["name"]: row for row in body["experiments"]}
     for harness in (V1, V2):
         experiment = seeded(played, harness)
@@ -85,7 +85,7 @@ def test_global_spend_is_broken_down_by_model_most_spent_first(played: AppClient
         (G, Decimal("0.000288"), 4, 0),  # 4 x $0.000072
     ]
     assert sum(Decimal(row["spend_usd"]) for row in body["models"]) == Decimal(body["spend_usd"])
-    assert body["recorded_price_table_versions"] == ["v1"]
+    assert body["recorded_price_table_versions"] == ["v2"]
 
 
 def cost(api: AppClient, experiment_id: str) -> dict[str, Any]:

@@ -14,7 +14,7 @@ within the cost-efficient Models of each family that the Azure for Students subs
 Cost and size still differ inside a Tier (about 10× in price), so results are reported as move quality
 **against cost per move**, not as a claim that Tier members are equal.
 
-| Tier | Model | Family | Tool-call protocol | Quota (k tokens/min, francecentral) | Params (public) | ≈ $/1M in / out (UNVERIFIED) | Azure retires it |
+| Tier | Model | Family | Tool-call protocol | Quota (k tokens/min, francecentral) | Params (public) | $/1M in / out (Price table v2) | Azure retires it |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 (non-reasoning) | gpt-4.1-mini | OpenAI | native (or text) | 200 | undisclosed | 0.40 / 1.60 | 2027-04-14 |
 | 1 | Llama-3.3-70B-Instruct | Meta | native (or text) | 20 | 70B | 0.71 / 0.71 | none announced |
@@ -117,17 +117,37 @@ Excluded, with reason (checked 2026-12-03 for francecentral, italynorth and pola
 DeepSeek, Grok, Kimi and Mistral-Large have 0 quota; mistral-small-2503 and Ministral-3B are Marketplace
 offers that student subscriptions cannot buy; Claude on Foundry is not available to student
 subscriptions; gpt-4.1-nano, gpt-4o-mini, gpt-5-mini and o3-mini have 0 quota.
-Prices must be verified on the Azure pricing page before any cost result is cited.
+Prices were verified on 2026-12-10 (Price table v2, below).
 
 ## Price table versions
 
 Source of truth: `backend/src/kingsturn/domain/pricing.py`. Each stored model-call cost names the version
 that priced it (`model_calls.price_table_version`). A correction is a new version, never an edit of an old one.
 
-### `v1` (2026-12-04, #67) — **UNVERIFIED**
+### `v2` (2026-12-10, #204) — verified, current
 
-> **Warning:** approximate prices noted during Model selection (2026-12-03), **not** checked against the
-> Azure pricing page. Do not cite a cost result from v1 in the thesis until a verified version exists.
+Azure's pay-as-you-go list prices in USD, read on 2026-12-10 from the Azure Retail Prices API
+(`https://prices.azure.com/api/retail/prices`, `armRegionName eq 'francecentral'`). All lineup deployments
+are `GlobalStandard`, so the `glbl` meters apply; data zone and regional deployments cost about 10–21% more.
+
+| Model | Meters | USD / 1M input tokens | USD / 1M output tokens | Reasoning tokens |
+| --- | --- | --- | --- | --- |
+| gpt-4.1-mini | `gpt 4.1 mini Inp glbl`, `gpt 4.1 mini Outp glbl` | 0.40 | 1.60 | n/a |
+| Llama-3.3-70B-Instruct | `Llama 3.3 70B Inp glbl`, `Llama 3.3 70B Outp glbl` | 0.71 | 0.71 | n/a |
+| gpt-oss-120b | `gpt-oss-120B Inp glbl`, `gpt-oss-120B Outp glbl` | 0.15 | 0.60 | part of output: no meter of their own |
+
+**Limit: cached input is priced as full input.** Azure bills gpt-4.1-mini input it has cached at 0.10 instead
+of 0.40 (`gpt 4.1 mini cached Inp glbl`). Caching applies by itself to prompts of at least 1,024 tokens that
+start the same ([Microsoft Learn](https://learn.microsoft.com/azure/ai-foundry/openai/how-to/prompt-caching)).
+Such a call's recorded cost is therefore an upper bound on the bill. The list has no cached-input meter for
+Llama-3.3-70B or gpt-oss-120b. The baseline Game (#69) averaged about 260 input tokens per call, well below the
+limit; richer Tool sets may pass it. The raw response keeps `cached_tokens`, so the exact cost can be
+computed later.
+
+### `v1` (2026-12-04, #67) — unverified, same prices as `v2`
+
+Approximate prices noted during Model selection (2026-12-03). They turned out equal to v2's, so a cost
+recorded with v1 may be cited, with v2 as its source and the same limit.
 
 | Model | USD / 1M input tokens | USD / 1M output tokens | Reasoning tokens |
 | --- | --- | --- | --- |
@@ -540,7 +560,7 @@ Azure for Students credit: $100, expires 2027-11-30.
 First estimate (2026-12-03, ±2–3×, unverified prices): about $0.10–0.51 per Agent per Game for
 Tier 1 Models and Tier 2 open-weight Models; about $2.16 for o4-mini.
 
-Measured (2026-12-04, #69, Price table v1 **unverified**): one gpt-4.1-mini self-play Game under
+Measured (2026-12-04, #69, Price table v1, same prices as v2): one gpt-4.1-mini self-play Game under
 `native-bare-v1` cost **$0.01005**. That is 62 Turns, 78 model calls, 20,287 input and 1,212 output
 tokens, so **$0.000162 per Turn** and about **$0.005 per Agent per Game**, 20–100× below the first
 estimate. A Turn with Illegal move attempts costs 2–3× a clean one. Re-estimate each Harness bottom-up

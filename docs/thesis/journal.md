@@ -18,6 +18,28 @@ Entry template:
 
 ---
 
+## 2026-12-10 — Price table v2: the prices are verified (#204)
+
+**Built:** Price table v2, with Azure's list prices for the three lineup Models. New model calls use it.
+
+**Why this way:**
+
+- **The price API, not the pricing page.** It names the exact meter, region and unit, so the check can be
+  repeated. The meter depends on the deployment type; all three deployments are Global Standard.
+- **A new version although no price changed.** v1 records what was known when its costs were stored.
+  Setting it to verified would rewrite that history.
+
+**Surprises / problems:** The approximate prices were exactly right. What was missing is caching: Azure bills
+repeated gpt-4.1-mini input at a quarter of the price, from 1,024 prompt tokens on. KingsTurn prices it in
+full, so such costs are upper bounds (`experiments.md`). The baseline Game was far below that length.
+
+**AI-assisted development notes:** `/tdd`; a subagent read Azure's caching documentation.
+
+**Open questions:** Should cost per Move use the billed price, with the cache discount, or the list price? The
+discount depends on the Provider's cache, not on the Model's play.
+
+---
+
 ## 2026-12-10 — Browser end-to-end tests, the last open item of the v1 spec (#202, spec #14)
 
 **Built:** Two Playwright tests. One queues a Game pair and watches a Game live until checkmate; the other

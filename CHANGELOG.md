@@ -7,6 +7,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- Price table v2 (#204): the lineup's prices, verified against Azure's price list on 2026-12-10. They equal
+  v1's, so recorded costs stay valid. New model calls name v2, and the Models screen no longer marks the
+  prices unverified.
+
 - Browser end-to-end tests (#202, spec #14): Playwright queues a Game pair, watches a Game live until its
   result, and replays one with its Turn trace and the Referee's judgement. `scripts/e2e.sh` runs them
   against a Compose stack of their own with a fake Model, so they spend no tokens; CI runs them on every

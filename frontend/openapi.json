@@ -726,7 +726,7 @@
           "games"
         ],
         "summary": "Get Game",
-        "description": "A Game with its result, PGN and every Turn's full trace.\n\nCosts (USD, decimal strings): each model call has ``cost_usd`` and ``price_table_version``,\neach Turn a total, and the Game a total. A total is ``null`` if any model call it covers is\nunpriced. Price table v1 is unverified (docs/thesis/experiments.md).",
+        "description": "A Game with its result, PGN and every Turn's full trace.\n\nCosts (USD, decimal strings): each model call has ``cost_usd`` and ``price_table_version``,\neach Turn a total, and the Game a total. A total is ``null`` if any model call it covers is\nunpriced. The versions are documented in docs/thesis/experiments.md.",
         "operationId": "get_game_api_games__game_id__get",
         "parameters": [
           {

@@ -138,9 +138,9 @@ $lat = $calls | Measure-Object latency_ms -Average -Maximum
 }
 ```
 
-Costs come as decimal strings and use **Price table v1, which is unverified**. Before you cite a number,
-check the gpt-4.1-mini price on the Azure pricing page. If it differs, record a v2 in `experiments.md`
-and `domain/pricing.py`, and never edit v1.
+Costs come as decimal strings and name their Price table version. The current one, v2, holds Azure's list
+prices of 2026-12-10 (`experiments.md`, "Price table versions"). If Azure changes a price, add a new version
+there and in `domain/pricing.py`; never edit an old one.
 
 ## 8. Close #69
 
