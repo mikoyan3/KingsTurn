@@ -652,9 +652,9 @@ async def test_read_timeouts_may_have_been_billed() -> None:
 async def test_every_recorded_foundry_response_is_read(path: Path) -> None:
     # Each recording from the model-access check, in the outcome it must produce.
     fixture = recorded(path.name)
-    model = re.sub(r"-(plain|tool-call|tools-rejected)$", "", path.stem)
+    model = re.sub(r"-(plain|tool-call|tools-rejected|text|text-rejected)$", "", path.stem)
 
-    if path.stem.endswith("-tools-rejected"):
+    if path.stem.endswith(("-tools-rejected", "-text-rejected")):
         client = client_returning(respond_with(400, fixture))
         with pytest.raises(ModelRequestRejected) as raised:
             await client.complete(ModelRequest(model=model, messages=(), functions=(SUBMIT_MOVE,)))

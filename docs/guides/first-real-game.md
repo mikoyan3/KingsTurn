@@ -31,7 +31,7 @@ az account show --query "{name:name, user:user.name}" -o table
 
 ## 1. Check model access (about $0.001)
 
-This step makes one tiny call per lineup Model. If gpt-4.1-mini fails here, stop and fix access first.
+This step makes three tiny calls per lineup Model. If gpt-4.1-mini fails here, stop and fix access first.
 The Game would only abort.
 
 ```powershell

@@ -45,7 +45,48 @@ The check reads the Lineup from `backend/src/kingsturn/domain/lineup.py`, which 
 Lineup Model's result with the date of the run; the Models screen shows it (#29). A new run that
 changes a result updates both that file and this section.
 
-Run of 2026-12-03:
+Each Model gets three requests, one after another:
+
+1. **Plain reply:** is the deployment reachable? If not, the other two are skipped.
+2. **Native tool call:** `submit_move` as a function definition, from the start position.
+3. **`text` probe (#139, since 2026-12-10):** the first request of a `text` Turn, from the start position.
+   It has no function definitions and carries the stop sequence `</tool_call>`. The instructions and the
+   stop sequence are the Agent loop's own (`application/text_protocol.py`), and its parser reads the reply.
+   The system prompt before the instructions is `You are playing a game of chess.`. It runs even if the
+   Model rejected request 2.
+
+The output limit of each request is 300 tokens, or 4000 for a reasoning Model. No temperature, reasoning
+effort or seed is sent. The `text` result is one of:
+
+| Printed | Meaning for a `text` Turn |
+| --- | --- |
+| `accepted, well-formed block: <call>` | The deployment takes the request and the Model can write the block. |
+| `accepted, malformed block: <reason>` | The request is fine; this reply would count as a Malformed tool call. |
+| `accepted, no block (finish reason: <reason>)` | The request is fine; this reply would get the reminder. `length` means the check's output limit cut it off, which is far below a Turn's. |
+| `rejected (<the Provider's message>)` | Every `text` Turn would be aborted as `request_rejected`. |
+| `unreadable reply (<message>)` | The Provider answered HTTP 200 with a body that is not a chat completion. Nothing was refused; read the saved response. |
+| `provider unavailable (<message>)` | Nothing learned; run the check again. |
+| `no access (<message>)` | KingsTurn's sign-in, role or deployment name is wrong. Fix it and run the check again. |
+
+Run of 2026-12-10 (#139, the first with the `text` probe):
+
+| Deployment | Reachable | Native tool call | `text` protocol | Tokens in / out (reasoning) | ≈ Cost USD |
+| --- | --- | --- | --- | --- | --- |
+| gpt-4.1-mini | yes | yes: `{"move":"e4"}` | accepted, well-formed block: `{"move": "e4"}` | 433 / 63 (0) | 0.0003 |
+| Llama-3.3-70B-Instruct | yes | yes: `{"move": "e4"}` | accepted, well-formed block: `{"move": "e4"}` | 627 / 87 (0) | 0.0005 |
+| gpt-oss-120b | yes | yes: `{"move": "e4"}` | accepted, **no block** (finish reason: stop) | 631 / 176 (105) | 0.0002 |
+
+- **Every deployment accepts the `text` request, `stop` included.** None would abort a Turn as
+  `request_rejected` because of it.
+- **gpt-4.1-mini and Llama obeyed the stop sequence:** both replies end just before `</tool_call>`.
+- **gpt-oss-120b answered with empty content.** Its `reasoning_content` ends with the decision to call
+  `submit_move` with e4, but no block follows. The Provider counted 91 output tokens, 52 of them
+  reasoning, so some output may not have been returned. The cause is unknown, and this is one reply, not a
+  rate. In a Turn, such a reply is a wasted model call. **Test gpt-oss-120b on more positions before it
+  plays under `text`.**
+- Reachability and native tool calls are as on 2026-12-03, so `domain/lineup.py` is unchanged.
+
+Run of 2026-12-03 (before the `text` probe existed):
 
 | Deployment | Reachable | Native tool call (`submit_move` from the start position) | Tokens in / out (reasoning) | ≈ Cost USD |
 | --- | --- | --- | --- | --- |
@@ -307,8 +348,9 @@ tool call is stored with id `text_<model call number>`, the Tool's name (empty u
 unknown name may be any length and stays in the result text and the arguments),
 and as arguments the JSON of the arguments, or for a Malformed block the raw text between the tags.
 
-**Not checked yet:** whether reasoning deployments (o-series) accept the `stop` parameter. The
-calibration Experiment uses gpt-4.1-mini only; check before putting a reasoning Model on `text`.
+**Checked 2026-12-10 (#139, "Model-access check" above):** every lineup deployment accepts the `stop`
+parameter. gpt-oss-120b wrote no block in its one reply, so test it on more positions before putting it
+on `text`. The calibration Experiment uses gpt-4.1-mini only.
 
 ## Harness versions and their lineage (#28)
 

@@ -13,6 +13,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   list. A version whose Tool set is no longer served keeps it in the form, marked as such, until the
   researcher chooses another.
 
+- The model-access check probes the `text` Tool-call protocol (#139, spec #14). Each lineup Model gets
+  one more request, shaped like a `text` Turn: no function definitions, the protocol's instructions
+  for `submit_move` and the stop sequence `</tool_call>`. The printed table has a new column: accepted
+  (with a well-formed block, a malformed block or no block), rejected with the Provider's message,
+  unreadable reply, Provider unavailable or no access. Losing access mid-run no longer ends the check
+  without a table. `--record` saves the raw answer as `<deployment>-text.json` or
+  `<deployment>-text-rejected.json`. Line breaks and pipes in a Provider's message no longer break
+  the table.
+
 - The Game runner job and Microsoft sign-in, live in Azure since 2026-12-10 (#35, ADR-0034, spec #14).
   `python -m kingsturn.runner` plays one queued Game and exits; a Container Apps Job runs it whenever
   the new view `game_runner_demand` (migration `0015`) asks for it. `KINGSTURN_GAME_WORKER_ENABLED=false`
