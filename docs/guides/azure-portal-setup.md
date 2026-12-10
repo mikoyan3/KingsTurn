@@ -684,13 +684,22 @@ The scaler understands `postgresql://…` but not `postgresql+psycopg://…`. Ki
 
 > **Never create or save this job without its scale rule (7.5).** Azure accepts it, then tries for 20
 > minutes, refuses every change meanwhile (`ContainerAppsJobOperationInProgress`) and ends as *Failed*.
-> The system log says `spec.triggers: Required value`. The way out is to wait for *Failed*, then send the
-> secret, the variables, the command and the rule in **one** update.
+> The system log says `spec.triggers: Required value`. Such a job stays damaged: with the rule added later
+> it played a Game, but every further update hung for 20 minutes, which would have blocked CD. **Delete it
+> and create it again.**
 >
-> *Done 2026-12-10 by Claude with the CLI, at the owner's request,* and it went exactly that way:
-> `az containerapp job create --trigger-type Event …` without a rule, the roles of 7.4 and 7.7 with
-> `az role assignment create`, and after the failure one `az rest --method patch` on the job with the
-> values of 7.3 to 7.5. The job kept its identity, so the roles stayed valid.
+> The rule needs the `database-url` secret, and a Key Vault reference needs the job's identity, which
+> exists only once the job does. So create the job with the connection string as a **plain secret**, and
+> replace it with the Key Vault reference in 7.4.
+>
+> *Done 2026-12-10 by Claude with the CLI, at the owner's request:* one `az rest --method put` with all
+> values of 7.3 to 7.5 (ready in 20 seconds), the roles of 7.4 and 7.7 with `az role assignment create`,
+> then:
+>
+> ```bash
+> az containerapp job secret set -n caj-kingsturn-runner -g rg-kingsturn-dev --secrets \
+>   "database-url=keyvaultref:https://kv-kingsturn-pp.vault.azure.net/secrets/database-url,identityref:system"
+> ```
 
 Search **Container App Jobs** → **Create**. Portal labels move around; the values are what matters.
 
@@ -718,10 +727,10 @@ Search **Container App Jobs** → **Create**. Portal labels move around; the val
 2. Key Vault → **Access control (IAM)** → **Key Vault Secrets User** → `caj-kingsturn-runner` (as in 5.2).
 3. Foundry resource `aif-kingsturn-pp` → **Access control (IAM) → Add role assignment** → **Cognitive
    Services OpenAI User** → Managed identity → *Container App Job* → `caj-kingsturn-runner`.
-4. Wait five minutes for the roles. Job → **Secrets → Add**: `database-url`, **Key Vault reference**, the
-   versionless URL, identity **System assigned** (as in 5.2).
+4. Wait five minutes for the roles. Job → **Secrets → `database-url` → Edit**: change it from the plain
+   value to a **Key Vault reference**, the versionless URL, identity **System assigned** (as in 5.2).
 5. Job → **Containers → Edit** → `runner` → **Environment variables**: `KINGSTURN_DATABASE_URL`,
-   **Reference a secret**, `database-url` → Save.
+   **Reference a secret**, `database-url` → Save, if it is not there yet.
 
 ### 7.5 Tell Azure when to start it
 
@@ -804,7 +813,7 @@ Update this table whenever you create or delete something, so the guide and Azur
 | Key Vault | `kv-kingsturn-pp` | 2026-12-03 | RBAC; owner has *Key Vault Secrets Officer*. Secret `database-url`: version 2 (2026-12-04) fixed the host to `psql-kingsturn-pol`; version 3 (2026-12-10) uses the plain `postgresql://` form. The API and both jobs reference it versionless |
 | Container Apps job | `caj-kingsturn-migrate` | 2026-12-04 | Manual trigger, API image, `python -m kingsturn.adapters.persistence.migrations`, timeout 600 s, no retries, system identity with *Key Vault Secrets User*. First successful run 2026-12-04 02:29 UTC applied migration `0003` |
 | Sign-in on the web app | app registration `kingsturn-web` | 2026-12-10 | Single tenant, assignment required, allow-list in the app's sign-in settings: the owner only. `/api/health/database` is open. **Client secret expires 2027-06-07** |
-| Container Apps job | `caj-kingsturn-runner` | 2026-12-10 | Event-driven (`postgresql` rule `queued-games`, every 30 s, at most 1 execution), API image, `python -m kingsturn.runner`, 0.25 CPU / 0.5 Gi, timeout 21600 s, no retries. System identity with *Key Vault Secrets User* and *Cognitive Services OpenAI User*. Created with the CLI. First Game played 2026-12-10 01:43 UTC |
+| Container Apps job | `caj-kingsturn-runner` | 2026-12-10 | Event-driven (`postgresql` rule `queued-games`, every 30 s, at most 1 execution), API image, `python -m kingsturn.runner`, 0.25 CPU / 0.5 Gi, timeout 21600 s, no retries. System identity with *Key Vault Secrets User* and *Cognitive Services OpenAI User*. Created with the CLI. The first Game (2026-12-10 01:43 UTC) was played by an earlier job of the same name, recreated at 01:55 UTC |
 | PostgreSQL flexible server | `psql-kingsturn-pol` | 2026-12-03 | **Poland Central**, B1ms, PG 17, 32 GiB, HA off; database `kingsturn`. Failed attempts in France Central and Italy North auto-deleted |
 | Foundry resource + project | `aif-kingsturn-pp` / `proj-kingsturn` | 2026-12-03 | France Central; owner needs the *Foundry User* role to use the project, and *Cognitive Services OpenAI User* (assigned 2026-12-03 by CLI) to call Models |
 | Model deployments | `gpt-4.1-mini` (portal), `gpt-oss-120b`, `Phi-4`, `Phi-4-reasoning`, `Llama-3.3-70B-Instruct` (CLI) | 2026-12-03 | Global Standard; capacities 100 / 1000 / 20 / 20 / 20 k tokens/min. Retirement: Phi-4 and Phi-4-reasoning 2027-01-17, gpt-4.1-mini 2027-04-14, gpt-oss-120b 2027-09-15 |

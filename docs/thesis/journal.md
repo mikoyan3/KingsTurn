@@ -33,7 +33,9 @@ the paid time.
 
 - **An event-driven job without a scale rule locks itself.** Claude created the job first and meant to
   add the rule once the roles were active, as the guide said. Azure accepted it, retried for 20 minutes
-  and refused every change meanwhile. The guide now asks for the rule from the start.
+  and refused every change meanwhile. With the rule added afterwards the job played a Game, yet every
+  update still hung, so a working Game was no proof of a healthy job. It was deleted and created again
+  with everything at once, which took 20 seconds. The guide now asks for the rule from the start.
 - **The app cannot queue a single Game,** only pairs. The guide's test said otherwise and is corrected.
 
 **Answers to yesterday's open questions:** the scaler accepts the Key Vault secret. The owner can still use
