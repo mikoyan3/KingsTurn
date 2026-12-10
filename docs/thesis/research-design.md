@@ -316,7 +316,7 @@ The catalogue is in [`experiments.md`](experiments.md). See
 **Rejected:**
 
 - Engine tools as an upper-bound control.
-- Free-form tool lists for each Harness.
+- Free-form tool lists for each Harness (reversed on 2026-12-10, see §25).
 - An opening book hidden inside the Observe layer.
 
 ## 7. Turn budget and failures
@@ -1078,3 +1078,69 @@ was a second build that no test had run, and a commit with failing tests was dep
 
 **Rejected:** building again at deploy time (base images change between two builds); publishing first and
 testing afterwards (a failing commit would already be public).
+
+## 24. Asking a Model to explain its Move
+
+**Status:** agreed with the owner on 2026-12-10; not built yet.
+
+**Question:** The owner wants to see what a Model is thinking. Reasoning Models return reasoning text, but
+in the first recorded Game gpt-4.1-mini answered with the bare tool call (about 16 output tokens). Where
+does the text come from?
+
+**Decision:**
+
+- A **new Harness version** asks for one or two sentences with each Move. The existing versions stay
+  unchanged and serve as the baseline.
+- The app keeps the two kinds of text apart: an **Explanation** is written because the Harness asks for it;
+  **Reasoning** is what a reasoning Model returns by itself.
+
+**Why:**
+
+- **The prompt can change the play.** Writing before moving may help or hurt a Model, so it is a Harness
+  change like any other and needs its own version (ADR-0006).
+- **An Explanation is not proof of how the Move was chosen.** It may be a justification made up afterwards.
+  One shared label would claim more than the data shows.
+
+**Rejected:** adding the request to the existing versions (they are immutable); showing nothing for
+non-reasoning Models; a second model call after the Move (extra cost, and surely written afterwards).
+
+## 25. Choosing Tools one by one
+
+**Status:** agreed with the owner on 2026-12-10; not built yet. Reverses the rejection of "free-form tool
+lists for each Harness" in §6.
+
+**Question:** Does a Harness version name one of the fixed Tool sets, or are its Tools picked individually?
+
+**Decision:**
+
+- The researcher picks from a list of every implemented Tool when making a Harness version. `submit_move` is
+  always included: without it an Agent cannot play.
+- The old Tool sets stay as **presets**, so the ladder is still one click away.
+- A version that changes more than one thing from the version it was made from gets a **warning**, not a
+  block: "You changed 3 things, so you won't know which one caused a difference."
+
+**Why:** The owner wants to see which Tools exist and to study single Tools. Under the ladder, the effect of
+`try_move` cannot be separated from that of `get_square_info`, because they only come together.
+
+**Cost:** The ladder made each step mean exactly one thing. With free choice, that depends on the researcher
+changing one thing at a time.
+
+**Rejected:** fixed Tool sets only. The giveaway rule (ADR-0009) is unchanged: no Tool exposes the Engine.
+
+## 26. Comparing Agents across Experiments
+
+**Status:** agreed with the owner on 2026-12-10; not built yet.
+
+**Question:** What does the Compare screen compare, and which numbers may stand side by side?
+
+**Decision:**
+
+- The researcher picks **2 to 4 Agents from any Experiments**. The screen shows what differs in their
+  configuration (prompt, Tools, settings), then how their performance differs.
+- **Ratings are left out.** The screen warns when an Agent has few Games or the opponents differ.
+
+**Why:** An Agent is the unit that is compared; an Experiment is a group of them. A Rating is fitted within
+one Experiment, so two Ratings from different Experiments share no scale (§12). Accuracy and the rates are
+computed per Move or Turn, but still depend on the opponents, hence the warning.
+
+**Rejected:** comparing whole Experiments (their averages mix different Agents).
