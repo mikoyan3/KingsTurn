@@ -46,6 +46,7 @@ from a third-party container, so the files were edited one by one and the workfl
 **Open questions:** The ruleset and the environment rules are documented; the owner still has to set them.
 
 ---
+
 ## 2026-12-10 — The Tool sets come from the API (#143, spec #14)
 
 **Built:** `GET /api/tool-sets` lists the Tool sets the app's `ToolServer` serves, each with its Tools'
@@ -75,6 +76,8 @@ its brief. The test with a `ToolServer` holding its own sets passed at once: the
 read the names through the port, so there was no red run to keep.
 
 **Open questions:** none.
+
+---
 
 ## 2026-12-10 — The first Game played by the job in Azure (#35)
 
