@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   applyTheme,
   resolvedTheme,
@@ -45,10 +45,10 @@ export function useTheme(): readonly [ThemeChoice, (choice: ThemeChoice) => void
     }
   }, [choice])
 
-  const setChoice = useCallback((next: ThemeChoice) => {
+  const setChoice = (next: ThemeChoice) => {
     writeChoice(next)
     setChoiceState(next)
-  }, [])
+  }
 
   return [choice, setChoice] as const
 }

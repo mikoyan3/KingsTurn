@@ -34,7 +34,7 @@ from it on every page. The screens keep their content.
   shadcn's chart component already used `.dark`. The light tokens stay the first `:root` block, because chart
   exports read their colours from it.
 - **The queue is a menu in the bar.** Its whole status does not fit in a 56 px bar, and in a narrow window it
-  would push the pages out. The bar shows the state in a word ("Held · 2 queued"). A held queue is tinted, so it
+  would push the pages out. The bar shows the state in a word ("Held · 2 queued"). A held queue has a warning edge, so it
   is seen without opening it. The menu holds the running Game, the reason and Stop / Resume.
 - **Fonts come from npm (Fontsource).** They are bundled into the build, so no page loads a font from another
   site. The prototype loaded them from Google Fonts.
@@ -52,7 +52,10 @@ from it on every page. The screens keep their content.
 
 **AI-assisted development notes:** `/implement` with `/tdd`. The `dataviz` skill's validator checked the Model
 colours, and a small script measured text contrast on glass over the glows. The prototype was the reference for
-values, and the docs for decisions.
+values, and the docs for decisions. `/code-review` (standards and spec agents) found a Model-colour helper that
+nothing used yet (removed: the tokens stay, and the first screen that colours Agents adds the mapping), `as`
+casts in a test fake, glass panels defined but not used (every screen's content now sits on one), and a held
+queue that looked like the selected page (now a warning edge).
 
 **Open questions:** In a narrow window the page names hide and only the icons stay, as in the prototype. §11
 rejected icon-only navigation; is that acceptable below laptop width?

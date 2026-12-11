@@ -68,7 +68,7 @@ function TopBar(): ReactElement {
                     aria-current={active ? 'page' : undefined}
                     title={label}
                     className={cn(
-                      'flex items-center gap-2 rounded-full border border-transparent px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-[color-mix(in_oklab,var(--foreground)_8%,transparent)] hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50',
+                      'flex items-center gap-2 rounded-full border border-transparent px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-nav-hover hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50',
                       active && 'glass-primary text-foreground',
                     )}
                   >

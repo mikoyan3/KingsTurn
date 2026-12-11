@@ -3,6 +3,9 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from 'cn'
 import { Slot } from 'radix-ui'
 
+/** The neutral glass pill, shared by the variants screens use for secondary actions. */
+const NEUTRAL_GLASS = 'glass text-foreground hover:bg-glass-hover aria-expanded:bg-glass-hover'
+
 const buttonVariants = cva(
   "group/button inline-flex shrink-0 items-center justify-center rounded-full border border-transparent bg-clip-padding text-sm font-semibold whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
@@ -12,17 +15,14 @@ const buttonVariants = cva(
         // `default` is the primary glass button (accent tint); `glass`, `outline` and `secondary`
         // are the neutral one, so screens written for shadcn's variants get the look too. Text
         // stays the foreground colour on all of them, because white on the dark theme's orange
-        // fails WCAG AA. Tokens and measured contrast live in src/index.css.
-        default:
-          'glass-primary text-foreground hover:bg-[color-mix(in_oklab,var(--primary)_30%,var(--glass))]',
-        glass:
-          'glass text-foreground hover:bg-[color-mix(in_oklab,var(--foreground)_10%,var(--glass))] aria-expanded:bg-[color-mix(in_oklab,var(--foreground)_10%,var(--glass))]',
-        outline:
-          'glass text-foreground hover:bg-[color-mix(in_oklab,var(--foreground)_10%,var(--glass))] aria-expanded:bg-[color-mix(in_oklab,var(--foreground)_10%,var(--glass))]',
-        secondary:
-          'glass text-foreground hover:bg-[color-mix(in_oklab,var(--foreground)_10%,var(--glass))] aria-expanded:bg-[color-mix(in_oklab,var(--foreground)_10%,var(--glass))]',
+        // fails WCAG AA. `ghost` is the same pill, clear until hovered. Tokens and measured
+        // contrast live in src/index.css.
+        default: 'glass-primary text-foreground hover:bg-glass-primary-hover',
+        glass: NEUTRAL_GLASS,
+        outline: NEUTRAL_GLASS,
+        secondary: NEUTRAL_GLASS,
         ghost:
-          'hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50',
+          'text-foreground hover:border-glass-border hover:bg-glass-hover aria-expanded:border-glass-border aria-expanded:bg-glass-hover',
         destructive:
           'bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40',
         link: 'text-primary underline-offset-4 hover:underline',

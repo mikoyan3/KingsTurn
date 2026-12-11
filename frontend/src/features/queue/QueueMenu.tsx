@@ -1,57 +1,59 @@
-import { CircleAlert, CirclePause, CirclePlay, ListOrdered } from 'lucide-react'
+import {
+  CircleAlert,
+  CirclePause,
+  CirclePlay,
+  Clock,
+  ListOrdered,
+  type LucideIcon,
+} from 'lucide-react'
 import type { ReactElement } from 'react'
+import type { UseQueryResult } from '@tanstack/react-query'
 import { buttonVariants } from '@/shared/ui/button.tsx'
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover.tsx'
 import { cn } from '@/shared/lib/utils.ts'
 import { useQueueStatus, type QueueStatus } from './api.ts'
 import { QueueStatusLine } from './QueueStatusLine.tsx'
 
-type Tone = 'idle' | 'running' | 'paused' | 'held'
-
-/** The queue in a word or two, for the top bar. A held queue says so before anything else. */
-function summary(status: QueueStatus): { text: string; tone: Tone } {
-  const queued = `${String(status.queued)} queued`
-  if (status.held_reason !== null) return { text: `Held · ${queued}`, tone: 'held' }
-  if (status.stop_requested) {
-    return status.running
-      ? { text: 'Stopping', tone: 'paused' }
-      : { text: `Stopped · ${queued}`, tone: 'paused' }
-  }
-  if (status.running) return { text: `Running · ${queued}`, tone: 'running' }
-  if (status.queued > 0) return { text: queued, tone: 'running' }
-  return { text: 'Idle', tone: 'idle' }
+/** What the bar shows of the queue: a word or two, its icon, and whether it needs attention. */
+interface QueueBadge {
+  text: string
+  Icon: LucideIcon
+  warning: boolean
 }
 
-const ICONS = {
-  idle: ListOrdered,
-  running: CirclePlay,
-  paused: CirclePause,
-  held: CircleAlert,
-} as const
+/** The queue in a word or two. A held queue says so before anything else. */
+function badge(status: UseQueryResult<QueueStatus>): QueueBadge {
+  if (status.isError) return { text: 'Unavailable', Icon: CircleAlert, warning: true }
+  if (!status.isSuccess) return { text: '…', Icon: ListOrdered, warning: false }
+  const { held_reason: heldReason, stop_requested: stopping, running, queued } = status.data
+  const waiting = `${String(queued)} queued`
+  if (heldReason !== null) return { text: `Held · ${waiting}`, Icon: CircleAlert, warning: true }
+  if (stopping && running) return { text: 'Stopping', Icon: CirclePause, warning: false }
+  if (stopping) return { text: `Stopped · ${waiting}`, Icon: CirclePause, warning: false }
+  if (running) return { text: `Running · ${waiting}`, Icon: CirclePlay, warning: false }
+  if (queued > 0) return { text: waiting, Icon: Clock, warning: false }
+  return { text: 'Idle', Icon: ListOrdered, warning: false }
+}
 
 /**
  * The Game queue in the top bar, on every page (#208): its state in a word, opening to the full
- * status line with the running Game, the reason a Spending cap holds it, and Stop / Resume.
+ * status line with the running Game, the reason a Spending cap holds it, and Stop / Resume. A held
+ * queue (or an unreadable status) gets a warning edge and icon, so it is seen without opening it.
  */
 export function QueueMenu(): ReactElement {
-  const status = useQueueStatus()
-
-  let text = '…'
-  let tone: Tone = 'idle'
-  if (status.isError) text = 'Unavailable'
-  else if (status.isSuccess) ({ text, tone } = summary(status.data))
-  const Icon = status.isError ? CircleAlert : ICONS[tone]
+  const { text, Icon, warning } = badge(useQueueStatus())
 
   return (
     <Popover>
       <PopoverTrigger
         aria-label={`Game queue: ${text}`}
         className={cn(
-          buttonVariants({ variant: tone === 'held' ? 'default' : 'glass', size: 'sm' }),
+          buttonVariants({ variant: 'glass', size: 'sm' }),
           'tabular-nums',
+          warning && 'border-destructive/70',
         )}
       >
-        <Icon aria-hidden="true" />
+        <Icon aria-hidden="true" className={cn(warning && 'text-destructive')} />
         <span>{text}</span>
       </PopoverTrigger>
       <PopoverContent

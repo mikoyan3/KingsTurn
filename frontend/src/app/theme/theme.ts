@@ -22,7 +22,7 @@ export const THEME_CHOICES: readonly ThemeChoice[] = ['light', 'dark', 'system']
 export const SYSTEM_DARK_QUERY = '(prefers-color-scheme: dark)'
 
 function isThemeChoice(value: string | null): value is ThemeChoice {
-  return value !== null && (THEME_CHOICES as readonly string[]).includes(value)
+  return THEME_CHOICES.some((choice) => choice === value)
 }
 
 /** The stored choice; dark on a first visit, or when the stored value is not a choice. */

@@ -74,6 +74,10 @@
   --color-background: var(--background);
   --color-glass: var(--glass);
   --color-glass-border: var(--glass-border);
+  /* Hover and pressed states of glass, mixed from the tokens above (bg-glass-hover, ...). */
+  --color-glass-hover: color-mix(in oklab, var(--foreground) 10%, var(--glass));
+  --color-glass-primary-hover: color-mix(in oklab, var(--primary) 30%, var(--glass));
+  --color-nav-hover: color-mix(in oklab, var(--foreground) 8%, transparent);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);

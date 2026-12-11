@@ -155,7 +155,7 @@ differs from the docs, the docs win.
   (h1–h3 get it automatically), `font-sans` Hanken Grotesk for text, `font-scoreboard` Barlow
   Condensed only on scoreboards.
 - **Surfaces:** `glass-panel` for screen panels (airy, large radius), `glass-bar` for the top bar,
-  `glass` / `glass-primary` for controls. Menus and popovers over content use a near-opaque
+  `glass` / `glass-primary` for controls. `Page` already puts a screen's content on a panel. Menus and popovers over content use a near-opaque
   `bg-popover/95` so text behind never shows through.
 - **Buttons** are clear glass pills with one thin edge (`Button`; `default` is the accent-tinted one,
   `glass`, `outline` and `secondary` the neutral one). Text is always the foreground colour: white
@@ -165,8 +165,9 @@ differs from the docs, the docs win.
   `index.css`; re-measure when a token, a glow or a glass opacity changes.
 - **Model colours:** each Lineup Model has one colour everywhere, never a side colour (Agents swap
   sides): `--model-gpt` (gpt-4.1-mini, blue), `--model-llama` (orange), `--model-oss` (gpt-oss,
-  teal), `--model-other` for anything else. A second Agent of the same Model gets the `-tint`. Get
-  them from `agentColours` / `modelColour` in `src/shared/lib/modelColours.ts`. Always show the
+  teal), `--model-other` for anything else. A second Agent of the same Model gets the `-tint`. The
+  first screen that colours Agents adds one shared function mapping a Model to its token (Tailwind:
+  `bg-model-gpt`, `text-model-oss-tint`, ...). Always show the
   Agent's name with its colour (light-theme tints are below 3:1); a word or icon, not the colour,
   says who plays White. Validate any change with the `dataviz` validator in both themes.
 - **Top bar:** one link per page with an icon and a name; add a new page to `SCREENS` in

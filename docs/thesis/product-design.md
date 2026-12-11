@@ -430,8 +430,8 @@ showpiece animation at the end of a Game.
 - **Theme switch:** three buttons (light, dark, system) at the right end of the bar. The choice is stored in
   the browser and applied by a small script before the first paint. Dark on a first visit.
 - **Game queue in the bar:** the state in a word or two ("Running · 3 queued", "Held · 2 queued", "Stopping"),
-  opening to the full status with the reason the queue is held and Stop / Resume. A held queue is tinted in
-  the bar, so it is seen without opening it.
+  opening to the full status with the reason the queue is held and Stop / Resume. A held queue gets a warning
+  edge and icon in the bar, so it is seen without opening it; it does not borrow the "current page" look.
 - **API status:** moves from the header to the foot of the page.
 - **Narrow window:** below laptop width the page names hide visually (they stay the links' names for screen
   readers) and the bar scrolls sideways, as in the prototype.
