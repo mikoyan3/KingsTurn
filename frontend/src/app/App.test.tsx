@@ -1,14 +1,15 @@
 import { QueryClient } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { setPrefersDark } from '@/test/matchMedia.ts'
 import { server } from '@/test/server.ts'
 import { App } from './App.tsx'
 
-function renderApp() {
+function renderApp(path = '/') {
   // The app uses the browser's URL, which jsdom keeps between tests: start every test at home.
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', path)
   // No retries in tests: a failed health check should show its error at once.
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(<App queryClient={queryClient} />)
@@ -51,12 +52,99 @@ describe('API health indicator', () => {
   })
 })
 
-describe('Game queue status line', () => {
-  it('is shown in the app shell', async () => {
+describe('Game queue in the top bar', () => {
+  it.each(['/', '/harnesses', '/models', '/spending', '/compare'])(
+    'opens from the bar on %s, with its Stop control',
+    async (path) => {
+      const user = userEvent.setup()
+      renderApp(path)
+      const bar = screen.getByRole('banner')
+
+      await user.click(await within(bar).findByRole('button', { name: 'Game queue: Idle' }))
+
+      const queue = await screen.findByRole('region', { name: 'Game queue' })
+      expect(within(queue).getByText('No Game running')).toBeInTheDocument()
+      expect(
+        within(queue).getByRole('button', { name: 'Stop after current Game' }),
+      ).toBeInTheDocument()
+    },
+  )
+})
+
+describe('top bar', () => {
+  it('has the app name, which leads home', () => {
     renderApp()
 
-    const queue = await screen.findByRole('region', { name: 'Game queue' })
-    expect(within(queue).getByText('No Game running')).toBeInTheDocument()
+    const bar = screen.getByRole('banner')
+    expect(within(bar).getByRole('link', { name: 'KingsTurn' })).toHaveAttribute('href', '/')
+  })
+
+  it('shows an icon and a name for each page', () => {
+    renderApp()
+
+    const nav = screen.getByRole('navigation', { name: 'Main' })
+    const links = within(nav).getAllByRole('link')
+    expect(links.map((link) => link.textContent)).toEqual([
+      'Experiments',
+      'Compare',
+      'Harnesses',
+      'Models',
+      'Spending',
+    ])
+    for (const link of links) {
+      expect(link.querySelector('svg[aria-hidden="true"]')).not.toBeNull()
+    }
+  })
+
+  it('marks Experiments as the current page inside an Experiment', async () => {
+    renderApp('/experiments/new')
+
+    const nav = screen.getByRole('navigation', { name: 'Main' })
+    expect(within(nav).getByRole('link', { name: 'Experiments' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument()
+  })
+})
+
+describe('theme switch', () => {
+  it('opens dark on a first visit', () => {
+    renderApp()
+
+    expect(document.documentElement).toHaveClass('dark')
+    const theme = screen.getByRole('group', { name: 'Theme' })
+    expect(within(theme).getByRole('button', { name: 'Dark' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+  })
+
+  it('switches to light and remembers it for the next visit', async () => {
+    const user = userEvent.setup()
+    const { unmount } = renderApp()
+
+    await user.click(screen.getByRole('button', { name: 'Light' }))
+
+    expect(document.documentElement).not.toHaveClass('dark')
+    expect(screen.getByRole('button', { name: 'Light' })).toHaveAttribute('aria-pressed', 'true')
+    unmount()
+    renderApp()
+    expect(document.documentElement).not.toHaveClass('dark')
+    expect(screen.getByRole('button', { name: 'Light' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('follows the operating system on System, also when it changes', async () => {
+    const user = userEvent.setup()
+    renderApp()
+
+    await user.click(screen.getByRole('button', { name: 'System' }))
+    expect(document.documentElement).not.toHaveClass('dark')
+
+    act(() => {
+      setPrefersDark(true)
+    })
+    expect(document.documentElement).toHaveClass('dark')
   })
 })
 

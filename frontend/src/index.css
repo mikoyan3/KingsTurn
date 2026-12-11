@@ -1,29 +1,46 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
-@import '@fontsource-variable/geist';
+/* Fonts are bundled with the app (no font is loaded from another site): Bricolage Grotesque for
+   headings, Hanken Grotesk for text, Barlow Condensed (bold only) for scoreboards. */
+@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource-variable/hanken-grotesk';
+@import '@fontsource/barlow-condensed/700.css';
 
 /*
- * KingsTurn theme (product design §9). Every colour lives here as a shadcn CSS variable;
+ * KingsTurn theme (product design §9 and §11). Every colour lives here as a shadcn CSS variable;
  * components use the tokens only (bg-background, text-foreground, glass, ...), never raw colours.
  *
- * The theme follows the operating-system setting: the dark tokens apply under
- * `prefers-color-scheme: dark`, and Tailwind's `dark:` variant uses the same media query.
+ * The app opens dark; the reader switches between light, dark and system (src/app/theme/). The
+ * dark tokens apply under the `dark` class on <html>, which index.html sets before the first
+ * paint, and Tailwind's `dark:` variant uses the same class. The light tokens stay the first
+ * `:root` block: chart exports read their colours from it (chartExport.ts).
  *
- * Contrast (WCAG 2.1 AA, ratio of composited colours):
- *   light  foreground on background ............ ~18:1
- *   light  foreground on primary glass button .. ~14:1
- *   light  white on solid primary (royal blue) . ~5.5:1
- *   dark   foreground on background ............ ~17:1
- *   dark   foreground on primary glass button .. ~11:1
- *   dark   background on solid primary (orange)  ~6:1   (white on orange is only ~2.8:1: never use it)
+ * Contrast (WCAG 2.1 AA), worst case: composited over the middle of a glow, the lightest real
+ * background behind a button (WCAG relative luminance, sRGB compositing, #208):
+ *   light  foreground on glass button ........... 17.2:1
+ *   light  foreground on primary glass button ... 13.4:1
+ *   light  muted text on glass .................. 6.4:1
+ *   dark   foreground on glass button ........... 8.2:1
+ *   dark   foreground on primary glass button ... 6.7:1
+ *   dark   muted text on glass .................. 5.0:1  (#b6bbdb gave 4.4:1, so it was lightened)
+ *   dark   white on solid orange is only ~2.8:1: never use it; text stays the foreground colour.
  */
 
-@custom-variant dark (@media (prefers-color-scheme: dark));
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --font-heading: var(--font-sans);
-  --font-sans: 'Geist Variable', sans-serif;
+  --font-heading: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  --font-sans: 'Hanken Grotesk Variable', system-ui, sans-serif;
+  --font-scoreboard: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --color-model-gpt: var(--model-gpt);
+  --color-model-gpt-tint: var(--model-gpt-tint);
+  --color-model-llama: var(--model-llama);
+  --color-model-llama-tint: var(--model-llama-tint);
+  --color-model-oss: var(--model-oss);
+  --color-model-oss-tint: var(--model-oss-tint);
+  --color-model-other: var(--model-other);
+  --color-model-other-tint: var(--model-other-tint);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -111,12 +128,29 @@
   --sidebar-accent-foreground: #111114;
   --sidebar-border: oklch(0 0 0 / 10%);
   --sidebar-ring: #2f5bea;
-  /* Glass surfaces (buttons): translucent white, thin dark border. */
+  /* Glass surfaces: translucent white, thin dark border. Buttons use --glass, panels and the top
+     bar --glass-panel and --glass-bar. */
   --glass: oklch(1 0 0 / 60%);
   --glass-border: oklch(0 0 0 / 10%);
-  /* Background glows: none in light mode. */
-  --glow-start: transparent;
-  --glow-end: transparent;
+  --glass-panel: oklch(1 0 0 / 55%);
+  --glass-bar: oklch(0.985 0.004 100 / 75%);
+  /* Background glows, blue top-left and orange bottom-right: faint in light mode, so the glass
+     still has something to show through it. */
+  --glow-start: oklch(0.62 0.19 265 / 16%);
+  --glow-end: oklch(0.75 0.17 55 / 16%);
+  /* Model colours (#208): one per Lineup Model, a lighter tint for a second Agent of the same
+     Model. Checked with the dataviz skill's validator: all six together pass the CVD check
+     (worst pair ΔE 9.0) and the normal-vision floor (17.4); each base/tint pair is ΔE >= 18. The
+     bases reach 3:1 on the background; the tints do not (2.1-2.4:1), so a tint is only used with
+     the Agent's name next to it. */
+  --model-gpt: #3a5fdc;
+  --model-gpt-tint: #8aa0ee;
+  --model-llama: #c4540f;
+  --model-llama-tint: #ef9a62;
+  --model-oss: #00866c;
+  --model-oss-tint: #4dc1a4;
+  --model-other: #6f7287;
+  --model-other-tint: #a9abba;
   /* Game board marks: the same in both themes, apart from the accent and chart colours. */
   --board-last-move: oklch(0.85 0.15 95 / 55%);
   --board-ghost-arrow: oklch(0.6 0.22 25 / 45%);
@@ -132,50 +166,62 @@
   --move-blunder: #b03a2a;
 }
 
-/* Dark: deep purple-blue (not black), white text, warm orange accent, soft blue and orange glows. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --background: #141833;
-    --foreground: #ffffff;
-    --card: #1b2044;
-    --card-foreground: #ffffff;
-    --popover: #1b2044;
-    --popover-foreground: #ffffff;
-    --primary: #f97316;
-    --primary-foreground: #141833;
-    --secondary: #232a55;
-    --secondary-foreground: #ffffff;
-    --muted: #232a55;
-    --muted-foreground: #b6bbdb;
-    --accent: #2a2f5c;
-    --accent-foreground: #ffffff;
-    --destructive: #ff8a80;
-    --border: oklch(1 0 0 / 12%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: #f97316;
-    --chart-1: #00a888;
-    --chart-2: #9887ef;
-    --chart-3: #d28e05;
-    --chart-4: #e24d8b;
-    --chart-5: #8a8fb0;
-    --phase-opening: #d4c9fb;
-    --phase-middlegame: #a58de6;
-    --phase-endgame: #7b57c8;
-    --move-good: #4a4f6a;
-    --sidebar: #181d3d;
-    --sidebar-foreground: #ffffff;
-    --sidebar-primary: #f97316;
-    --sidebar-primary-foreground: #141833;
-    --sidebar-accent: #2a2f5c;
-    --sidebar-accent-foreground: #ffffff;
-    --sidebar-border: oklch(1 0 0 / 12%);
-    --sidebar-ring: #f97316;
-    --glass: oklch(1 0 0 / 8%);
-    --glass-border: oklch(1 0 0 / 15%);
-    --glow-start: oklch(0.6 0.2 265 / 22%);
-    --glow-end: oklch(0.7 0.19 45 / 14%);
-  }
+/* Dark: deep purple-blue (not black), white text, warm orange accent, strong blue and orange glows
+   (prototype "Final mix"). */
+.dark {
+  color-scheme: dark;
+  --background: #141833;
+  --foreground: #ffffff;
+  --card: #1b2044;
+  --card-foreground: #ffffff;
+  --popover: #1b2044;
+  --popover-foreground: #ffffff;
+  --primary: #f97316;
+  --primary-foreground: #141833;
+  --secondary: #232a55;
+  --secondary-foreground: #ffffff;
+  --muted: #232a55;
+  --muted-foreground: #c3c8e6;
+  --accent: #2a2f5c;
+  --accent-foreground: #ffffff;
+  --destructive: #ff8a80;
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: #f97316;
+  --chart-1: #00a888;
+  --chart-2: #9887ef;
+  --chart-3: #d28e05;
+  --chart-4: #e24d8b;
+  --chart-5: #8a8fb0;
+  --phase-opening: #d4c9fb;
+  --phase-middlegame: #a58de6;
+  --phase-endgame: #7b57c8;
+  --move-good: #4a4f6a;
+  --sidebar: #181d3d;
+  --sidebar-foreground: #ffffff;
+  --sidebar-primary: #f97316;
+  --sidebar-primary-foreground: #141833;
+  --sidebar-accent: #2a2f5c;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: oklch(1 0 0 / 12%);
+  --sidebar-ring: #f97316;
+  --glass: oklch(1 0 0 / 8%);
+  --glass-border: oklch(1 0 0 / 18%);
+  --glass-panel: oklch(1 0 0 / 7%);
+  --glass-bar: oklch(0.26 0.07 275 / 75%);
+  --glow-start: oklch(0.55 0.22 268 / 40%);
+  --glow-end: oklch(0.7 0.19 45 / 32%);
+  /* Model colours: all six together pass the CVD check (worst pair ΔE 9.0) and the
+       normal-vision floor (16.1); each base/tint pair is ΔE >= 16; all reach 3:1 on the
+       background. The tints sit above the lightness band of categorical colours on purpose. */
+  --model-gpt: #5f82f5;
+  --model-gpt-tint: #a8b6fd;
+  --model-llama: #e8691b;
+  --model-llama-tint: #fab183;
+  --model-oss: #00a888;
+  --model-oss-tint: #7ee0c8;
+  --model-other: #8a8fb0;
+  --model-other-tint: #c3c6dc;
 }
 
 /* Glass surface: translucent fill, ~12px background blur, 1px border. */
@@ -192,19 +238,47 @@
   backdrop-filter: blur(12px);
 }
 
+/* Glass panel: the airy surface screens are built from (prototype "Final mix"). */
+@utility glass-panel {
+  background-color: var(--glass-panel);
+  border: 1px solid var(--glass-border);
+  border-radius: calc(var(--radius) * 2.4);
+  backdrop-filter: blur(16px);
+}
+
+/* The top bar: a more opaque glass, so the page scrolling under it never hurts its text. */
+@utility glass-bar {
+  background-color: var(--glass-bar);
+  border-bottom: 1px solid var(--glass-border);
+  backdrop-filter: blur(18px);
+}
+
+/* Scoreboard numbers and names (Barlow Condensed, bold). */
+@utility font-scoreboard {
+  font-family: var(--font-scoreboard);
+  font-weight: 700;
+  line-height: 0.95;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
   body {
     @apply min-h-svh bg-background text-foreground;
-    /* Dark mode glows: blue top-left, orange bottom-right. Transparent (invisible) in light mode. */
+    /* Glows: blue top-left, orange bottom-right, fixed behind everything the glass shows. */
     background-image:
-      radial-gradient(ellipse 60% 50% at 0% 0%, var(--glow-start), transparent 70%),
-      radial-gradient(ellipse 60% 50% at 100% 100%, var(--glow-end), transparent 70%);
+      radial-gradient(ellipse 75vw 90vh at 12% -5%, var(--glow-start), transparent 70%),
+      radial-gradient(ellipse 75vw 90vh at 88% 105%, var(--glow-end), transparent 70%);
     background-attachment: fixed;
   }
   html {
     @apply font-sans;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+    text-wrap: balance;
   }
 }

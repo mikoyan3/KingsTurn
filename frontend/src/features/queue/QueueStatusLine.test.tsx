@@ -56,6 +56,13 @@ function openApp() {
   return render(<App queryClient={queryClient} />)
 }
 
+/** Opens the Game queue from the top bar, as on any page, and returns the status it shows. */
+async function openQueueFromBar(user: ReturnType<typeof userEvent.setup>) {
+  const bar = screen.getByRole('banner')
+  await user.click(await within(bar).findByRole('button', { name: /^Game queue/ }))
+  return screen.findByRole('region', { name: 'Game queue' })
+}
+
 function renderStatusLine() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
@@ -187,7 +194,7 @@ describe('the Game queue status line', () => {
     )
     const user = userEvent.setup()
     openApp()
-    const queue = await screen.findByRole('region', { name: 'Game queue' })
+    const queue = await openQueueFromBar(user)
 
     await user.click(within(queue).getByRole('button', { name: 'Stop after current Game' }))
 
@@ -203,7 +210,7 @@ describe('the Game queue status line', () => {
     )
     const user = userEvent.setup()
     openApp()
-    const queue = await screen.findByRole('region', { name: 'Game queue' })
+    const queue = await openQueueFromBar(user)
 
     await user.click(within(queue).getByRole('button', { name: 'Resume queue' }))
 

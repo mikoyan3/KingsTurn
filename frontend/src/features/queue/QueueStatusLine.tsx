@@ -7,7 +7,7 @@ import { formatSpend } from '@/shared/lib/format.ts'
 /**
  * The Game queue at a glance (product design §3, #26): the running Game, how many wait, the spend
  * so far, why the queue is held at a Spending cap (#27), and the "Stop after current Game"
- * control. Shown in the app shell on every screen.
+ * control. Opened from the Game queue in the top bar on every screen (`QueueMenu`, #208).
  */
 export function QueueStatusLine(): ReactElement | null {
   const status = useQueueStatus()
@@ -28,7 +28,7 @@ export function QueueStatusLine(): ReactElement | null {
   return (
     <section
       aria-label="Game queue"
-      className="flex items-center gap-4 text-xs text-muted-foreground tabular-nums"
+      className="flex flex-col items-start gap-2 text-sm text-muted-foreground tabular-nums"
     >
       {running ? (
         <span>
@@ -49,7 +49,7 @@ export function QueueStatusLine(): ReactElement | null {
       {heldReason !== null && <span role="status">{`Queue held: ${heldReason}`}</span>}
       <Button
         size="sm"
-        variant="ghost"
+        variant="glass"
         disabled={control.isPending}
         onClick={() => control.mutate(!stopping)}
       >

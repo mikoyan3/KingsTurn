@@ -137,22 +137,41 @@ Rules:
 - `design:ux-copy`: button labels, empty states, error messages.
 - `dataviz`: before any new chart.
 
-## Theme (product design §9)
+## Theme (product design §9 and §11)
 
-- **Light:** off-white background (around `#FAFAF7`), near-black text, **royal-blue** accent (around
-  `#2F5BEA`).
-- **Dark:** not pure black. A deep purple-blue background (around `#141833`) with soft radial glows,
-  blue top-left and orange bottom-right, both low opacity. White text, **warm orange** accent (around
-  `#F97316`).
-- Define all of these as shadcn CSS variables in one place. Components use the tokens only. The hex
-  values are starting points to tune.
-- **Glass buttons:**
-  - a translucent background (dark: white about 8%; light: white about 60%);
-  - `backdrop-blur` about 12px;
-  - a 1px border (dark: white about 15%; light: black about 10%);
-  - primary buttons add an accent tint of about 15–20%.
-- **Contrast on glass:** button text uses the foreground colour, not white on orange (white on orange
-  fails AA), and must reach 4.5:1 on the real background behind it.
+The reference look is "Final mix" in `docs/thesis/prototypes/2026-12-ui-redesign.html`. Where it
+differs from the docs, the docs win.
+
+- **Switching:** the app opens dark; the reader chooses light, dark or system with the switch in the
+  top bar (`src/app/theme/`). Dark tokens apply under the `dark` class on `<html>`, so write `dark:`
+  variants as usual. Never read `prefers-color-scheme` in a component: only "system" follows it.
+- **Tokens live in `src/index.css` only.** The light set is the first `:root` block (chart exports
+  read it), the dark set is `.dark`. Components use tokens, never raw colours.
+- **Light:** off-white background (`#FAFAF7`), near-black text, royal-blue accent (`#2F5BEA`), faint
+  glows.
+- **Dark:** deep purple-blue background (`#141833`), not black. Strong radial glows, blue top-left
+  and orange bottom-right. White text, warm orange accent (`#F97316`).
+- **Fonts** (bundled from npm, never loaded from another site): `font-heading` Bricolage Grotesque
+  (h1–h3 get it automatically), `font-sans` Hanken Grotesk for text, `font-scoreboard` Barlow
+  Condensed only on scoreboards.
+- **Surfaces:** `glass-panel` for screen panels (airy, large radius), `glass-bar` for the top bar,
+  `glass` / `glass-primary` for controls. Menus and popovers over content use a near-opaque
+  `bg-popover/95` so text behind never shows through.
+- **Buttons** are clear glass pills with one thin edge (`Button`; `default` is the accent-tinted one,
+  `glass`, `outline` and `secondary` the neutral one). Text is always the foreground colour: white
+  on orange fails AA.
+- **Contrast on glass:** text must reach 4.5:1 over the lightest real background behind it, which is
+  the middle of a glow, not the plain page. The measured values are in the comment at the top of
+  `index.css`; re-measure when a token, a glow or a glass opacity changes.
+- **Model colours:** each Lineup Model has one colour everywhere, never a side colour (Agents swap
+  sides): `--model-gpt` (gpt-4.1-mini, blue), `--model-llama` (orange), `--model-oss` (gpt-oss,
+  teal), `--model-other` for anything else. A second Agent of the same Model gets the `-tint`. Get
+  them from `agentColours` / `modelColour` in `src/shared/lib/modelColours.ts`. Always show the
+  Agent's name with its colour (light-theme tints are below 3:1); a word or icon, not the colour,
+  says who plays White. Validate any change with the `dataviz` validator in both themes.
+- **Top bar:** one link per page with an icon and a name; add a new page to `SCREENS` in
+  `AppShell.tsx`. The Game queue and the theme switch stay at its right end on every page.
+- **Motion:** respect `prefers-reduced-motion` (`motion-reduce:` variants) for every animation.
 - Chart exports always render with the light theme.
 - Keep accent colours apart from move-class and chart series colours, so meaning never depends on the
   theme.
