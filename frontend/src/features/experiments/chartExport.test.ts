@@ -24,7 +24,12 @@ const config = {
 }
 
 // The expected colours are the light theme's, copied from `src/index.css`.
-const LIGHT = { moveGreat: '#2e8a6a', moveGood: '#d9d9de', background: '#fafaf7' }
+const LIGHT = {
+  moveGreat: '#2e8a6a',
+  moveGood: '#d9d9de',
+  background: '#fafaf7',
+  modelGpt: '#3a5fdc',
+}
 
 describe('chart export', () => {
   it('writes every theme colour as its light-theme value', () => {
@@ -50,6 +55,24 @@ describe('chart export', () => {
     expect(svg).toContain(`stroke="${LIGHT.moveGood}"`)
     expect(svg).not.toContain('#4a4f6a')
     expect(svg).not.toContain('#141833')
+  })
+
+  it('stays light when the dark theme is chosen in the app, with Model colours light too', () => {
+    document.documentElement.classList.add('dark')
+    const svg = chartSvg(rendered(), {
+      title: 'Move classes per Agent',
+      config: { ...config, great: { label: 'gpt-4.1-mini', color: 'var(--model-gpt)' } },
+      legend: [],
+    })
+
+    expect(svg).toContain(`fill="${LIGHT.modelGpt}"`)
+    expect(svg).toContain(`stroke="${LIGHT.background}"`)
+  })
+
+  it('writes its text in the app font', () => {
+    const svg = chartSvg(rendered(), { title: 'Move classes per Agent', config, legend: [] })
+
+    expect(svg).toContain("font-family=\"'Hanken Grotesk Variable'")
   })
 
   it('carries the title, the legend and a light background', () => {

@@ -3,7 +3,25 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark light" />
     <title>KingsTurn</title>
+    <!-- The stored theme, applied before the first paint (src/app/theme/theme.ts; tested in
+         theme.test.ts). Dark on a first visit and whenever storage cannot be read. -->
+    <script id="theme-boot">
+      ;(function () {
+        var dark = true
+        try {
+          var choice = localStorage.getItem('kingsturn-theme')
+          if (choice === 'light') dark = false
+          else if (choice === 'system')
+            dark = window.matchMedia('(prefers-color-scheme: dark)').matches
+        } catch (e) {
+          dark = true
+        }
+        document.documentElement.classList.toggle('dark', dark)
+        document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

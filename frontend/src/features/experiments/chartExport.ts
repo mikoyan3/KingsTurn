@@ -29,7 +29,8 @@ const VARIABLE = /var\(\s*(--[\w-]+)\s*(?:,\s*([^()]*))?\)/
 /** Enough for the deepest chain: `--color-x` → `--move-x` → a colour. */
 const MAX_DEPTH = 8
 
-const FONT = "'Geist Variable', 'Geist', system-ui, sans-serif"
+/** The app's text font (index.css); a file opened elsewhere falls back to Hanken Grotesk or a system font. */
+const FONT = "'Hanken Grotesk Variable', 'Hanken Grotesk', system-ui, sans-serif"
 const FONT_SIZE_PX = 12
 const TITLE_HEIGHT_PX = 32
 const TITLE_SIZE_PX = 14

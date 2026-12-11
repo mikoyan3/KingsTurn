@@ -7,6 +7,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- The new look and top bar (#208, spec #207). The app opens dark, and a switch in the bar chooses light,
+  dark or system; the choice is remembered and applied before the first paint. Glass panels sit over
+  blue and orange glows. Headings use Bricolage Grotesque, text Hanken Grotesk and scoreboards Barlow
+  Condensed, all bundled with the app. Buttons are pills. The light theme has glows as bold as the dark
+  one, white primary buttons and an orange accent instead of royal blue. Each Lineup Model has a colour token,
+  with a lighter tint for a second Agent of the same Model. A slim glass bar with an icon and a name
+  per page replaces the header. The Game queue opens from it on every page, with a held queue shown in
+  the bar. The API status moved to the foot of the page.
+
 - Price table v2 (#204): the lineup's prices, verified against Azure's price list on 2026-12-10. They equal
   v1's, so recorded costs stay valid. New model calls name v2, and the Models screen no longer marks the
   prices unverified.

@@ -422,3 +422,43 @@ throwaway code with invented data: it shows the look, and the text below decides
 and more compute); delaying the Agents themselves; icon-only navigation; tabs on Experiment detail; "lit edge"
 and "liquid" glass buttons; a dotted trail for a Move; prototypes A, B or C on their own; a
 showpiece animation at the end of a Game.
+
+### 11.1 The look and the top bar, as built (#208)
+
+**Decision:**
+
+- **Theme switch:** three buttons (light, dark, system) at the right end of the bar. The choice is stored in
+  the browser and applied by a small script before the first paint. Dark on a first visit.
+- **Game queue in the bar:** the state in a word or two ("Running · 3 queued", "Held · 2 queued", "Stopping"),
+  opening to the full status with the reason the queue is held and Stop / Resume. A held queue gets a warning
+  edge and icon in the bar, so it is seen without opening it; it does not borrow the "current page" look.
+- **API status:** moves from the header to the foot of the page.
+- **Narrow window:** below laptop width the page names hide visually (they stay the links' names for screen
+  readers) and the bar scrolls sideways, as in the prototype.
+- **Model colours:** dark gpt-4.1-mini `#5f82f5`, Llama `#e8691b`, gpt-oss `#00a888`, as in the prototype;
+  light `#3a5fdc`, `#c4540f`, `#00866c`. Each has a lighter tint. All six pass the colour-blindness check of
+  the `dataviz` validator in both themes. In the light theme the tints are below 3:1, so a tint always comes
+  with the Agent's name.
+- **Muted text in dark** is the prototype's soft colour `#c3c8e6`. The older `#b6bbdb` reached only 4.4:1 on
+  glass over the orange glow.
+- **The light theme changes (the owner's choice on 2026-12-11, replacing §9's royal-blue accent):**
+  - glows as bold as in the dark theme;
+  - primary buttons, the current page and the selected option are white pills;
+  - secondary buttons are glass tinted with the dark theme's orange;
+  - the marks that used blue (focus ring, switches, links) use a darker orange `#b9400c`, which reaches 3:1
+    over the bold blue glow;
+  - muted text is `#4a4d5e`, because `#55586a` reached only 4.1:1 over the bold blue glow.
+  The dark theme keeps its orange-tinted primary and plain glass secondary buttons.
+
+**Why:**
+
+- **The full queue status does not fit in a slim bar.** In a narrow window it would push the pages out. A
+  word in the bar keeps it visible; the menu keeps every control one click away.
+- **The narrow window is the exception.** The app is desktop-first (§6), so the rejected "icon-only
+  navigation" holds at laptop width and up, where the names are always shown.
+- **The light theme follows the owner's taste.** After seeing both themes built, the owner found the faint
+  light glows timid and the blue accent foreign to the look. A white primary and an orange secondary match
+  the dark theme's warmth.
+
+**Rejected:** a second row under the bar for the queue (the bar would no longer be slim); following the
+system theme by default (§11 says the app opens dark).

@@ -18,6 +18,54 @@ Entry template:
 
 ---
 
+## 2026-12-11 — The new look and the top bar (#208, spec #207)
+
+**Built:** The groundwork of the redesign. The app opens dark, and a switch in the top bar chooses light, dark or
+system. Glass sits over stronger blue and orange glows. The three fonts are bundled. Buttons are glass pills. Each
+Lineup Model has a colour token with a lighter tint. A slim glass bar replaces the header, and the Game queue opens
+from it on every page. The screens keep their content.
+
+**Why this way:**
+
+- **The theme is set before the first paint.** A small script in `index.html` reads the stored choice and sets the
+  `dark` class before any CSS is drawn, so a light-theme reader never sees a dark flash. It repeats a few lines of
+  `theme.ts`. A test runs that script against those functions, so the two cannot drift apart.
+- **The dark tokens moved from a media query to a class.** "System" is still one choice, but the app now decides.
+  shadcn's chart component already used `.dark`. The light tokens stay the first `:root` block, because chart
+  exports read their colours from it.
+- **The queue is a menu in the bar.** Its whole status does not fit in a 56 px bar, and in a narrow window it
+  would push the pages out. The bar shows the state in a word ("Held · 2 queued"). A held queue has a warning edge, so it
+  is seen without opening it. The menu holds the running Game, the reason and Stop / Resume.
+- **Fonts come from npm (Fontsource).** They are bundled into the build, so no page loads a font from another
+  site. The prototype loaded them from Google Fonts.
+
+**Surprises / problems:**
+
+- **The prototype's soft text failed AA on glass.** Over the middle of the orange glow, muted text on a glass
+  button reached only 4.4:1. Lightening it to the prototype's own `--soft` colour gave 5.0:1. Contrast was
+  measured against the lightest real background, the middle of a glow, not the plain page.
+- **A lighter tint cannot reach 3:1 on a light page.** The tints in the light theme reach 2.1–2.4:1. A tint is
+  used only for a second Agent of the same Model, whose setup name is always shown next to it, so colour is
+  never the only cue.
+- **The owner changed the light theme after seeing it.** The faint light glows looked timid, so they are now
+  as bold as in dark. Royal blue gave way to white primary buttons and the dark theme's orange for secondary
+  ones. The bold blue glow then pulled muted text down to 4.1:1 and the orange marks to about 3:1, so both
+  were darkened. This overrides §9's royal-blue accent; §11.1 records it.
+- **In the dark theme the two lightest tints were too alike.** gpt-4.1-mini's and gpt-oss's tints differed by
+  ΔE 13.9. A slightly more violet blue tint gave 16.1.
+
+**AI-assisted development notes:** `/implement` with `/tdd`. The `dataviz` skill's validator checked the Model
+colours, and a small script measured text contrast on glass over the glows. The prototype was the reference for
+values, and the docs for decisions. `/code-review` (standards and spec agents) found a Model-colour helper that
+nothing used yet (removed: the tokens stay, and the first screen that colours Agents adds the mapping), `as`
+casts in a test fake, glass panels defined but not used (every screen's content now sits on one), and a held
+queue that looked like the selected page (now a warning edge).
+
+**Open questions:** In a narrow window the page names hide and only the icons stay, as in the prototype. §11
+rejected icon-only navigation; is that acceptable below laptop width?
+
+---
+
 ## 2026-12-10 — The UI redesign is agreed, before any code
 
 **Built:** No product code. The owner used the app and found it generic and hard to follow. Two interview rounds

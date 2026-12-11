@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, configure } from '@testing-library/react'
-import { afterAll, afterEach, beforeAll } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach } from 'vitest'
+import { installMatchMedia } from './matchMedia.ts'
 import { server } from './server.ts'
 
 // `findBy…` waits for the DOM, never for a timer (#161), so a longer budget cannot let a wrong
@@ -14,9 +15,21 @@ beforeAll(() => {
   server.listen({ onUnhandledFrame: 'error' })
 })
 
+// Tests in the node environment (`@vitest-environment node`) have no page to reset.
+const hasPage = typeof window !== 'undefined'
+
+// Every test starts as a first visit on a system with a light theme: no stored theme choice.
+beforeEach(() => {
+  if (hasPage) installMatchMedia()
+})
+
 afterEach(() => {
   cleanup()
   server.resetHandlers()
+  if (!hasPage) return
+  localStorage.clear()
+  document.documentElement.className = ''
+  document.documentElement.removeAttribute('style')
 })
 
 afterAll(() => {
