@@ -484,6 +484,13 @@ system theme by default (§11 says the app opens dark).
   and in its closing sentence ("… played e4 after thinking for 2.0 s.").
 - **The second Agent of the same Model** is the one with the larger id. Its arrow takes the tint, and the
   tint stays with it when the Agents swap sides.
+- **A Turn watched live is replayed once stored.** Caught up, the viewer shows the Turn in progress
+  from `turn_in_progress`; when that Turn is stored, it plays through its phases like any other. Its
+  steps are seen twice, but every stored Turn is shown the same way.
+- **Animations follow the speed:** the slide, arrow, pulse and ghost run 2× or 4× faster, so they fit the
+  shorter `move` phase.
+- **Screen readers** hear the chosen Move only while paused, and the step list is not announced, so
+  autoplay does not flood them.
 - **The `reason` phase is built but not reached yet.** No Turn has text to show until the Model's words
   arrive (#210).
 

@@ -48,7 +48,12 @@ and a pulse. Each Turn states its real thinking time, and a Forfeit or an aborte
 
 **AI-assisted development notes:** `/implement` with `/tdd`. The playback tests were written first against
 the rendered app and failed for the right reasons before the code. The browser test samples, on every
-animation frame, how many pieces carry react-chessboard's slide transform.
+animation frame, how many pieces carry react-chessboard's slide transform. `/code-review` (standards and spec
+agents) found: animations that did not shorten with the speed (at 4× the slide outlasted the `move` phase;
+they now divide by the speed through `data-speed`), a `reason` phase that would have hidden the steps once
+#210 reaches it, `as` casts, unnamed arrow geometry, two helpers written three times, and a screen reader
+flooded during autoplay (the "Showing move" announcement now speaks only while paused, and the step list
+is not announced). The `reason` phase stays although nothing reaches it yet: the ticket names it as a phase.
 
 **Open questions:** Should the move list hide Turns the playback has not reached yet? It shows them now, so any
 Turn can be chosen, but it reveals the next Moves while watching.

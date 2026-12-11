@@ -13,6 +13,8 @@ export interface MoveMark extends SquarePair {
    * left, the arrow draws itself and the new square pulses. Otherwise the arrow is simply there.
    */
   readonly animate: boolean
+  /** The playback speed (1, 2 or 4): the animations run that much faster, to fit the shorter phase. */
+  readonly speed: number
 }
 
 /**
@@ -64,7 +66,7 @@ export function GameBoard({
             id: 'game-board',
             position: fen,
             showAnimations: animate,
-            animationDurationInMs: MOVE_SLIDE_MS,
+            animationDurationInMs: MOVE_SLIDE_MS / (moveMark?.speed ?? 1),
             squareStyles,
             arrows: [
               ...ghostArrows.map(({ from, to }) => ({
@@ -116,8 +118,28 @@ export function GameBoard({
   )
 }
 
-/** How long a piece slides, in milliseconds; well inside the `move` phase of playback. */
+/**
+ * How long a piece slides at 1×, in milliseconds: inside the `move` phase at every speed, since
+ * both are divided by the speed.
+ */
 const MOVE_SLIDE_MS = 450
+
+/** The Move overlay's geometry, in board squares (the overlay is 8 × 8 units), from the prototype. */
+const ARROW = {
+  /** How far the tip stops from the new square's centre: just inside its edge (0.5). */
+  tipFromCentre: 0.47,
+  headLength: 0.38,
+  headHalfWidth: 0.25,
+  shaftWidth: 0.12,
+  /** The white outline under the shaft, so the arrow reads on both square colours. */
+  outlineWidth: 0.19,
+  headOutlineWidth: 0.05,
+} as const
+/** The tint on the square the piece left, inset from the square's edges. */
+const FROM_SQUARE = { inset: 0.06, radius: 0.12, opacity: 0.3 } as const
+/** The ring that pulses on the new square. */
+const PULSE_RING = { inset: 0.05, radius: 0.14, width: 0.1 } as const
+const SQUARE_PERCENT = 100 / 8
 
 /** Board coordinates of `square`, White at the bottom: a8 is (0, 0), h1 is (7, 7). */
 function squareXY(square: string): [number, number] {
@@ -134,19 +156,24 @@ function MoveOverlay({ mark, animate }: Readonly<{ mark: MoveMark; animate: bool
   const length = Math.hypot(toX - x, toY - y)
   const [dx, dy] = [(toX - x) / length, (toY - y) / length]
   // From the new square's centre back to its edge, along the arrow.
-  const toEdge = 0.47 / Math.max(Math.abs(dx), Math.abs(dy))
+  const toEdge = ARROW.tipFromCentre / Math.max(Math.abs(dx), Math.abs(dy))
   const tip = [toX + 0.5 - dx * toEdge, toY + 0.5 - dy * toEdge] as const
-  const base = [tip[0] - dx * 0.38, tip[1] - dy * 0.38] as const
-  const head = `M${tip[0]} ${tip[1]}L${base[0] - dy * 0.25} ${base[1] + dx * 0.25}L${base[0] + dy * 0.25} ${base[1] - dx * 0.25}Z`
+  const base = [tip[0] - dx * ARROW.headLength, tip[1] - dy * ARROW.headLength] as const
+  const [wx, wy] = [dy * ARROW.headHalfWidth, dx * ARROW.headHalfWidth]
+  const head = `M${tip[0]} ${tip[1]}L${base[0] - wx} ${base[1] + wy}L${base[0] + wx} ${base[1] - wy}Z`
   const shaft = `M${x + 0.5} ${y + 0.5}L${base[0]} ${base[1]}`
   const Ghost = mark.piece === null ? undefined : defaultPieces[mark.piece]
-
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+    // The board's animations read `data-speed` (index.css), to fit the shorter `move` phase.
+    <div
+      aria-hidden="true"
+      data-speed={mark.speed}
+      className="pointer-events-none absolute inset-0"
+    >
       {animate && Ghost && (
         <div
           className="absolute h-1/8 w-1/8 animate-board-ghost opacity-0"
-          style={{ left: `${x * 12.5}%`, top: `${y * 12.5}%` }}
+          style={{ left: `${x * SQUARE_PERCENT}%`, top: `${y * SQUARE_PERCENT}%` }}
         >
           <Ghost />
         </div>
@@ -158,7 +185,7 @@ function MoveOverlay({ mark, animate }: Readonly<{ mark: MoveMark; animate: bool
             pathLength={1}
             strokeLinecap="round"
             className={animate ? 'animate-board-arrow-draw stroke-white' : 'stroke-white'}
-            strokeWidth={0.19}
+            strokeWidth={ARROW.outlineWidth}
           />
           <path
             d={shaft}
@@ -166,33 +193,33 @@ function MoveOverlay({ mark, animate }: Readonly<{ mark: MoveMark; animate: bool
             strokeLinecap="round"
             style={{ stroke: mark.colour }}
             className={animate ? 'animate-board-arrow-draw' : undefined}
-            strokeWidth={0.12}
+            strokeWidth={ARROW.shaftWidth}
           />
           <path
             d={head}
             className={animate ? 'animate-board-arrow-head stroke-white' : 'stroke-white'}
-            strokeWidth={0.05}
+            strokeWidth={ARROW.headOutlineWidth}
             strokeLinejoin="round"
           />
         </g>
         <rect
-          x={x + 0.06}
-          y={y + 0.06}
-          width={0.88}
-          height={0.88}
-          rx={0.12}
+          x={x + FROM_SQUARE.inset}
+          y={y + FROM_SQUARE.inset}
+          width={1 - 2 * FROM_SQUARE.inset}
+          height={1 - 2 * FROM_SQUARE.inset}
+          rx={FROM_SQUARE.radius}
           style={{ fill: mark.colour }}
-          opacity={0.3}
+          opacity={FROM_SQUARE.opacity}
         />
         <rect
-          x={toX + 0.05}
-          y={toY + 0.05}
-          width={0.9}
-          height={0.9}
-          rx={0.14}
+          x={toX + PULSE_RING.inset}
+          y={toY + PULSE_RING.inset}
+          width={1 - 2 * PULSE_RING.inset}
+          height={1 - 2 * PULSE_RING.inset}
+          rx={PULSE_RING.radius}
           fill="none"
           style={{ stroke: mark.colour }}
-          strokeWidth={0.1}
+          strokeWidth={PULSE_RING.width}
           className={animate ? 'animate-board-pulse' : undefined}
         />
       </svg>

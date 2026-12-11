@@ -17,8 +17,8 @@ import { cn } from '@/shared/lib/utils.ts'
 import { modelColour } from '@/shared/lib/modelColours.ts'
 import { PlaybackControls } from './components/PlaybackControls.tsx'
 import { ThinkingStatus, TurnStatement } from './components/TurnStatus.tsx'
-import { sideLabel, thinkingMs } from './turnFacts.ts'
-import { isTurnComplete } from './playback.ts'
+import { agentsBy, sideLabel, thinkingMs } from './turnFacts.ts'
+import { isTurnComplete, lastShownTurn } from './playback.ts'
 import { attemptArrow, moveLabel, replayGame, uciSquares } from './replay.ts'
 import { usePlayback } from './usePlayback.ts'
 import { useReducedMotion } from './useReducedMotion.ts'
@@ -41,8 +41,7 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
   const { playback } = controls
   const focus = moves[playback.turn]
   const complete = isTurnComplete(playback)
-  // The last Turn shown complete: the one in focus, or the one before while it is being played.
-  const shown = complete ? focus : moves[playback.turn - 1]
+  const shown = moves[lastShownTurn(playback)]
   const reducedMotion = useReducedMotion()
   const budget = useTurnBudget(game.experiment_id, shown?.turn.agent_id)
   const evaluationSets = useEvaluationSets(game.id, game.status === 'finished')
@@ -61,11 +60,13 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
     : undefined
   const bestMove = showBestMove && judged ? uciSquares(judged.best_move_uci) : null
 
-  // While a Turn is played, its tool calls appear one step at a time, an Illegal move attempt as a
-  // red arrow during its own step only.
-  const stepsShown = playback.phase.kind === 'step' ? playback.phase.shown : 0
+  // While a Turn is played, its tool calls appear one step at a time and all stay for its reason; an
+  // Illegal move attempt is a red arrow during its own step only.
   const playing = !complete && focus ? focus.turn : undefined
-  const currentStep = playing?.tool_calls[stepsShown - 1]
+  const { phase } = playback
+  const stepsShown =
+    phase.kind === 'step' ? phase.shown : phase.kind === 'reason' ? Number.POSITIVE_INFINITY : 0
+  const currentStep = phase.kind === 'step' ? playing?.tool_calls[phase.shown - 1] : undefined
   const stepArrow = playing && currentStep ? attemptArrow(playing, currentStep) : null
 
   return (
@@ -83,9 +84,10 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
         Download PGN
       </a>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,560px)_minmax(0,1fr)]">
-        {/* Announces the selected move, so stepping with ← / → is heard, not only seen. */}
+        {/* Announces the chosen move, so stepping with ← / → is heard, not only seen. Silent while
+            the playback runs, so a screen reader is not flooded with every Turn. */}
         <p aria-live="polite" className="sr-only">
-          {complete && focus ? `Showing move ${moveLabel(focus.turn)}` : ''}
+          {complete && focus && !playback.playing ? `Showing move ${moveLabel(focus.turn)}` : ''}
         </p>
         <div className="flex flex-col gap-3">
           <GameBoard
@@ -100,6 +102,7 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
                     colour: agentColour(game, shown.turn.color),
                     piece: shown.movedPiece,
                     animate: complete && playback.phase.kind === 'move',
+                    speed: playback.speed,
                   }
                 : null
             }
@@ -177,9 +180,8 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
  * Agent of the same Model (by id, so it stays the same when the Agents swap sides).
  */
 function agentColour(game: Game, color: string): string {
-  const [agent, other] =
-    color === 'white' ? [game.white_agent, game.black_agent] : [game.black_agent, game.white_agent]
-  return modelColour(agent.model, agent.model === other.model && agent.id > other.id)
+  const { agent, opponent } = agentsBy(game, color)
+  return modelColour(agent.model, agent.model === opponent.model && agent.id > opponent.id)
 }
 
 /** The Turn budget of the Agent who played a Turn, once the Experiments have loaded. */

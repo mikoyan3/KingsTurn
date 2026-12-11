@@ -1,4 +1,4 @@
-import { Chess, type Color, type PieceSymbol, type Square } from 'chess.js'
+import { Chess, SQUARES, type Color, type PieceSymbol, type Square } from 'chess.js'
 import { unreachable } from '@/shared/lib/unreachable.ts'
 import type { Game, ToolCall, Turn } from './api/game.ts'
 
@@ -42,8 +42,10 @@ export function replayGame(game: Game): readonly ReplayedMove[] {
 
 /** The piece on `square` in `fen`, as react-chessboard names it (`wP`), or `null`. */
 function pieceOn(fen: string, square: string): string | null {
+  const known = SQUARES.find((candidate) => candidate === square)
+  if (known === undefined) return null
   try {
-    const piece = new Chess(fen).get(square as Square)
+    const piece = new Chess(fen).get(known)
     return piece ? `${piece.color}${piece.type.toUpperCase()}` : null
   } catch {
     return null

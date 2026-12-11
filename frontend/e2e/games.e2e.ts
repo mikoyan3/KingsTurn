@@ -19,10 +19,22 @@ async function queueGamePair(page: Page, experiment: string): Promise<void> {
  * (react-chessboard slides a piece with an inline `translate(…)`) and how many of the board's own
  * animations (arrow, pulse, ghost) are running. {@link motionSeen} reads the highest counts.
  */
+interface BoardMotion {
+  sliding: number
+  boardAnimations: number
+}
+
+declare global {
+  interface Window {
+    /** Set by {@link recordBoardMotion} in the page under test. */
+    boardMotion?: BoardMotion
+  }
+}
+
 async function recordBoardMotion(page: Page): Promise<void> {
   await page.evaluate(() => {
-    const seen = { sliding: 0, boardAnimations: 0 }
-    Object.assign(window, { boardMotion: seen })
+    const seen: BoardMotion = { sliding: 0, boardAnimations: 0 }
+    window.boardMotion = seen
     const sample = () => {
       const sliding = [...document.querySelectorAll<HTMLElement>('[data-piece]')].filter((piece) =>
         piece.style.transform.includes('translate('),
@@ -41,12 +53,8 @@ async function recordBoardMotion(page: Page): Promise<void> {
   })
 }
 
-async function motionSeen(page: Page): Promise<{ sliding: number; boardAnimations: number }> {
-  return page.evaluate(
-    () =>
-      (window as unknown as { boardMotion: { sliding: number; boardAnimations: number } })
-        .boardMotion,
-  )
+async function motionSeen(page: Page): Promise<BoardMotion | undefined> {
+  return page.evaluate(() => window.boardMotion)
 }
 
 test('a queued Game is watched live until its result, one Move at a time', async ({ page }) => {
@@ -69,7 +77,7 @@ test('a queued Game is watched live until its result, one Move at a time', async
   await expect(page.getByText('is thinking…')).toBeHidden()
 
   // Fool's mate has no castling, so never more than one piece slides at once.
-  expect((await motionSeen(page)).sliding).toBe(1)
+  expect((await motionSeen(page))?.sliding).toBe(1)
 })
 
 test('with reduced motion, Moves appear in order without sliding or pulsing', async ({ page }) => {

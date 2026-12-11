@@ -45,9 +45,16 @@ const hasReason = (): boolean => false
 export function usePlayback(turns: readonly Turn[], live: boolean): PlaybackControls {
   const [state, setState] = useState(() => openPlayback(turns.length, live))
   // A Game that can no longer change stops at its end; Play then replays it from the start.
-  const stopped = !live && state.turn >= turns.length - 1 && isTurnComplete(state)
-  const playback = stopped && state.playing ? { ...state, playing: false } : state
+  const settle = (current: Playback): Playback => {
+    const stopped = !live && current.turn >= turns.length - 1 && isTurnComplete(current)
+    return stopped && current.playing ? { ...current, playing: false } : current
+  }
+  const playback = settle(state)
   const due = phaseDuration(playback, turns)
+  /** Applies `change` to the latest state, so quick clicks build on each other. */
+  const update = (change: (current: Playback) => Playback) => {
+    setState((current) => change(settle(current)))
+  }
 
   // The phase runs its time once; a poll that brings new Turns does not restart it.
   const onDue = useEffectEvent(() => {
@@ -65,23 +72,23 @@ export function usePlayback(turns: readonly Turn[], live: boolean): PlaybackCont
     playback,
     behind: turnsBehind(playback, turns.length),
     togglePlay: () => {
-      setState(playback.playing ? pause(playback) : play(playback, turns.length, live))
+      update((current) => (current.playing ? pause(current) : play(current, turns.length, live)))
     },
     choose: (index) => {
-      setState(choose(playback, index))
+      update((current) => choose(current, index))
     },
     choosePly: (ply) => {
       const index = turns.findIndex((turn) => turn.ply === ply)
-      if (index >= 0) setState(choose(playback, index))
+      if (index >= 0) update((current) => choose(current, index))
     },
     step: (by) => {
-      setState(stepBy(playback, by, turns.length))
+      update((current) => stepBy(current, by, turns.length))
     },
     jumpToLive: () => {
-      setState(jumpToLive(playback, turns.length))
+      update((current) => jumpToLive(current, turns.length))
     },
     cycleSpeed: () => {
-      setState({ ...playback, speed: nextSpeed(playback.speed) })
+      update((current) => ({ ...current, speed: nextSpeed(current.speed) }))
     },
   }
 

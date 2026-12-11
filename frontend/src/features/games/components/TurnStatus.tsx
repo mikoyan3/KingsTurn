@@ -21,7 +21,8 @@ export function ThinkingStatus({
       <p id={labelId}>{who} is thinking…</p>
       {realMs !== undefined && <p>Real thinking time: {formatSeconds(realMs)}.</p>}
       {toolCalls.length > 0 && (
-        <ol aria-label="Tool calls so far" className="mt-1 list-decimal pl-5">
+        // Not announced step by step (every 112 ms at 4×): the status announces who is thinking.
+        <ol aria-label="Tool calls so far" aria-live="off" className="mt-1 list-decimal pl-5">
           {toolCalls.map((call) => (
             <li key={call.sequence}>{toolCallSummary(call)}</li>
           ))}

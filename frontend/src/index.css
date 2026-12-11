@@ -37,12 +37,13 @@
   --font-sans: 'Hanken Grotesk Variable', system-ui, sans-serif;
   --font-scoreboard: 'Barlow Condensed', 'Arial Narrow', sans-serif;
   /* A Move on the Game board (#209): the arrow draws itself, its head appears at the end, the new
-     square pulses and the ghost on the old square fades. With reduced motion the board does not
+     square pulses and the ghost on the old square fades. `--board-speed` (the playback speed, set
+     from the board's `data-speed` in the base layer) shortens them to fit the `move` phase. With reduced motion the board does not
      use them. */
-  --animate-board-arrow-draw: board-arrow-draw 450ms ease-out both;
-  --animate-board-arrow-head: board-arrow-head 500ms ease-out both;
-  --animate-board-pulse: board-pulse 1000ms ease-out both;
-  --animate-board-ghost: board-ghost 1500ms ease-out both;
+  --animate-board-arrow-draw: board-arrow-draw calc(450ms / var(--board-speed, 1)) ease-out both;
+  --animate-board-arrow-head: board-arrow-head calc(500ms / var(--board-speed, 1)) ease-out both;
+  --animate-board-pulse: board-pulse calc(1000ms / var(--board-speed, 1)) ease-out both;
+  --animate-board-ghost: board-ghost calc(1500ms / var(--board-speed, 1)) ease-out both;
   --color-model-gpt: var(--model-gpt);
   --color-model-gpt-tint: var(--model-gpt-tint);
   --color-model-llama: var(--model-llama);
@@ -352,6 +353,13 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+  }
+  /* The playback speed of a Move on the Game board, which the board-* animations divide by. */
+  [data-speed='2'] {
+    --board-speed: 2;
+  }
+  [data-speed='4'] {
+    --board-speed: 4;
   }
   body {
     @apply min-h-svh bg-background text-foreground;

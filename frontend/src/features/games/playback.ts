@@ -60,7 +60,15 @@ export function isTurnComplete(playback: Playback): boolean {
 
 /** How many stored Turns the viewer has not shown complete yet. */
 export function turnsBehind(playback: Playback, knownTurns: number): number {
-  return knownTurns - playback.turn - (isTurnComplete(playback) ? 1 : 0)
+  return knownTurns - 1 - lastShownTurn(playback)
+}
+
+/**
+ * The index of the last Turn shown complete: the one in focus, or the one before while it is being
+ * played (−1: none yet).
+ */
+export function lastShownTurn(playback: Playback): number {
+  return isTurnComplete(playback) ? playback.turn : playback.turn - 1
 }
 
 /**
@@ -150,8 +158,8 @@ export function choose(playback: Playback, index: number): Playback {
  */
 export function stepBy(playback: Playback, by: number, knownTurns: number): Playback {
   if (knownTurns === 0) return pause(playback)
-  const lastComplete = isTurnComplete(playback) ? playback.turn : playback.turn - 1
-  return choose(playback, Math.min(Math.max(lastComplete + by, 0), knownTurns - 1))
+  const target = lastShownTurn(playback) + by
+  return choose(playback, Math.min(Math.max(target, 0), knownTurns - 1))
 }
 
 /** Shows the newest stored Turn and plays on from there. */
