@@ -48,6 +48,7 @@ select = ["E", "F", "W", "I", "B", "UP", "SIM", "N", "RUF", "ASYNC", "S", "PT", 
 # Command-line entry points: printing to the terminal is their job. Elsewhere use logging.
 "src/kingsturn/adapters/persistence/migrations/__main__.py" = ["T20"]
 "src/kingsturn/adapters/providers/check.py" = ["T20"]
+"src/kingsturn/adapters/providers/explanation_trial.py" = ["T20"]
 
 [tool.mypy]
 strict = true

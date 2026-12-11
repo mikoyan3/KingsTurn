@@ -241,10 +241,10 @@ def results_table(results: Iterable[CheckResult]) -> str:
         )
         for r in results
     ]
-    return "\n".join(_table_row(row) for row in (header, ("---",) * len(header), *rows))
+    return "\n".join(table_row(row) for row in (header, ("---",) * len(header), *rows))
 
 
-def _table_row(cells: Iterable[str]) -> str:
+def table_row(cells: Iterable[str]) -> str:
     """One Markdown table row: a Provider message may hold line breaks and pipes."""
     safe = (" ".join(cell.split()).replace("|", r"\|") for cell in cells)
     return f"| {' | '.join(safe)} |"

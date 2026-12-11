@@ -17,7 +17,7 @@ Cost and size still differ inside a Tier (about 10× in price), so results are r
 | Tier | Model | Family | Tool-call protocol | Quota (k tokens/min, francecentral) | Params (public) | $/1M in / out (Price table v2) | Azure retires it |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 (non-reasoning) | gpt-4.1-mini | OpenAI | native (or text) | 200 | undisclosed | 0.40 / 1.60 | 2027-04-14 |
-| 1 | Llama-3.3-70B-Instruct | Meta | native (or text) | 20 | 70B | 0.71 / 0.71 | none announced |
+| 1 | Llama-3.3-70B-Instruct | Meta | native with one Tool only (`bare`); text | 20 | 70B | 0.71 / 0.71 | none announced |
 | 2 (reasoning) | gpt-oss-120b | OpenAI (open-weight) | native (or text) | 5000 | 117B / 5.1B active | 0.15 / 0.60 | 2027-09-15 |
 
 **Changes from the 2026-12-03 design (found by the model-access check, #15):**
@@ -27,6 +27,11 @@ Cost and size still differ inside a Tier (about 10× in price), so results are r
   has two families: OpenAI (gpt-oss-120b) and Microsoft (Phi-4-reasoning).
 - **Llama-3.3-70B accepts native tool calls on Foundry**, contrary to Microsoft Learn ("Tool calling:
   No"). It can play on `native` like the OpenAI Models.
+  **Correction (2026-12-12, Explanation trial #211):** only with **one** Tool. A native request that
+  offers Llama two or more function definitions is refused on its first call with HTTP 400
+  `UnsupportedToolUse` ("This model does not support more than one tool call at this time."), so every
+  Tool set above `bare` aborts the Turn before the Model sees it. The model-access check missed this
+  because its probe offers only `submit_move`. Under `text` Llama plays `calculate` and calls its Tools.
 - **Phi-4 and Phi-4-reasoning reject native tool calls** (HTTP 400: the server was not started with
   tool-call parsing). They can play only on `text`.
 - **Phi-4 and Phi-4-reasoning retire on 2027-01-17.**
@@ -118,6 +123,105 @@ DeepSeek, Grok, Kimi and Mistral-Large have 0 quota; mistral-small-2503 and Mini
 offers that student subscriptions cannot buy; Claude on Foundry is not available to student
 subscriptions; gpt-4.1-nano, gpt-4o-mini, gpt-5-mini and o3-mini have 0 quota.
 Prices were verified on 2026-12-10 (Price table v2, below).
+
+## Explanation trial (#211)
+
+Does each Lineup Model write text beside its Move when asked (research design §24, §29)? Run by hand on
+2026-12-12, after the owner approved the spend ($1 for the first run, then up to $3 for the trial).
+Command: `uv run python -m kingsturn.adapters.providers.explanation_trial` (in `backend/`), Price table v2.
+
+**Set-up.** Every Turn is a real Turn of the Agent loop with the in-process Tool server; no Game is stored.
+System prompt and Turn message are those of `native-bare-v2`; temperature 1.0, no seed, Turn budget of
+`native-bare-v2`. Tool sets `bare` and `calculate` (version 1). Four fixed positions, all White to move:
+
+| Position | FEN | Opponent's last move |
+| --- | --- | --- |
+| start | the starting position | none |
+| italian | `r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4` | Bc5 |
+| mate-in-one | `r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4` (Qxf7#) | Nf6 |
+| pawn-endgame | `8/8/8/4k3/8/8/4P3/4K3 w - - 0 50` | Ke5 |
+
+**Variants.** A sentence is added on its own line after the system prompt (`sys-`) or the Turn message
+(`turn-`). `text-` variants use the `text` Tool-call protocol v1; the others use `native`.
+
+| Sentence | Exact text |
+| --- | --- |
+| A | `With each move, write one or two sentences explaining why you chose it.` |
+| B | `When you call submit_move, write one or two sentences in the same reply explaining why you chose the move.` |
+| C | `In every reply, first write one or two sentences explaining your move, then call submit_move in that same reply. A reply that contains only a tool call is incomplete.` |
+| T | `Before you call submit_move, write one or two sentences explaining why you chose it.` |
+
+**Measures.** *Explained*: the model call that submitted the accepted Move had reply text (under `text`,
+the words before the block). *Reasoning*: that call had reasoning text. Counts are of Moves, per Model,
+over both Tool sets. Raw responses were read by hand to confirm the counts.
+
+**Runs 1–2 (native, sentences A and B; run 2 repeated run 1 to keep the raw responses).** No Model wrote
+text beside a native tool call: **0 of 144 Moves**. gpt-4.1-mini returns `content: null`, Llama and
+gpt-oss `content: ""`. gpt-oss returned Reasoning with every Move. All Llama `calculate` Turns aborted:
+Foundry refuses more than one Tool for it under `native` (lineup, above). Cost $0.032 and $0.035.
+
+**Run 3 (one Turn per position; Moves explained).** Cost $0.118.
+
+| Variant | gpt-4.1-mini | Llama-3.3-70B | gpt-oss-120b |
+| --- | --- | --- | --- |
+| none | 0 of 7 | 0 of 4 | 0 of 8 |
+| sys-A | 0 of 8 | 0 of 4 | 0 of 8 |
+| sys-C | 8 of 8, with junk such as `functions.submit_move({move:"e4"})` | 0 of 4 | 0 of 8 |
+| turn-T | 4 of 8 (`bare` only) | 0 of 4 | 0 of 8 |
+| sys-C+turn-T | 7 of 8 | 3 of 4 | 0 of 8 |
+| text-none | 6 of 8 | 8 of 8 | 5 of 8 |
+| text-sys-A | 8 of 8 | 8 of 8 | 7 of 8 |
+| text-turn-T | 8 of 8 | 8 of 8 | 7 of 8 |
+
+(Llama's native `calculate` Turns aborted, so its native cells have 4 Turns.)
+
+**Run 4 (`text` only, three Turns per position).** Cost $0.197.
+
+| Variant | gpt-4.1-mini | Llama-3.3-70B | gpt-oss-120b |
+| --- | --- | --- | --- |
+| text-none | 18 of 24, median ~65 chars | 24 of 24, ~145 | 14 of 21, ~25 |
+| text-sys-A | **24 of 24**, ~120 | **24 of 24**, ~180 | **23 of 23**, ~100 |
+| text-turn-T | 24 of 24, ~145 | 23 of 23, ~250 | 23 of 23, ~120 |
+
+**Side findings.**
+
+- **gpt-oss falls back to its own tool-call format under `text`.** It writes
+  `<|start|>assistant<|channel|>commentary to=submit_move …{"move":"e4"}<|call|>` instead of a block, then
+  empty replies, until the model-call limit forfeits the Turn: 5 of 48 Turns with `calculate` in runs 3–4,
+  with or without a sentence; 0 of 48 with `bare`; 0 of 88 under `native`.
+- **Explanations are often wrong.** Counted in the `text` Explanations of runs 3–4 by a simple word check
+  against the board (not a full fact check): gpt-4.1-mini claimed a check that was not one 6 times and a
+  mate that was not one once; Llama misread the FEN in its own words ("my knight is already on g3").
+  gpt-oss played the mate 7 times without saying so and named its Move in about half of its Explanations.
+- **Mate in one** (all `text` Turns of runs 3–4): gpt-oss 19 of 22, gpt-4.1-mini 13 of 24, Llama 0 of 24.
+- Under `calculate` the Models rarely called a Tool other than `submit_move` in these positions.
+
+**Run 5 (gpt-oss, `calculate`, sentence A under `text`, six Turns per position).** Does a no-tool-call
+reminder that shows the block stop gpt-oss's fallback to its own format? Cost $0.063. Reminder tested:
+
+```text
+You did not write a tool call block. Submit your move by writing one, exactly like this:
+<tool_call>
+{"name": "submit_move", "arguments": {"move": "e4"}}
+</tool_call>
+with your own move in place of e4.
+```
+
+| Reminder | Turns | Moves | Explained | Turns that slipped into its own format | Forfeits | Most model calls in a Turn |
+| --- | --- | --- | --- | --- | --- | --- |
+| seeded (`You did not call a tool. Submit your move by calling the submit_move tool.`) | 24 | 24 | 24 | 2 | 0 | 4 |
+| block reminder (above) | 24 | 24 | 16 | 5 | 0 | 3 |
+
+With the seeded reminder, 5 of 9 slips in runs 3–5 ended in a Forfeit; with the block reminder 0 of 5. After
+the block reminder gpt-oss often answers with the bare block, so its Explanation is on the slipped reply
+and not on the Move's model call (counted under "text on other calls"). The samples are small.
+
+**Result: Explanation sentence version 1** is sentence A, added on its own line after the system prompt,
+under the `text` Tool-call protocol (owner's decision, 2026-12-12; research design §29):
+
+```text
+With each move, write one or two sentences explaining why you chose it.
+```
 
 ## Price table versions
 
