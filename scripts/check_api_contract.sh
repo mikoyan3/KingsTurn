@@ -16,7 +16,9 @@ contract=(openapi.json src/shared/api/generated)
 
 npm run --silent generate:api >/dev/null
 
-stale="$(git status --porcelain -- "${contract[@]}")"
+# Compared with the index, not HEAD: as the pre-commit hook, a contract regenerated and staged in
+# the commit being made is current. In CI nothing is staged, so this is the same as HEAD.
+stale="$(git diff --name-status -- "${contract[@]}"; git ls-files --others --exclude-standard -- "${contract[@]}")"
 if [[ -n "$stale" ]]; then
   echo "The generated API contract is stale. Run \`cd frontend && npm run generate:api\` and commit:" >&2
   echo "$stale" >&2

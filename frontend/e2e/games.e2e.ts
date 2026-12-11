@@ -114,6 +114,12 @@ test('a finished Game is replayed with its trace and the Referee’s judgement',
   await expect(board).toContainText('Last move: f2 to f3.')
   await expect(board).toContainText('Illegal move attempts: e2 to e5.')
 
+  // The Turn in plain words first; the raw trace behind "Technical details".
+  const decided = page.getByRole('region', { name: /^How .* \(White\) decided$/ })
+  await expect(decided.getByRole('list', { name: 'Steps' })).toContainText(
+    'Tried e2e5, but its pawn on e2 cannot move to e5.',
+  )
+  await page.getByRole('button', { name: 'Technical details' }).click()
   const trace = page.getByRole('region', { name: 'Turn trace' })
   await trace.getByRole('button', { name: /^Model call 1 / }).click()
   await expect(trace.getByRole('heading', { name: 'Raw request' })).toBeVisible()

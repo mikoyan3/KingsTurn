@@ -97,16 +97,24 @@ export function attemptArrow(turn: Turn, call: ToolCall): SquarePair | null {
 
 /** The `move` argument of a `submit_move` call, or `null` if the arguments are not that shape. */
 export function submittedMove(rawArguments: string): string | null {
+  return stringArgument(rawArguments, 'move')
+}
+
+/**
+ * The string argument `name` of a tool call's raw JSON arguments, trimmed; `null` when the
+ * arguments are not a JSON object with a non-blank string there. Malformed arguments are recorded
+ * as such in the trace; they simply get no arrow and a step without them.
+ */
+export function stringArgument(rawArguments: string, name: string): string | null {
+  let parsed: unknown
   try {
-    const parsed: unknown = JSON.parse(rawArguments)
-    if (typeof parsed === 'object' && parsed !== null && 'move' in parsed) {
-      const { move } = parsed
-      return typeof move === 'string' ? move.trim() : null
-    }
+    parsed = JSON.parse(rawArguments)
   } catch {
-    // Malformed arguments are recorded as such in the trace; they simply get no arrow.
+    return null
   }
-  return null
+  if (typeof parsed !== 'object' || parsed === null) return null
+  const value: unknown = Object.entries(parsed).find(([key]) => key === name)?.[1]
+  return typeof value === 'string' && value.trim() ? value.trim() : null
 }
 
 const UCI = /^([a-h][1-8])([a-h][1-8])[qrbn]?$/

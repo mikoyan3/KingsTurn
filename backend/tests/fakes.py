@@ -194,15 +194,30 @@ def _wire_call(call: ToolCall) -> dict[str, str]:
 
 
 def _response(request: ModelRequest, reply: Reply) -> ModelResponse:
+    """The reply as the Foundry client returns it; its raw response is a chat-completions body, as
+    a Provider sends it, so the Model's words are read from it as from a real one (#210)."""
+    finish_reason = reply.finish_reason or ("tool_calls" if reply.tool_calls else "stop")
+    message: dict[str, Any] = {
+        "role": "assistant",
+        "content": reply.content,
+        "reasoning_content": reply.reasoning_content,
+    }
+    if reply.tool_calls:
+        message["tool_calls"] = [
+            {
+                "id": call.id,
+                "type": "function",
+                "function": {"name": call.name, "arguments": call.arguments},
+            }
+            for call in reply.tool_calls
+        ]
     raw_response = json.dumps(
         {
-            "content": reply.content,
-            "reasoning_content": reply.reasoning_content,
-            "tool_calls": [_wire_call(call) for call in reply.tool_calls],
+            "choices": [{"index": 0, "message": message, "finish_reason": finish_reason}],
             "usage": {
-                "input_tokens": reply.input_tokens,
-                "output_tokens": reply.output_tokens,
-                "reasoning_tokens": reply.reasoning_tokens,
+                "prompt_tokens": reply.input_tokens,
+                "completion_tokens": reply.output_tokens,
+                "completion_tokens_details": {"reasoning_tokens": reply.reasoning_tokens},
             },
         },
         ensure_ascii=False,
@@ -210,7 +225,7 @@ def _response(request: ModelRequest, reply: Reply) -> ModelResponse:
     return ModelResponse(
         content=reply.content,
         tool_calls=reply.tool_calls,
-        finish_reason=reply.finish_reason or ("tool_calls" if reply.tool_calls else "stop"),
+        finish_reason=finish_reason,
         usage=TokenUsage(reply.input_tokens, reply.output_tokens, reply.reasoning_tokens),
         latency_ms=reply.latency_ms,
         raw_request=wire_request(request),

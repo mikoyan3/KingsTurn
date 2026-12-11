@@ -281,6 +281,31 @@ def test_two_fake_agents_play_a_scripted_game_to_checkmate(
     assert {turn["outcome"] for turn in game["turns"]} == {"move"}
 
 
+def test_each_model_call_serves_the_models_reply_and_reasoning_text(
+    api: AppClient, fake: FakeModelClient
+) -> None:
+    """The Model's words beside its raw response (#210); ``null`` where it returned none."""
+    fake.add(
+        submit_move("f3", content="A quiet start.", reasoning_content="Any move will do."),
+        submit_move("e5", content="   "),
+        *(submit_move(move) for move in FOOLS_MATE[2:]),
+    )
+
+    game = start_game(api)
+
+    texts = [
+        (call["reply_text"], call["reasoning_text"])
+        for turn in game["turns"]
+        for call in turn["model_calls"]
+    ]
+    assert texts == [
+        ("A quiet start.", "Any move will do."),
+        (None, None),
+        (None, None),
+        (None, None),
+    ]
+
+
 def test_the_model_is_offered_submit_move_from_the_mcp_server(
     api: AppClient, fake: FakeModelClient
 ) -> None:
@@ -471,6 +496,30 @@ def test_a_game_plays_under_the_text_protocol_and_three_malformed_calls_forfeit_
     assert [call["name"] for call in black_2["tool_calls"]] == ["", "", "submit_move"]
     assert all(request.functions == () for request in fake.requests)
     assert all(request.stop == ("</tool_call>",) for request in fake.requests)
+
+
+def test_under_the_text_protocol_the_reply_text_is_the_words_before_the_block(
+    api: AppClient, fake: FakeModelClient, database: Database
+) -> None:
+    """The block is the tool call, served as one; only the words the Model wrote before it are its
+    reply text (#210). A reply that is only a block has none."""
+    add_test_experiment(api, database, "text-bare-words-test", protocol="text")
+    fake.add(
+        Reply(
+            content='The f-pawn first.\n<tool_call>\n{"name": "submit_move", "arguments": '
+            '{"move": "f3"}}\n'
+        ),
+        *(text_block("submit_move", f'{{"move": "{move}"}}') for move in FOOLS_MATE[1:]),
+    )
+
+    game = start_game(api, harness="text-bare-words-test")
+
+    assert [turn["model_calls"][0]["reply_text"] for turn in game["turns"]] == [
+        "The f-pawn first.",
+        None,
+        None,
+        None,
+    ]
 
 
 # --- API errors ---------------------------------------------------------------------------------

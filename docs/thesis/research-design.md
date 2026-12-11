@@ -1165,3 +1165,39 @@ would change it. A slowed replay without the real time would make a fast Model l
 
 **Rejected:** delaying the Agents between Turns; polling faster instead of pacing (Moves would still
 arrive together whenever a Model answers faster than a poll).
+
+## 28. A Model's words are read from what it sent
+
+**Status:** built on 2026-12-11 (#210); the screen details are in product design §11.3.
+
+**Question:** The Game viewer shows what a Model said with each Turn. Where does that text come from, and how
+is it labelled?
+
+**Decision:**
+
+- **The words are read from the stored raw response,** each time a Game is read: the first choice's
+  `content` is the reply text, its `reasoning_content` the reasoning text. No column holds them, so the
+  Games played before this change show their words too.
+- **Under the `text` Tool-call protocol, the reply text is the words before the tool call block.** The
+  block is the tool call, shown as a step, and text after it was cut off from the conversation (ADR-0007).
+  Under `native` the reply text is kept whole.
+- **A raw response that cannot be read gives no text,** never an error, and blank text counts as none.
+- **Two labels, kept apart (§24):** reasoning a Model returned by itself is "Reasoning"; other reply text
+  is "Message". "Explanation" is reserved for the text a Harness version asks for, once that setting exists.
+- **Each tool call becomes a plain-language step with the Tool's answer,** worded by the frontend from the
+  Tool's own result text. A Tool it does not know is shown by its real name. The raw calls stay behind
+  "Technical details".
+
+**Why:**
+
+- **The raw response is the record (ADR-0017).** A second copy of the text in its own column could drift
+  from it, and would be empty for every Game played before it existed.
+- **A result text is a stable source for the steps,** because it is part of the Tool set version
+  (`experiments.md`): a stored Game's texts never change under it.
+- **Calling a Model's reply an "Explanation" would claim it was asked for,** and calling reasoning a
+  "Message" would hide that the Model wrote it unprompted.
+
+**Rejected:** storing the texts in new columns at record time (old Games would have none); one label for
+all text; showing a `text`-protocol reply whole (its Message would repeat the block the steps show);
+parsing the steps in the backend (the plain wording belongs to the screen, as the Tool names
+in plain language do, spec #207).

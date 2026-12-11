@@ -14,6 +14,7 @@ from kingsturn.domain.text_tool_calls import (
     NoToolCall,
     TextToolCall,
     parse_reply,
+    words_before_block,
 )
 
 OFFERED = ("submit_move", "get_board")
@@ -153,3 +154,16 @@ def test_a_block_with_a_duplicate_key_is_unparseable() -> None:
         reply=f"<tool_call>{body}</tool_call>",
         trailing="",
     )
+
+
+@pytest.mark.parametrize(
+    ("reply", "words"),
+    [
+        ('I develop.\n<tool_call>\n{"name": "get_board"}\n</tool_call>\nmore', "I develop.\n"),
+        ('<tool_call>\n{"name": "get_board", "arguments": {}}\n', ""),
+        ("No block at all.", "No block at all."),
+    ],
+)
+def test_the_words_of_a_reply_are_the_text_before_its_block(reply: str, words: str) -> None:
+    """What the Model said beside a tool call (#210): the block and what follows are not words."""
+    assert words_before_block(reply) == words

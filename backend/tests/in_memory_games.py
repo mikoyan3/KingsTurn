@@ -20,6 +20,7 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
 
+from kingsturn.adapters.providers.reply_texts import reply_texts
 from kingsturn.application.game_read_model import (
     GameReadModel,
     InfrastructureEventReadModel,
@@ -41,7 +42,7 @@ from kingsturn.application.ports.pages import UnknownCursor
 from kingsturn.domain.chess_rules import Termination
 from kingsturn.domain.evaluations import EvaluationSet
 from kingsturn.domain.games import DecidedEnding, GameEnding, GameSeats, GameStatus
-from kingsturn.domain.harness import Agent
+from kingsturn.domain.harness import Agent, ToolCallProtocol
 from kingsturn.domain.turns import ForfeitReason, TurnRecord
 
 
@@ -355,6 +356,7 @@ def _read_model(game: StoredGame) -> GameReadModel:
     Rows are numbered from 1 in the order they were given and read back in that order. No text is
     NUL-replaced here, so every NUL flag is False (the NUL guarantee is PostgreSQL's, ADR-0017).
     """
+    protocols = {agent.id: agent.harness.tool_call_protocol for agent in (game.white, game.black)}
     return GameReadModel(
         id=game.id,
         experiment_id=game.experiment_id,
@@ -368,7 +370,7 @@ def _read_model(game: StoredGame) -> GameReadModel:
         pgn=game.pgn,
         started_at=game.started_at,
         finished_at=game.finished_at,
-        turns=tuple(_turn_read_model(turn) for turn in game.turns),
+        turns=tuple(_turn_read_model(turn, protocols[turn.agent_id]) for turn in game.turns),
         turn_in_progress=None
         if game.turn_in_progress is None
         else _turn_in_progress_read_model(game.turn_in_progress),
@@ -404,7 +406,7 @@ def _turn_read_model_tool_calls(turn: TurnRecord) -> tuple[ToolCallReadModel, ..
     )
 
 
-def _turn_read_model(turn: TurnRecord) -> TurnReadModel:
+def _turn_read_model(turn: TurnRecord, protocol: ToolCallProtocol) -> TurnReadModel:
     assert turn.outcome is not None, "only a Turn in progress has no outcome"
     calls = sorted(turn.model_calls, key=lambda c: c.sequence)
     return TurnReadModel(
@@ -440,6 +442,8 @@ def _turn_read_model(turn: TurnRecord) -> TurnReadModel:
                 nul_replaced=False,
                 cost_usd=c.cost_usd,
                 price_table_version=c.price_table_version,
+                reply_text=reply_texts(c.raw_response, protocol).reply,
+                reasoning_text=reply_texts(c.raw_response, protocol).reasoning,
             )
             for c in calls
         ),

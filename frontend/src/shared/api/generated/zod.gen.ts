@@ -313,6 +313,8 @@ export const zModelCallResponse = z.object({
   nul_replaced: z.boolean(),
   cost_usd: z.string().nullable(),
   price_table_version: z.string().nullable(),
+  reply_text: z.string().nullable(),
+  reasoning_text: z.string().nullable(),
 })
 
 export type ModelCallResponse = z.infer<typeof zModelCallResponse>

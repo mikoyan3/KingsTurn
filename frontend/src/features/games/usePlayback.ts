@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 import type { Turn } from './api/game.ts'
+import { turnWords } from './steps.ts'
 import {
   advance,
   choose,
@@ -31,11 +32,8 @@ export interface PlaybackControls {
   readonly cycleSpeed: () => void
 }
 
-/**
- * Whether a Turn has text for the `reason` phase. No Turn has yet: the Model's words arrive with
- * #210, which fills this in.
- */
-const hasReason = (): boolean => false
+/** Whether a Turn has text for the `reason` phase: any words of its Model (#210). */
+const hasReason = (turn: Turn): boolean => turnWords(turn).length > 0
 
 /**
  * Plays `turns` one at a time on a timer, pacing only the viewer: polling and the Game are not

@@ -119,11 +119,67 @@ describe('Game viewer', () => {
     return label.nextElementSibling?.textContent ?? null
   }
 
+  it('shows what the Model said above its steps, each step in plain words', async () => {
+    const calls = recordedTurn(0).model_calls
+    const spoken: Turn = {
+      ...recordedTurn(0),
+      model_calls: [
+        { ...nth(calls, 0), reasoning_text: 'The king looks safe on e3.' },
+        { ...nth(calls, 1), reply_text: 'Then e4, taking the centre.' },
+      ],
+    }
+    serveGame({ ...recordedGame, turns: [spoken, ...recordedGame.turns.slice(1)] })
+    const user = userEvent.setup()
+    openGame()
+    await user.click(await screen.findByRole('button', { name: '1. e4' }))
+
+    const decided = screen.getByRole('region', { name: 'How GPT baseline (White) decided' })
+    const parts = within(decided)
+      .getAllByRole('heading')
+      .map((heading) => heading.textContent)
+    expect(parts).toEqual(['Reasoning', 'Message', 'Steps'])
+    expect(within(decided).getByText('The king looks safe on e3.')).toBeInTheDocument()
+    expect(within(decided).getByText('Then e4, taking the centre.')).toBeInTheDocument()
+    expect(
+      within(within(decided).getByRole('list', { name: 'Steps' }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Tried Ke3: the king cannot move there.', 'Played e4'])
+  })
+
+  it('shows only the steps of a Turn whose Model said nothing, with no empty box', async () => {
+    serveGame()
+    const user = userEvent.setup()
+    openGame()
+    await user.click(await screen.findByRole('button', { name: '1. e4' }))
+
+    const decided = screen.getByRole('region', { name: 'How GPT baseline (White) decided' })
+    expect(
+      within(decided)
+        .getAllByRole('heading')
+        .map((heading) => heading.textContent),
+    ).toEqual(['Steps'])
+  })
+
+  it('keeps the raw trace and the statistics behind "Technical details"', async () => {
+    serveGame()
+    const user = userEvent.setup()
+    openGame()
+    await user.click(await screen.findByRole('button', { name: '1. e4' }))
+    expect(screen.queryByRole('region', { name: 'Turn trace' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Technical details' }))
+
+    expect(screen.getByRole('region', { name: 'Turn trace' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Turn statistics' })).toBeInTheDocument()
+  })
+
   it('shows the trace of the selected Turn, each call expandable to its raw request and response', async () => {
     serveGame()
     const user = userEvent.setup()
     openGame()
     await user.click(await screen.findByRole('button', { name: '1. e4' }))
+    await user.click(screen.getByRole('button', { name: 'Technical details' }))
     const trace = screen.getByRole('region', { name: 'Turn trace' })
 
     expect(within(trace).getByText(recordedTurn(0).turn_message)).toBeInTheDocument()
@@ -156,6 +212,7 @@ describe('Game viewer', () => {
     openGame(gameWithNotes.id)
 
     await user.click(await screen.findByRole('button', { name: '1. e4' }))
+    await user.click(screen.getByRole('button', { name: 'Technical details' }))
     const written = within(screen.getByRole('region', { name: 'Turn trace' })).getByRole('region', {
       name: 'Note written',
     })
@@ -179,6 +236,7 @@ describe('Game viewer', () => {
     const user = userEvent.setup()
     openGame()
     await user.click(await screen.findByRole('button', { name: '1. e4' }))
+    await user.click(screen.getByRole('button', { name: 'Technical details' }))
 
     await screen.findByText('2 / 6') // the Turn budget arrives with the Experiments
     expect(statistic('Tokens in / out')).toBe('2,400 / 160')
@@ -209,6 +267,8 @@ describe('Game viewer', () => {
     }
 
     expect(await tabTo(/^1\. e4$/)).toHaveAccessibleName('1. e4')
+    await user.keyboard('{Enter}')
+    expect(await tabTo(/^Technical details$/)).toHaveAttribute('aria-expanded', 'false')
     await user.keyboard('{Enter}')
     const modelCall = await tabTo(/^Model call 1/)
     expect(modelCall).toHaveAttribute('aria-expanded', 'false')
@@ -250,7 +310,8 @@ describe('Game viewer', () => {
     serveGame({ ...recordedGame, status: 'aborted', turns: [aborted] })
     const user = userEvent.setup()
     openGame()
-    const timeline = await screen.findByRole('list', { name: 'Timeline' })
+    await user.click(await screen.findByRole('button', { name: 'Technical details' }))
+    const timeline = screen.getByRole('list', { name: 'Timeline' })
 
     expect(
       within(timeline)
@@ -577,15 +638,12 @@ describe('Game viewer polling', () => {
     const indicator = await screen.findByRole('status', {
       name: 'GPT baseline (White) is thinking…',
     })
-    const calls = within(indicator).getByRole('list', { name: 'Tool calls so far' })
+    const calls = within(indicator).getByRole('list', { name: 'Steps' })
     expect(
       within(calls)
         .getAllByRole('listitem')
         .map((item) => item.textContent),
-    ).toEqual([
-      'list_legal_moves · Valid',
-      'submit_move Ke3 · Illegal move (piece cannot move there)',
-    ])
+    ).toEqual(['Used list_legal_moves: Nf3 Nc3 d4', 'Tried Ke3: Illegal move.'])
   })
 
   it('does not poll a Game that has already ended', async () => {

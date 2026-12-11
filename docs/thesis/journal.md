@@ -18,6 +18,54 @@ Entry template:
 
 ---
 
+## 2026-12-11 — What a Model said and did, in plain words (#210, spec #207)
+
+**Built:** The API serves each model call's `reply_text` and `reasoning_text`. The Game viewer shows, for each
+Turn, the Model's words ("Reasoning", "Message") above its steps, one plain sentence per tool call with the
+Tool's answer, and moves the raw trace and the statistics behind "Technical details". A Turn with words now
+reaches the playback's `reason` phase, which #209 built but could not reach.
+
+**Why this way:**
+
+- **The words are read, not stored** (research design §28). The raw response already holds them, so a
+  parser on the read side gives old Games their words with no migration. It lives with the Foundry client
+  in `adapters/providers/reply_texts.py`, because it knows the chat-completions shape, and the persistence
+  read side calls it. It is lenient where the client is strict: an odd stored body gives no text, so one
+  bad row cannot break reading a Game.
+- **The steps are worded in the frontend** (`features/games/steps.ts`) from the Tools' result texts, which
+  are part of the Tool set version and so cannot change under a stored Game. A result in an unknown shape
+  still gets its step, without the answer.
+
+**Surprises / problems:**
+
+- **The fake Model's raw response was not a chat completion.** It wrote a flat `{"content": …}` body that no
+  Provider sends, so the new parser read nothing from it. The fake now writes the body the Foundry client
+  receives; the golden Game JSON changed with it, in its raw responses and the two new fields only.
+- **One long fake-timer `elapse` covers one playback phase only:** the next phase's timer starts after React
+  renders, so a test that skips several phases in one step lands too early. The new test elapses per phase.
+
+- **The pre-commit hook refused any commit that changes the API.** `check_api_contract.sh` compared the
+  regenerated client with HEAD through `git status`, so a contract regenerated and staged for the commit
+  counted as stale. It now compares with the index; in CI nothing is staged, so CI checks the same thing.
+
+**AI-assisted development notes:** `/implement` with `/tdd`: parser, read-model contract (both adapters),
+API, then the step wording and the viewer, each red before green. `/code-review` (standards and spec agents)
+found an `as` cast (the argument reader is now shared with `replay.ts` and needs none), optional read-model
+fields that would hide a forgotten value, "Message" missing from `CONTEXT.md`, `try_move` and game-state
+answers cut short, and Illegal move reasons that still spoke to the Model ("your bishop", "Add the origin
+file…"); a step now retells them for the reader ("its bishop"). Kept on purpose: the parser stays lenient
+and separate from the Foundry client's strict Pydantic schema, because receiving must reject a bad body and
+reading must never fail on one.
+
+- **Under the `text` protocol the tool call is inside the reply text,** so a Message would have repeated
+  the block the steps already show. The reply text is now only the words before the block (research design
+  §28): the block is the call, and anything after it was cut off from the conversation, so the Model never
+  "said" it. The protocol comes from the Agent who played the Turn; under `native` the reply stays whole.
+
+**Open questions:** none for now.
+
+---
+
 ## 2026-12-11 — Moves play one at a time, with an arrow (#209, spec #207)
 
 **Built:** Paced playback in the Game viewer. Each stored Turn plays as thinking, one step per tool call,
