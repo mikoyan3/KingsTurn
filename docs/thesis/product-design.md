@@ -441,6 +441,14 @@ showpiece animation at the end of a Game.
   with the Agent's name.
 - **Muted text in dark** is the prototype's soft colour `#c3c8e6`. The older `#b6bbdb` reached only 4.4:1 on
   glass over the orange glow.
+- **The light theme changes (the owner's choice on 2026-12-11, replacing §9's royal-blue accent):**
+  - glows as bold as in the dark theme;
+  - primary buttons, the current page and the selected option are white pills;
+  - secondary buttons are glass tinted with the dark theme's orange;
+  - the marks that used blue (focus ring, switches, links) use a darker orange `#b9400c`, which reaches 3:1
+    over the bold blue glow;
+  - muted text is `#4a4d5e`, because `#55586a` reached only 4.1:1 over the bold blue glow.
+  The dark theme keeps its orange-tinted primary and plain glass secondary buttons.
 
 **Why:**
 
@@ -448,6 +456,9 @@ showpiece animation at the end of a Game.
   word in the bar keeps it visible; the menu keeps every control one click away.
 - **The narrow window is the exception.** The app is desktop-first (§6), so the rejected "icon-only
   navigation" holds at laptop width and up, where the names are always shown.
+- **The light theme follows the owner's taste.** After seeing both themes built, the owner found the faint
+  light glows timid and the blue accent foreign to the look. A white primary and an orange secondary match
+  the dark theme's warmth.
 
 **Rejected:** a second row under the bar for the queue (the bar would no longer be slim); following the
 system theme by default (§11 says the app opens dark).

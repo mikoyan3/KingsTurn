@@ -49,7 +49,7 @@ export function QueueStatusLine(): ReactElement | null {
       {heldReason !== null && <span role="status">{`Queue held: ${heldReason}`}</span>}
       <Button
         size="sm"
-        variant="glass"
+        variant="secondary"
         disabled={control.isPending}
         onClick={() => control.mutate(!stopping)}
       >

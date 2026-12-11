@@ -16,11 +16,14 @@
  * paint, and Tailwind's `dark:` variant uses the same class. The light tokens stay the first
  * `:root` block: chart exports read their colours from it (chartExport.ts).
  *
- * Contrast (WCAG 2.1 AA), worst case: composited over the middle of a glow, the lightest real
- * background behind a button (WCAG relative luminance, sRGB compositing, #208):
- *   light  foreground on glass button ........... 17.2:1
- *   light  foreground on primary glass button ... 13.4:1
- *   light  muted text on glass .................. 6.4:1
+ * Contrast (WCAG 2.1 AA), worst case: composited over the middle of a glow, the background
+ * that is closest to the text's colour (WCAG relative luminance, sRGB compositing, #208):
+ *   light  foreground on white primary button ... 18.9:1
+ *   light  foreground on orange secondary button  14.2:1
+ *   light  muted text on glass .................. 6.8:1
+ *   light  muted text on the page ............... 4.9:1  (#55586a gave 4.1:1 on the bold blue glow)
+ *   light  orange marks (focus ring, switch) .... 3.25:1 (non-text, 3:1 needed); as text 5.3:1 on
+ *          the plain page but 3.3:1 on the blue glow, so orange text belongs on a panel
  *   dark   foreground on glass button ........... 8.2:1
  *   dark   foreground on primary glass button ... 6.7:1
  *   dark   muted text on glass .................. 5.0:1  (#b6bbdb gave 4.4:1, so it was lightened)
@@ -76,7 +79,8 @@
   --color-glass-border: var(--glass-border);
   /* Hover and pressed states of glass, mixed from the tokens above (bg-glass-hover, ...). */
   --color-glass-hover: color-mix(in oklab, var(--foreground) 10%, var(--glass));
-  --color-glass-primary-hover: color-mix(in oklab, var(--primary) 30%, var(--glass));
+  --color-glass-primary-hover: var(--button-primary-hover);
+  --color-glass-secondary-hover: var(--button-secondary-hover);
   --color-nav-hover: color-mix(in oklab, var(--foreground) 8%, transparent);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
@@ -87,7 +91,8 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Light: off-white background, near-black text, royal-blue accent. */
+/* Light: off-white background, near-black text, white primary buttons and an orange accent (the
+   owner replaced royal blue, #208). */
 :root {
   color-scheme: light;
   --background: #fafaf7;
@@ -96,18 +101,18 @@
   --card-foreground: #111114;
   --popover: #ffffff;
   --popover-foreground: #111114;
-  --primary: #2f5bea;
+  --primary: #b9400c;
   --primary-foreground: #ffffff;
   --secondary: #efefea;
   --secondary-foreground: #111114;
   --muted: #efefea;
-  --muted-foreground: #55586a;
-  --accent: #e8edfd;
+  --muted-foreground: #4a4d5e;
+  --accent: #fdebdd;
   --accent-foreground: #111114;
   --destructive: #c62828;
   --border: oklch(0 0 0 / 10%);
   --input: oklch(0 0 0 / 15%);
-  --ring: #2f5bea;
+  --ring: #b9400c;
   /* Chart series, in this fixed order: aqua, violet, yellow, magenta (#32). Apart from the accents
      (blue, orange), so slots 1-2 of the dataviz skill's reference palette are skipped. Validated
      with its validator: adjacent CVD ΔE >= 17 in light and >= 14.6 in dark; in light, three slots
@@ -126,22 +131,31 @@
   --radius: 0.625rem;
   --sidebar: #f4f4ef;
   --sidebar-foreground: #111114;
-  --sidebar-primary: #2f5bea;
+  --sidebar-primary: #b9400c;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #e8edfd;
+  --sidebar-accent: #fdebdd;
   --sidebar-accent-foreground: #111114;
   --sidebar-border: oklch(0 0 0 / 10%);
-  --sidebar-ring: #2f5bea;
+  --sidebar-ring: #b9400c;
   /* Glass surfaces: translucent white, thin dark border. Buttons use --glass, panels and the top
      bar --glass-panel and --glass-bar. */
   --glass: oklch(1 0 0 / 60%);
   --glass-border: oklch(0 0 0 / 10%);
   --glass-panel: oklch(1 0 0 / 55%);
   --glass-bar: oklch(0.985 0.004 100 / 75%);
-  /* Background glows, blue top-left and orange bottom-right: faint in light mode, so the glass
-     still has something to show through it. */
-  --glow-start: oklch(0.62 0.19 265 / 16%);
-  --glow-end: oklch(0.75 0.17 55 / 16%);
+  /* Buttons (the owner's choice, #208): primary is a white pill with one thin edge; secondary is
+     glass with the dark theme's orange tint (#f97316). Text is the foreground on both. */
+  --button-primary: oklch(1 0 0);
+  --button-primary-border: oklch(0 0 0 / 14%);
+  --button-primary-hover: color-mix(in oklab, #f97316 8%, oklch(1 0 0));
+  --button-primary-foreground: var(--foreground);
+  --button-secondary: color-mix(in oklab, #f97316 18%, var(--glass));
+  --button-secondary-border: color-mix(in oklab, #f97316 45%, var(--glass-border));
+  --button-secondary-hover: color-mix(in oklab, #f97316 30%, var(--glass));
+  /* Background glows, blue top-left and orange bottom-right: as bold as in the dark theme (the
+     owner's choice, #208). */
+  --glow-start: oklch(0.62 0.19 265 / 40%);
+  --glow-end: oklch(0.75 0.17 55 / 32%);
   /* Model colours (#208): one per Lineup Model, a lighter tint for a second Agent of the same
      Model. Checked with the dataviz skill's validator: all six together pass the CVD check
      (worst pair ΔE 9.0) and the normal-vision floor (17.4); each base/tint pair is ΔE >= 18. The
@@ -213,6 +227,15 @@
   --glass-border: oklch(1 0 0 / 18%);
   --glass-panel: oklch(1 0 0 / 7%);
   --glass-bar: oklch(0.26 0.07 275 / 75%);
+  /* Buttons: primary is glass with the orange tint, secondary plain glass; text is the
+     foreground (white on solid orange fails AA). */
+  --button-primary: color-mix(in oklab, var(--primary) 18%, var(--glass));
+  --button-primary-border: color-mix(in oklab, var(--primary) 45%, var(--glass-border));
+  --button-primary-hover: color-mix(in oklab, var(--primary) 30%, var(--glass));
+  --button-primary-foreground: var(--foreground);
+  --button-secondary: var(--glass);
+  --button-secondary-border: var(--glass-border);
+  --button-secondary-hover: color-mix(in oklab, var(--foreground) 10%, var(--glass));
   --glow-start: oklch(0.55 0.22 268 / 40%);
   --glow-end: oklch(0.7 0.19 45 / 32%);
   /* Model colours: all six together pass the CVD check (worst pair ΔE 9.0) and the
@@ -235,10 +258,20 @@
   backdrop-filter: blur(12px);
 }
 
-/* Primary glass: the same surface with a ~18% accent tint. Text stays the foreground colour. */
+/* Primary button (and the current page, the selected option): light, glass with a blue tint;
+   dark, a bright white pill with dark text. */
 @utility glass-primary {
-  background-color: color-mix(in oklab, var(--primary) 18%, var(--glass));
-  border-color: color-mix(in oklab, var(--primary) 45%, var(--glass-border));
+  background-color: var(--button-primary);
+  border-color: var(--button-primary-border);
+  color: var(--button-primary-foreground);
+  backdrop-filter: blur(12px);
+}
+
+/* Secondary button: light, plain glass; dark, glass with an orange tint. Text is the foreground. */
+@utility glass-secondary {
+  background-color: var(--button-secondary);
+  border-color: var(--button-secondary-border);
+  color: var(--foreground);
   backdrop-filter: blur(12px);
 }
 

@@ -4,21 +4,23 @@ import { cn } from 'cn'
 import { Slot } from 'radix-ui'
 
 /** The neutral glass pill, shared by the variants screens use for secondary actions. */
-const NEUTRAL_GLASS = 'glass text-foreground hover:bg-glass-hover aria-expanded:bg-glass-hover'
+const NEUTRAL_GLASS =
+  'glass-secondary hover:bg-glass-secondary-hover aria-expanded:bg-glass-secondary-hover'
 
 const buttonVariants = cva(
   "group/button inline-flex shrink-0 items-center justify-center rounded-full border border-transparent bg-clip-padding text-sm font-semibold whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        // KingsTurn: buttons are clear glass pills with one thin edge (product design §9, §11).
-        // `default` is the primary glass button (accent tint); `glass`, `outline` and `secondary`
-        // are the neutral one, so screens written for shadcn's variants get the look too. Text
-        // stays the foreground colour on all of them, because white on the dark theme's orange
-        // fails WCAG AA. `ghost` is the same pill, clear until hovered. Tokens and measured
-        // contrast live in src/index.css.
-        default: 'glass-primary text-foreground hover:bg-glass-primary-hover',
-        glass: NEUTRAL_GLASS,
+        // KingsTurn: buttons are pills with one thin edge (product design §9, §11, §11.1).
+        // `default` is the primary button (light: white; dark: orange-tinted glass); `outline`
+        // and `secondary` are the secondary one (light: orange-tinted glass; dark: plain glass),
+        // so screens written for shadcn's variants get the look too. Text stays the foreground
+        // colour on all of them, because white on the dark theme's orange fails WCAG AA. `ghost`
+        // is a pill, clear until hovered. Tokens and measured contrast live in src/index.css.
+        default: 'glass-primary hover:bg-glass-primary-hover',
+        // The plain glass chip, for status controls such as the queue in the top bar.
+        glass: 'glass text-foreground hover:bg-glass-hover aria-expanded:bg-glass-hover',
         outline: NEUTRAL_GLASS,
         secondary: NEUTRAL_GLASS,
         ghost:

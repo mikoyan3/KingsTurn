@@ -47,6 +47,10 @@ from it on every page. The screens keep their content.
 - **A lighter tint cannot reach 3:1 on a light page.** The tints in the light theme reach 2.1–2.4:1. A tint is
   used only for a second Agent of the same Model, whose setup name is always shown next to it, so colour is
   never the only cue.
+- **The owner changed the light theme after seeing it.** The faint light glows looked timid, so they are now
+  as bold as in dark. Royal blue gave way to white primary buttons and the dark theme's orange for secondary
+  ones. The bold blue glow then pulled muted text down to 4.1:1 and the orange marks to about 3:1, so both
+  were darkened. This overrides §9's royal-blue accent; §11.1 records it.
 - **In the dark theme the two lightest tints were too alike.** gpt-4.1-mini's and gpt-oss's tints differed by
   ΔE 13.9. A slightly more violet blue tint gave 16.1.
 

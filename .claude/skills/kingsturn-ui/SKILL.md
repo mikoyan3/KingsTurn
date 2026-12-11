@@ -147,19 +147,22 @@ differs from the docs, the docs win.
   variants as usual. Never read `prefers-color-scheme` in a component: only "system" follows it.
 - **Tokens live in `src/index.css` only.** The light set is the first `:root` block (chart exports
   read it), the dark set is `.dark`. Components use tokens, never raw colours.
-- **Light:** off-white background (`#FAFAF7`), near-black text, royal-blue accent (`#2F5BEA`), faint
-  glows.
+- **Light:** off-white background (`#FAFAF7`), near-black text, white primary buttons, an orange
+  accent (`#B9400C` for marks: focus ring, switches; secondary buttons are glass tinted with the
+  dark theme's `#F97316`). Glows as bold as in dark. No royal blue (the owner's choice, #208).
 - **Dark:** deep purple-blue background (`#141833`), not black. Strong radial glows, blue top-left
   and orange bottom-right. White text, warm orange accent (`#F97316`).
 - **Fonts** (bundled from npm, never loaded from another site): `font-heading` Bricolage Grotesque
   (h1–h3 get it automatically), `font-sans` Hanken Grotesk for text, `font-scoreboard` Barlow
   Condensed only on scoreboards.
 - **Surfaces:** `glass-panel` for screen panels (airy, large radius), `glass-bar` for the top bar,
-  `glass` / `glass-primary` for controls. `Page` already puts a screen's content on a panel. Menus and popovers over content use a near-opaque
-  `bg-popover/95` so text behind never shows through.
-- **Buttons** are clear glass pills with one thin edge (`Button`; `default` is the accent-tinted one,
-  `glass`, `outline` and `secondary` the neutral one). Text is always the foreground colour: white
-  on orange fails AA.
+  `glass` for status chips, `glass-primary` / `glass-secondary` for buttons, the current page and a
+  selected option. `Page` already puts a screen's content on a panel. Menus and popovers over
+  content use a near-opaque `bg-popover/95` so text behind never shows through.
+- **Buttons** are pills with one thin edge (`Button`). `default` is the primary one (light: white;
+  dark: orange-tinted glass); `outline` and `secondary` the secondary one (light: orange-tinted
+  glass; dark: plain glass); `glass` a plain status chip. The colours are the `--button-*` tokens.
+  Text is always the foreground colour: white on orange fails AA.
 - **Contrast on glass:** text must reach 4.5:1 over the lightest real background behind it, which is
   the middle of a glow, not the plain page. The measured values are in the comment at the top of
   `index.css`; re-measure when a token, a glow or a glass opacity changes.
