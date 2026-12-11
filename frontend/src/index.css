@@ -36,6 +36,13 @@
   --font-heading: 'Bricolage Grotesque Variable', system-ui, sans-serif;
   --font-sans: 'Hanken Grotesk Variable', system-ui, sans-serif;
   --font-scoreboard: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  /* A Move on the Game board (#209): the arrow draws itself, its head appears at the end, the new
+     square pulses and the ghost on the old square fades. With reduced motion the board does not
+     use them. */
+  --animate-board-arrow-draw: board-arrow-draw 450ms ease-out both;
+  --animate-board-arrow-head: board-arrow-head 500ms ease-out both;
+  --animate-board-pulse: board-pulse 1000ms ease-out both;
+  --animate-board-ghost: board-ghost 1500ms ease-out both;
   --color-model-gpt: var(--model-gpt);
   --color-model-gpt-tint: var(--model-gpt-tint);
   --color-model-llama: var(--model-llama);
@@ -89,6 +96,51 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+
+  @keyframes board-arrow-draw {
+    from {
+      stroke-dasharray: 1;
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dasharray: 1;
+      stroke-dashoffset: 0;
+    }
+  }
+  @keyframes board-arrow-head {
+    0%,
+    80% {
+      opacity: 0;
+    }
+    100% {
+      opacity: 1;
+    }
+  }
+  @keyframes board-pulse {
+    0%,
+    50% {
+      opacity: 0;
+    }
+    62% {
+      opacity: 1;
+      stroke-width: 0.3;
+    }
+    100% {
+      opacity: 1;
+      stroke-width: 0.1;
+    }
+  }
+  @keyframes board-ghost {
+    0% {
+      opacity: 0.3;
+    }
+    70% {
+      opacity: 0.3;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
 }
 
 /* Light: off-white background, near-black text, white primary buttons and an orange accent (the

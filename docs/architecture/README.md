@@ -202,7 +202,9 @@ frontend/src/
                        and Turn-outcome unions; evaluations.ts: useEvaluationSets, the Game's
                        Evaluation sets once it has ended) · components/ (GameBoard, the only
                        react-chessboard user; MoveList, TurnTrace, GameSummary, WinningChancesGraph) ·
-                       replay.ts (a Game as the viewer shows it) · useMoveSelection.ts · toolCalls.ts
+                       replay.ts (a Game as the viewer shows it) · playback.ts (the paced playback's
+                       phases, pure, #209) + usePlayback.ts (its timer, controls and ← / →) ·
+                       PlaybackControls, TurnStatus · turnFacts.ts · useReducedMotion.ts · toolCalls.ts
                        (the one-line tool call summary)
     harness-versions/  index.ts · HarnessesPage · api.ts (Harness version and Tool set hooks, the
                        TurnBudget type)

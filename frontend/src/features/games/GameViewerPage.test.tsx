@@ -530,14 +530,9 @@ describe('Game viewer polling', () => {
 
     await poll()
 
-    expect(await screen.findByRole('button', { name: '2. Nf3' })).toHaveAttribute(
-      'aria-current',
-      'true',
-    )
+    // The new Turn is known at once; the playback shows it at its own pace (GameViewerPlayback).
+    expect(await screen.findByRole('button', { name: '2. Nf3' })).toBeInTheDocument()
     expect(gameRequests()).toBe(2)
-    expect(
-      within(main).getByRole('status', { name: 'Claude baseline (Black) is thinking…' }),
-    ).toBeInTheDocument()
   })
 
   it('stops polling a running Game once it ends', async () => {
@@ -548,12 +543,8 @@ describe('Game viewer polling', () => {
 
     await poll()
 
-    expect(await screen.findByRole('button', { name: '2… Forfeit' })).toHaveAttribute(
-      'aria-current',
-      'true',
-    )
+    expect(await screen.findByRole('button', { name: '2… Forfeit' })).toBeInTheDocument()
     expect(gameRequests()).toBe(2)
-    expect(screen.queryByText(/is thinking…/)).not.toBeInTheDocument()
 
     await poll(4)
 
