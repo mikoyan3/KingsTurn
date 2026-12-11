@@ -117,7 +117,7 @@ test('a finished Game is replayed with its trace and the Referee’s judgement',
   // The Turn in plain words first; the raw trace behind "Technical details".
   const decided = page.getByRole('region', { name: /^How .* \(White\) decided$/ })
   await expect(decided.getByRole('list', { name: 'Steps' })).toContainText(
-    'Tried e5, which is not a legal move here.',
+    'Tried e2e5, but its pawn on e2 cannot move to e5.',
   )
   await page.getByRole('button', { name: 'Technical details' }).click()
   const trace = page.getByRole('region', { name: 'Turn trace' })

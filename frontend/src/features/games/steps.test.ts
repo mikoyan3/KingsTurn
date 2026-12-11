@@ -23,12 +23,12 @@ describe('a step in plain words, with what the Tool answered', () => {
   it.each([
     [
       'Nf6 is not a legal move: your knight on g8 cannot move to f6.',
-      'Tried Nf6, but your knight on g8 cannot move to f6.',
+      'Tried Nf6, but its knight on g8 cannot move to f6.',
     ],
     ['Nf6 is not a legal move in this position.', 'Tried Nf6, which is not a legal move here.'],
     [
       'Nbd2 is ambiguous: more than one piece can make it. Add the origin file or rank (e.g. Nbd2).',
-      'Tried Nf6: Nbd2 is ambiguous: more than one piece can make it. Add the origin file or rank (e.g. Nbd2).',
+      'Tried Nf6: Nbd2 is ambiguous: more than one piece can make it.',
     ],
   ])('gives the reason in words for an Illegal move attempt: %s', (reason, expected) => {
     expect(
@@ -133,12 +133,31 @@ describe('a step in plain words, with what the Tool answered', () => {
     expect(step('try_move', lines.join('\n'), { arguments: move('Nd5') })).toBe(expected)
   })
 
+  it('tells the reason of an illegal move to the reader, not to the Model', () => {
+    expect(
+      step('try_move', 'Not a legal move: Nd2 is not a legal move: you have no piece on b1.', {
+        arguments: move('Nd2'),
+      }),
+    ).toBe('Tested Nd2, but it has no piece on b1.')
+  })
+
+  it('says when the game would be over in the checked position', () => {
+    const state = [
+      'In check: yes',
+      'Material (P=1): White 9, Black 3',
+      'Status: checkmate. White wins.',
+    ]
+    expect(step('get_game_state', state.join('\n'))).toBe(
+      'Checked the game: in check, material White 9, Black 3, checkmate, White wins',
+    )
+  })
+
   it('tests an illegal move', () => {
     expect(
       step('try_move', 'Not a legal move: Ke3 is not a legal move in this position.', {
         arguments: move('Ke3'),
       }),
-    ).toBe('Tested Ke3: not a legal move')
+    ).toBe('Tested Ke3, which is not a legal move here.')
   })
 
   it.each([

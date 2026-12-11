@@ -45,10 +45,10 @@ class ModelCallReadModel:
     """USD, from token counts x Price table. ``None`` when the Model had no price in the table."""
     price_table_version: str | None
     """The Price table version that priced this call; ``None`` exactly when ``cost_usd`` is."""
-    reply_text: str | None = None
+    reply_text: str | None
     """The text the Model wrote in its reply, read from ``raw_response`` (#210); ``None`` when it
     wrote none or the raw response cannot be read."""
-    reasoning_text: str | None = None
+    reasoning_text: str | None
     """The reasoning text a reasoning Model returned by itself, read from ``raw_response`` (#210);
     ``None`` when it returned none or the raw response cannot be read."""
 

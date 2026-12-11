@@ -44,8 +44,18 @@ reaches the playback's `reason` phase, which #209 built but could not reach.
 - **One long fake-timer `elapse` covers one playback phase only:** the next phase's timer starts after React
   renders, so a test that skips several phases in one step lands too early. The new test elapses per phase.
 
+- **The pre-commit hook refused any commit that changes the API.** `check_api_contract.sh` compared the
+  regenerated client with HEAD through `git status`, so a contract regenerated and staged for the commit
+  counted as stale. It now compares with the index; in CI nothing is staged, so CI checks the same thing.
+
 **AI-assisted development notes:** `/implement` with `/tdd`: parser, read-model contract (both adapters),
-API, then the step wording and the viewer, each red before green.
+API, then the step wording and the viewer, each red before green. `/code-review` (standards and spec agents)
+found an `as` cast (the argument reader is now shared with `replay.ts` and needs none), optional read-model
+fields that would hide a forgotten value, "Message" missing from `CONTEXT.md`, `try_move` and game-state
+answers cut short, and Illegal move reasons that still spoke to the Model ("your bishop", "Add the origin
+file…"); a step now retells them for the reader ("its bishop"). Kept on purpose: the parser stays lenient
+and separate from the Foundry client's strict Pydantic schema, because receiving must reject a bad body and
+reading must never fail on one.
 
 **Open questions:** Text-protocol Models write their tool calls inside the reply text, so their "Message"
 repeats the calls the steps already show. Strip the parsed blocks from it, or label it differently?

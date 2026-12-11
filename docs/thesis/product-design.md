@@ -513,8 +513,8 @@ feature); a "behind" count for a finished Game (there is no real Game to be behi
   words shows only its steps.
 - **Each step is one plain sentence with what the Tool answered:** "Tested Nd5: the opponent has 27
   replies", "Looked at e4 (White pawn): attacked by 2, defended by 0", "Played e4". An Illegal move attempt
-  gives its reason in words ("Tried Nf6, but your knight on g8 cannot move to f6.") and is marked with an
-  alert icon; a Malformed tool call says it was broken and why. A Tool the viewer does not know is shown by
+  gives its reason in words, retold for the reader ("Tried Nf6, but its knight on g8 cannot move to f6.";
+  the Tool told the Model "your knight"), and is marked with an alert icon; a Malformed tool call says it was broken and why. A Tool the viewer does not know is shown by
   its real name with the first line of its answer.
 - **While a Turn is played,** the steps appear one by one under "… is thinking…", and the words appear above
   them in the `reason` phase, before the Move. The Turn in progress of a live Game shows its steps; its words
