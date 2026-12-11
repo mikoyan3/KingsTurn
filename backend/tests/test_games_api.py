@@ -281,6 +281,31 @@ def test_two_fake_agents_play_a_scripted_game_to_checkmate(
     assert {turn["outcome"] for turn in game["turns"]} == {"move"}
 
 
+def test_each_model_call_serves_the_models_reply_and_reasoning_text(
+    api: AppClient, fake: FakeModelClient
+) -> None:
+    """The Model's words beside its raw response (#210); ``null`` where it returned none."""
+    fake.add(
+        submit_move("f3", content="A quiet start.", reasoning_content="Any move will do."),
+        submit_move("e5", content="   "),
+        *(submit_move(move) for move in FOOLS_MATE[2:]),
+    )
+
+    game = start_game(api)
+
+    texts = [
+        (call["reply_text"], call["reasoning_text"])
+        for turn in game["turns"]
+        for call in turn["model_calls"]
+    ]
+    assert texts == [
+        ("A quiet start.", "Any move will do."),
+        (None, None),
+        (None, None),
+        (None, None),
+    ]
+
+
 def test_the_model_is_offered_submit_move_from_the_mcp_server(
     api: AppClient, fake: FakeModelClient
 ) -> None:

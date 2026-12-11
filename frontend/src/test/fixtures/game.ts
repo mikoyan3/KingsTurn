@@ -51,6 +51,8 @@ function modelCall(sequence: number, overrides: Partial<ModelCall> = {}): ModelC
     nul_replaced: false,
     cost_usd: '0.00125',
     price_table_version: '2026-12-01',
+    reply_text: null,
+    reasoning_text: null,
     ...overrides,
   }
 }

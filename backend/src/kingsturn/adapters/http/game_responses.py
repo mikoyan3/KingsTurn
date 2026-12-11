@@ -188,6 +188,16 @@ class ModelCallResponse(_Response):
     """USD, from token counts x Price table. ``null`` when the Model had no price in the table."""
     price_table_version: str | None
     """Which Price table version priced this call (``null`` exactly when ``cost_usd`` is)."""
+    reply_text: str | None = Field(
+        description="The text the Model wrote in its reply (the chat completion's ``content``), "
+        "read from ``raw_response``, so Games played before this field existed have it too. "
+        "``null`` when the Model wrote none, only whitespace, or the raw response cannot be read."
+    )
+    reasoning_text: str | None = Field(
+        description="The reasoning a reasoning Model returned by itself (``reasoning_content``), "
+        "read from ``raw_response`` like ``reply_text``. Not an Explanation a Harness asked for. "
+        "``null`` when the Model returned none or the raw response cannot be read."
+    )
 
     @classmethod
     def of(cls, call: ModelCallReadModel) -> "ModelCallResponse":
@@ -204,6 +214,8 @@ class ModelCallResponse(_Response):
             nul_replaced=call.nul_replaced,
             cost_usd=call.cost_usd,
             price_table_version=call.price_table_version,
+            reply_text=call.reply_text,
+            reasoning_text=call.reasoning_text,
         )
 
 

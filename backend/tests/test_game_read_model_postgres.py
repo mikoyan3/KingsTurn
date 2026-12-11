@@ -256,6 +256,27 @@ def test_rows_recorded_before_a_field_existed_read_that_field_empty(database: Da
     ]
 
 
+def test_a_model_call_stored_before_the_words_were_served_has_its_words(
+    database: Database,
+) -> None:
+    """The Model's words have no column (#210): a model call row as any earlier version wrote it,
+    with only its raw response, reads back with its reply and reasoning text."""
+    games, game_id = running_game(database)
+    games.add_turn(game_id, turn_with(model_calls=[model_call(1)]))
+    stored = (
+        '{"choices": [{"message": {"content": "I play f3.", '
+        '"reasoning_content": "A quiet move."}}]}'
+    )
+    with database.engine.begin() as connection:
+        connection.execute(text("UPDATE model_calls SET raw_response = :raw"), {"raw": stored})
+
+    game = games.read_game(game_id)
+
+    assert game is not None
+    [call] = game.turns[0].model_calls
+    assert (call.reply_text, call.reasoning_text) == ("I play f3.", "A quiet move.")
+
+
 @pytest.mark.parametrize("field", ["call_id", "name", "arguments", "result"])
 def test_a_nul_in_a_tool_call_in_progress_reads_as_the_symbol_and_flags_it(
     database: Database, field: str

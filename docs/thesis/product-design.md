@@ -491,8 +491,7 @@ system theme by default (§11 says the app opens dark).
   shorter `move` phase.
 - **Screen readers** hear the chosen Move only while paused, and the step list is not announced, so
   autoplay does not flood them.
-- **The `reason` phase is built but not reached yet.** No Turn has text to show until the Model's words
-  arrive (#210).
+- **The `reason` phase** is reached by a Turn whose Model said something (#210, §11.3).
 
 **Why:**
 
@@ -503,3 +502,28 @@ system theme by default (§11 says the app opens dark).
 
 **Rejected:** hiding Turns the playback has not reached from the move list (choosing a later Turn is a
 feature); a "behind" count for a finished Game (there is no real Game to be behind).
+
+### 11.3 The Model's words and its steps, as built (#210)
+
+**Decision:**
+
+- **Under each Turn's closing sentence,** a panel "How … decided" shows the Model's words first, then its
+  steps. Words are labelled "Reasoning" (returned by a reasoning Model by itself) or "Message" (other reply
+  text), each joined over the Turn's model calls. A part with nothing in it is left out, so a Turn without
+  words shows only its steps.
+- **Each step is one plain sentence with what the Tool answered:** "Tested Nd5: the opponent has 27
+  replies", "Looked at e4 (White pawn): attacked by 2, defended by 0", "Played e4". An Illegal move attempt
+  gives its reason in words ("Tried Nf6, but your knight on g8 cannot move to f6.") and is marked with an
+  alert icon; a Malformed tool call says it was broken and why. A Tool the viewer does not know is shown by
+  its real name with the first line of its answer.
+- **While a Turn is played,** the steps appear one by one under "… is thinking…", and the words appear above
+  them in the `reason` phase, before the Move. The Turn in progress of a live Game shows its steps; its words
+  come once the Turn is stored.
+- **"Technical details"** opens the Turn statistics and the Turn trace (Turn message, Notes, raw requests and
+  responses, tokens, latency, cost). It is closed at first and stays open while stepping through Turns.
+
+**Why:** the reader first wants the point, then how the Agent got there; the raw record stays one click away
+for checking.
+
+**Rejected:** showing the raw response text as the Model's words (it is JSON); hiding the steps when there
+are words (the steps are what the Agent did).

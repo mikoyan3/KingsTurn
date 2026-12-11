@@ -144,7 +144,7 @@ def test_the_raw_response_of_an_accepted_text_probe_is_saved(tmp_path: Path) -> 
     check_text(Reply(content=BLOCK), record=tmp_path)
 
     saved = (tmp_path / "gpt-4.1-mini-text.json").read_text(encoding="utf-8")
-    assert json.loads(saved)["content"] == BLOCK
+    assert json.loads(saved)["choices"][0]["message"]["content"] == BLOCK
 
 
 def test_a_very_long_provider_message_is_cut_to_keep_the_table_readable() -> None:

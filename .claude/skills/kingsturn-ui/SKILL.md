@@ -121,6 +121,10 @@ Rules:
   Referee best move = green arrow, off by default.
 - Only the Move being played slides (`moveMark.animate`); a stepped-to or chosen position appears at
   once. With reduced motion (`useReducedMotion`) nothing slides, draws or pulses (product design §11.2).
+- A Turn is shown in plain words first (`features/games/steps.ts`): the Model's words labelled
+  "Reasoning" or "Message" ("Explanation" only for text a Harness asks for), then one step per tool
+  call with the Tool's answer. A new Tool gets its wording there; an unknown one keeps its real name.
+  Raw data stays behind "Technical details".
 - The viewer's pace lives in `features/games/playback.ts` (pure phases) and `usePlayback.ts`; never
   slow the Agents or the polling to pace the screen.
 - Move classes use fixed symbols: Great `!!`, Best `★`, Good (none), Inaccuracy `?!`, Mistake `?`,

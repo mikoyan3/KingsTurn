@@ -3,9 +3,9 @@ import { recordedGame } from '@/test/fixtures/game.ts'
 import { zGame } from './api/game.ts'
 import { advance, openPlayback, type Phase, type Playback } from './playback.ts'
 
-// The phases are tested through the rendered app (GameViewerPlayback.test.tsx). The `reason` phase
-// cannot be reached there yet, because no Turn has text to show until the Model's words arrive
-// (#210), so its rule is checked here.
+// The phases are tested through the rendered app (GameViewerPlayback.test.tsx). The rule for the
+// `reason` phase, which a Turn reaches only when its Model said something (#210), is also checked
+// here on its own.
 
 const turns = zGame.parse(recordedGame).turns
 

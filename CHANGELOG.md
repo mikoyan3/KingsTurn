@@ -7,6 +7,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- What a Model said and did, in plain words (#210, spec #207). Each model call in a Game response has
+  `reply_text` and `reasoning_text`, read from its stored raw response, so Games played earlier have them
+  too; they are `null` when the Model returned none or the response cannot be read. The Game viewer
+  shows, under each Turn, its "Reasoning" and "Message" first, then one plain-language step per tool call
+  with what the Tool answered ("Tested Nd5: the opponent has 27 replies"); an Illegal move attempt gives
+  its reason in words. While a Turn plays, its words appear before the Move. The Turn trace and its
+  statistics moved behind "Technical details".
+
 - Paced playback in the Game viewer (#209, spec #207). Turns play one at a time, as thinking, one step
   per tool call, then the Move, however many arrive in one poll; a Turn takes at least 2 seconds at 1×.
   Pause, step (buttons or ← / →), 1×/2×/4× and "Jump to live" control it, and the viewer says how many

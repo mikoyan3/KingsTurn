@@ -7,7 +7,13 @@ import logging
 
 from kingsturn.adapters.persistence.repositories.rows import agent_from_row
 from kingsturn.adapters.persistence.repositories.turn_rows import turn_record_from_json
-from kingsturn.adapters.persistence.tables import GameRow, TurnInProgressRow, TurnRow
+from kingsturn.adapters.persistence.tables import (
+    GameRow,
+    ModelCallRow,
+    TurnInProgressRow,
+    TurnRow,
+)
+from kingsturn.adapters.providers.reply_texts import reply_texts
 from kingsturn.application.game_read_model import (
     GameReadModel,
     InfrastructureEventReadModel,
@@ -102,23 +108,7 @@ def _turn_read_model(turn: TurnRow) -> TurnReadModel:
         input_tokens=turn.input_tokens,
         output_tokens=turn.output_tokens,
         reasoning_tokens=turn.reasoning_tokens,
-        model_calls=tuple(
-            ModelCallReadModel(
-                sequence=call.sequence,
-                raw_request=call.raw_request,
-                raw_response=call.raw_response,
-                input_tokens=call.input_tokens,
-                output_tokens=call.output_tokens,
-                reasoning_tokens=call.reasoning_tokens,
-                latency_ms=call.latency_ms,
-                retries=call.retries,
-                finish_reason=call.finish_reason,
-                nul_replaced=call.nul_replaced,
-                cost_usd=call.cost_usd,
-                price_table_version=call.price_table_version,
-            )
-            for call in turn.model_calls
-        ),
+        model_calls=tuple(_model_call_read_model(call) for call in turn.model_calls),
         tool_calls=tuple(
             ToolCallReadModel(
                 sequence=call.sequence,
@@ -154,6 +144,27 @@ def _turn_read_model(turn: TurnRow) -> TurnReadModel:
             )
             for event in turn.infrastructure_events
         ),
+    )
+
+
+def _model_call_read_model(call: ModelCallRow) -> ModelCallReadModel:
+    """A model call row as read, with the Model's words read from its raw response (#210)."""
+    texts = reply_texts(call.raw_response)
+    return ModelCallReadModel(
+        sequence=call.sequence,
+        raw_request=call.raw_request,
+        raw_response=call.raw_response,
+        input_tokens=call.input_tokens,
+        output_tokens=call.output_tokens,
+        reasoning_tokens=call.reasoning_tokens,
+        latency_ms=call.latency_ms,
+        retries=call.retries,
+        finish_reason=call.finish_reason,
+        nul_replaced=call.nul_replaced,
+        cost_usd=call.cost_usd,
+        price_table_version=call.price_table_version,
+        reply_text=texts.reply,
+        reasoning_text=texts.reasoning,
     )
 
 

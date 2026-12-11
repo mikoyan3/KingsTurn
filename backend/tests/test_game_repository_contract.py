@@ -8,6 +8,7 @@ included (the Game read model, #105). Guarantees that only PostgreSQL can give
 A Game is started only by claiming a queued one (ADR-0019): the ``start`` helper queues and claims.
 """
 
+import json
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -802,6 +803,41 @@ def test_raw_requests_and_responses_are_read_back_exactly_as_given(store: Store)
 
     [stored] = turn.model_calls
     assert (stored.raw_request, stored.raw_response) == (raw_request, raw_response)
+
+
+def test_a_model_calls_reply_and_reasoning_text_are_read_from_its_raw_response(
+    store: Store,
+) -> None:
+    """The Model's words are served beside the raw response, read from it (#210); a raw response
+    that is no readable chat completion gives no text, not an error."""
+    game_id = start(store)
+    message = {"content": "I play e4.", "reasoning_content": "The centre matters."}
+
+    def call(sequence: int, raw_response: str) -> ModelCallRecord:
+        return ModelCallRecord(
+            sequence=sequence,
+            raw_request="request",
+            raw_response=raw_response,
+            input_tokens=1,
+            output_tokens=1,
+            reasoning_tokens=0,
+            latency_ms=1,
+            retries=0,
+            finish_reason="stop",
+        )
+
+    calls = [
+        call(1, json.dumps({"choices": [{"message": message}]})),
+        call(2, "not a chat completion"),
+    ]
+    store.games.add_turn(game_id, turn_on(store, chess.Board(START), model_calls=calls))
+
+    [turn] = read(store, game_id).turns
+
+    assert [(c.reply_text, c.reasoning_text) for c in turn.model_calls] == [
+        ("I play e4.", "The centre matters."),
+        (None, None),
+    ]
 
 
 def test_tool_calls_read_back_with_their_validity_illegal_move_kind_and_notation_mismatch(

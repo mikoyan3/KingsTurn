@@ -202,7 +202,39 @@ describe('Game viewer playback', () => {
       within(statusName('GPT baseline (White) is thinking…'))
         .getAllByRole('listitem')
         .map((item) => item.textContent),
-    ).toEqual(['submit_move Ke3 · Illegal move (piece cannot move there)'])
+    ).toEqual(['Tried Ke3: the king cannot move there.'])
+  })
+
+  it('shows what the Model said, above its steps, before the Move is played', async () => {
+    const spoken: Turn = {
+      ...recordedTurn(0),
+      model_calls: recordedTurn(0).model_calls.map((call) => ({
+        ...call,
+        reasoning_text: call.sequence === 2 ? 'e4 takes the centre.' : null,
+      })),
+    }
+    serveSnapshots({ ...recordedGame, turns: [spoken, ...recordedGame.turns.slice(1)] })
+    await openGame()
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+    await elapse(1)
+    const status = () => statusName('GPT baseline (White) is thinking…')
+
+    // One phase per `elapse`: each phase's timer starts once the one before has rendered.
+    await elapse(PHASE_MS.thinking)
+    await elapse(PHASE_MS.illegalStep)
+    expect(within(status()).queryByText('e4 takes the centre.')).not.toBeInTheDocument()
+
+    await elapse(PHASE_MS.step)
+    expect(
+      within(status())
+        .getAllByRole('heading')
+        .map((h) => h.textContent),
+    ).toEqual(['Reasoning', 'Steps'])
+    expect(within(status()).getByText('e4 takes the centre.')).toBeInTheDocument()
+    expect(boardFen()).toBe(START_FEN)
+
+    await elapse(PHASE_MS.reason)
+    expect(boardFen()).toBe(AFTER_E4)
   })
 
   it('pauses, showing the Turn complete, and resumes', async () => {

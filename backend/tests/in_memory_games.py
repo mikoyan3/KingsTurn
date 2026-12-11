@@ -20,6 +20,7 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID, uuid4
 
+from kingsturn.adapters.providers.reply_texts import reply_texts
 from kingsturn.application.game_read_model import (
     GameReadModel,
     InfrastructureEventReadModel,
@@ -440,6 +441,8 @@ def _turn_read_model(turn: TurnRecord) -> TurnReadModel:
                 nul_replaced=False,
                 cost_usd=c.cost_usd,
                 price_table_version=c.price_table_version,
+                reply_text=reply_texts(c.raw_response).reply,
+                reasoning_text=reply_texts(c.raw_response).reasoning,
             )
             for c in calls
         ),

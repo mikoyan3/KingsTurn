@@ -12,11 +12,14 @@ import { WinningChancesGraph } from './components/WinningChancesGraph.tsx'
 import { Page } from '@/shared/components/Page.tsx'
 import { buttonVariants } from '@/shared/ui/button.tsx'
 import { Switch } from '@/shared/ui/switch.tsx'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/shared/ui/collapsible.tsx'
+import { ChevronRight } from 'lucide-react'
 import { formatDateTime, formatNumber } from '@/shared/lib/format.ts'
 import { cn } from '@/shared/lib/utils.ts'
 import { modelColour } from '@/shared/lib/modelColours.ts'
 import { PlaybackControls } from './components/PlaybackControls.tsx'
-import { ThinkingStatus, TurnStatement } from './components/TurnStatus.tsx'
+import { ThinkingStatus, TurnDecision, TurnStatement } from './components/TurnStatus.tsx'
+import { turnWords } from './steps.ts'
 import { agentsBy, sideLabel, thinkingMs } from './turnFacts.ts'
 import { isTurnComplete, lastShownTurn } from './playback.ts'
 import { attemptArrow, moveLabel, replayGame, uciSquares } from './replay.ts'
@@ -55,6 +58,8 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
   // Off by default: the researcher should not read the Game through the Engine (product design §4).
   const [showBestMove, setShowBestMove] = useState(false)
   const bestMoveSwitchId = useId()
+  // Stays open while stepping through Turns, so the raw trace can be followed Turn by Turn.
+  const [technicalOpen, setTechnicalOpen] = useState(false)
   const judged = complete
     ? evaluationSet?.moves.find((candidate) => candidate.ply === focus?.turn.ply)
     : undefined
@@ -155,15 +160,33 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
           {playing ? (
             <ThinkingStatus
               who={sideLabel(game, playing.color)}
+              words={phase.kind === 'reason' ? turnWords(playing) : []}
               toolCalls={playing.tool_calls.slice(0, stepsShown)}
               realMs={thinkingMs(playing)}
             />
           ) : (
-            complete && focus && <TurnStatement game={game} turn={focus.turn} />
+            complete &&
+            focus && (
+              <>
+                <TurnStatement game={game} turn={focus.turn} />
+                <TurnDecision game={game} turn={focus.turn} />
+              </>
+            )
           )}
           {live && controls.behind === 0 && <LiveTurn game={game} />}
           {complete && focus ? (
-            <TurnTrace turn={focus.turn} budget={budget} />
+            <Collapsible open={technicalOpen} onOpenChange={setTechnicalOpen}>
+              <CollapsibleTrigger className="group flex items-center gap-1 rounded-md text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
+                <ChevronRight
+                  aria-hidden="true"
+                  className="size-4 transition-transform group-data-[state=open]:rotate-90 motion-reduce:transition-none"
+                />
+                Technical details
+              </CollapsibleTrigger>
+              <CollapsibleContent className="pt-3">
+                <TurnTrace turn={focus.turn} budget={budget} />
+              </CollapsibleContent>
+            </Collapsible>
           ) : (
             moves.length === 0 && (
               <p className="text-muted-foreground">No Turn has been played yet.</p>

@@ -679,7 +679,9 @@ def test_an_internal_error_mid_turn_keeps_the_trace_so_far() -> None:
 
     assert turn.outcome == TurnOutcome.ABORTED
     assert len(turn.model_calls) == 1
-    assert json.loads(turn.model_calls[0].raw_response)["content"] == "Let me think."
+    assert json.loads(turn.model_calls[0].raw_response)["choices"][0]["message"]["content"] == (
+        "Let me think."
+    )
     assert [event.kind for event in turn.infrastructure_events] == ["internal_error"]
 
 

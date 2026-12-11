@@ -2,33 +2,54 @@ import { useId, type ReactElement } from 'react'
 import { formatWords } from '@/shared/lib/format.ts'
 import { unreachable } from '@/shared/lib/unreachable.ts'
 import type { Game, ToolCall, Turn } from '../api/game.ts'
-import { toolCallSummary } from '../toolCalls.ts'
+import { turnWords, type Words } from '../steps.ts'
 import { sideLabel, thinkingMs } from '../turnFacts.ts'
+import { HowItDecided } from './HowItDecided.tsx'
 
 /**
  * An Agent thinking: the Turn being replayed, or the Turn in progress once the viewer has caught
- * up with a live Game. Lists the tool calls shown so far and, for a stored Turn, the real thinking
- * time, so a slowed playback is not mistaken for a slow Model.
+ * up with a live Game. Shows the steps so far, the Model's words once the playback reaches them,
+ * and, for a stored Turn, the real thinking time, so a slowed playback is not mistaken for a slow
+ * Model.
  */
 export function ThinkingStatus({
   who,
+  words = [],
   toolCalls,
   realMs,
-}: Readonly<{ who: string; toolCalls: readonly ToolCall[]; realMs?: number }>): ReactElement {
+}: Readonly<{
+  who: string
+  words?: readonly Words[]
+  toolCalls: readonly ToolCall[]
+  realMs?: number
+}>): ReactElement {
   const labelId = useId()
   return (
-    <div role="status" aria-labelledby={labelId} className="text-sm text-muted-foreground">
-      <p id={labelId}>{who} is thinking…</p>
-      {realMs !== undefined && <p>Real thinking time: {formatSeconds(realMs)}.</p>}
-      {toolCalls.length > 0 && (
-        // Not announced step by step (every 112 ms at 4×): the status announces who is thinking.
-        <ol aria-label="Tool calls so far" aria-live="off" className="mt-1 list-decimal pl-5">
-          {toolCalls.map((call) => (
-            <li key={call.sequence}>{toolCallSummary(call)}</li>
-          ))}
-        </ol>
-      )}
+    <div
+      role="status"
+      aria-labelledby={labelId}
+      className="flex flex-col gap-2 text-sm text-muted-foreground"
+    >
+      <div>
+        <p id={labelId}>{who} is thinking…</p>
+        {realMs !== undefined && <p>Real thinking time: {formatSeconds(realMs)}.</p>}
+      </div>
+      <HowItDecided words={words} toolCalls={toolCalls} />
     </div>
+  )
+}
+
+/** How a complete Turn was decided: the Model's words, then its steps. Nothing when it has neither. */
+export function TurnDecision({
+  game,
+  turn,
+}: Readonly<{ game: Game; turn: Turn }>): ReactElement | null {
+  const words = turnWords(turn)
+  if (words.length === 0 && turn.tool_calls.length === 0) return null
+  return (
+    <section aria-label={`How ${sideLabel(game, turn.color)} decided`}>
+      <HowItDecided words={words} toolCalls={turn.tool_calls} />
+    </section>
   )
 }
 
