@@ -3776,7 +3776,7 @@
               }
             ],
             "title": "Reply Text",
-            "description": "The text the Model wrote in its reply (the chat completion's ``content``), read from ``raw_response``, so Games played before this field existed have it too. ``null`` when the Model wrote none, only whitespace, or the raw response cannot be read."
+            "description": "The text the Model wrote in its reply (the chat completion's ``content``), read from ``raw_response``, so Games played before this field existed have it too. Under the ``text`` Tool-call protocol, only the words before the tool call block. ``null`` when the Model wrote none, only whitespace, or the raw response cannot be read."
           },
           "reasoning_text": {
             "anyOf": [

@@ -25,6 +25,7 @@ from kingsturn.application.game_read_model import (
 from kingsturn.application.ports.games import RunningGame
 from kingsturn.domain.chess_rules import IllegalMoveKind, Termination
 from kingsturn.domain.games import GameStatus
+from kingsturn.domain.harness import ToolCallProtocol
 from kingsturn.domain.turns import (
     ForfeitReason,
     InfrastructureEventKind,
@@ -38,11 +39,14 @@ logger = logging.getLogger(__name__)
 
 def game_read_model(game: GameRow) -> GameReadModel:
     """The read model of a Game row with its Turns loaded. The only place rows become reads."""
+    white, black = agent_from_row(game.white_agent), agent_from_row(game.black_agent)
+    # How each Agent asks for its Tools decides which part of a reply is its words (#210).
+    protocols = {agent.id: agent.harness.tool_call_protocol for agent in (white, black)}
     return GameReadModel(
         id=game.id,
         experiment_id=game.experiment_id,
-        white=agent_from_row(game.white_agent),
-        black=agent_from_row(game.black_agent),
+        white=white,
+        black=black,
         start_fen=game.start_fen,
         status=GameStatus(game.status),
         result=game.result,
@@ -51,7 +55,7 @@ def game_read_model(game: GameRow) -> GameReadModel:
         pgn=game.pgn,
         started_at=game.started_at,
         finished_at=game.finished_at,
-        turns=tuple(_turn_read_model(turn) for turn in game.turns),
+        turns=tuple(_turn_read_model(turn, protocols[turn.agent_id]) for turn in game.turns),
         turn_in_progress=None
         if game.turn_in_progress is None
         else _turn_in_progress_read_model(game.turn_in_progress),
@@ -87,7 +91,7 @@ def _turn_in_progress_read_model(row: TurnInProgressRow) -> TurnInProgressReadMo
     )
 
 
-def _turn_read_model(turn: TurnRow) -> TurnReadModel:
+def _turn_read_model(turn: TurnRow, protocol: ToolCallProtocol) -> TurnReadModel:
     """A Turn row as read: its stored totals, and its calls and events in their recorded order."""
     return TurnReadModel(
         ply=turn.ply,
@@ -108,7 +112,7 @@ def _turn_read_model(turn: TurnRow) -> TurnReadModel:
         input_tokens=turn.input_tokens,
         output_tokens=turn.output_tokens,
         reasoning_tokens=turn.reasoning_tokens,
-        model_calls=tuple(_model_call_read_model(call) for call in turn.model_calls),
+        model_calls=tuple(_model_call_read_model(call, protocol) for call in turn.model_calls),
         tool_calls=tuple(
             ToolCallReadModel(
                 sequence=call.sequence,
@@ -147,9 +151,9 @@ def _turn_read_model(turn: TurnRow) -> TurnReadModel:
     )
 
 
-def _model_call_read_model(call: ModelCallRow) -> ModelCallReadModel:
+def _model_call_read_model(call: ModelCallRow, protocol: ToolCallProtocol) -> ModelCallReadModel:
     """A model call row as read, with the Model's words read from its raw response (#210)."""
-    texts = reply_texts(call.raw_response)
+    texts = reply_texts(call.raw_response, protocol)
     return ModelCallReadModel(
         sequence=call.sequence,
         raw_request=call.raw_request,

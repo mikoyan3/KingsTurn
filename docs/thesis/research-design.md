@@ -1178,6 +1178,9 @@ is it labelled?
 - **The words are read from the stored raw response,** each time a Game is read: the first choice's
   `content` is the reply text, its `reasoning_content` the reasoning text. No column holds them, so the
   Games played before this change show their words too.
+- **Under the `text` Tool-call protocol, the reply text is the words before the tool call block.** The
+  block is the tool call, shown as a step, and text after it was cut off from the conversation (ADR-0007).
+  Under `native` the reply text is kept whole.
 - **A raw response that cannot be read gives no text,** never an error, and blank text counts as none.
 - **Two labels, kept apart (§24):** reasoning a Model returned by itself is "Reasoning"; other reply text
   is "Message". "Explanation" is reserved for the text a Harness version asks for, once that setting exists.
@@ -1195,5 +1198,6 @@ is it labelled?
   "Message" would hide that the Model wrote it unprompted.
 
 **Rejected:** storing the texts in new columns at record time (old Games would have none); one label for
-all text; parsing the steps in the backend (the plain wording belongs to the screen, as the Tool names
+all text; showing a `text`-protocol reply whole (its Message would repeat the block the steps show);
+parsing the steps in the backend (the plain wording belongs to the screen, as the Tool names
 in plain language do, spec #207).

@@ -123,6 +123,16 @@ def parse_reply(text: str, offered: Sequence[str], *, stopped: bool) -> ParsedRe
     )
 
 
+def words_before_block(text: str) -> str:
+    """The text a reply has before its tool call block: the Model's own words (#210).
+
+    The block is the tool call itself, and text after it was cut off from the conversation, so
+    neither is what the Model said. A reply without a block is all words.
+    """
+    start = text.find(OPEN_TAG)
+    return text if start == -1 else text[:start]
+
+
 class _DuplicateKeyError(ValueError):
     """A JSON object in the block names a key twice; ``json`` would silently keep the last."""
 

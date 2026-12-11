@@ -9,7 +9,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 - What a Model said and did, in plain words (#210, spec #207). Each model call in a Game response has
   `reply_text` and `reasoning_text`, read from its stored raw response, so Games played earlier have them
-  too; they are `null` when the Model returned none or the response cannot be read. The Game viewer
+  too; they are `null` when the Model returned none or the response cannot be read. Under the `text`
+  Tool-call protocol the reply text is the words before the tool call block. The Game viewer
   shows, under each Turn, its "Reasoning" and "Message" first, then one plain-language step per tool call
   with what the Tool answered ("Tested Nd5: the opponent has 27 replies"); an Illegal move attempt gives
   its reason in words. While a Turn plays, its words appear before the Move. The Turn trace and its

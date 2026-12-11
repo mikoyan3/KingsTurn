@@ -190,7 +190,8 @@ class ModelCallResponse(_Response):
     """Which Price table version priced this call (``null`` exactly when ``cost_usd`` is)."""
     reply_text: str | None = Field(
         description="The text the Model wrote in its reply (the chat completion's ``content``), "
-        "read from ``raw_response``, so Games played before this field existed have it too. "
+        "read from ``raw_response``, so Games played before this field existed have it too. Under "
+        "the ``text`` Tool-call protocol, only the words before the tool call block. "
         "``null`` when the Model wrote none, only whitespace, or the raw response cannot be read."
     )
     reasoning_text: str | None = Field(

@@ -57,8 +57,12 @@ file…"); a step now retells them for the reader ("its bishop"). Kept on purpos
 and separate from the Foundry client's strict Pydantic schema, because receiving must reject a bad body and
 reading must never fail on one.
 
-**Open questions:** Text-protocol Models write their tool calls inside the reply text, so their "Message"
-repeats the calls the steps already show. Strip the parsed blocks from it, or label it differently?
+- **Under the `text` protocol the tool call is inside the reply text,** so a Message would have repeated
+  the block the steps already show. The reply text is now only the words before the block (research design
+  §28): the block is the call, and anything after it was cut off from the conversation, so the Model never
+  "said" it. The protocol comes from the Agent who played the Turn; under `native` the reply stays whole.
+
+**Open questions:** none for now.
 
 ---
 
