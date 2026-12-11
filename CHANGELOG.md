@@ -7,6 +7,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- Paced playback in the Game viewer (#209, spec #207). Turns play one at a time, as thinking, one step
+  per tool call, then the Move, however many arrive in one poll; a Turn takes at least 2 seconds at 1×.
+  Pause, step (buttons or ← / →), 1×/2×/4× and "Jump to live" control it, and the viewer says how many
+  Turns it is behind. A finished Game opens at its end and replays from the start. Each Move leaves a
+  ghost on the square it left, a solid arrow in its Model's colour that stops at the new square's edge,
+  and a pulse there; an Illegal move attempt shows in red during its step. Each Turn states its real
+  thinking time, and a Forfeit or an aborted Turn ends in a plain sentence. With reduced motion nothing
+  slides or pulses. The Agents, the worker and polling are unchanged.
+
 - The new look and top bar (#208, spec #207). The app opens dark, and a switch in the bar chooses light,
   dark or system; the choice is remembered and applied before the first paint. Glass panels sit over
   blue and orange glows. Headings use Bricolage Grotesque, text Hanken Grotesk and scoreboards Barlow

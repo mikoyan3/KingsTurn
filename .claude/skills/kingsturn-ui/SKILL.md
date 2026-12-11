@@ -51,6 +51,10 @@ Rules:
 - No real timers: no `setTimeout` or sleeps. Polling runs on fake `setInterval` advanced by the
   feature's exported poll constant (`GAME_POLL_INTERVAL_MS`, `QUEUE_POLL_MS`); otherwise wait on
   something observable (`findBy…`, `vi.waitFor`). One behaviour per test.
+- Playback runs on `setTimeout`, so its tests fake `setTimeout` too (`GameViewerPlayback.test.tsx`).
+  Then Testing Library's async helpers hang (they wait on a real `setTimeout(0)`): use `fireEvent`
+  instead of `userEvent`, `vi.waitFor({ interval: 1 })` instead of `findBy…`, and
+  `act(() => vi.advanceTimersByTimeAsync(ms))` to let time pass.
 
 ## Components
 
@@ -112,8 +116,13 @@ Rules:
 
 - Wrap react-chessboard in one `GameBoard` component (`src/features/games/components/`); screens never use the
   library directly.
-- Arrow conventions: last move = square highlight; Illegal move attempt = red translucent "ghost"
-  arrow; Referee best move = green arrow, off by default.
+- Arrow conventions: last move = square highlight and a solid arrow in the Agent's Model colour that
+  stops at the new square's edge (`moveMark`); Illegal move attempt = red translucent "ghost" arrow;
+  Referee best move = green arrow, off by default.
+- Only the Move being played slides (`moveMark.animate`); a stepped-to or chosen position appears at
+  once. With reduced motion (`useReducedMotion`) nothing slides, draws or pulses (product design §11.2).
+- The viewer's pace lives in `features/games/playback.ts` (pure phases) and `usePlayback.ts`; never
+  slow the Agents or the polling to pace the screen.
 - Move classes use fixed symbols: Great `!!`, Best `★`, Good (none), Inaccuracy `?!`, Mistake `?`,
   Blunder `??`. Do not invent others.
 
@@ -168,9 +177,9 @@ differs from the docs, the docs win.
   `index.css`; re-measure when a token, a glow or a glass opacity changes.
 - **Model colours:** each Lineup Model has one colour everywhere, never a side colour (Agents swap
   sides): `--model-gpt` (gpt-4.1-mini, blue), `--model-llama` (orange), `--model-oss` (gpt-oss,
-  teal), `--model-other` for anything else. A second Agent of the same Model gets the `-tint`. The
-  first screen that colours Agents adds one shared function mapping a Model to its token (Tailwind:
-  `bg-model-gpt`, `text-model-oss-tint`, ...). Always show the
+  teal), `--model-other` for anything else. A second Agent of the same Model gets the `-tint`. Map a
+  Model to its token only with `modelColour` / `modelColourKey` (`src/shared/lib/modelColours.ts`;
+  Tailwind: `bg-model-gpt`, `text-model-oss-tint`, ...). Always show the
   Agent's name with its colour (light-theme tints are below 3:1); a word or icon, not the colour,
   says who plays White. Validate any change with the `dataviz` validator in both themes.
 - **Top bar:** one link per page with an icon and a name; add a new page to `SCREENS` in

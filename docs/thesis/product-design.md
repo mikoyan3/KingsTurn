@@ -462,3 +462,44 @@ showpiece animation at the end of a Game.
 
 **Rejected:** a second row under the bar for the queue (the bar would no longer be slim); following the
 system theme by default (§11 says the app opens dark).
+
+### 11.2 Paced playback, as built (#209)
+
+**Decision:**
+
+- **Phase lengths at 1×**, from the prototype: thinking 0.85 s, a step 0.45 s (an Illegal move attempt
+  1.2 s, so its red arrow can be read), the reason 1.2 s, the Move 1.5 s. The shortest Turn, without a tool
+  call, is 2.35 s. 2× and 4× divide every phase.
+- **The board while a Turn is played** shows the position before it, with the previous Move's arrow. Only
+  the current step's Illegal move attempt is drawn. The Move then slides, and its arrow stays while the Turn
+  is shown.
+- **Only the Move being played slides.** A position reached by stepping, choosing a Turn or "Jump to live"
+  appears at once. Otherwise a jump of several Turns would slide several pieces together.
+- **"Behind"** counts the stored Turns not yet shown complete. It and "Live" are shown only while the Game
+  can change. For a finished Game the jump button says "Jump to the end".
+- **The move list keeps every stored Turn**, so any of them can be chosen. The Turn in focus is marked,
+  also while it is being played.
+- **Play at the end of a finished Game** starts again from the start position.
+- **Real thinking time** is the sum of the Turn's model call latencies. It is shown while the Turn plays
+  and in its closing sentence ("… played e4 after thinking for 2.0 s.").
+- **The second Agent of the same Model** is the one with the larger id. Its arrow takes the tint, and the
+  tint stays with it when the Agents swap sides.
+- **A Turn watched live is replayed once stored.** Caught up, the viewer shows the Turn in progress
+  from `turn_in_progress`; when that Turn is stored, it plays through its phases like any other. Its
+  steps are seen twice, but every stored Turn is shown the same way.
+- **Animations follow the speed:** the slide, arrow, pulse and ghost run 2× or 4× faster, so they fit the
+  shorter `move` phase.
+- **Screen readers** hear the chosen Move only while paused, and the step list is not announced, so
+  autoplay does not flood them.
+- **The `reason` phase is built but not reached yet.** No Turn has text to show until the Model's words
+  arrive (#210).
+
+**Why:**
+
+- **Phase times follow the prototype,** which the owner chose; they keep the slowest Turn readable and
+  the fastest above the 2-second floor.
+- **A jump appears at once,** because sliding is how the viewer shows one Move. Several pieces sliding
+  together was the problem this ticket fixes.
+
+**Rejected:** hiding Turns the playback has not reached from the move list (choosing a later Turn is a
+feature); a "behind" count for a finished Game (there is no real Game to be behind).

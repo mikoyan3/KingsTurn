@@ -18,6 +18,48 @@ Entry template:
 
 ---
 
+## 2026-12-11 — Moves play one at a time, with an arrow (#209, spec #207)
+
+**Built:** Paced playback in the Game viewer. Each stored Turn plays as thinking, one step per tool call,
+then the Move, at least 2 seconds per Turn at 1×, however many Turns one poll brings. Pause, step, 1×/2×/4×,
+"N Turns behind the real Game" and "Jump to live" steer it; a finished Game opens at its end and replays
+from the start. A Move leaves a ghost, a solid arrow in its Model's colour that stops at the square's edge,
+and a pulse. Each Turn states its real thinking time, and a Forfeit or an aborted Turn ends in a sentence.
+
+**Why this way:**
+
+- **The phases are a pure module** (`playback.ts`: state, durations, `advance`, `pause`, `stepBy`…) and one
+  hook runs its timer. The timer is armed once per phase, so a poll that brings new Turns does not restart
+  the phase under way.
+- **Only the Move being played slides.** react-chessboard slides every piece whose square changed, so a jump
+  of three Turns would slide three pieces at once, the very problem of the ticket. A jump now appears at once.
+- **The arrow is our own SVG over the board,** not react-chessboard's arrows, which cannot stop at a
+  square's edge, draw themselves or carry a white outline.
+- **Reduced motion is read in JavaScript,** because a CSS variant cannot switch off react-chessboard's slide.
+
+**Surprises / problems:**
+
+- **Testing Library hangs under a fake `setTimeout`.** Its async wrapper waits on `setTimeout(0)` and only
+  advances Jest's fake timers, not Vitest's. The playback tests use `fireEvent` and `vi.waitFor` with a 1 ms
+  interval instead of `userEvent` and `findBy…`; the UI skill now says so.
+- **Two old polling tests asserted the jump to the newest Move,** the behaviour this ticket removes. They now
+  check only the polling; the playback tests check what is shown.
+- **The `reason` phase cannot be reached yet:** no Turn has text until #210. Its rule has a unit test.
+
+**AI-assisted development notes:** `/implement` with `/tdd`. The playback tests were written first against
+the rendered app and failed for the right reasons before the code. The browser test samples, on every
+animation frame, how many pieces carry react-chessboard's slide transform. `/code-review` (standards and spec
+agents) found: animations that did not shorten with the speed (at 4× the slide outlasted the `move` phase;
+they now divide by the speed through `data-speed`), a `reason` phase that would have hidden the steps once
+#210 reaches it, `as` casts, unnamed arrow geometry, two helpers written three times, and a screen reader
+flooded during autoplay (the "Showing move" announcement now speaks only while paused, and the step list
+is not announced). The `reason` phase stays although nothing reaches it yet: the ticket names it as a phase.
+
+**Open questions:** Should the move list hide Turns the playback has not reached yet? It shows them now, so any
+Turn can be chosen, but it reveals the next Moves while watching.
+
+---
+
 ## 2026-12-11 — The new look and the top bar (#208, spec #207)
 
 **Built:** The groundwork of the redesign. The app opens dark, and a switch in the top bar chooses light, dark or

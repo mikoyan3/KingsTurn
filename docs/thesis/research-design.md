@@ -1145,3 +1145,23 @@ one Experiment, so two Ratings from different Experiments share no scale (§12).
 computed per Move or Turn, but still depend on the opponents, hence the warning.
 
 **Rejected:** comparing whole Experiments (their averages mix different Agents).
+
+## 27. The viewer's pace is not the Model's
+
+**Status:** built on 2026-12-11 (#209); the screen details are in product design §11.2.
+
+**Question:** The Game viewer now plays each Turn for at least 2 seconds. Can that pace leak into the
+data, or into how a reader judges a Model's speed?
+
+**Decision:**
+
+- **Pacing exists only in the browser.** The worker, the Agent loop, the Turn budget and polling are
+  unchanged, so recorded latencies, costs and Game lengths are what they were.
+- **Every Turn shows its real thinking time,** the sum of its model call latencies, beside the slowed
+  playback.
+
+**Why:** Latency is one of the measured quantities (§1). Slowing the Agents to make Games watchable
+would change it. A slowed replay without the real time would make a fast Model look slow.
+
+**Rejected:** delaying the Agents between Turns; polling faster instead of pacing (Moves would still
+arrive together whenever a Model answers faster than a poll).

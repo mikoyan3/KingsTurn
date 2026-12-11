@@ -1,6 +1,6 @@
-import { Chess, type Color, type PieceSymbol, type Square } from 'chess.js'
+import { Chess, SQUARES, type Color, type PieceSymbol, type Square } from 'chess.js'
 import { unreachable } from '@/shared/lib/unreachable.ts'
-import type { Game, Turn } from './api/game.ts'
+import type { Game, ToolCall, Turn } from './api/game.ts'
 
 /** One Turn as the Game viewer shows it. */
 export interface ReplayedMove {
@@ -15,6 +15,11 @@ export interface ReplayedMove {
    * piece it could mean) has no arrow; it is still listed in the Turn trace.
    */
   readonly ghostArrows: readonly SquarePair[]
+  /**
+   * The piece that moved, as react-chessboard names it (`wP`, `bN`), for the ghost left on the
+   * square it moved from; `null` when the Turn played no move or the piece cannot be read.
+   */
+  readonly movedPiece: string | null
 }
 
 /** A move drawn on the board, from one square to another (`e2` → `e4`). */
@@ -30,7 +35,21 @@ export function replayGame(game: Game): readonly ReplayedMove[] {
     fen: turn.outcome === 'move' ? positionAfter(turn.fen_before, turn.move_uci) : turn.fen_before,
     lastMove: turn.outcome === 'move' ? uciSquares(turn.move_uci) : null,
     ghostArrows: ghostArrows(turn),
+    movedPiece:
+      turn.outcome === 'move' ? pieceOn(turn.fen_before, turn.move_uci.slice(0, 2)) : null,
   }))
+}
+
+/** The piece on `square` in `fen`, as react-chessboard names it (`wP`), or `null`. */
+function pieceOn(fen: string, square: string): string | null {
+  const known = SQUARES.find((candidate) => candidate === square)
+  if (known === undefined) return null
+  try {
+    const piece = new Chess(fen).get(known)
+    return piece ? `${piece.color}${piece.type.toUpperCase()}` : null
+  } catch {
+    return null
+  }
 }
 
 /**
@@ -54,18 +73,26 @@ export function uciSquares(uci: string): SquarePair {
 }
 
 function ghostArrows(turn: Turn): readonly SquarePair[] {
+  return turn.tool_calls
+    .map((call) => attemptArrow(turn, call))
+    .filter((arrow): arrow is SquarePair => arrow !== null)
+}
+
+/**
+ * The red arrow of one tool call of `turn`: where its Illegal move attempt points on the board
+ * before the Turn, or `null` for any other call and for an attempt that cannot be placed.
+ */
+export function attemptArrow(turn: Turn, call: ToolCall): SquarePair | null {
+  if (call.validity !== 'illegal_move') return null
+  const text = submittedMove(call.arguments)
+  if (text === null) return null
   let board: Chess
   try {
     board = new Chess(turn.fen_before)
   } catch {
-    return [] // a FEN chess.js cannot read: the attempts stay in the Turn trace, without arrows
+    return null // a FEN chess.js cannot read: the attempt stays in the Turn trace, without an arrow
   }
-  const color: Color = turn.color === 'white' ? 'w' : 'b'
-  return turn.tool_calls
-    .filter((call) => call.validity === 'illegal_move')
-    .map((call) => submittedMove(call.arguments))
-    .map((text) => (text === null ? null : placeAttempt(board, color, text)))
-    .filter((arrow): arrow is SquarePair => arrow !== null)
+  return placeAttempt(board, turn.color === 'white' ? 'w' : 'b', text)
 }
 
 /** The `move` argument of a `submit_move` call, or `null` if the arguments are not that shape. */
