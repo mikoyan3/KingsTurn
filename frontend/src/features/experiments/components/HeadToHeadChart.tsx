@@ -69,7 +69,7 @@ export function HeadToHeadChart({
             tickLine={false}
             label={{ value: 'Games', position: 'insideBottom', offset: -8 }}
           />
-          <YAxis type="category" dataKey="pairing" tickLine={false} width={220} />
+          <YAxis type="category" dataKey="pairing" tickLine={false} width={300} />
           <ChartTooltip
             content={
               <ChartTooltipContent

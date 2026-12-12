@@ -1,4 +1,4 @@
-import { useDeferredValue, useLayoutEffect, useRef, type ReactElement } from 'react'
+import { useDeferredValue, useLayoutEffect, useRef, useState, type ReactElement } from 'react'
 import { Navigate, useParams } from 'react-router'
 import {
   exportBundleUrl,
@@ -9,10 +9,10 @@ import {
 } from './api.ts'
 import { AgentsDrawer } from './components/AgentsDrawer.tsx'
 import { ExperimentScoreboard } from './components/ExperimentScoreboard.tsx'
-import { Leaderboard } from './components/Leaderboard.tsx'
 import { OpenTile } from './components/OpenTile.tsx'
 import { OpenTileLink } from './components/OpenTileLink.tsx'
 import { OverviewTiles } from './components/OverviewTiles.tsx'
+import { RankedScoreboard, type ChosenAgents } from './components/RankedScoreboard.tsx'
 import { gameCount, statusLabel } from './status.ts'
 import { OPEN_TILE_TITLE_ID, tileLinkId, TILES, type TileSlug } from './tiles.ts'
 import { Page } from '@/shared/components/Page.tsx'
@@ -56,6 +56,8 @@ function ExperimentScreen({ experiment }: Readonly<{ experiment: Experiment }>):
   const tile = TILES.find((candidate) => candidate.slug === slug)
   const results = useExperimentResults(experiment)
   const games = useExperimentGames(experiment.id, experiment.status === 'active')
+  // Kept here, so that the choice is still there after a tile was open.
+  const [chosen, setChosen] = useState<ChosenAgents>([])
   useFocusOnOpenAndClose(tile?.slug)
 
   const [first, second, ...others] = experiment.agents
@@ -67,6 +69,14 @@ function ExperimentScreen({ experiment }: Readonly<{ experiment: Experiment }>):
           second={second}
           played={experiment.games.finished > 0}
           results={results}
+        />
+      )}
+      {!tile && others.length > 0 && experiment.games.finished > 0 && results.data && (
+        <RankedScoreboard
+          experiment={experiment}
+          results={results.data}
+          chosen={chosen}
+          onChoose={setChosen}
         />
       )}
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
@@ -98,11 +108,6 @@ function ExperimentScreen({ experiment }: Readonly<{ experiment: Experiment }>):
         <p role="alert" className="text-sm text-destructive">
           {`The results could not be loaded: ${results.error.message}`}
         </p>
-      )}
-      {!tile && others.length > 0 && experiment.games.finished > 0 && results.data && (
-        <div className="glass-panel min-w-0 p-5">
-          <Leaderboard results={results.data} />
-        </div>
       )}
       {tile ? (
         <OpenTile

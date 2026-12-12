@@ -628,7 +628,7 @@ results endpoint already has it, and one failed score then leaves the other tile
 
 **Decision:**
 
-- **Order:** the scoreboard (two Agents) or the leaderboard (three or more, until #216), then the
+- **Order:** the scoreboard (two-sided for two Agents, ranked for three or more, §11.8), then the
   Experiment's name with its actions, then five tiles. A tile's whole surface is one link.
 - **Addresses:** `/experiments/<id>/ahead`, `/games`, `/quality`, `/tools` and `/cost`. Another last part leads
   to the overview.
@@ -666,3 +666,27 @@ results endpoint already has it, and one failed score then leaves the other tile
 
 **Rejected:** a tile in a dialog over the overview (the leaderboard needs the width, and a dialog has no address of
 its own); loading the chart library for the overview's bars.
+
+### 11.8 Ranked scoreboard for three or more Agents, as built (#216)
+
+**Decision:**
+
+- **A row** shows the Agent's place, Model, setup, wins–draws–losses, Rating, 95% interval and the provisional
+  mark, in the Agent's colour. Agents whose Ratings are equal in whole points share a place.
+- **Choosing:** a row is a button that stays pressed. One chosen row asks for an opponent; two show their match
+  score and their bar with wins and draws in words, the higher ranked on the left. A third choice replaces the one
+  chosen first. Pressing a row again, or "Clear", undoes the choice.
+- **Not met:** two Agents without a finished Game against each other get a sentence that says so.
+- **Place:** the head-to-head is beside the ranking and stays in view while a long ranking scrolls, so choosing
+  never moves the rows. The scoreboard is on the overview only; the choice is kept while a tile is open.
+- **The head-to-head matrix is gone.** Any two Agents can be chosen here, and the opened "Who is ahead" tile has a
+  graph with every pairing and its data.
+
+**Why:** an Experiment can have 16 Agents, so 120 pairings. A matrix of that size does not fit the screen, while one
+pairing at a time is always readable.
+
+**Limit:** a Model has two tints, so from the third Agent of one Model on only the setup's name tells them apart. It is
+therefore always written in the row.
+
+**Rejected:** the scoreboard above an open tile too (16 rows would push the tile off the screen); the choice in the
+address (Compare, #223, is the comparison meant for sharing).
