@@ -22,15 +22,17 @@ from kingsturn.application.harness_versions import (
     UnknownHarnessVersion,
     create_harness_version,
     preview_harness_version,
+    tools_of_draft,
 )
 from kingsturn.application.ports.harness_versions import (
     HarnessVersionEntry,
     HarnessVersionRepository,
 )
+from kingsturn.application.ports.tools import ToolServer
 from kingsturn.domain.harness import HarnessVersion, ToolCallProtocol, TurnBudget
 from kingsturn.domain.harness_diff import DiffKind, compare
 
-EXPORT_FORMAT = "kingsturn.harness-version/1"
+EXPORT_FORMAT = "kingsturn.harness-version/2"
 """The ``format`` field of an exported Harness version: bumped if the export's shape changes."""
 
 MAX_SYSTEM_PROMPT_CHARS = 16_000
@@ -71,7 +73,7 @@ class HarnessVersionEntryResponse(HarnessVersionResponse):
 class HarnessVersionExportResponse(HarnessVersionEntryResponse):
     """An exported Harness version: the version with its lineage, and the export's shape."""
 
-    format: Literal["kingsturn.harness-version/1"] = Field(
+    format: Literal["kingsturn.harness-version/2"] = Field(
         description="The shape of the export; bumped if it changes."
     )
 
@@ -156,12 +158,22 @@ class SettingDiffResponse(BaseModel):
     changed: bool
 
 
+class ToolDiffResponse(BaseModel):
+    """A Tool at least one of the versions offers, and whether each of them does."""
+
+    name: str
+    left: bool
+    right: bool
+    changed: bool
+
+
 class HarnessDiffResponse(BaseModel):
-    """Two versions compared: a line diff per prompt and template, a table of settings."""
+    """Two versions compared: a line diff per prompt and template, their Tools, the settings."""
 
     left: HarnessVersionEntryResponse
     right: HarnessVersionEntryResponse
     texts: list[TextDiffResponse]
+    tools: list[ToolDiffResponse]
     settings: list[SettingDiffResponse]
 
 
@@ -182,6 +194,10 @@ def diff_harness_versions(
                 rows=[DiffRowResponse(kind=r.kind, left=r.left, right=r.right) for r in text.rows],
             )
             for text in comparison.texts
+        ],
+        tools=[
+            ToolDiffResponse(name=t.name, left=t.left, right=t.right, changed=t.changed)
+            for t in comparison.tools
         ],
         settings=[
             SettingDiffResponse(field=s.field, left=s.left, right=s.right, changed=s.changed)
@@ -216,20 +232,26 @@ class HarnessDraftRequest(BaseModel):
         description="Placeholders: {fen}, {side_to_move}, {move_number}, {opponent_last_move}.",
     )
     no_tool_call_reminder: str = Field(min_length=1, max_length=MAX_NO_TOOL_CALL_REMINDER_CHARS)
-    tool_set: str = Field(min_length=1, max_length=64)
+    tools: list[Annotated[str, StringConstraints(max_length=64)]] = Field(
+        description="The Tools to offer, each once and in any order; `submit_move` is required. "
+        "They are stored in the Tool server's fixed order (`GET /api/tools`)."
+    )
     tool_call_protocol: Literal["native", "text"]
     temperature: float | None = Field(ge=0, le=2)
     reasoning_effort: Literal["low", "medium", "high"] | None
     turn_budget: TurnBudgetRequest
 
-    def to_version(self) -> HarnessVersion:
+    def to_version(self, tool_server: ToolServer) -> HarnessVersion:
+        """The draft as a version. Raises ``InvalidHarnessVersion`` for its choice of Tools."""
+        choice = tools_of_draft(self.tools, tool_server)
         return HarnessVersion(
             id=uuid4(),
             name=self.name,
             system_prompt=self.system_prompt,
             turn_message_template=self.turn_message_template,
             no_tool_call_reminder=self.no_tool_call_reminder,
-            tool_set=self.tool_set,
+            tool_set=choice.tool_set,
+            tools=choice.tools,
             tool_call_protocol=ToolCallProtocol(self.tool_call_protocol),
             temperature=self.temperature,
             reasoning_effort=self.reasoning_effort,
@@ -268,9 +290,10 @@ async def preview_harness_version_draft(
 ) -> HarnessPreviewResponse:
     """Render a draft's exact prompts for a sample position, without storing anything.
 
-    422 if the draft could never be played: an unknown Tool set or a template that does not render.
+    422 if the draft could never be played: no `submit_move`, an unknown or repeated Tool, or a
+    template that does not render.
     """
-    shown = await preview_harness_version(body.to_version(), tool_server)
+    shown = await preview_harness_version(body.to_version(tool_server), tool_server)
     return HarnessPreviewResponse(
         fen=shown.fen,
         system_prompt=shown.system_prompt,
@@ -303,7 +326,7 @@ async def new_harness_version(
     entry = await create_harness_version(
         versions,
         tool_server,
-        body.to_version(),
+        body.to_version(tool_server),
         based_on_id=body.based_on_id,
         change_note=body.change_note,
         now=now,

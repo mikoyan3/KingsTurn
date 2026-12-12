@@ -1011,7 +1011,7 @@ reproducible?
 - **The configuration is written out, not only named:** full Harness versions with their lineage, the
   suite's positions and the Price tables' prices. The metric definitions are named by version; their
   formulas are in `experiments.md`.
-- **The bundle has a format version** (`kingsturn.experiment/1`). A notebook refuses a format it was not
+- **The bundle has a format version** (`kingsturn.experiment/1`, since #220 `/2`). A notebook refuses a format it was not
   written for.
 - **A notebook reads one bundle and writes the figure and its numbers.** CI runs it on a small committed
   bundle of scripted Games, and a backend test fails if that sample's format drifts from the API's.
@@ -1107,8 +1107,8 @@ non-reasoning Models; a second model call after the Move (extra cost, and surely
 
 ## 25. Choosing Tools one by one
 
-**Status:** agreed with the owner on 2026-12-10; not built yet. Reverses the rejection of "free-form tool
-lists for each Harness" in §6. See [ADR-0036](../adr/0036-tools-are-chosen-one-by-one.md).
+**Status:** agreed with the owner on 2026-12-10; built on 2026-12-12 (#220), except the warning (#221). Reverses
+the rejection of "free-form tool lists for each Harness" in §6. See [ADR-0036](../adr/0036-tools-are-chosen-one-by-one.md).
 
 **Question:** Does a Harness version name one of the fixed Tool sets, or are its Tools picked individually?
 
@@ -1120,13 +1120,21 @@ lists for each Harness" in §6. See [ADR-0036](../adr/0036-tools-are-chosen-one-
 - A version that changes more than one thing from the version it was made from gets a **warning**, not a
   block: "You changed 3 things, so you won't know which one caused a difference."
 
+- **As built:** a version stores the list itself, in one fixed order. A list equal to a preset keeps the preset's
+  name, any other is called `custom`.
+
 **Why:** The owner wants to see which Tools exist and to study single Tools. Under the ladder, the effect of
 `try_move` cannot be separated from that of `get_square_info`, because they only come together.
 
 **Cost:** The ladder made each step mean exactly one thing. With free choice, that depends on the researcher
 changing one thing at a time.
 
-**Rejected:** fixed Tool sets only. The giveaway rule of ADR-0009 is unchanged: no Tool
+**Why a fixed order:** the order in which Tools are offered could itself influence a Model. If the researcher's order
+were kept, two versions with the same Tools could play differently for a reason nobody recorded.
+
+**Rejected:** a generated name for each custom choice, such as `bare+try_move` (it looks like a preset, and the
+list already says it); computing the name when it is read (a preset added later would rename old versions);
+fixed Tool sets only. The giveaway rule of ADR-0009 is unchanged: no Tool
 exposes the Engine.
 
 ## 26. Comparing Agents across Experiments

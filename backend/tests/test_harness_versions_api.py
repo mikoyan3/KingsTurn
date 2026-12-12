@@ -58,7 +58,7 @@ def draft_from(version: dict[str, Any], **changes: Any) -> dict[str, Any]:
         "system_prompt",
         "turn_message_template",
         "no_tool_call_reminder",
-        "tool_set",
+        "tools",
         "tool_call_protocol",
         "temperature",
         "reasoning_effort",
@@ -218,7 +218,9 @@ def test_preview_under_text_shows_the_tools_described_after_the_system_prompt(
 ) -> None:
     v1 = versions(api)[0]
 
-    shown = preview(api, draft_from(v1, tool_call_protocol="text", tool_set="observe"))
+    shown = preview(
+        api, draft_from(v1, tool_call_protocol="text", tools=["submit_move", "get_board"])
+    )
 
     prompt = shown["system_prompt"]
     assert prompt.startswith(
@@ -232,7 +234,7 @@ def test_preview_under_text_shows_the_tools_described_after_the_system_prompt(
 def test_preview_with_a_memory_tool_set_shows_a_sample_note(api: TestClient) -> None:
     v1 = versions(api)[0]
 
-    shown = preview(api, draft_from(v1, tool_set="bare+memory"))
+    shown = preview(api, draft_from(v1, tools=["submit_move", "write_note"]))
 
     assert shown["turn_message"].endswith(
         "\n\nYour note from your previous turn:\nPlan: develop the kingside and castle."
@@ -242,7 +244,24 @@ def test_preview_with_a_memory_tool_set_shows_a_sample_note(api: TestClient) -> 
 @pytest.mark.parametrize(
     ("changes", "reason"),
     [
-        ({"tool_set": "everything"}, "Unknown Tool set: everything"),
+        (
+            {"tools": ["get_board", "try_move"]},
+            "A Harness version must offer submit_move: without it an Agent cannot play.",
+        ),
+        (
+            {"tools": []},
+            "A Harness version must offer submit_move: without it an Agent cannot play.",
+        ),
+        (
+            {"tools": ["submit_move", "best_move"]},
+            "Unknown Tool: best_move. The Tools are submit_move, get_board, get_legal_moves, "
+            "get_move_history, get_game_state, try_move, get_square_info, write_note, "
+            "lookup_opening.",
+        ),
+        (
+            {"tools": ["submit_move", "try_move", "try_move"]},
+            "The Tool try_move is listed more than once.",
+        ),
         (
             {"turn_message_template": "Position: {position}"},
             "The Turn message template has an unknown placeholder: {position}",
@@ -312,6 +331,60 @@ def test_the_diff_of_two_versions_shows_changed_texts_side_by_side_and_a_setting
     ]
 
 
+def save_with(api: TestClient, name: str, tools: list[str]) -> dict[str, Any]:
+    """A new version made from native-bare-v1 that offers ``tools``."""
+    response = api.post(
+        "/api/harness-versions", json=draft_from(versions(api)[0], name=name, tools=tools)
+    )
+    assert response.status_code == 201, response.text
+    saved: dict[str, Any] = response.json()
+    return saved
+
+
+def test_the_seeded_versions_offer_the_tools_of_their_tool_set(api: TestClient) -> None:
+    assert [(v["tool_set"], v["tools"]) for v in versions(api)] == [
+        ("bare", ["submit_move"]),
+        ("bare", ["submit_move"]),
+    ]
+
+
+def test_tools_chosen_one_by_one_are_stored_in_the_fixed_order_as_a_custom_set(
+    api: TestClient,
+) -> None:
+    saved = save_with(api, "one-tool-v1", ["write_note", "try_move", "submit_move"])
+
+    assert saved["tools"] == ["submit_move", "try_move", "write_note"]
+    assert saved["tool_set"] == "custom"
+    assert versions(api)[2] == saved
+
+
+def test_a_choice_equal_to_a_preset_keeps_the_presets_name(api: TestClient) -> None:
+    saved = save_with(api, "notes-v1", ["write_note", "submit_move"])
+
+    assert saved["tools"] == ["submit_move", "write_note"]
+    assert saved["tool_set"] == "bare+memory"
+
+
+def test_preview_sends_exactly_the_chosen_tools(api: TestClient) -> None:
+    shown = preview(api, draft_from(versions(api)[0], tools=["get_square_info", "submit_move"]))
+
+    assert shown["function_names"] == ["submit_move", "get_square_info"]
+
+
+def test_the_diff_shows_which_tools_differ(api: TestClient) -> None:
+    left = save_with(api, "left", ["submit_move", "get_board", "try_move"])
+    right = save_with(api, "right", ["submit_move", "try_move", "lookup_opening"])
+
+    diff = api.get(f"/api/harness-versions/{left['id']}/diff/{right['id']}").json()
+
+    assert diff["tools"] == [
+        {"name": "submit_move", "left": True, "right": True, "changed": False},
+        {"name": "get_board", "left": True, "right": False, "changed": True},
+        {"name": "try_move", "left": True, "right": True, "changed": False},
+        {"name": "lookup_opening", "left": False, "right": True, "changed": True},
+    ]
+
+
 def test_a_version_exports_as_a_json_file(api: TestClient) -> None:
     v2 = versions(api)[1]
 
@@ -322,7 +395,7 @@ def test_a_version_exports_as_a_json_file(api: TestClient) -> None:
         'attachment; filename="harness-version-native-bare-v2.json"'
     )
     exported = response.json()
-    assert exported["format"] == "kingsturn.harness-version/1"
+    assert exported["format"] == "kingsturn.harness-version/2"
     assert {k: v for k, v in exported.items() if k != "format"} == v2
 
 

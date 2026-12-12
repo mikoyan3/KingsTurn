@@ -35,7 +35,7 @@ HARNESS_DRAFT_FIELDS = (
     "system_prompt",
     "turn_message_template",
     "no_tool_call_reminder",
-    "tool_set",
+    "tools",
     "tool_call_protocol",
     "temperature",
     "reasoning_effort",

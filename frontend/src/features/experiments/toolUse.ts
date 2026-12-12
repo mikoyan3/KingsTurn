@@ -1,7 +1,7 @@
 import type { AgentRow } from './agentRows.ts'
 import type { LeaderboardRow } from './api.ts'
 import type { OfferedTools } from './offeredTools.ts'
-import { inToolOrder } from './toolNames.ts'
+import { inToolOrder } from '@/shared/lib/toolNames.ts'
 
 /** An Agent's calls of `tool` per Turn; `null` without a Turn, as there is nothing to divide by. */
 export function callRate(row: LeaderboardRow, tool: string): number | null {

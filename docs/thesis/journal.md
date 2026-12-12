@@ -18,6 +18,36 @@ Entry template:
 
 ---
 
+## 2026-12-12 — Tools chosen one by one (#220, spec #207)
+
+**Built:** A new Harness version has a switch for every Tool, with the old Tool sets as presets. The list of Tools is
+stored with the version and reaches the Tool server, the comparison, both exports and the analysis notebook.
+
+**Why this way:**
+
+- **The old experiments come first.** Before any code changed, the twelve Tool sets were captured: every definition a
+  Model was offered and every Tool's answer in one position. The presets must match that file byte for byte, so
+  "the refactor changed nothing" is a test, not a claim.
+- **The list is the truth, the name is a label.** A Game offers the list. The name is kept because the thesis speaks of
+  `bare` and `observe`, and it is stored so that a later preset cannot rename an old version.
+- **One fixed order.** The order of the Tools is part of what the Model reads. It is never the researcher's choice, or
+  two versions with the same Tools could differ for a hidden reason (research design §25).
+
+**Surprises / problems:**
+
+- **The rollout has a gap that no schema can close.** The previous release reads and adds versions on the new schema, but
+  it cannot play a `custom` one. Such a Game would be aborted if that release claimed it in the few minutes both run.
+- **A name that hides a difference.** With the Tool set as a row in the settings, two different custom choices compared as
+  "custom" and "custom", unchanged. The comparison now lists the Tools instead.
+
+**AI-assisted development notes:** `/implement`, tests first at the HTTP API and the rendered app. The form was checked
+in the browser against the migrated local database; no version was saved there, because a version cannot be deleted.
+
+**Open questions:** which single Tools are worth their own Harness version? `try_move` and `get_square_info` were the
+reason for this change. Llama can only be compared on them under the `text` protocol.
+
+---
+
 ## 2026-12-12 — Tool use in plain words, and cost (#219, spec #207)
 
 **Built:** The tool-use tile is a heatmap with plain Tool names that lists every Tool the Agents were offered. Opened, it

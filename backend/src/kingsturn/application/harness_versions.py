@@ -6,9 +6,10 @@ a "what changed and why" note; it is stored as a new version linked to the one i
 Preview renders exactly what a Model would receive for a sample position: the system prompt (under
 ``text``, followed by the protocol and the Tools, as the Agent loop builds it) and the Turn message.
 A draft is stored only if it can be previewed, so a version that could never be played (an unknown
-Tool set, a template that does not render) is refused before it exists.
+Tool, a template that does not render) is refused before it exists.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from uuid import UUID, uuid4
 
@@ -20,7 +21,7 @@ from kingsturn.application.ports.harness_versions import (
     HarnessVersionEntry,
     HarnessVersionRepository,
 )
-from kingsturn.application.ports.tools import WRITE_NOTE, ToolServer
+from kingsturn.application.ports.tools import ToolServer
 from kingsturn.application.text_protocol import text_system_prompt
 from kingsturn.application.turn_tools import BoardTurnTools
 from kingsturn.domain.harness import (
@@ -31,11 +32,12 @@ from kingsturn.domain.harness import (
     render_turn_message,
 )
 from kingsturn.domain.sides import side_name
+from kingsturn.domain.tools import WRITE_NOTE, InvalidToolChoice, ToolChoice, choose_tools
 
 SAMPLE_MOVES = ("e4", "e5", "Nf3")
 """The preview's sample position: after 1. e4 e5 2. Nf3, Black to move."""
 SAMPLE_NOTE = "Plan: develop the kingside and castle."
-"""The Note shown in the preview when the Tool set lets the Agent write one (``write_note``)."""
+"""The Note shown in the preview when the Tools let the Agent write one (``write_note``)."""
 
 
 class InvalidHarnessVersion(Exception):  # noqa: N818 - domain wording
@@ -67,13 +69,21 @@ def sample_board() -> chess.Board:
     return board
 
 
+def tools_of_draft(chosen: Sequence[str], tool_server: ToolServer) -> ToolChoice:
+    """A draft's Tools as a version stores them. Raises ``InvalidHarnessVersion``."""
+    try:
+        return choose_tools(chosen, tool_server.tool_names)
+    except InvalidToolChoice as error:
+        raise InvalidHarnessVersion(str(error)) from error
+
+
 async def preview_harness_version(draft: HarnessVersion, tool_server: ToolServer) -> HarnessPreview:
     """The exact prompts of ``draft`` in the sample position. Raises ``InvalidHarnessVersion``."""
     board = sample_board()
     try:
-        async with tool_server.open(BoardTurnTools(board), draft.tool_set) as session:
+        async with tool_server.open(BoardTurnTools(board), draft.tools) as session:
             functions = session.functions
-    except ValueError as error:  # the Tool server knows no such Tool set
+    except ValueError as error:  # the Tool server has no such Tool
         raise InvalidHarnessVersion(str(error)) from error
     names = tuple(function.name for function in functions)
     situation = TurnSituation(

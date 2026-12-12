@@ -1,7 +1,8 @@
 import { useId, useState, type ReactElement } from 'react'
-import { type DiffRow, type HarnessVersion, useHarnessDiff } from '../api.ts'
+import { type DiffRow, type HarnessDiff, type HarnessVersion, useHarnessDiff } from '../api.ts'
 import { Label } from '@/shared/ui/label.tsx'
 import { NativeSelect, NativeSelectOption } from '@/shared/ui/native-select.tsx'
+import { toolName } from '@/shared/lib/toolNames.ts'
 import { cn } from '@/shared/lib/utils.ts'
 
 const LABELS: Record<string, string> = {
@@ -10,7 +11,6 @@ const LABELS: Record<string, string> = {
   no_tool_call_reminder: 'Reminder when no tool is called',
   name: 'Name',
   tool_call_protocol: 'Tool-call protocol',
-  tool_set: 'Tool set',
   temperature: 'Temperature',
   reasoning_effort: 'Reasoning effort',
   max_model_calls: 'Model calls',
@@ -82,6 +82,34 @@ function TextDiffTable({ field, rows }: Readonly<{ field: string; rows: readonly
   )
 }
 
+/** Every Tool either version offers, and which of the two does (#220). */
+function ToolDiffTable({ left, right, tools }: Readonly<HarnessDiff>) {
+  return (
+    <table aria-label="Tools" className="w-full text-sm">
+      <caption className="mb-1 text-left font-medium">Tools</caption>
+      <thead>
+        <tr className="text-left text-muted-foreground">
+          <th scope="col">Tool</th>
+          <th scope="col">{left.name}</th>
+          <th scope="col">{right.name}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {tools.map((tool) => (
+          <tr key={tool.name} className={cn(tool.changed && 'font-medium')}>
+            <th scope="row" className="text-left font-normal" title={tool.name}>
+              {toolName(tool.name)}
+              {tool.changed && <span className="sr-only"> (changed)</span>}
+            </th>
+            <td>{tool.left ? 'offered' : 'not offered'}</td>
+            <td>{tool.right ? 'offered' : 'not offered'}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
 function display(value: string | number | null): string {
   return value === null ? '—' : String(value)
 }
@@ -146,6 +174,7 @@ export function HarnessComparison({
               </p>
             ),
           )}
+          <ToolDiffTable {...diff.data} />
           <table aria-label="Settings" className="w-full text-sm">
             <caption className="mb-1 text-left font-medium">Settings</caption>
             <thead>

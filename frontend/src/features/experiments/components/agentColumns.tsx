@@ -1,6 +1,7 @@
 import { createColumnHelper } from '@tanstack/react-table'
 import type { Experiment } from '../api.ts'
 import type { DataTableColumns, DataTableFeatures } from '@/shared/components/dataTableFeatures.ts'
+import { offeredToolsText } from '@/shared/lib/toolNames.ts'
 
 type Agent = Experiment['agents'][number]
 
@@ -23,11 +24,10 @@ export const agentColumns: DataTableColumns<Agent> = column.columns([
     header: 'AI setup',
     enableSorting: false,
   }),
-  column.accessor((agent) => agent.harness_version.tool_set, {
-    id: 'tool_set',
-    header: 'Tool set',
+  column.accessor((agent) => offeredToolsText(agent.harness_version), {
+    id: 'tools',
+    header: 'Tools',
     enableSorting: false,
-    meta: { cellClassName: 'font-mono' },
   }),
   column.accessor((agent) => agent.harness_version.tool_call_protocol, {
     id: 'protocol',

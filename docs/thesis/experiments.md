@@ -336,6 +336,27 @@ A Tool set's name is its base set followed by its optional layers, Memory first:
 `observe+book`, `calculate+memory+book`, and so on (twelve names). The layers' Tools come after the base
 set's, in that order.
 
+### Tools chosen one by one (2026-12-12, #220, ADR-0036)
+
+A Harness version stores its own list of Tools; the twelve Tool sets above are presets.
+
+- **Any combination with `submit_move` can be played.** Its Tools are always offered in one order:
+  `submit_move`, `get_board`, `get_legal_moves`, `get_move_history`, `get_game_state`, `try_move`,
+  `get_square_info`, `write_note`, `lookup_opening`. Every preset already had that order.
+- **The name.** `tool_set` is the preset's name if the list equals one, else `custom`. To tell two custom
+  choices apart, read `tools`.
+- **Versions.** A Tool's name, description, arguments and result texts are the same in every choice, so a custom
+  choice uses the current version of each Tool: version 2 for `get_game_state` and `try_move`, version 1 for
+  the others.
+- **Nothing changed for existing versions.** The presets offer the same definitions and give the same result
+  texts as the old Tool sets, byte for byte (`backend/tests/test_tool_presets.py`, against a capture made
+  before the change). Migration `0016` added the list to the stored versions from their Tool set; no other
+  field changed, and no Game did.
+- **Comparisons.** Two versions measure the effect of one Tool only if that Tool is the only difference. Put it in
+  the Change note.
+- **Limit under `native`.** Llama-3.3-70B-Instruct accepts no more than one Tool there (see above), so every
+  choice beyond `submit_move` needs the `text` protocol for it.
+
 ### Tool set version 1: what the Model is offered and told (#22)
 
 A Tool set's version covers the Tool names, descriptions and argument schemas the Model is offered **and**
@@ -379,7 +400,7 @@ Result texts (plain labelled text, decided 2026-12-07; examples are the test pos
 Calls that change nothing and are never counted against the Turn budget: a `try_move` with an illegal move
 (`Not a legal move: <reason>`) and a square that is not a square (`Not a square: e9. Give a square such as
 e2.`). Both are valid tool calls, not Illegal move attempts: no move was submitted. A call to a Tool outside
-the Harness version's Tool set is a Malformed tool call, as any unknown tool is.
+the Harness version's Tools is a Malformed tool call, as any unknown tool is.
 
 **Standalone mode.** `python -m kingsturn.adapters.mcp --tool-set calculate --fen "<FEN>" --moves e2e4 …`
 serves the same Tools over stdio for one fixed position (the moves give history and repetitions). The
@@ -541,8 +562,11 @@ explained, and the entry for it here should quote it.
 
 The two seeded notes were written after the fact by migration `0013`, from the seed's own description.
 A version can be downloaded as JSON (`GET /api/harness-versions/{id}/export`) for the reproducibility
-appendix; the file's `format` field is `kingsturn.harness-version/1`, and any change to its shape bumps it.
-A version is saved only if its preview renders: the Tool set must exist and the Turn message template may
+appendix; the file's `format` field is `kingsturn.harness-version/2`, and any change to its shape bumps it. Format 2
+(2026-12-12, #220) added `tools`, the list of Tools in the order they are offered. In format 1 the Tools are
+those of `tool_set`.
+A version is saved only if its preview renders: its Tools must be served, each listed once
+and with `submit_move` among them, and the Turn message template may
 use only `{fen}`, `{side_to_move}`, `{move_number}` and `{opponent_last_move}`.
 
 ### Length limits on Harness content (2026-12-09, #152)
@@ -1117,7 +1141,11 @@ The input to all thesis analysis (product design §8, research design §21): one
 "Download Export bundle" on the Experiment screen (`GET /api/experiments/{id}/export`). The notebooks in
 `analysis/` read it.
 
-### Format `kingsturn.experiment/1` (2026-12-09, #34)
+### Format `kingsturn.experiment/2` (2026-12-12, #220; format 1 from 2026-12-09, #34)
+
+Format 2 added `tools` to each entry of `harness_versions` in `experiment.json`: the Tools in the order they are
+offered. `tool_set` is the preset's name, or `custom`. Nothing else changed, so a notebook that does not read
+the Tools reads both formats. In a format 1 bundle the Tools are those of `tool_set`.
 
 The `format` field of `experiment.json` names the format; any change to a file or column bumps it.
 

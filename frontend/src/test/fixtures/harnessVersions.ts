@@ -15,6 +15,7 @@ export const v1: HarnessVersion = {
   turn_message_template: 'Position (FEN): {fen}\nYou play {side_to_move}.',
   no_tool_call_reminder: 'Call the submit_move tool.',
   tool_set: 'bare',
+  tools: ['submit_move'],
   tool_call_protocol: 'native',
   temperature: 1,
   reasoning_effort: null,

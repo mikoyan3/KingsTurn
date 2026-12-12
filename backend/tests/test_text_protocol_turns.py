@@ -22,6 +22,7 @@ from kingsturn.application.ports.model_client import (
     UserMessage,
 )
 from kingsturn.domain.harness import Agent, HarnessVersion, ToolCallProtocol, TurnBudget
+from kingsturn.domain.tools import TOOL_PRESETS
 from kingsturn.domain.turns import (
     ForfeitReason,
     ToolCallRecord,
@@ -43,6 +44,7 @@ def text_agent(tool_set: str = "bare", **budget: int) -> Agent:
         turn_message_template="{fen}",
         no_tool_call_reminder=REMINDER,
         tool_set=tool_set,
+        tools=TOOL_PRESETS[tool_set],
         tool_call_protocol=ToolCallProtocol.TEXT,
         temperature=1.0,
         reasoning_effort=None,

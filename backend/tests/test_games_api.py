@@ -15,7 +15,7 @@ scripted per model call; Turns alternate White, Black, so one script serves both
 
 import json
 import logging
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -142,6 +142,7 @@ def test_the_seeded_experiment_has_two_agents_on_the_native_bare_harness(api: Ap
     harness = experiment["agents"][0]["harness_version"]
     assert harness["name"] == "native-bare-v1"
     assert harness["tool_set"] == "bare"
+    assert harness["tools"] == ["submit_move"]
     assert harness["tool_call_protocol"] == "native"
     assert harness["turn_budget"] == {
         "max_model_calls": 15,
@@ -386,11 +387,11 @@ def add_test_experiment(
     database: Database,
     harness_name: str,
     *,
-    tool_set: str = "bare",
+    tools: Sequence[str] = ("submit_move",),
     protocol: str = "native",
 ) -> None:
     """An Experiment whose two Agents play under a copy of native-bare-v1 named ``harness_name``,
-    with the given Tool set and Tool-call protocol. Test setup only: no seeded Harness version uses
+    with the given Tools and Tool-call protocol. Test setup only: no seeded Harness version uses
     the Memory layer or the ``text`` protocol yet.
 
     The Harness version is made through ``POST /api/harness-versions`` (#160), so the test does
@@ -402,11 +403,11 @@ def add_test_experiment(
         "/api/harness-versions",
         json={
             **{field: bare[field] for field in HARNESS_DRAFT_FIELDS},
-            "tool_set": tool_set,
+            "tools": list(tools),
             "tool_call_protocol": protocol,
             "name": harness_name,
             "based_on_id": bare["id"],
-            "change_note": f"Test setup: the {tool_set} Tool set under the {protocol} protocol.",
+            "change_note": f"Test setup: {', '.join(tools)} under the {protocol} protocol.",
         },
     )
     assert response.status_code == 201, response.text
@@ -431,7 +432,9 @@ def add_test_experiment(
 def test_a_note_is_shown_in_the_same_agents_next_turn_and_served_on_both_turns(
     api: AppClient, fake: FakeModelClient, database: Database
 ) -> None:
-    add_test_experiment(api, database, "native-bare-memory-test", tool_set="bare+memory")
+    add_test_experiment(
+        api, database, "native-bare-memory-test", tools=("submit_move", "write_note")
+    )
     note = "Plan: push the g-pawn next."
     fake.add(
         Reply(tool_calls=(tool_call("write_note", {"text": note}, "call_note"),)),
@@ -455,6 +458,22 @@ def test_a_note_is_shown_in_the_same_agents_next_turn_and_served_on_both_turns(
     for turn in (black_1, white_2, black_2):
         assert turn["note_written"] is None
         assert turn["note_truncated"] is None
+
+
+def test_a_game_is_played_with_tools_chosen_one_by_one(
+    api: AppClient, fake: FakeModelClient, database: Database
+) -> None:
+    add_test_experiment(api, database, "only-try-move", tools=("submit_move", "try_move"))
+    fake.add(
+        Reply(tool_calls=(tool_call("try_move", {"move": "f3"}, "call_try"),)),
+        *(submit_move(move) for move in FOOLS_MATE),
+    )
+
+    game = start_game(api, harness="only-try-move")
+
+    assert (game["status"], game["termination"]) == ("finished", "checkmate")
+    assert [function.name for function in fake.requests[0].functions] == ["submit_move", "try_move"]
+    assert game["turns"][0]["tool_calls"][0]["validity"] == "valid"
 
 
 # --- the ``text`` Tool-call protocol (#24) ------------------------------------------------------

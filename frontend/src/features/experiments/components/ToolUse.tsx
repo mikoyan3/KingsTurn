@@ -1,8 +1,8 @@
 import type { ReactElement } from 'react'
 import { agentRows } from '../agentRows.ts'
 import type { Experiment, ExperimentResults } from '../api.ts'
-import { couldOnlyPlay, type OfferedTools } from '../offeredTools.ts'
-import { toolName } from '../toolNames.ts'
+import { couldOnlyPlay, offeredTools } from '../offeredTools.ts'
+import { toolName } from '@/shared/lib/toolNames.ts'
 import { calledWithoutOffer, toolsOf } from '../toolUse.ts'
 import { OnlyPlayed } from './OnlyPlayed.tsx'
 import { ToolRoutines } from './ToolRoutines.tsx'
@@ -12,17 +12,16 @@ import { ToolUseHeatmap } from './ToolUseHeatmap.tsx'
 export function ToolUse({
   experiment,
   results,
-  offered,
 }: Readonly<{
   experiment: Experiment
   results: ExperimentResults
-  offered: OfferedTools
 }>): ReactElement {
   const rows = agentRows(experiment.agents, results)
+  const offered = offeredTools(experiment)
   const withoutOffer = calledWithoutOffer(rows, offered)
   return (
     <div className="flex flex-col gap-8">
-      {couldOnlyPlay(experiment, offered) ? (
+      {couldOnlyPlay(experiment) ? (
         <div>
           <OnlyPlayed />
           {withoutOffer.length > 0 && (
@@ -36,8 +35,6 @@ export function ToolUse({
           <p className="text-sm text-muted-foreground">
             Calls of each Tool per Turn. A stronger colour means more calls. Calls skipped after the
             Move are not counted.
-            {offered.size < experiment.agents.length &&
-              ' Tools that were offered but never called may be missing: the Tools of some Agents could not be read.'}
           </p>
           <ToolUseHeatmap
             rows={rows}

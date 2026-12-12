@@ -197,7 +197,7 @@ def test_experiment_json_holds_the_whole_configuration(api: AppClient) -> None:
 
     experiment = json.loads(download(api)["experiment.json"])
 
-    assert experiment["format"] == "kingsturn.experiment/1"
+    assert experiment["format"] == "kingsturn.experiment/2"
     assert experiment["id"] == str(EXPERIMENT_ID)
     assert experiment["name"] == served["name"]
     assert experiment["spending_cap_usd"] == "10.00"

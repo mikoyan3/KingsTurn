@@ -2,6 +2,7 @@ import type { ReactElement } from 'react'
 import { type HarnessVersion, harnessExportUrl } from '../api.ts'
 import { Button, buttonVariants } from '@/shared/ui/button.tsx'
 import { formatDate } from '@/shared/lib/format.ts'
+import { offeredToolsText } from '@/shared/lib/toolNames.ts'
 
 /** Every Harness version, oldest first, with its change note and the version it was made from. */
 export function HarnessVersionList({
@@ -22,7 +23,7 @@ export function HarnessVersionList({
               ? `First version, ${formatDate(version.created_at)}`
               : `Made from ${names.get(version.based_on_id) ?? 'an unknown version'} on ${formatDate(version.created_at)}`}
             {' · '}
-            {version.tool_call_protocol} · Tool set {version.tool_set}
+            {version.tool_call_protocol} · {offeredToolsText(version)}
           </p>
           {version.change_note && <p className="mt-2 text-sm">{version.change_note}</p>}
           <div className="mt-3 flex gap-2">

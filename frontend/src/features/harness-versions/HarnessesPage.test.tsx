@@ -3,12 +3,26 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { delay } from 'msw'
 import { http, HttpResponse } from 'msw/http'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from '@/app/App.tsx'
 import { v1, v2 } from '@/test/fixtures/harnessVersions.ts'
 import { problem } from '@/test/fixtures/problems.ts'
 import { nth } from '@/test/nth.ts'
 import { recordRequests, server } from '@/test/server.ts'
+
+// A Radix Switch in a form watches its size, which jsdom cannot. Only here: Recharts draws nothing in
+// tests when there is a ResizeObserver that never reports.
+beforeEach(() => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe = vi.fn()
+      unobserve = vi.fn()
+      disconnect = vi.fn()
+    },
+  )
+  return () => vi.unstubAllGlobals()
+})
 
 // The default handlers (`@/test/server.ts`) serve `v1` and `v2` as the Harness versions.
 function openHarnesses() {
@@ -68,32 +82,108 @@ describe('Harnesses', () => {
       v2.turn_message_template,
     )
     expect(within(form).getByLabelText('Tool-call protocol')).toHaveValue('native')
-    expect(within(form).getByLabelText('Tool set')).toHaveValue('bare')
+    expect(await within(form).findByLabelText('Start from a preset')).toHaveValue('bare')
     expect(within(form).getByLabelText('Temperature')).toHaveValue(1)
     expect(within(form).getByLabelText('Reasoning effort')).toHaveValue('')
     expect(within(form).getByLabelText('Illegal move attempts')).toHaveValue(5)
     expect(within(form).getByLabelText('What changed and why')).toHaveValue('')
   })
 
-  it('offers the Tool sets the API serves, in its order', async () => {
+  /** Opens "New version from this" of `name` and waits for its Tools. */
+  async function openForm(name: string) {
     const user = userEvent.setup()
     openHarnesses()
-    await user.click(
-      await screen.findByRole('button', { name: 'New version from this (native-bare-v2)' }),
-    )
+    await user.click(await screen.findByRole('button', { name: `New version from this (${name})` }))
+    return { user, tools: await screen.findByRole('list', { name: 'Tools' }) }
+  }
 
-    const select = screen.getByLabelText('Tool set')
-    await within(select).findByRole('option', { name: 'scouting' })
+  /** The label of each of these switches. */
+  const labels = (switches: HTMLElement[]) =>
+    switches.map((control) => (control as HTMLButtonElement).labels[0]?.textContent)
+
+  /** The Tools that are switched on, by name. */
+  const switchedOn = (tools: HTMLElement) =>
+    labels(within(tools).getAllByRole('switch', { checked: true }))
+
+  it('lists every Tool the API serves with its own switch and a plain description', async () => {
+    const { tools } = await openForm('native-bare-v2')
+
+    expect(labels(within(tools).getAllByRole('switch'))).toEqual([
+      'Play a move',
+      'See the board',
+      'List legal moves',
+      'Test a move',
+      'scout_square',
+    ])
+    expect(switchedOn(tools)).toEqual(['Play a move'])
+    expect(within(tools).getByRole('switch', { name: 'Test a move' })).toHaveAccessibleDescription(
+      /without playing it/,
+    )
+  })
+
+  it('describes a Tool it has no words for as the Model is told', async () => {
+    const { tools } = await openForm('native-bare-v2')
+
+    expect(within(tools).getByRole('switch', { name: 'scout_square' })).toHaveAccessibleDescription(
+      'Describe one square.',
+    )
+  })
+
+  it('never lets "Play a move" be switched off', async () => {
+    const { tools } = await openForm('native-bare-v2')
+
+    const play = within(tools).getByRole('switch', { name: 'Play a move' })
+    expect(play).toBeChecked()
+    expect(play).toBeDisabled()
+    expect(play).toHaveAccessibleDescription(/Always on/)
+  })
+
+  it('offers the presets above the list, and choosing one sets the switches', async () => {
+    const { user, tools } = await openForm('native-bare-v2')
+    const preset = screen.getByLabelText('Start from a preset')
     expect(
-      within(select)
+      within(preset)
         .getAllByRole('option')
         .map((option) => option.textContent),
     ).toEqual(['bare', 'observe', 'scouting'])
+
+    await user.selectOptions(preset, 'observe')
+
+    expect(switchedOn(tools)).toEqual(['Play a move', 'See the board', 'List legal moves'])
   })
 
-  it("keeps the draft's Tool set and says so while the Tool sets load", async () => {
+  it('names the choice after the preset it equals, and calls any other one custom', async () => {
+    const { user, tools } = await openForm('native-bare-v2')
+    const preset = screen.getByLabelText('Start from a preset')
+
+    await user.click(within(tools).getByRole('switch', { name: 'List legal moves' }))
+    expect(preset).toHaveDisplayValue('custom')
+
+    await user.click(within(tools).getByRole('switch', { name: 'See the board' }))
+    expect(preset).toHaveDisplayValue('observe')
+  })
+
+  it('saves the Tools that are switched on', async () => {
+    let sent: unknown
     server.use(
-      http.get('/api/tool-sets', async () => {
+      http.post('/api/harness-versions', async ({ request }) => {
+        sent = await request.json()
+        return HttpResponse.json(v2, { status: 201 })
+      }),
+    )
+    const { user, tools } = await openForm('native-bare-v2')
+
+    await user.click(within(tools).getByRole('switch', { name: 'Test a move' }))
+    await user.type(screen.getByLabelText('What changed and why'), 'Only try_move.')
+    await user.click(screen.getByRole('button', { name: 'Save new version' }))
+
+    await screen.findByText(/^Saved/)
+    expect(sent).toMatchObject({ tools: ['submit_move', 'try_move'] })
+  })
+
+  it('says so while the Tools load', async () => {
+    server.use(
+      http.get('/api/tools', async () => {
         await delay('infinite')
         return HttpResponse.json(null)
       }),
@@ -104,58 +194,57 @@ describe('Harnesses', () => {
       await screen.findByRole('button', { name: 'New version from this (native-bare-v2)' }),
     )
 
-    expect(screen.getByLabelText('Tool set')).toHaveValue('bare')
-    expect(screen.getByText('Loading the Tool sets…')).toHaveRole('status')
+    expect(screen.getByText('Loading the Tools…')).toHaveRole('status')
   })
 
-  it("keeps the draft's Tool set and shows why when the Tool sets fail to load", async () => {
-    server.use(http.get('/api/tool-sets', () => problem(500, 'internal_error', 'Unexpected error')))
-    const user = userEvent.setup()
-    openHarnesses()
-    await user.click(
-      await screen.findByRole('button', { name: 'New version from this (native-bare-v2)' }),
-    )
+  it.each(['/api/tools', '/api/tool-sets'])(
+    'shows why the Tools cannot be changed when %s fails, and which ones it keeps',
+    async (path) => {
+      server.use(http.get(path, () => problem(500, 'internal_error', 'Unexpected error')))
+      const user = userEvent.setup()
+      openHarnesses()
+      await user.click(
+        await screen.findByRole('button', { name: 'New version from this (native-bare-v2)' }),
+      )
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'The Tool sets could not be loaded: Something went wrong on the server.',
-    )
-    expect(screen.getByLabelText('Tool set')).toHaveValue('bare')
-  })
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent(
+        'The Tools could not be loaded: Something went wrong on the server.',
+      )
+      expect(alert).toHaveTextContent('This version keeps its Tools: Play a move.')
+    },
+  )
 
-  it('lists the Tools of the chosen Tool set', async () => {
-    const user = userEvent.setup()
-    openHarnesses()
-    await user.click(
-      await screen.findByRole('button', { name: 'New version from this (native-bare-v2)' }),
-    )
-    await screen.findByRole('option', { name: 'scouting' })
-
-    await user.selectOptions(screen.getByLabelText('Tool set'), 'scouting')
-
-    const tools = screen.getByRole('list', { name: 'Tools of scouting' })
-    expect(
-      within(tools)
-        .getAllByRole('listitem')
-        .map((tool) => tool.textContent),
-    ).toEqual(['submit_move: Submit your chess move.', 'scout_square: Describe one square.'])
-  })
-
-  it('keeps a Tool set that is no longer served and says that it cannot be saved', async () => {
+  it('keeps a Tool that is no longer served and asks to switch it off', async () => {
     server.use(
-      http.get('/api/harness-versions', () => HttpResponse.json([{ ...v1, tool_set: 'retired' }])),
+      http.get('/api/harness-versions', () =>
+        HttpResponse.json([{ ...v1, tool_set: 'custom', tools: ['submit_move', 'retired'] }]),
+      ),
     )
-    const user = userEvent.setup()
-    openHarnesses()
-    await user.click(
-      await screen.findByRole('button', { name: 'New version from this (native-bare-v1)' }),
+    const { user, tools } = await openForm('native-bare-v1')
+    const retired = within(tools).getByRole('switch', { name: 'retired' })
+    expect(retired).toBeChecked()
+    expect(retired).toHaveAccessibleDescription(
+      'No longer available. Switch it off to save this version.',
     )
-    await screen.findByRole('option', { name: 'scouting' })
 
-    const select = screen.getByLabelText('Tool set')
-    expect(select).toHaveValue('retired')
-    expect(select).toHaveAccessibleDescription(
-      'The Tool set retired is no longer served. Choose another to save this version.',
+    await user.click(retired)
+
+    expect(switchedOn(tools)).toEqual(['Play a move'])
+  })
+
+  it('names the Tools of a custom choice in the list of versions', async () => {
+    server.use(
+      http.get('/api/harness-versions', () =>
+        HttpResponse.json([v1, { ...v2, tool_set: 'custom', tools: ['submit_move', 'try_move'] }]),
+      ),
     )
+    openHarnesses()
+
+    const list = await screen.findByRole('list', { name: 'Harness versions' })
+    const [first, second] = within(list).getAllByRole('listitem')
+    expect(first).toHaveTextContent('Tool set bare')
+    expect(second).toHaveTextContent('Custom Tools: Play a move, Test a move')
   })
 
   it('does not save a new version without a change note', async () => {
@@ -221,7 +310,7 @@ describe('Harnesses', () => {
       system_prompt: v2.system_prompt,
       turn_message_template: v2.turn_message_template,
       no_tool_call_reminder: v2.no_tool_call_reminder,
-      tool_set: v2.tool_set,
+      tools: v2.tools,
       tool_call_protocol: v2.tool_call_protocol,
       reasoning_effort: v2.reasoning_effort,
       turn_budget: v2.turn_budget,
@@ -317,6 +406,11 @@ describe('Harnesses', () => {
             },
             { field: 'turn_message_template', changed: false, rows: [] },
           ],
+          tools: [
+            { name: 'submit_move', left: true, right: true, changed: false },
+            { name: 'get_board', left: true, right: false, changed: true },
+            { name: 'try_move', left: false, right: true, changed: true },
+          ],
           settings: [
             { field: 'name', left: 'native-bare-v1', right: 'native-bare-v2', changed: true },
             { field: 'temperature', left: 1, right: 1, changed: false },
@@ -342,6 +436,17 @@ describe('Harnesses', () => {
         .map((cell) => cell.textContent),
     ).toEqual(['− Three illegal moves lose the game.', '+ Five illegal moves lose the game.'])
     expect(comparison).toHaveTextContent('Turn message template: unchanged')
+    const tools = within(comparison).getByRole('table', { name: 'Tools' })
+    expect(
+      within(tools)
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) => row.textContent),
+    ).toEqual([
+      'Play a moveofferedoffered',
+      'See the board (changed)offerednot offered',
+      'Test a move (changed)not offeredoffered',
+    ])
     const settings = within(comparison).getByRole('table', { name: 'Settings' })
     const attempts = within(settings).getByRole('row', { name: /Illegal move attempts/ })
     expect(

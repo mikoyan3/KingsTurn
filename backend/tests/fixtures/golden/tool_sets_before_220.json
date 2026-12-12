@@ -1,0 +1,944 @@
+{
+ "bare": {
+  "functions": [
+   {
+    "name": "submit_move",
+    "description": "Submit your chess move in SAN (e.g. Nf3) or UCI (e.g. g1f3). A legal move ends your turn; an illegal one is explained and you may try again.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "move": {
+       "description": "The move in SAN or UCI.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "move"
+     ]
+    }
+   }
+  ],
+  "results": {
+   "submit_move": "Illegal move: e5 is not a legal move: your pawn on e4 is blocked by the black pawn on e5. e5 was already played on move 1."
+  }
+ },
+ "bare+memory": {
+  "functions": [
+   {
+    "name": "submit_move",
+    "description": "Submit your chess move in SAN (e.g. Nf3) or UCI (e.g. g1f3). A legal move ends your turn; an illegal one is explained and you may try again.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "move": {
+       "description": "The move in SAN or UCI.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "move"
+     ]
+    }
+   },
+   {
+    "name": "write_note",
+    "description": "Leave a note of at most 500 characters for your next turn: it is shown in your next turn message, and only there. A later note in the same turn replaces it. Longer text is cut to its first 500 characters.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "text": {
+       "description": "The note.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "text"
+     ]
+    }
+   }
+  ],
+  "results": {
+   "submit_move": "Illegal move: e5 is not a legal move: your pawn on e4 is blocked by the black pawn on e5. e5 was already played on move 1.",
+   "write_note": "Note saved (22 characters). It will be shown in your next turn message."
+  }
+ },
+ "bare+book": {
+  "functions": [
+   {
+    "name": "submit_move",
+    "description": "Submit your chess move in SAN (e.g. Nf3) or UCI (e.g. g1f3). A legal move ends your turn; an illegal one is explained and you may try again.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "move": {
+       "description": "The move in SAN or UCI.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "move"
+     ]
+    }
+   },
+   {
+    "name": "lookup_opening",
+    "description": "Look up the current position in a fixed, published opening book: the name of the opening and the book moves from here, or that the position is not in the book.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "required": []
+    }
+   }
+  ],
+  "results": {
+   "submit_move": "Illegal move: e5 is not a legal move: your pawn on e4 is blocked by the black pawn on e5. e5 was already played on move 1.",
+   "lookup_opening": "In the opening book: C62 Ruy Lopez: Steinitz Defense.\nBook moves (1): d4"
+  }
+ },
+ "bare+memory+book": {
+  "functions": [
+   {
+    "name": "submit_move",
+    "description": "Submit your chess move in SAN (e.g. Nf3) or UCI (e.g. g1f3). A legal move ends your turn; an illegal one is explained and you may try again.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "move": {
+       "description": "The move in SAN or UCI.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "move"
+     ]
+    }
+   },
+   {
+    "name": "write_note",
+    "description": "Leave a note of at most 500 characters for your next turn: it is shown in your next turn message, and only there. A later note in the same turn replaces it. Longer text is cut to its first 500 characters.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "text": {
+       "description": "The note.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "text"
+     ]
+    }
+   },
+   {
+    "name": "lookup_opening",
+    "description": "Look up the current position in a fixed, published opening book: the name of the opening and the book moves from here, or that the position is not in the book.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "required": []
+    }
+   }
+  ],
+  "results": {
+   "submit_move": "Illegal move: e5 is not a legal move: your pawn on e4 is blocked by the black pawn on e5. e5 was already played on move 1.",
+   "write_note": "Note saved (22 characters). It will be shown in your next turn message.",
+   "lookup_opening": "In the opening book: C62 Ruy Lopez: Steinitz Defense.\nBook moves (1): d4"
+  }
+ },
+ "observe": {
+  "functions": [
+   {
+    "name": "submit_move",
+    "description": "Submit your chess move in SAN (e.g. Nf3) or UCI (e.g. g1f3). A legal move ends your turn; an illegal one is explained and you may try again.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "move": {
+       "description": "The move in SAN or UCI.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "move"
+     ]
+    }
+   },
+   {
+    "name": "get_board",
+    "description": "Show the current board as a diagram, White at the bottom.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "required": []
+    }
+   },
+   {
+    "name": "get_legal_moves",
+    "description": "List the legal moves in SAN. Give a square (e.g. e2) to list only the moves of the piece on it.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "square": {
+       "default": "",
+       "description": "Optional square such as e2; leave empty for all legal moves.",
+       "type": "string"
+      }
+     },
+     "required": []
+    }
+   },
+   {
+    "name": "get_move_history",
+    "description": "List the moves played so far in this game, in SAN with move numbers.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "required": []
+    }
+   },
+   {
+    "name": "get_game_state",
+    "description": "Show the side to move, whether it is in check, castling rights, the en passant square, how often this position has occurred, the halfmove clock and material.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "required": []
+    }
+   }
+  ],
+  "results": {
+   "submit_move": "Illegal move: e5 is not a legal move: your pawn on e4 is blocked by the black pawn on e5. e5 was already played on move 1.",
+   "get_board": "  a b c d e f g h\n8 r . b q k b n r 8\n7 p p p . . p p p 7\n6 . . n p . . . . 6\n5 . B . . p . . . 5\n4 . . . . P . . . 4\n3 . . . . . N . . 3\n2 P P P P . P P P 2\n1 R N B Q K . . R 1\n  a b c d e f g h\nWhite to move. Uppercase is White, lowercase is Black, . is empty.",
+   "get_legal_moves": "Legal moves from f3 (5): Nd4, Ng1, Ng5, Nh4, Nxe5",
+   "get_move_history": "1. e4 e5 2. Nf3 Nc6 3. Bb5 d6",
+   "get_game_state": "Side to move: White\nMove number: 4\nIn check: no\nCastling rights: White O-O and O-O-O; Black O-O and O-O-O\nEn passant square: none\nTimes this position has occurred: 1\nHalfmove clock (50-move rule): 0\nMaterial (P=1, N=3, B=3, R=5, Q=9): White 39, Black 39"
+  }
+ },
+ "observe+memory": {
+  "functions": [
+   {
+    "name": "submit_move",
+    "description": "Submit your chess move in SAN (e.g. Nf3) or UCI (e.g. g1f3). A legal move ends your turn; an illegal one is explained and you may try again.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "move": {
+       "description": "The move in SAN or UCI.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "move"
+     ]
+    }
+   },
+   {
+    "name": "get_board",
+    "description": "Show the current board as a diagram, White at the bottom.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "required": []
+    }
+   },
+   {
+    "name": "get_legal_moves",
+    "description": "List the legal moves in SAN. Give a square (e.g. e2) to list only the moves of the piece on it.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "square": {
+       "default": "",
+       "description": "Optional square such as e2; leave empty for all legal moves.",
+       "type": "string"
+      }
+     },
+     "required": []
+    }
+   },
+   {
+    "name": "get_move_history",
+    "description": "List the moves played so far in this game, in SAN with move numbers.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "required": []
+    }
+   },
+   {
+    "name": "get_game_state",
+    "description": "Show the side to move, whether it is in check, castling rights, the en passant square, how often this position has occurred, the halfmove clock and material.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "required": []
+    }
+   },
+   {
+    "name": "write_note",
+    "description": "Leave a note of at most 500 characters for your next turn: it is shown in your next turn message, and only there. A later note in the same turn replaces it. Longer text is cut to its first 500 characters.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "text": {
+       "description": "The note.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "text"
+     ]
+    }
+   }
+  ],
+  "results": {
+   "submit_move": "Illegal move: e5 is not a legal move: your pawn on e4 is blocked by the black pawn on e5. e5 was already played on move 1.",
+   "get_board": "  a b c d e f g h\n8 r . b q k b n r 8\n7 p p p . . p p p 7\n6 . . n p . . . . 6\n5 . B . . p . . . 5\n4 . . . . P . . . 4\n3 . . . . . N . . 3\n2 P P P P . P P P 2\n1 R N B Q K . . R 1\n  a b c d e f g h\nWhite to move. Uppercase is White, lowercase is Black, . is empty.",
+   "get_legal_moves": "Legal moves from f3 (5): Nd4, Ng1, Ng5, Nh4, Nxe5",
+   "get_move_history": "1. e4 e5 2. Nf3 Nc6 3. Bb5 d6",
+   "get_game_state": "Side to move: White\nMove number: 4\nIn check: no\nCastling rights: White O-O and O-O-O; Black O-O and O-O-O\nEn passant square: none\nTimes this position has occurred: 1\nHalfmove clock (50-move rule): 0\nMaterial (P=1, N=3, B=3, R=5, Q=9): White 39, Black 39",
+   "write_note": "Note saved (22 characters). It will be shown in your next turn message."
+  }
+ },
+ "observe+book": {
+  "functions": [
+   {
+    "name": "submit_move",
+    "description": "Submit your chess move in SAN (e.g. Nf3) or UCI (e.g. g1f3). A legal move ends your turn; an illegal one is explained and you may try again.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "move": {
+       "description": "The move in SAN or UCI.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "move"
+     ]
+    }
+   },
+   {
+    "name": "get_board",
+    "description": "Show the current board as a diagram, White at the bottom.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "required": []
+    }
+   },
+   {
+    "name": "get_legal_moves",
+    "description": "List the legal moves in SAN. Give a square (e.g. e2) to list only the moves of the piece on it.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "square": {
+       "default": "",
+       "description": "Optional square such as e2; leave empty for all legal moves.",
+       "type": "string"
+      }
+     },
+     "required": []
+    }
+   },
+   {
+    "name": "get_move_history",
+    "description": "List the moves played so far in this game, in SAN with move numbers.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "required": []
+    }
+   },
+   {
+    "name": "get_game_state",
+    "description": "Show the side to move, whether it is in check, castling rights, the en passant square, how often this position has occurred, the halfmove clock and material.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "required": []
+    }
+   },
+   {
+    "name": "lookup_opening",
+    "description": "Look up the current position in a fixed, published opening book: the name of the opening and the book moves from here, or that the position is not in the book.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "required": []
+    }
+   }
+  ],
+  "results": {
+   "submit_move": "Illegal move: e5 is not a legal move: your pawn on e4 is blocked by the black pawn on e5. e5 was already played on move 1.",
+   "get_board": "  a b c d e f g h\n8 r . b q k b n r 8\n7 p p p . . p p p 7\n6 . . n p . . . . 6\n5 . B . . p . . . 5\n4 . . . . P . . . 4\n3 . . . . . N . . 3\n2 P P P P . P P P 2\n1 R N B Q K . . R 1\n  a b c d e f g h\nWhite to move. Uppercase is White, lowercase is Black, . is empty.",
+   "get_legal_moves": "Legal moves from f3 (5): Nd4, Ng1, Ng5, Nh4, Nxe5",
+   "get_move_history": "1. e4 e5 2. Nf3 Nc6 3. Bb5 d6",
+   "get_game_state": "Side to move: White\nMove number: 4\nIn check: no\nCastling rights: White O-O and O-O-O; Black O-O and O-O-O\nEn passant square: none\nTimes this position has occurred: 1\nHalfmove clock (50-move rule): 0\nMaterial (P=1, N=3, B=3, R=5, Q=9): White 39, Black 39",
+   "lookup_opening": "In the opening book: C62 Ruy Lopez: Steinitz Defense.\nBook moves (1): d4"
+  }
+ },
+ "observe+memory+book": {
+  "functions": [
+   {
+    "name": "submit_move",
+    "description": "Submit your chess move in SAN (e.g. Nf3) or UCI (e.g. g1f3). A legal move ends your turn; an illegal one is explained and you may try again.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "move": {
+       "description": "The move in SAN or UCI.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "move"
+     ]
+    }
+   },
+   {
+    "name": "get_board",
+    "description": "Show the current board as a diagram, White at the bottom.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "required": []
+    }
+   },
+   {
+    "name": "get_legal_moves",
+    "description": "List the legal moves in SAN. Give a square (e.g. e2) to list only the moves of the piece on it.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "square": {
+       "default": "",
+       "description": "Optional square such as e2; leave empty for all legal moves.",
+       "type": "string"
+      }
+     },
+     "required": []
+    }
+   },
+   {
+    "name": "get_move_history",
+    "description": "List the moves played so far in this game, in SAN with move numbers.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "required": []
+    }
+   },
+   {
+    "name": "get_game_state",
+    "description": "Show the side to move, whether it is in check, castling rights, the en passant square, how often this position has occurred, the halfmove clock and material.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "required": []
+    }
+   },
+   {
+    "name": "write_note",
+    "description": "Leave a note of at most 500 characters for your next turn: it is shown in your next turn message, and only there. A later note in the same turn replaces it. Longer text is cut to its first 500 characters.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "text": {
+       "description": "The note.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "text"
+     ]
+    }
+   },
+   {
+    "name": "lookup_opening",
+    "description": "Look up the current position in a fixed, published opening book: the name of the opening and the book moves from here, or that the position is not in the book.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "required": []
+    }
+   }
+  ],
+  "results": {
+   "submit_move": "Illegal move: e5 is not a legal move: your pawn on e4 is blocked by the black pawn on e5. e5 was already played on move 1.",
+   "get_board": "  a b c d e f g h\n8 r . b q k b n r 8\n7 p p p . . p p p 7\n6 . . n p . . . . 6\n5 . B . . p . . . 5\n4 . . . . P . . . 4\n3 . . . . . N . . 3\n2 P P P P . P P P 2\n1 R N B Q K . . R 1\n  a b c d e f g h\nWhite to move. Uppercase is White, lowercase is Black, . is empty.",
+   "get_legal_moves": "Legal moves from f3 (5): Nd4, Ng1, Ng5, Nh4, Nxe5",
+   "get_move_history": "1. e4 e5 2. Nf3 Nc6 3. Bb5 d6",
+   "get_game_state": "Side to move: White\nMove number: 4\nIn check: no\nCastling rights: White O-O and O-O-O; Black O-O and O-O-O\nEn passant square: none\nTimes this position has occurred: 1\nHalfmove clock (50-move rule): 0\nMaterial (P=1, N=3, B=3, R=5, Q=9): White 39, Black 39",
+   "write_note": "Note saved (22 characters). It will be shown in your next turn message.",
+   "lookup_opening": "In the opening book: C62 Ruy Lopez: Steinitz Defense.\nBook moves (1): d4"
+  }
+ },
+ "calculate": {
+  "functions": [
+   {
+    "name": "submit_move",
+    "description": "Submit your chess move in SAN (e.g. Nf3) or UCI (e.g. g1f3). A legal move ends your turn; an illegal one is explained and you may try again.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "move": {
+       "description": "The move in SAN or UCI.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "move"
+     ]
+    }
+   },
+   {
+    "name": "get_board",
+    "description": "Show the current board as a diagram, White at the bottom.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "required": []
+    }
+   },
+   {
+    "name": "get_legal_moves",
+    "description": "List the legal moves in SAN. Give a square (e.g. e2) to list only the moves of the piece on it.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "square": {
+       "default": "",
+       "description": "Optional square such as e2; leave empty for all legal moves.",
+       "type": "string"
+      }
+     },
+     "required": []
+    }
+   },
+   {
+    "name": "get_move_history",
+    "description": "List the moves played so far in this game, in SAN with move numbers.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "required": []
+    }
+   },
+   {
+    "name": "get_game_state",
+    "description": "Show the side to move, whether it is in check, castling rights, the en passant square, how often this position has occurred, the halfmove clock and material.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "required": []
+    }
+   },
+   {
+    "name": "try_move",
+    "description": "Try a move in SAN or UCI without playing it: shows the resulting position as FEN, whether it gives check or mate, and the opponent's legal replies. Does not end your turn.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "move": {
+       "description": "The move in SAN or UCI.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "move"
+     ]
+    }
+   },
+   {
+    "name": "get_square_info",
+    "description": "Show which pieces of each side attack a square (e.g. e4): the attackers and defenders of the piece on it, or who controls it if empty. Pinned pieces and en passant captures are marked.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "square": {
+       "description": "The square, e.g. e4.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "square"
+     ]
+    }
+   }
+  ],
+  "results": {
+   "submit_move": "Illegal move: e5 is not a legal move: your pawn on e4 is blocked by the black pawn on e5. e5 was already played on move 1.",
+   "get_board": "  a b c d e f g h\n8 r . b q k b n r 8\n7 p p p . . p p p 7\n6 . . n p . . . . 6\n5 . B . . p . . . 5\n4 . . . . P . . . 4\n3 . . . . . N . . 3\n2 P P P P . P P P 2\n1 R N B Q K . . R 1\n  a b c d e f g h\nWhite to move. Uppercase is White, lowercase is Black, . is empty.",
+   "get_legal_moves": "Legal moves from f3 (5): Nd4, Ng1, Ng5, Nh4, Nxe5",
+   "get_move_history": "1. e4 e5 2. Nf3 Nc6 3. Bb5 d6",
+   "get_game_state": "Side to move: White\nMove number: 4\nIn check: no\nCastling rights: White O-O and O-O-O; Black O-O and O-O-O\nEn passant square: none\nTimes this position has occurred: 1\nHalfmove clock (50-move rule): 0\nMaterial (P=1, N=3, B=3, R=5, Q=9): White 39, Black 39",
+   "try_move": "After Bxc6+:\nFEN: r1bqkbnr/ppp2ppp/2Bp4/4p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 0 4\nStatus: Black to move, in check.\nBlack's legal replies (4): Bd7, Ke7, Qd7, bxc6",
+   "get_square_info": "e5: Black pawn\nAttacked by White (1): knight f3\nDefended by Black (2): knight c6 (pinned to its king), pawn d6"
+  }
+ },
+ "calculate+memory": {
+  "functions": [
+   {
+    "name": "submit_move",
+    "description": "Submit your chess move in SAN (e.g. Nf3) or UCI (e.g. g1f3). A legal move ends your turn; an illegal one is explained and you may try again.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "move": {
+       "description": "The move in SAN or UCI.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "move"
+     ]
+    }
+   },
+   {
+    "name": "get_board",
+    "description": "Show the current board as a diagram, White at the bottom.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "required": []
+    }
+   },
+   {
+    "name": "get_legal_moves",
+    "description": "List the legal moves in SAN. Give a square (e.g. e2) to list only the moves of the piece on it.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "square": {
+       "default": "",
+       "description": "Optional square such as e2; leave empty for all legal moves.",
+       "type": "string"
+      }
+     },
+     "required": []
+    }
+   },
+   {
+    "name": "get_move_history",
+    "description": "List the moves played so far in this game, in SAN with move numbers.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "required": []
+    }
+   },
+   {
+    "name": "get_game_state",
+    "description": "Show the side to move, whether it is in check, castling rights, the en passant square, how often this position has occurred, the halfmove clock and material.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "required": []
+    }
+   },
+   {
+    "name": "try_move",
+    "description": "Try a move in SAN or UCI without playing it: shows the resulting position as FEN, whether it gives check or mate, and the opponent's legal replies. Does not end your turn.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "move": {
+       "description": "The move in SAN or UCI.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "move"
+     ]
+    }
+   },
+   {
+    "name": "get_square_info",
+    "description": "Show which pieces of each side attack a square (e.g. e4): the attackers and defenders of the piece on it, or who controls it if empty. Pinned pieces and en passant captures are marked.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "square": {
+       "description": "The square, e.g. e4.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "square"
+     ]
+    }
+   },
+   {
+    "name": "write_note",
+    "description": "Leave a note of at most 500 characters for your next turn: it is shown in your next turn message, and only there. A later note in the same turn replaces it. Longer text is cut to its first 500 characters.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "text": {
+       "description": "The note.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "text"
+     ]
+    }
+   }
+  ],
+  "results": {
+   "submit_move": "Illegal move: e5 is not a legal move: your pawn on e4 is blocked by the black pawn on e5. e5 was already played on move 1.",
+   "get_board": "  a b c d e f g h\n8 r . b q k b n r 8\n7 p p p . . p p p 7\n6 . . n p . . . . 6\n5 . B . . p . . . 5\n4 . . . . P . . . 4\n3 . . . . . N . . 3\n2 P P P P . P P P 2\n1 R N B Q K . . R 1\n  a b c d e f g h\nWhite to move. Uppercase is White, lowercase is Black, . is empty.",
+   "get_legal_moves": "Legal moves from f3 (5): Nd4, Ng1, Ng5, Nh4, Nxe5",
+   "get_move_history": "1. e4 e5 2. Nf3 Nc6 3. Bb5 d6",
+   "get_game_state": "Side to move: White\nMove number: 4\nIn check: no\nCastling rights: White O-O and O-O-O; Black O-O and O-O-O\nEn passant square: none\nTimes this position has occurred: 1\nHalfmove clock (50-move rule): 0\nMaterial (P=1, N=3, B=3, R=5, Q=9): White 39, Black 39",
+   "try_move": "After Bxc6+:\nFEN: r1bqkbnr/ppp2ppp/2Bp4/4p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 0 4\nStatus: Black to move, in check.\nBlack's legal replies (4): Bd7, Ke7, Qd7, bxc6",
+   "get_square_info": "e5: Black pawn\nAttacked by White (1): knight f3\nDefended by Black (2): knight c6 (pinned to its king), pawn d6",
+   "write_note": "Note saved (22 characters). It will be shown in your next turn message."
+  }
+ },
+ "calculate+book": {
+  "functions": [
+   {
+    "name": "submit_move",
+    "description": "Submit your chess move in SAN (e.g. Nf3) or UCI (e.g. g1f3). A legal move ends your turn; an illegal one is explained and you may try again.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "move": {
+       "description": "The move in SAN or UCI.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "move"
+     ]
+    }
+   },
+   {
+    "name": "get_board",
+    "description": "Show the current board as a diagram, White at the bottom.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "required": []
+    }
+   },
+   {
+    "name": "get_legal_moves",
+    "description": "List the legal moves in SAN. Give a square (e.g. e2) to list only the moves of the piece on it.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "square": {
+       "default": "",
+       "description": "Optional square such as e2; leave empty for all legal moves.",
+       "type": "string"
+      }
+     },
+     "required": []
+    }
+   },
+   {
+    "name": "get_move_history",
+    "description": "List the moves played so far in this game, in SAN with move numbers.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "required": []
+    }
+   },
+   {
+    "name": "get_game_state",
+    "description": "Show the side to move, whether it is in check, castling rights, the en passant square, how often this position has occurred, the halfmove clock and material.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "required": []
+    }
+   },
+   {
+    "name": "try_move",
+    "description": "Try a move in SAN or UCI without playing it: shows the resulting position as FEN, whether it gives check or mate, and the opponent's legal replies. Does not end your turn.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "move": {
+       "description": "The move in SAN or UCI.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "move"
+     ]
+    }
+   },
+   {
+    "name": "get_square_info",
+    "description": "Show which pieces of each side attack a square (e.g. e4): the attackers and defenders of the piece on it, or who controls it if empty. Pinned pieces and en passant captures are marked.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "square": {
+       "description": "The square, e.g. e4.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "square"
+     ]
+    }
+   },
+   {
+    "name": "lookup_opening",
+    "description": "Look up the current position in a fixed, published opening book: the name of the opening and the book moves from here, or that the position is not in the book.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "required": []
+    }
+   }
+  ],
+  "results": {
+   "submit_move": "Illegal move: e5 is not a legal move: your pawn on e4 is blocked by the black pawn on e5. e5 was already played on move 1.",
+   "get_board": "  a b c d e f g h\n8 r . b q k b n r 8\n7 p p p . . p p p 7\n6 . . n p . . . . 6\n5 . B . . p . . . 5\n4 . . . . P . . . 4\n3 . . . . . N . . 3\n2 P P P P . P P P 2\n1 R N B Q K . . R 1\n  a b c d e f g h\nWhite to move. Uppercase is White, lowercase is Black, . is empty.",
+   "get_legal_moves": "Legal moves from f3 (5): Nd4, Ng1, Ng5, Nh4, Nxe5",
+   "get_move_history": "1. e4 e5 2. Nf3 Nc6 3. Bb5 d6",
+   "get_game_state": "Side to move: White\nMove number: 4\nIn check: no\nCastling rights: White O-O and O-O-O; Black O-O and O-O-O\nEn passant square: none\nTimes this position has occurred: 1\nHalfmove clock (50-move rule): 0\nMaterial (P=1, N=3, B=3, R=5, Q=9): White 39, Black 39",
+   "try_move": "After Bxc6+:\nFEN: r1bqkbnr/ppp2ppp/2Bp4/4p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 0 4\nStatus: Black to move, in check.\nBlack's legal replies (4): Bd7, Ke7, Qd7, bxc6",
+   "get_square_info": "e5: Black pawn\nAttacked by White (1): knight f3\nDefended by Black (2): knight c6 (pinned to its king), pawn d6",
+   "lookup_opening": "In the opening book: C62 Ruy Lopez: Steinitz Defense.\nBook moves (1): d4"
+  }
+ },
+ "calculate+memory+book": {
+  "functions": [
+   {
+    "name": "submit_move",
+    "description": "Submit your chess move in SAN (e.g. Nf3) or UCI (e.g. g1f3). A legal move ends your turn; an illegal one is explained and you may try again.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "move": {
+       "description": "The move in SAN or UCI.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "move"
+     ]
+    }
+   },
+   {
+    "name": "get_board",
+    "description": "Show the current board as a diagram, White at the bottom.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "required": []
+    }
+   },
+   {
+    "name": "get_legal_moves",
+    "description": "List the legal moves in SAN. Give a square (e.g. e2) to list only the moves of the piece on it.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "square": {
+       "default": "",
+       "description": "Optional square such as e2; leave empty for all legal moves.",
+       "type": "string"
+      }
+     },
+     "required": []
+    }
+   },
+   {
+    "name": "get_move_history",
+    "description": "List the moves played so far in this game, in SAN with move numbers.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "required": []
+    }
+   },
+   {
+    "name": "get_game_state",
+    "description": "Show the side to move, whether it is in check, castling rights, the en passant square, how often this position has occurred, the halfmove clock and material.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "required": []
+    }
+   },
+   {
+    "name": "try_move",
+    "description": "Try a move in SAN or UCI without playing it: shows the resulting position as FEN, whether it gives check or mate, and the opponent's legal replies. Does not end your turn.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "move": {
+       "description": "The move in SAN or UCI.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "move"
+     ]
+    }
+   },
+   {
+    "name": "get_square_info",
+    "description": "Show which pieces of each side attack a square (e.g. e4): the attackers and defenders of the piece on it, or who controls it if empty. Pinned pieces and en passant captures are marked.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "square": {
+       "description": "The square, e.g. e4.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "square"
+     ]
+    }
+   },
+   {
+    "name": "write_note",
+    "description": "Leave a note of at most 500 characters for your next turn: it is shown in your next turn message, and only there. A later note in the same turn replaces it. Longer text is cut to its first 500 characters.",
+    "parameters": {
+     "type": "object",
+     "properties": {
+      "text": {
+       "description": "The note.",
+       "type": "string"
+      }
+     },
+     "required": [
+      "text"
+     ]
+    }
+   },
+   {
+    "name": "lookup_opening",
+    "description": "Look up the current position in a fixed, published opening book: the name of the opening and the book moves from here, or that the position is not in the book.",
+    "parameters": {
+     "type": "object",
+     "properties": {},
+     "required": []
+    }
+   }
+  ],
+  "results": {
+   "submit_move": "Illegal move: e5 is not a legal move: your pawn on e4 is blocked by the black pawn on e5. e5 was already played on move 1.",
+   "get_board": "  a b c d e f g h\n8 r . b q k b n r 8\n7 p p p . . p p p 7\n6 . . n p . . . . 6\n5 . B . . p . . . 5\n4 . . . . P . . . 4\n3 . . . . . N . . 3\n2 P P P P . P P P 2\n1 R N B Q K . . R 1\n  a b c d e f g h\nWhite to move. Uppercase is White, lowercase is Black, . is empty.",
+   "get_legal_moves": "Legal moves from f3 (5): Nd4, Ng1, Ng5, Nh4, Nxe5",
+   "get_move_history": "1. e4 e5 2. Nf3 Nc6 3. Bb5 d6",
+   "get_game_state": "Side to move: White\nMove number: 4\nIn check: no\nCastling rights: White O-O and O-O-O; Black O-O and O-O-O\nEn passant square: none\nTimes this position has occurred: 1\nHalfmove clock (50-move rule): 0\nMaterial (P=1, N=3, B=3, R=5, Q=9): White 39, Black 39",
+   "try_move": "After Bxc6+:\nFEN: r1bqkbnr/ppp2ppp/2Bp4/4p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 0 4\nStatus: Black to move, in check.\nBlack's legal replies (4): Bd7, Ke7, Qd7, bxc6",
+   "get_square_info": "e5: Black pawn\nAttacked by White (1): knight f3\nDefended by Black (2): knight c6 (pinned to its king), pawn d6",
+   "write_note": "Note saved (22 characters). It will be shown in your next turn message.",
+   "lookup_opening": "In the opening book: C62 Ruy Lopez: Steinitz Defense.\nBook moves (1): d4"
+  }
+ }
+}

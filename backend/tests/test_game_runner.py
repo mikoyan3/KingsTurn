@@ -8,7 +8,7 @@ Every Game here is queued and claimed first, the only way a Game starts (ADR-001
 """
 
 import asyncio
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from typing import Any
@@ -109,12 +109,12 @@ class FailsOnClose:
         self._inner = McpToolServer()
 
     @property
-    def tool_set_names(self) -> tuple[str, ...]:
-        return self._inner.tool_set_names
+    def tool_names(self) -> tuple[str, ...]:
+        return self._inner.tool_names
 
     @asynccontextmanager
-    async def open(self, tools: TurnTools, tool_set: str) -> AsyncIterator[ToolSession]:
-        async with self._inner.open(tools, tool_set) as session:
+    async def open(self, tools: TurnTools, names: Sequence[str]) -> AsyncIterator[ToolSession]:
+        async with self._inner.open(tools, names) as session:
             yield session
         raise RuntimeError("session close failed")
 

@@ -15,6 +15,7 @@ from fakes import FakeModelClient, Reply, submit_move, tool_call
 from kingsturn.adapters.mcp.server import McpToolServer
 from kingsturn.application.agent_loop import play_turn
 from kingsturn.domain.harness import Agent, HarnessVersion, ToolCallProtocol, TurnBudget
+from kingsturn.domain.tools import TOOL_PRESETS
 from kingsturn.domain.turns import ToolCallRecord, TurnOutcome
 
 
@@ -26,6 +27,7 @@ def make_agent(tool_set: str) -> Agent:
         turn_message_template="{fen}",
         no_tool_call_reminder="Call a tool.",
         tool_set=tool_set,
+        tools=TOOL_PRESETS[tool_set],
         tool_call_protocol=ToolCallProtocol.NATIVE,
         temperature=1.0,
         reasoning_effort=None,

@@ -5,26 +5,15 @@ Tools from the KingsTurn MCP server and is the only code that knows MCP. The por
 ``TurnTools`` abstraction, not on the Turn's concrete Tools.
 """
 
+from collections.abc import Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
-from typing import Final, Protocol
+from typing import Protocol
 
 from kingsturn.application.ports.json_value import JsonObject
 from kingsturn.application.ports.model_client import FunctionDefinition
 from kingsturn.application.tool_call_outcome import ToolCallOutcome
 from kingsturn.domain.opening_book import OpeningBook
-
-# The Tool names the Model sees, one per ``TurnTools`` method. Part of the Tool set's version
-# (docs/thesis/experiments.md): renaming one changes what every Agent is offered.
-SUBMIT_MOVE: Final = "submit_move"
-GET_BOARD: Final = "get_board"
-GET_LEGAL_MOVES: Final = "get_legal_moves"
-GET_MOVE_HISTORY: Final = "get_move_history"
-GET_GAME_STATE: Final = "get_game_state"
-TRY_MOVE: Final = "try_move"
-GET_SQUARE_INFO: Final = "get_square_info"
-WRITE_NOTE: Final = "write_note"
-LOOKUP_OPENING: Final = "lookup_opening"
 
 
 @dataclass(frozen=True)
@@ -91,14 +80,16 @@ class ToolSession(Protocol):
 
 
 class ToolServer(Protocol):
-    """Names the Tool sets it serves, and opens a session over a Turn's Tools for one of them."""
+    """Names the Tools it serves, and opens a session over a Turn's Tools for some of them."""
 
     @property
-    def tool_set_names(self) -> tuple[str, ...]:
-        """Every Tool set ``open`` accepts, in the order a list of them shows (the ladder)."""
+    def tool_names(self) -> tuple[str, ...]:
+        """Every Tool ``open`` accepts, in the fixed order a Model is offered them."""
         ...
 
-    def open(self, tools: TurnTools, tool_set: str) -> AbstractAsyncContextManager[ToolSession]:
-        """A session for one Turn over ``tools``, exposing the Tools of ``tool_set``; closed when
-        the Turn ends."""
+    def open(
+        self, tools: TurnTools, names: Sequence[str]
+    ) -> AbstractAsyncContextManager[ToolSession]:
+        """A session for one Turn over ``tools``, exposing the Tools in ``names`` in that order;
+        closed when the Turn ends."""
         ...

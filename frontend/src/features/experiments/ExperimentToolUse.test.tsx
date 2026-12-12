@@ -6,7 +6,6 @@ import { App } from '@/app/App.tsx'
 import type { Experiment, ExperimentResults } from '@/features/experiments'
 import { baseline } from '@/test/fixtures/experiments.ts'
 import { BLACK, WHITE } from '@/test/fixtures/game.ts'
-import { problem } from '@/test/fixtures/problems.ts'
 import { baselineResults } from '@/test/fixtures/results.ts'
 import { server } from '@/test/server.ts'
 import { tableRows } from '@/test/tableRows.ts'
@@ -16,20 +15,24 @@ type Row = ExperimentResults['leaderboard'][number]
 const HEATMAP = 'Tool calls per Turn'
 
 // The default handlers (`@/test/server.ts`) serve `baselineResults` for `baseline`, whose Agents
-// have the `observe` Tool set: play a move, see the board, list legal moves.
+// have these Tools: play a move, see the board, list legal moves.
 function open(path: '' | '/tools'): void {
   window.history.pushState({}, '', `/experiments/${baseline.id}${path}`)
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(<App queryClient={queryClient} />)
 }
 
-/** Gives the Agents, WHITE then BLACK, these Tool sets. */
-function offer(white: string, black: string): void {
+const OBSERVE = ['submit_move', 'get_board', 'get_legal_moves']
+const BARE = ['submit_move']
+
+/** Gives the Agents, WHITE then BLACK, these Tools. */
+function offer(white: string[], black: string[]): void {
   const agents = baseline.agents.map((agent) => ({
     ...agent,
     harness_version: {
       ...agent.harness_version,
-      tool_set: agent.id === WHITE.id ? white : black,
+      tool_set: 'custom',
+      tools: agent.id === WHITE.id ? white : black,
     },
   }))
   const experiment: Experiment = { ...baseline, agents }
@@ -73,7 +76,7 @@ describe('the heatmap of tool use', () => {
   })
 
   it('tells a Tool that was not offered from one that was not used', async () => {
-    offer('observe', 'bare')
+    offer(OBSERVE, BARE)
     open('/tools')
 
     const [, second] = await tableRows(HEATMAP)
@@ -122,60 +125,9 @@ describe('the heatmap of tool use', () => {
     expect(await routineOf(BLACK.model)).toHaveTextContent('No Turn played yet')
   })
 
-  it('lists the Tools that were called when the offered ones cannot be read, and says so', async () => {
-    server.use(http.get('/api/tool-sets', () => problem(500, 'internal_error', 'Unexpected')))
-    open('/tools')
-
-    const [, second] = await tableRows(HEATMAP)
-    expect(Object.keys(second ?? {})).toEqual([
-      'Agent',
-      'Play a move',
-      'See the board',
-      'All Tools',
-    ])
-    expect(second?.['See the board']).toBe('0.00')
-    expect(
-      screen.getByText(/Tools that were offered but never called may be missing/),
-    ).toBeVisible()
-  })
-
-  it('says that no Tool was called when there is none to list', async () => {
-    server.use(http.get('/api/tool-sets', () => problem(500, 'internal_error', 'Unexpected')))
-    const leaderboard = baselineResults.leaderboard.map((row) => ({
-      ...row,
-      tool_calls_per_turn: 0,
-      tool_calls_per_turn_by_tool: {},
-      tool_sequences: [{ tools: [], turns: row.turns }],
-    }))
-    server.use(
-      http.get('/api/experiments/:id/results', () =>
-        HttpResponse.json({ ...baselineResults, leaderboard }),
-      ),
-    )
-    open('/tools')
-
-    expect(await screen.findByText('No Agent called a Tool.')).toBeInTheDocument()
-    expect(screen.queryByRole('table')).not.toBeInTheDocument()
-  })
-
   it('is in the closed tile with the three most used Tools', async () => {
-    server.use(
-      http.get('/api/tool-sets', () =>
-        HttpResponse.json([
-          {
-            name: 'observe',
-            tools: [
-              'submit_move',
-              'get_board',
-              'get_legal_moves',
-              'get_move_history',
-              'get_game_state',
-              'try_move',
-            ].map((name) => ({ name, description: name })),
-          },
-        ]),
-      ),
-    )
+    const six = [...OBSERVE, 'get_move_history', 'get_game_state', 'try_move']
+    offer(six, six)
     black({ tool_calls_per_turn_by_tool: { submit_move: 1, try_move: 0.5, get_game_state: 0.3 } })
     open('')
 
@@ -228,7 +180,7 @@ describe('the closed tile of more than four Agents', () => {
 
 describe('when no Agent had a Tool besides playing a move', () => {
   it('says so in the closed tile and its title, without a heatmap', async () => {
-    offer('bare', 'bare')
+    offer(BARE, BARE)
     open('')
 
     const tile = await screen.findByRole('group', { name: 'Tool use' })
@@ -240,7 +192,7 @@ describe('when no Agent had a Tool besides playing a move', () => {
   })
 
   it('still shows the routines, and names the Tools a Model called without having them', async () => {
-    offer('bare', 'bare')
+    offer(BARE, BARE)
     open('/tools')
 
     expect(await screen.findByText(/No other Tool was offered/)).toBeInTheDocument()

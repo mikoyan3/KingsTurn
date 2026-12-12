@@ -184,7 +184,7 @@ See [ADR-0014](../adr/0014-frontend-component-stack.md).
     and the Tools are not a placeholder: `native` sends them as function definitions, `text` describes
     them after the system prompt);
   - Tool-call protocol;
-  - Tool set;
+  - Tools (since #220 one switch each, §11.12; a Tool set before);
   - temperature;
   - reasoning effort;
   - the Turn budget fields.
@@ -193,7 +193,7 @@ See [ADR-0014](../adr/0014-frontend-component-stack.md).
 - **Every new version requires a "what changed and why" note.**
 - **Preview:** shows the exact system prompt and Turn message a Model would receive for a sample
   position (after 1. e4 e5 2. Nf3), under the draft's protocol; switching the protocol and previewing
-  again shows the other (#28). A Tool set with `+memory` shows a sample Note.
+  again shows the other (#28). A version with `write_note` shows a sample Note.
 - **Compare:** a side-by-side diff of two versions (text diff for prompts and templates, a table for
   settings).
 - **Export:** a version can be exported as JSON.
@@ -801,4 +801,30 @@ not read them as significance.
 ends in "play". The tile says so. That is at most one Turn per Game.
 
 **Rejected:** the offered Tools as a new API field now (Harness versions get their own list of Tools in #220; until then the
-frontend reads them from the Tool sets); all nine Tools in the closed tile (the overview would no longer fit 1440×900).
+frontend reads them from the Tool sets; since #220 it reads that list); all nine Tools in the closed tile (the overview would no longer fit 1440×900).
+
+### 11.12 Tools chosen one by one, as built (#220)
+
+**Decision:**
+
+- **One switch per Tool,** with its plain name and one plain sentence. The list comes from the API (`GET /api/tools`);
+  the frontend only has words for it. A Tool it has no words for is shown by its real name and the Model's
+  description.
+- **"Play a move" is always on:** its switch is disabled, and the text says why.
+- **The presets are a select above the list.** It shows the preset the switches equal at that moment, or
+  "custom", which cannot be chosen.
+- **What the Model is told** (real names and exact descriptions) is one click away below the list.
+- **The comparison** has a table of every Tool either version offers, with "offered" or "not offered" for each.
+  The Tool set name is no longer a row of the settings: two different custom choices would read "custom" twice.
+- **A custom choice is listed by its Tools** where a Tool set's name was shown: in the list of versions and in an
+  Experiment's setups.
+- **If the Tools cannot be loaded,** the form says so and the version keeps the Tools it was made with.
+
+**Why:**
+
+- **Plain sentence first, exact text on demand,** because the researcher chooses by what a Tool does, but the thesis
+  depends on what the Model reads.
+- **A live preset name** shows at once whether a choice is still on the ladder of ADR-0009.
+
+**Rejected:** a button per preset (twelve of them above nine switches); a warning about Llama's limit under `native`
+(a rule about one Model in a form that has no per-Model fields; it is in `experiments.md`).

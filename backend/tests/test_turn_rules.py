@@ -10,8 +10,9 @@ Turns in a row feed each Turn's accepted move back into the board, as the Game r
 
 import asyncio
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from decimal import Decimal
 from types import MappingProxyType
 from uuid import uuid4
@@ -28,7 +29,7 @@ from fakes import (
     tool_call,
     unavailable_after,
 )
-from kingsturn.adapters.mcp.server import McpToolServer, Report, bare_tool_set
+from kingsturn.adapters.mcp.server import McpToolServer, Report, serve_submit_move
 from kingsturn.application.agent_loop import play_turn
 from kingsturn.application.ports.json_value import JsonObject
 from kingsturn.application.ports.model_client import (
@@ -50,6 +51,7 @@ from kingsturn.application.turn_tools import run_tool_call
 from kingsturn.domain.chess_rules import IllegalMoveKind
 from kingsturn.domain.harness import Agent, HarnessVersion, ToolCallProtocol, TurnBudget
 from kingsturn.domain.pricing import ModelPrice, PriceTable
+from kingsturn.domain.tools import TOOL_PRESETS
 from kingsturn.domain.turns import (
     ForfeitReason,
     InfrastructureEvent,
@@ -75,6 +77,7 @@ def make_agent(tool_set: str = "bare", **budget: int) -> Agent:
         turn_message_template="{fen}",
         no_tool_call_reminder=REMINDER,
         tool_set=tool_set,
+        tools=TOOL_PRESETS[tool_set],
         tool_call_protocol=ToolCallProtocol.NATIVE,
         temperature=1.0,
         reasoning_effort=None,
@@ -407,9 +410,8 @@ def test_an_accepted_move_records_whether_its_san_signs_contradict_the_board(
 # --- tools that are not submit_move ------------------------------------------------------------
 
 
-def probe_tool_set(server: MCPServer, tools: TurnTools, report: Report) -> None:
-    """A test-only Tool set: the bare Tools plus a Tool that is not a move."""
-    bare_tool_set(server, tools, report)
+def serve_probe(server: MCPServer, _: TurnTools, report: Report) -> None:
+    """A test-only Tool that is not a move."""
 
     @server.tool(name="probe", description="A test-only Tool that is not a move.")
     def probe(text: str) -> str:
@@ -424,9 +426,11 @@ def test_a_tool_other_than_submit_move_is_valid_and_never_an_illegal_move_attemp
             submit_move("e4", "call_move"),
         ]
     )
-    server = McpToolServer(tool_sets={"probe": probe_tool_set})
+    server = McpToolServer({"submit_move": serve_submit_move, "probe": serve_probe})
+    bare = make_agent()
+    prober = replace(bare, harness=replace(bare.harness, tools=("submit_move", "probe")))
 
-    turn = play(model, agent=make_agent(tool_set="probe"), tool_server=server)
+    turn = play(model, agent=prober, tool_server=server)
 
     assert (turn.outcome, turn.move_san) == (TurnOutcome.MOVE, "e4")
     illegal, probe, valid = turn.tool_calls
@@ -701,12 +705,12 @@ class FailingCloseToolServer:
         self._inner = McpToolServer()
 
     @property
-    def tool_set_names(self) -> tuple[str, ...]:
-        return self._inner.tool_set_names
+    def tool_names(self) -> tuple[str, ...]:
+        return self._inner.tool_names
 
     @asynccontextmanager
-    async def open(self, tools: TurnTools, tool_set: str) -> AsyncIterator[ToolSession]:
-        async with self._inner.open(tools, tool_set) as session:
+    async def open(self, tools: TurnTools, names: Sequence[str]) -> AsyncIterator[ToolSession]:
+        async with self._inner.open(tools, names) as session:
             yield session
         raise RuntimeError("session close failed")
 

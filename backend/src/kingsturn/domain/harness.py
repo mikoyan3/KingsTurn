@@ -40,6 +40,9 @@ class HarnessVersion:
     turn_message_template: str
     no_tool_call_reminder: str
     tool_set: str
+    """The preset its Tools equalled when it was made, or ``custom`` (ADR-0036)."""
+    tools: tuple[str, ...]
+    """The Tools it offers, in the order the Model is offered them."""
     tool_call_protocol: ToolCallProtocol
     temperature: float | None
     reasoning_effort: ReasoningEffort | None

@@ -1,6 +1,6 @@
 /**
  * The Tools in plain words (spec #207), in the order the Tool server offers them (backend
- * `application/ports/tools.py`). The exact names stay in the API, the Export bundle and the thesis.
+ * `domain/tools.py`). The exact names stay in the API, the Export bundle and the thesis.
  */
 const PLAIN_NAMES: ReadonlyMap<string, string> = new Map([
   ['submit_move', 'Play a move'],
@@ -17,7 +17,15 @@ const PLAIN_NAMES: ReadonlyMap<string, string> = new Map([
 /** The one Tool every Harness offers: the call that plays the Move. */
 export const SUBMIT_MOVE = 'submit_move'
 
+/** The Tool set name the API gives a choice of Tools that equals no preset. */
+export const CUSTOM_TOOL_SET = 'custom'
+
 const ORDER = [...PLAIN_NAMES.keys()]
+
+/** Whether this file has plain words for the Tool. */
+export function isKnownTool(tool: string): boolean {
+  return PLAIN_NAMES.has(tool)
+}
 
 /** A Tool in plain words; one this file does not know keeps its real name. */
 export function toolName(tool: string): string {
@@ -34,26 +42,14 @@ export function inToolOrder(tools: Iterable<string>): string[] {
 }
 
 /**
- * One Turn's tool calls as a sentence: "Check a square, then test a move 2 times, then play". A
- * legal move ends the Turn, so a submitted move with a call after it was rejected.
+ * The Tools a Harness offers, as a short text: the name of its Tool set, or the Tools themselves for
+ * a custom choice (ADR-0036).
  */
-export function routineText(calls: readonly string[]): string {
-  const steps: { text: string; times: number }[] = []
-  calls.forEach((tool, index) => {
-    const text = stepText(tool, index === calls.length - 1)
-    const last = steps.at(-1)
-    if (last?.text === text) last.times += 1
-    else steps.push({ text, times: 1 })
-  })
-  if (steps.length === 0) return 'Answer without a tool call'
-  const sentence = steps
-    .map(({ text, times }) => (times > 1 ? `${text} ${String(times)} times` : text))
-    .join(', then ')
-  return sentence.charAt(0).toUpperCase() + sentence.slice(1)
-}
-
-function stepText(tool: string, isLast: boolean): string {
-  if (tool === SUBMIT_MOVE) return isLast ? 'play' : 'have a move rejected'
-  const name = PLAIN_NAMES.get(tool)
-  return name ? name.charAt(0).toLowerCase() + name.slice(1) : `call ${tool}`
+export function offeredToolsText({
+  tool_set,
+  tools,
+}: Readonly<{ tool_set: string; tools: readonly string[] }>): string {
+  return tool_set === CUSTOM_TOOL_SET
+    ? `Custom Tools: ${tools.map(toolName).join(', ')}`
+    : `Tool set ${tool_set}`
 }

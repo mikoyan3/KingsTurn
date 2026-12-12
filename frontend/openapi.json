@@ -1805,7 +1805,7 @@
           "harness versions"
         ],
         "summary": "Preview Harness Version Draft",
-        "description": "Render a draft's exact prompts for a sample position, without storing anything.\n\n422 if the draft could never be played: an unknown Tool set or a template that does not render.",
+        "description": "Render a draft's exact prompts for a sample position, without storing anything.\n\n422 if the draft could never be played: no `submit_move`, an unknown or repeated Tool, or a\ntemplate that does not render.",
         "operationId": "preview_harness_version_draft_api_harness_versions_preview_post",
         "requestBody": {
           "content": {
@@ -1874,13 +1874,39 @@
         }
       }
     },
+    "/api/tools": {
+      "get": {
+        "tags": [
+          "tool sets"
+        ],
+        "summary": "Get Tools",
+        "description": "Every Tool a Harness version can offer, in the fixed order a Model is offered them.\n\nThe Tools are read from the MCP server a Game opens, so they are what a Model is offered.",
+        "operationId": "get_tools_api_tools_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OfferableToolResponse"
+                  },
+                  "type": "array",
+                  "title": "Response Get Tools Api Tools Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/tool-sets": {
       "get": {
         "tags": [
           "tool sets"
         ],
         "summary": "Get Tool Sets",
-        "description": "Every Tool set a Harness version can name, in ladder order, each with its Tools.\n\nThe Tools are read from the MCP server a Game opens, so they are what a Model is offered.",
+        "description": "The presets in ladder order, each with its Tools (ADR-0009, ADR-0036).\n\nThe Tools are read from the MCP server a Game opens, so they are what a Model is offered.",
         "operationId": "get_tool_sets_api_tool_sets_get",
         "responses": {
           "200": {
@@ -3031,6 +3057,13 @@
             "type": "array",
             "title": "Texts"
           },
+          "tools": {
+            "items": {
+              "$ref": "#/components/schemas/ToolDiffResponse"
+            },
+            "type": "array",
+            "title": "Tools"
+          },
           "settings": {
             "items": {
               "$ref": "#/components/schemas/SettingDiffResponse"
@@ -3044,10 +3077,11 @@
           "left",
           "right",
           "texts",
+          "tools",
           "settings"
         ],
         "title": "HarnessDiffResponse",
-        "description": "Two versions compared: a line diff per prompt and template, a table of settings."
+        "description": "Two versions compared: a line diff per prompt and template, their Tools, the settings."
       },
       "HarnessDraftRequest": {
         "properties": {
@@ -3077,11 +3111,14 @@
             "minLength": 1,
             "title": "No Tool Call Reminder"
           },
-          "tool_set": {
-            "type": "string",
-            "maxLength": 64,
-            "minLength": 1,
-            "title": "Tool Set"
+          "tools": {
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "type": "array",
+            "title": "Tools",
+            "description": "The Tools to offer, each once and in any order; `submit_move` is required. They are stored in the Tool server's fixed order (`GET /api/tools`)."
           },
           "tool_call_protocol": {
             "type": "string",
@@ -3130,7 +3167,7 @@
           "system_prompt",
           "turn_message_template",
           "no_tool_call_reminder",
-          "tool_set",
+          "tools",
           "tool_call_protocol",
           "temperature",
           "reasoning_effort",
@@ -3200,7 +3237,16 @@
           },
           "tool_set": {
             "type": "string",
-            "title": "Tool Set"
+            "title": "Tool Set",
+            "description": "The preset its Tools equal, or `custom` (ADR-0036)."
+          },
+          "tools": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tools",
+            "description": "The Tools it offers, in the order the Model is offered them."
           },
           "tool_call_protocol": {
             "$ref": "#/components/schemas/ToolCallProtocol"
@@ -3272,6 +3318,7 @@
           "turn_message_template",
           "no_tool_call_reminder",
           "tool_set",
+          "tools",
           "tool_call_protocol",
           "temperature",
           "reasoning_effort",
@@ -3308,7 +3355,16 @@
           },
           "tool_set": {
             "type": "string",
-            "title": "Tool Set"
+            "title": "Tool Set",
+            "description": "The preset its Tools equal, or `custom` (ADR-0036)."
+          },
+          "tools": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tools",
+            "description": "The Tools it offers, in the order the Model is offered them."
           },
           "tool_call_protocol": {
             "$ref": "#/components/schemas/ToolCallProtocol"
@@ -3373,7 +3429,7 @@
           },
           "format": {
             "type": "string",
-            "const": "kingsturn.harness-version/1",
+            "const": "kingsturn.harness-version/2",
             "title": "Format",
             "description": "The shape of the export; bumped if it changes."
           }
@@ -3386,6 +3442,7 @@
           "turn_message_template",
           "no_tool_call_reminder",
           "tool_set",
+          "tools",
           "tool_call_protocol",
           "temperature",
           "reasoning_effort",
@@ -3423,7 +3480,16 @@
           },
           "tool_set": {
             "type": "string",
-            "title": "Tool Set"
+            "title": "Tool Set",
+            "description": "The preset its Tools equal, or `custom` (ADR-0036)."
+          },
+          "tools": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tools",
+            "description": "The Tools it offers, in the order the Model is offered them."
           },
           "tool_call_protocol": {
             "$ref": "#/components/schemas/ToolCallProtocol"
@@ -3467,6 +3533,7 @@
           "turn_message_template",
           "no_tool_call_reminder",
           "tool_set",
+          "tools",
           "tool_call_protocol",
           "temperature",
           "reasoning_effort",
@@ -4297,11 +4364,14 @@
             "minLength": 1,
             "title": "No Tool Call Reminder"
           },
-          "tool_set": {
-            "type": "string",
-            "maxLength": 64,
-            "minLength": 1,
-            "title": "Tool Set"
+          "tools": {
+            "items": {
+              "type": "string",
+              "maxLength": 64
+            },
+            "type": "array",
+            "title": "Tools",
+            "description": "The Tools to offer, each once and in any order; `submit_move` is required. They are stored in the Tool server's fixed order (`GET /api/tools`)."
           },
           "tool_call_protocol": {
             "type": "string",
@@ -4363,7 +4433,7 @@
           "system_prompt",
           "turn_message_template",
           "no_tool_call_reminder",
-          "tool_set",
+          "tools",
           "tool_call_protocol",
           "temperature",
           "reasoning_effort",
@@ -4373,6 +4443,31 @@
         ],
         "title": "NewHarnessVersionRequest",
         "description": "A new version made from an existing one: its configuration and why it changed."
+      },
+      "OfferableToolResponse": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "always_offered": {
+            "type": "boolean",
+            "title": "Always Offered",
+            "description": "Whether every Harness version offers it: without it an Agent cannot play."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "description",
+          "always_offered"
+        ],
+        "title": "OfferableToolResponse",
+        "description": "One Tool a Harness version can offer."
       },
       "PositionEvaluationResponse": {
         "properties": {
@@ -4942,6 +5037,35 @@
         "title": "ToolCallValidity",
         "description": "What a tool call counted as."
       },
+      "ToolDiffResponse": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "left": {
+            "type": "boolean",
+            "title": "Left"
+          },
+          "right": {
+            "type": "boolean",
+            "title": "Right"
+          },
+          "changed": {
+            "type": "boolean",
+            "title": "Changed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "left",
+          "right",
+          "changed"
+        ],
+        "title": "ToolDiffResponse",
+        "description": "A Tool at least one of the versions offers, and whether each of them does."
+      },
       "ToolResponse": {
         "properties": {
           "name": {
@@ -5005,7 +5129,7 @@
           "tools"
         ],
         "title": "ToolSetResponse",
-        "description": "One Tool set a Harness version can name."
+        "description": "One preset: a named Tool set a Harness version can start from."
       },
       "TotalsResponse": {
         "properties": {
