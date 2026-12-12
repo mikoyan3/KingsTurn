@@ -12,7 +12,7 @@ import { baselineCost, spending } from './fixtures/spending.ts'
 import { toolSets } from './fixtures/toolSets.ts'
 
 /**
- * The API every test starts from: healthy, with an idle queue, two Experiments (the recorded Game's,
+ * The API every test starts from: healthy, with an idle queue, no finished Game for Home, two Experiments (the recorded Game's,
  * with its Games, and a new one), two Harness versions, two Tool sets and a Model lineup. A test overrides only what differs with `server.use(...)`;
  * `setup.ts` resets the overrides after each test. Paths are relative: MSW resolves them against jsdom's
  * `location`, as the browser resolves the app's same-origin `/api/...` requests.
@@ -20,6 +20,7 @@ import { toolSets } from './fixtures/toolSets.ts'
 export const defaultHandlers = [
   http.get('/api/health', () => HttpResponse.json(healthy)),
   http.get('/api/queue', () => HttpResponse.json(idleQueue)),
+  http.get('/api/games/latest', () => HttpResponse.json({ game: null })),
   http.get('/api/experiments', () => HttpResponse.json(experiments)),
   http.get('/api/experiments/:id', ({ params }) => {
     const found = experiments.find((experiment) => experiment.id === params.id)

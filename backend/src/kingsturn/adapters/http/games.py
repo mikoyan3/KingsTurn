@@ -6,16 +6,18 @@ The response models are in ``game_responses.py``.
 from uuid import UUID
 
 from fastapi import APIRouter, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from kingsturn.adapters.http import problems
 from kingsturn.adapters.http.dependencies import (
     ClockDep,
     ConfigurationDep,
+    ExperimentsDep,
     GamesDep,
     ModelClientDep,
     SeedSourceDep,
 )
+from kingsturn.adapters.http.experiments import GameSummaryResponse
 from kingsturn.adapters.http.game_responses import GameCreatedResponse, GameResponse
 from kingsturn.adapters.http.idempotency import IdempotencyKeyHeader
 from kingsturn.adapters.http.problems import problem_responses
@@ -77,6 +79,23 @@ def start_game(
         idempotency_key=idempotency_key,
     )
     return GameCreatedResponse(id=game_id, status=GameStatus.QUEUED)
+
+
+class LatestGameResponse(BaseModel):
+    """The most recently finished Game, if there is one."""
+
+    game: GameSummaryResponse | None = Field(description="``null`` while no Game has finished.")
+
+
+# Declared before ``/games/{game_id}``, which would otherwise read "latest" as a Game's id.
+@router.get("/games/latest", responses=problem_responses(problems.NO_DATABASE))
+def get_latest_game(experiments: ExperimentsDep) -> LatestGameResponse:
+    """The most recently finished Game over all Experiments: Home's latest result (#214).
+
+    An aborted Game has no result, so it does not count. The running Game is in ``GET /api/queue``.
+    """
+    latest = experiments.latest_finished_game()
+    return LatestGameResponse(game=None if latest is None else GameSummaryResponse.of(latest))
 
 
 @router.get(

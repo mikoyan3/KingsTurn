@@ -7,7 +7,7 @@ import { nth } from '@/test/nth.ts'
 
 // The default handlers (`@/test/server.ts`) serve `baseline` and `fresh` as the Experiments.
 function openExperiments() {
-  window.history.pushState({}, '', '/')
+  window.history.pushState({}, '', '/experiments')
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(<App queryClient={queryClient} />)
 }

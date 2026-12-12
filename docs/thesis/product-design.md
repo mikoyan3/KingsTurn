@@ -596,3 +596,30 @@ a separate announcement of every Move during playback (§11.2: a screen reader w
 
 **Rejected:** saying "reviewing" before the first answer (an old Game would flash it every time it is opened);
 an animation that counts the Accuracies up (a screen reader would hear every number).
+
+### 11.6 Home, as built (#214)
+
+**Decision:**
+
+- **Which Game:** the running Game of the Game queue; else the most recently finished one over all Experiments
+  (`GET /api/games/latest`); else how to start, or why the Games already queued are waiting. An aborted Game has
+  no result and is passed over.
+- **A running Game** plays with the viewer's pace (§11.2) on a small board: "… is thinking…" or "… played e4"
+  as the heading, then the last Move. When it is behind the real Game, it says by how many Turns. There are no
+  playback controls, and ← / → do nothing here; "Watch the Game" leads to the viewer.
+- **A Game that ends while it is watched** stays, plays its last Turns, and becomes the latest result.
+- **Quoted words** belong to the last Turn shown, and their caption names the source and the Agent: "Message from
+  gpt-4.1-mini · native-bare-v1 (White) on 1. e4". Its Message is preferred to its Reasoning.
+- **Experiments, newest first:** the score of two Agents in the order they are listed; with three or more, who
+  leads by Rating, with "so far" below 5 Games; then "3 of 6 Games played" and the Experiment status.
+- **No polling beyond the Game queue's.** The rest is read again when the running Game changes.
+- **Navigation:** Home is the first page in the bar; the Experiments list is at `/experiments`.
+
+**Why:**
+
+- **The last Turn's words, not the last words found:** an older quote beside a newer Move would look like its
+  reason.
+- **Newest first,** because the researcher continues the latest work; the Experiments page keeps its order.
+
+**Rejected:** playback controls on Home (that is the viewer); the score in the Experiments list of the API (the
+results endpoint already has it, and one failed score then leaves the other tiles intact).

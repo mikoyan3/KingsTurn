@@ -85,6 +85,7 @@ describe('top bar', () => {
     const nav = screen.getByRole('navigation', { name: 'Main' })
     const links = within(nav).getAllByRole('link')
     expect(links.map((link) => link.textContent)).toEqual([
+      'Home',
       'Experiments',
       'Compare',
       'Harnesses',
@@ -149,15 +150,15 @@ describe('theme switch', () => {
 })
 
 describe('navigation', () => {
-  it('opens on the Experiments screen', async () => {
+  it('opens on Home', () => {
     renderApp()
 
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Experiments' }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument()
+    const nav = screen.getByRole('navigation', { name: 'Main' })
+    expect(within(nav).getByRole('link', { current: 'page' })).toHaveTextContent('Home')
   })
 
-  it.each(['Harnesses', 'Models', 'Spending', 'Experiments'])(
+  it.each(['Home', 'Harnesses', 'Models', 'Spending', 'Experiments'])(
     'reaches the %s screen from the navigation',
     async (screenName) => {
       const user = userEvent.setup()
@@ -224,6 +225,28 @@ describe('navigation', () => {
     expect(within(main).getByRole('button', { name: 'Reload' })).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
   })
+
+  it('loads no page with the board or chart libraries, except on demand', async () => {
+    // The app's own modules import every page; a library that arrives with them is in the first
+    // download of every page (issue #129).
+    const loaded: string[] = []
+    vi.doMock('react-chessboard', () => {
+      loaded.push('react-chessboard')
+      return {}
+    })
+    vi.doMock('recharts', () => {
+      loaded.push('recharts')
+      return {}
+    })
+    onTestFinished(() => {
+      vi.doUnmock('react-chessboard')
+      vi.doUnmock('recharts')
+    })
+
+    await freshApp()
+
+    expect(loaded).toEqual([])
+  }, 30_000)
 
   it('shows "To come..." on the Compare screen', async () => {
     const user = userEvent.setup()

@@ -296,6 +296,17 @@ export const zInfrastructureEventResponse = z.object({
 export type InfrastructureEventResponse = z.infer<typeof zInfrastructureEventResponse>
 
 /**
+ * LatestGameResponse
+ *
+ * The most recently finished Game, if there is one.
+ */
+export const zLatestGameResponse = z.object({
+  game: zGameSummaryResponse.nullable(),
+})
+
+export type LatestGameResponse = z.infer<typeof zLatestGameResponse>
+
+/**
  * ModelCallResponse
  *
  * One model call, with its exact raw request and response.

@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react'
-import { useHeadToHead, type Experiment } from '@/features/experiments'
+import { formatMatchScore, useHeadToHead, type Experiment } from '@/features/experiments'
 import { isGameLive, type Game } from '../api/game.ts'
 import { agentColour, agentsBy, gameState, type Side } from '../turnFacts.ts'
 
@@ -81,20 +81,12 @@ function MatchScore({ game }: Readonly<{ game: Game }>) {
       </p>
     )
   }
-  const { wins, draws, losses } = headToHead.data ?? { wins: 0, draws: 0, losses: 0 }
   return (
     <>
       <p className="font-scoreboard text-3xl whitespace-nowrap tabular-nums">
-        {`${points(wins, draws)} : ${points(losses, draws)}`}
+        {formatMatchScore(headToHead.data ?? { wins: 0, draws: 0, losses: 0 })}
       </p>
       <p className="text-xs text-muted-foreground">Match score in this Experiment</p>
     </>
   )
-}
-
-/** `2`, `2½`, `½`. */
-function points(wins: number, draws: number): string {
-  const whole = wins + Math.floor(draws / 2)
-  if (draws % 2 === 0) return String(whole)
-  return whole === 0 ? '½' : `${whole}½`
 }

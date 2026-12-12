@@ -83,3 +83,10 @@ class ExperimentRepository(Protocol):
         Raises ``UnknownCursor`` if ``after`` names no Game of the Experiment.
         """
         ...
+
+    def latest_finished_game(self) -> GameSummary | None:
+        """The most recently finished Game over all Experiments, or ``None`` (#214).
+
+        An aborted Game has no result, so it does not count.
+        """
+        ...

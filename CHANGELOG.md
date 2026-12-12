@@ -7,6 +7,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- Home (#214, spec #207). The app opens on a new first page. While a Game runs, it shows a small live board
+  that plays one Move at a time, who is thinking, the last Move and the words its Agent gave, with a button to
+  watch. Otherwise it shows the latest finished Game with its result, or how to start when there is none.
+  Below are the Experiments, newest first, each with its Agents, its score (or who leads, with three or more
+  Agents), its progress and its status. Each part shows its own error. The Experiments list moved to
+  `/experiments` and keeps its place in the bar. `GET /api/games/latest` gives the most recently finished Game
+  over all Experiments, or `null`. The chart library is no longer downloaded by every page (about 110 kB
+  gzip): only Home, the Game viewer and an Experiment's Results tab load it, and CI checks this.
+
 - The Referee's verdict in the Game viewer (#213, spec #207). When a Game ends, the place under the board says
   "The referee is reviewing the game", and the verdict replaces it without a reload: who played better with
   both Accuracies, also when that side did not win, and the story of the Game as a graph with its turning

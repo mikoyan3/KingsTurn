@@ -1,0 +1,31 @@
+import { Component, type ReactNode } from 'react'
+import { Button } from '@/shared/ui/button.tsx'
+
+/**
+ * Catches a screen, or a part of one, that fails to render, above all code loaded on demand whose
+ * chunk cannot be downloaded (a tab left open across a deploy asks for a file that no longer
+ * exists). Without it React unmounts the whole app; with it the rest stays and a reload fetches the
+ * current build. `what` names the part in the message.
+ */
+export class ScreenErrorBoundary extends Component<
+  { children: ReactNode; what?: string },
+  { failed: boolean }
+> {
+  state = { failed: false }
+
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children
+    return (
+      <div role="alert" className="flex flex-col items-start gap-3 text-sm">
+        <p>{`Could not load ${this.props.what ?? 'this screen'}.`}</p>
+        <Button variant="secondary" onClick={() => window.location.reload()}>
+          Reload
+        </Button>
+      </div>
+    )
+  }
+}

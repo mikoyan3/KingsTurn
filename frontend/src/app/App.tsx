@@ -3,15 +3,17 @@ import { lazy, Suspense, type ReactElement } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router'
 import { ExperimentDetailPage, ExperimentsPage, NewExperimentPage } from '@/features/experiments'
 import { HarnessesPage } from '@/features/harness-versions'
+import { HomePage } from '@/features/home'
 import { ModelsPage } from '@/features/models'
 import { SpendingPage } from '@/features/spending'
+import { ScreenErrorBoundary } from '@/shared/components/ScreenErrorBoundary.tsx'
 import { AppShell } from './AppShell.tsx'
 import { ComparePage } from './placeholders/ComparePage.tsx'
-import { ScreenErrorBoundary } from './ScreenErrorBoundary.tsx'
 
 // The Game viewer brings Recharts, react-chessboard and chess.js: load it only when a Game is opened,
-// so the other screens do not download them (issue #129). Only this dynamic import may load the games
-// feature's code; other features import its types only (`import type`), which leave no runtime edge.
+// so the other screens do not download them (issue #129). Only a dynamic import, here and on Home, may
+// load the games feature's code; a static one imports its types only (`import type`), which leave no
+// runtime edge.
 const GameViewerPage = lazy(() =>
   import('@/features/games').then((module) => ({ default: module.GameViewerPage })),
 )
@@ -35,7 +37,8 @@ export function App({ queryClient }: Readonly<{ queryClient: QueryClient }>): Re
       <BrowserRouter>
         <Routes>
           <Route element={<AppShell />}>
-            <Route index element={<ExperimentsPage />} />
+            <Route index element={<HomePage />} />
+            <Route path="experiments" element={<ExperimentsPage />} />
             <Route path="experiments/new" element={<NewExperimentPage />} />
             <Route path="experiments/:experimentId" element={<ExperimentDetailPage />} />
             <Route path="harnesses" element={<HarnessesPage />} />

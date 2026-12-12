@@ -720,6 +720,38 @@
         }
       }
     },
+    "/api/games/latest": {
+      "get": {
+        "tags": [
+          "games"
+        ],
+        "summary": "Get Latest Game",
+        "description": "The most recently finished Game over all Experiments: Home's latest result (#214).\n\nAn aborted Game has no result, so it does not count. The running Game is in ``GET /api/queue``.",
+        "operationId": "get_latest_game_api_games_latest_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LatestGameResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Problem Details with `code` `no_database`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/games/{game_id}": {
       "get": {
         "tags": [
@@ -3481,6 +3513,27 @@
         ],
         "title": "InfrastructureEventResponse",
         "description": "A Provider or platform failure, never charged to the Agent."
+      },
+      "LatestGameResponse": {
+        "properties": {
+          "game": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GameSummaryResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "``null`` while no Game has finished."
+          }
+        },
+        "type": "object",
+        "required": [
+          "game"
+        ],
+        "title": "LatestGameResponse",
+        "description": "The most recently finished Game, if there is one."
       },
       "LeaderboardRowResponse": {
         "properties": {

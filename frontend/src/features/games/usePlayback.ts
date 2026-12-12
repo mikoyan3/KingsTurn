@@ -38,9 +38,14 @@ const hasReason = (turn: Turn): boolean => turnWords(turn).length > 0
 /**
  * Plays `turns` one at a time on a timer, pacing only the viewer: polling and the Game are not
  * touched. A live Game opens at its newest Turn and plays on as Turns arrive; a finished one opens
- * at its end, paused. ← / → step from anywhere on the screen, except while typing in a field.
+ * at its end, paused. With `arrowKeys`, ← / → step from anywhere on the screen, except while
+ * typing in a field.
  */
-export function usePlayback(turns: readonly Turn[], live: boolean): PlaybackControls {
+export function usePlayback(
+  turns: readonly Turn[],
+  live: boolean,
+  { arrowKeys = true }: Readonly<{ arrowKeys?: boolean }> = {},
+): PlaybackControls {
   const [state, setState] = useState(() => openPlayback(turns.length, live))
   // A Game that can no longer change stops at its end; Play then replays it from the start.
   const settle = (current: Playback): Playback => {
@@ -98,11 +103,12 @@ export function usePlayback(turns: readonly Turn[], live: boolean): PlaybackCont
     controls.step(by)
   })
   useEffect(() => {
+    if (!arrowKeys) return
     window.addEventListener('keydown', onKeyDown)
     return () => {
       window.removeEventListener('keydown', onKeyDown)
     }
-  }, [])
+  }, [arrowKeys])
 
   return controls
 }
