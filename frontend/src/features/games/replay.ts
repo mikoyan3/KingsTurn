@@ -1,5 +1,6 @@
 import { Chess, SQUARES, type Color, type PieceSymbol, type Square } from 'chess.js'
 import { unreachable } from '@/shared/lib/unreachable.ts'
+import type { SquarePair } from '@/shared/components/GameBoard.tsx'
 import type { Game, ToolCall, Turn } from './api/game.ts'
 
 /** One Turn as the Game viewer shows it. */
@@ -20,12 +21,6 @@ export interface ReplayedMove {
    * square it moved from; `null` when the Turn played no move or the piece cannot be read.
    */
   readonly movedPiece: string | null
-}
-
-/** A move drawn on the board, from one square to another (`e2` → `e4`). */
-export interface SquarePair {
-  readonly from: string
-  readonly to: string
 }
 
 /** Every Turn of the Game in order, with the position to show for it. */

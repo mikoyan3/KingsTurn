@@ -13,7 +13,7 @@ export function AgentMark({
   return (
     <span
       aria-hidden="true"
-      className="size-2.5 shrink-0 rounded-full"
+      className="inline-block size-2.5 shrink-0 rounded-full"
       style={{ backgroundColor: agentColour(agent, agents) }}
     />
   )

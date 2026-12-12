@@ -1,10 +1,10 @@
 import type { ReactElement } from 'react'
 import type { Game } from '../api/game.ts'
 import { isTurnComplete, lastShownTurn, type Playback } from '../playback.ts'
-import { attemptArrow, type ReplayedMove, type SquarePair } from '../replay.ts'
+import { attemptArrow, type ReplayedMove } from '../replay.ts'
 import { agentColour } from '../turnFacts.ts'
 import { useReducedMotion } from '../useReducedMotion.ts'
-import { GameBoard } from './GameBoard.tsx'
+import { GameBoard, type SquarePair } from '@/shared/components/GameBoard.tsx'
 
 /**
  * The board at the playback's point in the Game, for the Game viewer and Home: the position after

@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -7,7 +7,6 @@ import { App } from '@/app/App.tsx'
 import { EXPERIMENT_POLL_MS } from './api.ts'
 import { baseline, baselineGames, estimate, fresh } from '@/test/fixtures/experiments.ts'
 import { BLACK, WHITE } from '@/test/fixtures/game.ts'
-import { nth } from '@/test/nth.ts'
 import { recordRequests, server } from '@/test/server.ts'
 
 // The default handlers (`@/test/server.ts`) serve `baseline` and its Games (`baselineGames`).
@@ -56,13 +55,9 @@ describe('Experiment detail', () => {
 
     await screen.findByRole('form', { name: 'Queue Game pairs' })
 
-    const games = await screen.findByRole('table', { name: 'Games' })
-    const links = within(games).getAllByRole('link')
+    const links = await screen.findAllByRole('link', { name: /^Game \d+$/ })
     expect(links.map((link) => link.getAttribute('href'))).toEqual(
       baselineGames.map((game) => `/games/${game.id}`),
-    )
-    expect(nth(within(games).getAllByRole('row'), 1)).toHaveTextContent(
-      `${WHITE.name}${BLACK.name}Finished0-1 (checkmate)`,
     )
   })
 
@@ -110,7 +105,7 @@ describe('Experiment detail', () => {
     })
     openBaseline('/games')
     await screen.findByRole('form', { name: 'Queue Game pairs' })
-    await screen.findByRole('table', { name: 'Games' })
+    await screen.findByRole('list', { name: 'Mini matches' })
     const requests = recordRequests()
 
     await act(() => vi.advanceTimersByTimeAsync(EXPERIMENT_POLL_MS))

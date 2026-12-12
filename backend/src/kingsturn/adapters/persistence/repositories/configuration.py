@@ -11,6 +11,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from kingsturn.adapters.persistence.database import Database
+from kingsturn.adapters.persistence.repositories.game_details import (
+    judgements,
+    pairs_by_game,
+    positions,
+)
 from kingsturn.adapters.persistence.repositories.pages import after_row
 from kingsturn.adapters.persistence.repositories.rows import agent_from_row, harness_entry_from_row
 from kingsturn.adapters.persistence.repositories.spend import spend_by_experiment
@@ -25,6 +30,7 @@ from kingsturn.application.harness_versions import UnknownHarnessVersion
 from kingsturn.application.ports.experiments import (
     AgentChoice,
     ExperimentNameTaken,
+    GameDetails,
     GameSummary,
     NewExperiment,
 )
@@ -138,9 +144,22 @@ class SqlConfigurationRepository:
         with self._sessions() as session:
             return tuple(_agent_value(session, choice) for choice in choices)
 
-    def list_games(
+    def list_games(self, experiment_id: UUID) -> list[GameSummary] | None:
+        with self._sessions() as session:
+            if session.get(ExperimentRow, experiment_id) is None:
+                return None
+            return [
+                _game_summary(game)
+                for game in session.scalars(
+                    select(GameRow)
+                    .where(GameRow.experiment_id == experiment_id)
+                    .order_by(GameRow.queue_number)
+                )
+            ]
+
+    def list_game_details(
         self, experiment_id: UUID, *, after: UUID | None = None, limit: int | None = None
-    ) -> list[GameSummary] | None:
+    ) -> list[GameDetails] | None:
         order = (GameRow.queue_number,)  # unique: the order the worker claims Games in
         of_experiment = GameRow.experiment_id == experiment_id
         with self._sessions() as session:
@@ -151,7 +170,21 @@ class SqlConfigurationRepository:
                 statement = statement.where(
                     after_row(session, GameRow.id, after, order, within=of_experiment)
                 )
-            return [_game_summary(game) for game in session.scalars(statement)]
+            games = session.scalars(statement).all()
+            ids = [game.id for game in games]
+            pairs = pairs_by_game(session, experiment_id)
+            fens = positions(session, ids)
+            judged = judgements(session, ids)
+            return [
+                GameDetails(
+                    summary=_game_summary(game),
+                    fen=fens.get(game.id, game.start_fen),
+                    forfeit_reason=game.forfeit_reason,
+                    pair=pairs.get(game.id),
+                    judgement=judged.get(game.id),
+                )
+                for game in games
+            ]
 
     def latest_finished_game(self) -> GameSummary | None:
         with self._sessions() as session:
@@ -186,8 +219,10 @@ def _game_summary(game: GameRow) -> GameSummary:
         id=game.id,
         white_agent_id=game.white_agent.id,
         white_agent_name=game.white_agent.name,
+        white_agent_model=game.white_agent.model,
         black_agent_id=game.black_agent.id,
         black_agent_name=game.black_agent.name,
+        black_agent_model=game.black_agent.model,
         status=GameStatus(game.status),
         result=game.result,
         termination=game.termination,

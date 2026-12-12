@@ -13,6 +13,7 @@ from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.orm import Session
 
 from kingsturn.adapters.persistence.database import Database
+from kingsturn.adapters.persistence.repositories.oldest_evaluations import oldest_evaluations
 from kingsturn.adapters.persistence.tables import (
     AgentRow,
     EvaluationRow,
@@ -234,25 +235,6 @@ def _games_awaiting_evaluation(session: Session, experiment_id: UUID) -> int:
     return count or 0
 
 
-def _oldest_evaluations(experiment_id: UUID) -> Subquery:
-    """The Evaluation sets of the Experiment's finished Games, ``rank`` 1 for each Game's oldest."""
-    return (
-        select(
-            EvaluationRow.id,
-            EvaluationRow.game_id,
-            func.row_number()
-            .over(
-                partition_by=EvaluationRow.game_id,
-                order_by=(EvaluationRow.evaluated_at, EvaluationRow.id),
-            )
-            .label("rank"),
-        )
-        .join(GameRow, EvaluationRow.game_id == GameRow.id)
-        .where(_is_finished_game_of(experiment_id))
-        .subquery()
-    )
-
-
 def _mover() -> ColumnElement[UUID]:
     """The Agent who played the judged Move."""
     return case(
@@ -263,7 +245,7 @@ def _mover() -> ColumnElement[UUID]:
 
 def _judged_moves(session: Session, experiment_id: UUID) -> tuple[JudgedMove, ...]:
     """Each judged Move of the oldest Evaluation sets, with the position before it."""
-    oldest = _oldest_evaluations(experiment_id)
+    oldest = oldest_evaluations(_is_finished_game_of(experiment_id))
     rows = session.execute(
         select(_mover(), TurnRow.fen_before, MoveEvaluationRow.accuracy)
         .select_from(MoveEvaluationRow)
@@ -276,7 +258,7 @@ def _judged_moves(session: Session, experiment_id: UUID) -> tuple[JudgedMove, ..
 
 def _move_quality(session: Session, experiment_id: UUID) -> dict[UUID, MoveQualityTotals]:
     """Each Agent's judged Moves in the oldest Evaluation set of every finished Game."""
-    oldest = _oldest_evaluations(experiment_id)
+    oldest = oldest_evaluations(_is_finished_game_of(experiment_id))
     mover = _mover()
     rows = session.execute(
         select(

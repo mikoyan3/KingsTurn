@@ -218,6 +218,24 @@ test('an Experiment fits a laptop window, and its tiles open and close', async (
   await expect(tile).toBeFocused()
 })
 
+test('a Game pair is a mini match, and Back from a Game returns to the chosen view', async ({
+  page,
+}) => {
+  await queueGamePair(page, 'Slice 1: native-bare-v2 baseline')
+  const match = page.getByRole('listitem', { name: 'Mini match 1', exact: true })
+  // Black mates in both Games, so each Agent wins one; the lines come with the Referee's judgement.
+  await expect(match).toContainText('1 : 1')
+  await expect(match.getByRole('img', { name: /^Who was ahead/ })).toHaveCount(2)
+  await expect(match.getByRole('figure', { name: /final position$/ })).toHaveCount(2)
+
+  await page.getByRole('button', { name: 'One row per Game' }).click()
+  const games = page.getByRole('table', { name: 'Games' })
+  await games.getByRole('link', { name: 'Game 2', exact: true }).click()
+  await expect(page.getByRole('region', { name: 'Scoreboard' })).toBeVisible()
+  await page.goBack()
+  await expect(games).toBeVisible()
+})
+
 test('a panel keeps its size while its Agent thinks', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 700 })
   await queueGamePair(page, 'Slice 1: native-bare-v1 smoke test')

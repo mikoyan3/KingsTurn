@@ -18,6 +18,33 @@ Entry template:
 
 ---
 
+## 2026-12-12 — Games as mini matches (#217, spec #207)
+
+**Built:** The Games tile shows each Game pair as one small match, or one row per Game. The Games list of the API has
+the final position, the ending, the Game pair and the Referee's judgement of every Game.
+
+**Why this way:**
+
+- **Pairs are read from the queue order,** not stored. Every pair ever queued is found, also in old Experiments. The
+  numbers come from the whole Experiment, because a page of the list can end in the middle of a pair.
+- **The same Agent is always on top.** Agents swap colours within a pair, so an advantage line from White's view would
+  turn over between the two Games and hide who was really ahead. The rules are in product design §11.9.
+
+**Surprises / problems:**
+
+- **The list had to keep polling.** It stopped when the last Game ended, but the Referee needs minutes after that, so the
+  lines would have stayed empty until a reload.
+- **There are two pair rules now.** The Rating's bootstrap pairs a Game with the earliest one that fits; the screen
+  pairs neighbours. They agree on every queued pair, and differ only for Games queued one by one.
+
+**AI-assisted development notes:** `/implement` with `/tdd` through the HTTP API and the rendered app. The expected
+Accuracies and Winning chances in the tests were worked out by hand from Lichess's formulas. The look was checked in a
+real browser with 101 invented Games.
+
+**Open questions:** should the Rating's bootstrap use the same pairs as the screen?
+
+---
+
 ## 2026-12-12 — Ranked scoreboard for three or more Agents (#216, spec #207)
 
 **Built:** With three or more Agents the Experiment screen starts with a ranking by Rating. Choosing two rows shows

@@ -1,6 +1,11 @@
-import type { CSSProperties, ReactElement } from 'react'
+import { useId, type CSSProperties, type ReactElement } from 'react'
 import { Chessboard, defaultPieces } from 'react-chessboard'
-import type { SquarePair } from '../replay.ts'
+
+/** A move drawn on the board, from one square to another (`e2` → `e4`). */
+export interface SquarePair {
+  readonly from: string
+  readonly to: string
+}
 
 /** The Move just played, drawn over the board in its Agent's Model colour. */
 export interface MoveMark extends SquarePair {
@@ -27,20 +32,29 @@ export interface MoveMark extends SquarePair {
  * Colours come from theme tokens (`--board-last-move`, `--board-ghost-arrow`, `--board-best-arrow`,
  * `--model-*`). With reduced motion nothing slides, draws or pulses.
  *
+ * Shared since the Games tile of an Experiment shows small boards too (#217). It brings
+ * react-chessboard, so load what uses it on demand only.
+ *
  * The board is a picture, so the same facts are repeated as text for screen readers (and tests):
  * the position as FEN, the last move, and every ghost arrow.
  */
 export function GameBoard({
   fen,
-  lastMove,
-  ghostArrows,
+  label = 'Board',
+  small = false,
+  lastMove = null,
+  ghostArrows = [],
   bestMove = null,
   moveMark = null,
   reducedMotion = false,
 }: Readonly<{
   fen: string
-  lastMove: SquarePair | null
-  ghostArrows: readonly SquarePair[]
+  /** Names the board where a page has several. */
+  label?: string
+  /** Too small for the letters and numbers along its edges. */
+  small?: boolean
+  lastMove?: SquarePair | null
+  ghostArrows?: readonly SquarePair[]
   /** The Referee's best move to draw, or `null` for none (the default: it is off unless asked). */
   bestMove?: SquarePair | null
   /** The Move to draw as an arrow, or `null` for none. */
@@ -48,6 +62,7 @@ export function GameBoard({
   /** The reader's system asks for reduced motion. */
   reducedMotion?: boolean
 }>): ReactElement {
+  const id = useId()
   // Only a Move being played slides: a chosen or stepped-to position appears at once, so two
   // Moves never slide together.
   const animate = (moveMark?.animate ?? false) && !reducedMotion
@@ -57,14 +72,16 @@ export function GameBoard({
   const squareStyles = lastMove ? { [lastMove.from]: highlight, [lastMove.to]: highlight } : {}
 
   return (
-    <figure aria-label="Board" className="w-full">
+    <figure aria-label={label} className="w-full">
       {/* inert: the board is a picture here; its focusable squares would trap Tab, and the
           figcaption carries the same facts for screen readers. */}
       <div inert className="relative w-full">
         <Chessboard
           options={{
-            id: 'game-board',
+            // The library finds its squares by this id, so each board of a page needs its own.
+            id: `board${id}`,
             position: fen,
+            showNotation: !small,
             showAnimations: animate,
             animationDurationInMs: MOVE_SLIDE_MS / (moveMark?.speed ?? 1),
             squareStyles,

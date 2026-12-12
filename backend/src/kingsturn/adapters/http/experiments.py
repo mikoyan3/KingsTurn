@@ -20,7 +20,7 @@ from kingsturn.adapters.http.dependencies import (
     LineupDep,
     SpendingGuardDep,
 )
-from kingsturn.adapters.http.game_responses import ExperimentResponse
+from kingsturn.adapters.http.game_responses import ExperimentResponse, GameAgentResponse
 from kingsturn.adapters.http.pages import CursorQuery, LimitQuery, fetch_size, page
 from kingsturn.adapters.http.problems import problem_responses
 from kingsturn.adapters.http.queue import MAX_PAIRS, SpendEstimateResponse
@@ -30,7 +30,7 @@ from kingsturn.application.experiments import (
     estimate_new_experiment,
 )
 from kingsturn.application.game_queue import NoSuchExperiment
-from kingsturn.application.ports.experiments import AgentChoice, GameSummary
+from kingsturn.application.ports.experiments import AgentChoice, GameDetails, GameSummary
 from kingsturn.domain.games import GameStatus
 from kingsturn.domain.opening_suite import DEFAULT_OPENING_SUITE
 from kingsturn.domain.spending import DEFAULT_EXPERIMENT_SPENDING_CAP_USD
@@ -140,11 +140,11 @@ class AgentRefResponse(BaseModel):
 
 
 class GameSummaryResponse(BaseModel):
-    """One Game in an Experiment's Games list. ``GET /api/games/{id}`` has the whole Game."""
+    """One Game in a few words. ``GET /api/games/{id}`` has the whole Game."""
 
     id: UUID
-    white_agent: AgentRefResponse
-    black_agent: AgentRefResponse
+    white_agent: GameAgentResponse
+    black_agent: GameAgentResponse
     status: GameStatus
     result: str | None = Field(description="``1-0``, ``0-1`` or ``1/2-1/2``; ``null`` until over.")
     termination: str | None = Field(description="How it ended, e.g. ``checkmate``.")
@@ -153,11 +153,58 @@ class GameSummaryResponse(BaseModel):
     def of(cls, game: GameSummary) -> "GameSummaryResponse":
         return cls(
             id=game.id,
-            white_agent=AgentRefResponse(id=game.white_agent_id, name=game.white_agent_name),
-            black_agent=AgentRefResponse(id=game.black_agent_id, name=game.black_agent_name),
+            white_agent=GameAgentResponse(
+                id=game.white_agent_id, name=game.white_agent_name, model=game.white_agent_model
+            ),
+            black_agent=GameAgentResponse(
+                id=game.black_agent_id, name=game.black_agent_name, model=game.black_agent_model
+            ),
             status=game.status,
             result=game.result,
             termination=game.termination,
+        )
+
+
+_ACCURACY = (
+    "The mean Accuracy (0 to 100) of {side}'s Moves, from the Game's oldest Evaluation set, as the "
+    "leaderboard's. ``null`` until the Referee has judged the Game, and if {side} made no Move."
+)
+
+
+class ExperimentGameResponse(GameSummaryResponse):
+    """One Game in an Experiment's Games list, with what a mini match shows of it (#217)."""
+
+    fen: str = Field(
+        description="The position after its last stored Move (its final position once it is over); "
+        "the starting position before the first."
+    )
+    forfeit_reason: str | None = Field(
+        description="Which Turn budget limit the losing side exceeded, e.g. "
+        "``illegal_move_limit``, when ``termination`` is ``forfeit``."
+    )
+    pair: int | None = Field(
+        description="The number of its Game pair in the Experiment, from 1; both Games of a pair "
+        "have the same. Derived, not stored: two Games queued next to each other from the same "
+        "position with swapped Agents. ``null`` for a Game that stands alone."
+    )
+    white_accuracy: float | None = Field(description=_ACCURACY.format(side="White"))
+    black_accuracy: float | None = Field(description=_ACCURACY.format(side="Black"))
+    winning_chances: list[float] | None = Field(
+        description="White's Winning chances (-1 to +1) after each Move, to four decimals, from "
+        "the same Evaluation set. ``null`` until the Referee has judged the Game."
+    )
+
+    @classmethod
+    def of_details(cls, game: GameDetails) -> "ExperimentGameResponse":
+        judgement = game.judgement
+        return cls(
+            **dict(GameSummaryResponse.of(game.summary)),
+            fen=game.fen,
+            forfeit_reason=game.forfeit_reason,
+            pair=game.pair,
+            white_accuracy=judgement and judgement.white_accuracy,
+            black_accuracy=judgement and judgement.black_accuracy,
+            winning_chances=judgement and list(judgement.winning_chances),
         )
 
 
@@ -174,16 +221,19 @@ def list_experiment_games(
     response: Response,
     limit: LimitQuery = None,
     cursor: CursorQuery = None,
-) -> list[GameSummaryResponse]:
-    """The Experiment's Games in the order the worker plays them, with Agents, status, result.
+) -> list[ExperimentGameResponse]:
+    """The Experiment's Games in the order the worker plays them: Agents, status, result, position,
+    Game pair, and the Referee's judgement in short.
 
     Every one without ``limit``; with it, a page, and a ``Link`` header to the next (ADR-0031).
     """
-    listed = experiments.list_games(experiment_id, after=cursor, limit=fetch_size(limit))
+    listed = experiments.list_game_details(experiment_id, after=cursor, limit=fetch_size(limit))
     if listed is None:
         raise NoSuchExperiment(experiment_id)
-    games = page(listed, limit, id_of=lambda game: game.id, request=request, response=response)
-    return [GameSummaryResponse.of(game) for game in games]
+    games = page(
+        listed, limit, id_of=lambda game: game.summary.id, request=request, response=response
+    )
+    return [ExperimentGameResponse.of_details(game) for game in games]
 
 
 @router.post(

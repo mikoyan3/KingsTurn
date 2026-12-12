@@ -47,35 +47,47 @@ export const fresh: Experiment = {
 
 export const experiments: Experiment[] = [baseline, fresh]
 
-const white = { id: WHITE.id, name: WHITE.name }
-const black = { id: BLACK.id, name: BLACK.name }
+const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
+
+/** A queued Game of `GET /api/experiments/{id}/games`, `WHITE` against `BLACK`; override the rest. */
+export function experimentGame(
+  game: Partial<ExperimentGame> & Pick<ExperimentGame, 'id'>,
+): ExperimentGame {
+  return {
+    white_agent: WHITE,
+    black_agent: BLACK,
+    status: 'queued',
+    result: null,
+    termination: null,
+    fen: START_FEN,
+    forfeit_reason: null,
+    pair: null,
+    white_accuracy: null,
+    black_accuracy: null,
+    winning_chances: null,
+    ...game,
+  }
+}
 
 /** `GET /api/experiments/{EXPERIMENT_ID}/games`: one Game finished, one pair queued behind it. */
 export const baselineGames: ExperimentGame[] = [
-  {
+  experimentGame({
     id: '00000000-0000-4000-8000-00000000e001',
-    white_agent: white,
-    black_agent: black,
     status: 'finished',
     result: '0-1',
     termination: 'checkmate',
-  },
-  {
-    id: '00000000-0000-4000-8000-00000000e002',
-    white_agent: white,
-    black_agent: black,
-    status: 'queued',
-    result: null,
-    termination: null,
-  },
-  {
+    fen: 'rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3',
+    white_accuracy: 40.98,
+    black_accuracy: 98.49,
+    winning_chances: [-0.11, -0.0918, -1, -1],
+  }),
+  experimentGame({ id: '00000000-0000-4000-8000-00000000e002', pair: 1 }),
+  experimentGame({
     id: '00000000-0000-4000-8000-00000000e003',
-    white_agent: black,
-    black_agent: white,
-    status: 'queued',
-    result: null,
-    termination: null,
-  },
+    white_agent: BLACK,
+    black_agent: WHITE,
+    pair: 1,
+  }),
 ]
 
 /** A pre-start estimate within both Spending caps. */

@@ -4,9 +4,11 @@ import type { ReactElement, ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Experiment, ExperimentGame, ExperimentResults, LeaderboardRow } from '../api.ts'
 import { shortName } from '../findings.ts'
+import { matchGames, matchScore, miniMatches } from '../miniMatches.ts'
 import { pairings } from '../pairings.ts'
 import { formatDecimal, formatRating } from '../resultsFormat.ts'
 import { gameStatusLabel } from '../status.ts'
+import { AdvantageLine } from './AdvantageLine.tsx'
 import { AgentMark } from './AgentMark.tsx'
 import { AwaitingReferee } from './AwaitingReferee.tsx'
 import { HeadToHeadBars } from './HeadToHeadBars.tsx'
@@ -14,6 +16,8 @@ import { formatNumber, formatShare, formatUsd } from '@/shared/lib/format.ts'
 
 /** An Experiment can have 16 Agents; a tile shows the first few and says how many it leaves out. */
 const SHOWN = 4
+/** A mini match needs two lines, so the Games tile shows fewer of them. */
+const SHOWN_MATCHES = 3
 
 /** The head-to-head bars, then each Agent's Rating. */
 export function AheadBody({
@@ -77,9 +81,9 @@ export function ToolsBody({
   )
 }
 
-/** The Games started last, newest first; each links to the Game viewer. */
+/** The mini matches started last, newest first; each Game links to the Game viewer. */
 export function GamesBody({
-  experiment,
+  experiment: { agents },
   games,
 }: Readonly<{
   experiment: Experiment
@@ -88,9 +92,8 @@ export function GamesBody({
   if (!games.data) {
     return <Muted>{games.isError ? 'The Games could not be loaded.' : 'Loading the Games…'}</Muted>
   }
-  const started = games.data
-    .map((game, index) => ({ game, number: index + 1 }))
-    .filter(({ game }) => game.status !== 'queued')
+  const started = miniMatches(matchGames(games.data, agents))
+    .filter((match) => match.games.some(({ game }) => game.status !== 'queued'))
     .reverse()
   if (started.length === 0) {
     return (
@@ -101,29 +104,45 @@ export function GamesBody({
       </Muted>
     )
   }
-  const nameOf = (agent: ExperimentGame['white_agent']): string => {
-    const listed = experiment.agents.find(({ id }) => id === agent.id)
-    return listed ? shortName(listed, experiment.agents) : agent.name
-  }
   return (
-    <ul aria-label="Games started last" className="flex flex-col gap-2 text-sm">
-      {started.slice(0, SHOWN).map(({ game, number }) => (
-        <li key={game.id} className="flex items-baseline gap-3">
-          <Link
-            to={`/games/${game.id}`}
-            // Above the link that covers the tile.
-            className="relative z-10 shrink-0 rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            {`Game ${String(number)}`}
-          </Link>
-          <span className="min-w-0 flex-1 truncate text-muted-foreground">
-            {`${nameOf(game.white_agent)} – ${nameOf(game.black_agent)}`}
-          </span>
-          <span className="shrink-0 font-medium tabular-nums">
-            {game.result ?? gameStatusLabel(game.status)}
-          </span>
-        </li>
-      ))}
+    <ul aria-label="Mini matches started last" className="flex flex-col gap-3 text-sm">
+      {started.slice(0, SHOWN_MATCHES).map((match) => {
+        const [{ top, bottom }] = match.games
+        return (
+          <li key={match.games[0].game.id} className="flex flex-col gap-1">
+            <p className="flex items-baseline gap-3">
+              <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                <AgentMark agent={top} agents={agents} /> {top.name}
+                {' – '}
+                <AgentMark agent={bottom} agents={agents} /> {bottom.name}
+              </span>
+              <span className="shrink-0 font-medium tabular-nums">
+                {matchScore(match) ?? 'No score'}
+              </span>
+            </p>
+            <div className="grid grid-cols-2 gap-3">
+              {match.games.map((matchGame) => (
+                <div key={matchGame.game.id} className="flex items-center gap-2">
+                  <Link
+                    to={`/games/${matchGame.game.id}`}
+                    // Above the link that covers the tile.
+                    className="relative z-10 shrink-0 rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                  >
+                    {`Game ${String(matchGame.number)}`}
+                  </Link>
+                  {matchGame.game.winning_chances?.length ? (
+                    <AdvantageLine matchGame={matchGame} className="h-5 min-w-0" />
+                  ) : (
+                    <span className="min-w-0 truncate text-muted-foreground">
+                      {gameStatusLabel(matchGame.game.status)}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </li>
+        )
+      })}
     </ul>
   )
 }
