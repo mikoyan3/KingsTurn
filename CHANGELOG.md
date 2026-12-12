@@ -7,6 +7,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- The Experiment screen as tiles that open (#215, spec #207). One overview replaces the four tabs: with two
+  Agents a scoreboard is on top, with three or more the leaderboard. Five tiles answer one question each:
+  who is ahead, Games, play quality, tool use and cost. A tile's title is its main finding, written by fixed
+  rules ("gpt-4.1-mini is ahead so far"). Opening a tile grows it to full size at its own address
+  (`/experiments/<id>/ahead`); Back, Escape and "Back to overview" close it, and the focus returns to the
+  tile. "Who is ahead" has a new head-to-head graph next to the full leaderboard. "Agents and setups" opens
+  in a drawer. An Experiment without a finished Game says what to do next, and Games that await the
+  Referee are mentioned. The overview fits 1440×900 without page scrolling for two Agents.
+  `GET /api/experiments/{id}/results` names each Agent's Model.
+
 - Home (#214, spec #207). The app opens on a new first page. While a Game runs, it shows a small live board
   that plays one Move at a time, who is thinking, the last Move and the words its Agent gave, with a button to
   watch. Otherwise it shows the latest finished Game with its result, or how to start when there is none.
@@ -622,6 +632,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   Turns: ..." with the reason. Nothing stored or served changes.
 
 ### Removed
+
+- Accuracy by Game phase and the quality-vs-cost scatter are no longer on the Experiment screen (#215).
+  `GET /api/experiments/{id}/results` and the Export bundle keep their data.
 
 - **Breaking API change:** the deprecated `best_score`, `second_score` and `score_after` fields are
   gone from every judged Move of `GET`/`POST /api/games/{id}/evaluations`, step three (contract) of

@@ -1,4 +1,4 @@
-/** How the Results tab writes its numbers (#31). */
+/** How an Experiment's results are written (#31). */
 
 const MISSING = '—'
 

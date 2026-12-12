@@ -16,7 +16,7 @@ from kingsturn.application.ports.experiment_results import (
 )
 
 EXPERIMENT = UUID(int=1)
-AGENT = ExperimentAgent(UUID(int=2), "Agent")
+AGENT = ExperimentAgent(UUID(int=2), "Agent", "gpt-test")
 
 
 class InMemoryResults:

@@ -15,10 +15,11 @@ from kingsturn.domain.move_quality import MoveQualityTotals
 
 @dataclass(frozen=True)
 class ExperimentAgent:
-    """An Agent included in the Experiment, by id and name."""
+    """An Agent included in the Experiment, by id and name, with the Model it plays with."""
 
     id: UUID
     name: str
+    model: str
 
 
 @dataclass(frozen=True)

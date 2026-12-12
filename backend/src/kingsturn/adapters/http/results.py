@@ -27,14 +27,15 @@ router = APIRouter(tags=["experiments"])
 
 
 class ResultsAgentResponse(BaseModel):
-    """An Agent of the Experiment: its id and name."""
+    """An Agent of the Experiment: its id, its name and its Model."""
 
     id: UUID
     name: str
+    model: str = Field(description="The Model it plays with, so no client reads it from the name.")
 
     @classmethod
     def of(cls, agent: ExperimentAgent) -> "ResultsAgentResponse":
-        return cls(id=agent.id, name=agent.name)
+        return cls(id=agent.id, name=agent.name, model=agent.model)
 
 
 class RatingResponse(BaseModel):

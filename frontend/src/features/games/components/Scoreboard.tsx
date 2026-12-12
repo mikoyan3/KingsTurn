@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react'
 import { formatMatchScore, useHeadToHead, type Experiment } from '@/features/experiments'
+import { Scoreboard as TwoSides, type ScoreboardSide } from '@/shared/components/Scoreboard.tsx'
 import { isGameLive, type Game } from '../api/game.ts'
 import { agentColour, agentsBy, gameState, type Side } from '../turnFacts.ts'
 
@@ -14,56 +15,38 @@ export function Scoreboard({
   agents,
 }: Readonly<{ game: Game; agents: Experiment['agents'] | undefined }>): ReactElement {
   return (
-    <section
-      aria-label="Scoreboard"
-      className="glass-panel grid shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] overflow-hidden"
-    >
-      <AgentSide game={game} side="white" agents={agents} />
-      <div className="flex flex-col items-center justify-center px-3 py-2 text-center max-lg:max-w-40">
-        {game.white_agent.id === game.black_agent.id ? (
-          // Self-play: its wins are its losses, so a score would say nothing.
-          <p className="text-xs text-muted-foreground">One Agent plays both sides</p>
-        ) : (
-          <MatchScore game={game} />
-        )}
-        <p role="status" className="text-sm font-medium">
-          {gameState(game)}
-        </p>
-      </div>
-      <AgentSide game={game} side="black" agents={agents} />
-    </section>
+    <TwoSides left={agentSide(game, 'white', agents)} right={agentSide(game, 'black', agents)}>
+      {game.white_agent.id === game.black_agent.id ? (
+        // Self-play: its wins are its losses, so a score would say nothing.
+        <p className="text-xs text-muted-foreground">One Agent plays both sides</p>
+      ) : (
+        <MatchScore game={game} />
+      )}
+      <p role="status" className="text-sm font-medium">
+        {gameState(game)}
+      </p>
+    </TwoSides>
   )
 }
 
-function AgentSide({
-  game,
-  side,
-  agents,
-}: Readonly<{ game: Game; side: Side; agents: Experiment['agents'] | undefined }>) {
+function agentSide(
+  game: Game,
+  side: Side,
+  agents: Experiment['agents'] | undefined,
+): ScoreboardSide {
   const { agent } = agentsBy(game, side)
   const setup = agents?.find(({ id }) => id === agent.id)?.harness_version.name ?? agent.name
-  const colour = agentColour(game, side)
-  const white = side === 'white'
-  return (
-    <div
-      role="group"
-      aria-label={agent.name}
-      className={`flex min-w-0 flex-col justify-center gap-1 px-3 py-2 lg:px-6 ${
-        white ? 'border-l-8' : 'border-r-8 text-right'
-      }`}
-      style={{
-        borderColor: colour,
-        // Fades towards the score, so the text stands on mostly plain glass.
-        backgroundImage: `linear-gradient(to ${white ? 'right' : 'left'}, color-mix(in oklab, ${colour} 30%, transparent), transparent)`,
-      }}
-    >
-      <p className="font-scoreboard text-xl wrap-anywhere lg:text-3xl">{agent.model}</p>
-      <p className="text-sm wrap-anywhere">
-        <span className="font-semibold">{white ? 'Plays White' : 'Plays Black'}</span>
+  return {
+    agentName: agent.name,
+    model: agent.model,
+    colour: agentColour(game, side),
+    details: (
+      <>
+        <span className="font-semibold">{side === 'white' ? 'Plays White' : 'Plays Black'}</span>
         {` · ${setup}`}
-      </p>
-    </div>
-  )
+      </>
+    ),
+  }
 }
 
 /** The wins of each Agent against the other in this Experiment, a draw as half a point each. */

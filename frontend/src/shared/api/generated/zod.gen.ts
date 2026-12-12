@@ -514,11 +514,12 @@ export type RefereeSettingsResponse = z.infer<typeof zRefereeSettingsResponse>
 /**
  * ResultsAgentResponse
  *
- * An Agent of the Experiment: its id and name.
+ * An Agent of the Experiment: its id, its name and its Model.
  */
 export const zResultsAgentResponse = z.object({
   id: z.uuid(),
   name: z.string(),
+  model: z.string(),
 })
 
 export type ResultsAgentResponse = z.infer<typeof zResultsAgentResponse>

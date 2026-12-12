@@ -18,6 +18,38 @@ Entry template:
 
 ---
 
+## 2026-12-12 — Experiment detail as tiles that open (#215, spec #207)
+
+**Built:** One overview instead of four tabs: a scoreboard for two Agents, then five tiles titled with their main
+finding. A tile opens to full size at its own address and closes back to the same place. Everything the tabs
+showed is in the tiles, except Accuracy by Game phase and quality against cost, which stay in the API and the
+Export bundle.
+
+**Why this way:**
+
+- **The titles are pure functions of the served numbers** (`findings.ts`), so the same Experiment always gets
+  the same words, and a title can be defended in the thesis. The rules are in product design §11.7.
+- **"So far" looks at the Agent with fewer Games.** Home looked at the leader's Games only, so a leader with 8
+  Games over an Agent with 1 was stated as a fact. Both screens now use the same rule.
+- **Results are read when a Game finishes,** not on a timer. The overview shows them all the time, and each
+  read can refit the Ratings.
+
+**Surprises / problems:**
+
+- **Closing did not animate at first.** React renders the browser's Back at once, without a view transition. No
+  component test could show it, because jsdom has no view transitions; only the real browser did. Deferring the
+  shown tile solved it.
+- **The tabs could end with a stale Games list:** its last poll could come just before the last Game ended. The
+  cost already had a cure for this (#33), which the list now uses too.
+
+**AI-assisted development notes:** `/implement` with `/tdd` at the spec's three seams. Looking at the built page
+found what the tests had not asked for: an Experiment without Games said "Loading the score…" for ever.
+
+**Open questions:** the closed tiles have room left, which #217–#219 will use for the mini matches, the move
+classes and the Tool heatmap.
+
+---
+
 ## 2026-12-12 — Home: the running Game or the latest result (#214, spec #207)
 
 **Built:** A first page with the running Game on a small live board, else the latest finished Game, above the

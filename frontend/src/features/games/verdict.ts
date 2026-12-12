@@ -1,8 +1,7 @@
 import type { EvaluationSet } from './api/evaluations.ts'
 import type { Side } from './turnFacts.ts'
+import { EVEN_ACCURACY_GAP } from '@/shared/lib/evenlyMatched.ts'
 
-/** A gap in Accuracy under this many points is "evenly matched" (product design §11). */
-const EVEN_GAP = 2
 /** The Inaccuracy threshold: a smaller loss of Winning chances is no turning point. */
 const TURNING_POINT_LOSS = 0.1
 
@@ -18,7 +17,7 @@ export function comparePlay({ white, black }: EvaluationSet['totals']): PlayComp
   }
   if (black.accuracy === null) return { kind: 'unjudged', side: 'black' }
   const gap = white.accuracy - black.accuracy
-  if (Math.abs(gap) < EVEN_GAP) return { kind: 'even' }
+  if (Math.abs(gap) < EVEN_ACCURACY_GAP) return { kind: 'even' }
   return { kind: 'better', side: gap > 0 ? 'white' : 'black' }
 }
 

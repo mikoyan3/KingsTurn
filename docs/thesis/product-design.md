@@ -35,7 +35,7 @@ spend the Azure credit. Built-in sign-in needs no login code and nothing extra t
 | Screen | Purpose |
 | --- | --- |
 | **Experiments** (home) | List of Experiments: name, Agents, Game count, spend against Spending cap, status. Create a new Experiment. |
-| **Experiment detail** | The main working screen. Tabs: Agents, Games (list; play N Game pairs), Results (leaderboard, move-quality and tool-use charts), Cost. |
+| **Experiment detail** | The main working screen. Tabs: Agents, Games (list; play N Game pairs), Results (leaderboard, move-quality and tool-use charts), Cost. Replaced by tiles in §11.7. |
 | **Game viewer** | Move-by-move replay with the Turn trace of each move. |
 | **Harnesses** | Harness versions: view, create a new version from an existing one, compare two versions. |
 | **Models** | The lineup: deployment, Tool-call protocol, check result, current Price table entry. |
@@ -623,3 +623,46 @@ an animation that counts the Accuracies up (a screen reader would hear every num
 
 **Rejected:** playback controls on Home (that is the viewer); the score in the Experiments list of the API (the
 results endpoint already has it, and one failed score then leaves the other tiles intact).
+
+### 11.7 Experiment detail as tiles, as built (#215)
+
+**Decision:**
+
+- **Order:** the scoreboard (two Agents) or the leaderboard (three or more, until #216), then the
+  Experiment's name with its actions, then five tiles. A tile's whole surface is one link.
+- **Addresses:** `/experiments/<id>/ahead`, `/games`, `/quality`, `/tools` and `/cost`. Another last part leads
+  to the overview.
+- **Closing goes back in the history** when the tile was opened from the overview, so opening and closing
+  leaves no extra steps. A tile opened by its address is replaced by the overview.
+- **Focus:** on the tile's title when it opens, on the tile when it closes. Escape closes a drawer or menu
+  first.
+- **Title rules.** An Agent is named by its Model, or by its full name when two Agents share a Model.
+
+  | Tile | Finding | Neutral or even |
+  | --- | --- | --- |
+  | Who is ahead | Two Agents: more wins against the other. More Agents: the highest Rating | "The score is level", "The top Ratings are level" |
+  | Games | "3 of 6 Games played" | "No Games yet" |
+  | Play quality | The higher Accuracy, from a gap of 2 points (the verdict's rule, §11.5) | "Play is evenly matched" |
+  | Tool use | More tool calls per Turn, from a gap of 0.1 | "Tool calls per Turn are about even" |
+  | Cost | "$0.42 spent" | "Nothing spent yet" |
+
+  With a missing number the title is only the topic.
+- **"So far"** is added below 5 Games. The count is that of the compared Agent with fewer Games. For play quality,
+  the Games that await the Referee are taken off it. Home uses the same count for its leader.
+- **In the tiles** are short numbers; the graphs and tables are in the opened tiles. The head-to-head bar is in
+  both, and in the opened tile it is a graph with its data and downloads.
+- **Agents and their setups** open in a drawer, beside "Queue Game pairs" and the Export bundle.
+- **Nothing to show yet:** the first tile says what to do: queue Game pairs, wait for the first result, or
+  create an Experiment with a second Agent.
+- **Reading the results:** again when another Game has finished, and every 10 s only while a Game awaits the
+  Referee. Before, they were read every 10 s while the Experiment was active.
+
+**Why:**
+
+- **The score, not the Rating, decides between two Agents,** because it is the number on the scoreboard above.
+- **"So far" counts the Agent with fewer Games,** because a comparison is as weak as its weaker side.
+- **All waiting Games are taken off,** because the API does not say whose they are; the careful word is the
+  safe mistake.
+
+**Rejected:** a tile in a dialog over the overview (the leaderboard needs the width, and a dialog has no address of
+its own); loading the chart library for the overview's bars.

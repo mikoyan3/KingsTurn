@@ -4454,15 +4454,21 @@
           "name": {
             "type": "string",
             "title": "Name"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model",
+            "description": "The Model it plays with, so no client reads it from the name."
           }
         },
         "type": "object",
         "required": [
           "id",
-          "name"
+          "name",
+          "model"
         ],
         "title": "ResultsAgentResponse",
-        "description": "An Agent of the Experiment: its id and name."
+        "description": "An Agent of the Experiment: its id, its name and its Model."
       },
       "RunningGameResponse": {
         "properties": {

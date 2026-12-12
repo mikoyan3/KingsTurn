@@ -1,5 +1,5 @@
 import { formatWords } from '@/shared/lib/format.ts'
-import { modelColour } from '@/shared/lib/modelColours.ts'
+import { agentColour as colourAmong } from '@/shared/lib/modelColours.ts'
 import { unreachable } from '@/shared/lib/unreachable.ts'
 import type { Game, ToolCall, Turn } from './api/game.ts'
 
@@ -34,7 +34,7 @@ export function thinkingMs(turn: Turn): number {
  */
 export function agentColour(game: Game, color: string): string {
   const { agent, opponent } = agentsBy(game, color)
-  return modelColour(agent.model, agent.model === opponent.model && agent.id > opponent.id)
+  return colourAmong(agent, [opponent])
 }
 
 /**

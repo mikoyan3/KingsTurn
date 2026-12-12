@@ -7,7 +7,7 @@ import type { DataTableColumns, DataTableFeatures } from '@/shared/components/da
 const column = createColumnHelper<DataTableFeatures, ExperimentGame>()
 
 /**
- * The Games tab's columns, in the order the worker plays the Games: each Game links to the Game
+ * The Games list's columns, in the order the worker plays the Games: each Game links to the Game
  * viewer (replay, or live while it runs).
  */
 export const gameColumns: DataTableColumns<ExperimentGame> = column.columns([
