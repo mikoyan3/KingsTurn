@@ -353,7 +353,7 @@ A Harness version stores its own list of Tools; the twelve Tool sets above are p
   before the change). Migration `0016` added the list to the stored versions from their Tool set; no other
   field changed, and no Game did.
 - **Comparisons.** Two versions measure the effect of one Tool only if that Tool is the only difference. Put it in
-  the Change note.
+  the Change note. The form lists the differences and warns when there is more than one (#221).
 - **Limit under `native`.** Llama-3.3-70B-Instruct accepts no more than one Tool there (see above), so every
   choice beyond `submit_move` needs the `text` protocol for it.
 

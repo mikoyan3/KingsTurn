@@ -216,8 +216,9 @@ frontend/src/
                        (the one-line tool call summary)
     harness-versions/  index.ts · HarnessesPage · api.ts (Harness version, Tool and preset hooks,
                        the TurnBudget type) · toolDescriptions.ts (what each Tool does, in plain words)
-                       · components/ (list, form, ToolSwitches, preview, comparison) · draft.ts (the form's
-                       draft, checked with the generated NewHarnessVersionRequest schema, #159)
+                       · components/ (list, form, ToolSwitches, ChangesPanel, preview, comparison) · draft.ts (the
+                       form's draft, checked with the generated NewHarnessVersionRequest schema, #159) ·
+                       changes.ts (what a draft changes from its source, pure, #221) · fieldLabels.ts
     queue/             index.ts · QueueMenu (the Game queue in the top bar) · QueueStatusLine (its
                        full status and Stop / Resume, inside the menu) · api.ts
                        (useQueueStatus: polls while a Game is running or queued; useQueueControl)

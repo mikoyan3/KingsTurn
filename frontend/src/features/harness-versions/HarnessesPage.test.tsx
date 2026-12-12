@@ -181,6 +181,124 @@ describe('Harnesses', () => {
     expect(sent).toMatchObject({ tools: ['submit_move', 'try_move'] })
   })
 
+  /** The panel that lists what the form changed. */
+  const changesPanel = () => screen.getByRole('region', { name: 'What you changed' })
+
+  const warning = /so you won't know which one caused a difference/
+
+  /** The changes it lists, as text. */
+  const changesListed = () =>
+    within(changesPanel())
+      .queryAllByRole('listitem')
+      .map((item) => item.textContent)
+
+  it('says that nothing changed while the new version equals its source', async () => {
+    await openForm('native-bare-v2')
+
+    expect(changesPanel()).toHaveTextContent('Compared with native-bare-v2')
+    expect(changesPanel()).toHaveTextContent('Nothing changed yet.')
+    expect(changesListed()).toEqual([])
+  })
+
+  it('lists one change without a warning', async () => {
+    const { user, tools } = await openForm('native-bare-v2')
+
+    await user.click(within(tools).getByRole('switch', { name: 'Test a move' }))
+
+    expect(changesListed()).toEqual(['Test a move: switched on'])
+    expect(within(changesPanel()).queryByText(warning)).not.toBeInTheDocument()
+  })
+
+  it('counts each Tool, text and setting as one change and warns from two on', async () => {
+    server.use(
+      http.get('/api/harness-versions', () =>
+        HttpResponse.json([{ ...v1, tool_set: 'custom', tools: ['submit_move', 'get_board'] }]),
+      ),
+    )
+    const { user, tools } = await openForm('native-bare-v1')
+
+    await user.type(screen.getByLabelText('System prompt'), ' Good luck.')
+    await user.type(screen.getByLabelText('Turn message template'), ' Go.')
+    expect(within(changesPanel()).getByText(warning)).toHaveTextContent(
+      "You changed 2 things, so you won't know which one caused a difference.",
+    )
+
+    await user.type(screen.getByLabelText('Reminder when no tool is called'), ' Now.')
+    await user.selectOptions(screen.getByLabelText('Tool-call protocol'), 'text')
+    await user.clear(screen.getByLabelText('Temperature'))
+    await user.selectOptions(screen.getByLabelText('Reasoning effort'), 'low')
+    await user.click(within(tools).getByRole('switch', { name: 'See the board' }))
+    await user.click(within(tools).getByRole('switch', { name: 'Test a move' }))
+    await user.type(screen.getByLabelText('Model calls'), '0')
+    await user.clear(screen.getByLabelText('Note characters'))
+
+    expect(changesListed()).toEqual([
+      'System prompt: edited',
+      'Turn message template: edited',
+      'Reminder when no tool is called: edited',
+      'Tool-call protocol: native → text',
+      'Temperature: 1 → Provider default',
+      'Reasoning effort: Not sent → low',
+      'See the board: switched off',
+      'Test a move: switched on',
+      'Model calls: 15 → 150',
+      'Note characters: 500 → empty',
+    ])
+    expect(within(changesPanel()).getByText(warning)).toHaveTextContent('You changed 10 things')
+  })
+
+  it('does not count the name or the change note', async () => {
+    const { user } = await openForm('native-bare-v2')
+
+    await user.type(screen.getByLabelText('Name'), '-calm')
+    await user.type(screen.getByLabelText('What changed and why'), 'Nothing really.')
+
+    expect(changesListed()).toEqual([])
+    expect(changesPanel()).toHaveTextContent('Nothing changed yet.')
+  })
+
+  it('removes a change that is undone', async () => {
+    const { user, tools } = await openForm('native-bare-v2')
+    const board = within(tools).getByRole('switch', { name: 'See the board' })
+    await user.click(board)
+    await user.type(screen.getByLabelText('System prompt'), '!')
+    await user.type(screen.getByLabelText('Model calls'), '0')
+    expect(changesListed()).toHaveLength(3)
+
+    await user.click(board)
+    await user.type(screen.getByLabelText('System prompt'), '{Backspace}')
+    await user.type(screen.getByLabelText('Model calls'), '{Backspace}')
+
+    expect(changesListed()).toEqual([])
+    expect(changesPanel()).toHaveTextContent('Nothing changed yet.')
+  })
+
+  it('announces the list and its warning politely, in a region that stays on the page', async () => {
+    const { user, tools } = await openForm('native-bare-v2')
+    const announced = within(changesPanel()).getByRole('status')
+
+    await user.click(within(tools).getByRole('switch', { name: 'See the board' }))
+    await user.click(within(tools).getByRole('switch', { name: 'Test a move' }))
+
+    expect(announced).toHaveTextContent('See the board: switched on')
+    expect(announced).toHaveTextContent('You changed 2 things')
+  })
+
+  it('saves a version with several changes despite the warning', async () => {
+    const requests = recordRequests()
+    server.use(http.post('/api/harness-versions', () => HttpResponse.json(v2, { status: 201 })))
+    const { user, tools } = await openForm('native-bare-v2')
+    await user.click(within(tools).getByRole('switch', { name: 'See the board' }))
+    await user.click(within(tools).getByRole('switch', { name: 'Test a move' }))
+    expect(within(changesPanel()).getByText(warning)).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('What changed and why'), 'A new direction.')
+    await user.click(screen.getByRole('button', { name: 'Save new version' }))
+
+    expect(await screen.findByText(/^Saved/)).toBeInTheDocument()
+    expect(requests).toContain('POST /api/harness-versions')
+  })
+
   it('says so while the Tools load', async () => {
     server.use(
       http.get('/api/tools', async () => {

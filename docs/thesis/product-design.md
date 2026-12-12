@@ -828,3 +828,25 @@ frontend reads them from the Tool sets; since #220 it reads that list); all nine
 
 **Rejected:** a button per preset (twelve of them above nine switches); a warning about Llama's limit under `native`
 (a rule about one Model in a form that has no per-Model fields; it is in `experiments.md`).
+
+### 11.13 What you changed, as built (#221)
+
+**Decision:**
+
+- **A panel beside the form** lists the changes from the source version and stays in view while the form scrolls. In a
+  narrow window it stands just above the Change note.
+- **A setting shows both values** ("Temperature: 1 → 0.2"), a Tool says "switched on" or "switched off", and a text says
+  "edited".
+- **From two changes on, a warning** with the number. It has an icon and a border, and never blocks saving.
+- **The list is a polite live region:** a screen reader reads it after what it is saying. The heading is outside it, so
+  it is not repeated.
+- **A Turn budget limit that was emptied is listed** as "empty", although it cannot be saved like that.
+
+**Why:**
+
+- **Always in view,** because the count matters at the moment of the next change, not at the Save button.
+- **Counted in the browser,** because the draft is there and the list must follow every key. The API's comparison
+  needs two stored versions.
+
+**Rejected:** the edited lines of a text inside the panel (too narrow; the comparison shows them after saving);
+disabling Save when nothing changed, as in the prototype (the issue asks only to say so).
