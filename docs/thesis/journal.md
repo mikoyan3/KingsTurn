@@ -18,6 +18,26 @@ Entry template:
 
 ---
 
+## 2026-12-12 — The pre-commit hook works in worktrees (#248)
+
+**Built:** `scripts/check.sh` unsets `GIT_DIR` and `GIT_WORK_TREE` before it looks for the repository.
+
+**Why this way:** the hook refused every commit from a linked worktree, saying that the API contract was stale. There Git
+gives a hook `GIT_DIR`, and with it takes the current directory as the top of the work tree. After `cd frontend` the
+generated files looked untracked. The fix is in `check.sh` and not in the one check, so a later check cannot meet it again.
+`GIT_INDEX_FILE` stays, because it names what is being committed.
+
+**Surprises / problems:** the check was right in a shell, in CI and in the main checkout, and wrong only where Claude sessions
+work. `git commit --no-verify` would have hidden it.
+
+**AI-assisted development notes:** found while committing #245. A script made real commits in a clone and in its worktree
+(staged, `-a`, from a subfolder, stale and regenerated contract): 12 of 12 behaved as expected with the fix. In a worktree
+without it, 5 of 6 were wrong.
+
+**Open questions:** none.
+
+---
+
 ## 2026-12-12 — The Game viewer's panels stay in place (#245)
 
 **Built:** The match score's place and the place under the board have their full height before their content arrives.
