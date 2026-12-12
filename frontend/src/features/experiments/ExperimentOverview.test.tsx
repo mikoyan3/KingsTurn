@@ -31,8 +31,6 @@ async function tileLink(topic: string): Promise<HTMLElement> {
   return within(within(tile(topic)).getByRole('heading')).getByRole('link')
 }
 
-const THIRD = { ...nth(baseline.agents, 0), id: '00000000-0000-4000-8000-00000000c003', name: 'C' }
-
 function serveExperiment(change: Partial<Experiment>): void {
   server.use(http.get('/api/experiments/:id', () => HttpResponse.json({ ...baseline, ...change })))
 }
@@ -73,14 +71,6 @@ describe('the overview of an Experiment', () => {
     expect(within(bars).getByRole('listitem')).toHaveTextContent(
       'gpt-testclaude-test1 win0 draws2 wins',
     )
-  })
-
-  it('shows the leaderboard on top for three Agents, and no two-sided scoreboard', async () => {
-    serveExperiment({ agents: [...baseline.agents, THIRD] })
-    open(OVERVIEW)
-
-    expect(await screen.findByRole('table', { name: 'Leaderboard' })).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: 'Scoreboard' })).not.toBeInTheDocument()
   })
 
   it('mentions the Games that await the Referee', async () => {

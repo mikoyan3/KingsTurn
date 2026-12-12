@@ -18,6 +18,29 @@ Entry template:
 
 ---
 
+## 2026-12-12 — Ranked scoreboard for three or more Agents (#216, spec #207)
+
+**Built:** With three or more Agents the Experiment screen starts with a ranking by Rating. Choosing two rows shows
+their Games against each other. The head-to-head matrix is removed.
+
+**Why this way:**
+
+- **One pairing at a time.** An Experiment can have 16 Agents, which is 120 pairings. The matrix would need 16
+  columns of long names; the ranking needs only a list. The rules are in product design §11.8.
+- **Equal Ratings share a place.** The tile says "The top Ratings are level" in whole points, so a ranking that
+  still put one of them first would contradict it.
+
+**Surprises / problems:** with 16 Agents the names in the graph of all pairings ran into each other. Only a check with
+the largest allowed Experiment showed it; with three Agents it looked fine.
+
+**AI-assisted development notes:** `/implement` with `/tdd` through the rendered app. The local database has no
+Experiment with three Agents that have played, so the look was checked in a real browser with invented answers
+from the API.
+
+**Open questions:** a Model has only two tints. Is a third needed if an Experiment compares many setups of one Model?
+
+---
+
 ## 2026-12-12 — Experiment detail as tiles that open (#215, spec #207)
 
 **Built:** One overview instead of four tabs: a scoreboard for two Agents, then five tiles titled with their main

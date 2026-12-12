@@ -13,6 +13,9 @@ import {
 const DRAW_COLOUR = 'var(--chart-5)'
 const BAR_ROW_HEIGHT_PX = 48
 const AXIS_HEIGHT_PX = 48
+/** Room for the names of a pairing; more when setups make them long, so that rows never overlap. */
+const LABEL_WIDTH_PX = { short: 220, long: 300 }
+const LONG_LABEL_CHARS = 50
 
 const config = { draws: { label: 'Draw', color: DRAW_COLOUR } } satisfies ChartConfig
 
@@ -30,6 +33,7 @@ export function HeadToHeadChart({
     draws: record.draws,
     secondWins: record.losses,
   }))
+  const hasLongLabel = rows.some(({ pairing }) => pairing.length > LONG_LABEL_CHARS)
   const agents = new Map(
     pairings.flatMap(({ first, second }) => [first, second]).map((agent) => [agent.id, agent]),
   )
@@ -69,7 +73,12 @@ export function HeadToHeadChart({
             tickLine={false}
             label={{ value: 'Games', position: 'insideBottom', offset: -8 }}
           />
-          <YAxis type="category" dataKey="pairing" tickLine={false} width={220} />
+          <YAxis
+            type="category"
+            dataKey="pairing"
+            tickLine={false}
+            width={hasLongLabel ? LABEL_WIDTH_PX.long : LABEL_WIDTH_PX.short}
+          />
           <ChartTooltip
             content={
               <ChartTooltipContent

@@ -98,15 +98,6 @@ describe('the opened results tiles', () => {
     ).toHaveAttribute('aria-sort', 'ascending')
   })
 
-  it('shows the head-to-head matrix, each cell an Agent’s record against an opponent', async () => {
-    await openTile('ahead')
-
-    const matrix = await screen.findByRole('table', { name: 'Head-to-head' })
-    const blackRow = within(matrix).getByRole('rowheader', { name: BLACK.name }).closest('tr')
-    expect(blackRow).not.toBeNull()
-    expect(blackRow).toHaveTextContent(`${BLACK.name}—2–0–1`)
-  })
-
   it('shows the move-class distribution per Agent with every class named', async () => {
     await openTile('quality')
 

@@ -125,7 +125,7 @@ export function useExperimentGames(
 export const RESULTS_POLL_MS = 10_000
 
 /**
- * The Experiment's leaderboard and head-to-head matrix (`GET /api/experiments/{id}/results`, #31),
+ * The Experiment's leaderboard and head-to-head records (`GET /api/experiments/{id}/results`, #31),
  * computed from its finished Games, so not asked for before there is one. Their number is part of
  * the key: the results are read again when another Game has finished, and the last ones stay shown
  * while that read loads. Re-read every {@link RESULTS_POLL_MS} only while a finished Game still

@@ -7,6 +7,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- A ranked scoreboard for Experiments with three or more Agents (#216, spec #207). Each Agent has one coloured
+  row, best Rating first, with its setup, record, Rating, interval and provisional mark. Choosing two rows, by
+  mouse or keyboard, shows their match score and their wins, draws and losses as a bar, or says that they have
+  not met. It replaces the leaderboard on the overview; the full one stays in "Who is ahead". The head-to-head
+  matrix is removed, and the graph of all pairings has more room for long names.
+
 - The Experiment screen as tiles that open (#215, spec #207). One overview replaces the four tabs: with two
   Agents a scoreboard is on top, with three or more the leaderboard. Five tiles answer one question each:
   who is ahead, Games, play quality, tool use and cost. A tile's title is its main finding, written by fixed
