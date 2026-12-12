@@ -166,6 +166,28 @@ export const zGameStatus = z.enum(['queued', 'running', 'finished', 'aborted'])
 export type GameStatus = z.infer<typeof zGameStatus>
 
 /**
+ * ExperimentGameResponse
+ *
+ * One Game in an Experiment's Games list, with what a mini match shows of it (#217).
+ */
+export const zExperimentGameResponse = z.object({
+  id: z.uuid(),
+  white_agent: zGameAgentResponse,
+  black_agent: zGameAgentResponse,
+  status: zGameStatus,
+  result: z.string().nullable(),
+  termination: z.string().nullable(),
+  fen: z.string(),
+  forfeit_reason: z.string().nullable(),
+  pair: z.int().nullable(),
+  white_accuracy: z.number().nullable(),
+  black_accuracy: z.number().nullable(),
+  winning_chances: z.array(z.number()).nullable(),
+})
+
+export type ExperimentGameResponse = z.infer<typeof zExperimentGameResponse>
+
+/**
  * GameCostResponse
  *
  * One Game of the Experiment and what its stored Turns cost (a queued Game: nothing yet).
@@ -219,12 +241,12 @@ export type GameCreatedResponse = z.infer<typeof zGameCreatedResponse>
 /**
  * GameSummaryResponse
  *
- * One Game in an Experiment's Games list. ``GET /api/games/{id}`` has the whole Game.
+ * One Game in a few words. ``GET /api/games/{id}`` has the whole Game.
  */
 export const zGameSummaryResponse = z.object({
   id: z.uuid(),
-  white_agent: zAgentRefResponse,
-  black_agent: zAgentRefResponse,
+  white_agent: zGameAgentResponse,
+  black_agent: zGameAgentResponse,
   status: zGameStatus,
   result: z.string().nullable(),
   termination: z.string().nullable(),

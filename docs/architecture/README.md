@@ -133,7 +133,8 @@ backend/src/kingsturn/
                  ExperimentReadModel, #106; GameRepository with read_game returning the read model;
                  GameQueue; SpendRepository, the spend the Spending caps read), evaluations
                  (EvaluationRepository), harness_versions (HarnessVersionRepository), experiments
-                 (ExperimentRepository: add_experiment, agents_for, list_games, #30),
+                 (ExperimentRepository: add_experiment, agents_for, list_games, #30;
+                 list_game_details, #217),
                  experiment_results (ResultsRepository: what results are computed from, #31),
                  spending (SpendBreakdownRepository: the stored cost by Model, and by Game and Agent
                  in one statement, #33), referee
@@ -172,7 +173,9 @@ backend/src/kingsturn/
                  SqlSpendRepository (spend.py: also the spend breakdown, #33), SqlEvaluationRepository (evaluations.py),
                  SqlConfigurationRepository (configuration.py, also the Harness version repository
                  and the Experiment repository: creating Experiments with their Agents, an
-                 Experiment's Games list, #30); SqlResultsRepository (results.py: an
+                 Experiment's Games list, #30, with game_details.py: positions, Game pairs and
+                 judgements, #217); oldest_evaluations.py (which Evaluation set counts);
+                 SqlResultsRepository (results.py: an
                  Experiment's finished Games and per-Agent sums, #31);
                  rows.py (shared row mapping), pages.py (keyset pages); composition.py wires each.
                  worker_lock.py: SqlWorkerLock, a PostgreSQL advisory lock (#35)
@@ -204,8 +207,7 @@ frontend/src/
                        #214) · api/ (games.ts: useGame, polls
                        while the Game is queued or running; game.ts: the response parsed into status
                        and Turn-outcome unions; evaluations.ts: useEvaluationSets, the Game's
-                       Evaluation sets once it has ended) · components/ (GameBoard, the only
-                       react-chessboard user; PlaybackBoard, the board at the playback's point; Scoreboard, AgentPanel, TurnStrip; DetailsDrawer with
+                       Evaluation sets once it has ended) · components/ (PlaybackBoard, the board at the playback's point; Scoreboard, AgentPanel, TurnStrip; DetailsDrawer with
                        MoveList, TurnTrace, GameSummary, #212; Verdict with WinningChancesGraph, #213) ·
                        verdict.ts (who played better and the turning point, pure) ·
                        replay.ts (a Game as the viewer shows it) · playback.ts (the paced playback's
@@ -223,7 +225,8 @@ frontend/src/
                        · ExperimentDetailPage (/experiments/:id: the overview of tiles;
                        /experiments/:id/:tile: one tile at full size, #215) · tiles.ts (the tiles
                        and their addresses) · findings.ts (the tiles' titles by fixed rules, pure) ·
-                       pairings.ts (who played whom, with names and colours)
+                       pairings.ts (who played whom, with names and colours) · miniMatches.ts (the Games
+                       as mini matches: who is on top, score, how each ended in words, pure, #217)
                        · api.ts (an Experiment, its Games, create, the two pre-start estimates,
                        queue Game pairs, its results, its cost) · status.ts (Experiment and Game
                        status labels, Game count, progress) · standing.ts (the score or leader in
@@ -231,7 +234,7 @@ frontend/src/
                        components/ (experiment, Agent and Game columns; QueuePairsForm;
                        EstimateLine, the pre-start estimate against the caps, #27; OverviewTiles with
                        TileBodies, what each tile shows closed; OpenTile, the full-size frame, with
-                       WhoIsAhead, GamesDetails, PlayQuality, ToolUseHeatmap with
+                       WhoIsAhead, GamesDetails (MiniMatches or rows, with AdvantageLine, #217), PlayQuality, ToolUseHeatmap with
                        ToolSequencesTable, and CostDetails; ExperimentScoreboard for two Agents,
                        RankedScoreboard for more, #216; AgentsDrawer, NextStep, #215; each chart in a ChartFigure with its data table and
                        downloads, #32) · resultsFormat.ts (how results are written) · chartExport.ts (a chart as a light-theme SVG or PNG)
@@ -249,6 +252,7 @@ frontend/src/
                        (exhaustive switches) · lib/utils.ts · lib/moveClasses.ts (the fixed
                        move-class symbols) · lib/modelColours.ts (an Agent's colour) ·
                        lib/evenlyMatched.ts (the gap in Accuracy that counts as even) ·
+                       components/GameBoard.tsx (the only react-chessboard user; on demand only, #217) ·
                        components/Scoreboard.tsx (two Agents side by side: Game viewer, Experiment) ·
                        components/Page.tsx (the screen layout: the h1, then the content on a
                        glass panel) · components/ScreenErrorBoundary.tsx (code that could not be
@@ -314,6 +318,11 @@ frontend/src/
   route's optional `:tile`; `FROM_OVERVIEW` in the history entry's state says that closing may go back. The growth
   is React's `ViewTransition`, with the same name on the tile and on its full size. The page shows
   `useDeferredValue` of the tile, because React renders a `popstate` (Back, and closing) without a transition.
+- **Mini matches (#217):** `GET /api/experiments/{id}/games` carries all they need, so no Game is read whole.
+  The Game pair numbers are derived from all the Experiment's Games (`game_pair_numbers`, `domain/games.py`),
+  so a pair split over two pages of the list keeps its number. The list is read again every 3 s while the Experiment
+  is active, then every 10 s while a finished Game has no judgement. The screen reads the whole list and shows 12
+  mini matches or 50 rows at a time; the view and the page are in the address (`?view=rows&page=2`).
 - **Top bar (#208):** `AppShell`'s sticky glass bar: the app's name (home), one link with an icon and
   a name per screen (Experiments is current inside an Experiment or a Game), then the queue's
   `QueueMenu` (its state in a word, opening to `QueueStatusLine` with Stop / Resume) and the theme
@@ -322,7 +331,8 @@ frontend/src/
 - **Routing:** nginx falls back to `index.html` for unknown paths, so client routes such as `/compare`
   load directly.
 - **Code splitting (#129, #214):** the `games` feature (the Game viewer and Home's Game) needs Recharts,
-  react-chessboard and chess.js, and an Experiment's opened "Who is ahead" and "Play quality" tiles need Recharts. Home and the Experiment
+  react-chessboard and chess.js, and an Experiment's opened "Who is ahead" and "Play quality" tiles need Recharts, its mini matches
+  react-chessboard. Home and the Experiment
   detail screen load those parts on demand inside the screen; `App.tsx` loads the Game viewer with `React.lazy` inside a `Suspense` whose fallback is a "Loading…"
   status in the app frame (header stays). A `ScreenErrorBoundary` around it catches a chunk that cannot be
   downloaded (a tab left open across a deploy asks for a file that no longer exists): instead of React
@@ -334,7 +344,7 @@ frontend/src/
   opened at `/games/<id>` downloads the entry, `react`, the viewer chunk and `charts`; Home downloads the
   same once it has a Game to show; every other screen only the first two (plus the Rolldown runtime). A new library used by one heavy screen belongs in a group
   of its own the same way; CI fails when `dist/index.html`
-  preloads `charts` or `games`.
+  preloads `charts`, `games` or `GameBoard`.
 - **Game viewer (#20):** reads `GET /api/games/{id}` and `GET /api/experiments` (for the Turn budget).
   `api/game.ts` parses the response into unions derived from the generated schemas (#159): the
   generated `GameResponse` first, then the variant its `status` names (queued/running with
@@ -634,7 +644,7 @@ flowchart LR
   `app.dependency_overrides[provider]`. `tests/test_dependency_rule.py` keeps the HTTP adapter off the
   persistence tables and SQL repositories (ADR-0022), and keeps `app.state`, the wall clock and other
   modules' private names out of the routes.
-- **Paged lists (#166, ADR-0031).** `GET /api/experiments`, `GET /api/harness-versions` and
+- **Paged lists (#166, ADR-0031).** `GET /api/experiments`, `GET /api/experiments/{id}/games`, `GET /api/harness-versions` and
   `GET /api/games/{id}/evaluations` take `limit` and `cursor` (`adapters/http/pages.py`). Without
   `limit` they serve the whole list, as before. With it, the route asks the port for `limit + 1` items
   after the cursor (`after=`, `application/ports/pages.py`) and, if more follow, sets a

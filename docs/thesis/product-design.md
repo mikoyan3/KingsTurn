@@ -692,3 +692,35 @@ therefore always written in the row.
 
 **Rejected:** the scoreboard above an open tile too (16 rows would push the tile off the screen); the choice in the
 address (Compare, #223, is the comparison meant for sharing).
+
+### 11.9 Games as mini matches, as built (#217)
+
+**Decision:**
+
+- **A mini match** is a Game pair: its score, then per Game the final position, who plays White, who won and how,
+  both Accuracies and the advantage line. A Game without a partner is a "Single Game".
+- **Pairs are derived** from the queue order: neighbours from the same position with swapped Agents, taken from the
+  front. An Agent against itself never makes a pair.
+- **The Agent on top** is the one the Experiment lists first, in every mini match and in the rows. It is also the
+  left one in the score. The caption says who is ahead above and below the middle line.
+- **The advantage line** has one step per Move, filled in the colour of the Agent that is ahead. It starts after the
+  first Move, because the API has no judgement of the starting position.
+- **Aborted Games** keep their place and their last position. The score counts only Games with a result, and the
+  mini match says so.
+- **Endings in words** name the Agents: "gpt-4.1-mini won: Llama-3.3-70B-Instruct tried too many illegal moves".
+- **Pages:** 12 mini matches or 50 rows. The list opens at the running Game, else at the start, and never turns a page by itself. The
+  view and the page are in the address, so Back from a Game returns to them.
+- **The closed tile** shows the last three mini matches started, with advantage lines but without boards.
+
+**Why:**
+
+- **The same Agent on top,** because the Agents swap colours: White's view would turn the picture over between the
+  two Games of a pair.
+- **No boards in the closed tile,** because the overview must not download the board library (§11.6).
+
+**Limit:** a Game queued alone directly before a pair, with the same Agents and position as the pair's second Game, is
+taken as the first Game's partner. Nothing stored tells the two cases apart, and the results do not use these pairs:
+the Rating's interval groups Games by its own rule (research design §12).
+
+**Rejected:** storing the pair with the Game (old Games would need a guess anyway); small graphs with the chart library
+(they show no values, and the Game viewer has the full graph).

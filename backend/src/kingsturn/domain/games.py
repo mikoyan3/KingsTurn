@@ -89,6 +89,42 @@ def schedule_round_robin(
 
 
 @dataclass(frozen=True)
+class ListedSeats:
+    """Who plays whom, by Agent id, and from which position: what a Game pair is told by (#217)."""
+
+    white: UUID
+    black: UUID
+    start_fen: str
+
+    def is_paired_with(self, other: "ListedSeats") -> bool:
+        """Whether ``other`` has the same two Agents, swapped, and the same starting position."""
+        return self.white != self.black and other == ListedSeats(
+            self.black, self.white, self.start_fen
+        )
+
+
+def game_pair_numbers(games: Sequence[ListedSeats]) -> list[int | None]:
+    """The number of each Game's pair, from 1, or ``None`` for a Game that stands alone (#217).
+
+    ``games`` are all of one Experiment's, in queue order. A pair is not stored: two neighbours are
+    one when they start from the same position with their Agents swapped. They are taken from the
+    front, so several pairs from one position stay apart, and queueing more Games renumbers no pair.
+    One case is ambiguous: a Game queued alone right before a pair, which itself would pair with
+    that pair's first Game, is taken as its partner.
+    """
+    numbers: list[int | None] = []
+    pairs = 0
+    while len(numbers) < len(games):
+        index = len(numbers)
+        if index + 1 < len(games) and games[index].is_paired_with(games[index + 1]):
+            pairs += 1
+            numbers += [pairs, pairs]
+        else:
+            numbers.append(None)
+    return numbers
+
+
+@dataclass(frozen=True)
 class DecidedEnding:
     """A Game ended with a result: by the rules, or by a Forfeit (ADR-0010).
 

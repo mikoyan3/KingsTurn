@@ -291,7 +291,7 @@
           "experiments"
         ],
         "summary": "List Experiment Games",
-        "description": "The Experiment's Games in the order the worker plays them, with Agents, status, result.\n\nEvery one without ``limit``; with it, a page, and a ``Link`` header to the next (ADR-0031).",
+        "description": "The Experiment's Games in the order the worker plays them: Agents, status, result, position,\nGame pair, and the Referee's judgement in short.\n\nEvery one without ``limit``; with it, a page, and a ``Link`` header to the next (ADR-0031).",
         "operationId": "list_experiment_games_api_experiments__experiment_id__games_get",
         "parameters": [
           {
@@ -352,7 +352,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/GameSummaryResponse"
+                    "$ref": "#/components/schemas/ExperimentGameResponse"
                   },
                   "title": "Response List Experiment Games Api Experiments  Experiment Id  Games Get"
                 }
@@ -2388,6 +2388,133 @@
         "title": "ExperimentCostResponse",
         "description": "The Experiment's spend against its Spending cap, per Agent, per Game and per Move."
       },
+      "ExperimentGameResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "white_agent": {
+            "$ref": "#/components/schemas/GameAgentResponse"
+          },
+          "black_agent": {
+            "$ref": "#/components/schemas/GameAgentResponse"
+          },
+          "status": {
+            "$ref": "#/components/schemas/GameStatus"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result",
+            "description": "``1-0``, ``0-1`` or ``1/2-1/2``; ``null`` until over."
+          },
+          "termination": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Termination",
+            "description": "How it ended, e.g. ``checkmate``."
+          },
+          "fen": {
+            "type": "string",
+            "title": "Fen",
+            "description": "The position after its last stored Move (its final position once it is over); the starting position before the first."
+          },
+          "forfeit_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forfeit Reason",
+            "description": "Which Turn budget limit the losing side exceeded, e.g. ``illegal_move_limit``, when ``termination`` is ``forfeit``."
+          },
+          "pair": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pair",
+            "description": "The number of its Game pair in the Experiment, from 1; both Games of a pair have the same. Derived, not stored: two Games queued next to each other from the same position with swapped Agents. ``null`` for a Game that stands alone."
+          },
+          "white_accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "White Accuracy",
+            "description": "The mean Accuracy (0 to 100) of White's Moves, from the Game's oldest Evaluation set, as the leaderboard's. ``null`` until the Referee has judged the Game, and if White made no Move."
+          },
+          "black_accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Black Accuracy",
+            "description": "The mean Accuracy (0 to 100) of Black's Moves, from the Game's oldest Evaluation set, as the leaderboard's. ``null`` until the Referee has judged the Game, and if Black made no Move."
+          },
+          "winning_chances": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Winning Chances",
+            "description": "White's Winning chances (-1 to +1) after each Move, to four decimals, from the same Evaluation set. ``null`` until the Referee has judged the Game."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "white_agent",
+          "black_agent",
+          "status",
+          "result",
+          "termination",
+          "fen",
+          "forfeit_reason",
+          "pair",
+          "white_accuracy",
+          "black_accuracy",
+          "winning_chances"
+        ],
+        "title": "ExperimentGameResponse",
+        "description": "One Game in an Experiment's Games list, with what a mini match shows of it (#217)."
+      },
       "ExperimentResponse": {
         "properties": {
           "id": {
@@ -2844,10 +2971,10 @@
             "title": "Id"
           },
           "white_agent": {
-            "$ref": "#/components/schemas/AgentRefResponse"
+            "$ref": "#/components/schemas/GameAgentResponse"
           },
           "black_agent": {
-            "$ref": "#/components/schemas/AgentRefResponse"
+            "$ref": "#/components/schemas/GameAgentResponse"
           },
           "status": {
             "$ref": "#/components/schemas/GameStatus"
@@ -2887,7 +3014,7 @@
           "termination"
         ],
         "title": "GameSummaryResponse",
-        "description": "One Game in an Experiment's Games list. ``GET /api/games/{id}`` has the whole Game."
+        "description": "One Game in a few words. ``GET /api/games/{id}`` has the whole Game."
       },
       "HarnessDiffResponse": {
         "properties": {

@@ -125,7 +125,7 @@ jobs:
       - run: npm run build
       - name: No page downloads the board or chart libraries up front
         run: |
-          ! grep -E 'assets/(charts|games)-' dist/index.html
+          ! grep -E 'assets/(charts|games|GameBoard)-' dist/index.html
 
   docker:
     name: Docker image (${{ matrix.component }})

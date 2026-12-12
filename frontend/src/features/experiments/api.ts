@@ -10,15 +10,15 @@ import { z } from 'zod'
 import { getJson, sendJson } from '@/shared/api/client.ts'
 import {
   zExperimentCostResponse,
+  zExperimentGameResponse,
   zExperimentResponse,
   zExperimentResultsResponse,
-  zGameSummaryResponse,
   zQueuedGamesResponse,
   zSpendEstimateResponse,
   type ExperimentCostResponse,
+  type ExperimentGameResponse,
   type ExperimentResponse,
   type ExperimentResultsResponse,
-  type GameSummaryResponse,
   type NewExperimentEstimateRequest,
   type NewExperimentRequest,
   type QueueGamePairsRequest,
@@ -34,7 +34,7 @@ import { QUEUE_KEY } from '@/features/queue'
  */
 export type Experiment = ExperimentResponse
 /** One Game of an Experiment's Games list (`GET /api/experiments/{id}/games`). */
-export type ExperimentGame = GameSummaryResponse
+export type ExperimentGame = ExperimentGameResponse
 /** A pre-start estimate against the Experiment's and the global Spending cap (#27). */
 export type SpendEstimate = SpendEstimateResponse
 export type NewExperiment = NewExperimentRequest
@@ -54,7 +54,7 @@ const EXPERIMENTS_KEY = ['experiments'] as const
 export const EXPERIMENT_POLL_MS = 3000
 
 const zExperiments = z.array(zExperimentResponse).readonly()
-const zExperimentGames = z.array(zGameSummaryResponse).readonly()
+const zExperimentGames = z.array(zExperimentGameResponse).readonly()
 
 function experimentPath(experimentId: string): string {
   return `/api/experiments/${encodeURIComponent(experimentId)}`
@@ -102,8 +102,10 @@ export function useExperiment(experimentId: string): UseQueryResult<Experiment> 
 /**
  * The Experiment's Games, in the order the worker plays them. Re-read every
  * {@link EXPERIMENT_POLL_MS} while `live` (the Experiment is `active`), so statuses and results
- * follow the worker; otherwise only on window focus, so the scale-to-zero API can sleep. `live` is
- * part of the key, so the list is read once more when the last Game ends, as the cost is.
+ * follow the worker; then every {@link RESULTS_POLL_MS} while a finished Game awaits the Referee,
+ * whose judgement the list carries (#217). Otherwise only on window focus, so the scale-to-zero API
+ * can sleep. `live` is part of the key, so the list is read once more when the last Game ends, as the
+ * cost is.
  */
 export function useExperimentGames(
   experimentId: string,
@@ -113,9 +115,17 @@ export function useExperimentGames(
     queryKey: [...EXPERIMENTS_KEY, experimentId, 'games', live],
     queryFn: ({ signal }) =>
       getJson(`${experimentPath(experimentId)}/games`, zExperimentGames, signal),
-    refetchInterval: live ? EXPERIMENT_POLL_MS : false,
+    refetchInterval: ({ state }) => {
+      if (live) return EXPERIMENT_POLL_MS
+      return state.data?.some(awaitsReferee) ? RESULTS_POLL_MS : false
+    },
     placeholderData: keepPreviousData,
   })
+}
+
+/** Whether the Referee has yet to judge this Game, which has a result. */
+export function awaitsReferee({ status, winning_chances }: ExperimentGame): boolean {
+  return status === 'finished' && winning_chances === null
 }
 
 /**

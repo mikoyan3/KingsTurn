@@ -39,11 +39,38 @@ class GameSummary:
     id: UUID
     white_agent_id: UUID
     white_agent_name: str
+    white_agent_model: str
     black_agent_id: UUID
     black_agent_name: str
+    black_agent_model: str
     status: GameStatus
     result: str | None
     termination: str | None
+
+
+@dataclass(frozen=True)
+class GameJudgement:
+    """What the Referee made of a whole Game, from its oldest Evaluation set (#217)."""
+
+    white_accuracy: float | None
+    """The mean Accuracy of White's Moves; ``None`` if it made none. ``black_accuracy`` alike."""
+    black_accuracy: float | None
+    winning_chances: tuple[float, ...]
+    """White's Winning chances after each Move, in order, to four decimals."""
+
+
+@dataclass(frozen=True)
+class GameDetails:
+    """One Game of an Experiment as a mini match shows it (#217)."""
+
+    summary: GameSummary
+    fen: str
+    """The position after its last stored Move; the starting position before the first."""
+    forfeit_reason: str | None
+    pair: int | None
+    """The number of its Game pair (``domain.games.game_pair_numbers``)."""
+    judgement: GameJudgement | None
+    """``None`` until the Game has an Evaluation set."""
 
 
 class ExperimentNameTaken(Exception):  # noqa: N818 - domain wording
@@ -74,11 +101,16 @@ class ExperimentRepository(Protocol):
         """
         ...
 
-    def list_games(
+    def list_games(self, experiment_id: UUID) -> list[GameSummary] | None:
+        """The Experiment's Games in the order the worker plays them. ``None`` if there is no such
+        Experiment.
+        """
+        ...
+
+    def list_game_details(
         self, experiment_id: UUID, *, after: UUID | None = None, limit: int | None = None
-    ) -> list[GameSummary] | None:
-        """The Experiment's Games in the order the worker plays them: a page of them
-        (``ports/pages.py``). ``None`` if there is no such Experiment.
+    ) -> list[GameDetails] | None:
+        """The same Games in detail, a page of them (``ports/pages.py``).
 
         Raises ``UnknownCursor`` if ``after`` names no Game of the Experiment.
         """

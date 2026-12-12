@@ -119,7 +119,7 @@ Rules:
 
 ## Chessboard
 
-- Wrap react-chessboard in one `GameBoard` component (`src/features/games/components/`); screens never use the
+- Wrap react-chessboard in one `GameBoard` component (`src/shared/components/`, loaded on demand only); screens never use the
   library directly.
 - Arrow conventions: last move = square highlight and a solid arrow in the Agent's Model colour that
   stops at the new square's edge (`moveMark`); Illegal move attempt = red translucent "ghost" arrow;

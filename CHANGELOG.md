@@ -7,6 +7,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- An Experiment's Games as mini matches (#217, spec #207). The opened "Games" tile shows each Game pair as one
+  small match: the score, both final positions, who won and how in plain words ("Llama-3.3-70B-Instruct tried too
+  many illegal moves"), both Accuracies, and who was ahead after each Move, with the same Agent on top in both
+  Games. A switch shows one row per Game instead. Both views come a page at a time, include queued and running
+  Games, and stay chosen when you come back from a Game. The closed tile shows the mini matches started last.
+  `GET /api/experiments/{id}/games` also gives each Game's position, Forfeit reason, Game pair, Accuracies and
+  White's Winning chances after each Move, and names the Agents' Models, as `GET /api/games/latest` does.
+
 - A ranked scoreboard for Experiments with three or more Agents (#216, spec #207). Each Agent has one coloured
   row, best Rating first, with its setup, record, Rating, interval and provisional mark. Choosing two rows, by
   mouse or keyboard, shows their match score and their wins, draws and losses as a bar, or says that they have

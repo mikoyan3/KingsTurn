@@ -11,7 +11,13 @@ import chess
 import pytest
 
 from game_seats import in_memory_seats
-from kingsturn.domain.games import GameSeats, schedule_game_pairs, schedule_round_robin
+from kingsturn.domain.games import (
+    GameSeats,
+    ListedSeats,
+    game_pair_numbers,
+    schedule_game_pairs,
+    schedule_round_robin,
+)
 from kingsturn.domain.opening_suite import (
     OPENING_SUITE_V1,
     OpeningSuite,
@@ -70,6 +76,42 @@ def test_a_round_robin_plays_every_pairing_of_distinct_agents_from_the_same_posi
 def test_a_round_robin_needs_two_agents() -> None:
     with pytest.raises(ValueError, match="two Agents"):
         schedule_round_robin(EXPERIMENT, [A], OPENING_SUITE_V1, pairs=1)
+
+
+A_ID, B_ID, C_ID = uuid4(), uuid4(), uuid4()
+START, OTHER = (position.fen for position in OPENING_SUITE_V1.positions[:2])
+A_B, B_A = ListedSeats(A_ID, B_ID, START), ListedSeats(B_ID, A_ID, START)
+
+
+@pytest.mark.parametrize(
+    ("games", "numbers"),
+    [
+        pytest.param([], [], id="no Games"),
+        pytest.param([A_B], [None], id="a Game queued alone"),
+        pytest.param([A_B, B_A], [1, 1], id="one pair"),
+        pytest.param([A_B, B_A, A_B, B_A], [1, 1, 2, 2], id="two pairs from one position"),
+        pytest.param([A_B, A_B, B_A], [None, 1, 1], id="a Game queued alone before a pair"),
+        pytest.param([A_B, ListedSeats(B_ID, A_ID, OTHER)], [None, None], id="other positions"),
+        pytest.param([A_B, ListedSeats(B_ID, C_ID, START)], [None, None], id="another Agent"),
+        pytest.param([ListedSeats(A_ID, A_ID, START)] * 2, [None, None], id="an Agent on its own"),
+        pytest.param(
+            [A_B, ListedSeats(A_ID, C_ID, START), B_A], [None] * 3, id="not next to each other"
+        ),
+    ],
+)
+def test_neighbours_from_one_position_with_swapped_agents_are_a_pair(
+    games: list[ListedSeats], numbers: list[int | None]
+) -> None:
+    assert game_pair_numbers(games) == numbers
+
+
+def test_every_pair_of_a_round_robin_is_found_again() -> None:
+    c = SEATS.white.__class__(id=uuid4(), name="C", model="m", harness=A.harness)
+    scheduled = schedule_round_robin(EXPERIMENT, [A, B, c], OPENING_SUITE_V1, pairs=2)
+
+    listed = [ListedSeats(game.white.id, game.black.id, game.start_fen) for game in scheduled]
+
+    assert game_pair_numbers(listed) == [1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6]
 
 
 def test_suite_v1_starts_with_the_standard_position_and_has_distinct_legal_positions() -> None:
