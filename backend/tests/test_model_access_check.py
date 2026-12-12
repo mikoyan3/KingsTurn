@@ -40,16 +40,22 @@ def check(model: FakeModelClient, record: Path | None = None) -> CheckResult:
 
 
 def check_text(text_probe: ScriptItem, record: Path | None = None) -> CheckResult:
-    """The check of a Model that passes the first two probes and answers ``text_probe``."""
-    return check(FakeModelClient([READY, NATIVE_CALL, text_probe]), record)
+    """The check of a Model that passes the first two probes, answers ``text_probe`` and accepts
+    two native Tools."""
+    return check(FakeModelClient([READY, NATIVE_CALL, text_probe, NATIVE_CALL]), record)
+
+
+def check_two_tools(probe: ScriptItem, record: Path | None = None) -> CheckResult:
+    """The check of a Model that passes the first three probes and answers the two-Tool probe."""
+    return check(FakeModelClient([READY, NATIVE_CALL, Reply(content=BLOCK), probe]), record)
 
 
 def test_the_text_probe_is_shaped_like_a_text_turn() -> None:
-    model = FakeModelClient([READY, NATIVE_CALL, Reply(content=BLOCK)])
+    model = FakeModelClient([READY, NATIVE_CALL, Reply(content=BLOCK), NATIVE_CALL])
 
     check(model)
 
-    assert len(model.requests) == 3
+    assert len(model.requests) == 4
     probe = model.requests[2]
     assert probe.model == "gpt-4.1-mini"
     assert probe.functions == ()
@@ -130,6 +136,7 @@ def test_the_tokens_and_cost_of_the_text_probe_are_counted() -> None:
             Reply(content="ready", input_tokens=0, output_tokens=0),
             submit_move("e4", input_tokens=0, output_tokens=0),
             Reply(content=BLOCK, input_tokens=1000, output_tokens=500, reasoning_tokens=40),
+            submit_move("e4", input_tokens=0, output_tokens=0),
         ]
     )
 
@@ -158,12 +165,49 @@ def test_the_printed_table_shows_the_text_result_of_each_model() -> None:
     table = results_table([check_text(Reply(content=BLOCK))])
 
     assert table.splitlines() == [
-        "| Deployment | Reachable | Native tool call | `text` protocol "
+        "| Deployment | Reachable | Native tool call | Two native Tools | `text` protocol "
         "| Tokens in / out (reasoning) | ~ Cost USD |",
-        "| --- | --- | --- | --- | --- | --- |",
-        '| gpt-4.1-mini | yes | yes: submit_move({"move": "e4"}) '
-        '| accepted, well-formed block: submit_move({"move": "e4"}) | 300 / 60 (0) | 0.0002 |',
+        "| --- | --- | --- | --- | --- | --- | --- |",
+        '| gpt-4.1-mini | yes | yes: submit_move({"move": "e4"}) | accepted '
+        '| accepted, well-formed block: submit_move({"move": "e4"}) | 400 / 80 (0) | 0.0003 |',
     ]
+
+
+UNSUPPORTED_TOOL_USE = (
+    'HTTP 400: {"error":{"code":"UnsupportedToolUse","message":"Request included unsupported '
+    'tool use. This model does not support more than one tool call at this time."}}'
+)
+
+
+def test_the_two_tool_probe_offers_a_second_tool_under_native() -> None:
+    model = FakeModelClient([READY, NATIVE_CALL, Reply(content=BLOCK), NATIVE_CALL])
+
+    result = check(model)
+
+    probe = model.requests[3]
+    assert [function.name for function in probe.functions] == ["submit_move", "get_legal_moves"]
+    assert probe.stop == ()
+    assert result.native_two_tools == "accepted"
+
+
+def test_a_model_limited_to_one_native_tool_is_reported_with_the_providers_message(
+    tmp_path: Path,
+) -> None:
+    refusal = rejected(UNSUPPORTED_TOOL_USE)
+
+    result = check_two_tools(refusal, record=tmp_path)
+
+    assert result.native_two_tools == f"rejected ({UNSUPPORTED_TOOL_USE})"
+    assert (tmp_path / "gpt-4.1-mini-two-tools-rejected.json").exists()
+
+
+def test_a_model_without_native_tool_calls_gets_no_two_tool_probe() -> None:
+    model = FakeModelClient([READY, rejected("HTTP 400: no tools"), Reply(content=BLOCK)])
+
+    result = check(model)
+
+    assert len(model.requests) == 3
+    assert result.native_two_tools == "-"
 
 
 def test_line_breaks_and_pipes_in_a_provider_message_do_not_break_the_table() -> None:

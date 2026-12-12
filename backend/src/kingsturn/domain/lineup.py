@@ -37,6 +37,10 @@ class LineupModel:
     enforced: an Agent is not checked against them when it is made or queued."""
     access_check: AccessCheckResult | None
     """The last model-access check's result; ``None`` if the Model was never checked."""
+    max_native_tools: int | None = None
+    """The most Tools the Provider lets the Model be offered under ``native``; ``None`` when no
+    limit is known. Shown, not enforced (research design §30): a native request over it is refused
+    on the Turn's first model call, so the Turn aborts."""
 
     @property
     def tier(self) -> int:
@@ -49,6 +53,15 @@ _CHECK_OF_2026_12_03 = AccessCheckResult(date(2026, 12, 3), reachable=True, nati
 
 LINEUP: tuple[LineupModel, ...] = (
     LineupModel("gpt-4.1-mini", "OpenAI", False, _BOTH_PROTOCOLS, _CHECK_OF_2026_12_03),
-    LineupModel("Llama-3.3-70B-Instruct", "Meta", False, _BOTH_PROTOCOLS, _CHECK_OF_2026_12_03),
+    # Foundry refuses more than one native Tool for Llama: HTTP 400 ``UnsupportedToolUse``, found by
+    # the Explanation trial on 2026-12-12 (#211, experiments.md).
+    LineupModel(
+        "Llama-3.3-70B-Instruct",
+        "Meta",
+        False,
+        _BOTH_PROTOCOLS,
+        _CHECK_OF_2026_12_03,
+        max_native_tools=1,
+    ),
     LineupModel("gpt-oss-120b", "OpenAI", True, _BOTH_PROTOCOLS, _CHECK_OF_2026_12_03),
 )

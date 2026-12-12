@@ -634,6 +634,7 @@ export const zModelResponse = z.object({
   tier: z.int(),
   reasoning: z.boolean(),
   protocols: z.array(zToolCallProtocol),
+  max_native_tools: z.int().nullable(),
   access_check: zAccessCheckResponse.nullable(),
   price: zModelPriceResponse.nullable(),
 })

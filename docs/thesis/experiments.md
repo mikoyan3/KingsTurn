@@ -50,15 +50,20 @@ The check reads the Lineup from `backend/src/kingsturn/domain/lineup.py`, which 
 Lineup Model's result with the date of the run; the Models screen shows it (#29). A new run that
 changes a result updates both that file and this section.
 
-Each Model gets three requests, one after another:
+Each Model gets up to four requests, one after another:
 
-1. **Plain reply:** is the deployment reachable? If not, the other two are skipped.
+1. **Plain reply:** is the deployment reachable? If not, the others are skipped.
 2. **Native tool call:** `submit_move` as a function definition, from the start position.
 3. **`text` probe (#139, since 2026-12-10):** the first request of a `text` Turn, from the start position.
    It has no function definitions and carries the stop sequence `</tool_call>`. The instructions and the
    stop sequence are the Agent loop's own (`application/text_protocol.py`), and its parser reads the reply.
    The system prompt before the instructions is `You are playing a game of chess.`. It runs even if the
    Model rejected request 2.
+4. **Two native Tools (#232, since 2026-12-12):** request 2 again, offering `submit_move` and
+   `get_legal_moves` (`List the legal moves in SAN.`, no arguments). Only for a Model whose request 2
+   made a tool call. Printed `accepted`, or the Provider's refusal: a Model that refuses it can be
+   offered only one Tool under `native` (`max_native_tools` in `domain/lineup.py`, shown on the Models
+   screen).
 
 The output limit of each request is 300 tokens, or 4000 for a reasoning Model. No temperature, reasoning
 effort or seed is sent. The `text` result is one of:
@@ -72,6 +77,19 @@ effort or seed is sent. The `text` result is one of:
 | `unreadable reply (<message>)` | The Provider answered HTTP 200 with a body that is not a chat completion. Nothing was refused; read the saved response. |
 | `provider unavailable (<message>)` | Nothing learned; run the check again. |
 | `no access (<message>)` | KingsTurn's sign-in, role or deployment name is wrong. Fix it and run the check again. |
+
+Run of 2026-12-12 (#232, the first with the two-Tool probe):
+
+| Deployment | Reachable | Native tool call | Two native Tools | `text` protocol | Tokens in / out (reasoning) | ≈ Cost USD |
+| --- | --- | --- | --- | --- | --- | --- |
+| gpt-4.1-mini | yes | yes: `{"move":"e4"}` | accepted | accepted, well-formed block: `{"move": "e4"}` | 592 / 71 (0) | 0.0004 |
+| Llama-3.3-70B-Instruct | yes | yes: `{"move": "e4"}` | **rejected** (HTTP 400 `UnsupportedToolUse`: "This model does not support more than one tool call at this time.") | accepted, well-formed block: `{"move": "e4"}` | 627 / 81 (0) | 0.0005 |
+| gpt-oss-120b | yes | yes: `{"move": "e4"}` | accepted | accepted, **no block** (finish reason: stop) | 865 / 245 (149) | 0.0003 |
+
+- **Llama's one-Tool limit is confirmed by the check itself** (found by the Explanation trial, #211);
+  `domain/lineup.py` records `max_native_tools=1` for it.
+- **gpt-oss-120b again answered the `text` probe without a block,** as on 2026-12-10. The Explanation
+  trial measured how often this happens in Turns and its remedy (research design §31).
 
 Run of 2026-12-10 (#139, the first with the `text` probe):
 

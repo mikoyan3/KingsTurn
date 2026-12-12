@@ -7,6 +7,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- Llama's one-Tool limit under `native` (#232, spec #207). `GET /api/models` serves `max_native_tools`, the
+  most Tools the Provider lets a Model be offered under `native` (`null` without a known limit; 1 for
+  Llama-3.3-70B on Foundry), and the Models screen shows "native (one Tool at most)". It is not enforced
+  (research design §30). The model-access check adds a fourth probe that offers two native Tools and
+  prints the Provider's refusal, which is how the limit shows up in a new run.
+
 - Explanation trial (#211, spec #207): `python -m kingsturn.adapters.providers.explanation_trial`, run
   by hand, plays single Turns of each Lineup Model through the real Agent loop and Tool server, with the
   `bare` and `calculate` Tool sets, on four fixed positions, under variants that ask for an Explanation in

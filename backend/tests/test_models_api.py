@@ -30,6 +30,7 @@ def test_the_lineup_is_served_with_its_check_results_and_verified_prices() -> No
             "tier": 1,
             "reasoning": False,
             "protocols": ["native", "text"],
+            "max_native_tools": None,
             "access_check": {
                 "checked_on": "2026-12-03",
                 "reachable": True,
@@ -49,6 +50,7 @@ def test_the_lineup_is_served_with_its_check_results_and_verified_prices() -> No
             "tier": 1,
             "reasoning": False,
             "protocols": ["native", "text"],
+            "max_native_tools": 1,
             "access_check": {
                 "checked_on": "2026-12-03",
                 "reachable": True,
@@ -68,6 +70,7 @@ def test_the_lineup_is_served_with_its_check_results_and_verified_prices() -> No
             "tier": 2,
             "reasoning": True,
             "protocols": ["native", "text"],
+            "max_native_tools": None,
             "access_check": {
                 "checked_on": "2026-12-03",
                 "reachable": True,
@@ -96,6 +99,7 @@ def test_a_model_without_a_price_or_a_check_result_is_served_with_nulls() -> Non
         "tier": 2,
         "reasoning": True,
         "protocols": ["text"],
+        "max_native_tools": None,
         "access_check": None,
         "price": None,
     }

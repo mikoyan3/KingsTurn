@@ -1,9 +1,11 @@
 """Model-access check (spec #14, Step 0): what does each lineup Model's deployment accept?
 
-Three probes per Model: a plain reply (is it reachable?), a native tool call, and a request shaped
-like a Turn under the ``text`` Tool-call protocol (#139). The last one shows whether the deployment
-accepts the stop sequence every ``text`` model call carries, and whether the reply holds a
-well-formed tool call block. It is one request, not a measure of the malformed-call rate.
+Four probes per Model: a plain reply (is it reachable?), a native tool call, a request shaped like
+a Turn under the ``text`` Tool-call protocol (#139), and a native request offering two Tools (#232).
+The ``text`` probe shows whether the deployment accepts the stop sequence every ``text`` model call
+carries, and whether the reply holds a well-formed tool call block. It is one request, not a measure
+of the malformed-call rate. The two-Tool probe shows a Provider limit on native Tools, such as
+Foundry's one Tool for Llama-3.3-70B (``LineupModel.max_native_tools``).
 
 The Models it checks are the domain lineup (``domain/lineup.py``); record a new run's results there
 and in ``docs/thesis/experiments.md``. Spends real tokens (a few cents). Run by hand, never in CI::
@@ -58,6 +60,13 @@ SUBMIT_MOVE = FunctionDefinition(
     },
 )
 
+# The second Tool of the two-Tool probe (#232): ``get_legal_moves`` as the Observe Tools offer it.
+GET_LEGAL_MOVES = FunctionDefinition(
+    name="get_legal_moves",
+    description="List the legal moves in SAN.",
+    parameters={"type": "object", "properties": {}, "required": []},
+)
+
 TOOL_PROMPT = (
     "You are playing chess as White. Position (FEN): "
     "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1. "
@@ -89,6 +98,7 @@ class CheckResult:
     deployment: str
     reachable: str = "-"
     native_tool_call: str = "-"
+    native_two_tools: str = "-"
     text_protocol: str = "-"
     input_tokens: int = 0
     output_tokens: int = 0
@@ -121,9 +131,11 @@ async def check_model(client: ModelClient, model: LineupModel, record: Path | No
     """Run the plain-reply, native-tool-call and ``text``-protocol probes for one deployment.
 
     An unreachable Model gets no further probe. One that rejects native tools still gets the
-    ``text`` probe: it may be able to play on ``text`` only.
+    ``text`` probe: it may be able to play on ``text`` only. Only a Model that made a native tool
+    call gets the two-Tool probe, which shows whether it may be offered more than one Tool (#232).
     """
     result = CheckResult(model.deployment)
+    native_works = False
     budget = REASONING_OUTPUT_TOKENS if model.reasoning else PLAIN_OUTPUT_TOKENS
     try:
         plain = await client.complete(
@@ -155,6 +167,7 @@ async def check_model(client: ModelClient, model: LineupModel, record: Path | No
             call = tooled.tool_calls[0]
             shown = f"yes: {call.name}({call.arguments})"
             result.native_tool_call = shown[:MAX_TOOL_CALL_CELL_CHARS]
+            native_works = True
         else:
             result.native_tool_call = "no tool call (answered in text)"
     except ModelRequestRejected as error:
@@ -192,7 +205,39 @@ async def check_model(client: ModelClient, model: LineupModel, record: Path | No
         result.text_protocol = f"provider unavailable ({error})"[:MAX_TEXT_CELL_CHARS]
     except ModelClientNotConfigured as error:
         result.text_protocol = f"no access ({error})"[:MAX_TEXT_CELL_CHARS]
+
+    if native_works:
+        result.native_two_tools = await _two_tools_outcome(client, model, budget, result, record)
     return result
+
+
+async def _two_tools_outcome(
+    client: ModelClient, model: LineupModel, budget: int, result: CheckResult, record: Path | None
+) -> str:
+    """Whether the deployment accepts a native request that offers two Tools (#232)."""
+    try:
+        response = await client.complete(
+            ModelRequest(
+                model=model.deployment,
+                messages=(UserMessage(TOOL_PROMPT),),
+                functions=(SUBMIT_MOVE, GET_LEGAL_MOVES),
+                max_output_tokens=budget,
+            )
+        )
+    except MalformedResponse as error:
+        _record(record, f"{model.deployment}-two-tools-unreadable", error.raw_response)
+        return f"unreadable reply ({error})"[:MAX_TEXT_CELL_CHARS]
+    except ModelRequestRejected as error:
+        # The reason is the result: Foundry names the limit in its message (UnsupportedToolUse).
+        _record(record, f"{model.deployment}-two-tools-rejected", error.raw_response)
+        return f"rejected ({error})"[:MAX_TEXT_CELL_CHARS]
+    except ProviderUnavailable as error:
+        return f"provider unavailable ({error})"[:MAX_CELL_CHARS]
+    except ModelClientNotConfigured as error:
+        return f"no access ({error})"[:MAX_CELL_CHARS]
+    _count(result, model, response)
+    _record(record, f"{model.deployment}-two-tools", response.raw_response)
+    return "accepted"
 
 
 def _text_outcome(response: ModelResponse) -> str:
@@ -226,6 +271,7 @@ def results_table(results: Iterable[CheckResult]) -> str:
         "Deployment",
         "Reachable",
         "Native tool call",
+        "Two native Tools",
         "`text` protocol",
         "Tokens in / out (reasoning)",
         "~ Cost USD",
@@ -235,6 +281,7 @@ def results_table(results: Iterable[CheckResult]) -> str:
             r.deployment,
             r.reachable,
             r.native_tool_call,
+            r.native_two_tools,
             r.text_protocol,
             f"{r.input_tokens} / {r.output_tokens} ({r.reasoning_tokens})",
             f"{r.cost_usd:.4f}",
