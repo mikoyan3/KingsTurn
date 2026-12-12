@@ -100,18 +100,19 @@ function thinking(): string | null {
 /**
  * Lets up to `ms` pass, one due timer at a time, and returns every position the board showed, in
  * order, and the fake time at which each "… is thinking…" status first appeared after the previous
- * one. It stops early once no timer is left (a finished replay, nothing polling).
+ * one. It stops early once no timer is left, or once `until` holds after a step.
  *
  * Jumping from timer to timer, not in fixed slices, keeps a test's cost proportional to the phases
  * it plays rather than to the fake time it watches (#234): 50 ms slices made one test take ~1,800
  * renders, time out under load, and keep running into the tests after it.
  */
-async function watch(ms: number) {
+async function watch(ms: number, until: () => boolean = () => false) {
   const positions = [boardFen()]
   let lastThinking = thinking()
   const thinkingStarts = lastThinking === null ? [] : [{ who: lastThinking, at: 0 }]
   const start = Date.now()
-  while (vi.getTimerCount() > 0 && Date.now() - start < ms) {
+  let done = false
+  while (!done && vi.getTimerCount() > 0 && Date.now() - start < ms) {
     await act(() => vi.advanceTimersToNextTimerAsync())
     const at = Date.now() - start
     const fen = boardFen()
@@ -119,9 +120,13 @@ async function watch(ms: number) {
     const now = thinking()
     if (now !== null && now !== lastThinking) thinkingStarts.push({ who: now, at })
     lastThinking = now
+    done = until()
   }
   return { positions, thinkingStarts }
 }
+
+/** Whether playback is paused or over: the Play button is back. */
+const stopped = () => screen.queryByRole('button', { name: 'Play' }) !== null
 
 const statusName = (name: string) => screen.getByRole('status', { name })
 
@@ -158,7 +163,7 @@ describe('Game viewer playback', () => {
     /** Replays the finished Game from the start and returns how long its first Turn took. */
     const firstTurnLength = async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Play' }))
-      const [white, black] = (await watch(30_000)).thinkingStarts
+      const [white, black] = (await watch(30_000, stopped)).thinkingStarts
       expect(white?.who).toBe('GPT baseline (White) is thinking…')
       expect(black?.who).toBe('Claude baseline (Black) is thinking…')
       return (black?.at ?? 0) - (white?.at ?? 0)
@@ -333,7 +338,7 @@ describe('Game viewer playback', () => {
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Play' }))
-    const { positions } = await watch(30_000)
+    const { positions } = await watch(30_000, stopped)
 
     expect(positions).toEqual([START_FEN, AFTER_E4, AFTER_E5, AFTER_NF3])
     expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument()

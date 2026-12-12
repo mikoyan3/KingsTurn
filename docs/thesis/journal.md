@@ -68,8 +68,12 @@ A single test over its budget looks like a broken file.
 ("no figure named Board") pointed at the lazy chessboard chunk, but the first failure in the log and the
 per-test timings showed the real cause in a different test.
 
-**Open questions:** A test helper that loops on fake time could check that its test is still running and
-stop, so a future timeout cannot cascade; not done here, as no loop in the suite is near its budget now.
+**Open questions:** After rebasing onto #232, one of three full runs still failed that same test once (alone,
+no cascade); the error was not captured and 8 further full runs passed. Under full-suite load the test still
+takes ~8 s of 15 s (about 35 ms of render per timer step, ~25 steps per replay), so `watch` now also stops as
+soon as a replay ends. If it fails again, the next step is fewer replays in that test, not a bigger timeout.
+A helper that loops on fake time could also check that its test is still running, so a future timeout
+cannot cascade.
 
 ---
 
