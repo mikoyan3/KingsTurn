@@ -66,7 +66,7 @@ export function TurnStrip({
                 tabIndex={index === Math.max(selected, 0) ? 0 : -1}
                 onClick={() => onSelect(index)}
                 className={cn(
-                  'flex size-full cursor-pointer flex-col-reverse gap-px rounded-sm border border-transparent p-0.5 outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+                  'flex size-full cursor-pointer rounded-sm border border-transparent p-0.5 outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
                   index === selected && 'border-foreground bg-foreground/15',
                 )}
               >
@@ -87,23 +87,42 @@ export function TurnStrip({
   )
 }
 
+/** Steps stacked in one column; a Turn with more gets further columns, so no block vanishes. */
+const STEPS_PER_STACK = 8
+
 /** A Turn's steps, bottom up; paler while the playback has not reached the Turn. */
 function Blocks({
   turn,
   colour,
   reached,
 }: Readonly<{ turn: Turn; colour: string; reached: boolean }>) {
-  const block = cn('max-h-2 min-h-0 w-full flex-1 rounded-[2px]', !reached && 'opacity-50')
-  // A Turn that ended before its first step still has a mark, to be seen and chosen.
-  if (turn.tool_calls.length === 0) {
-    return <span className={cn(block, 'max-h-0.5 bg-muted-foreground')} />
-  }
-  return turn.tool_calls.map((call) =>
-    call.validity === 'illegal_move' ? (
-      <span key={call.sequence} className={cn(block, 'border-2 border-destructive')} />
-    ) : (
-      <span key={call.sequence} className={block} style={{ backgroundColor: colour }} />
-    ),
+  const steps = turn.tool_calls
+  const stacks = Math.max(1, Math.ceil(steps.length / STEPS_PER_STACK))
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        'grid size-full auto-rows-[minmax(0,0.5rem)] content-end gap-px',
+        !reached && 'opacity-50',
+      )}
+      style={{ gridTemplateColumns: `repeat(${stacks}, minmax(0, 1fr))` }}
+    >
+      {/* A Turn that ended before its first step still has a mark, to be seen and chosen. */}
+      {steps.length === 0 && <span className="h-0.5 self-end bg-muted-foreground" />}
+      {[...steps]
+        .reverse()
+        .map((call) =>
+          call.validity === 'illegal_move' ? (
+            <span key={call.sequence} className="rounded-[2px] border-[1.5px] border-destructive" />
+          ) : (
+            <span
+              key={call.sequence}
+              className="rounded-[2px]"
+              style={{ backgroundColor: colour }}
+            />
+          ),
+        )}
+    </span>
   )
 }
 

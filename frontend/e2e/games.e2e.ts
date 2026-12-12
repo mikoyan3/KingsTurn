@@ -61,7 +61,7 @@ test('a queued Game is watched live until its result, one Move at a time', async
   await queueGamePair(page, 'Slice 1: native-bare-v1 smoke test')
 
   // The pair's second Game waits for the first, so the viewer is open before it starts.
-  await page.getByRole('link', { name: 'Game 2' }).click()
+  await page.getByRole('link', { name: 'Game 2', exact: true }).click()
   await expect(page.getByText('Waiting for the Game to start…')).toBeVisible()
   await recordBoardMotion(page)
   await expect(page.getByText('is thinking…')).toBeVisible()
@@ -82,7 +82,7 @@ test('a queued Game is watched live until its result, one Move at a time', async
 test('with reduced motion, Moves appear in order without sliding or pulsing', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await queueGamePair(page, 'Slice 1: native-bare-v1 smoke test')
-  await page.getByRole('link', { name: 'Game 1' }).click()
+  await page.getByRole('link', { name: 'Game 1', exact: true }).click()
   const board = page.getByRole('figure', { name: 'Board' })
   // Finished and shown to its end, so Play replays it from the start.
   await expect(page.getByRole('region', { name: 'Scoreboard' })).toContainText('Checkmate')
@@ -100,7 +100,7 @@ test('with reduced motion, Moves appear in order without sliding or pulsing', as
 
 test('a finished Game is replayed with its trace and the Referee’s judgement', async ({ page }) => {
   await queueGamePair(page, 'Slice 1: native-bare-v2 baseline')
-  await page.getByRole('link', { name: 'Game 1' }).click()
+  await page.getByRole('link', { name: 'Game 1', exact: true }).click()
   await page.getByRole('button', { name: 'Moves and details' }).click()
   const moves = page.getByRole('list', { name: 'Moves' })
   // 2. g4 allows mate in one: a Blunder whatever the Engine's depth.
@@ -140,7 +140,7 @@ async function pageOverflow(page: Page): Promise<{ down: number; sideways: numbe
 
 test('the Game viewer fits a laptop window without page scrolling', async ({ page }) => {
   await queueGamePair(page, 'Slice 1: native-bare-v1 smoke test')
-  await page.getByRole('link', { name: 'Game 1' }).click()
+  await page.getByRole('link', { name: 'Game 1', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Scoreboard' })).toContainText('Checkmate')
   const board = page.getByRole('figure', { name: 'Board' })
   const white = page.getByRole('region', { name: /\(White\)$/ })
@@ -170,7 +170,7 @@ test('the Game viewer fits a laptop window without page scrolling', async ({ pag
 test('a panel keeps its size while its Agent thinks', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 700 })
   await queueGamePair(page, 'Slice 1: native-bare-v1 smoke test')
-  await page.getByRole('link', { name: 'Game 1' }).click()
+  await page.getByRole('link', { name: 'Game 1', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Scoreboard' })).toContainText('Checkmate')
   const white = page.getByRole('region', { name: /\(White\)$/ })
   const atRest = await white.boundingBox()
@@ -187,7 +187,7 @@ test('in a narrow window the board comes before the Agents and nothing is cut of
   page,
 }) => {
   await queueGamePair(page, 'Slice 1: native-bare-v1 smoke test')
-  await page.getByRole('link', { name: 'Game 1' }).click()
+  await page.getByRole('link', { name: 'Game 1', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Scoreboard' })).toContainText('Checkmate')
 
   for (const width of [800, 400]) {
@@ -197,9 +197,9 @@ test('in a narrow window the board comes before the Agents and nothing is cut of
     const white = await page.getByRole('region', { name: /\(White\)$/ }).boundingBox()
     if (!board || !white) throw new Error('The board or a panel is not shown')
     expect(board.y + board.height).toBeLessThanOrEqual(white.y)
-    // The last panel can be scrolled into view whole.
+    // The last panel can be scrolled into view whole (0.99: scrolling rounds to whole pixels).
     const black = page.getByRole('region', { name: /\(Black\)$/ })
     await black.scrollIntoViewIfNeeded()
-    await expect(black).toBeInViewport({ ratio: 1 })
+    await expect(black).toBeInViewport({ ratio: 0.99 })
   }
 })

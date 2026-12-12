@@ -44,6 +44,9 @@ strip with one column per Turn, and a drawer with the move list and everything t
 **AI-assisted development notes:** `/implement` with `/tdd`: the new behaviour was written as failing tests through
 the rendered app, then built; the layout itself (no scrolling, steady panels, narrow window) is checked in
 a real browser by the end-to-end tests, because jsdom has no layout.
+`/code-review` found that the blocks of a Turn with about 15 steps shrank to nothing; more than 8 steps now
+take a further stack in the same column. Left for #213: a failed read of the Evaluation sets is only
+visible in the drawer until the verdict area exists.
 
 **Open questions:** the scoreboard shows a live Game's result as soon as it is known, also while the playback is
 still some Turns behind. Is that a spoiler worth hiding? To be judged in use.
