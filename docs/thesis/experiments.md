@@ -239,6 +239,22 @@ under the `text` Tool-call protocol (owner's decision, 2026-12-12; research desi
 With each move, write one or two sentences explaining why you chose it.
 ```
 
+**Further results (2026-12-12, ADR-0037).**
+
+- **Every new Harness version uses `text`, for all three Models** (owner; research design §30).
+- **`text` gate (ADR-0007) on the trial's data,** read again with the real parser (`text_tool_calls.py`):
+  blocks and Malformed blocks in all `text` model calls of runs 3–5.
+
+  | Model | Model calls | Blocks | Malformed | Rate | No block |
+  | --- | --- | --- | --- | --- | --- |
+  | gpt-4.1-mini | 117 | 117 | 2 | 1.7% | 0 |
+  | Llama-3.3-70B | 153 | 153 | 1 | 0.7% | 0 |
+  | gpt-oss-120b | 329 | 142 | 0 | 0% | 187 |
+
+  All below the 10% threshold, on four positions rather than the gate's planned 20. The Malformed blocks
+  were JSON objects without exactly the keys `name` and `arguments`.
+- **`text` no-tool-call reminder version 1** is the block reminder of run 5 (research design §31).
+
 ## Price table versions
 
 Source of truth: `backend/src/kingsturn/domain/pricing.py`. Each stored model-call cost names the version

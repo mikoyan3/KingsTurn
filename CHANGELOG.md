@@ -12,9 +12,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   `bare` and `calculate` Tool sets, on four fixed positions, under variants that ask for an Explanation in
   the system prompt or the Turn message, under either Tool-call protocol. It reports how often text and
   reasoning came with the Move, the text's length and the cost, and stops at a spending cap ($1 by
-  default). It spends real tokens. Its runs chose Explanation sentence version 1 and the `text` protocol
-  for Explanation Harness versions (research design §29), and found that Foundry refuses more than one
-  Tool for Llama-3.3-70B under `native`.
+  default). It spends real tokens. Its runs chose Explanation sentence version 1, the `text` protocol for
+  every new Harness version and a `text` reminder that shows the tool call block (research design §29–§31,
+  ADR-0037), and found that Foundry refuses more than one Tool for Llama-3.3-70B under `native`.
 
 - What a Model said and did, in plain words (#210, spec #207). Each model call in a Game response has
   `reply_text` and `reasoning_text`, read from its stored raw response, so Games played earlier have them

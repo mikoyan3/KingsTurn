@@ -63,14 +63,18 @@ two-axis `/code-review` then caught a third, "0 of 144 Moves", which counted Tur
 That review also asked for ADR-0037, the per-Model cost table, and one shared `foundry_client` builder for
 the app and the two by-hand scripts.
 
+**Decided afterwards, same day:** the owner asked why not `text` for all three, and chose it for every new
+Harness version (§30), with Llama's native limit only shown on the Models screen. On the trial's data all
+three pass ADR-0007's `text` gate (Malformed blocks 1.7%, 0.7%, 0%), a check I had not thought to run until
+the question came. The owner left the reminder to me: `text` versions show the block (§31), because a format
+Forfeit costs a Game for a reason that is not chess.
+
 **Open questions:**
 
-- Should `text` Harness versions use the block reminder (no format Forfeits, but the Explanation moves to an
-  earlier reply)? Open for the owner.
 - Does the `text` protocol itself change move quality against `native`? The trial cannot say; the `text`
-  baseline Harness version (§29) is what will measure it.
-- Llama's one-Tool limit makes native Tool-ladder Experiments impossible for it. Is that a Lineup note or a
-  reason to run every Tool-ladder Experiment on `text`?
+  baseline Harness version (§29) and ADR-0007's gpt-4.1-mini `native` vs `text` Experiment will.
+- Does the example move `e4` in the block reminder nudge Models toward e4? It only appears after a failed
+  tool call, but it is worth watching in the first `text` Games.
 
 ## 2026-12-11 — What a Model said and did, in plain words (#210, spec #207)
 
