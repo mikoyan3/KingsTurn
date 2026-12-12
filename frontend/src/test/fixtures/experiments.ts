@@ -8,7 +8,7 @@ const HARNESS_VERSION = {
   system_prompt: 'You are playing chess.',
   turn_message_template: 'Position (FEN): {fen}',
   no_tool_call_reminder: 'Call the submit_move tool.',
-  tool_set: 'bare',
+  tool_set: 'observe',
   tool_call_protocol: 'native',
   temperature: 1,
   reasoning_effort: null,

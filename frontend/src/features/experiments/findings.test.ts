@@ -228,15 +228,21 @@ describe('the graphs of play quality', () => {
 
 describe('tool use', () => {
   it('names the Model that calls Tools more often', () => {
-    expect(toolsTitle(baseline, baselineResults)).toBe(
+    expect(toolsTitle(baseline, baselineResults, new Map())).toBe(
       'gpt-test makes more tool calls per Turn so far',
     )
   })
 
   it('says when they are about even, and is neutral while a rate is missing', () => {
     const results = resultsWith({ tool_calls_per_turn: 1.55, games: 9 }, { games: 9 })
-    expect(toolsTitle(baseline, results)).toBe('Tool calls per Turn are about even')
-    expect(toolsTitle(baseline, resultsWith({ tool_calls_per_turn: null }, {}))).toBe('Tool use')
+    expect(toolsTitle(baseline, results, new Map())).toBe('Tool calls per Turn are about even')
+    expect(toolsTitle(baseline, resultsWith({ tool_calls_per_turn: null }, {}), new Map())).toBe(
+      'Tool use',
+    )
+  })
+
+  it('does not compare the calls while the offered Tools load', () => {
+    expect(toolsTitle(baseline, baselineResults, undefined)).toBe('Tool use')
   })
 })
 

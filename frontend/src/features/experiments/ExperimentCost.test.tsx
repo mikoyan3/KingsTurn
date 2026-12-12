@@ -100,6 +100,26 @@ describe('the opened Cost tile', () => {
     expect(screen.getByText('79 Moves in 81 Turns · — per Move')).toBeInTheDocument()
   })
 
+  it('says it in the singular for one model call without a price', async () => {
+    server.use(
+      http.get('/api/experiments/:id/cost', () =>
+        HttpResponse.json({ ...baselineCost, unpriced_model_calls: 1, cost_per_move_usd: null }),
+      ),
+    )
+    await openCost()
+
+    expect(
+      await screen.findByText('1 model call had no price: its cost is not counted.'),
+    ).toBeInTheDocument()
+  })
+
+  it('has its parts as headings below the title of the tile', async () => {
+    await openCost()
+
+    expect(await screen.findByRole('heading', { level: 3, name: 'By Agent' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: 'By Game' })).toBeInTheDocument()
+  })
+
   it('says when the cost could not be loaded', async () => {
     server.use(
       http.get('/api/experiments/:id/cost', () => problem(503, 'no_database', 'No database.')),

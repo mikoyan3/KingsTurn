@@ -1,6 +1,10 @@
 import type { ReactElement } from 'react'
-import type { ExperimentResults } from '../api.ts'
+import type { AgentRow } from '../agentRows.ts'
+import type { OfferedTools } from '../offeredTools.ts'
 import { formatDecimal } from '../resultsFormat.ts'
+import { toolName } from '../toolNames.ts'
+import { callRate } from '../toolUse.ts'
+import { cn } from '@/shared/lib/utils.ts'
 import {
   Table,
   TableBody,
@@ -12,76 +16,105 @@ import {
 
 /** The strongest tint, for the most calls per Turn in the table (kingsturn-ui: matrix tables). */
 const MAX_TINT_PERCENT = 55
+/** Calls per Turn below this would be rounded to 0.00, as if the Tool was never called. */
+const SMALLEST_SHOWN = 0.005
 
 /**
- * How each Agent uses its Tools (product design §5, view 5): calls of each Tool per Turn, the
- * cell tinted on one hue by its share of the table's largest rate. The number is in every cell,
- * so the tint is never the only signal. A Tool name the Harness lacks can appear: the Model
- * called it, and the call was Malformed.
+ * How often each Agent calls each of `tools` per Turn (product design §11.11): a table whose cells
+ * are tinted on one hue by their share of its largest rate. Every cell has its number, or says that
+ * the Agent was not offered the Tool. A Tool it was not offered can still have a number: the Model
+ * called it, and the call was Malformed. In a `tile` it is dense and leaves the total out, so that the
+ * overview fits the screen.
  */
 export function ToolUseHeatmap({
-  results,
-}: Readonly<{ results: ExperimentResults }>): ReactElement {
-  const tools = [
-    ...new Set(results.leaderboard.flatMap((row) => Object.keys(row.tool_calls_per_turn_by_tool))),
-  ].sort()
-  if (tools.length === 0) {
-    return (
-      <section aria-label="Tool use" className="flex flex-col gap-2">
-        <h3 className="text-sm font-medium">Tool use</h3>
-        <p className="text-sm text-muted-foreground">No Agent called a Tool.</p>
-      </section>
-    )
-  }
+  rows,
+  tools,
+  offered,
+  size,
+}: Readonly<{
+  rows: readonly AgentRow[]
+  tools: readonly string[]
+  offered: OfferedTools
+  size: 'tile' | 'full'
+}>): ReactElement {
   const largest = Math.max(
-    ...results.leaderboard.flatMap((row) => Object.values(row.tool_calls_per_turn_by_tool)),
+    ...rows.flatMap(({ row }) => tools.map((tool) => callRate(row, tool) ?? 0)),
   )
-
+  const cell = size === 'tile' ? 'px-1 py-0.5' : 'px-1.5 py-2'
+  const head = cn(cell, 'h-auto text-center align-bottom text-xs whitespace-normal')
   return (
-    <Table aria-label="Tool use">
-      <caption className="mb-2 caption-top text-left text-sm">
-        <span className="font-medium">Tool use</span>
-        <span className="block text-muted-foreground">
-          Calls of each Tool per Turn; skipped calls are not counted. A darker cell, more calls.
-        </span>
-      </caption>
+    <Table aria-label="Tool calls per Turn">
       <TableHeader>
         <TableRow>
           <TableHead scope="col">
             <span className="sr-only">Agent</span>
           </TableHead>
           {tools.map((tool) => (
-            <TableHead key={tool} scope="col" className="text-right font-mono text-xs">
-              {tool}
+            <TableHead
+              key={tool}
+              scope="col"
+              title={tool}
+              className={cn(head, 'text-muted-foreground')}
+            >
+              {toolName(tool)}
             </TableHead>
           ))}
+          {size === 'full' && (
+            <TableHead scope="col" className={head}>
+              All Tools
+            </TableHead>
+          )}
         </TableRow>
       </TableHeader>
       <TableBody>
-        {results.leaderboard.map((row) => (
+        {rows.map(({ row, name, colour }) => (
           <TableRow key={row.agent.id}>
-            <th scope="row" className="p-2 text-left font-medium">
-              {row.agent.name}
+            <th
+              scope="row"
+              className={cn('text-left font-medium', cell, 'pl-0', size === 'tile' && 'text-xs')}
+            >
+              <span className="flex items-baseline gap-2">
+                <span
+                  aria-hidden="true"
+                  className="size-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: colour }}
+                />
+                <span className="wrap-anywhere">{name}</span>
+              </span>
             </th>
             {tools.map((tool) => {
-              // No Turns: nothing to divide by, a dash (research design §18), not 0.
-              const rate = row.turns ? (row.tool_calls_per_turn_by_tool[tool] ?? 0) : null
-              const tint = Math.round(((rate ?? 0) / largest) * MAX_TINT_PERCENT)
+              const rate = callRate(row, tool)
+              const isMissing = offered.get(row.agent.id)?.includes(tool) === false
+              const tint = rate ? Math.round((rate / largest) * MAX_TINT_PERCENT) : 0
               return (
                 <TableCell
                   key={tool}
-                  className="text-right tabular-nums"
+                  className={cn(cell, 'text-center whitespace-normal tabular-nums')}
                   style={{
                     backgroundColor: `color-mix(in oklab, var(--chart-1) ${String(tint)}%, transparent)`,
                   }}
                 >
-                  {formatDecimal(rate, 2)}
+                  {(!isMissing || rate !== 0) && formatRate(rate)}
+                  {isMissing && (
+                    <span className="block text-xs leading-tight text-muted-foreground">
+                      not offered
+                    </span>
+                  )}
                 </TableCell>
               )
             })}
+            {size === 'full' && (
+              <TableCell className={cn(cell, 'text-center font-semibold tabular-nums')}>
+                {formatRate(row.tool_calls_per_turn)}
+              </TableCell>
+            )}
           </TableRow>
         ))}
       </TableBody>
     </Table>
   )
+}
+
+function formatRate(rate: number | null): string {
+  return rate !== null && rate > 0 && rate < SMALLEST_SHOWN ? '<0.01' : formatDecimal(rate, 2)
 }

@@ -12,12 +12,12 @@ import {
 import { Link, useLocation, useNavigate } from 'react-router'
 import type { Experiment, ExperimentGame, ExperimentResults } from '../api.ts'
 import { tileTitle } from '../findings.ts'
+import { useOfferedTools, type OfferedTools } from '../offeredTools.ts'
 import { isFromOverview, OPEN_TILE_TITLE_ID, type Tile } from '../tiles.ts'
 import { CostDetails } from './CostDetails.tsx'
 import { GamesDetails } from './GamesDetails.tsx'
 import { NextStep } from './NextStep.tsx'
-import { ToolSequencesTable } from './ToolSequencesTable.tsx'
-import { ToolUseHeatmap } from './ToolUseHeatmap.tsx'
+import { ToolUse } from './ToolUse.tsx'
 import { ScreenErrorBoundary } from '@/shared/components/ScreenErrorBoundary.tsx'
 import { unreachable } from '@/shared/lib/unreachable.ts'
 import { buttonVariants } from '@/shared/ui/button.tsx'
@@ -45,7 +45,8 @@ export function OpenTile({
   results,
   games,
 }: Readonly<TileContent>): ReactElement {
-  const title = tileTitle(tile.slug, experiment, results.data)
+  const offered = useOfferedTools(experiment)
+  const title = tileTitle(tile.slug, experiment, results.data, offered)
   const overview = `/experiments/${experiment.id}`
   const navigate = useNavigate()
   const location = useLocation()
@@ -100,7 +101,13 @@ export function OpenTile({
         </div>
         <ScreenErrorBoundary what="this tile">
           <Suspense fallback={<Loading />}>
-            <TileDetails tile={tile} experiment={experiment} results={results} games={games} />
+            <TileDetails
+              tile={tile}
+              experiment={experiment}
+              results={results}
+              games={games}
+              offered={offered}
+            />
           </Suspense>
         </ScreenErrorBoundary>
       </section>
@@ -108,7 +115,13 @@ export function OpenTile({
   )
 }
 
-function TileDetails({ tile, experiment, results, games }: Readonly<TileContent>): ReactNode {
+function TileDetails({
+  tile,
+  experiment,
+  results,
+  games,
+  offered,
+}: Readonly<TileContent & { offered: OfferedTools | undefined }>): ReactNode {
   const { slug } = tile
   if (slug === 'games') return <GamesDetails experiment={experiment} games={games} />
   if (slug === 'cost') return <CostDetails experiment={experiment} />
@@ -121,11 +134,10 @@ function TileDetails({ tile, experiment, results, games }: Readonly<TileContent>
     case 'quality':
       return <PlayQuality experiment={experiment} results={results.data} games={games} />
     case 'tools':
-      return (
-        <div className="flex flex-col gap-8">
-          <ToolUseHeatmap results={results.data} />
-          <ToolSequencesTable results={results.data} />
-        </div>
+      return offered ? (
+        <ToolUse experiment={experiment} results={results.data} offered={offered} />
+      ) : (
+        <Loading />
       )
     default:
       return unreachable(slug)

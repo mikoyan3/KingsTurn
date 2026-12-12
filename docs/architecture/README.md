@@ -234,10 +234,11 @@ frontend/src/
                        components/ (experiment, Agent and Game columns; QueuePairsForm;
                        EstimateLine, the pre-start estimate against the caps, #27; OverviewTiles with
                        TileBodies, what each tile shows closed; OpenTile, the full-size frame, with
-                       WhoIsAhead, GamesDetails (MiniMatches or rows, with AdvantageLine, #217), PlayQuality, ToolUseHeatmap with
-                       ToolSequencesTable, and CostDetails; ExperimentScoreboard for two Agents,
+                       WhoIsAhead, GamesDetails (MiniMatches or rows, with AdvantageLine, #217), PlayQuality, ToolUse (ToolUseHeatmap and
+                       ToolRoutines, #219), and CostDetails; ExperimentScoreboard for two Agents,
                        RankedScoreboard for more, #216; AgentsDrawer, NextStep, #215; each chart in a ChartFigure with its data table and
-                       downloads, #32) · resultsFormat.ts (how results are written) · chartExport.ts (a chart as a light-theme SVG or PNG)
+                       downloads, #32) · resultsFormat.ts (how results are written) · toolNames.ts
+                       (Tools and Tool sequences in plain words) · offeredTools.ts (the Tools each Agent was offered) · chartExport.ts (a chart as a light-theme SVG or PNG)
     spending/          index.ts · SpendingPage (/spending: the global spend against the global
                        cap, by Experiment and by Model, #33) · api.ts (useSpending) · components/
                        (spendColumns: the Experiment and Model tables' columns)

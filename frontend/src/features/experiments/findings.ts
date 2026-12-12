@@ -4,6 +4,7 @@
  * {@link FEW_GAMES} Games a title says "so far"; where a number it needs is missing, it is neutral.
  */
 import type { Experiment, ExperimentResults, HeadToHead, LeaderboardRow } from './api.ts'
+import { couldOnlyPlay, type OfferedTools } from './offeredTools.ts'
 import { gameCount } from './status.ts'
 import type { TileSlug } from './tiles.ts'
 import { EVEN_ACCURACY_GAP } from '@/shared/lib/evenlyMatched.ts'
@@ -232,11 +233,26 @@ export function attemptRate(plays: LeaderboardRow['illegal_move_attempts_by_move
   return { turns, rate: turns ? (100 * attempts) / turns : null }
 }
 
-/** "Tool use": who makes more tool calls in a Turn. */
-export function toolsTitle({ agents }: Experiment, results: ExperimentResults | undefined): string {
-  const calls =
-    results && comparison(results.leaderboard, (row) => row.tool_calls_per_turn, EVEN_TOOL_CALL_GAP)
-  if (!calls) return 'Tool use'
+/**
+ * "Tool use": who makes more tool calls in a Turn. When playing a move was the only Tool, more calls
+ * would only mean more rejected moves, so the title says that there was no choice. Neutral while
+ * `offered` loads.
+ */
+export function toolsTitle(
+  experiment: Experiment,
+  results: ExperimentResults | undefined,
+  offered: OfferedTools | undefined,
+): string {
+  const neutral = 'Tool use'
+  if (!results || !offered) return neutral
+  if (couldOnlyPlay(experiment, offered)) return 'The Agents could only play a move'
+  const { agents } = experiment
+  const calls = comparison(
+    results.leaderboard,
+    (row) => row.tool_calls_per_turn,
+    EVEN_TOOL_CALL_GAP,
+  )
+  if (!calls) return neutral
   return withCare(
     calls.leader
       ? `${shortName(calls.leader.agent, agents)} makes ${more(results)} tool calls per Turn`
@@ -262,6 +278,7 @@ export function tileTitle(
   slug: TileSlug,
   experiment: Experiment,
   results: ExperimentResults | undefined,
+  offered: OfferedTools | undefined,
 ): string {
   switch (slug) {
     case 'ahead':
@@ -271,7 +288,7 @@ export function tileTitle(
     case 'quality':
       return qualityTitle(experiment, results)
     case 'tools':
-      return toolsTitle(experiment, results)
+      return toolsTitle(experiment, results, offered)
     case 'cost':
       return costTitle(experiment)
     default:

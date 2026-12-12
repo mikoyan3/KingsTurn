@@ -105,7 +105,8 @@ Rules:
   in id checks in the table component. Sortable
   headers are buttons, and the `<th>` carries `aria-sort`.
 - Rates are shown per 100 moves or per 100 Turns, labelled with the unit.
-- Heatmaps (Agent × Tool) are tables with a colour-scaled cell background, not charts.
+- Heatmaps (Agent × Tool) are tables with a colour-scaled cell background, not charts. "Not offered" is never 0 (#219).
+- Name a Tool with `toolName` (`features/experiments/toolNames.ts`); its real name goes in a tooltip.
 
 ## Charts
 

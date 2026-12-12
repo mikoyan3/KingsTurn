@@ -88,7 +88,7 @@ describe('Harnesses', () => {
       within(select)
         .getAllByRole('option')
         .map((option) => option.textContent),
-    ).toEqual(['bare', 'scouting'])
+    ).toEqual(['bare', 'observe', 'scouting'])
   })
 
   it("keeps the draft's Tool set and says so while the Tool sets load", async () => {
