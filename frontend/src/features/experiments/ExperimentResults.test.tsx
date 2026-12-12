@@ -27,12 +27,15 @@ function agentOrder(table: HTMLElement): string[] {
     .map((header) => header.textContent)
 }
 
+/** The graph that shows `subject`; its name may start with its finding. */
+const graph = (subject: string) => screen.findByRole('figure', { name: new RegExp(`${subject}$`) })
+
 /** Opens the data table under the chart titled `title` and returns it. */
 async function chartData(
   user: Awaited<ReturnType<typeof openTile>>,
   title: string,
 ): Promise<HTMLElement> {
-  const figure = await screen.findByRole('figure', { name: title })
+  const figure = await graph(title)
   await user.click(within(figure).getByText('Show the data'))
   return within(figure).getByRole('table', { name: title })
 }
@@ -101,7 +104,7 @@ describe('the opened results tiles', () => {
   it('shows the move-class distribution per Agent with every class named', async () => {
     await openTile('quality')
 
-    const chart = await screen.findByRole('figure', { name: 'Move classes per Agent' })
+    const chart = await graph('Move classes per Agent')
     const legend = within(chart).getByRole('list', { name: 'Legend' })
     for (const name of ['Great move !!', 'Best move ★', 'Blunder ??']) {
       expect(within(legend).getByText(name)).toBeInTheDocument()
@@ -151,16 +154,21 @@ describe('the opened results tiles', () => {
       },
       illegal_move_attempts_per_100_turns: n,
     }))
+    const { harness_version } = nth(baseline.agents, 0)
     server.use(
+      http.get('/api/experiments/:id', () =>
+        HttpResponse.json({
+          ...baseline,
+          agents: six.map(({ agent }) => ({ ...agent, harness_version })),
+        }),
+      ),
       http.get('/api/experiments/:id/results', () =>
         HttpResponse.json({ ...baselineResults, leaderboard: six, head_to_head: [] }),
       ),
     )
     await openTile('quality')
 
-    const figure = await screen.findByRole('figure', {
-      name: 'Illegal move attempts by move number',
-    })
+    const figure = await graph('Illegal move attempts by move number')
     const legend = within(within(figure).getByRole('list', { name: 'Legend' }))
       .getAllByRole('listitem')
       .map((item) => item.textContent)
@@ -192,8 +200,8 @@ describe('the opened results tiles', () => {
       .map((header) => header.textContent)
     expect(bands).toEqual(['Agent', 'Moves 1–10', 'Moves 11–20'])
     // WHITE: 4 attempts in 5 Turns on moves 1–2, 1 in 1 Turn on move 14. BLACK never reached 11.
-    expect(rowOf(data, WHITE.name)).toHaveTextContent(`${WHITE.name}80.0100.0`)
-    expect(rowOf(data, BLACK.name)).toHaveTextContent(`${BLACK.name}0.0—`)
+    expect(rowOf(data, WHITE.model)).toHaveTextContent(`${WHITE.model}80.0100.0`)
+    expect(rowOf(data, BLACK.model)).toHaveTextContent(`${BLACK.model}0.0—`)
   })
 
   it('shows the record of each pairing as a graph with its data', async () => {
@@ -210,7 +218,7 @@ describe('the opened results tiles', () => {
     await openTile(tile)
 
     for (const name of graphs) {
-      const figure = await screen.findByRole('figure', { name })
+      const figure = await graph(name)
       expect(within(figure).getByRole('button', { name: 'Download SVG' })).toBeInTheDocument()
       expect(within(figure).getByRole('button', { name: 'Download PNG' })).toBeInTheDocument()
     }
@@ -219,7 +227,7 @@ describe('the opened results tiles', () => {
 
   it('leaves Accuracy by game phase and quality against cost off the screen', async () => {
     await openTile('quality')
-    await screen.findByRole('figure', { name: 'Move classes per Agent' })
+    await graph('Move classes per Agent')
 
     expect(screen.queryByText(/phase|quality vs cost/i)).not.toBeInTheDocument()
   })

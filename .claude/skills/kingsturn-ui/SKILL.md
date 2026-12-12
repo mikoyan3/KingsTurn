@@ -115,6 +115,9 @@ Rules:
 - Custom points that take focus: keep the chart's data and props constant (Recharts rebuilds the points
   when they change identity), pass the selection through a context, and set `accessibilityLayer={false}`
   when the points are buttons (`WinningChancesGraph`).
+- Title a graph with its finding: a rule in `features/experiments/findings.ts`, passed as `ChartFigure`'s `finding`;
+  `title` says what it shows. Agents keep `agentColour` in charts; lines of one colour differ in dashes (#218).
+- A move class's symbol on its own colour uses `--on-move-<class>`, never the theme's text colour.
 - Read the `dataviz` skill before designing a new chart.
 
 ## Chessboard

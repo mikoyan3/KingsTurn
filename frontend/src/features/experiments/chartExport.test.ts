@@ -105,3 +105,58 @@ describe('chart export', () => {
     ])
   })
 })
+
+describe('chart export of a graph with a finding', () => {
+  const exportOf = (svg: string) =>
+    new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement
+
+  it('writes what the graph shows under its finding, and wraps a title wider than the chart', () => {
+    const exported = exportOf(
+      chartSvg(rendered(), {
+        title: 'gpt-4.1-mini tries more illegal moves, above all after move 10',
+        subject: 'Illegal move attempts by move number',
+        config,
+        legend: [],
+      }),
+    )
+    const texts = [...exported.querySelectorAll('text')]
+
+    expect(texts.length).toBeGreaterThan(2)
+    expect(texts.map((text) => text.textContent).join(' ')).toBe(
+      'gpt-4.1-mini tries more illegal moves, above all after move 10 ' +
+        'Illegal move attempts by move number',
+    )
+    // The chart starts below the last line.
+    const chartTop = Number(exported.querySelector('svg')?.getAttribute('y'))
+    expect(chartTop).toBeGreaterThan(Number(texts.at(-1)?.getAttribute('y')))
+    expect(Number(exported.getAttribute('height'))).toBe(chartTop + 100)
+  })
+
+  it('draws a dashed series as a dashed line in the legend', () => {
+    const exported = exportOf(
+      chartSvg(rendered(), {
+        title: 'Attempts',
+        config,
+        legend: [
+          { label: 'v1', color: 'var(--model-gpt)', dash: 'none' },
+          { label: 'v2', color: 'var(--model-gpt)', dash: '6 3' },
+        ],
+      }),
+    )
+    const lines = [...exported.querySelectorAll('line')]
+
+    expect(lines.map((line) => line.getAttribute('stroke-dasharray'))).toEqual(['none', '6 3'])
+    expect(lines[0]?.getAttribute('stroke')).toBe(LIGHT.modelGpt)
+  })
+
+  it('keeps no link to a page of the app', () => {
+    const svg = rendered()
+    svg.innerHTML = '<a href="/games/1" tabindex="0"><circle r="4"></circle></a>'
+
+    const exported = chartSvg(svg, { title: 'Accuracy', config, legend: [] })
+
+    expect(exported).toContain('<circle')
+    expect(exported).not.toContain('href')
+    expect(exported).not.toContain('tabindex')
+  })
+})

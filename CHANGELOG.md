@@ -7,6 +7,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- Play quality in three graphs side by side (#218, spec #207). The closed tile shows each Agent's move classes as
+  a bar with their symbols. Opened, it shows the move classes, the Accuracy of every Game and the Illegal move
+  attempts by move number, all in view at 1440×900. Each graph is titled with its finding by fixed rules
+  ("Llama-3.3-70B-Instruct tries more illegal moves, above all after move 10"). In the new Accuracy graph every dot is
+  one Game: it names the Game on hover or focus, and opens it. Below 5 judged Games plain numbers take its place.
+  Agents keep their Model's colour in the lines too, and lines of one colour differ in their dashes. A
+  downloaded graph carries its finding and what it shows.
+
 - An Experiment's Games as mini matches (#217, spec #207). The opened "Games" tile shows each Game pair as one
   small match: the score, both final positions, who won and how in plain words ("Llama-3.3-70B-Instruct tried too
   many illegal moves"), both Accuracies, and who was ahead after each Move, with the same Agent on top in both

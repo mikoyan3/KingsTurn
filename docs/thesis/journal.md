@@ -18,6 +18,33 @@ Entry template:
 
 ---
 
+## 2026-12-12 — Play quality: how and when play breaks down (#218, spec #207)
+
+**Built:** The play-quality tile shows each Agent's move classes. Opened, it has three graphs side by side, each titled
+with its finding: move classes, the Accuracy of every Game as dots, and Illegal move attempts by move number.
+
+**Why this way:**
+
+- **No API change was needed.** The Games list already has both Accuracies of every Game (#217).
+- **The Accuracy graph tells about steadiness,** not about who is better: two Agents with the same average can be very
+  different, and that is only visible per Game. The rules and their limits are in product design §11.10.
+- **Colour alone was not enough for the lines.** The thesis compares several Harness versions of one Model, and a Model
+  has only two tints. Lines of one colour therefore have different dashes.
+
+**Surprises / problems:**
+
+- **The average line is not the mean of the dots.** The served Accuracy is a mean over Moves, so a long Game counts more.
+  The note under the title says what the line is.
+- **A finding is a poor file name.** It changes as Games are added, so downloads keep the name of what the graph shows.
+
+**AI-assisted development notes:** `/implement` with `/tdd` through the rendered app; the standard deviations in the title
+tests were worked out by hand. The layout was checked in a real browser in both themes with 2, 4 and 12 invented Agents.
+
+**Open questions:** should the gaps behind the titles come from the data (for example a bootstrap interval) before the
+thesis quotes them?
+
+---
+
 ## 2026-12-12 — Games as mini matches (#217, spec #207)
 
 **Built:** The Games tile shows each Game pair as one small match, or one row per Game. The Games list of the API has

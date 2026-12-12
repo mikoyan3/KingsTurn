@@ -2,8 +2,8 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { ReactElement, ReactNode } from 'react'
 import { Link } from 'react-router'
+import { agentRows } from '../agentRows.ts'
 import type { Experiment, ExperimentGame, ExperimentResults, LeaderboardRow } from '../api.ts'
-import { shortName } from '../findings.ts'
 import { matchGames, matchScore, miniMatches } from '../miniMatches.ts'
 import { pairings } from '../pairings.ts'
 import { formatDecimal, formatRating } from '../resultsFormat.ts'
@@ -12,6 +12,7 @@ import { AdvantageLine } from './AdvantageLine.tsx'
 import { AgentMark } from './AgentMark.tsx'
 import { AwaitingReferee } from './AwaitingReferee.tsx'
 import { HeadToHeadBars } from './HeadToHeadBars.tsx'
+import { MoveClassBars } from './MoveClassBars.tsx'
 import { formatNumber, formatShare, formatUsd } from '@/shared/lib/format.ts'
 
 /** An Experiment can have 16 Agents; a tile shows the first few and says how many it leaves out. */
@@ -50,18 +51,16 @@ export function AheadBody({
   )
 }
 
+/** The move classes of each Agent, with the Accuracy that the tile's title compares. */
 export function QualityBody({
   experiment,
   results,
 }: Readonly<{ experiment: Experiment; results: ExperimentResults }>): ReactElement {
+  const rows = agentRows(experiment.agents, results)
   return (
     <div className="flex flex-col gap-3">
-      <AgentFigures
-        label="Accuracy, 0 to 100"
-        experiment={experiment}
-        results={results}
-        figure={(row) => formatDecimal(row.accuracy, 1)}
-      />
+      <MoveClassBars rows={rows.slice(0, SHOWN)} />
+      <LeftOut count={rows.length - SHOWN} what="Agents" />
       <AwaitingReferee results={results} />
     </div>
   )
@@ -167,7 +166,7 @@ export function CostBody({ experiment }: Readonly<{ experiment: Experiment }>): 
 function AgentFigures({
   label,
   experiment: { agents },
-  results: { leaderboard },
+  results,
   figure,
 }: Readonly<{
   label: string
@@ -175,20 +174,15 @@ function AgentFigures({
   results: ExperimentResults
   figure: (row: LeaderboardRow) => ReactNode
 }>): ReactElement {
-  const rows =
-    agents.length === 2
-      ? agents.flatMap(({ id }) => leaderboard.filter((row) => row.agent.id === id))
-      : leaderboard
+  const rows = agentRows(agents, results)
   return (
     <div className="flex flex-col gap-2">
       <p className="text-sm text-muted-foreground">{label}</p>
       <ul aria-label={label} className="flex flex-col gap-2">
-        {rows.slice(0, SHOWN).map((row) => (
+        {rows.slice(0, SHOWN).map(({ row, name }) => (
           <li key={row.agent.id} className="flex items-baseline gap-2">
             <AgentMark agent={row.agent} agents={agents} />
-            <span className="min-w-0 flex-1 text-sm wrap-anywhere">
-              {shortName(row.agent, agents)}
-            </span>
+            <span className="min-w-0 flex-1 text-sm wrap-anywhere">{name}</span>
             <span className="shrink-0 text-lg font-semibold tabular-nums">{figure(row)}</span>
           </li>
         ))}

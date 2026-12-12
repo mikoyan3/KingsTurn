@@ -201,14 +201,20 @@ test('an Experiment fits a laptop window, and its tiles open and close', async (
   await page.getByRole('link', { name: 'Back to overview' }).click()
   const overview = page.getByRole('list', { name: 'Overview' })
   // Both Games judged: the tiles then show the most.
-  await expect(overview.getByRole('list', { name: 'Accuracy, 0 to 100' })).toContainText(/\d\.\d/)
+  await expect(overview.getByRole('list', { name: 'Move classes' })).toContainText(/Accuracy \d/)
   await expect(overview.getByRole('link', { name: /^Game \d+$/ })).not.toHaveCount(0)
   expect(await pageOverflow(page)).toEqual({ down: 0, sideways: 0 })
 
   const tile = overview.getByRole('group', { name: 'Play quality' }).getByRole('link')
   await tile.click()
   await expect(page).toHaveURL(/\/quality$/)
-  await expect(page.getByRole('figure', { name: 'Move classes per Agent' })).toBeVisible()
+  await expect(page.getByRole('figure', { name: /Move classes per Agent$/ })).toBeVisible()
+  // A graph, or plain numbers below 5 judged Games.
+  await expect(page.getByText(/^Accuracy of every Game/).first()).toBeVisible()
+  for (const graph of await page.getByRole('figure').all()) {
+    const box = await graph.boundingBox()
+    expect(box && box.y + box.height).toBeLessThanOrEqual(900)
+  }
 
   await page.goBack()
   await expect(tile).toBeFocused()

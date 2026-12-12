@@ -233,6 +233,13 @@
   --move-inaccuracy: #e89a78;
   --move-mistake: #d96a4c;
   --move-blunder: #b03a2a;
+  /* A move class's symbol drawn on its own colour: at least 4.5:1 on each. */
+  --on-move-great: #0b0d1a;
+  --on-move-best: #0b0d1a;
+  --on-move-good: #0b0d1a;
+  --on-move-inaccuracy: #0b0d1a;
+  --on-move-mistake: #0b0d1a;
+  --on-move-blunder: #ffffff;
 }
 
 /* Dark: deep purple-blue (not black), white text, warm orange accent, strong blue and orange glows
@@ -263,6 +270,7 @@
   --chart-4: #e24d8b;
   --chart-5: #8a8fb0;
   --move-good: #4a4f6a;
+  --on-move-good: #ffffff;
   --sidebar: #181d3d;
   --sidebar-foreground: #ffffff;
   --sidebar-primary: #f97316;

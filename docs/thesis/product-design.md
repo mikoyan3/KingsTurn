@@ -724,3 +724,46 @@ the Rating's interval groups Games by its own rule (research design §12).
 
 **Rejected:** storing the pair with the Game (old Games would need a guess anyway); small graphs with the chart library
 (they show no values, and the Game viewer has the full graph).
+
+### 11.10 Play quality, as built (#218)
+
+**Decision:**
+
+- **The closed tile** has one bar of move classes per Agent, with the Accuracy that the tile's title compares.
+- **The opened tile** has three graphs side by side: move classes, the Accuracy of every Game, Illegal move attempts by
+  move number. With up to seven Agents they fit one screen at 1440×900; with more, the first two grow.
+- **Title rules.** The words "so far" and the neutral titles follow §11.7.
+
+  | Graph | Finding | Even |
+  | --- | --- | --- |
+  | Move classes | More Blunders per 100 Moves, from a gap of 1 | "Blunders are about equally frequent" |
+  | Accuracy of every Game | The lower standard deviation over an Agent's Games, from a gap of 2 points: "steadier" | "The Agents are about equally steady" |
+  | Illegal move attempts | More attempts per 100 Turns, from a gap of 1 | "Illegal moves are about equally frequent" |
+
+  When nobody has one, the title is "No Blunders" or "No illegal moves tried".
+- **Early or late.** The third title adds "above all after move 10" (or "in the first 10 moves") when the two rates of the
+  named Agent differ by at least 5 per 100 Turns, and it has played at least 20 Turns in both parts.
+- **A dot** is one Game of one Agent, so a Game has two. It is a link to the Game. The line is the Agent's Accuracy over
+  all its Moves, the same number as everywhere else; it is not the mean of the dots, because long Games weigh more.
+- **The scale of the dots** starts at a multiple of ten at or below the lowest dot, not at 0. Dots that would cover each
+  other are moved up or down, which carries no meaning.
+- **Keyboard:** the dots are one Tab stop, and the arrow keys lead from dot to dot.
+- **Below 5 judged Games** in the Experiment, each Agent's Games are listed as numbers that link to them.
+- **Move classes** have their symbol on each part of a bar that has room for it. The order is that of the legend, and the
+  numbers are in the bar's description, the tooltip or the data.
+- **Colours:** the lines use the Model colours, as every other view does. Agents that would share a colour get different
+  dashes. With more than five Agents, the four with the most attempts have their own line.
+- **Downloads** have the finding as title, what the graph shows below it, and a file name that does not change with the
+  finding.
+
+**Why:**
+
+- **The middle title is about steadiness,** because the tile's own title already says who is more accurate. The average
+  hides whether an Agent plays every Game alike.
+- **20 Turns in both parts,** because few Games reach move 30, and one attempt there would change the title.
+
+**Limit:** the gaps are chosen by judgement, not by a statistical test. The titles describe these Games; the thesis must
+not read them as significance.
+
+**Rejected:** averaging an Agent's Games for the line (a second Accuracy next to the served one); a Tab stop per dot
+(an Experiment can have hundreds); the scale from 0 (the dots would crowd into the right third).

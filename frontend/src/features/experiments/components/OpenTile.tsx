@@ -119,7 +119,7 @@ function TileDetails({ tile, experiment, results, games }: Readonly<TileContent>
     case 'ahead':
       return <WhoIsAhead experiment={experiment} results={results.data} />
     case 'quality':
-      return <PlayQuality results={results.data} />
+      return <PlayQuality experiment={experiment} results={results.data} games={games} />
     case 'tools':
       return (
         <div className="flex flex-col gap-8">

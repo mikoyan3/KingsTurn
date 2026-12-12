@@ -323,6 +323,10 @@ frontend/src/
   so a pair split over two pages of the list keeps its number. The list is read again every 3 s while the Experiment
   is active, then every 10 s while a finished Game has no judgement. The screen reads the whole list and shows 12
   mini matches or 50 rows at a time; the view and the page are in the address (`?view=rows&page=2`).
+- **Play quality (#218):** `PlayQuality` (Recharts, on demand) joins the results with the Games list, so the Accuracy
+  of every Game needs no request of its own. The closed tile's `MoveClassBars` is plain HTML. The titles come from
+  `findings.ts`; `ChartFigure` shows a title as the graph's finding above what it shows. The dots are links inside the
+  Recharts drawing: it is memoised apart from its tooltip, because a redrawn dot loses the focus.
 - **Top bar (#208):** `AppShell`'s sticky glass bar: the app's name (home), one link with an icon and
   a name per screen (Experiments is current inside an Experiment or a Game), then the queue's
   `QueueMenu` (its state in a word, opening to `QueueStatusLine` with Stop / Resume) and the theme
