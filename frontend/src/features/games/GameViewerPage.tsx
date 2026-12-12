@@ -138,7 +138,9 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
           <div className="lg:w-84 lg:shrink-0">
             <PlaybackControls controls={controls} live={live} />
           </div>
-          <div className="min-w-0 flex-1 basis-full lg:basis-0">
+          {/* As high as the verdict from the start: the board and the panels take the height that is
+              left, so they would move whenever the strip and the verdict change places (#245). */}
+          <div className="flex min-h-24 min-w-0 flex-1 basis-full flex-col justify-center lg:basis-0">
             {game.status === 'finished' && showVerdict ? (
               <Verdict
                 game={game}

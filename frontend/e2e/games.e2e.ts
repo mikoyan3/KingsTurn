@@ -258,6 +258,58 @@ test('a panel keeps its size while its Agent thinks', async ({ page }) => {
   expect(await white.boundingBox()).toEqual(atRest)
 })
 
+/** What the Game viewer reads besides the Game, and the text that shows it has arrived. */
+const LATE_ANSWERS = [
+  { late: 'match score', path: /\/results$/, arrived: 'Match score in this Experiment' },
+  { late: 'setup', path: /\/api\/experiments$/, arrived: 'Plays White · native-bare-v1' },
+  { late: 'verdict', path: /\/evaluations$/, arrived: 'Accuracy: White' },
+]
+for (const { late, path, arrived } of LATE_ANSWERS) {
+  test(`the panels stay in place when the ${late} arrives late`, async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 700 })
+    await queueGamePair(page, 'Slice 1: native-bare-v1 smoke test')
+    await page.getByRole('link', { name: 'Game 1', exact: true }).click()
+    await expect(page.getByText(arrived).first()).toBeVisible()
+
+    let answer = () => {}
+    const held = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+    await page.route(path, async (route) => {
+      await held
+      await route.continue()
+    })
+    await page.reload()
+    const white = page.getByRole('region', { name: /\(White\)$/ })
+    await expect(white).toBeVisible()
+    // Only the held answer is still missing.
+    for (const other of LATE_ANSWERS.filter((answered) => answered.late !== late)) {
+      await expect(page.getByText(other.arrived).first()).toBeVisible()
+    }
+    await expect(page.getByText(arrived)).toHaveCount(0)
+    const before = await white.boundingBox()
+
+    answer()
+
+    await expect(page.getByText(arrived).first()).toBeVisible()
+    expect(await white.boundingBox()).toEqual(before)
+  })
+}
+
+test('the panels stay in place when the verdict and the Turns change places', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 700 })
+  await queueGamePair(page, 'Slice 1: native-bare-v1 smoke test')
+  await page.getByRole('link', { name: 'Game 1', exact: true }).click()
+  await expect(page.getByRole('figure', { name: /^The story of the Game/ })).toBeVisible()
+  const white = page.getByRole('region', { name: /\(White\)$/ })
+  const withVerdict = await white.boundingBox()
+
+  await page.getByRole('button', { name: 'Show every Turn' }).click()
+
+  await expect(page.getByRole('list', { name: 'Turns' })).toBeVisible()
+  expect(await white.boundingBox()).toEqual(withVerdict)
+})
+
 test('in a narrow window the board comes before the Agents and nothing is cut off', async ({
   page,
 }) => {

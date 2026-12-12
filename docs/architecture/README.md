@@ -370,7 +370,10 @@ frontend/src/
   stands), the board between two `AgentPanel`s, then the controls, `TurnStrip` and the button of
   `DetailsDrawer`. The match score comes from `useHeadToHead` (experiments feature), which reads
   `GET /api/experiments/{id}/results` when the Game opens and once more when it ends; it never polls. The
-  drawer is a non-modal shadcn `Sheet`, so the board and ← / → stay in use beside it.
+  drawer is a non-modal shadcn `Sheet`, so the board and ← / → stay in use beside it. The board and the panels
+  get the height the rest leaves, so what loads late or changes place (match score, strip, verdict) has its
+  full height from the start (#245); the browser tests hold each answer back and check it. A verdict
+  headline of three or more lines still makes its place higher, as cutting it off would be worse.
 - **The Referee's verdict (#213):** once a Game has finished and the playback has reached its end, `Verdict`
   takes the strip's place; a button switches between the two. It shows "The referee is reviewing the game"
   while there is no Evaluation set, an error with "Try again" when the sets could not be read, and then the
