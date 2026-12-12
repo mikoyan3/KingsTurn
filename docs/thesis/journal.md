@@ -18,6 +18,30 @@ Entry template:
 
 ---
 
+## 2026-12-12 — The Game viewer's panels stay in place (#245)
+
+**Built:** The match score's place and the place under the board have their full height before their content arrives.
+
+**Why this way:**
+
+- **The flaky test was right.** `a panel keeps its size while its Agent thinks` failed on `main` with a panel 12 px lower
+  than at rest. The CI trace showed it was measured 20 ms into a 63 ms read of the Experiment's results. The scoreboard
+  grew from 78 to 90 px when the score came. Waiting for the score in the test would have hidden a jump every reader sees.
+- **Reserve the place, not the text.** A dash stands where the score will be, also when it cannot be loaded.
+
+**Surprises / problems:**
+
+- **A second jump behind the first.** On a slower machine the same test failed by 2 px: the strip of Turns is 94 px high
+  and the verdict that replaces it 96 px. Before the first Turn that place was only 20 px high.
+- **What headless tests cannot see.** Headless Chromium hides scrollbars. With them, the strip of a long Game was 10 px
+  higher. Its rows now share one fixed height with the scrollbar; this was checked by hand, with scrollbars on.
+- **A flaky test costs a deployment.** CD runs only after a green CI on `main`, so #219 was not deployed until the next merge.
+
+**AI-assisted development notes:** The cause came from the trace in CI's Playwright report. Browser tests now hold back one
+answer at a time and compare the panel's box before and after, so the jump no longer depends on timing.
+
+**Open questions:** a verdict headline of three lines (a narrow window, or "… played better, but … won") still needs more
+than the reserved 96 px. The Experiment screen's scoreboard also shows one small line until its score is loaded.
 ## 2026-12-12 — What you changed (#221, spec #207)
 
 **Built:** While a new Harness version is made, a panel lists what differs from its source and warns from two changes on.

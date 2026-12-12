@@ -688,6 +688,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Fixed
 
+- The board and the Agents' panels in the Game viewer no longer move when the match score arrives, at the
+  first Turn, or when the verdict and the strip of Turns change places (#245). Those places
+  now have their full height from the start. Only a verdict whose headline wraps to three lines still needs more.
+
 - A line break in a Harness version name no longer corrupts the player names in a Game's PGN (#190).
   The API and the form refuse line breaks and other control characters in the name, and every PGN
   header is written on one line without double quotes. A NUL in the name now answers 422, not 500.

@@ -43,7 +43,7 @@ export function Verdict({
   return (
     <section
       aria-label="Referee’s verdict"
-      className="flex min-h-24 items-center gap-x-6 gap-y-3 max-sm:flex-col max-sm:items-stretch"
+      className="flex items-center gap-x-6 gap-y-3 max-sm:flex-col max-sm:items-stretch"
     >
       <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
         {/* Always on screen, so that a screen reader announces the verdict when it arrives. */}

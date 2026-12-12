@@ -49,7 +49,11 @@ function agentSide(
   }
 }
 
-/** The wins of each Agent against the other in this Experiment, a draw as half a point each. */
+/**
+ * The wins of each Agent against the other in this Experiment, a draw as half a point each. A dash
+ * holds the score's place until it is known, so that the board and the panels below do not move when
+ * it arrives (#245).
+ */
 function MatchScore({ game }: Readonly<{ game: Game }>) {
   const headToHead = useHeadToHead(
     game.experiment_id,
@@ -57,19 +61,22 @@ function MatchScore({ game }: Readonly<{ game: Game }>) {
     game.black_agent.id,
     !isGameLive(game),
   )
-  if (headToHead.data === undefined) {
-    return (
-      <p className="text-xs text-muted-foreground">
-        {headToHead.isError ? 'Match score could not be loaded' : 'Loading the match score…'}
-      </p>
-    )
-  }
+  const known = headToHead.data !== undefined
   return (
     <>
-      <p className="font-scoreboard text-3xl whitespace-nowrap tabular-nums">
-        {formatMatchScore(headToHead.data ?? { wins: 0, draws: 0, losses: 0 })}
+      <p
+        aria-hidden={!known}
+        className="font-scoreboard text-3xl whitespace-nowrap tabular-nums aria-hidden:text-muted-foreground"
+      >
+        {known ? formatMatchScore(headToHead.data ?? { wins: 0, draws: 0, losses: 0 }) : '–'}
       </p>
-      <p className="text-xs text-muted-foreground">Match score in this Experiment</p>
+      <p className="text-xs text-muted-foreground">
+        {known
+          ? 'Match score in this Experiment'
+          : headToHead.isError
+            ? 'Match score could not be loaded'
+            : 'Loading the match score…'}
+      </p>
     </>
   )
 }

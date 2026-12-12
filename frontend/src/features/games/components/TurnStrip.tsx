@@ -45,10 +45,11 @@ export function TurnStrip({
           <span>White</span>
           <span>Black</span>
         </div>
+        {/* A fixed height that the rows share, so the scrollbar of a long Game adds none (#245). */}
         <ol
           ref={list}
           aria-label="Turns"
-          className="relative grid min-w-0 flex-1 auto-cols-[minmax(0.875rem,1.75rem)] grid-rows-[2.25rem_2.25rem] gap-0.5 overflow-x-auto [scrollbar-width:thin]"
+          className="relative grid h-[4.625rem] min-w-0 flex-1 auto-cols-[minmax(0.875rem,1.75rem)] grid-rows-2 gap-0.5 overflow-x-auto [scrollbar-width:thin]"
         >
           {game.turns.map((turn, index) => (
             <li
