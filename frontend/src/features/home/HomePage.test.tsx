@@ -268,6 +268,48 @@ describe('Home: Experiments', () => {
   })
 })
 
+describe('Home: the Experiments when a Game ends', () => {
+  it('never goes back to the counts from before the Game', async () => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+    })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    // One queued Game is polled for until it runs.
+    let queue: QueueStatusResponse = { ...idleQueue, queued: 1 }
+    let finished = 1
+    let answering = true
+    server.use(
+      http.get('/api/queue', () => HttpResponse.json(queue)),
+      http.get('/api/experiments', () =>
+        answering
+          ? HttpResponse.json([
+              { ...baseline, games: { queued: 0, running: 0, finished, aborted: 0 } },
+            ])
+          : new Promise<never>(() => {}),
+      ),
+    )
+    serveGame(runningAfter(1))
+    const soon = { interval: 1, timeout: 5000 }
+    const poll = () => act(() => vi.advanceTimersByTimeAsync(3000))
+    openHome()
+    await vi.waitFor(() => screen.getByText('1 of 1 Games played'), soon)
+
+    queue = runningQueue
+    finished = 2
+    await poll()
+    await vi.waitFor(() => screen.getByText('2 of 2 Games played'), soon)
+    answering = false // the read after the Game is still on its way
+    queue = idleQueue
+    await poll()
+
+    await vi.waitFor(() => screen.getByRole('button', { name: 'Game queue: Idle' }), soon)
+    await act(() => vi.advanceTimersByTimeAsync(100))
+    expect(screen.getByText('2 of 2 Games played')).toBeInTheDocument()
+  })
+})
+
 describe('Home: one part fails', () => {
   const failed = () => problem(500, 'internal_error', 'Something broke.')
 

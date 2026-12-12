@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type ReactElement } from 'react'
+import { lazy, Suspense, type ReactElement } from 'react'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import type { QueueStatus } from '@/features/queue'
@@ -18,10 +18,15 @@ const GamePreview = lazy(() =>
  */
 export function CurrentGame({
   queue,
-}: Readonly<{ queue: UseQueryResult<QueueStatus> }>): ReactElement {
-  const running = queue.data?.running?.id ?? null
-  const [lastRunning, setLastRunning] = useState(running)
-  if (running !== null && running !== lastRunning) setLastRunning(running)
+  running,
+  lastRunning,
+}: Readonly<{
+  queue: UseQueryResult<QueueStatus>
+  /** The running Game's id, `null` when none runs. */
+  running: string | null
+  /** The last Game seen running, also once it is over. */
+  lastRunning: string | null
+}>): ReactElement {
   const latest = useLatestGame(lastRunning, !queue.isPending && running === null)
   // Until the latest result has been read, the Game that was running is the best answer.
   const gameId = running ?? (latest.data ? (latest.data.game?.id ?? null) : lastRunning)
@@ -29,9 +34,10 @@ export function CurrentGame({
   let content: ReactElement
   if (gameId !== null) {
     content = (
-      <ScreenErrorBoundary what="the Game">
+      // Keyed by the Game, so one that cannot be shown does not keep the next one away.
+      <ScreenErrorBoundary key={gameId} what="the Game">
         <Suspense fallback={<Waiting />}>
-          <GamePreview key={gameId} gameId={gameId} />
+          <GamePreview gameId={gameId} />
         </Suspense>
       </ScreenErrorBoundary>
     )

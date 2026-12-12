@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react'
+import { useState, type ReactElement } from 'react'
 import { Link } from 'react-router'
 import { ExperimentTiles } from '@/features/experiments'
 import { useQueueStatus } from '@/features/queue'
@@ -12,11 +12,15 @@ import { CurrentGame } from './components/CurrentGame.tsx'
  */
 export function HomePage(): ReactElement {
   const queue = useQueueStatus()
+  const running = queue.data?.running?.id ?? null
+  // Remembered once it is over: what it changed is read again, and it stays shown until then.
+  const [lastRunning, setLastRunning] = useState(running)
+  if (running !== null && running !== lastRunning) setLastRunning(running)
 
   return (
     <div className="flex flex-col gap-8">
       <h1 className="sr-only">Home</h1>
-      <CurrentGame queue={queue} />
+      <CurrentGame queue={queue} running={running} lastRunning={lastRunning} />
       <section aria-labelledby="your-experiments" className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="your-experiments" className="text-2xl font-bold tracking-tight">
@@ -26,7 +30,7 @@ export function HomePage(): ReactElement {
             New Experiment
           </Link>
         </div>
-        <ExperimentTiles runningGameId={queue.data?.running?.id ?? null} />
+        <ExperimentTiles running={running} lastRunning={lastRunning} />
       </section>
     </div>
   )

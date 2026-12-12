@@ -11,11 +11,18 @@ import { progressText, statusLabel } from '../status.ts'
  * when these can change.
  */
 export function ExperimentTiles({
-  runningGameId,
-}: Readonly<{ runningGameId: string | null }>): ReactElement {
-  const experiments = useExperimentsAfter(runningGameId)
+  running,
+  lastRunning,
+}: Readonly<{
+  /** The running Game's id, `null` when none runs. */
+  running: string | null
+  /** The last Game seen running, also once it is over. */
+  lastRunning: string | null
+}>): ReactElement {
+  const experiments = useExperimentsAfter(running, lastRunning)
 
-  if (experiments.isError) {
+  // A failed re-read keeps the list it had.
+  if (experiments.isError && !experiments.data) {
     return (
       <p role="alert" className="text-sm text-destructive">
         {`The Experiments could not be loaded: ${experiments.error.message}`}

@@ -74,15 +74,17 @@ export function useExperiments(): UseQueryResult<readonly Experiment[]> {
 }
 
 /**
- * The Experiments for Home (#214). Their Games' counts change when the running Game does, so
- * `runningGameId` is part of the key instead of a poll: the list is read again when a Game starts
- * or ends, and the last one stays shown while that read loads.
+ * The Experiments for Home (#214). Their Games' counts change when the running Game does, so that
+ * Game is part of the key instead of a poll: the list is read again when a Game starts or ends, and
+ * the last one stays shown while that read loads. `lastRunning` keeps "nothing runs" after a Game
+ * apart from before it, so the counts never go back to the older list.
  */
 export function useExperimentsAfter(
-  runningGameId: string | null,
+  running: string | null,
+  lastRunning: string | null,
 ): UseQueryResult<readonly Experiment[]> {
   return useQuery({
-    queryKey: [...EXPERIMENTS_KEY, 'after', runningGameId],
+    queryKey: [...EXPERIMENTS_KEY, 'home', running, lastRunning],
     queryFn: ({ signal }) => getJson('/api/experiments', zExperiments, signal),
     placeholderData: keepPreviousData,
   })
