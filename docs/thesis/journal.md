@@ -43,6 +43,39 @@ filed, linked to #207 and blocked by #211, and the branch rebased once #231 merg
 the rendered Models screen (MSW) and `check_model` with the scripted fake Model.
 
 **Open questions:** none.
+## 2026-12-12 — One slow playback test took down the rest of its file (#234)
+
+**Built:** No product change. The playback tests' `watch` helper (`GameViewerPlayback.test.tsx`) now jumps
+from one due timer to the next (`vi.advanceTimersToNextTimerAsync`) and stops when no timer is left or its
+fake-time budget is used, instead of advancing in fixed 50 ms slices.
+
+**Why this way:** The file failed 13 of 15 tests in a full local run on Windows but passed alone and in CI.
+Per-test durations, run alone, showed the cause: "shortens a Turn at 2× and 4×" watched 3 × 30 s of fake
+time in 50 ms slices, 1,800 `act()` + re-render cycles, and took 13.5 s of its 15 s budget. Under the load
+of 24 parallel test files it timed out. Its cost grew with fake time, not with what happened on screen;
+stepping timer by timer makes it grow with the number of playback phases (13.5 s → 3 s; the whole file
+37 s → 16 s). Timing assertions also got sharper: a "thinking" status is now recorded at the exact fake
+millisecond it appears, not rounded up to the next 50 ms. Raising the timeout was rejected: it would only
+move the cliff.
+
+**Surprises / problems:** Why 12 *other* tests failed. Vitest marks a timed-out test failed but cannot stop
+its async body, so the `watch` loop went on calling `act(() => vi.advanceTimersByTimeAsync(50))` while the
+next tests ran. React warned "overlapping act() calls", the new tests' renders never committed, and
+`openGame` found an empty `<div />` until its 5 s wait ran out. Then each of those failed the same way.
+A single test over its budget looks like a broken file.
+
+**AI-assisted development notes:** Diagnosed with the systematic-debugging skill: the cascade's error
+("no figure named Board") pointed at the lazy chessboard chunk, but the first failure in the log and the
+per-test timings showed the real cause in a different test.
+
+**Open questions:** After rebasing onto #232, one of three full runs still failed that same test once (alone,
+no cascade); the error was not captured and 8 further full runs passed. Under full-suite load the test still
+takes ~8 s of 15 s (about 35 ms of render per timer step, ~25 steps per replay), so `watch` now also stops as
+soon as a replay ends. If it fails again, the next step is fewer replays in that test, not a bigger timeout.
+A helper that loops on fake time could also check that its test is still running, so a future timeout
+cannot cascade.
+
+---
 
 ## 2026-12-12 — The Explanation trial: asking is not enough under `native` (#211, spec #207)
 
