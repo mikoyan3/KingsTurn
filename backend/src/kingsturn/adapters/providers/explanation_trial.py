@@ -16,9 +16,11 @@ No Game is stored. The runs and their results are in ``docs/thesis/experiments.m
 Spends real tokens (cents). Run by hand, never in CI, and only after the owner approved the spend::
 
     uv run python -m kingsturn.adapters.providers.explanation_trial [--cap USD] [--turns FILE]
-        [--first-run | --variants LABEL ...] [--repeats N]
+        [--first-run] [--variants LABEL ...] [--models NAME ...] [--tool-sets NAME ...]
+        [--repeats N]
 
-Needs the same sign-in as the model-access check (``check.py``).
+Needs the same sign-in as the model-access check (``check.py``). One file on purpose: it is a
+one-off research script whose variants, analysis and command line are read together.
 """
 
 import argparse
@@ -40,7 +42,7 @@ from kingsturn.adapters.persistence.seed import (
     V2_SYSTEM_PROMPT,
 )
 from kingsturn.adapters.providers.check import table_row
-from kingsturn.adapters.providers.foundry import FoundryModelClient, entra_token_provider
+from kingsturn.adapters.providers.foundry import foundry_client
 from kingsturn.adapters.providers.reply_texts import NO_TEXT, reply_texts
 from kingsturn.application.agent_loop import play_turn
 from kingsturn.application.ports.model_client import ModelClient
@@ -144,6 +146,11 @@ gpt-oss's fallback to its own tool-call format, a reminder that shows the block.
 
 TOOL_SETS: tuple[str, ...] = ("bare", "calculate")
 
+TRIAL_TEMPERATURE = 1.0
+"""The seeded Harness versions' temperature."""
+TRIAL_TURN_BUDGET = TurnBudget(max_illegal_move_attempts=5)
+"""``native-bare-v2``'s Turn budget: the defaults with a limit of five Illegal move attempts."""
+
 DEFAULT_CAP_USD = Decimal("1.00")
 """One run's hard stop. The owner approved $1 for the first run, then up to $3 for the trial."""
 
@@ -158,11 +165,11 @@ class TrialTurn:
     position: str
     outcome: TurnOutcome | None
     move_san: str | None
-    explanation: str | None
+    message_with_move: str | None
     """The reply text of the model call that submitted the accepted Move."""
     reasoning: str | None
     """The reasoning text a reasoning Model returned by itself on that model call."""
-    other_text: tuple[str, ...]
+    other_messages: tuple[str, ...]
     """Reply texts of the Turn's other model calls, e.g. before a Calculate Tool call."""
     model_calls: int
     cost_usd: Decimal
@@ -201,20 +208,23 @@ async def run_trial(
 ) -> TrialRun:
     """Play ``repeats`` Turns per Model, Tool set, variant and position.
 
-    Repeats differ only by sampling (temperature 1.0, no seed). No Turn starts once the Turns so
-    far cost ``spending_cap_usd`` or more; a Turn under way is
-    finished, so the run may end a little above the cap.
+    Repeats differ only by sampling (``TRIAL_TEMPERATURE``, no seed). No Turn starts once the
+    Turns so far cost ``spending_cap_usd`` or more; a Turn under way is finished, so the run may
+    end a little above the cap.
     """
     turns: list[TrialTurn] = []
+    spent = Decimal(0)
     for model in models:
         for tool_set in tool_sets:
             for variant in variants:
                 agent = _agent(model, tool_set, variant)
                 for position in [p for p in positions for _ in range(repeats)]:
-                    if TrialRun(tuple(turns), False).cost_usd >= spending_cap_usd:
+                    if spent >= spending_cap_usd:
                         return TrialRun(tuple(turns), stopped_at_cap=True)
                     record = await _play(agent, variant, position, client, tool_server)
-                    turns.append(_trial_turn(record, model, variant, tool_set, position))
+                    turn = _trial_turn(record, model, variant, tool_set, position)
+                    turns.append(turn)
+                    spent += turn.cost_usd
     return TrialRun(tuple(turns), stopped_at_cap=False)
 
 
@@ -227,9 +237,9 @@ def _agent(model: LineupModel, tool_set: str, variant: Variant) -> Agent:
         no_tool_call_reminder=variant.reminder,
         tool_set=tool_set,
         tool_call_protocol=variant.protocol,
-        temperature=1.0,
+        temperature=TRIAL_TEMPERATURE,
         reasoning_effort=None,
-        turn_budget=TurnBudget(max_illegal_move_attempts=5),
+        turn_budget=TRIAL_TURN_BUDGET,
     )
     return Agent(
         id=uuid4(),
@@ -280,9 +290,9 @@ def _trial_turn(
         position=position.name,
         outcome=record.outcome,
         move_san=record.move_san,
-        explanation=on_move.reply,
+        message_with_move=on_move.reply,
         reasoning=on_move.reasoning,
-        other_text=tuple(text.reply for text in texts.values() if text.reply is not None),
+        other_messages=tuple(text.reply for text in texts.values() if text.reply is not None),
         model_calls=len(record.model_calls),
         cost_usd=sum((call.cost_usd or Decimal(0) for call in record.model_calls), Decimal(0)),
         failure=_failure(record),
@@ -345,7 +355,7 @@ def results_table(run: TrialRun) -> str:
 
 def _row(key: tuple[str, str, str], turns: list[TrialTurn]) -> tuple[str, ...]:
     moves = [turn for turn in turns if turn.move_san is not None]
-    lengths = [len(turn.explanation) for turn in moves if turn.explanation is not None]
+    lengths = [len(turn.message_with_move) for turn in moves if turn.message_with_move is not None]
     cost = sum((turn.cost_usd for turn in turns), Decimal(0))
     return (
         *key,
@@ -354,7 +364,7 @@ def _row(key: tuple[str, str, str], turns: list[TrialTurn]) -> tuple[str, ...]:
         f"{len(lengths)} of {len(moves)}",
         f"{median(lengths):g} / {max(lengths)}" if lengths else "-",
         f"{sum(1 for turn in moves if turn.reasoning is not None)} of {len(moves)}",
-        str(sum(1 for turn in turns if turn.other_text)),
+        str(sum(1 for turn in turns if turn.other_messages)),
         f"{cost:.4f}",
     )
 
@@ -380,8 +390,8 @@ async def _main() -> int:
     parser.add_argument(
         "--variants",
         nargs="+",
-        choices=[variant.label for variant in VARIANTS],
-        help="play only these of the second run's variants",
+        choices=sorted({variant.label for variant in (*FIRST_RUN_VARIANTS, *VARIANTS)}),
+        help="play only these of the chosen run's variants",
     )
     parser.add_argument("--repeats", type=int, default=1, help="Turns per position (default 1)")
     parser.add_argument(
@@ -393,12 +403,7 @@ async def _main() -> int:
     settings = get_settings()
     if settings.foundry_endpoint is None:
         parser.error("KINGSTURN_FOUNDRY_ENDPOINT is not set")
-    api_key = settings.foundry_api_key.get_secret_value() if settings.foundry_api_key else None
-    client = FoundryModelClient(
-        endpoint=settings.foundry_endpoint,
-        api_key=api_key,
-        token_provider=None if api_key else entra_token_provider(),
-    )
+    client = foundry_client(settings.foundry_endpoint, settings.foundry_api_key)
 
     variants = FIRST_RUN_VARIANTS if args.first_run else VARIANTS
     if args.variants:

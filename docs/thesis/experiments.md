@@ -156,7 +156,8 @@ the words before the block). *Reasoning*: that call had reasoning text. Counts a
 over both Tool sets. Raw responses were read by hand to confirm the counts.
 
 **Runs 1–2 (native, sentences A and B; run 2 repeated run 1 to keep the raw responses).** No Model wrote
-text beside a native tool call: **0 of 144 Moves**. gpt-4.1-mini returns `content: null`, Llama and
+text beside a native tool call: **0 of 120 Moves** (72 Turns per run; Llama's 12 `calculate` Turns of
+each run aborted), 0 of 80 of them under sentence A or B. gpt-4.1-mini returns `content: null`, Llama and
 gpt-oss `content: ""`. gpt-oss returned Reasoning with every Move. All Llama `calculate` Turns aborted:
 Foundry refuses more than one Tool for it under `native` (lineup, above). Cost $0.032 and $0.035.
 
@@ -186,9 +187,10 @@ Foundry refuses more than one Tool for it under `native` (lineup, above). Cost $
 **Side findings.**
 
 - **gpt-oss falls back to its own tool-call format under `text`.** It writes
-  `<|start|>assistant<|channel|>commentary to=submit_move …{"move":"e4"}<|call|>` instead of a block, then
-  empty replies, until the model-call limit forfeits the Turn: 5 of 48 Turns with `calculate` in runs 3–4,
-  with or without a sentence; 0 of 48 with `bare`; 0 of 88 under `native`.
+  `<|start|>assistant<|channel|>commentary to=submit_move …{"move":"e4"}<|call|>` instead of a block, and
+  often then empty replies until the model-call limit forfeits the Turn. With `calculate` in runs 3–4 it
+  slipped in 7 of 48 Turns (all in run 4), 5 of which ended in a Forfeit, with or without a sentence.
+  Forfeits: 0 of 48 Turns with `bare` under `text`; 0 of 88 Turns under `native`.
 - **Explanations are often wrong.** Counted in the `text` Explanations of runs 3–4 by a simple word check
   against the board (not a full fact check): gpt-4.1-mini claimed a check that was not one 6 times and a
   mate that was not one once; Llama misread the FEN in its own words ("my knight is already on g3").
@@ -215,6 +217,20 @@ with your own move in place of e4.
 With the seeded reminder, 5 of 9 slips in runs 3–5 ended in a Forfeit; with the block reminder 0 of 5. After
 the block reminder gpt-oss often answers with the bare block, so its Explanation is on the slipped reply
 and not on the Move's model call (counted under "text on other calls"). The samples are small.
+
+**Cost per Model and run (USD, Price table v2).** The script prints a cost per table row; the totals:
+
+| Run | gpt-4.1-mini | Llama-3.3-70B | gpt-oss-120b | Total |
+| --- | --- | --- | --- | --- |
+| 1 | 0.0054 | 0.0084 | 0.0182 | 0.032 |
+| 2 | 0.0048 | 0.0080 | 0.0217 | 0.035 |
+| 3 | 0.0214 | 0.0360 | 0.0605 | 0.118 |
+| 4 | 0.0285 | 0.0590 | 0.1098 | 0.197 |
+| 5 | – | – | 0.0628 | 0.063 |
+| **All** | **0.060** | **0.111** | **0.273** | **0.445** |
+
+gpt-oss costs the most despite the lowest token prices: its reasoning tokens, and under `text` its slips.
+Per Turn under `text` + sentence A in run 4: gpt-4.1-mini ≈ $0.0004, Llama ≈ $0.0009, gpt-oss ≈ $0.0011.
 
 **Result: Explanation sentence version 1** is sentence A, added on its own line after the system prompt,
 under the `text` Tool-call protocol (owner's decision, 2026-12-12; research design §29):

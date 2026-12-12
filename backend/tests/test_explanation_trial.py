@@ -75,7 +75,7 @@ def test_text_beside_the_move_is_its_explanation() -> None:
         START.name,
     )
     assert turn.move_san == "e4"
-    assert turn.explanation == "I take the centre."
+    assert turn.message_with_move == "I take the centre."
     assert model.requests[0].messages == (
         SystemMessage(f"{V2_SYSTEM_PROMPT}\n{SENTENCE}"),
         UserMessage(START_TURN_MESSAGE),
@@ -86,7 +86,7 @@ def test_the_baseline_leaves_the_seeded_prompt_and_turn_message_unchanged() -> N
     run, model = trial([submit_move("e4")], variants=(BASELINE,))
 
     [turn] = run.turns
-    assert turn.explanation is None
+    assert turn.message_with_move is None
     assert model.requests[0].messages == (
         SystemMessage(V2_SYSTEM_PROMPT),
         UserMessage(START_TURN_MESSAGE),
@@ -110,7 +110,7 @@ def test_under_the_text_protocol_the_words_before_the_block_are_the_explanation(
 
     [turn] = run.turns
     assert turn.move_san == "e4"
-    assert turn.explanation == "The centre matters."
+    assert turn.message_with_move == "The centre matters."
     assert model.requests[0].stop == STOP_SEQUENCES
     assert model.requests[0].functions == ()
 
@@ -128,7 +128,7 @@ def test_reasoning_with_the_move_is_counted_apart_from_an_explanation() -> None:
     run, _ = trial([submit_move("e4", reasoning_content="e4 opens lines.")])
 
     [turn] = run.turns
-    assert turn.explanation is None
+    assert turn.message_with_move is None
     assert turn.reasoning == "e4 opens lines."
 
 
@@ -146,8 +146,8 @@ def test_text_on_an_earlier_call_is_kept_apart_from_the_explanation() -> None:
 
     [turn] = run.turns
     assert turn.move_san == "e4"
-    assert turn.explanation is None
-    assert turn.other_text == ("Let me look at the legal moves first.",)
+    assert turn.message_with_move is None
+    assert turn.other_messages == ("Let me look at the legal moves first.",)
     assert turn.model_calls == 2
 
 
@@ -158,8 +158,8 @@ def test_a_forfeited_turn_has_no_explanation_and_its_words_are_other_text() -> N
     [turn] = run.turns
     assert turn.outcome == TurnOutcome.FORFEIT
     assert turn.move_san is None
-    assert turn.explanation is None
-    assert turn.other_text == ("Bold.",) * 5
+    assert turn.message_with_move is None
+    assert turn.other_messages == ("Bold.",) * 5
     assert turn.failure == "illegal_move_limit"
 
 

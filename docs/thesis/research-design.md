@@ -1205,7 +1205,7 @@ in plain language do, spec #207).
 
 ## 29. How the Explanation is asked for: the `text` protocol and one sentence
 
-**Status:** decided by the owner on 2026-12-12, from the Explanation trial (#211); built by #222.
+**Status:** decided by the owner on 2026-12-12, from the Explanation trial (#211); built by #222. See [ADR-0037](../adr/0037-explanations-are-asked-for-under-the-text-protocol.md).
 
 **Question:** §24 planned one fixed sentence in the system prompt. In the first recorded Game gpt-4.1-mini
 called the Tool and wrote nothing beside it. Does each Lineup Model write an Explanation when asked, and
@@ -1214,7 +1214,7 @@ how must it be asked?
 **What the trial found** (full tables in `experiments.md`, "Explanation trial"):
 
 - **Under `native` tool calling, asking does not work.** With sentence A or B in the system prompt no Model
-  wrote a word beside its tool call (0 of 144 Moves). Only gpt-4.1-mini answered a forceful wording
+  wrote a word beside its tool call (0 of 80 Moves; 0 of 120 with the baseline). Only gpt-4.1-mini answered a forceful wording
   ("a reply that contains only a tool call is incomplete"), and its text then carried fragments of fake
   tool calls. Llama and gpt-oss stayed silent under every native wording.
 - **Under the `text` protocol it works for all three.** With sentence A after the system prompt the Models
@@ -1256,7 +1256,7 @@ how must it be asked?
 
 - **`text` changes the conditions for every Model,** which is why the baseline above is `text` too.
 - **gpt-oss sometimes falls back to its own tool-call format under `text`** and loops until the model-call
-  limit forfeits the Turn (5 of 48 Turns with `calculate` in runs 3–4, none with `bare`). A no-tool-call
+  limit forfeits the Turn (5 Forfeits in 48 Turns with `calculate` in runs 3–4, none with `bare`). A no-tool-call
   reminder that shows the block brought every slip back without a Forfeit in run 5 (5 of 5, against 4 of 9
   with the seeded reminder), but the Explanation then sits on the slipped reply instead of the Move's.
   Whether `text` Harness versions use that reminder is open for the owner (`experiments.md`, run 5).

@@ -25,7 +25,7 @@ from pathlib import Path
 import anyio
 import chess
 
-from kingsturn.adapters.providers.foundry import FoundryModelClient, entra_token_provider
+from kingsturn.adapters.providers.foundry import foundry_client
 from kingsturn.application.ports.model_client import (
     FinishReason,
     FunctionDefinition,
@@ -258,12 +258,7 @@ async def _main() -> int:
     settings = get_settings()
     if settings.foundry_endpoint is None:
         parser.error("KINGSTURN_FOUNDRY_ENDPOINT is not set")
-    api_key = settings.foundry_api_key.get_secret_value() if settings.foundry_api_key else None
-    client = FoundryModelClient(
-        endpoint=settings.foundry_endpoint,
-        api_key=api_key,
-        token_provider=None if api_key else entra_token_provider(),
-    )
+    client = foundry_client(settings.foundry_endpoint, settings.foundry_api_key)
 
     results = [await check_model(client, model, args.record) for model in LINEUP]
     print(results_table(results))

@@ -58,7 +58,10 @@ owner allowed. Results in `experiments.md` ("Explanation trial"), the decision i
 **AI-assisted development notes:** `/implement` with `/tdd` at the agreed seam (`run_trial` and its table,
 with the scripted fake Model and the real Tool server), 13 tests. The owner approved every spend: about $0.10
 for the first run, then a $3 budget "to figure out how". Two of my first-draft numbers in the docs were
-wrong (a total and a Turn count) and were caught by recounting from the saved Turns before committing.
+wrong (a total and a Turn count) and were caught by recounting from the saved Turns before committing; the
+two-axis `/code-review` then caught a third, "0 of 144 Moves", which counted Turns (it is 0 of 120 Moves).
+That review also asked for ADR-0037, the per-Model cost table, and one shared `foundry_client` builder for
+the app and the two by-hand scripts.
 
 **Open questions:**
 
