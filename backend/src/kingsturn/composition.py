@@ -21,7 +21,7 @@ from kingsturn.adapters.persistence.repositories import (
     SqlSpendRepository,
 )
 from kingsturn.adapters.persistence.worker_lock import SqlWorkerLock
-from kingsturn.adapters.providers.foundry import FoundryModelClient, entra_token_provider
+from kingsturn.adapters.providers.foundry import FoundryModelClient, foundry_client
 from kingsturn.application.game_evaluation import GameEvaluator
 from kingsturn.application.game_queue import SeedSource, draw_seed
 from kingsturn.application.game_worker import GameWorker
@@ -71,12 +71,7 @@ class AppDependencies:
         database = Database(settings.database_url) if settings.database_url else None
         model_client: ModelClient | None = None
         if settings.foundry_endpoint is not None:
-            api_key = settings.foundry_api_key
-            model_client = FoundryModelClient(
-                endpoint=settings.foundry_endpoint,
-                api_key=api_key.get_secret_value() if api_key else None,
-                token_provider=None if api_key else entra_token_provider(),
-            )
+            model_client = foundry_client(settings.foundry_endpoint, settings.foundry_api_key)
         stockfish = settings.stockfish_path or find_stockfish()
         referee = StockfishReferee(stockfish) if stockfish else None
         return cls(database=database, model_client=model_client, referee=referee)

@@ -90,6 +90,16 @@ describe('Models', () => {
     })
   })
 
+  it('says how many Tools a Model may be offered under native, when that is limited', async () => {
+    const llama: Model = { ...nth(lineup, 0), deployment: 'llama', max_native_tools: 1 }
+    const several: Model = { ...nth(lineup, 0), deployment: 'several', max_native_tools: 3 }
+    server.use(http.get('/api/models', () => HttpResponse.json([llama, several])))
+    openModels()
+
+    expect((await rowOf('llama'))['Tool-call protocols']).toBe('native (one Tool at most), text')
+    expect((await rowOf('several'))['Tool-call protocols']).toBe('native (3 Tools at most), text')
+  })
+
   it('sorts the lineup by Tier, highest first, then lowest first', async () => {
     const user = userEvent.setup()
     openModels()

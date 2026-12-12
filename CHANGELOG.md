@@ -15,6 +15,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   that Turn. The move list, the Referee's details, the Turn trace and the PGN download are in a drawer,
   "Moves and details", which stays open while stepping. The page does not scroll at 1366×700 and larger.
 
+- Llama's one-Tool limit under `native` (#232, spec #207). `GET /api/models` serves `max_native_tools`, the
+  most Tools the Provider lets a Model be offered under `native` (`null` without a known limit; 1 for
+  Llama-3.3-70B on Foundry), and the Models screen shows "native (one Tool at most)". It is not enforced
+  (research design §30). The model-access check adds a fourth probe that offers two native Tools and
+  prints the Provider's refusal, which is how the limit shows up in a new run.
+
+- Explanation trial (#211, spec #207): `python -m kingsturn.adapters.providers.explanation_trial`, run
+  by hand, plays single Turns of each Lineup Model through the real Agent loop and Tool server, with the
+  `bare` and `calculate` Tool sets, on four fixed positions, under variants that ask for an Explanation in
+  the system prompt or the Turn message, under either Tool-call protocol. It reports how often text and
+  reasoning came with the Move, the text's length and the cost, and stops at a spending cap ($1 by
+  default). It spends real tokens. Its runs chose Explanation sentence version 1, the `text` protocol for
+  every new Harness version and a `text` reminder that shows the tool call block (research design §29–§31,
+  ADR-0037), and found that Foundry refuses more than one Tool for Llama-3.3-70B under `native`.
+
 - What a Model said and did, in plain words (#210, spec #207). Each model call in a Game response has
   `reply_text` and `reasoning_text`, read from its stored raw response, so Games played earlier have them
   too; they are `null` when the Model returned none or the response cannot be read. Under the `text`

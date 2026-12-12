@@ -264,7 +264,9 @@ frontend/src/
   features need it (ARCH-6). New screens become features of their own (spending, #33; compare next).
 - **Models screen (#29):** reads `GET /api/models` (`adapters/http/models.py`). The lineup is the
   domain constant `LINEUP` (`domain/lineup.py`): each Model's family, reasoning mode (its Tier
-  follows from it), Tool-call protocols and dated model-access check result. The route joins it with
+  follows from it), Tool-call protocols, the most Tools it may be offered under `native` when the
+  Provider limits it (`max_native_tools`, #232: Llama on Foundry takes one; shown, not enforced) and
+  dated model-access check result. The route joins it with
   the current Price table; both reach the route through `AppDependencies` (`LineupDep`,
   `PriceTableDep`), so a test serves a Model without a price or a check result. No database is
   involved. The model-access check (`adapters/providers/check.py`) checks the same `LINEUP`.

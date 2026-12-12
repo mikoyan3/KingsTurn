@@ -1081,7 +1081,8 @@ testing afterwards (a failing commit would already be public).
 
 ## 24. Asking a Model to explain its Move
 
-**Status:** agreed with the owner on 2026-12-10; not built yet.
+**Status:** agreed with the owner on 2026-12-10; not built yet. The wording and the Tool-call protocol were
+decided after the trial (#211): §29.
 
 **Question:** The owner wants to see what a Model is thinking. Reasoning Models return reasoning text, but
 in the first recorded Game gpt-4.1-mini answered with the bare tool call (about 16 output tokens). Where
@@ -1201,3 +1202,141 @@ is it labelled?
 all text; showing a `text`-protocol reply whole (its Message would repeat the block the steps show);
 parsing the steps in the backend (the plain wording belongs to the screen, as the Tool names
 in plain language do, spec #207).
+
+## 29. How the Explanation is asked for: the `text` protocol and one sentence
+
+**Status:** decided by the owner on 2026-12-12, from the Explanation trial (#211); built by #222. See [ADR-0037](../adr/0037-new-harness-versions-use-the-text-protocol.md).
+
+**Question:** §24 planned one fixed sentence in the system prompt. In the first recorded Game gpt-4.1-mini
+called the Tool and wrote nothing beside it. Does each Lineup Model write an Explanation when asked, and
+how must it be asked?
+
+**What the trial found** (full tables in `experiments.md`, "Explanation trial"):
+
+- **Under `native` tool calling, asking does not work.** With sentence A or B in the system prompt no Model
+  wrote a word beside its tool call (0 of 80 Moves; 0 of 120 with the baseline). Only gpt-4.1-mini answered a forceful wording
+  ("a reply that contains only a tool call is incomplete"), and its text then carried fragments of fake
+  tool calls. Llama and gpt-oss stayed silent under every native wording.
+- **Under the `text` protocol it works for all three.** With sentence A after the system prompt the Models
+  explained 94 of 95 Moves in runs 3–4 (gpt-4.1-mini 32 of 32, Llama 32 of 32, gpt-oss 30 of 31). The protocol already says "You may write text before the block"; the sentence turns that
+  into an Explanation of one or two sentences.
+- **gpt-oss returns Reasoning with every Move anyway,** under both protocols.
+- **Llama cannot be offered more than one Tool under `native` on Foundry** (HTTP 400). Under `text` it
+  plays `calculate`.
+
+**Decision:**
+
+- **Explanation sentence version 1** is `With each move, write one or two sentences explaining why you
+  chose it.`, added on its own line after the system prompt. Every Model gets the same sentence.
+- **A Harness version that asks for an Explanation uses the `text` Tool-call protocol.**
+- **Its comparison baseline is a `text` version without the sentence,** so that an Experiment changes one
+  thing at a time: the protocol change is measured by `text` vs `native`, the Explanation by
+  sentence vs no sentence.
+- An Explanation stays optional per Move: a Move without one is not an error and costs no Strike (§24).
+
+**Why:**
+
+- **It is the only tested setup that gets an Explanation from every Lineup Model** without changing a Tool.
+- **Sentence A in the system prompt** fits §24's design of one fixed sentence that the Harness form can
+  switch on, and it tied with the same request in the Turn message (sentence T, 70 of 70 in run 4) while
+  leaving the Turn message alone.
+- **The protocol switch also lifts Llama's one-Tool limit,** so the Tool ladder above `bare` is open to all
+  three Models under `text`.
+
+**Rejected:**
+
+- **Staying `native` with the forceful sentence C:** only gpt-4.1-mini explains, with messy text.
+- **An `explanation` argument on `submit_move`:** it changes a Tool, and the spec keeps Tools unchanged.
+- **Sentence T in the Turn message:** as effective, but it changes the Turn message template of every
+  Harness version that uses it, where §24 adds a single switchable sentence to the system prompt.
+- **Native for gpt-oss and `text` for the others:** the protocol would then differ between Models of one
+  Experiment.
+
+**Known costs:**
+
+- **`text` changes the conditions for every Model,** which is why the baseline above is `text` too.
+- **gpt-oss sometimes falls back to its own tool-call format under `text`** and loops until the model-call
+  limit forfeits the Turn (5 Forfeits in 48 Turns with `calculate` in runs 3–4, none with `bare`). A no-tool-call
+  reminder that shows the block brought every slip back without a Forfeit in run 5 (5 of 5, against 4 of 9
+  with the seeded reminder), but the Explanation then sits on the slipped reply instead of the Move's.
+  `text` Harness versions use that reminder (§31).
+- **An Explanation is often wrong about the board** (false checks, a misread FEN). That is expected (§24:
+  it is not proof of how the Move was chosen) and is itself data for the thesis.
+
+## 30. New Harness versions use the `text` protocol for every Model
+
+**Status:** decided by the owner on 2026-12-12, after the Explanation trial (#211). See
+[ADR-0037](../adr/0037-new-harness-versions-use-the-text-protocol.md).
+
+**Question:** §29 puts the Harness versions that ask for an Explanation on `text`. Should the other new
+versions, the Tool-ladder setups of spec #207, stay `native`?
+
+**Decision:**
+
+- **Every new Harness version uses the `text` Tool-call protocol, for all three Lineup Models.** The
+  seeded `native` versions and their Games stay as they are.
+- **Llama's native limit is only shown:** the Models screen states that Foundry lets Llama be offered at
+  most one Tool under `native`. Creating an Experiment is not checked against it.
+
+**Why:**
+
+- **One protocol for every Agent of an Experiment** is already ADR-0007's rule; with `text` everywhere the
+  Explanation and the Tool-ladder setups can also be compared with each other.
+- **Llama can use every Tool set only under `text`** (HTTP 400 with more than one native Tool).
+- **All three Models pass ADR-0007's gate on the trial's data.** Read again with the real parser, the
+  trial's 599 `text` model calls held 412 blocks, of which 3 were malformed: gpt-4.1-mini 2 of 117 (1.7%),
+  Llama 1 of 153 (0.7%), gpt-oss 0 of 142, all below the 10% threshold. The evidence is four positions,
+  not the gate's planned 20 (#25, closed unrun on 2026-12-03 when every Model turned out to support
+  `native`).
+
+**Rejected:**
+
+- **`text` only where an Explanation is asked:** Tool-ladder Agents would play on another protocol than
+  Explanation Agents, and Llama could not climb the ladder on `native`.
+- **Refusing Llama + `native` + several Tools when an Experiment is created:** with every new version on
+  `text` the case only arises by a deliberate choice, and its Turns abort visibly.
+
+**Known costs:**
+
+- **New results do not compare directly with the `native` baseline of v1.** The `text` baseline version
+  (§29) is the reference; ADR-0007's planned gpt-4.1-mini `native` vs `text` Experiment measures the
+  protocol itself.
+- **gpt-oss wastes model calls under `text`:** 187 of its 329 trial calls held no block (its own
+  tool-call format, then empty replies). They are not Malformed tool calls (ADR-0007, amendment), but they
+  can reach the model-call limit; §31 is the remedy.
+
+## 31. The `text` reminder shows the tool call block
+
+**Status:** decided on 2026-12-12 (the owner left it to Claude), from run 5 of the Explanation trial.
+
+**Question:** gpt-oss under `text` sometimes writes its own tool-call format instead of a block, and the
+seeded reminder ("You did not call a tool. Submit your move by calling the submit_move tool.") does not
+show it what to write. Should `text` Harness versions use a reminder that shows the block?
+
+**Decision:** yes. A `text` Harness version's no-tool-call reminder is the block reminder of
+`experiments.md` (Explanation trial, run 5), worded for the protocol:
+
+```text
+You did not write a tool call block. Submit your move by writing one, exactly like this:
+<tool_call>
+{"name": "submit_move", "arguments": {"move": "e4"}}
+</tool_call>
+with your own move in place of e4.
+```
+
+**Why:**
+
+- **A format Forfeit loses a Game for a reason that is not chess.** With the seeded reminder 5 of 9 slips
+  ended in a Forfeit; with the block reminder 0 of 5, each back within one or two model calls.
+- **The Explanation is not lost,** only moved: it is the Message of the slipped reply, which the Turn
+  trace and the Game viewer keep.
+- **It is a Harness setting, not a protocol change:** the reminder is part of the Harness version
+  (ADR-0006), so the `text` protocol v1 and its parser stay as they are.
+
+**Rejected:** the seeded reminder (it names a tool call the Model cannot make under `text`); a lenient
+parser that also reads gpt-oss's own format (ADR-0007 rejects lenient parsing as a hidden choice that helps
+one Model).
+
+**Known costs:** the samples are small (24 Turns each); the example move `e4` in the reminder could nudge a
+Model toward e4, though it only appears after a Model has already failed to call a Tool. Every Model gets
+the same reminder.

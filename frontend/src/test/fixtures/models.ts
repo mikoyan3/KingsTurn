@@ -10,6 +10,7 @@ export const lineup: readonly Model[] = [
     tier: 1,
     reasoning: false,
     protocols: ['native', 'text'],
+    max_native_tools: null,
     access_check: CHECKED,
     price: {
       price_table_version: 'v1',
@@ -25,6 +26,7 @@ export const lineup: readonly Model[] = [
     tier: 2,
     reasoning: true,
     protocols: ['native', 'text'],
+    max_native_tools: null,
     access_check: CHECKED,
     price: {
       price_table_version: 'v1',
