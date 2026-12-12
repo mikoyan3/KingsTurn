@@ -1,24 +1,10 @@
 import { useId, useState, type ReactElement } from 'react'
 import { type DiffRow, type HarnessDiff, type HarnessVersion, useHarnessDiff } from '../api.ts'
+import { fieldLabel } from '../fieldLabels.ts'
 import { Label } from '@/shared/ui/label.tsx'
 import { NativeSelect, NativeSelectOption } from '@/shared/ui/native-select.tsx'
 import { toolName } from '@/shared/lib/toolNames.ts'
 import { cn } from '@/shared/lib/utils.ts'
-
-const LABELS: Record<string, string> = {
-  system_prompt: 'System prompt',
-  turn_message_template: 'Turn message template',
-  no_tool_call_reminder: 'Reminder when no tool is called',
-  name: 'Name',
-  tool_call_protocol: 'Tool-call protocol',
-  temperature: 'Temperature',
-  reasoning_effort: 'Reasoning effort',
-  max_model_calls: 'Model calls',
-  max_output_tokens: 'Output tokens per model call',
-  max_illegal_move_attempts: 'Illegal move attempts',
-  max_malformed_tool_calls: 'Malformed tool calls',
-  max_note_chars: 'Note characters',
-}
 
 /** A removed line is marked "−" and an added one "+", so the diff never depends on colour alone. */
 function side(text: string | null, mark: '−' | '+', changed: boolean) {
@@ -43,9 +29,9 @@ function keyed(rows: readonly DiffRow[]): { key: string; row: DiffRow }[] {
 
 function TextDiffTable({ field, rows }: Readonly<{ field: string; rows: readonly DiffRow[] }>) {
   return (
-    <table aria-label={LABELS[field] ?? field} className="w-full table-fixed font-mono text-xs">
+    <table aria-label={fieldLabel(field)} className="w-full table-fixed font-mono text-xs">
       <caption className="mb-1 text-left font-sans text-sm font-medium">
-        {LABELS[field] ?? field}
+        {fieldLabel(field)}
       </caption>
       <thead className="sr-only">
         <tr>
@@ -170,7 +156,7 @@ export function HarnessComparison({
               <TextDiffTable key={text.field} field={text.field} rows={text.rows} />
             ) : (
               <p key={text.field} className="text-sm text-muted-foreground">
-                {LABELS[text.field] ?? text.field}: unchanged
+                {fieldLabel(text.field)}: unchanged
               </p>
             ),
           )}
@@ -188,7 +174,7 @@ export function HarnessComparison({
               {diff.data.settings.map((setting) => (
                 <tr key={setting.field} className={cn(setting.changed && 'font-medium')}>
                   <th scope="row" className="text-left font-normal">
-                    {LABELS[setting.field] ?? setting.field}
+                    {fieldLabel(setting.field)}
                     {setting.changed && <span className="sr-only"> (changed)</span>}
                   </th>
                   <td className="tabular-nums">{display(setting.left)}</td>

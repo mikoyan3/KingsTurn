@@ -7,6 +7,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- "What you changed" beside the form for a new Harness version (#221, ADR-0036). It lists every Tool switched on or off,
+  every edited text and every changed setting, compared with the version it is made from, and updates while typing.
+  From two changes on it warns: "You changed 3 things, so you won't know which one caused a difference." Saving is
+  never blocked. The name and the Change note are not listed.
+
 - Tools chosen one by one for a new Harness version (#220, ADR-0036). The form lists every Tool with a plain
   description and its own switch, and the old Tool sets are presets above the list; "Play a move" is always on.
   A version stores its Tools as a list. A choice equal to a preset keeps its name, any other is `custom`.
