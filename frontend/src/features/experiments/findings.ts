@@ -62,11 +62,14 @@ function comparison(
   }
 }
 
-/** Who leads by Rating among the Agents that have played; see {@link comparison}. */
+/**
+ * Who leads by Rating among the Agents that have played; see {@link comparison}. Ratings are
+ * compared in whole points, as the screens show them, so equal ones never have a leader.
+ */
 export function ratingComparison(results: ExperimentResults): ReturnType<typeof comparison> {
   return comparison(
     results.leaderboard.filter((row) => row.games > 0),
-    (row) => row.rating.rating,
+    (row) => Math.round(row.rating.rating),
     0,
   )
 }

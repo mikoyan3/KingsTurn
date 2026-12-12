@@ -107,7 +107,7 @@ class SqlSpendRepository:
 
     def cost_by_game_and_agent(self, experiment_id: UUID) -> dict[tuple[UUID, UUID], CostTally]:
         # Summed per Turn first, so a Turn with several model calls is still one Turn. One
-        # statement, so one snapshot: the Cost tab's rows add up while a Game is being played.
+        # statement, so one snapshot: the Cost tile's rows add up while a Game is being played.
         calls = (
             select(
                 ModelCallRow.turn_id,

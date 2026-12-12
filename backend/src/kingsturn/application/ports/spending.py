@@ -1,6 +1,6 @@
 """Persistence port for where the credit went (#33): the stored model calls' cost, broken down.
 
-What the Spending screen and an Experiment's Cost tab show. Every amount is a sum of the stored
+What the Spending screen and an Experiment's Cost tile show. Every amount is a sum of the stored
 model calls' ``cost_usd``, the same values the Spending caps check (``SpendRepository``), so the
 breakdowns add up to the spend so far. Unpriced calls add nothing to a sum and are counted apart.
 """
@@ -62,7 +62,7 @@ class SpendBreakdownRepository(Protocol):
     def cost_by_game_and_agent(self, experiment_id: UUID) -> Mapping[tuple[UUID, UUID], CostTally]:
         """Each Agent's Turns in each of the Experiment's Games, by ``(game id, agent id)``.
 
-        Read in one statement, so one snapshot: the Cost tab folds it into its Agent rows, Game
+        Read in one statement, so one snapshot: the Cost tile folds it into its Agent rows, Game
         rows and total, which then add up even while a Game is being played. A pair without a
         stored Turn is absent.
         """

@@ -6,6 +6,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { App } from '@/app/App.tsx'
 import { baseline } from '@/test/fixtures/experiments.ts'
 import { BLACK, WHITE } from '@/test/fixtures/game.ts'
+import { problem } from '@/test/fixtures/problems.ts'
 import { baselineResults } from '@/test/fixtures/results.ts'
 import { nth } from '@/test/nth.ts'
 import { recordRequests, server } from '@/test/server.ts'
@@ -230,6 +231,27 @@ describe('the opened results tiles', () => {
     await screen.findByRole('figure', { name: 'Move classes per Agent' })
 
     expect(screen.queryByText(/phase|quality vs cost/i)).not.toBeInTheDocument()
+  })
+
+  it('asks again after a failed read', async () => {
+    let failing = true
+    server.use(
+      http.get('/api/experiments/:id/results', () =>
+        failing ? problem(503, 'no_database', 'No database.') : HttpResponse.json(baselineResults),
+      ),
+    )
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    await openTile('ahead')
+    await screen.findByRole('alert')
+
+    failing = false
+    await act(() => vi.advanceTimersByTimeAsync(RESULTS_POLL_MS))
+
+    expect(await screen.findByRole('table', { name: 'Leaderboard' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('reads the results again when another Game has finished', async () => {

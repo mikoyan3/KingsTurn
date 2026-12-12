@@ -571,7 +571,7 @@
           "experiments"
         ],
         "summary": "Get Experiment Cost",
-        "description": "The Experiment's Cost tab: its spend against its cap, by Agent, by Game and per Move.\n\nEvery Game counts, Aborted ones too: their Turns were paid for.",
+        "description": "The Experiment's Cost tile: its spend against its cap, by Agent, by Game and per Move.\n\nEvery Game counts, Aborted ones too: their Turns were paid for.",
         "operationId": "get_experiment_cost_api_experiments__experiment_id__cost_get",
         "parameters": [
           {

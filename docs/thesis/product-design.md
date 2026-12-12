@@ -640,7 +640,7 @@ results endpoint already has it, and one failed score then leaves the other tile
 
   | Tile | Finding | Neutral or even |
   | --- | --- | --- |
-  | Who is ahead | Two Agents: more wins against the other. More Agents: the highest Rating | "The score is level", "The top Ratings are level" |
+  | Who is ahead | Two Agents: more wins against the other. More Agents: the highest Rating, in whole points | "The score is level", "The top Ratings are level" |
   | Games | "3 of 6 Games played" | "No Games yet" |
   | Play quality | The higher Accuracy, from a gap of 2 points (the verdict's rule, §11.5) | "Play is evenly matched" |
   | Tool use | More tool calls per Turn, from a gap of 0.1 | "Tool calls per Turn are about even" |
@@ -655,7 +655,7 @@ results endpoint already has it, and one failed score then leaves the other tile
 - **Nothing to show yet:** the first tile says what to do: queue Game pairs, wait for the first result, or
   create an Experiment with a second Agent.
 - **Reading the results:** again when another Game has finished, and every 10 s only while a Game awaits the
-  Referee. Before, they were read every 10 s while the Experiment was active.
+  Referee or after a failed read. Before, they were read every 10 s while the Experiment was active.
 
 **Why:**
 

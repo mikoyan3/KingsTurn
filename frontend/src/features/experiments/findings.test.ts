@@ -86,7 +86,8 @@ describe('who is ahead', () => {
       'claude-test is ahead so far',
     )
 
-    const level = threeAgents([1550, 1550, 1400], [8, 8, 8])
+    // Both are shown as 1550.
+    const level = threeAgents([1550.3, 1549.8, 1400], [8, 8, 8])
     expect(aheadTitle(level.experiment, level.results)).toBe('The top Ratings are level')
   })
 

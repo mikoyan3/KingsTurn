@@ -105,7 +105,14 @@ function ExperimentScreen({ experiment }: Readonly<{ experiment: Experiment }>):
         </div>
       )}
       {tile ? (
-        <OpenTile tile={tile} experiment={experiment} results={results} games={games} />
+        <OpenTile
+          // A tile that failed to load must not keep the next one from showing.
+          key={tile.slug}
+          tile={tile}
+          experiment={experiment}
+          results={results}
+          games={games}
+        />
       ) : (
         <OverviewTiles experiment={experiment} results={results} games={games} />
       )}

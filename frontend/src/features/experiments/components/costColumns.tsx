@@ -16,7 +16,7 @@ const costPerMove = (row: AgentCost | GameCost): number | undefined =>
 
 const agent = createColumnHelper<DataTableFeatures, AgentCost>()
 
-/** The Cost tab's Agents, in the Experiment's order: spend, Turns, Moves and cost per Move. */
+/** The opened Cost tile's Agents, in the Experiment's order: spend, Turns, Moves and cost per Move. */
 export const agentCostColumns: DataTableColumns<AgentCost> = agent.columns([
   agent.accessor((row) => row.agent.name, {
     id: 'agent',
@@ -64,7 +64,7 @@ export const agentCostColumns: DataTableColumns<AgentCost> = agent.columns([
 
 const game = createColumnHelper<DataTableFeatures, GameCost>()
 
-/** The Cost tab's Games, in play order: each links to the Game viewer, where its Turns' costs are. */
+/** The opened Cost tile's Games, in play order: each links to the Game viewer, where its Turns' costs are. */
 export const gameCostColumns: DataTableColumns<GameCost> = game.columns([
   game.accessor('id', {
     header: 'Game',

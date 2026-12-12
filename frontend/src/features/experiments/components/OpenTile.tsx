@@ -56,8 +56,9 @@ export function OpenTile({
     else void navigate(overview, { replace: true })
   }
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
-    // A menu or drawer that closes on Escape has handled the key by now.
-    if (event.key === 'Escape' && !event.defaultPrevented) close()
+    // A menu or drawer that closes on Escape has handled the key by now. A key held down repeats:
+    // going back twice would leave the Experiment.
+    if (event.key === 'Escape' && !event.defaultPrevented && !event.repeat) close()
   })
   useEffect(() => {
     window.addEventListener('keydown', onKeyDown)

@@ -130,7 +130,7 @@ export const RESULTS_POLL_MS = 10_000
  * the key: the results are read again when another Game has finished, and the last ones stay shown
  * while that read loads. Re-read every {@link RESULTS_POLL_MS} only while a finished Game still
  * awaits its Evaluation set, which the worker stores after the Game ends: the Experiment may
- * already be `idle` by then.
+ * already be `idle` by then. Also after a failed read, which nothing else would repeat.
  */
 export function useExperimentResults({ id, games }: Experiment): UseQueryResult<ExperimentResults> {
   return useQuery({
@@ -140,7 +140,9 @@ export function useExperimentResults({ id, games }: Experiment): UseQueryResult<
     enabled: games.finished > 0,
     placeholderData: keepPreviousData,
     refetchInterval: ({ state }) =>
-      (state.data?.games_awaiting_evaluation ?? 0) > 0 ? RESULTS_POLL_MS : false,
+      state.status === 'error' || (state.data?.games_awaiting_evaluation ?? 0) > 0
+        ? RESULTS_POLL_MS
+        : false,
   })
 }
 

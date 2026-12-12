@@ -1,4 +1,4 @@
-"""Where the credit went (#33, product design §2): the Spending screen and the Cost tab.
+"""Where the credit went (#33, product design §2): the Spending screen and the Cost tile.
 
 Every amount is a decimal string of USD summed from the stored model calls, the same sums the
 Spending caps check, so a breakdown adds up to the spend it breaks down. Unpriced model calls add
@@ -207,7 +207,7 @@ def get_experiment_cost(
     experiments: ExperimentsDep,
     spend: SpendBreakdownDep,
 ) -> ExperimentCostResponse:
-    """The Experiment's Cost tab: its spend against its cap, by Agent, by Game and per Move.
+    """The Experiment's Cost tile: its spend against its cap, by Agent, by Game and per Move.
 
     Every Game counts, Aborted ones too: their Turns were paid for.
     """
