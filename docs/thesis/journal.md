@@ -18,6 +18,32 @@ Entry template:
 
 ---
 
+## 2026-12-12 — Llama's one-Tool limit is recorded and checked (#232, spec #207)
+
+**Built:** `LineupModel.max_native_tools` (Llama: 1), served by `GET /api/models` and shown on the Models
+screen as "native (one Tool at most)"; a fourth probe in the model-access check that offers two native Tools.
+A real check run ($0.0011) printed Foundry's `UnsupportedToolUse` refusal for Llama and `accepted` for the
+OpenAI Models.
+
+**Why this way:**
+
+- **Shown, not enforced** (owner, research design §30): every new Harness version uses `text`, so the trap
+  only opens by a deliberate `native` choice, and its Turns abort visibly with the Provider's message.
+- **A number, not a flag:** "at most N Tools" says what the Provider allows and fits a future limit other
+  than one; `null` means no known limit, not "unlimited".
+- **The probe runs only after a native tool call worked.** A Model that rejects native tools altogether
+  would fail it for another reason, and the table would blur two different limits.
+
+**Surprises / problems:** the check that found "Llama accepts native tool calls" on 2026-12-03 was right
+about the one thing it asked. A capability check needs a probe per claim the code relies on; "accepts
+native tool calls" quietly became "accepts native Tool sets".
+
+**AI-assisted development notes:** worked here at the owner's request instead of a separate session; issue
+filed, linked to #207 and blocked by #211, and the branch rebased once #231 merged. Seams: the Models API,
+the rendered Models screen (MSW) and `check_model` with the scripted fake Model.
+
+**Open questions:** none.
+
 ## 2026-12-12 — The Explanation trial: asking is not enough under `native` (#211, spec #207)
 
 **Built:** `kingsturn.adapters.providers.explanation_trial`, a by-hand script in the spirit of the

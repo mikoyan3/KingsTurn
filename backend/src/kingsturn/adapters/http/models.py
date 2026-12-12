@@ -53,6 +53,7 @@ class ModelResponse(BaseModel):
     tier: int
     reasoning: bool
     protocols: list[ToolCallProtocol]
+    max_native_tools: int | None
     access_check: AccessCheckResponse | None
     price: ModelPriceResponse | None
 
@@ -65,6 +66,7 @@ class ModelResponse(BaseModel):
             tier=model.tier,
             reasoning=model.reasoning,
             protocols=list(model.protocols),
+            max_native_tools=model.max_native_tools,
             access_check=None
             if model.access_check is None
             else AccessCheckResponse.of(model.access_check),
@@ -86,5 +88,7 @@ def list_models(lineup: LineupDep, prices: PriceTableDep) -> list[ModelResponse]
 
     ``price`` is ``null`` for a Model the current Price table has no price for: its costs are
     unknown. ``access_check`` is ``null`` for a Model the model-access check never ran on.
+    ``max_native_tools`` is the most Tools the Provider lets the Model be offered under ``native``,
+    ``null`` when no limit is known; a native Harness version that offers more aborts every Turn.
     """
     return [ModelResponse.of(model, prices) for model in lineup]

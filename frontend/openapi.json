@@ -1822,7 +1822,7 @@
           "models"
         ],
         "summary": "List Models",
-        "description": "Every Model of the lineup, in lineup order, with its current Price table entry.\n\n``price`` is ``null`` for a Model the current Price table has no price for: its costs are\nunknown. ``access_check`` is ``null`` for a Model the model-access check never ran on.",
+        "description": "Every Model of the lineup, in lineup order, with its current Price table entry.\n\n``price`` is ``null`` for a Model the current Price table has no price for: its costs are\nunknown. ``access_check`` is ``null`` for a Model the model-access check never ran on.\n``max_native_tools`` is the most Tools the Provider lets the Model be offered under ``native``,\n``null`` when no limit is known; a native Harness version that offers more aborts every Turn.",
         "operationId": "list_models_api_models_get",
         "responses": {
           "200": {
@@ -3877,6 +3877,17 @@
             "type": "array",
             "title": "Protocols"
           },
+          "max_native_tools": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Native Tools"
+          },
           "access_check": {
             "anyOf": [
               {
@@ -3905,6 +3916,7 @@
           "tier",
           "reasoning",
           "protocols",
+          "max_native_tools",
           "access_check",
           "price"
         ],
