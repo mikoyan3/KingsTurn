@@ -27,7 +27,9 @@ export function RankedScoreboard({
   chosen: ChosenAgents
   onChoose: (chosen: ChosenAgents) => void
 }>): ReactElement {
-  const { leaderboard } = results
+  // The API rates an Agent that has not played at the prior, which would put it above a loser.
+  const played = results.leaderboard.filter((row) => row.games > 0)
+  const unplayed = results.leaderboard.filter((row) => row.games === 0)
   const list = useRef<HTMLOListElement>(null)
 
   function toggle(id: string): void {
@@ -51,11 +53,11 @@ export function RankedScoreboard({
           Ranked by Rating, with its 95% interval. Before it: wins–draws–losses.
         </p>
         <ol ref={list} aria-label="Agents by Rating" className="flex flex-col gap-1.5">
-          {leaderboard.map((row) => (
+          {[...played, ...unplayed].map((row) => (
             <li key={row.agent.id}>
               <AgentRow
                 row={row}
-                rank={rankOf(row, leaderboard)}
+                rank={row.games > 0 ? rankOf(row, played) : null}
                 setup={
                   experiment.agents.find(({ id }) => id === row.agent.id)?.harness_version.name
                 }
@@ -97,7 +99,8 @@ function AgentRow({
   onToggle,
 }: Readonly<{
   row: LeaderboardRow
-  rank: number
+  /** `null` before its first finished Game: it has no place and no Rating yet. */
+  rank: number | null
   setup: string | undefined
   colour: string
   chosen: boolean
@@ -117,7 +120,7 @@ function AgentRow({
         backgroundImage: `linear-gradient(to right, color-mix(in oklab, ${colour} 30%, transparent), transparent)`,
       }}
     >
-      <span className="w-6 shrink-0 font-scoreboard text-xl tabular-nums">{rank}</span>{' '}
+      <span className="w-6 shrink-0 font-scoreboard text-xl tabular-nums">{rank ?? '–'}</span>{' '}
       <span className="flex min-w-40 flex-1 flex-wrap items-baseline gap-x-2">
         <span className="font-scoreboard text-xl wrap-anywhere">{agent.model}</span>{' '}
         <span className="text-sm wrap-anywhere">{setup}</span>
@@ -127,10 +130,16 @@ function AgentRow({
         {formatRecord(record)}
       </span>{' '}
       <span className="w-56 shrink-0 whitespace-nowrap tabular-nums">
-        <span className="sr-only">Rating: </span>
-        <span className="text-lg font-semibold">{formatRating(rating.rating)}</span>{' '}
-        <span className="text-sm">{`(${formatRating(rating.lower)}–${formatRating(rating.upper)})`}</span>
-        {rating.is_provisional && <span className="text-xs"> provisional</span>}
+        {rank === null ? (
+          <span className="text-sm">No Rating yet</span>
+        ) : (
+          <>
+            <span className="sr-only">Rating: </span>
+            <span className="text-lg font-semibold">{formatRating(rating.rating)}</span>{' '}
+            <span className="text-sm">{`(${formatRating(rating.lower)}–${formatRating(rating.upper)})`}</span>
+            {rating.is_provisional && <span className="text-xs"> provisional</span>}
+          </>
+        )}
       </span>
       <Check aria-hidden="true" className={cn('size-4 shrink-0', !chosen && 'invisible')} />
     </button>

@@ -672,7 +672,9 @@ its own); loading the chart library for the overview's bars.
 **Decision:**
 
 - **A row** shows the Agent's place, Model, setup, wins–draws–losses, Rating, 95% interval and the provisional
-  mark, in the Agent's colour. Agents whose Ratings are equal in whole points share a place.
+  mark, in the Agent's colour. Agents whose Ratings are equal in whole points share a place. An Agent
+  without a finished Game is last, with no place and no Rating: the API rates it at the prior, about 1500, which would
+  put it above an Agent that lost.
 - **Choosing:** a row is a button that stays pressed. One chosen row asks for an opponent; two show their match
   score and their bar with wins and draws in words, the higher ranked on the left. A third choice replaces the one
   chosen first. Pressing a row again, or "Clear", undoes the choice.

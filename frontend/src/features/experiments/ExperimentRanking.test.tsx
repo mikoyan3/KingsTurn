@@ -67,6 +67,24 @@ describe('the scoreboard of three or more Agents', () => {
     expect(ranks).toEqual(['1', '1', '3', '4'])
   })
 
+  it('lists an Agent without a finished Game last, with no place and no Rating', async () => {
+    const [first, second, ...rest] = rankedResults.leaderboard
+    if (!first || !second) throw new Error('no fixture rows')
+    const unplayed = { ...second, games: 0, wins: 0, draws: 0, losses: 0, score: 0 }
+    server.use(
+      http.get('/api/experiments/:id/results', () =>
+        HttpResponse.json({ ...rankedResults, leaderboard: [first, unplayed, ...rest] }),
+      ),
+    )
+    const scoreboard = await openRanking()
+
+    const rows = within(scoreboard)
+      .getAllByRole('button')
+      .map((button) => button.textContent.replace(/\s+/g, ' ').trim())
+    expect(rows.map((text) => text.charAt(0))).toEqual(['1', '2', '3', '–'])
+    expect(rows.at(-1)).toBe('– gpt-4.1-mini v2 wins, draws, losses: 0–0–0 No Rating yet')
+  })
+
   it('shows the record and the bar of two chosen Agents, the higher ranked first', async () => {
     await openRanking()
     expect(headToHead()).toHaveTextContent('Choose two Agents to see their Games')
@@ -139,7 +157,7 @@ describe('the scoreboard of three or more Agents', () => {
     expect(headToHead()).toHaveTextContent('3½ : ½')
   })
 
-  it('names a setup that two Agents of one Model do not share, with the lighter tint', async () => {
+  it('gives the second Agent of one Model the lighter tint', async () => {
     await openRanking()
 
     const marks = [MINI_V1, MINI_V2].map((agent) => row(agent).style.borderColor)
