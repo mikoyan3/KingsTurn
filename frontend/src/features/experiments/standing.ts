@@ -1,9 +1,7 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { Experiment, ExperimentResults } from './api.ts'
+import { ratingComparison, recordBetween, withCare } from './findings.ts'
 import { formatMatchScore } from './resultsFormat.ts'
-
-/** Below this many Games a finding is worded with care (spec #207). */
-const FEW_GAMES = 5
 
 /**
  * How an Experiment stands, in a few words: the score of its two Agents, in the order they are
@@ -22,13 +20,11 @@ export function standingText(
   }
   if (others.length === 0) {
     // Absent while the only Games were an Agent against itself.
-    const record = results.data.head_to_head.find(
-      (cell) => cell.agent_id === first.id && cell.opponent_id === second.id,
-    )
+    const record = recordBetween(results.data, first.id, second.id)
     return record ? formatMatchScore(record) : 'No score between them yet'
   }
-  const [leader, runnerUp] = results.data.leaderboard
-  if (leader === undefined) return 'No score yet'
-  if (leader.rating.rating === runnerUp?.rating.rating) return 'No leader yet'
-  return `${leader.agent.name} leads${leader.games < FEW_GAMES ? ' so far' : ''}`
+  const ratings = ratingComparison(results.data)
+  if (!ratings) return 'No score yet'
+  if (!ratings.leader) return 'No leader yet'
+  return withCare(`${ratings.leader.agent.name} leads`, ratings.games)
 }

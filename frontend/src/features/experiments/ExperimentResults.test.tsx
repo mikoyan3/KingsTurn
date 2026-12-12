@@ -6,19 +6,19 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { App } from '@/app/App.tsx'
 import { baseline } from '@/test/fixtures/experiments.ts'
 import { BLACK, WHITE } from '@/test/fixtures/game.ts'
+import { problem } from '@/test/fixtures/problems.ts'
 import { baselineResults } from '@/test/fixtures/results.ts'
 import { nth } from '@/test/nth.ts'
 import { recordRequests, server } from '@/test/server.ts'
-import { RESULTS_POLL_MS } from './api.ts'
+import { EXPERIMENT_POLL_MS, RESULTS_POLL_MS } from './api.ts'
 
 // The default handlers (`@/test/server.ts`) serve `baselineResults` for `baseline`.
-async function openResults() {
-  window.history.pushState({}, '', `/experiments/${baseline.id}`)
+async function openTile(tile: 'ahead' | 'quality' | 'tools') {
+  window.history.pushState({}, '', `/experiments/${baseline.id}/${tile}`)
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(<App queryClient={queryClient} />)
-  const user = userEvent.setup()
-  await user.click(await screen.findByRole('tab', { name: 'Results' }))
-  return user
+  await screen.findByRole('heading', { level: 2 })
+  return userEvent.setup()
 }
 
 function agentOrder(table: HTMLElement): string[] {
@@ -29,7 +29,7 @@ function agentOrder(table: HTMLElement): string[] {
 
 /** Opens the data table under the chart titled `title` and returns it. */
 async function chartData(
-  user: Awaited<ReturnType<typeof openResults>>,
+  user: Awaited<ReturnType<typeof openTile>>,
   title: string,
 ): Promise<HTMLElement> {
   const figure = await screen.findByRole('figure', { name: title })
@@ -44,9 +44,9 @@ function rowOf(table: HTMLElement, agent: string): HTMLElement {
   return row
 }
 
-describe('Experiment results', () => {
+describe('the opened results tiles', () => {
   it('shows each Agent with its record, Rating, interval and provisional mark', async () => {
-    await openResults()
+    await openTile('ahead')
 
     const leaderboard = await screen.findByRole('table', { name: 'Leaderboard' })
     const leader = nth(within(leaderboard).getAllByRole('row'), 1)
@@ -57,7 +57,7 @@ describe('Experiment results', () => {
   })
 
   it('labels every rate with its unit, per 100 moves or per 100 Turns', async () => {
-    await openResults()
+    await openTile('ahead')
 
     const leaderboard = await screen.findByRole('table', { name: 'Leaderboard' })
     for (const header of [
@@ -73,7 +73,7 @@ describe('Experiment results', () => {
   })
 
   it('sorts the leaderboard by a column when its header is clicked', async () => {
-    const user = await openResults()
+    const user = await openTile('ahead')
     const leaderboard = await screen.findByRole('table', { name: 'Leaderboard' })
     expect(agentOrder(leaderboard)).toEqual([BLACK.name, WHITE.name])
 
@@ -87,7 +87,7 @@ describe('Experiment results', () => {
   })
 
   it('sorts a lower-is-better column lowest first', async () => {
-    const user = await openResults()
+    const user = await openTile('ahead')
     const leaderboard = await screen.findByRole('table', { name: 'Leaderboard' })
 
     await user.click(within(leaderboard).getByRole('button', { name: 'Avg centipawn loss' }))
@@ -99,7 +99,7 @@ describe('Experiment results', () => {
   })
 
   it('shows the head-to-head matrix, each cell an Agent’s record against an opponent', async () => {
-    await openResults()
+    await openTile('ahead')
 
     const matrix = await screen.findByRole('table', { name: 'Head-to-head' })
     const blackRow = within(matrix).getByRole('rowheader', { name: BLACK.name }).closest('tr')
@@ -108,7 +108,7 @@ describe('Experiment results', () => {
   })
 
   it('shows the move-class distribution per Agent with every class named', async () => {
-    await openResults()
+    await openTile('quality')
 
     const chart = await screen.findByRole('figure', { name: 'Move classes per Agent' })
     const legend = within(chart).getByRole('list', { name: 'Legend' })
@@ -117,16 +117,8 @@ describe('Experiment results', () => {
     }
   })
 
-  it('shows each Agent’s Accuracy in each game phase, a dash where it played none', async () => {
-    const user = await openResults()
-
-    const data = await chartData(user, 'Accuracy by game phase')
-    expect(rowOf(data, WHITE.name)).toHaveTextContent(`${WHITE.name}72.560.0—`)
-    expect(rowOf(data, BLACK.name)).toHaveTextContent(`${BLACK.name}61.3——`)
-  })
-
   it('shows each Agent’s calls of each Tool per Turn, 0 for a Tool it never called', async () => {
-    await openResults()
+    await openTile('tools')
 
     const heatmap = await screen.findByRole('table', { name: 'Tool use' })
     const tools = within(heatmap)
@@ -150,7 +142,7 @@ describe('Experiment results', () => {
         }),
       ),
     )
-    await openResults()
+    await openTile('tools')
 
     const heatmap = await screen.findByRole('table', { name: 'Tool use' })
     expect(rowOf(heatmap, BLACK.name)).toHaveTextContent(`${BLACK.name}——`)
@@ -161,7 +153,11 @@ describe('Experiment results', () => {
     if (!first) throw new Error('no fixture row')
     const six = [1, 2, 3, 4, 5, 6].map((n) => ({
       ...first,
-      agent: { id: `00000000-0000-4000-8000-00000000090${String(n)}`, name: `Agent ${String(n)}` },
+      agent: {
+        id: `00000000-0000-4000-8000-00000000090${String(n)}`,
+        name: `Agent ${String(n)}`,
+        model: 'gpt-test',
+      },
       illegal_move_attempts_per_100_turns: n,
     }))
     server.use(
@@ -169,7 +165,7 @@ describe('Experiment results', () => {
         HttpResponse.json({ ...baselineResults, leaderboard: six, head_to_head: [] }),
       ),
     )
-    await openResults()
+    await openTile('quality')
 
     const figure = await screen.findByRole('figure', {
       name: 'Illegal move attempts by move number',
@@ -181,7 +177,7 @@ describe('Experiment results', () => {
   })
 
   it('lists each Agent’s most common tool sequences with their share of its Turns', async () => {
-    await openResults()
+    await openTile('tools')
 
     const sequences = await screen.findByRole('table', { name: 'Most common tool sequences' })
     const rows = within(sequences)
@@ -196,16 +192,8 @@ describe('Experiment results', () => {
     ])
   })
 
-  it('plots each Agent’s Accuracy against its cost per move', async () => {
-    const user = await openResults()
-
-    const data = await chartData(user, 'Quality vs cost')
-    expect(rowOf(data, WHITE.name)).toHaveTextContent(`${WHITE.name}72.5$0.000144`)
-    expect(rowOf(data, BLACK.name)).toHaveTextContent(`${BLACK.name}61.3$0.0000852`)
-  })
-
   it('shows Illegal move attempts per 100 Turns in each band of ten moves', async () => {
-    const user = await openResults()
+    const user = await openTile('quality')
 
     const data = await chartData(user, 'Illegal move attempts by move number')
     const bands = within(data)
@@ -217,35 +205,77 @@ describe('Experiment results', () => {
     expect(rowOf(data, BLACK.name)).toHaveTextContent(`${BLACK.name}0.0—`)
   })
 
-  it('offers every chart as an SVG and a PNG download', async () => {
-    await openResults()
-    await screen.findByRole('table', { name: 'Leaderboard' })
+  it('shows the record of each pairing as a graph with its data', async () => {
+    const user = await openTile('ahead')
 
-    for (const figure of screen.getAllByRole('figure')) {
+    const data = await chartData(user, 'Head to head')
+    expect(rowOf(data, 'gpt-test – claude-test')).toHaveTextContent('gpt-test – claude-test102')
+  })
+
+  it.each([
+    ['ahead', ['Head to head']],
+    ['quality', ['Move classes per Agent', 'Illegal move attempts by move number']],
+  ] as const)('offers every graph of "%s" as an SVG and a PNG download', async (tile, graphs) => {
+    await openTile(tile)
+
+    for (const name of graphs) {
+      const figure = await screen.findByRole('figure', { name })
       expect(within(figure).getByRole('button', { name: 'Download SVG' })).toBeInTheDocument()
       expect(within(figure).getByRole('button', { name: 'Download PNG' })).toBeInTheDocument()
     }
-    expect(screen.getAllByRole('figure')).toHaveLength(4)
+    expect(screen.getAllByRole('figure')).toHaveLength(graphs.length)
   })
 
-  it('says so when no Game has finished yet', async () => {
+  it('leaves Accuracy by game phase and quality against cost off the screen', async () => {
+    await openTile('quality')
+    await screen.findByRole('figure', { name: 'Move classes per Agent' })
+
+    expect(screen.queryByText(/phase|quality vs cost/i)).not.toBeInTheDocument()
+  })
+
+  it('asks again after a failed read', async () => {
+    let failing = true
     server.use(
       http.get('/api/experiments/:id/results', () =>
-        HttpResponse.json({
-          ...baselineResults,
-          leaderboard: baselineResults.leaderboard.map((row) => ({
-            ...row,
-            games: 0,
-            wins: 0,
-            losses: 0,
-          })),
-          head_to_head: [],
-        }),
+        failing ? problem(503, 'no_database', 'No database.') : HttpResponse.json(baselineResults),
       ),
     )
-    await openResults()
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    await openTile('ahead')
+    await screen.findByRole('alert')
 
-    expect(await screen.findByText('No finished Games yet', { exact: false })).toBeInTheDocument()
+    failing = false
+    await act(() => vi.advanceTimersByTimeAsync(RESULTS_POLL_MS))
+
+    expect(await screen.findByRole('table', { name: 'Leaderboard' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('reads the results again when another Game has finished', async () => {
+    let finished = baseline.games.finished
+    server.use(
+      http.get('/api/experiments/:id', () =>
+        HttpResponse.json({ ...baseline, games: { ...baseline.games, finished } }),
+      ),
+    )
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    await openTile('ahead')
+    await screen.findByRole('table', { name: 'Leaderboard' })
+    const requests = recordRequests()
+    const results = `GET /api/experiments/${baseline.id}/results`
+
+    await act(() => vi.advanceTimersByTimeAsync(EXPERIMENT_POLL_MS))
+    expect(requests).not.toContain(results)
+    finished += 1
+    await act(() => vi.advanceTimersByTimeAsync(EXPERIMENT_POLL_MS))
+
+    await vi.waitFor(() => expect(requests).toContain(results))
   })
 
   describe('once the Experiment is idle', () => {
@@ -267,21 +297,19 @@ describe('Experiment results', () => {
 
     it('keeps re-reading the results while a finished Game awaits its evaluation', async () => {
       idleWith(1)
-      await openResults()
+      await openTile('ahead')
       await screen.findByRole('table', { name: 'Leaderboard' })
       const requests = recordRequests()
 
       await act(() => vi.advanceTimersByTimeAsync(RESULTS_POLL_MS))
 
       expect(requests).toContain(`GET /api/experiments/${baseline.id}/results`)
-      expect(within(screen.getByRole('tabpanel')).getByRole('status')).toHaveTextContent(
-        '1 finished Game awaits its evaluation',
-      )
+      expect(screen.getByText(/^1 finished Game awaits the Referee/)).toBeInTheDocument()
     })
 
     it('stops re-reading once every finished Game is evaluated', async () => {
       idleWith(0)
-      await openResults()
+      await openTile('ahead')
       await screen.findByRole('table', { name: 'Leaderboard' })
       const requests = recordRequests()
 

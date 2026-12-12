@@ -43,7 +43,7 @@ export const leaderboardColumns: DataTableColumns<LeaderboardRow> = column.colum
     id: 'agent',
     header: 'Agent',
     enableSorting: false,
-    meta: { isRowHeader: true, cellClassName: 'font-medium' },
+    meta: { isRowHeader: true, cellClassName: 'min-w-28 font-medium' },
   }),
   column.accessor((row) => row.score, {
     id: 'record',

@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 import { Link } from 'react-router'
-import { modelColour } from '@/shared/lib/modelColours.ts'
+import { agentColour } from '@/shared/lib/modelColours.ts'
 import { useExperimentsAfter, useStanding, type Experiment } from '../api.ts'
 import { standingText } from '../standing.ts'
 import { progressText, statusLabel } from '../status.ts'
@@ -68,12 +68,7 @@ function ExperimentTile({ experiment }: Readonly<{ experiment: Experiment }>): R
             <span
               aria-hidden="true"
               className="size-2.5 shrink-0 rounded-full"
-              style={{
-                backgroundColor: modelColour(
-                  agent.model,
-                  agents.some(({ id, model }) => model === agent.model && id < agent.id),
-                ),
-              }}
+              style={{ backgroundColor: agentColour(agent, agents) }}
             />
             {agent.name}
           </li>

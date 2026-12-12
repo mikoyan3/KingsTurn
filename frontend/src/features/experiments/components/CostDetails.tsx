@@ -11,11 +11,11 @@ import {
 } from '@/shared/lib/format.ts'
 
 /**
- * The Cost tab (#33, product design §2): the Experiment's spend against its Spending cap, and
+ * The opened "Cost" tile (#33, product design §2): the Experiment's spend against its Spending cap, and
  * where it went: per Agent, per Game and per Move. Every Game counts, Aborted ones too, since
  * their Turns were paid for. The amounts are the API's sums of the stored model calls.
  */
-export function CostTab({ experiment }: Readonly<{ experiment: Experiment }>): ReactElement {
+export function CostDetails({ experiment }: Readonly<{ experiment: Experiment }>): ReactElement {
   const cost = useExperimentCost(experiment.id, experiment.status === 'active')
   if (cost.isError) {
     return (

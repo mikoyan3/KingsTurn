@@ -9,7 +9,8 @@ import { expect, test, type Page } from '@playwright/test'
 async function queueGamePair(page: Page, experiment: string): Promise<void> {
   await page.goto('/experiments')
   await page.getByRole('link', { name: experiment }).click()
-  await page.getByRole('tab', { name: 'Games' }).click()
+  // In the header; a new Experiment also has one in its first tile.
+  await page.getByRole('link', { name: 'Queue Game pairs' }).first().click()
   await page.getByRole('button', { name: 'Queue Game pairs' }).click()
   await expect(page.getByText('Queued 2 Games.')).toBeVisible()
 }
@@ -192,6 +193,29 @@ test('the Game viewer fits a laptop window without page scrolling', async ({ pag
     expect(whiteBox.x + whiteBox.width).toBeLessThanOrEqual(boardBox.x)
     expect(blackBox.x).toBeGreaterThanOrEqual(boardBox.x + boardBox.width)
   }
+})
+
+test('an Experiment fits a laptop window, and its tiles open and close', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await queueGamePair(page, 'Slice 1: native-bare-v2 baseline')
+  await page.getByRole('link', { name: 'Back to overview' }).click()
+  const overview = page.getByRole('list', { name: 'Overview' })
+  // Both Games judged: the tiles then show the most.
+  await expect(overview.getByRole('list', { name: 'Accuracy, 0 to 100' })).toContainText(/\d\.\d/)
+  await expect(overview.getByRole('link', { name: /^Game \d+$/ })).not.toHaveCount(0)
+  expect(await pageOverflow(page)).toEqual({ down: 0, sideways: 0 })
+
+  const tile = overview.getByRole('group', { name: 'Play quality' }).getByRole('link')
+  await tile.click()
+  await expect(page).toHaveURL(/\/quality$/)
+  await expect(page.getByRole('figure', { name: 'Move classes per Agent' })).toBeVisible()
+
+  await page.goBack()
+  await expect(tile).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/quality$/)
+  await page.keyboard.press('Escape')
+  await expect(tile).toBeFocused()
 })
 
 test('a panel keeps its size while its Agent thinks', async ({ page }) => {

@@ -1,4 +1,4 @@
-"""Where the credit went (#33, product design §2): the Spending screen and an Experiment's Cost tab.
+"""Where the credit went (#33, product design §2): the Spending screen and the Cost tile.
 
 Read each time they are asked for, from the stored model calls; nothing is stored. The amounts are
 the same sums the Spending caps check, so a breakdown adds up to the spend it breaks down.
@@ -89,7 +89,7 @@ class GameCost:
 
 @dataclass(frozen=True)
 class ExperimentCost:
-    """The Experiment's Cost tab: its spend against its cap, per Agent, per Game and per Move."""
+    """The Experiment's Cost tile: its spend against its cap, per Agent, per Game and per Move."""
 
     experiment: ExperimentReadModel
     total: CostTally

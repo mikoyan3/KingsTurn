@@ -122,7 +122,7 @@ backend/src/kingsturn/
                  pre-start estimate before it exists, #30); experiment_results (an Experiment's
                  leaderboard and head-to-head matrix, #31; per-phase Accuracy, tool use, tool
                  sequences, Illegal attempts by move number, #32); spending_report (the Spending
-                 screen and an Experiment's Cost tab: where the credit went, #33);
+                 screen and an Experiment's Cost tile: where the credit went, #33);
                  export_bundle (an Experiment as one zip, #34), with export_configuration (its
                  experiment.json) and export_rows (its CSV and JSONL columns); annotated_pgn (a Game
                  as PGN with Evaluations and move classes, #34);
@@ -147,7 +147,7 @@ backend/src/kingsturn/
                  harness_versions (list, read, preview, new version, diff, export), tool_sets (the
                  Tool sets a Harness version can name, with their Tools, #143), results (an
                  Experiment's leaderboard and head-to-head matrix, #31), spending (the Spending
-                 screen's `/spending` and the Cost tab's `/experiments/{id}/cost`, #33), exports (the
+                 screen's `/spending` and the Cost tile's `/experiments/{id}/cost`, #33), exports (the
                  Export bundle `/experiments/{id}/export` and a Game's `/games/{id}/pgn`, #34).
                  game_responses.py: the response models of games, queue and harness_versions (#165).
                  dependencies.py: repositories, clock, Model client and Referee as typed Depends
@@ -220,19 +220,21 @@ frontend/src/
                        full status and Stop / Resume, inside the menu) · api.ts
                        (useQueueStatus: polls while a Game is running or queued; useQueueControl)
     experiments/       index.ts · ExperimentsPage (/experiments: the list) · NewExperimentPage (/experiments/new)
-                       · ExperimentDetailPage (/experiments/:id: tabs Agents, Games, Results, Cost)
+                       · ExperimentDetailPage (/experiments/:id: the overview of tiles;
+                       /experiments/:id/:tile: one tile at full size, #215) · tiles.ts (the tiles
+                       and their addresses) · findings.ts (the tiles' titles by fixed rules, pure) ·
+                       pairings.ts (who played whom, with names and colours)
                        · api.ts (an Experiment, its Games, create, the two pre-start estimates,
                        queue Game pairs, its results, its cost) · status.ts (Experiment and Game
                        status labels, Game count, progress) · standing.ts (the score or leader in
                        words) · components/ExperimentTiles (the Experiments on Home, #214) ·
                        components/ (experiment, Agent and Game columns; QueuePairsForm;
-                       EstimateLine, the pre-start estimate against the caps, #27; CostTab with
-                       costColumns, the spend by Agent and by Game, #33; ResultsTab with
-                       leaderboardColumns, HeadToHeadMatrix and MoveClassChart, #31;
-                       PhaseAccuracyChart, ToolUseHeatmap, ToolSequencesTable,
-                       QualityCostScatter, IllegalByMoveChart, each chart in a ChartFigure with its
-                       data table and downloads, #32) · resultsFormat.ts (how the Results tab
-                       writes its numbers) · chartExport.ts (a chart as a light-theme SVG or PNG)
+                       EstimateLine, the pre-start estimate against the caps, #27; OverviewTiles with
+                       TileBodies, what each tile shows closed; OpenTile, the full-size frame, with
+                       WhoIsAhead, GamesDetails, PlayQuality, ToolUseHeatmap with
+                       ToolSequencesTable, and CostDetails; ExperimentScoreboard, AgentsDrawer,
+                       NextStep, #215; each chart in a ChartFigure with its data table and
+                       downloads, #32) · resultsFormat.ts (how results are written) · chartExport.ts (a chart as a light-theme SVG or PNG)
     spending/          index.ts · SpendingPage (/spending: the global spend against the global
                        cap, by Experiment and by Model, #33) · api.ts (useSpending) · components/
                        (spendColumns: the Experiment and Model tables' columns)
@@ -245,7 +247,9 @@ frontend/src/
                        lib/format.ts (the one display formatter:
                        DD-MM-YYYY dates, 24 h times, USD, grouped numbers) · lib/unreachable.ts
                        (exhaustive switches) · lib/utils.ts · lib/moveClasses.ts (the fixed
-                       move-class symbols; shared since the Results tab, #31) ·
+                       move-class symbols) · lib/modelColours.ts (an Agent's colour) ·
+                       lib/evenlyMatched.ts (the gap in Accuracy that counts as even) ·
+                       components/Scoreboard.tsx (two Agents side by side: Game viewer, Experiment) ·
                        components/Page.tsx (the screen layout: the h1, then the content on a
                        glass panel) · components/ScreenErrorBoundary.tsx (code that could not be
                        loaded on demand) · components/DataTable.tsx (the
@@ -305,6 +309,11 @@ frontend/src/
   and plays it with `usePlayback`, without the ← / → keys. `ExperimentTiles` reads `GET /api/experiments` and,
   for each Experiment with a finished Game, its results. Only the queue and the running Game are polled: the id
   of the running Game is part of the other reads' query keys, so they are read again when it changes.
+- **Experiment detail (#215):** the results' query key holds the number of finished Games, so they are read again
+  when a Game finishes, and every 10 s only while `games_awaiting_evaluation` is above 0. An open tile is the
+  route's optional `:tile`; `FROM_OVERVIEW` in the history entry's state says that closing may go back. The growth
+  is React's `ViewTransition`, with the same name on the tile and on its full size. The page shows
+  `useDeferredValue` of the tile, because React renders a `popstate` (Back, and closing) without a transition.
 - **Top bar (#208):** `AppShell`'s sticky glass bar: the app's name (home), one link with an icon and
   a name per screen (Experiments is current inside an Experiment or a Game), then the queue's
   `QueueMenu` (its state in a word, opening to `QueueStatusLine` with Stop / Resume) and the theme
@@ -313,7 +322,7 @@ frontend/src/
 - **Routing:** nginx falls back to `index.html` for unknown paths, so client routes such as `/compare`
   load directly.
 - **Code splitting (#129, #214):** the `games` feature (the Game viewer and Home's Game) needs Recharts,
-  react-chessboard and chess.js, and an Experiment's Results tab needs Recharts. Home and the Experiment
+  react-chessboard and chess.js, and an Experiment's opened "Who is ahead" and "Play quality" tiles need Recharts. Home and the Experiment
   detail screen load those parts on demand inside the screen; `App.tsx` loads the Game viewer with `React.lazy` inside a `Suspense` whose fallback is a "Loading…"
   status in the app frame (header stays). A `ScreenErrorBoundary` around it catches a chunk that cannot be
   downloaded (a tab left open across a deploy asks for a file that no longer exists): instead of React

@@ -52,6 +52,15 @@ def test_the_leaderboard_counts_results_and_forfeits(played: dict[str, Any]) -> 
     assert (g["forfeits"], l_["forfeits"]) == (1, 0)
 
 
+def test_each_agent_is_named_with_its_model(played: dict[str, Any]) -> None:
+    models = {r["agent"]["name"]: r["agent"]["model"] for r in played["leaderboard"]}
+
+    assert models == {
+        "gpt-4.1-mini · native-bare-v1": "gpt-4.1-mini",
+        "Llama-3.3-70B-Instruct · native-bare-v1": "Llama-3.3-70B-Instruct",
+    }
+
+
 def test_ratings_are_bradley_terry_with_a_pair_bootstrap_interval(played: dict[str, Any]) -> None:
     # L scored 2 of 3. With the virtual draws, theta_G = -theta_L = -t and
     # 2 + 1/2 = 3·sigma(2t) + sigma(t) gives t = 0.29299 by bisection: 1500 ± 400·t/ln 10.

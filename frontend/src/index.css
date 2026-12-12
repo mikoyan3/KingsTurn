@@ -179,11 +179,6 @@
   --chart-3: #f2a600;
   --chart-4: #ee7fac;
   --chart-5: #8a8d9c;
-  /* Game phases (#32): an ordinal one-hue violet ramp, opening light to endgame dark (validated:
-     monotone lightness, light end 2.3:1 on the background). */
-  --phase-opening: #b09de9;
-  --phase-middlegame: #8460d2;
-  --phase-endgame: #572e9d;
   --radius: 0.625rem;
   --sidebar: #f4f4ef;
   --sidebar-foreground: #111114;
@@ -267,9 +262,6 @@
   --chart-3: #d28e05;
   --chart-4: #e24d8b;
   --chart-5: #8a8fb0;
-  --phase-opening: #d4c9fb;
-  --phase-middlegame: #a58de6;
-  --phase-endgame: #7b57c8;
   --move-good: #4a4f6a;
   --sidebar: #181d3d;
   --sidebar-foreground: #ffffff;
@@ -374,6 +366,18 @@
   }
   html {
     @apply font-sans;
+  }
+  /* A tile growing to full size and back (React's ViewTransition, #215). */
+  ::view-transition-group(*) {
+    animation-duration: 350ms;
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+      animation: none !important;
+    }
   }
   h1,
   h2,

@@ -13,15 +13,14 @@ import { tableRows } from '@/test/tableRows.ts'
 
 // The default handlers (`@/test/server.ts`) serve `baselineCost` for `baseline`.
 async function openCost() {
-  window.history.pushState({}, '', `/experiments/${baseline.id}`)
+  window.history.pushState({}, '', `/experiments/${baseline.id}/cost`)
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(<App queryClient={queryClient} />)
-  const user = userEvent.setup()
-  await user.click(await screen.findByRole('tab', { name: 'Cost' }))
+  await screen.findByRole('heading', { level: 2 })
   return queryClient
 }
 
-describe('Experiment cost', () => {
+describe('the opened Cost tile', () => {
   it("shows the Experiment's spend against its cap and its cost per Move", async () => {
     await openCost()
 

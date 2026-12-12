@@ -67,7 +67,8 @@ def _agents(
     The API only queues Games between an Experiment's Agents, but nothing in the schema ties the
     two, and the fit must rate every player of every Game it is given.
     """
-    listed = {row.id: row.name for row in experiment.agents}
+    agents = [ExperimentAgent(row.id, row.name, row.model) for row in experiment.agents]
+    listed = {agent.id for agent in agents}
     unlisted = {
         agent_id
         for game in games
@@ -75,9 +76,11 @@ def _agents(
         if agent_id not in listed
     }
     if unlisted:
-        rows = session.execute(select(AgentRow.id, AgentRow.name).where(AgentRow.id.in_(unlisted)))
-        listed.update(rows.tuples().all())
-    return tuple(ExperimentAgent(agent_id, name) for agent_id, name in listed.items())
+        rows = session.execute(
+            select(AgentRow.id, AgentRow.name, AgentRow.model).where(AgentRow.id.in_(unlisted))
+        )
+        agents.extend(ExperimentAgent(*row) for row in rows.tuples())
+    return tuple(agents)
 
 
 def _is_finished_game_of(experiment_id: UUID) -> ColumnElement[bool]:

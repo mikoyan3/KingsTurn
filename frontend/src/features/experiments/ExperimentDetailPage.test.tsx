@@ -11,8 +11,8 @@ import { nth } from '@/test/nth.ts'
 import { recordRequests, server } from '@/test/server.ts'
 
 // The default handlers (`@/test/server.ts`) serve `baseline` and its Games (`baselineGames`).
-function openBaseline() {
-  window.history.pushState({}, '', `/experiments/${baseline.id}`)
+function openBaseline(tile = '') {
+  window.history.pushState({}, '', `/experiments/${baseline.id}${tile}`)
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(<App queryClient={queryClient} />)
 }
@@ -35,14 +35,11 @@ function acceptQueueing(): unknown[] {
 }
 
 describe('Experiment detail', () => {
-  it('shows the spend against the Spending cap and the Agents with their Harness versions', async () => {
+  it('shows the spend against the Spending cap', async () => {
     openBaseline()
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Baseline' })).toBeInTheDocument()
     expect(screen.getByText('$0.4213 of $10.00', { exact: false })).toBeInTheDocument()
-    const agents = await screen.findByRole('table', { name: 'Agents' })
-    expect(within(agents).getByRole('rowheader', { name: WHITE.name })).toBeInTheDocument()
-    expect(within(agents).getAllByRole('cell', { name: 'baseline v1' })).toHaveLength(2)
   })
 
   it('downloads the Export bundle', async () => {
@@ -55,9 +52,9 @@ describe('Experiment detail', () => {
   })
 
   it('lists the Games, each linking to the Game viewer', async () => {
-    openBaseline()
+    openBaseline('/games')
 
-    await userEvent.click(await screen.findByRole('tab', { name: 'Games' }))
+    await screen.findByRole('form', { name: 'Queue Game pairs' })
 
     const games = await screen.findByRole('table', { name: 'Games' })
     const links = within(games).getAllByRole('link')
@@ -72,9 +69,9 @@ describe('Experiment detail', () => {
   it('queues N Game pairs between two of its Agents', async () => {
     const queued = acceptQueueing()
     const requests = recordRequests()
-    openBaseline()
+    openBaseline('/games')
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('tab', { name: 'Games' }))
+    await screen.findByRole('form', { name: 'Queue Game pairs' })
 
     const pairs = screen.getByLabelText('Game pairs per pairing')
     await user.clear(pairs)
@@ -96,9 +93,9 @@ describe('Experiment detail', () => {
 
   it('queues a round-robin among every Agent by default', async () => {
     const queued = acceptQueueing()
-    openBaseline()
+    openBaseline('/games')
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('tab', { name: 'Games' }))
+    await screen.findByRole('form', { name: 'Queue Game pairs' })
 
     await user.click(screen.getByRole('button', { name: 'Queue Game pairs' }))
 
@@ -111,8 +108,8 @@ describe('Experiment detail', () => {
     onTestFinished(() => {
       vi.useRealTimers()
     })
-    openBaseline()
-    await userEvent.click(await screen.findByRole('tab', { name: 'Games' }))
+    openBaseline('/games')
+    await screen.findByRole('form', { name: 'Queue Game pairs' })
     await screen.findByRole('table', { name: 'Games' })
     const requests = recordRequests()
 
@@ -125,9 +122,9 @@ describe('Experiment detail', () => {
   })
 
   it('does not offer to queue Game pairs in an Experiment of one Agent', async () => {
-    window.history.pushState({}, '', `/experiments/${fresh.id}`)
+    window.history.pushState({}, '', `/experiments/${fresh.id}/games`)
     render(<App queryClient={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
-    await userEvent.click(await screen.findByRole('tab', { name: 'Games' }))
+    await screen.findByRole('form', { name: 'Queue Game pairs' })
 
     expect(screen.getByRole('button', { name: 'Queue Game pairs' })).toBeDisabled()
     expect(screen.getByRole('status', { name: 'Pre-start estimate' })).toHaveTextContent(

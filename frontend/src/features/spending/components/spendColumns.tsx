@@ -8,7 +8,7 @@ const experiment = createColumnHelper<DataTableFeatures, ExperimentSpend>()
 
 /**
  * The spend of each Experiment against its own Spending cap. The Experiment links to its detail
- * screen, whose Cost tab breaks its spend down further. The numeric columns sort.
+ * screen, whose Cost tile breaks its spend down further. The numeric columns sort.
  */
 export const experimentSpendColumns: DataTableColumns<ExperimentSpend> = experiment.columns([
   experiment.accessor('name', {

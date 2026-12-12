@@ -742,9 +742,9 @@ change to these numbers is a new version, recorded here.
 
 ### Where the spend is read (2026-12-09, #33)
 
-The **Spending screen** (`GET /api/spending`) and each Experiment's **Cost tab**
+The **Spending screen** (`GET /api/spending`) and each Experiment's **Cost tile** (a tab before #215)
 (`GET /api/experiments/{id}/cost`) read the same sums of `model_calls.cost_usd` the caps check
-(research design §20). To cite a cost: the Cost tab's per-Agent cost per Move counts **every** Game
+(research design §20). To cite a cost: the Cost tile's per-Agent cost per Move counts **every** Game
 of the Experiment, Aborted ones included, while the leaderboard's (§18) counts finished Games only,
 so the two can differ when a Game was aborted. Either is unknown when a model call had no price.
 
@@ -1134,8 +1134,8 @@ The `format` field of `experiment.json` names the format; any change to a file o
 
 - **Which Games.** Finished and aborted Games are exported in full, in play order. A queued or running
   Game appears only in `experiment.json`'s `games`. **Results count finished Games only** (§18 of the
-  research design), so filter on `game_status == "finished"` to match the Results tab.
-- **Which Evaluations.** Each Game's oldest Evaluation set, the one the Results tab counts. The judgement
+  research design), so filter on `game_status == "finished"` to match the Experiment's screen.
+- **Which Evaluations.** Each Game's oldest Evaluation set, the one the Experiment's screen counts. The judgement
   columns are empty if the Game has none.
 - **Values.** UTF-8; times are ISO 8601 in UTC (`2026-12-09T21:15:39.818612Z`); money is a USD decimal
   string without an exponent; an unknown or absent value is empty in CSV and `null` in JSON; booleans are

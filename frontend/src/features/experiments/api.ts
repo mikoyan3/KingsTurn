@@ -102,42 +102,47 @@ export function useExperiment(experimentId: string): UseQueryResult<Experiment> 
 /**
  * The Experiment's Games, in the order the worker plays them. Re-read every
  * {@link EXPERIMENT_POLL_MS} while `live` (the Experiment is `active`), so statuses and results
- * follow the worker; otherwise only on window focus, so the scale-to-zero API can sleep.
+ * follow the worker; otherwise only on window focus, so the scale-to-zero API can sleep. `live` is
+ * part of the key, so the list is read once more when the last Game ends, as the cost is.
  */
 export function useExperimentGames(
   experimentId: string,
   live: boolean,
 ): UseQueryResult<readonly ExperimentGame[]> {
   return useQuery({
-    queryKey: [...EXPERIMENTS_KEY, experimentId, 'games'],
+    queryKey: [...EXPERIMENTS_KEY, experimentId, 'games', live],
     queryFn: ({ signal }) =>
       getJson(`${experimentPath(experimentId)}/games`, zExperimentGames, signal),
     refetchInterval: live ? EXPERIMENT_POLL_MS : false,
+    placeholderData: keepPreviousData,
   })
 }
 
 /**
- * How often the results are re-read while they can still change. Slower than the Games list: a
- * Game takes minutes, and each read refits the Ratings whenever a Game has finished since.
+ * How often the results are re-read while a finished Game awaits its Evaluation set. Slower than the
+ * Games list: the Referee needs minutes for a Game.
  */
 export const RESULTS_POLL_MS = 10_000
 
 /**
  * The Experiment's leaderboard and head-to-head matrix (`GET /api/experiments/{id}/results`, #31),
- * computed from its finished Games. Re-read every {@link RESULTS_POLL_MS} while `live` (the
- * Experiment is `active`) and while a finished Game still awaits its Evaluation set, which the
- * worker stores just after the Game ends: the Experiment may already be `idle` by then.
+ * computed from its finished Games, so not asked for before there is one. Their number is part of
+ * the key: the results are read again when another Game has finished, and the last ones stay shown
+ * while that read loads. Re-read every {@link RESULTS_POLL_MS} only while a finished Game still
+ * awaits its Evaluation set, which the worker stores after the Game ends: the Experiment may
+ * already be `idle` by then. Also after a failed read, which nothing else would repeat.
  */
-export function useExperimentResults(
-  experimentId: string,
-  live: boolean,
-): UseQueryResult<ExperimentResults> {
+export function useExperimentResults({ id, games }: Experiment): UseQueryResult<ExperimentResults> {
   return useQuery({
-    queryKey: [...EXPERIMENTS_KEY, experimentId, 'results'],
+    queryKey: [...EXPERIMENTS_KEY, id, 'results', games.finished],
     queryFn: ({ signal }) =>
-      getJson(`${experimentPath(experimentId)}/results`, zExperimentResultsResponse, signal),
+      getJson(`${experimentPath(id)}/results`, zExperimentResultsResponse, signal),
+    enabled: games.finished > 0,
+    placeholderData: keepPreviousData,
     refetchInterval: ({ state }) =>
-      live || (state.data?.games_awaiting_evaluation ?? 0) > 0 ? RESULTS_POLL_MS : false,
+      state.status === 'error' || (state.data?.games_awaiting_evaluation ?? 0) > 0
+        ? RESULTS_POLL_MS
+        : false,
   })
 }
 
@@ -177,7 +182,7 @@ export function useHeadToHead(
  */
 export function useStanding({ id, games }: Experiment): UseQueryResult<ExperimentResults> {
   return useQuery({
-    queryKey: [...EXPERIMENTS_KEY, id, 'results', 'standing', games.finished],
+    queryKey: [...EXPERIMENTS_KEY, id, 'results', games.finished],
     queryFn: ({ signal }) =>
       getJson(`${experimentPath(id)}/results`, zExperimentResultsResponse, signal),
     enabled: games.finished > 0,

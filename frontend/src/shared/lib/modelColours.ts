@@ -21,3 +21,17 @@ export function modelColourKey(model: string): ModelColourKey {
 export function modelColour(model: string, tint = false): string {
   return `var(--model-${modelColourKey(model)}${tint ? '-tint' : ''})`
 }
+
+/**
+ * The colour of `agent` beside `others`: its Model's, or the lighter tint unless it is the first
+ * of them (by id, so it never changes) with that Model. `others` may include `agent` itself.
+ */
+export function agentColour(
+  agent: Readonly<{ id: string; model: string }>,
+  others: readonly Readonly<{ id: string; model: string }>[],
+): string {
+  return modelColour(
+    agent.model,
+    others.some(({ id, model }) => model === agent.model && id < agent.id),
+  )
+}

@@ -6,7 +6,7 @@ type Agent = Experiment['agents'][number]
 
 const column = createColumnHelper<DataTableFeatures, Agent>()
 
-/** The Agents tab's columns: each Agent is a Model plus a Harness version (CONTEXT.md). */
+/** The columns of the Agents and their setups: each Agent is a Model plus a Harness version (CONTEXT.md). */
 export const agentColumns: DataTableColumns<Agent> = column.columns([
   column.accessor('name', {
     header: 'Agent',
@@ -20,7 +20,7 @@ export const agentColumns: DataTableColumns<Agent> = column.columns([
   }),
   column.accessor((agent) => agent.harness_version.name, {
     id: 'harness_version',
-    header: 'Harness version',
+    header: 'AI setup',
     enableSorting: false,
   }),
   column.accessor((agent) => agent.harness_version.tool_set, {

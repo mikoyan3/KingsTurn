@@ -40,7 +40,7 @@ export function App({ queryClient }: Readonly<{ queryClient: QueryClient }>): Re
             <Route index element={<HomePage />} />
             <Route path="experiments" element={<ExperimentsPage />} />
             <Route path="experiments/new" element={<NewExperimentPage />} />
-            <Route path="experiments/:experimentId" element={<ExperimentDetailPage />} />
+            <Route path="experiments/:experimentId/:tile?" element={<ExperimentDetailPage />} />
             <Route path="harnesses" element={<HarnessesPage />} />
             <Route path="models" element={<ModelsPage />} />
             <Route path="spending" element={<SpendingPage />} />

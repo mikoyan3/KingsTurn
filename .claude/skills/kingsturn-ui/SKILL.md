@@ -33,7 +33,7 @@ Rules:
 - Outside a feature, import `@/features/<name>`, never a file inside it. Inside a feature, use relative
   paths. `no-restricted-imports` in `eslint.config.js` enforces this, so lint fails otherwise.
 - Load the board and chart libraries on demand only: `games` through `lazy(() => import(...))`, a part with a
-  chart the same way (`ResultsTab`), each in a `ScreenErrorBoundary` (#214). CI checks the built page.
+  chart the same way (`WhoIsAhead`, `PlayQuality`), each in a `ScreenErrorBoundary` (#214). CI checks the built page.
 - No import cycles between features. A new screen is a new feature folder, wired into `app/App.tsx`.
 - Move code to `shared/` only once a second feature needs it (ARCH-6).
 - Lint, types and format are gates (#158): `npm run lint` (type-aware `strictTypeChecked` and the
@@ -192,7 +192,7 @@ differs from the docs, the docs win.
 - **Model colours:** each Lineup Model has one colour everywhere, never a side colour (Agents swap
   sides): `--model-gpt` (gpt-4.1-mini, blue), `--model-llama` (orange), `--model-oss` (gpt-oss,
   teal), `--model-other` for anything else. A second Agent of the same Model gets the `-tint`. Map a
-  Model to its token only with `modelColour` / `modelColourKey` (`src/shared/lib/modelColours.ts`;
+  Model to its token only with `agentColour` (which picks the tint) / `modelColour` (`src/shared/lib/modelColours.ts`;
   Tailwind: `bg-model-gpt`, `text-model-oss-tint`, ...). Always show the
   Agent's name with its colour (light-theme tints are below 3:1); a word or icon, not the colour,
   says who plays White. Validate any change with the `dataviz` validator in both themes.

@@ -12,7 +12,7 @@ const NO_CLASSES = { blunder: 0, mistake: 0, inaccuracy: 0, good: 0, best: 0, gr
 export const baselineResults: ExperimentResults = {
   leaderboard: [
     {
-      agent: { id: BLACK.id, name: BLACK.name },
+      agent: BLACK,
       games: 3,
       wins: 2,
       draws: 0,
@@ -39,7 +39,7 @@ export const baselineResults: ExperimentResults = {
       ],
     },
     {
-      agent: { id: WHITE.id, name: WHITE.name },
+      agent: WHITE,
       games: 3,
       wins: 1,
       draws: 0,
