@@ -18,6 +18,31 @@ Entry template:
 
 ---
 
+## 2026-12-12 — What you changed (#221, spec #207)
+
+**Built:** While a new Harness version is made, a panel lists what differs from its source and warns from two changes on.
+
+**Why this way:**
+
+- **A reminder of the experimental method, not a rule.** Free choice of Tools gave up the ladder's "one step, one known
+  change". The panel gives that back as information; a deliberate new direction may still change several things.
+- **One rule for counting.** Each Tool, text and setting is one change. Choosing a preset can therefore count as several,
+  which is right: the effect of two Tools switched on together cannot be separated.
+- **Compared with the typed text of the limits,** not only with the last valid number, so an emptied field does not look
+  unchanged.
+
+**Surprises / problems:**
+
+- **The seeded `native-bare-v2` would trigger the warning itself:** it raised the Illegal move attempt limit and changed
+  the system prompt to match. Two changes can belong together, which is one more reason not to block.
+
+**AI-assisted development notes:** `/implement`, tests first at the rendered app. Checked in the browser in both themes
+and in a narrow window; no version was saved there.
+
+**Open questions:** should a pair of changes that only make sense together count as one? Not for now: the form cannot know.
+
+---
+
 ## 2026-12-12 — Tools chosen one by one (#220, spec #207)
 
 **Built:** A new Harness version has a switch for every Tool, with the old Tool sets as presets. The list of Tools is

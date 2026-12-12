@@ -1,8 +1,8 @@
 # 0036. Choose a Harness version's Tools one by one
 
-- **Status:** Accepted (the change warning is not built yet, #221)
+- **Status:** Accepted
 - **Date:** 2026-12-10
-- **Issue / PR:** #220
+- **Issue / PR:** #220, #221
 - **Amends:** [ADR-0009](0009-tools-never-expose-engine-judgement.md): a Harness version no longer has to name
   one fixed Tool set. The giveaway rule is unchanged.
 
@@ -44,3 +44,6 @@ so their effects cannot be separated.
   because the previous release adds versions without it during a rollout; such a row is read with the Tools of its
   Tool set. That release cannot play a `custom` version, so a Game of one claimed by it would be aborted. Queue
   the first Games of a custom choice after the rollout is over.
+- **Warned (#221):** the form compares the draft with its source and counts each Tool, each text and each setting as
+  one change; the name and the Change note do not count. The warning is not stored: the comparison of the two versions
+  shows the same differences later.

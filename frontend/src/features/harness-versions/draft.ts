@@ -83,6 +83,15 @@ export function draftFrom(version: HarnessVersion): HarnessDraft {
 /** The text of each Turn budget field as typed: an empty field stays empty, never `0`. */
 export type BudgetText = Readonly<Record<keyof TurnBudget, string>>
 
+/** The Turn budget limits, in the order the form shows them. */
+export const BUDGET_KEYS = [
+  'max_model_calls',
+  'max_output_tokens',
+  'max_illegal_move_attempts',
+  'max_malformed_tool_calls',
+  'max_note_chars',
+] as const satisfies readonly (keyof TurnBudget)[]
+
 /** `value(key)` for each Turn budget limit. */
 function eachLimit<T>(value: (key: keyof TurnBudget) => T): Record<keyof TurnBudget, T> {
   return {

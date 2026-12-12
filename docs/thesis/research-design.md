@@ -1107,7 +1107,7 @@ non-reasoning Models; a second model call after the Move (extra cost, and surely
 
 ## 25. Choosing Tools one by one
 
-**Status:** agreed with the owner on 2026-12-10; built on 2026-12-12 (#220), except the warning (#221). Reverses
+**Status:** agreed with the owner on 2026-12-10; built on 2026-12-12 (#220, the warning #221). Reverses
 the rejection of "free-form tool lists for each Harness" in §6. See [ADR-0036](../adr/0036-tools-are-chosen-one-by-one.md).
 
 **Question:** Does a Harness version name one of the fixed Tool sets, or are its Tools picked individually?
@@ -1122,6 +1122,11 @@ the rejection of "free-form tool lists for each Harness" in §6. See [ADR-0036](
 
 - **As built:** a version stores the list itself, in one fixed order. A list equal to a preset keeps the preset's
   name, any other is called `custom`.
+
+- **What counts as one change (#221):** each Tool switched on or off, each edited text and each changed setting. A
+  preset that switches on two Tools is therefore two changes. The name and the Change note do not count, because no
+  Model reads them. An edited text is one change however much of it was edited: how much a rewording matters cannot
+  be counted, so that stays the researcher's judgement.
 
 **Why:** The owner wants to see which Tools exist and to study single Tools. Under the ladder, the effect of
 `try_move` cannot be separated from that of `get_square_info`, because they only come together.
