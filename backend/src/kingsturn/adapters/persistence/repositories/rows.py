@@ -9,6 +9,7 @@ from kingsturn.domain.harness import (
     ToolCallProtocol,
     TurnBudget,
 )
+from kingsturn.domain.tools import TOOL_PRESETS
 
 NUL = "\x00"
 # SYMBOL FOR NULL: what a NUL character is stored as, since Postgres text rejects NUL (ADR-0017).
@@ -41,6 +42,7 @@ def harness_from_row(row: HarnessVersionRow) -> HarnessVersion:
         turn_message_template=row.turn_message_template,
         no_tool_call_reminder=row.no_tool_call_reminder,
         tool_set=row.tool_set,
+        tools=TOOL_PRESETS[row.tool_set] if row.tools is None else tuple(row.tools),
         tool_call_protocol=ToolCallProtocol(row.tool_call_protocol),
         temperature=row.temperature,
         reasoning_effort=effort,

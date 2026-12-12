@@ -62,6 +62,9 @@ class HarnessVersionRow(Base):
     turn_message_template: Mapped[str] = mapped_column(Text)
     no_tool_call_reminder: Mapped[str] = mapped_column(Text)
     tool_set: Mapped[str] = mapped_column(String(64))
+    # The Tools it offers, in order (#220). NULL only in a row the release before this column wrote
+    # (ADR-0018): its Tools are those of its ``tool_set``.
+    tools: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
     tool_call_protocol: Mapped[str] = mapped_column(String(16))
     temperature: Mapped[float | None] = mapped_column(Float)
     reasoning_effort: Mapped[str | None] = mapped_column(String(16))

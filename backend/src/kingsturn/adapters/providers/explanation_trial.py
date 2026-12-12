@@ -46,7 +46,7 @@ from kingsturn.adapters.providers.foundry import foundry_client
 from kingsturn.adapters.providers.reply_texts import NO_TEXT, reply_texts
 from kingsturn.application.agent_loop import play_turn
 from kingsturn.application.ports.model_client import ModelClient
-from kingsturn.application.ports.tools import SUBMIT_MOVE, ToolServer
+from kingsturn.application.ports.tools import ToolServer
 from kingsturn.config import get_settings
 from kingsturn.domain.harness import (
     Agent,
@@ -59,6 +59,7 @@ from kingsturn.domain.harness import (
 from kingsturn.domain.lineup import LINEUP, LineupModel
 from kingsturn.domain.pricing import CURRENT_PRICE_TABLE
 from kingsturn.domain.sides import side_name
+from kingsturn.domain.tools import SUBMIT_MOVE, TOOL_PRESETS
 from kingsturn.domain.turns import ToolCallValidity, TurnOutcome, TurnRecord
 
 
@@ -236,6 +237,7 @@ def _agent(model: LineupModel, tool_set: str, variant: Variant) -> Agent:
         turn_message_template=TURN_MESSAGE_TEMPLATE,
         no_tool_call_reminder=variant.reminder,
         tool_set=tool_set,
+        tools=TOOL_PRESETS[tool_set],
         tool_call_protocol=variant.protocol,
         temperature=TRIAL_TEMPERATURE,
         reasoning_effort=None,

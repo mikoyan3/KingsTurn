@@ -101,7 +101,7 @@ async def play_turn(
     record = start_turn(agent, board, turn_message, note_received)
     try:
         async with tool_server.open(
-            BoardTurnTools(board, agent.harness.turn_budget.max_note_chars), agent.harness.tool_set
+            BoardTurnTools(board, agent.harness.turn_budget.max_note_chars), agent.harness.tools
         ) as session:
             await _Turn(agent, record, session, model_client, price_table, on_progress, seed).run()
     except Exception as error:

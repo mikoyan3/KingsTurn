@@ -1,6 +1,7 @@
 """Comparing two Harness versions (#28, product design §7: Compare).
 
-The prompts and the template are shown as a side-by-side line diff, the settings as a table.
+The prompts and the template are shown as a side-by-side line diff, the settings as a table, and
+the Tools one by one (ADR-0036).
 
 Lines are matched with ``difflib``. A replaced block is paired line by line as ``changed`` rows;
 what is left over on either side becomes ``removed`` or ``added`` rows with an empty other side.
@@ -12,6 +13,7 @@ from itertools import zip_longest
 from typing import Literal
 
 from kingsturn.domain.harness import HarnessVersion
+from kingsturn.domain.tools import TOOL_ORDER
 
 DiffKind = Literal["same", "changed", "removed", "added"]
 
@@ -49,7 +51,6 @@ TEXT_FIELDS = ("system_prompt", "turn_message_template", "no_tool_call_reminder"
 SETTING_FIELDS = (
     "name",
     "tool_call_protocol",
-    "tool_set",
     "temperature",
     "reasoning_effort",
     "max_model_calls",
@@ -82,10 +83,25 @@ class SettingDiff:
 
 
 @dataclass(frozen=True)
+class ToolDiff:
+    """Whether each side offers a Tool that at least one of them offers."""
+
+    name: str
+    left: bool
+    right: bool
+
+    @property
+    def changed(self) -> bool:
+        return self.left != self.right
+
+
+@dataclass(frozen=True)
 class HarnessComparison:
-    """Two Harness versions compared: a text diff per prompt and template, a table of settings."""
+    """Two Harness versions compared: a text diff per prompt and template, their Tools, a table of
+    settings."""
 
     texts: tuple[TextDiff, ...]
+    tools: tuple[ToolDiff, ...]
     settings: tuple[SettingDiff, ...]
 
 
@@ -100,7 +116,18 @@ def compare(left: HarnessVersion, right: HarnessVersion) -> HarnessComparison:
         for field in TEXT_FIELDS
     )
     old, new = _settings(left), _settings(right)
-    return HarnessComparison(texts, tuple(SettingDiff(f, old[f], new[f]) for f in SETTING_FIELDS))
+    return HarnessComparison(
+        texts,
+        _tools(left.tools, right.tools),
+        tuple(SettingDiff(f, old[f], new[f]) for f in SETTING_FIELDS),
+    )
+
+
+def _tools(left: tuple[str, ...], right: tuple[str, ...]) -> tuple[ToolDiff, ...]:
+    """Every Tool either side offers, in the fixed order; one that no longer exists comes last."""
+    either = {*left, *right}
+    offered = [*(t for t in TOOL_ORDER if t in either), *sorted(either.difference(TOOL_ORDER))]
+    return tuple(ToolDiff(name, name in left, name in right) for name in offered)
 
 
 def _settings(version: HarnessVersion) -> dict[str, Setting]:
@@ -108,7 +135,6 @@ def _settings(version: HarnessVersion) -> dict[str, Setting]:
     return {
         "name": version.name,
         "tool_call_protocol": str(version.tool_call_protocol),
-        "tool_set": version.tool_set,
         "temperature": version.temperature,
         "reasoning_effort": version.reasoning_effort,
         "max_model_calls": budget.max_model_calls,

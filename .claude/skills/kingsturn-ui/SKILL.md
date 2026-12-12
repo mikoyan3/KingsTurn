@@ -106,7 +106,8 @@ Rules:
   headers are buttons, and the `<th>` carries `aria-sort`.
 - Rates are shown per 100 moves or per 100 Turns, labelled with the unit.
 - Heatmaps (Agent × Tool) are tables with a colour-scaled cell background, not charts. "Not offered" is never 0 (#219).
-- Name a Tool with `toolName` (`features/experiments/toolNames.ts`); its real name goes in a tooltip.
+- Name a Tool with `toolName` (`shared/lib/toolNames.ts`); its real name goes in a tooltip. Which Tools exist comes from the
+  API (`useTools`), never from a list in the frontend (#220).
 
 ## Charts
 

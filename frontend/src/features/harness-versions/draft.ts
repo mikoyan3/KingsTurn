@@ -1,6 +1,13 @@
 import type { z } from 'zod'
 import { zNewHarnessVersionRequest } from '@/shared/api/contract.ts'
-import type { HarnessDraft, HarnessVersion, NewHarnessVersion, ToolSet, TurnBudget } from './api.ts'
+import type {
+  HarnessDraft,
+  HarnessVersion,
+  NewHarnessVersion,
+  OfferableTool,
+  ToolSet,
+  TurnBudget,
+} from './api.ts'
 
 const fields = zNewHarnessVersionRequest.shape
 const budgetFields = fields.turn_budget.shape
@@ -23,16 +30,33 @@ export const MAX_LENGTH = {
 }
 
 /**
- * The Tool set select's options: the served sets, after `current` if it is not one of them (the
- * list is loading or failed, or the set is no longer served). Without its own option the browser
- * would show another set than the draft holds.
+ * `tools` with `tool` switched on or off, in the order of `served`. A Tool that is no longer served
+ * stays at the end, so only the researcher removes it.
  */
-export function toolSetOptions(
-  served: readonly ToolSet[] | undefined,
-  current: string,
-): readonly string[] {
-  const names = served?.map(({ name }) => name) ?? []
-  return names.includes(current) ? names : [current, ...names]
+export function withTool(
+  tools: readonly string[],
+  tool: string,
+  isOn: boolean,
+  served: readonly OfferableTool[],
+): string[] {
+  const chosen = isOn ? [...tools, tool] : tools.filter((name) => name !== tool)
+  const names = served.map(({ name }) => name)
+  return [
+    ...names.filter((name) => chosen.includes(name)),
+    ...chosen.filter((name) => !names.includes(name)),
+  ]
+}
+
+/** The preset with exactly these `tools`; `undefined` for a custom choice. */
+export function presetOf(
+  tools: readonly string[],
+  presets: readonly ToolSet[],
+): ToolSet | undefined {
+  return presets.find(
+    (preset) =>
+      preset.tools.length === tools.length &&
+      preset.tools.every(({ name }) => tools.includes(name)),
+  )
 }
 
 /** The name suggested for a version made from `name`: `…-v2` becomes `…-v3`, else `-v2` is added. */
@@ -48,7 +72,7 @@ export function draftFrom(version: HarnessVersion): HarnessDraft {
     system_prompt: version.system_prompt,
     turn_message_template: version.turn_message_template,
     no_tool_call_reminder: version.no_tool_call_reminder,
-    tool_set: version.tool_set,
+    tools: [...version.tools],
     tool_call_protocol: version.tool_call_protocol,
     temperature: version.temperature,
     reasoning_effort: version.reasoning_effort,

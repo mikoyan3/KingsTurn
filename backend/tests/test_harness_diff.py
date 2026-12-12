@@ -1,6 +1,9 @@
 """The side-by-side line diff of two Harness version texts (#28, product design §7: Compare)."""
 
-from kingsturn.domain.harness_diff import DiffRow, side_by_side
+from dataclasses import replace
+
+from game_seats import in_memory_seats
+from kingsturn.domain.harness_diff import DiffRow, ToolDiff, compare, side_by_side
 
 
 def test_identical_texts_are_all_the_same_rows() -> None:
@@ -37,3 +40,13 @@ def test_a_block_replaced_by_more_lines_pairs_what_it_can_and_adds_the_rest() ->
 
 def test_an_empty_text_has_no_lines() -> None:
     assert side_by_side("", "a") == [DiffRow("added", None, "a")]
+
+
+def test_a_tool_that_no_longer_exists_is_still_compared_after_the_others() -> None:
+    v1 = in_memory_seats().white.harness
+    old = replace(v1, tools=("retired_tool", "submit_move"))
+
+    assert compare(old, v1).tools == (
+        ToolDiff("submit_move", left=True, right=True),
+        ToolDiff("retired_tool", left=True, right=False),
+    )

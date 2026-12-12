@@ -16,7 +16,7 @@ from kingsturn.domain.opening_suite import opening_suite
 from kingsturn.domain.pricing import price_table
 from kingsturn.domain.referee import RefereeSettings
 
-EXPORT_FORMAT = "kingsturn.experiment/1"
+EXPORT_FORMAT = "kingsturn.experiment/2"
 """The ``format`` field: bumped if any file or column of the Export bundle changes."""
 
 type Json = str | int | float | bool | list[Json] | dict[str, Json] | None

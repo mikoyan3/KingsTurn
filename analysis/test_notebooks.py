@@ -6,6 +6,8 @@ judged f3 Inaccuracy, e5 Best, g4 Blunder, Qh4# Great. Each Agent played all fou
 """
 
 import csv
+import json
+import zipfile
 from pathlib import Path
 
 import nbformat
@@ -16,9 +18,14 @@ ANALYSIS = Path(__file__).parent
 FIGURE = "move-class-distribution"
 
 
-def run_notebook(name: str, figures: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Run the notebook top to bottom on the sample bundle, writing its figures to ``figures``."""
-    monkeypatch.setenv("KINGSTURN_BUNDLE", str(ANALYSIS / "sample-bundle.zip"))
+SAMPLE = ANALYSIS / "sample-bundle.zip"
+
+
+def run_notebook(
+    name: str, figures: Path, monkeypatch: pytest.MonkeyPatch, bundle: Path = SAMPLE
+) -> None:
+    """Run the notebook top to bottom on ``bundle``, writing its figures to ``figures``."""
+    monkeypatch.setenv("KINGSTURN_BUNDLE", str(bundle))
     monkeypatch.setenv("KINGSTURN_FIGURES", str(figures))
     notebook = nbformat.read(ANALYSIS / name, as_version=4)
     NotebookClient(
@@ -52,3 +59,24 @@ def test_the_same_bundle_gives_the_same_figure_file(
     first, second = (tmp_path / run / f"{FIGURE}.svg" for run in ("first", "second"))
     assert "<svg" in first.read_text(encoding="utf-8")
     assert first.read_bytes() == second.read_bytes()
+
+
+def test_a_bundle_exported_before_the_list_of_tools_still_gives_the_figure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Format 1 is format 2 without ``tools`` in the Harness versions (#220)."""
+    old = tmp_path / "format-1.zip"
+    with zipfile.ZipFile(SAMPLE) as sample, zipfile.ZipFile(old, "w") as bundle:
+        for name in sample.namelist():
+            content = sample.read(name)
+            if name == "experiment.json":
+                experiment = json.loads(content)
+                experiment["format"] = "kingsturn.experiment/1"
+                for version in experiment["harness_versions"]:
+                    del version["tools"]
+                content = json.dumps(experiment).encode()
+            bundle.writestr(name, content)
+
+    run_notebook("move_class_distribution.ipynb", tmp_path, monkeypatch, old)
+
+    assert (tmp_path / f"{FIGURE}.svg").exists()

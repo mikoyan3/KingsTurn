@@ -117,7 +117,7 @@ backend/src/kingsturn/
                  them); game_queue (queueing Games and Game pairs, with seeds and idempotency keys),
                  spending_guard (may the next queued Game start?), game_evaluation (GameEvaluator:
                  a finished Game judged by the Referee), harness_versions (preview, new version),
-                 tool_sets (the Tool sets served, with their Tools);
+                 tool_sets (the Tools served, and the presets with their Tools);
                  experiments (creating an Experiment, reusing or creating its Agents; the
                  pre-start estimate before it exists, #30); experiment_results (an Experiment's
                  leaderboard and head-to-head matrix, #31; per-phase Accuracy, tool use, tool
@@ -146,7 +146,7 @@ backend/src/kingsturn/
                  the Game read model as JSON), queue (Game pairs, their estimate, the queue status,
                  stop and resume), evaluations (evaluate a Game, list its Evaluation sets),
                  harness_versions (list, read, preview, new version, diff, export), tool_sets (the
-                 Tool sets a Harness version can name, with their Tools, #143), results (an
+                 Tools a Harness version can offer, and the presets, #143, #220), results (an
                  Experiment's leaderboard and head-to-head matrix, #31), spending (the Spending
                  screen's `/spending` and the Cost tile's `/experiments/{id}/cost`, #33), exports (the
                  Export bundle `/experiments/{id}/export` and a Game's `/games/{id}/pgn`, #34).
@@ -214,9 +214,9 @@ frontend/src/
                        phases, pure, #209) + usePlayback.ts (its timer, controls and ← / →) ·
                        PlaybackControls, TurnStatus · turnFacts.ts · useReducedMotion.ts · toolCalls.ts
                        (the one-line tool call summary)
-    harness-versions/  index.ts · HarnessesPage · api.ts (Harness version and Tool set hooks, the
-                       TurnBudget type)
-                       · components/ (list, form, preview, comparison) · draft.ts (the form's
+    harness-versions/  index.ts · HarnessesPage · api.ts (Harness version, Tool and preset hooks,
+                       the TurnBudget type) · toolDescriptions.ts (what each Tool does, in plain words)
+                       · components/ (list, form, ToolSwitches, preview, comparison) · draft.ts (the form's
                        draft, checked with the generated NewHarnessVersionRequest schema, #159)
     queue/             index.ts · QueueMenu (the Game queue in the top bar) · QueueStatusLine (its
                        full status and Stop / Resume, inside the menu) · api.ts
@@ -237,8 +237,8 @@ frontend/src/
                        WhoIsAhead, GamesDetails (MiniMatches or rows, with AdvantageLine, #217), PlayQuality, ToolUse (ToolUseHeatmap and
                        ToolRoutines, #219), and CostDetails; ExperimentScoreboard for two Agents,
                        RankedScoreboard for more, #216; AgentsDrawer, NextStep, #215; each chart in a ChartFigure with its data table and
-                       downloads, #32) · resultsFormat.ts (how results are written) · toolNames.ts
-                       (Tools and Tool sequences in plain words) · offeredTools.ts (the Tools each Agent was offered) · chartExport.ts (a chart as a light-theme SVG or PNG)
+                       downloads, #32) · resultsFormat.ts (how results are written) · routineText.ts
+                       (Tool sequences in plain words) · offeredTools.ts (the Tools each Agent was offered) · chartExport.ts (a chart as a light-theme SVG or PNG)
     spending/          index.ts · SpendingPage (/spending: the global spend against the global
                        cap, by Experiment and by Model, #33) · api.ts (useSpending) · components/
                        (spendColumns: the Experiment and Model tables' columns)
@@ -252,6 +252,7 @@ frontend/src/
                        DD-MM-YYYY dates, 24 h times, USD, grouped numbers) · lib/unreachable.ts
                        (exhaustive switches) · lib/utils.ts · lib/moveClasses.ts (the fixed
                        move-class symbols) · lib/modelColours.ts (an Agent's colour) ·
+                       lib/toolNames.ts (the Tools in plain words, and their order) ·
                        lib/evenlyMatched.ts (the gap in Accuracy that counts as even) ·
                        components/GameBoard.tsx (the only react-chessboard user; on demand only, #217) ·
                        components/Scoreboard.tsx (two Agents side by side: Game viewer, Experiment) ·
@@ -558,7 +559,7 @@ sequenceDiagram
     participant G as Game lifecycle
 
     R->>L: play_turn(agent, position, Turn message)
-    L->>S: open MCP session over TurnTools (Tool set)
+    L->>S: open MCP session over TurnTools (the Harness version's Tools)
     S-->>L: tool list → native function definitions
     Note over L: fresh conversation:<br/>system prompt + Turn message
     loop until a move is accepted or a Turn budget limit is reached
@@ -680,22 +681,26 @@ flowchart LR
   Change note, `created_at`). It has no update: a stored version never changes (ADR-0006).
   `SqlConfigurationRepository` implements it; routes take it as `HarnessVersionsDep`.
   `application/harness_versions.py` previews a draft and stores a new version. Preview opens the app's
-  real `ToolServer` for the draft's Tool set on the sample position, so the `text` system prompt lists
+  real `ToolServer` for the draft's Tools on the sample position, so the `text` system prompt lists
   exactly the Tools a Game would offer, and renders the Turn message with `render_turn_message`, as the
   Game runner does. `render_turn_message` turns every error `str.format` can raise into one
   `TurnMessageTemplateError`, so preview (422) and the Game runner (an aborted Turn with an
   `internal_error` event) give the same reason for the same template (#154). Saving first runs the
-  preview, so a draft that could never be played (an unknown Tool set, a template that does not
-  render) is refused before it exists. The side-by-side diff and the
-  settings table are pure domain functions (`domain/harness_diff.py`).
-- **Tool sets (#143).** `GET /api/tool-sets` (`adapters/http/tool_sets.py`) lists every Tool set the
-  app's `ToolServer` serves, in the server's order (the ladder), each with its Tools' names and
-  descriptions. `list_tool_sets` (`application/tool_sets.py`) takes the names from
-  `ToolServer.tool_set_names` and opens a session per set to read its function definitions, so the list
-  is what a Model is offered; the HTTP adapter never imports the MCP adapter, and no database is
-  involved. The Harness version form offers these sets and lists the chosen one's Tools. It always keeps
-  an option for the draft's own Tool set, so a list that is loading, failed or no longer has that set
-  never changes the draft.
+  preview, so a draft that could never be played (no `submit_move`, an unknown or repeated Tool, a
+  template that does not render) is refused before it exists. The side-by-side diff, the
+  Tools that differ and the settings table are pure domain functions (`domain/harness_diff.py`).
+- **Tools and presets (#143, #220, ADR-0036).** `domain/tools.py` holds the Tool names, their fixed order, the
+  presets (`TOOL_PRESETS`, the Tool sets of ADR-0009) and `choose_tools`, which refuses a choice nobody could
+  play, puts the rest in the server's order and names it after the preset it equals, or `custom`. A
+  `HarnessVersion` has both: `tools` is what a Game offers, `tool_set` is the name. They are stored in
+  `harness_versions.tools` (migration `0016`) and `tool_set`; a row without `tools`, which only the release
+  before the column writes, is read with its preset's Tools.
+  `GET /api/tools` lists every Tool of the app's `ToolServer` with its description and whether it is always
+  offered, `GET /api/tool-sets` the presets with their Tools. Both (`application/tool_sets.py`) read the function
+  definitions from a session with every Tool, so they show what a Model is offered; the HTTP adapter never imports
+  the MCP adapter, and no database is involved. The Harness version form has a switch per served Tool and the
+  presets above them. It has its own words for a Tool, but no list of Tools. While the lists load, or if they
+  fail, the draft keeps its Tools; a Tool that is no longer served stays until the researcher switches it off.
 
 ### The Turn in progress (#123, ADR-0024)
 
@@ -797,8 +802,9 @@ are unchanged, and the `MALFORMED` prefix lives next to `run_tool_call`.
 
 The seam, from the outside in:
 
-- **Port (`application/ports/tools.py`):** `ToolServer.open(tools: TurnTools, tool_set)`, and
-  `ToolServer.tool_set_names`, the sets `open` accepts in ladder order (#143). `TurnTools` is
+- **Port (`application/ports/tools.py`):** `ToolServer.open(tools: TurnTools, names)`, which
+  offers the Tools in `names` in that order, and `ToolServer.tool_names`, every Tool `open` accepts in the fixed
+  order (#220). `TurnTools` is
   a Protocol listing the Turn's Tool functions, one per Tool name. The port does not name the concrete
   `BoardTurnTools` (#169 renamed the port from `Toolbox`, a word the glossary avoids, and the class
   after what it is: the Turn's Tools computed from its board).
@@ -810,14 +816,9 @@ The seam, from the outside in:
 - **Adapter (`adapters/mcp/server.py`):** the only code that knows MCP. Each Tool registration receives a
   `report` callable; a Tool passes its outcome to `report`, which keeps it for the session and returns
   its result text as the MCP result. The session returns the kept outcome, so the loop never parses text.
-  The Tool set registry is a parameter of `McpToolServer`; by default it is
-  `standard_tool_sets(lichess_opening_book())`, and tests pass their own Tool set to serve a Tool that is
-  not a move. The standard sets are layered by composition (#22):
-  `observe_tool_set` registers the `bare` Tools and then the Observe Tools, `calculate_tool_set` the
-  `observe` Tools and then the Calculate Tools, so a set never repeats a lower layer's code. The optional
-  layers (#23) are registered the same way after the base set: `memory_layer` (`write_note`) and
-  `book_layer` (`lookup_opening`), giving the twelve names `bare`, `bare+memory`, …,
-  `calculate+memory+book`.
+  Each Tool has its own registration (`serve_get_board`, …), so a session can offer any list of them (#220).
+  The registry is a parameter of `McpToolServer`; by default it is `kingsturn_tools(lichess_opening_book())`,
+  whose order is the fixed order, and tests pass their own to serve a Tool that is not a move.
 - **Notes (#23):** `write_note` returns a `NoteWritten` outcome. The loop records it as a valid call and
   keeps the last Note on the Turn record (`note_written`, `note_truncated`). The Game runner holds each
   side's last Note and passes it into the next Turn of that side only: `TurnSituation.note` makes
@@ -825,8 +826,8 @@ The seam, from the outside in:
   Turns in the runner, never in the Tools, so a Turn's Tools still see only the Game.
 - **Opening book (#23, ADR-0025, amended #168):** `domain/opening_book.py` parses the book's text and
   answers `lookup(board)` by EPD; it reads no files. `adapters/opening_book.py` reads the vendored Lichess
-  files (`adapters/opening_book_data/`) once per process. `McpToolServer` holds that book and its `+book`
-  layer (`book_layer(book)`) passes it to `BoardTurnTools.lookup_opening(book)`, which formats the answer.
+  files (`adapters/opening_book_data/`) once per process. `McpToolServer` holds that book and its `lookup_opening`
+  registration (`serve_lookup_opening(book)`) passes it to `BoardTurnTools.lookup_opening(book)`, which formats the answer.
 - **Chess facts (#168):** `domain/board_facts.py` computes what the Observe and Calculate Tools report
   (`material`, `occurrences`, `attackers` with pins and en passant takers); `domain/sides.py` names a side
   (`color_name` "white" for records, `side_name` "White" for texts). `turn_tools.py` only words them. The

@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 import { agentRows } from '../agentRows.ts'
 import type { Experiment, ExperimentGame, ExperimentResults, LeaderboardRow } from '../api.ts'
 import { matchGames, matchScore, miniMatches } from '../miniMatches.ts'
-import { couldOnlyPlay, useOfferedTools } from '../offeredTools.ts'
+import { couldOnlyPlay, offeredTools } from '../offeredTools.ts'
 import { pairings } from '../pairings.ts'
 import { formatRating } from '../resultsFormat.ts'
 import { gameStatusLabel } from '../status.ts'
@@ -78,9 +78,8 @@ export function ToolsBody({
   experiment,
   results,
 }: Readonly<{ experiment: Experiment; results: ExperimentResults }>): ReactElement {
-  const offered = useOfferedTools(experiment)
-  if (!offered) return <Muted>Loading…</Muted>
-  if (couldOnlyPlay(experiment, offered)) return <OnlyPlayed />
+  if (couldOnlyPlay(experiment)) return <OnlyPlayed />
+  const offered = offeredTools(experiment)
   const rows = agentRows(experiment.agents, results)
   const shown = rows.slice(0, SHOWN)
   const tools = toolsOf(rows, offered)

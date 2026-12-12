@@ -7,6 +7,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- Tools chosen one by one for a new Harness version (#220, ADR-0036). The form lists every Tool with a plain
+  description and its own switch, and the old Tool sets are presets above the list; "Play a move" is always on.
+  A version stores its Tools as a list. A choice equal to a preset keeps its name, any other is `custom`.
+  Existing versions keep their Tools and their name (migration `0016`). `GET /api/tools` lists the Tools,
+  versions are served with `tools`, and `POST /api/harness-versions` and its preview take `tools` instead of
+  `tool_set`. The comparison shows which Tools differ. **The export formats are now `kingsturn.harness-version/2`
+  and `kingsturn.experiment/2`:** both add the list of Tools.
+
 - Tool use and cost tiles in plain words (#219, spec #207). The tool-use tile is a heatmap of calls per Turn with plain
   Tool names ("Check a square"), in one hue and with its numbers. It lists every Tool the Agents were offered,
   unused ones too, and says "not offered" where an Agent did not have a Tool. Opened, it adds each Agent's usual

@@ -41,7 +41,6 @@ from kingsturn.application.ports.model_client import (
     SystemMessage,
     UserMessage,
 )
-from kingsturn.application.ports.tools import SUBMIT_MOVE as SUBMIT_MOVE_TOOL_NAME
 from kingsturn.application.text_protocol import STOP_SEQUENCES, text_system_prompt
 from kingsturn.config import get_settings
 from kingsturn.domain.harness import TurnSituation, render_turn_message
@@ -49,6 +48,7 @@ from kingsturn.domain.lineup import LINEUP, LineupModel
 from kingsturn.domain.pricing import CURRENT_PRICE_TABLE
 from kingsturn.domain.sides import side_name
 from kingsturn.domain.text_tool_calls import MalformedBlock, TextToolCall, parse_reply
+from kingsturn.domain.tools import SUBMIT_MOVE as SUBMIT_MOVE_TOOL_NAME
 
 SUBMIT_MOVE = FunctionDefinition(
     name=SUBMIT_MOVE_TOOL_NAME,

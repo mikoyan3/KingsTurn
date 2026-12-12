@@ -442,6 +442,19 @@ export const zNewExperimentRequest = z.object({
 export type NewExperimentRequest = z.infer<typeof zNewExperimentRequest>
 
 /**
+ * OfferableToolResponse
+ *
+ * One Tool a Harness version can offer.
+ */
+export const zOfferableToolResponse = z.object({
+  name: z.string(),
+  description: z.string(),
+  always_offered: z.boolean(),
+})
+
+export type OfferableToolResponse = z.infer<typeof zOfferableToolResponse>
+
+/**
  * PositionEvaluationResponse
  *
  * An Evaluation: centipawns, or moves to mate (0: checkmated), from the stated side's view.
@@ -705,6 +718,20 @@ export const zToolCallResponse = z.object({
 export type ToolCallResponse = z.infer<typeof zToolCallResponse>
 
 /**
+ * ToolDiffResponse
+ *
+ * A Tool at least one of the versions offers, and whether each of them does.
+ */
+export const zToolDiffResponse = z.object({
+  name: z.string(),
+  left: z.boolean(),
+  right: z.boolean(),
+  changed: z.boolean(),
+})
+
+export type ToolDiffResponse = z.infer<typeof zToolDiffResponse>
+
+/**
  * ToolResponse
  *
  * One Tool, named and described as the Model is told.
@@ -778,7 +805,7 @@ export type ExperimentResultsResponse = z.infer<typeof zExperimentResultsRespons
 /**
  * ToolSetResponse
  *
- * One Tool set a Harness version can name.
+ * One preset: a named Tool set a Harness version can start from.
  */
 export const zToolSetResponse = z.object({
   name: z.string(),
@@ -859,7 +886,7 @@ export const zHarnessDraftRequest = z.object({
   system_prompt: z.string().min(1).max(16000),
   turn_message_template: z.string().min(1).max(4000),
   no_tool_call_reminder: z.string().min(1).max(1000),
-  tool_set: z.string().min(1).max(64),
+  tools: z.array(z.string().max(64)),
   tool_call_protocol: z.enum(['native', 'text']),
   temperature: z.number().gte(0).lte(2).nullable(),
   reasoning_effort: z.enum(['low', 'medium', 'high']).nullable(),
@@ -882,7 +909,7 @@ export const zNewHarnessVersionRequest = z.object({
   system_prompt: z.string().min(1).max(16000),
   turn_message_template: z.string().min(1).max(4000),
   no_tool_call_reminder: z.string().min(1).max(1000),
-  tool_set: z.string().min(1).max(64),
+  tools: z.array(z.string().max(64)),
   tool_call_protocol: z.enum(['native', 'text']),
   temperature: z.number().gte(0).lte(2).nullable(),
   reasoning_effort: z.enum(['low', 'medium', 'high']).nullable(),
@@ -920,6 +947,7 @@ export const zHarnessVersionEntryResponse = z.object({
   turn_message_template: z.string(),
   no_tool_call_reminder: z.string(),
   tool_set: z.string(),
+  tools: z.array(z.string()),
   tool_call_protocol: zToolCallProtocol,
   temperature: z.number().nullable(),
   reasoning_effort: z.enum(['low', 'medium', 'high']).nullable(),
@@ -934,12 +962,13 @@ export type HarnessVersionEntryResponse = z.infer<typeof zHarnessVersionEntryRes
 /**
  * HarnessDiffResponse
  *
- * Two versions compared: a line diff per prompt and template, a table of settings.
+ * Two versions compared: a line diff per prompt and template, their Tools, the settings.
  */
 export const zHarnessDiffResponse = z.object({
   left: zHarnessVersionEntryResponse,
   right: zHarnessVersionEntryResponse,
   texts: z.array(zTextDiffResponse),
+  tools: z.array(zToolDiffResponse),
   settings: z.array(zSettingDiffResponse),
 })
 
@@ -957,6 +986,7 @@ export const zHarnessVersionExportResponse = z.object({
   turn_message_template: z.string(),
   no_tool_call_reminder: z.string(),
   tool_set: z.string(),
+  tools: z.array(z.string()),
   tool_call_protocol: zToolCallProtocol,
   temperature: z.number().nullable(),
   reasoning_effort: z.enum(['low', 'medium', 'high']).nullable(),
@@ -964,7 +994,7 @@ export const zHarnessVersionExportResponse = z.object({
   based_on_id: z.uuid().nullable(),
   change_note: z.string().nullable(),
   created_at: z.iso.datetime({ offset: true }),
-  format: z.literal('kingsturn.harness-version/1'),
+  format: z.literal('kingsturn.harness-version/2'),
 })
 
 export type HarnessVersionExportResponse = z.infer<typeof zHarnessVersionExportResponse>
@@ -981,6 +1011,7 @@ export const zHarnessVersionResponse = z.object({
   turn_message_template: z.string(),
   no_tool_call_reminder: z.string(),
   tool_set: z.string(),
+  tools: z.array(z.string()),
   tool_call_protocol: zToolCallProtocol,
   temperature: z.number().nullable(),
   reasoning_effort: z.enum(['low', 'medium', 'high']).nullable(),

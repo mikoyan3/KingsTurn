@@ -2,7 +2,7 @@ import type { ReactElement } from 'react'
 import type { AgentRow } from '../agentRows.ts'
 import type { OfferedTools } from '../offeredTools.ts'
 import { formatDecimal } from '../resultsFormat.ts'
-import { toolName } from '../toolNames.ts'
+import { toolName } from '@/shared/lib/toolNames.ts'
 import { callRate } from '../toolUse.ts'
 import { cn } from '@/shared/lib/utils.ts'
 import {

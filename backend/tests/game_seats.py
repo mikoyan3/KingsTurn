@@ -69,6 +69,7 @@ def in_memory_seats() -> Seats:
         turn_message_template=seed.TURN_MESSAGE_TEMPLATE,
         no_tool_call_reminder=seed.NO_TOOL_CALL_REMINDER,
         tool_set="bare",
+        tools=("submit_move",),
         tool_call_protocol=ToolCallProtocol.NATIVE,
         temperature=1.0,
         reasoning_effort=None,

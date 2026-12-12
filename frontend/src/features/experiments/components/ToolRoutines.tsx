@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react'
 import type { AgentRow } from '../agentRows.ts'
 import type { LeaderboardRow } from '../api.ts'
-import { routineText } from '../toolNames.ts'
+import { routineText } from '../routineText.ts'
 import { formatNumber, formatShare } from '@/shared/lib/format.ts'
 
 /**

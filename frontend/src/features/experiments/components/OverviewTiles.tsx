@@ -3,7 +3,6 @@ import { Maximize2 } from 'lucide-react'
 import { ViewTransition, type ReactElement, type ReactNode } from 'react'
 import type { Experiment, ExperimentGame, ExperimentResults } from '../api.ts'
 import { tileTitle } from '../findings.ts'
-import { useOfferedTools } from '../offeredTools.ts'
 import { TILES, tileLinkId, type TileSlug } from '../tiles.ts'
 import { NextStep } from './NextStep.tsx'
 import { OpenTileLink } from './OpenTileLink.tsx'
@@ -21,10 +20,9 @@ interface TileContent {
  * main finding. A whole tile is one link that opens it to full size.
  */
 export function OverviewTiles(content: Readonly<TileContent>): ReactElement {
-  const offered = useOfferedTools(content.experiment)
   const tiles = TILES.map((tile) => ({
     ...tile,
-    title: tileTitle(tile.slug, content.experiment, content.results.data, offered),
+    title: tileTitle(tile.slug, content.experiment, content.results.data),
   }))
   return (
     <ul

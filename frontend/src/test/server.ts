@@ -9,11 +9,11 @@ import { healthy } from './fixtures/health.ts'
 import { lineup } from './fixtures/models.ts'
 import { idleQueue } from './fixtures/queue.ts'
 import { baselineCost, spending } from './fixtures/spending.ts'
-import { toolSets } from './fixtures/toolSets.ts'
+import { tools, toolSets } from './fixtures/toolSets.ts'
 
 /**
  * The API every test starts from: healthy, with an idle queue, no finished Game for Home, two Experiments (the recorded Game's,
- * with its Games, and a new one), two Harness versions, two Tool sets and a Model lineup. A test overrides only what differs with `server.use(...)`;
+ * with its Games, and a new one), two Harness versions, the Tools with their presets and a Model lineup. A test overrides only what differs with `server.use(...)`;
  * `setup.ts` resets the overrides after each test. Paths are relative: MSW resolves them against jsdom's
  * `location`, as the browser resolves the app's same-origin `/api/...` requests.
  */
@@ -49,6 +49,7 @@ export const defaultHandlers = [
   http.get('/api/harness-versions', () => HttpResponse.json([v1, v2])),
   http.get('/api/models', () => HttpResponse.json(lineup)),
   http.get('/api/tool-sets', () => HttpResponse.json(toolSets)),
+  http.get('/api/tools', () => HttpResponse.json(tools)),
 ]
 
 /** The mocked network of every test (`setup.ts` starts it). A request no handler answers fails. */

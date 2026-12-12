@@ -9,6 +9,7 @@ const HARNESS_VERSION = {
   turn_message_template: 'Position (FEN): {fen}',
   no_tool_call_reminder: 'Call the submit_move tool.',
   tool_set: 'observe',
+  tools: ['submit_move', 'get_board', 'get_legal_moves'],
   tool_call_protocol: 'native',
   temperature: 1,
   reasoning_effort: null,

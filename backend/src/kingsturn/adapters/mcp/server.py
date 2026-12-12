@@ -4,8 +4,8 @@ One server per Turn, bound to that Turn's Tools. The loop talks to it as an MCP 
 list it gets back becomes the native function definitions offered to the Model. Tool descriptions
 are part of the Tool set's version (docs/thesis/experiments.md).
 
-The Tool sets are layers (ADR-0009): ``bare`` is Core, ``observe`` adds the Observe Tools and
-``calculate`` adds the Calculate Tools to those. The same server can also run standalone over stdio
+Each Tool is registered by itself, so a session can offer any list of them (ADR-0036); the presets
+are lists in ``domain/tools.py``. The same server can also run standalone over stdio
 (``python -m kingsturn.adapters.mcp``) for an external MCP client.
 
 MCP carries only text, so each served Tool hands its Tool call outcome to ``report``, which keeps
@@ -13,7 +13,7 @@ the outcome for the session and returns its text as the MCP result. The session 
 outcome itself, so the Agent loop never parses result text.
 """
 
-from collections.abc import AsyncIterator, Callable, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from typing import Annotated, Any
 
@@ -25,7 +25,10 @@ from pydantic import Field
 from kingsturn.adapters.opening_book import lichess_opening_book
 from kingsturn.application.ports.json_value import JsonObject
 from kingsturn.application.ports.model_client import FunctionDefinition
-from kingsturn.application.ports.tools import (
+from kingsturn.application.ports.tools import ServerRefusal, TurnTools
+from kingsturn.application.tool_call_outcome import ToolCallOutcome
+from kingsturn.domain.opening_book import OpeningBook
+from kingsturn.domain.tools import (
     GET_BOARD,
     GET_GAME_STATE,
     GET_LEGAL_MOVES,
@@ -35,11 +38,7 @@ from kingsturn.application.ports.tools import (
     SUBMIT_MOVE,
     TRY_MOVE,
     WRITE_NOTE,
-    ServerRefusal,
-    TurnTools,
 )
-from kingsturn.application.tool_call_outcome import ToolCallOutcome
-from kingsturn.domain.opening_book import OpeningBook
 
 SUBMIT_MOVE_DESCRIPTION = (
     "Submit your chess move in SAN (e.g. Nf3) or UCI (e.g. g1f3). "
@@ -49,11 +48,11 @@ SUBMIT_MOVE_DESCRIPTION = (
 Report = Callable[[ToolCallOutcome], str]
 """Keeps a Tool call outcome for the session and returns the text the Model is told."""
 
-ToolSet = Callable[[MCPServer, TurnTools, Report], None]
-"""Registers the Tools of one Tool set on a server, bound to one Turn's Tools."""
+ServeTool = Callable[[MCPServer, TurnTools, Report], None]
+"""Registers one Tool on a server, bound to one Turn's Tools."""
 
 
-def bare_tool_set(server: MCPServer, tools: TurnTools, report: Report) -> None:
+def serve_submit_move(server: MCPServer, tools: TurnTools, report: Report) -> None:
     @server.tool(name=SUBMIT_MOVE, description=SUBMIT_MOVE_DESCRIPTION)
     def submit_move(move: Annotated[str, Field(description="The move in SAN or UCI.")]) -> str:
         return report(tools.submit_move(move))
@@ -74,23 +73,27 @@ GET_GAME_STATE_DESCRIPTION = (
 )
 
 
-def observe_tool_set(server: MCPServer, tools: TurnTools, report: Report) -> None:
-    bare_tool_set(server, tools, report)
-
+def serve_get_board(server: MCPServer, tools: TurnTools, report: Report) -> None:
     @server.tool(name=GET_BOARD, description=GET_BOARD_DESCRIPTION)
     def get_board() -> str:
         return report(tools.get_board())
 
+
+def serve_get_legal_moves(server: MCPServer, tools: TurnTools, report: Report) -> None:
     @server.tool(name=GET_LEGAL_MOVES, description=GET_LEGAL_MOVES_DESCRIPTION)
     def get_legal_moves(
         square: Annotated[str, Field(description=SQUARE_FILTER_DESCRIPTION)] = "",
     ) -> str:
         return report(tools.get_legal_moves(square))
 
+
+def serve_get_move_history(server: MCPServer, tools: TurnTools, report: Report) -> None:
     @server.tool(name=GET_MOVE_HISTORY, description=GET_MOVE_HISTORY_DESCRIPTION)
     def get_move_history() -> str:
         return report(tools.get_move_history())
 
+
+def serve_get_game_state(server: MCPServer, tools: TurnTools, report: Report) -> None:
     @server.tool(name=GET_GAME_STATE, description=GET_GAME_STATE_DESCRIPTION)
     def get_game_state() -> str:
         return report(tools.get_game_state())
@@ -108,13 +111,13 @@ GET_SQUARE_INFO_DESCRIPTION = (
 )
 
 
-def calculate_tool_set(server: MCPServer, tools: TurnTools, report: Report) -> None:
-    observe_tool_set(server, tools, report)
-
+def serve_try_move(server: MCPServer, tools: TurnTools, report: Report) -> None:
     @server.tool(name=TRY_MOVE, description=TRY_MOVE_DESCRIPTION)
     def try_move(move: Annotated[str, Field(description="The move in SAN or UCI.")]) -> str:
         return report(tools.try_move(move))
 
+
+def serve_get_square_info(server: MCPServer, tools: TurnTools, report: Report) -> None:
     @server.tool(name=GET_SQUARE_INFO, description=GET_SQUARE_INFO_DESCRIPTION)
     def get_square_info(
         square: Annotated[str, Field(description="The square, e.g. e4.")],
@@ -129,7 +132,7 @@ WRITE_NOTE_DESCRIPTION = (
 )
 
 
-def memory_layer(server: MCPServer, tools: TurnTools, report: Report) -> None:
+def serve_write_note(server: MCPServer, tools: TurnTools, report: Report) -> None:
     @server.tool(name=WRITE_NOTE, description=WRITE_NOTE_DESCRIPTION)
     def write_note(text: Annotated[str, Field(description="The note.")]) -> str:
         return report(tools.write_note(text))
@@ -141,8 +144,8 @@ LOOKUP_OPENING_DESCRIPTION = (
 )
 
 
-def book_layer(book: OpeningBook) -> ToolSet:
-    """The ``+book`` layer, looking positions up in ``book`` (loaded at the edge, ADR-0025)."""
+def serve_lookup_opening(book: OpeningBook) -> ServeTool:
+    """Registers ``lookup_opening`` over ``book`` (loaded at the edge, ADR-0025)."""
 
     def register(server: MCPServer, tools: TurnTools, report: Report) -> None:
         @server.tool(name=LOOKUP_OPENING, description=LOOKUP_OPENING_DESCRIPTION)
@@ -152,55 +155,30 @@ def book_layer(book: OpeningBook) -> ToolSet:
     return register
 
 
-def _with_layers(base: ToolSet, *layers: ToolSet) -> ToolSet:
-    """``base`` with the optional ``layers`` added after its Tools, in the order given."""
-
-    def register(server: MCPServer, tools: TurnTools, report: Report) -> None:
-        base(server, tools, report)
-        for layer in layers:
-            layer(server, tools, report)
-
-    return register
-
-
-BASE_TOOL_SETS: Mapping[str, ToolSet] = {
-    "bare": bare_tool_set,
-    "observe": observe_tool_set,
-    "calculate": calculate_tool_set,
-}
-
-
-def optional_layers(book: OpeningBook) -> Mapping[str, tuple[ToolSet, ...]]:
-    """The optional layers by Tool set suffix; the ``+book`` layer looks up ``book``."""
+def kingsturn_tools(book: OpeningBook) -> Mapping[str, ServeTool]:
+    """Every KingsTurn Tool by name, in the fixed order a Model is offered them."""
     return {
-        "": (),
-        "+memory": (memory_layer,),
-        "+book": (book_layer(book),),
-        "+memory+book": (memory_layer, book_layer(book)),
+        SUBMIT_MOVE: serve_submit_move,
+        GET_BOARD: serve_get_board,
+        GET_LEGAL_MOVES: serve_get_legal_moves,
+        GET_MOVE_HISTORY: serve_get_move_history,
+        GET_GAME_STATE: serve_get_game_state,
+        TRY_MOVE: serve_try_move,
+        GET_SQUARE_INFO: serve_get_square_info,
+        WRITE_NOTE: serve_write_note,
+        LOOKUP_OPENING: serve_lookup_opening(book),
     }
-
-
-def standard_tool_sets(book: OpeningBook) -> Mapping[str, ToolSet]:
-    """Every Tool set: each base set alone, and with the optional layers (ADR-0009)."""
-    return {
-        f"{name}{suffix}": _with_layers(base, *layers)
-        for name, base in BASE_TOOL_SETS.items()
-        for suffix, layers in optional_layers(book).items()
-    }
-
-
-TOOL_SET_NAMES = tuple(standard_tool_sets(OpeningBook(())))
-"""The standard Tool sets' names, which do not depend on the book (so an empty one serves here)."""
 
 
 def build_server(
-    tools: TurnTools, tool_set: str, tool_sets: Mapping[str, ToolSet], report: Report
+    tools: TurnTools, names: Sequence[str], served: Mapping[str, ServeTool], report: Report
 ) -> MCPServer:
-    """An MCP server exposing the Tools of ``tool_set``, bound to one Turn."""
-    if tool_set not in tool_sets:
-        raise ValueError(f"Unknown Tool set: {tool_set}")
+    """An MCP server exposing the Tools in ``names``, in that order, bound to one Turn."""
+    if unknown := [name for name in names if name not in served]:
+        raise ValueError(f"Unknown Tool: {', '.join(unknown)}")
     server = MCPServer("kingsturn")
-    tool_sets[tool_set](server, tools, report)
+    for name in names:
+        served[name](server, tools, report)
     return server
 
 
@@ -235,29 +213,27 @@ class McpToolSession:
 class McpToolServer:
     """``ToolServer`` backed by the in-process KingsTurn MCP server.
 
-    ``tool_sets`` maps each Tool set name to the registration of its Tools; the default is the
-    KingsTurn Tool sets over the vendored Opening book (read here, at the edge, once per process),
-    and tests pass their own to serve a Tool set the Game never uses.
+    ``served`` maps each Tool name to its registration; the default is the KingsTurn Tools over the
+    vendored Opening book (read here, at the edge, once per process), and tests pass their own to
+    serve a Tool no Game uses.
     """
 
-    def __init__(self, tool_sets: Mapping[str, ToolSet] | None = None) -> None:
-        self._tool_sets = (
-            standard_tool_sets(lichess_opening_book()) if tool_sets is None else tool_sets
-        )
+    def __init__(self, served: Mapping[str, ServeTool] | None = None) -> None:
+        self._served = kingsturn_tools(lichess_opening_book()) if served is None else served
 
     @property
-    def tool_set_names(self) -> tuple[str, ...]:
-        return tuple(self._tool_sets)
+    def tool_names(self) -> tuple[str, ...]:
+        return tuple(self._served)
 
     @asynccontextmanager
-    async def open(self, tools: TurnTools, tool_set: str) -> AsyncIterator[McpToolSession]:
+    async def open(self, tools: TurnTools, names: Sequence[str]) -> AsyncIterator[McpToolSession]:
         outcomes: list[ToolCallOutcome] = []
 
         def report(outcome: ToolCallOutcome) -> str:
             outcomes.append(outcome)
             return outcome.result
 
-        server = build_server(tools, tool_set, self._tool_sets, report)
+        server = build_server(tools, names, self._served, report)
         async with Client(server) as client:
             listed = await client.list_tools()
             functions = tuple(

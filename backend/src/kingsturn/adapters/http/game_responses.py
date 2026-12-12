@@ -68,7 +68,10 @@ class HarnessVersionResponse(_Response):
     system_prompt: str
     turn_message_template: str
     no_tool_call_reminder: str
-    tool_set: str
+    tool_set: str = Field(description="The preset its Tools equal, or `custom` (ADR-0036).")
+    tools: list[str] = Field(
+        description="The Tools it offers, in the order the Model is offered them."
+    )
     tool_call_protocol: ToolCallProtocol
     temperature: float | None
     reasoning_effort: ReasoningEffort | None
@@ -83,6 +86,7 @@ class HarnessVersionResponse(_Response):
             turn_message_template=version.turn_message_template,
             no_tool_call_reminder=version.no_tool_call_reminder,
             tool_set=version.tool_set,
+            tools=list(version.tools),
             tool_call_protocol=version.tool_call_protocol,
             temperature=version.temperature,
             reasoning_effort=version.reasoning_effort,

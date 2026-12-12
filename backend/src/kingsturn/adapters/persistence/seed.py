@@ -122,6 +122,7 @@ def _seed(
             turn_message_template=TURN_MESSAGE_TEMPLATE,
             no_tool_call_reminder=NO_TOOL_CALL_REMINDER,
             tool_set="bare",
+            tools=["submit_move"],
             tool_call_protocol="native",
             temperature=1.0,
             reasoning_effort=None,

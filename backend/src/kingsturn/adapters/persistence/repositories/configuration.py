@@ -75,6 +75,7 @@ class SqlConfigurationRepository:
             "turn_message_template": version.turn_message_template,
             "no_tool_call_reminder": version.no_tool_call_reminder,
             "tool_set": version.tool_set,
+            "tools": list(version.tools),
             "tool_call_protocol": str(version.tool_call_protocol),
             "temperature": version.temperature,
             "reasoning_effort": version.reasoning_effort,
