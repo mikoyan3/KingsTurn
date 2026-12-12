@@ -6,7 +6,6 @@ import { isGameLive, type Game } from './api/game.ts'
 import { gamePgnUrl, useGame } from './api/games.ts'
 import { AgentPanel } from './components/AgentPanel.tsx'
 import { DetailsDrawer } from './components/DetailsDrawer.tsx'
-import { GameBoard } from './components/GameBoard.tsx'
 import { GameSummary } from './components/GameSummary.tsx'
 import { MoveList } from './components/MoveList.tsx'
 import { Scoreboard } from './components/Scoreboard.tsx'
@@ -20,14 +19,14 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/shared/ui
 import { ChevronRight } from 'lucide-react'
 import { formatDateTime, formatNumber } from '@/shared/lib/format.ts'
 import { cn } from '@/shared/lib/utils.ts'
+import { PlaybackBoard } from './components/PlaybackBoard.tsx'
 import { PlaybackControls } from './components/PlaybackControls.tsx'
 import { ThinkingStatus, TurnDecision, TurnStatement } from './components/TurnStatus.tsx'
 import { turnWords } from './steps.ts'
-import { agentColour, liveTurn, sideLabel, thinkingMs, type Side } from './turnFacts.ts'
+import { liveTurn, sideLabel, thinkingMs, type Side } from './turnFacts.ts'
 import { isTurnComplete, lastShownTurn } from './playback.ts'
-import { attemptArrow, moveLabel, replayGame, uciSquares } from './replay.ts'
+import { moveLabel, replayGame, uciSquares } from './replay.ts'
 import { usePlayback } from './usePlayback.ts'
-import { useReducedMotion } from './useReducedMotion.ts'
 
 /** Watch and replay one Game, with the trace of each Turn (product design §3–4). */
 export function GameViewerPage(): ReactElement {
@@ -55,7 +54,6 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
   if (!endSeen && game.status === 'finished' && controls.behind === 0) setEndSeen(true)
   const [place, setPlace] = useState<'verdict' | 'turns' | null>(null)
   const showVerdict = (place ?? (endSeen ? 'verdict' : 'turns')) === 'verdict'
-  const reducedMotion = useReducedMotion()
   const experiments = useExperiments()
   const agents = experiments.data?.find(({ id }) => id === game.experiment_id)?.agents
   const evaluationSets = useEvaluationSets(game.id, game.status === 'finished')
@@ -76,14 +74,11 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
     : undefined
   const bestMove = showBestMove && judged ? uciSquares(judged.best_move_uci) : null
 
-  // While a Turn is played, its tool calls appear one step at a time and all stay for its reason; an
-  // Illegal move attempt is a red arrow during its own step only.
+  // While a Turn is played, its tool calls appear one step at a time and all stay for its reason.
   const playing = !complete && focus ? focus.turn : undefined
   const { phase } = playback
   const stepsShown =
     phase.kind === 'step' ? phase.shown : phase.kind === 'reason' ? Number.POSITIVE_INFINITY : 0
-  const currentStep = phase.kind === 'step' ? playing?.tool_calls[phase.shown - 1] : undefined
-  const stepArrow = playing && currentStep ? attemptArrow(playing, currentStep) : null
   // The Turn in progress is shown once the playback has caught up, so live really is live.
   const inProgress = controls.behind === 0 ? liveTurn(game) : null
 
@@ -135,24 +130,7 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
       <div className="grid min-h-0 grid-cols-2 gap-3 max-sm:grid-cols-1 fit:flex-1 fit:grid-cols-[minmax(15rem,1fr)_min(46vw,calc(100svh_-_20.5rem))_minmax(15rem,1fr)] fit:grid-rows-[minmax(0,1fr)_auto]">
         <div className="col-span-full flex items-center justify-center fit:col-span-1 fit:col-start-2 fit:row-start-1 fit:[container-type:size]">
           <div className="w-full max-w-[32rem] fit:w-[min(100cqw,100cqh)] fit:max-w-none">
-            <GameBoard
-              fen={shown?.fen ?? game.start_fen}
-              lastMove={shown?.lastMove ?? null}
-              ghostArrows={complete ? (focus?.ghostArrows ?? []) : stepArrow ? [stepArrow] : []}
-              bestMove={bestMove}
-              moveMark={
-                shown?.lastMove
-                  ? {
-                      ...shown.lastMove,
-                      colour: agentColour(game, shown.turn.color),
-                      piece: shown.movedPiece,
-                      animate: complete && playback.phase.kind === 'move',
-                      speed: playback.speed,
-                    }
-                  : null
-              }
-              reducedMotion={reducedMotion}
-            />
+            <PlaybackBoard game={game} moves={moves} playback={playback} bestMove={bestMove} />
           </div>
         </div>
         <div className="glass-panel col-span-full flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3 lg:flex-nowrap fit:row-start-2">

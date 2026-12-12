@@ -151,19 +151,18 @@ class SqlConfigurationRepository:
                 statement = statement.where(
                     after_row(session, GameRow.id, after, order, within=of_experiment)
                 )
-            return [
-                GameSummary(
-                    id=game.id,
-                    white_agent_id=game.white_agent.id,
-                    white_agent_name=game.white_agent.name,
-                    black_agent_id=game.black_agent.id,
-                    black_agent_name=game.black_agent.name,
-                    status=GameStatus(game.status),
-                    result=game.result,
-                    termination=game.termination,
-                )
-                for game in session.scalars(statement)
-            ]
+            return [_game_summary(game) for game in session.scalars(statement)]
+
+    def latest_finished_game(self) -> GameSummary | None:
+        with self._sessions() as session:
+            game = session.scalars(
+                select(GameRow)
+                .where(GameRow.status == str(GameStatus.FINISHED))
+                # Games are claimed in queue order, so it settles two finished at the same instant.
+                .order_by(GameRow.finished_at.desc(), GameRow.queue_number.desc())
+                .limit(1)
+            ).first()
+            return None if game is None else _game_summary(game)
 
     def list_experiments(
         self, *, after: UUID | None = None, limit: int | None = None
@@ -180,6 +179,19 @@ class SqlConfigurationRepository:
             if after is not None:
                 statement = statement.where(after_row(session, ExperimentRow.id, after, order))
             return _experiment_read_models(session, list(session.scalars(statement)))
+
+
+def _game_summary(game: GameRow) -> GameSummary:
+    return GameSummary(
+        id=game.id,
+        white_agent_id=game.white_agent.id,
+        white_agent_name=game.white_agent.name,
+        black_agent_id=game.black_agent.id,
+        black_agent_name=game.black_agent.name,
+        status=GameStatus(game.status),
+        result=game.result,
+        termination=game.termination,
+    )
 
 
 _EXPERIMENT_NAME_CONSTRAINT = "experiments_name_key"

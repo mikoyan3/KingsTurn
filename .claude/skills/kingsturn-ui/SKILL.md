@@ -17,10 +17,11 @@ fonts, board arrows, Results views), §11 wins. Update the rule here in the PR t
 
 `frontend/src/` is organised by feature (ARCH-2; map in `docs/architecture/README.md`):
 
-- `app/`: `main.tsx`, `App.tsx` (providers, routes), the app shell, `ScreenErrorBoundary`, API status.
+- `app/`: `main.tsx`, `App.tsx` (providers, routes), the app shell, API status.
 - `features/<feature>/`: everything one feature owns: its screen (`<Name>Page.tsx`), its API hooks
   (`api.ts`, or `api/` when there are several), `components/`, helpers, and the tests next to the code
-  they test. Today: `games`, `harness-versions`, `queue`, `experiments`, `models`.
+  they test. Today: `home`, `games`, `harness-versions`, `queue`, `experiments`, `models`,
+  `spending`.
 - `shared/`: the fetch client (`api/client.ts`), the generated API contract (`api/contract.ts`),
   `lib/format.ts`, `lib/utils.ts`, the `Page` layout (`components/Page.tsx`) and the shadcn
   primitives (`ui/`).
@@ -31,6 +32,8 @@ Rules:
 - Each feature has an `index.ts`: its only public surface. Export only what other code uses.
 - Outside a feature, import `@/features/<name>`, never a file inside it. Inside a feature, use relative
   paths. `no-restricted-imports` in `eslint.config.js` enforces this, so lint fails otherwise.
+- Load the board and chart libraries on demand only: `games` through `lazy(() => import(...))`, a part with a
+  chart the same way (`ResultsTab`), each in a `ScreenErrorBoundary` (#214). CI checks the built page.
 - No import cycles between features. A new screen is a new feature folder, wired into `app/App.tsx`.
 - Move code to `shared/` only once a second feature needs it (ARCH-6).
 - Lint, types and format are gates (#158): `npm run lint` (type-aware `strictTypeChecked` and the

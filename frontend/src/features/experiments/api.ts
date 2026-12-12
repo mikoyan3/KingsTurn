@@ -73,6 +73,21 @@ export function useExperiments(): UseQueryResult<readonly Experiment[]> {
   })
 }
 
+/**
+ * The Experiments for Home (#214). Their Games' counts change when the running Game does, so
+ * `runningGameId` is part of the key instead of a poll: the list is read again when a Game starts
+ * or ends, and the last one stays shown while that read loads.
+ */
+export function useExperimentsAfter(
+  runningGameId: string | null,
+): UseQueryResult<readonly Experiment[]> {
+  return useQuery({
+    queryKey: [...EXPERIMENTS_KEY, 'after', runningGameId],
+    queryFn: ({ signal }) => getJson('/api/experiments', zExperiments, signal),
+    placeholderData: keepPreviousData,
+  })
+}
+
 /** One Experiment, as the list shows it. */
 export function useExperiment(experimentId: string): UseQueryResult<Experiment> {
   return useQuery({
@@ -149,6 +164,21 @@ export function useHeadToHead(
       results.head_to_head.find(
         (cell) => cell.agent_id === agentId && cell.opponent_id === opponentId,
       ) ?? null,
+    placeholderData: keepPreviousData,
+  })
+}
+
+/**
+ * The results behind an Experiment's score on Home (#214), not asked for before it has a finished
+ * Game. It never polls: the number of finished Games is part of the key, so the results are read
+ * again when another Game has finished, and the last score stays shown while that read loads.
+ */
+export function useStanding({ id, games }: Experiment): UseQueryResult<ExperimentResults> {
+  return useQuery({
+    queryKey: [...EXPERIMENTS_KEY, id, 'results', 'standing', games.finished],
+    queryFn: ({ signal }) =>
+      getJson(`${experimentPath(id)}/results`, zExperimentResultsResponse, signal),
+    enabled: games.finished > 0,
     placeholderData: keepPreviousData,
   })
 }

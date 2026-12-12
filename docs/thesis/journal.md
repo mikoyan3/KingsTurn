@@ -18,6 +18,38 @@ Entry template:
 
 ---
 
+## 2026-12-12 — Home: the running Game or the latest result (#214, spec #207)
+
+**Built:** A first page with the running Game on a small live board, else the latest finished Game, above the
+Experiments with their score, progress and status. One new read, `GET /api/games/latest`.
+
+**Why this way:**
+
+- **The same playback as the Game viewer,** not a board that jumps with each poll. Otherwise Home would bring
+  back the problem #209 solved. The board's drawing rules moved to one component that both screens use.
+- **Nothing on Home polls for its own sake.** The Game queue is already polled while a Game runs; the latest
+  Game, the Experiments and the scores are read again when the running Game changes. Home is the page most
+  likely to be left open, and a poll there would keep the scale-to-zero API awake.
+- **An aborted Game is not a "latest result",** because it has none (ADR-0016).
+
+**Surprises / problems:**
+
+- **The charts were downloaded by every page, and nobody had noticed.** #129 split them off, but the Results
+  tab later imported them directly, and `use-sync-external-store`, which the tables need too, was placed in
+  the charts chunk. The architecture page still claimed the split worked. The tab now loads on demand, and CI
+  looks at the built page.
+- **The only real Game is an Agent against itself,** so its Experiment has a finished Game but no score between
+  its two Agents. The tile says exactly that.
+
+**AI-assisted development notes:** `/implement` with `/tdd` at the spec's three seams. The test that mocks the
+chart library failed before the fix, but it passed while the built page still preloaded the charts: only the
+build output showed the second cause.
+
+**Open questions:** when the next queued Game starts, Home switches to it at once, even if the last Moves of the
+previous one were not shown yet. In practice the Referee's review lies between two Games.
+
+---
+
 ## 2026-12-12 — The Referee's verdict and the story of the Game (#213, spec #207)
 
 **Built:** The place under the board after a Game: "The referee is reviewing the game", then who played better

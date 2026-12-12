@@ -1,18 +1,24 @@
-import type { ReactElement } from 'react'
+import { lazy, Suspense, type ReactElement } from 'react'
 import { useParams } from 'react-router'
 import { exportBundleUrl, useExperiment, useExperimentGames, type Experiment } from './api.ts'
 import { agentColumns } from './components/agentColumns.tsx'
 import { gameColumns } from './components/gameColumns.tsx'
 import { QueuePairsForm } from './components/QueuePairsForm.tsx'
 import { CostTab } from './components/CostTab.tsx'
-import { ResultsTab } from './components/ResultsTab.tsx'
 import { gameCount, statusLabel } from './status.ts'
 import { DataTable } from '@/shared/components/DataTable.tsx'
 import { Page } from '@/shared/components/Page.tsx'
+import { ScreenErrorBoundary } from '@/shared/components/ScreenErrorBoundary.tsx'
 import { formatNumber, formatSpend, formatUsd } from '@/shared/lib/format.ts'
 import { cn } from '@/shared/lib/utils.ts'
 import { buttonVariants } from '@/shared/ui/button.tsx'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/ui/tabs.tsx'
+
+// The Results tab brings Recharts: load it only when the tab is opened, so no other page downloads
+// the chart library (#214).
+const ResultsTab = lazy(() =>
+  import('./components/ResultsTab.tsx').then((module) => ({ default: module.ResultsTab })),
+)
 
 /**
  * The main working screen (product design §2, #30): one Experiment, its spend against its
@@ -68,7 +74,17 @@ export function ExperimentDetailPage(): ReactElement {
           <GamesList experiment={shown} />
         </TabsContent>
         <TabsContent value="results">
-          <ResultsTab experiment={shown} />
+          <ScreenErrorBoundary what="the results">
+            <Suspense
+              fallback={
+                <p role="status" className="text-sm text-muted-foreground">
+                  Loading the results…
+                </p>
+              }
+            >
+              <ResultsTab experiment={shown} />
+            </Suspense>
+          </ScreenErrorBoundary>
         </TabsContent>
         <TabsContent value="cost">
           <CostTab experiment={shown} />

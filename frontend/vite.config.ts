@@ -21,7 +21,7 @@ export default defineConfig({
             // group below does not drag them out of the entry's reach.
             {
               name: 'react',
-              test: /node_modules[\\/](react|react-dom|scheduler|clsx)[\\/]/,
+              test: /node_modules[\\/](react|react-dom|scheduler|clsx|use-sync-external-store)[\\/]/,
               priority: 2,
             },
             // Recharts and the libraries only it uses: their own chunk, so the lazily loaded

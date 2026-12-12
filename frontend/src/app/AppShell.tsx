@@ -2,6 +2,7 @@ import {
   ChartColumn,
   Cpu,
   FlaskConical,
+  House,
   SlidersHorizontal,
   Wallet,
   type LucideIcon,
@@ -23,12 +24,13 @@ interface Screen {
 
 /** Top-level screens (product design §2, §11), in the top bar's order. */
 const SCREENS: readonly Screen[] = [
+  { to: '/', label: 'Home', Icon: House, current: (path) => path === '/' },
   {
-    to: '/',
+    to: '/experiments',
     label: 'Experiments',
     Icon: FlaskConical,
     // An Experiment and its Games live under Experiments.
-    current: (path) => path === '/' || /^\/(experiments|games)(\/|$)/.test(path),
+    current: (path) => /^\/(experiments|games)(\/|$)/.test(path),
   },
   { to: '/compare', label: 'Compare', Icon: ChartColumn, current: under('/compare') },
   { to: '/harnesses', label: 'Harnesses', Icon: SlidersHorizontal, current: under('/harnesses') },

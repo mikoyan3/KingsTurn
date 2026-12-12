@@ -7,7 +7,7 @@ import { Page } from '@/shared/components/Page.tsx'
 import { buttonVariants } from '@/shared/ui/button.tsx'
 
 /**
- * Home: the Experiments (product design §2, #30), each with its Agents, Game count, spend against
+ * The Experiments (product design §2, #30), each with its Agents, Game count, spend against
  * its Spending cap and Experiment status, and the way to create a new one.
  */
 export function ExperimentsPage(): ReactElement {
