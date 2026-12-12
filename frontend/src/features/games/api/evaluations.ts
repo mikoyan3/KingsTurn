@@ -53,9 +53,9 @@ function fetchEvaluationSets(
   return getJson(`/api/games/${encodeURIComponent(gameId)}/evaluations`, zEvaluationSets, signal)
 }
 
-const EVALUATION_POLL_INTERVAL_MS = 10_000
-/** 30 polls, 5 minutes: the Referee needs about 2 s per position. */
-const EVALUATION_POLLS = 30
+export const EVALUATION_POLL_INTERVAL_MS = 10_000
+/** 90 polls, 15 minutes: the Referee needs about 2 s per position, so 7 minutes for 200 plies. */
+const EVALUATION_POLLS = 90
 
 /**
  * Every Evaluation set of a Game, fetched once the Game has finished (`enabled`; an aborted Game
@@ -73,7 +73,7 @@ export function useEvaluationSets(
     queryFn: ({ signal }) => fetchEvaluationSets(gameId, signal),
     enabled,
     refetchInterval: ({ state }) =>
-      state.data?.length === 0 && state.dataUpdateCount < EVALUATION_POLLS
+      state.data?.length === 0 && state.dataUpdateCount + state.errorUpdateCount < EVALUATION_POLLS
         ? EVALUATION_POLL_INTERVAL_MS
         : false,
   })

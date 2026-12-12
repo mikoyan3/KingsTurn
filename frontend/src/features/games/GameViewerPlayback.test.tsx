@@ -332,6 +332,7 @@ describe('Game viewer playback', () => {
     serveSnapshots(recordedGame)
     await openGame()
     expect(boardFen()).toBe(AFTER_NF3)
+    fireEvent.click(screen.getByRole('button', { name: 'Show every Turn' }))
     expect(screen.getByRole('button', { name: /^2… Forfeit:/ })).toHaveAttribute(
       'aria-current',
       'true',
@@ -344,10 +345,24 @@ describe('Game viewer playback', () => {
     expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument()
   })
 
+  it('keeps the strip while the last Turns of an ended Game play, then gives its place to the verdict', async () => {
+    serveSnapshots(runningAfter(2), recordedGame)
+    await openGame()
+    await pollUntil(4)
+    expect(thinking()).toBe('GPT baseline (White) is thinking…')
+    expect(screen.queryByText('The referee is reviewing the game')).not.toBeInTheDocument()
+
+    await watch(30_000, stopped)
+
+    expect(screen.getByText('The referee is reviewing the game')).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Turns' })).not.toBeInTheDocument()
+  })
+
   it('shows the real thinking time of a Turn', async () => {
     serveSnapshots(recordedGame)
     await openGame()
 
+    fireEvent.click(screen.getByRole('button', { name: 'Show every Turn' }))
     fireEvent.click(screen.getByRole('button', { name: /^1\. e4:/ }))
 
     // Its two model calls took 900 ms and 1,100 ms.

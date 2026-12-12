@@ -12,9 +12,9 @@ import { MoveList } from './components/MoveList.tsx'
 import { Scoreboard } from './components/Scoreboard.tsx'
 import { TurnStrip } from './components/TurnStrip.tsx'
 import { TurnTrace } from './components/TurnTrace.tsx'
-import { WinningChancesGraph } from './components/WinningChancesGraph.tsx'
+import { Verdict } from './components/Verdict.tsx'
 import { Page } from '@/shared/components/Page.tsx'
-import { buttonVariants } from '@/shared/ui/button.tsx'
+import { Button, buttonVariants } from '@/shared/ui/button.tsx'
 import { Switch } from '@/shared/ui/switch.tsx'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/shared/ui/collapsible.tsx'
 import { ChevronRight } from 'lucide-react'
@@ -49,6 +49,12 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
   const complete = isTurnComplete(playback)
   const shownIndex = lastShownTurn(playback)
   const shown = moves[shownIndex]
+  // The verdict takes the strip's place once the playback has shown the Game's end, and stays while
+  // the reader steps back from there.
+  const [endSeen, setEndSeen] = useState(false)
+  if (!endSeen && game.status === 'finished' && controls.behind === 0) setEndSeen(true)
+  const [place, setPlace] = useState<'verdict' | 'turns' | null>(null)
+  const showVerdict = (place ?? (endSeen ? 'verdict' : 'turns')) === 'verdict'
   const reducedMotion = useReducedMotion()
   const experiments = useExperiments()
   const agents = experiments.data?.find(({ id }) => id === game.experiment_id)?.agents
@@ -155,81 +161,101 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
             <PlaybackControls controls={controls} live={live} />
           </div>
           <div className="min-w-0 flex-1 basis-full lg:basis-0">
-            <TurnStrip game={game} selected={playback.turn} onSelect={controls.choose} />
+            {game.status === 'finished' && showVerdict ? (
+              <Verdict
+                game={game}
+                evaluationSet={evaluationSet}
+                loading={evaluationSets.isPending}
+                error={evaluationSets.error}
+                onRetry={() => void evaluationSets.refetch()}
+                labels={labels}
+                selectedPly={complete ? focus?.turn.ply : undefined}
+                onSelect={controls.choosePly}
+              />
+            ) : (
+              <TurnStrip game={game} selected={playback.turn} onSelect={controls.choose} />
+            )}
           </div>
-          <DetailsDrawer>
-            <MoveList
-              moves={moves}
-              selected={playback.turn}
-              onSelect={controls.choose}
-              classes={classes}
-            />
-            {evaluationSet && (
-              <>
-                <label htmlFor={bestMoveSwitchId} className="flex items-center gap-2 text-sm">
-                  <Switch
-                    id={bestMoveSwitchId}
-                    checked={showBestMove}
-                    onCheckedChange={setShowBestMove}
-                  />
-                  Referee&apos;s best move
-                </label>
-                <label className="flex flex-col gap-1 text-sm">
-                  <span className="text-muted-foreground">Evaluation set</span>
-                  <select
-                    value={evaluationSet.id}
-                    onChange={(event) => setChosenSet(event.target.value)}
-                    className="h-8 rounded-md border bg-background px-2 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-                  >
-                    {[...sets].reverse().map((set) => (
-                      <option key={set.id} value={set.id}>
-                        {formatDateTime(set.evaluated_at)} · {set.engine} ·{' '}
-                        {formatNumber(set.settings.nodes)} nodes
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <WinningChancesGraph
-                  evaluationSet={evaluationSet}
-                  labels={labels}
-                  selectedPly={complete ? focus?.turn.ply : undefined}
-                  onSelect={controls.choosePly}
-                />
-              </>
+          <div className="flex flex-wrap gap-2 lg:flex-col lg:items-stretch">
+            {game.status === 'finished' && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setPlace(showVerdict ? 'turns' : 'verdict')
+                }}
+              >
+                {showVerdict ? 'Show every Turn' : 'Show the verdict'}
+              </Button>
             )}
-            <GameSummary
-              game={game}
-              evaluationSet={evaluationSet}
-              evaluationSetsError={evaluationSets.error}
-            />
-            {shown && (
-              <Collapsible open={technicalOpen} onOpenChange={setTechnicalOpen}>
-                <CollapsibleTrigger className="group flex items-center gap-1 rounded-md text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
-                  <ChevronRight
-                    aria-hidden="true"
-                    className="size-4 transition-transform group-data-[state=open]:rotate-90 motion-reduce:transition-none"
-                  />
-                  {`Technical details of ${moveLabel(shown.turn)}`}
-                </CollapsibleTrigger>
-                <CollapsibleContent className="pt-3">
-                  <TurnTrace
-                    turn={shown.turn}
-                    budget={
-                      agents?.find(({ id }) => id === shown.turn.agent_id)?.harness_version
-                        .turn_budget
-                    }
-                  />
-                </CollapsibleContent>
-              </Collapsible>
-            )}
-            <a
-              href={gamePgnUrl(game.id)}
-              download
-              className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'self-start')}
-            >
-              Download PGN
-            </a>
-          </DetailsDrawer>
+            <DetailsDrawer>
+              <MoveList
+                moves={moves}
+                selected={playback.turn}
+                onSelect={controls.choose}
+                classes={classes}
+              />
+              {evaluationSet && (
+                <>
+                  <label htmlFor={bestMoveSwitchId} className="flex items-center gap-2 text-sm">
+                    <Switch
+                      id={bestMoveSwitchId}
+                      checked={showBestMove}
+                      onCheckedChange={setShowBestMove}
+                    />
+                    Referee&apos;s best move
+                  </label>
+                  <label className="flex flex-col gap-1 text-sm">
+                    <span className="text-muted-foreground">Evaluation set</span>
+                    <select
+                      value={evaluationSet.id}
+                      onChange={(event) => setChosenSet(event.target.value)}
+                      className="h-8 rounded-md border bg-background px-2 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                    >
+                      {[...sets].reverse().map((set) => (
+                        <option key={set.id} value={set.id}>
+                          {formatDateTime(set.evaluated_at)} · {set.engine} ·{' '}
+                          {formatNumber(set.settings.nodes)} nodes
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </>
+              )}
+              <GameSummary
+                game={game}
+                evaluationSet={evaluationSet}
+                evaluationSetsError={evaluationSets.error}
+              />
+              {shown && (
+                <Collapsible open={technicalOpen} onOpenChange={setTechnicalOpen}>
+                  <CollapsibleTrigger className="group flex items-center gap-1 rounded-md text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
+                    <ChevronRight
+                      aria-hidden="true"
+                      className="size-4 transition-transform group-data-[state=open]:rotate-90 motion-reduce:transition-none"
+                    />
+                    {`Technical details of ${moveLabel(shown.turn)}`}
+                  </CollapsibleTrigger>
+                  <CollapsibleContent className="pt-3">
+                    <TurnTrace
+                      turn={shown.turn}
+                      budget={
+                        agents?.find(({ id }) => id === shown.turn.agent_id)?.harness_version
+                          .turn_budget
+                      }
+                    />
+                  </CollapsibleContent>
+                </Collapsible>
+              )}
+              <a
+                href={gamePgnUrl(game.id)}
+                download
+                className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'self-start')}
+              >
+                Download PGN
+              </a>
+            </DetailsDrawer>
+          </div>
         </div>
         {agentPanel('white', 'fit:col-start-1 fit:row-start-1 fit:h-auto')}
         {agentPanel('black', 'fit:col-start-3 fit:row-start-1 fit:h-auto')}

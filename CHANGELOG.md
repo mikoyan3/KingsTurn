@@ -7,6 +7,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- The Referee's verdict in the Game viewer (#213, spec #207). When a Game ends, the place under the board says
+  "The referee is reviewing the game", and the verdict replaces it without a reload: who played better with
+  both Accuracies, also when that side did not win, and the story of the Game as a graph with its turning
+  point. Choosing the turning point or any point of the graph goes to that Turn. A button switches between
+  the verdict and the strip of Turns. A failed read is an error with "Try again". The graph moved here from
+  the drawer, and ← / → now take the focus along in it. The move list underlines each class symbol in the
+  class's colour. The viewer waits up to 15 minutes for the Referee instead of 5, and the axis values of
+  every chart are readable again in the dark theme.
+
 - The Game viewer's new composition (#212, spec #207). A full-width scoreboard shows both Agents with their
   Model, their setup and who plays White, the match score between them in this Experiment, and how the Game
   stands. Below it the Agents face each other across the board, each with its own reason and steps; the

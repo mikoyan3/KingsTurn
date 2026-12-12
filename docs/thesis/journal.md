@@ -18,6 +18,39 @@ Entry template:
 
 ---
 
+## 2026-12-12 — The Referee's verdict and the story of the Game (#213, spec #207)
+
+**Built:** The place under the board after a Game: "The referee is reviewing the game", then who played better
+with both Accuracies, the turning point, and the Winning-chances graph with that Move marked. A button switches
+back to the strip of Turns.
+
+**Why this way:**
+
+- **The verdict is derived in the frontend** from the stored Evaluation set (`verdict.ts`). It is a way to read
+  recorded numbers, not a new metric, so the API, the Export bundle and the metric definitions stay the same.
+- **The verdict waits for the playback's end.** Otherwise a live Game that ends while the viewer is three Turns
+  behind would name the deciding Move before it was shown.
+- **A failed read is its own state.** It was visible only in the drawer (left open by #212).
+
+**Surprises / problems:**
+
+- **The first real Game was the hard case:** gpt-4.1-mini as Black played slightly better (85.6 against 82.7) and
+  lost by Forfeit. "Who won" and "who played better" really are two answers.
+- **The waiting time was too short.** The viewer stopped asking after 5 minutes, but the Referee needs about 2 s per
+  position, so a long Game would have said "reviewing" until a reload.
+- **Recharts rebuilds every point when a prop changes identity,** so a focused point vanished on each ← / →. The
+  test for the keyboard found it; the points now read the selection from a context.
+- **Axis values were dark gray on the dark theme in every chart.** The generated chart component styles a class
+  that Recharts 3 no longer uses.
+
+**AI-assisted development notes:** `/implement` with `/tdd` through the rendered app. The tests could not see that
+the name "Turning point" covered the curve; a look at a real 62-Turn Game did, and it got its own room.
+
+**Open questions:** "played better" rests on Accuracy alone. With a Forfeit after a few Moves both sides have few
+judged Moves, and a gap of 2 points says little. Should the verdict be worded more carefully below some count?
+
+---
+
 ## 2026-12-12 — Agents face to face under a scoreboard (#212, spec #207)
 
 **Built:** The Game viewer's final composition: a scoreboard, the two Agents on either side of the board, a

@@ -57,7 +57,7 @@ async function motionSeen(page: Page): Promise<BoardMotion | undefined> {
   return page.evaluate(() => window.boardMotion)
 }
 
-test('a queued Game is watched live until its result, one Move at a time', async ({ page }) => {
+test('a queued Game is watched live until its verdict, one Move at a time', async ({ page }) => {
   await queueGamePair(page, 'Slice 1: native-bare-v1 smoke test')
 
   // The pair's second Game waits for the first, so the viewer is open before it starts.
@@ -68,7 +68,6 @@ test('a queued Game is watched live until its result, one Move at a time', async
 
   const scoreboard = page.getByRole('region', { name: 'Scoreboard' })
   await expect(scoreboard).toContainText('Black won 0-1 · Checkmate')
-  await expect(page.getByRole('list', { name: 'Turns' }).getByRole('button')).toHaveCount(4)
   // The fake Model plays faster than the viewer polls, so Moves arrive together; the viewer still
   // plays them one by one to the end.
   const board = page.getByRole('figure', { name: 'Board' })
@@ -77,6 +76,14 @@ test('a queued Game is watched live until its result, one Move at a time', async
 
   // Fool's mate has no castling, so never more than one piece slides at once.
   expect((await motionSeen(page))?.sliding).toBe(1)
+
+  // The verdict takes the strip's place without a reload: 2. g4 allowed mate, so White lost it there.
+  const verdict = page.getByRole('region', { name: 'Referee’s verdict' })
+  await expect(verdict.getByRole('heading', { name: /\(Black\) played better$/ })).toBeVisible()
+  await verdict.getByRole('button', { name: 'Turning point: 2. g4 Blunder' }).click()
+  await expect(board).toContainText('Last move: g2 to g4.')
+  await page.getByRole('button', { name: 'Show every Turn' }).click()
+  await expect(page.getByRole('list', { name: 'Turns' }).getByRole('button')).toHaveCount(4)
 })
 
 test('with reduced motion, Moves appear in order without sliding or pulsing', async ({ page }) => {
@@ -105,7 +112,7 @@ test('a finished Game is replayed with its trace and the Referee’s judgement',
   const moves = page.getByRole('list', { name: 'Moves' })
   // 2. g4 allows mate in one: a Blunder whatever the Engine's depth.
   await expect(moves.getByRole('button', { name: /g4.*Blunder/ })).toBeVisible()
-  await expect(page.getByRole('figure', { name: 'Winning chances for White' })).toBeVisible()
+  await expect(page.getByRole('figure', { name: /^The story of the Game/ })).toBeVisible()
 
   // The viewer shows the last move; three steps back is the first.
   const board = page.getByRole('figure', { name: 'Board' })
@@ -142,6 +149,8 @@ test('the Game viewer fits a laptop window without page scrolling', async ({ pag
   await queueGamePair(page, 'Slice 1: native-bare-v1 smoke test')
   await page.getByRole('link', { name: 'Game 1', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Scoreboard' })).toContainText('Checkmate')
+  // With the verdict, which is the tallest thing shown under the board.
+  await expect(page.getByRole('figure', { name: /^The story of the Game/ })).toBeVisible()
   const board = page.getByRole('figure', { name: 'Board' })
   const white = page.getByRole('region', { name: /\(White\)$/ })
   const black = page.getByRole('region', { name: /\(Black\)$/ })
@@ -192,7 +201,8 @@ test('in a narrow window the board comes before the Agents and nothing is cut of
 
   for (const width of [800, 400]) {
     await page.setViewportSize({ width, height: 800 })
-    expect((await pageOverflow(page)).sideways).toBe(0)
+    // Polled: the graph takes its new width one frame after the window does.
+    await expect.poll(async () => (await pageOverflow(page)).sideways).toBe(0)
     const board = await page.getByRole('figure', { name: 'Board' }).boundingBox()
     const white = await page.getByRole('region', { name: /\(White\)$/ }).boundingBox()
     if (!board || !white) throw new Error('The board or a panel is not shown')

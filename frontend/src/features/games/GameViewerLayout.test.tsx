@@ -67,6 +67,11 @@ function headToHead(wins: number, draws: number, losses: number) {
 }
 
 const panel = (name: string) => screen.getByRole('region', { name })
+/** A finished Game opens with the verdict; the strip of Turns is one click away. */
+async function openStrip(user = userEvent.setup()) {
+  await openGame()
+  await user.click(screen.getByRole('button', { name: 'Show every Turn' }))
+}
 const strip = () => screen.getByRole('list', { name: 'Turns' })
 
 describe('Game viewer scoreboard', () => {
@@ -213,7 +218,7 @@ describe('Game viewer Agent panels', () => {
   it('keeps each Agent’s last Turn on its own side', async () => {
     serveGame([recordedGame])
     const user = userEvent.setup()
-    await openGame()
+    await openStrip(user)
     await user.click(within(strip()).getByRole('button', { name: /^2\. Nf3/ }))
 
     expect(panel('GPT baseline (White)')).toHaveTextContent('GPT baseline (White) played Nf3')
@@ -248,7 +253,7 @@ describe('Game viewer Agent panels', () => {
 describe('Game viewer strip of Turns', () => {
   it('has one column per Turn, naming its steps and Illegal move attempts', async () => {
     serveGame([recordedGame])
-    await openGame()
+    await openStrip()
 
     expect(
       within(strip())
@@ -265,7 +270,7 @@ describe('Game viewer strip of Turns', () => {
   it('marks the current Turn and goes to a chosen one', async () => {
     serveGame([recordedGame])
     const user = userEvent.setup()
-    await openGame()
+    await openStrip(user)
     const column = (name: RegExp) => within(strip()).getByRole('button', { name })
     expect(column(/^2… Forfeit/)).toHaveAttribute('aria-current', 'true')
 
@@ -279,9 +284,9 @@ describe('Game viewer strip of Turns', () => {
   it('is one Tab stop, and ← / → take the focus along', async () => {
     serveGame([recordedGame])
     const user = userEvent.setup()
-    await openGame()
+    await openStrip(user)
     const column = (name: RegExp) => within(strip()).getByRole('button', { name })
-    for (let i = 0; i < 50 && !strip().contains(document.activeElement); i += 1) await user.tab()
+    await user.tab({ shift: true }) // back from the button that opened the strip
     expect(column(/^2… Forfeit/)).toHaveFocus()
 
     await user.keyboard('{ArrowLeft}')
@@ -305,7 +310,6 @@ describe('Game viewer drawer', () => {
     expect(drawer.getByRole('list', { name: 'Moves' })).toBeInTheDocument()
     expect(await drawer.findByRole('combobox', { name: 'Evaluation set' })).toBeInTheDocument()
     expect(drawer.getByRole('switch', { name: "Referee's best move" })).not.toBeChecked()
-    expect(drawer.getByRole('figure', { name: 'Winning chances for White' })).toBeInTheDocument()
     expect(drawer.getByRole('region', { name: 'Game summary' })).toBeInTheDocument()
     expect(drawer.getByRole('button', { name: /^Technical details/ })).toBeInTheDocument()
     expect(drawer.getByRole('link', { name: 'Download PGN' })).toBeInTheDocument()

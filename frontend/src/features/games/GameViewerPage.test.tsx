@@ -404,17 +404,16 @@ describe('Game viewer with the Referee Evaluations', () => {
     serveGame(recordedGame, [latestEvaluationSet])
     const user = userEvent.setup()
     openGame()
-    await openDetails(user)
 
-    const graph = await screen.findByRole('figure', { name: 'Winning chances for White' })
+    const graph = await screen.findByRole('figure', { name: /Winning chances for White/ })
     // One point per judged move, from White's view: after e5 Black stands at −0.30, White +0.30.
     expect(
       within(graph)
         .getAllByRole('button')
         .map((point) => point.getAttribute('aria-label')),
-    ).toEqual(['1. e4: White +0.05', '1… e5: White +0.30', '2. Nf3: White +0.30'])
+    ).toEqual(['1. e4: White +0.05', '1… e5: White +0.30, turning point', '2. Nf3: White +0.30'])
 
-    await user.click(within(graph).getByRole('button', { name: '1… e5: White +0.30' }))
+    await user.click(within(graph).getByRole('button', { name: /^1… e5/ }))
 
     expect(screen.getByRole('figure', { name: 'Board' })).toHaveTextContent(`FEN: ${AFTER_E5}`)
     // The graph is one Tab stop: the selected point.
@@ -423,7 +422,8 @@ describe('Game viewer with the Referee Evaluations', () => {
         .getAllByRole('button')
         .filter((point) => point.getAttribute('tabindex') === '0')
         .map((point) => point.getAttribute('aria-label')),
-    ).toEqual(['1… e5: White +0.30'])
+    ).toEqual(['1… e5: White +0.30, turning point'])
+    await openDetails(user)
     expect(screen.getByRole('button', { name: '1… e5 Mistake' })).toHaveAttribute(
       'aria-current',
       'true',
