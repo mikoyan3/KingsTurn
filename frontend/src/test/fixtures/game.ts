@@ -138,8 +138,8 @@ function turn(fields: Partial<Turn> & Pick<Turn, 'ply' | 'color' | 'fen_before'>
 export const recordedGame: Game = {
   id: '00000000-0000-4000-8000-00000000a001',
   experiment_id: EXPERIMENT_ID,
-  white_agent: WHITE,
-  black_agent: BLACK,
+  white_agent: { ...WHITE, explanation_sentence_version: null },
+  black_agent: { ...BLACK, explanation_sentence_version: null },
   start_fen: START_FEN,
   status: 'finished',
   result: '1-0',

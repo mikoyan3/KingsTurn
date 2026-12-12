@@ -73,6 +73,8 @@ class HarnessVersionRow(Base):
     max_illegal_move_attempts: Mapped[int] = mapped_column(Integer)
     max_malformed_tool_calls: Mapped[int] = mapped_column(Integer)
     max_note_chars: Mapped[int] = mapped_column(Integer)
+    # The Explanation sentence it asks with (#222); NULL: it asks for no Explanation.
+    explanation_sentence_version: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     # Lineage (#28): the version this one was made from, and the "what changed and why" note.
     based_on_id: Mapped[UUID | None] = mapped_column(ForeignKey("harness_versions.id"))

@@ -4,7 +4,11 @@ import { agentColour } from './turnFacts.ts'
 import { BLACK, WHITE, recordedGame } from '@/test/fixtures/game.ts'
 
 const gameOf = (white: typeof WHITE, black: typeof WHITE) =>
-  zGame.parse({ ...recordedGame, white_agent: white, black_agent: black })
+  zGame.parse({
+    ...recordedGame,
+    white_agent: { ...white, explanation_sentence_version: null },
+    black_agent: { ...black, explanation_sentence_version: null },
+  })
 
 describe('agentColour', () => {
   const first = { ...WHITE, model: 'gpt-4.1-mini' }

@@ -84,6 +84,7 @@ class SqlConfigurationRepository:
             "max_illegal_move_attempts": budget.max_illegal_move_attempts,
             "max_malformed_tool_calls": budget.max_malformed_tool_calls,
             "max_note_chars": budget.max_note_chars,
+            "explanation_sentence_version": version.explanation_sentence_version,
             "created_at": entry.created_at,
             "based_on_id": entry.based_on_id,
             "change_note": entry.change_note,

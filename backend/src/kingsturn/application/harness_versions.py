@@ -30,6 +30,7 @@ from kingsturn.domain.harness import (
     TurnMessageTemplateError,
     TurnSituation,
     render_turn_message,
+    system_prompt_of,
 )
 from kingsturn.domain.sides import side_name
 from kingsturn.domain.tools import WRITE_NOTE, InvalidToolChoice, ToolChoice, choose_tools
@@ -96,9 +97,9 @@ async def preview_harness_version(draft: HarnessVersion, tool_server: ToolServer
     turn_message = _render(draft.turn_message_template, situation)
     if draft.tool_call_protocol is ToolCallProtocol.TEXT:
         return HarnessPreview(
-            board.fen(), text_system_prompt(draft.system_prompt, functions), turn_message, ()
+            board.fen(), text_system_prompt(system_prompt_of(draft), functions), turn_message, ()
         )
-    return HarnessPreview(board.fen(), draft.system_prompt, turn_message, names)
+    return HarnessPreview(board.fen(), system_prompt_of(draft), turn_message, names)
 
 
 def _render(template: str, situation: TurnSituation) -> str:

@@ -53,6 +53,7 @@ def harness_from_row(row: HarnessVersionRow) -> HarnessVersion:
             max_malformed_tool_calls=row.max_malformed_tool_calls,
             max_note_chars=row.max_note_chars,
         ),
+        explanation_sentence_version=row.explanation_sentence_version,
     )
 
 

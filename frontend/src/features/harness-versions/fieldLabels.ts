@@ -17,6 +17,7 @@ export const FIELD_LABELS = {
   max_illegal_move_attempts: 'Illegal move attempts',
   max_malformed_tool_calls: 'Malformed tool calls',
   max_note_chars: 'Note characters',
+  explanation_sentence_version: 'Explanation',
 } as const satisfies Record<LabelledField, string>
 
 /** The label of a field the API names; one this file does not know keeps its real name. */
