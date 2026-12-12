@@ -49,19 +49,19 @@ class LineupModel:
 
 
 _BOTH_PROTOCOLS = (ToolCallProtocol.NATIVE, ToolCallProtocol.TEXT)
-_CHECK_OF_2026_12_03 = AccessCheckResult(date(2026, 12, 3), reachable=True, native_tool_calls=True)
+_CHECK_OF_2026_12_12 = AccessCheckResult(date(2026, 12, 12), reachable=True, native_tool_calls=True)
 
 LINEUP: tuple[LineupModel, ...] = (
-    LineupModel("gpt-4.1-mini", "OpenAI", False, _BOTH_PROTOCOLS, _CHECK_OF_2026_12_03),
+    LineupModel("gpt-4.1-mini", "OpenAI", False, _BOTH_PROTOCOLS, _CHECK_OF_2026_12_12),
     # Foundry refuses more than one native Tool for Llama: HTTP 400 ``UnsupportedToolUse``, found by
-    # the Explanation trial on 2026-12-12 (#211, experiments.md).
+    # the Explanation trial (#211) and confirmed by the check's two-Tool probe on 2026-12-12 (#232).
     LineupModel(
         "Llama-3.3-70B-Instruct",
         "Meta",
         False,
         _BOTH_PROTOCOLS,
-        _CHECK_OF_2026_12_03,
+        _CHECK_OF_2026_12_12,
         max_native_tools=1,
     ),
-    LineupModel("gpt-oss-120b", "OpenAI", True, _BOTH_PROTOCOLS, _CHECK_OF_2026_12_03),
+    LineupModel("gpt-oss-120b", "OpenAI", True, _BOTH_PROTOCOLS, _CHECK_OF_2026_12_12),
 )

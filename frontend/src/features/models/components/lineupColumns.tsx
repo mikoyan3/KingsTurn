@@ -8,7 +8,7 @@ const column = createColumnHelper<DataTableFeatures, Model>()
 
 /**
  * `native`, with the most Tools the Provider lets the Model be offered under it when that is
- * limited (Llama on Foundry: one). A native AI setup with more Tools aborts every Turn.
+ * limited (Llama on Foundry: one). A native Harness version with more Tools aborts every Turn.
  */
 function nativeLabel(maxTools: number | null): string {
   if (maxTools === null) return 'native'

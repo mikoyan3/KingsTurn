@@ -87,7 +87,8 @@ Run of 2026-12-12 (#232, the first with the two-Tool probe):
 | gpt-oss-120b | yes | yes: `{"move": "e4"}` | accepted | accepted, **no block** (finish reason: stop) | 865 / 245 (149) | 0.0003 |
 
 - **Llama's one-Tool limit is confirmed by the check itself** (found by the Explanation trial, #211);
-  `domain/lineup.py` records `max_native_tools=1` for it.
+  `domain/lineup.py` records `max_native_tools=1` for it, and the date of this run as every Model's check
+  result (the Models screen shows it).
 - **gpt-oss-120b again answered the `text` probe without a block,** as on 2026-12-10. The Explanation
   trial measured how often this happens in Turns and its remedy (research design §31).
 

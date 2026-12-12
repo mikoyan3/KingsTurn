@@ -32,7 +32,7 @@ def test_the_lineup_is_served_with_its_check_results_and_verified_prices() -> No
             "protocols": ["native", "text"],
             "max_native_tools": None,
             "access_check": {
-                "checked_on": "2026-12-03",
+                "checked_on": "2026-12-12",
                 "reachable": True,
                 "native_tool_calls": True,
             },
@@ -52,7 +52,7 @@ def test_the_lineup_is_served_with_its_check_results_and_verified_prices() -> No
             "protocols": ["native", "text"],
             "max_native_tools": 1,
             "access_check": {
-                "checked_on": "2026-12-03",
+                "checked_on": "2026-12-12",
                 "reachable": True,
                 "native_tool_calls": True,
             },
@@ -72,7 +72,7 @@ def test_the_lineup_is_served_with_its_check_results_and_verified_prices() -> No
             "protocols": ["native", "text"],
             "max_native_tools": None,
             "access_check": {
-                "checked_on": "2026-12-03",
+                "checked_on": "2026-12-12",
                 "reachable": True,
                 "native_tool_calls": True,
             },

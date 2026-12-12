@@ -60,7 +60,8 @@ SUBMIT_MOVE = FunctionDefinition(
     },
 )
 
-# The second Tool of the two-Tool probe (#232): ``get_legal_moves`` as the Observe Tools offer it.
+# The second Tool of the two-Tool probe (#232): a short Tool shaped like ``get_legal_moves``, not a
+# copy of the Observe Tool (no optional ``square``). It tests the count of Tools, nothing else.
 GET_LEGAL_MOVES = FunctionDefinition(
     name="get_legal_moves",
     description="List the legal moves in SAN.",
@@ -128,7 +129,7 @@ def _count(result: CheckResult, model: LineupModel, response: ModelResponse) -> 
 
 
 async def check_model(client: ModelClient, model: LineupModel, record: Path | None) -> CheckResult:
-    """Run the plain-reply, native-tool-call and ``text``-protocol probes for one deployment.
+    """Run the plain-reply, native-tool-call, ``text`` and two-Tool probes for one deployment.
 
     An unreachable Model gets no further probe. One that rejects native tools still gets the
     ``text`` probe: it may be able to play on ``text`` only. Only a Model that made a native tool
