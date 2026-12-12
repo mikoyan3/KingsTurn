@@ -7,6 +7,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- The Game viewer's new composition (#212, spec #207). A full-width scoreboard shows both Agents with their
+  Model, their setup and who plays White, the match score between them in this Experiment, and how the Game
+  stands. Below it the Agents face each other across the board, each with its own reason and steps; the
+  thinking side is highlighted, and the panels keep their size. A strip under the board has one column per
+  Turn and one block per step, with Illegal move attempts as hollow red blocks; choosing a column goes to
+  that Turn. The move list, the Referee's details, the Turn trace and the PGN download are in a drawer,
+  "Moves and details", which stays open while stepping. The page does not scroll at 1366×700 and larger.
+
 - Llama's one-Tool limit under `native` (#232, spec #207). `GET /api/models` serves `max_native_tools`, the
   most Tools the Provider lets a Model be offered under `native` (`null` without a known limit; 1 for
   Llama-3.3-70B on Foundry), and the Models screen shows "native (one Tool at most)". It is not enforced

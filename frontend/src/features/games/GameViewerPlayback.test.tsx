@@ -79,7 +79,7 @@ async function pollUntil(turns: number) {
   await vi.waitFor(
     () => {
       expect(
-        within(screen.getByRole('list', { name: 'Moves' })).getAllByRole('button'),
+        within(screen.getByRole('list', { name: 'Turns' })).getAllByRole('button'),
       ).toHaveLength(turns)
     },
     { interval: 1, timeout: 5000 },
@@ -276,7 +276,7 @@ describe('Game viewer playback', () => {
     fireEvent.keyDown(document.body, { key: 'ArrowLeft' })
 
     expect(boardFen()).toBe(AFTER_E4)
-    expect(screen.getByRole('button', { name: '1. e4' })).toHaveAttribute('aria-current', 'true')
+    expect(screen.getByRole('button', { name: /^1\. e4:/ })).toHaveAttribute('aria-current', 'true')
     expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument()
     expect((await watch(10_000)).positions).toEqual([AFTER_E4])
   })
@@ -297,13 +297,13 @@ describe('Game viewer playback', () => {
     expect(boardFen()).toBe(AFTER_E4)
   })
 
-  it('pauses when a Turn is chosen from the move list', async () => {
+  it('pauses when a Turn is chosen from the strip', async () => {
     serveSnapshots(runningAfter(1), runningAfter(3))
     await openGame()
     await pollUntil(3)
     await elapse(1)
 
-    fireEvent.click(screen.getByRole('button', { name: '2. Nf3' }))
+    fireEvent.click(screen.getByRole('button', { name: /^2\. Nf3:/ }))
 
     expect(boardFen()).toBe(AFTER_NF3)
     expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument()
@@ -332,7 +332,7 @@ describe('Game viewer playback', () => {
     serveSnapshots(recordedGame)
     await openGame()
     expect(boardFen()).toBe(AFTER_NF3)
-    expect(screen.getByRole('button', { name: '2… Forfeit' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: /^2… Forfeit:/ })).toHaveAttribute(
       'aria-current',
       'true',
     )
@@ -348,7 +348,7 @@ describe('Game viewer playback', () => {
     serveSnapshots(recordedGame)
     await openGame()
 
-    fireEvent.click(screen.getByRole('button', { name: '1. e4' }))
+    fireEvent.click(screen.getByRole('button', { name: /^1\. e4:/ }))
 
     // Its two model calls took 900 ms and 1,100 ms.
     expect(

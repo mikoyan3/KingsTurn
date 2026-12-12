@@ -124,6 +124,35 @@ export function useExperimentResults(
   })
 }
 
+/** One pairing's record, from `agent_id`'s view. */
+export type HeadToHead = ExperimentResults['head_to_head'][number]
+
+/**
+ * The record of one Agent against another in the Experiment, for the Game viewer's scoreboard
+ * (#212); `undefined` as `data` before it has loaded, `null` before the two have finished a Game.
+ *
+ * It never polls: while a Game is watched, only its own end changes the score in view. `gameEnded` is
+ * part of the key, so the results are read once more when the Game ends; the last score stays
+ * shown while that read loads.
+ */
+export function useHeadToHead(
+  experimentId: string,
+  agentId: string,
+  opponentId: string,
+  gameEnded: boolean,
+): UseQueryResult<HeadToHead | null> {
+  return useQuery({
+    queryKey: [...EXPERIMENTS_KEY, experimentId, 'results', 'head-to-head', gameEnded],
+    queryFn: ({ signal }) =>
+      getJson(`${experimentPath(experimentId)}/results`, zExperimentResultsResponse, signal),
+    select: (results) =>
+      results.head_to_head.find(
+        (cell) => cell.agent_id === agentId && cell.opponent_id === opponentId,
+      ) ?? null,
+    placeholderData: keepPreviousData,
+  })
+}
+
 /**
  * The Experiment's spend against its Spending cap, by Agent, by Game and per Move
  * (`GET /api/experiments/{id}/cost`, #33). Re-read every {@link EXPERIMENT_POLL_MS} while `live`

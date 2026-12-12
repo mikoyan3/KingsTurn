@@ -57,10 +57,10 @@ export function GameBoard({
   const squareStyles = lastMove ? { [lastMove.from]: highlight, [lastMove.to]: highlight } : {}
 
   return (
-    <figure aria-label="Board" className="flex flex-col gap-2">
+    <figure aria-label="Board" className="w-full">
       {/* inert: the board is a picture here; its focusable squares would trap Tab, and the
           figcaption carries the same facts for screen readers. */}
-      <div inert className="relative w-full max-w-[560px]">
+      <div inert className="relative w-full">
         <Chessboard
           options={{
             id: 'game-board',

@@ -133,6 +133,9 @@ Rules:
 ## Layout and accessibility
 
 - Desktop-first (laptop width and up). No mobile layout.
+- A screen that must not scroll (the Game viewer) marks its root `data-fit-screen` and uses the `fit:`
+  variant for its large-window layout; without `fit:` it is an ordinary scrolling page (#212).
+- Details that should stay beside the content go in a non-modal `Sheet` (`DetailsDrawer`).
 - Keyboard: ← / → step through moves in the Game viewer. Every interactive element is reachable by
   keyboard and has a visible focus ring.
 - Meet WCAG 2.1 AA contrast. Never rely on colour alone: move classes always show their symbol.

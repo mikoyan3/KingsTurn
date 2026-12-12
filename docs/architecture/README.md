@@ -201,7 +201,8 @@ frontend/src/
                        while the Game is queued or running; game.ts: the response parsed into status
                        and Turn-outcome unions; evaluations.ts: useEvaluationSets, the Game's
                        Evaluation sets once it has ended) · components/ (GameBoard, the only
-                       react-chessboard user; MoveList, TurnTrace, GameSummary, WinningChancesGraph) ·
+                       react-chessboard user; Scoreboard, AgentPanel, TurnStrip; DetailsDrawer with
+                       MoveList, TurnTrace, GameSummary, WinningChancesGraph, #212) ·
                        replay.ts (a Game as the viewer shows it) · playback.ts (the paced playback's
                        phases, pure, #209) + usePlayback.ts (its timer, controls and ← / →) ·
                        PlaybackControls, TurnStatus · turnFacts.ts · useReducedMotion.ts · toolCalls.ts
@@ -324,8 +325,16 @@ frontend/src/
   own piece of that type the SAN's file or rank allows; an attempt that is unreadable, names no piece or
   could mean several pieces gets no arrow (it is still in the Turn trace). The board is `inert` (its
   pieces are focusable in react-chessboard) and repeats position, last move and ghost arrows as
-  screen-reader text. The viewer follows the newest move until the user picks an earlier one
-  (`useMoveSelection`, which also owns the ← / → keys).
+  screen-reader text.
+- **Game viewer's composition (#212):** `Scoreboard` (Agents, who plays White, match score, how the Game
+  stands), the board between two `AgentPanel`s, then the controls, `TurnStrip` and the button of
+  `DetailsDrawer`. The match score comes from `useHeadToHead` (experiments feature), which reads
+  `GET /api/experiments/{id}/results` when the Game opens and once more when it ends; it never polls. The
+  drawer is a non-modal shadcn `Sheet`, so the board and ← / → stay in use beside it.
+- **Screens that fit the window (#212):** a screen marks its root `data-fit-screen`; `AppShell` then gives it
+  the window's exact height through the `fit` variant (`index.css`: at least 64rem wide and 40rem high),
+  and only the screen's own parts scroll. In a smaller window the same screen is an ordinary scrolling
+  page. The board is the largest square its grid cell allows (container query units).
 - **Move quality in the viewer (#126):** once the Game has ended, `useEvaluationSets` reads
   `GET /api/games/{id}/evaluations`; while none exists it re-fetches every 10 s, at most 30 times, since the
   worker evaluates a Game shortly after it ends and a Game that is never evaluated must not keep the API
@@ -335,7 +344,7 @@ frontend/src/
   with both or neither set breaks the contract.
   The newest set is shown; a select lists every set (date, Engine, nodes) to compare a re-evaluation.
   From the shown set: the move list marks each judged move with its class symbol (a screen reader hears the
-  class name instead); the **Game summary** above the board gives the result, how the Game ended (with the
+  class name instead); the **Game summary** in the drawer gives the result, how the Game ended (with the
   Forfeit reason) and, per Agent, Accuracy, average centipawn loss, the count of each marked class and the
   Illegal move attempts from the trace; the **Winning-chances graph** plots White's Winning chances after
   each judged move, and each point is a button that selects its move (one Tab stop: the selected point);

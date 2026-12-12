@@ -49,7 +49,7 @@ function TopBar(): ReactElement {
   const { pathname } = useLocation()
 
   return (
-    <header className="glass-bar sticky top-0 z-40 w-full">
+    <header className="glass-bar sticky shrink-0 top-0 z-40 w-full">
       <div className="flex h-14 items-center gap-2 overflow-x-auto px-4 lg:gap-4 lg:px-7">
         <Link
           to="/"
@@ -89,15 +89,20 @@ function TopBar(): ReactElement {
   )
 }
 
-/** App frame: the top bar, the current screen, and the API's health at the foot of the page. */
+/**
+ * App frame: the top bar, the current screen, and the API's health at the foot of the page. A
+ * screen that marks itself `data-fit-screen` gets the window's exact height and width instead of a
+ * centred page, when the window is large enough (the `fit` variant in index.css), so nothing scrolls
+ * but the screen's own parts.
+ */
 export function AppShell(): ReactElement {
   return (
-    <div className="flex min-h-svh flex-col">
+    <div className="group/shell flex min-h-svh flex-col fit:has-data-fit-screen:h-svh">
       <TopBar />
-      <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-8">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-8 max-lg:group-has-data-fit-screen/shell:px-4 max-lg:group-has-data-fit-screen/shell:py-4 fit:group-has-data-fit-screen/shell:min-h-0 fit:group-has-data-fit-screen/shell:max-w-screen-2xl fit:group-has-data-fit-screen/shell:py-3">
         <Outlet />
       </main>
-      <footer className="mx-auto w-full max-w-7xl px-6 pb-4">
+      <footer className="mx-auto w-full max-w-7xl px-6 pb-4 fit:group-has-data-fit-screen/shell:max-w-screen-2xl fit:group-has-data-fit-screen/shell:pb-2">
         <ApiStatus />
       </footer>
     </div>

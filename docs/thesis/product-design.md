@@ -349,7 +349,7 @@ format rules apply?
 ## 11. Redesign after the first real use
 
 **Status:** agreed with the owner on 2026-12-10 in two interview rounds and a choice between three prototypes;
-nothing is built yet (spec #207). Where it differs from §2–§9, this section wins.
+built ticket by ticket (spec #207; §11.1 onwards say what is built). Where it differs from §2–§9, this section wins.
 
 **Prototype:** [`prototypes/2026-12-ui-redesign.html`](prototypes/2026-12-ui-redesign.html), "Final mix". It is
 throwaway code with invented data: it shows the look, and the text below decides.
@@ -527,3 +527,39 @@ for checking.
 
 **Rejected:** showing the raw response text as the Model's words (it is JSON); hiding the steps when there
 are words (the steps are what the Agent did).
+
+### 11.4 Agents face to face under a scoreboard, as built (#212)
+
+**Decision:**
+
+- **Scoreboard:** White's Agent is on the left and Black's on the right, as in the panels below. Each side
+  gives the Model, "Plays White" or "Plays Black", and the setup's name. The colour is a thick edge and a
+  tint that fades out, with the text in the foreground colour. The middle shows the match score and one line
+  on how the Game stands: waiting, in progress, its result and how it ended, or aborted.
+- **Match score:** the head-to-head of the two Agents in this Experiment, a draw as ½ each. It is read when
+  the Game opens and again when it ends, and is not polled. When one Agent plays both sides there is no
+  score, and the scoreboard says so.
+- **Agent panels:** each shows the Turn its Agent is thinking about, or else its last Turn shown on the board.
+  So both sides' latest decisions are in view together. The layout sets the panel's size; a long Turn
+  scrolls inside it. The thinking side has a glowing edge in its Model's colour and says "is thinking…".
+- **Strip:** White's Turns in the upper row and Black's in the lower, one column per move number. A block is
+  a tool call; an Illegal move attempt is a hollow red block. Turns the playback has not reached are paler.
+  The strip is one Tab stop, and ← / → take the focus along. A very long Game scrolls inside the strip.
+- **Drawer "Moves and details":** the move list, the Referee's best-move switch, the Evaluation set choice,
+  the Winning-chances graph, the Game summary, the technical details of the Turn on the board, and the PGN
+  download. It is not modal: the board and the playback stay in use beside it. The summary table has one
+  column per Agent, so that it fits.
+- **No page scrolling** in a window at least 1024 px wide and 640 px high; the board takes the height that is
+  left (373 px at 1366×700). In a smaller window the page scrolls: scoreboard, board, controls and strip,
+  then the Agents.
+
+**Why:**
+
+- **A non-modal drawer** lets the reader pick Moves from the list while watching the board.
+- **Tinted glass instead of the prototype's solid colour bars:** white text on the solid Model colours does not
+  reach 4.5:1.
+- **The scoreboard stays above the board in a narrow window,** because it says who is playing. The board is
+  the first thing under it.
+
+**Rejected:** polling the match score (only this Game's end changes it, and each read can refit the Ratings);
+a separate announcement of every Move during playback (§11.2: a screen reader would be flooded).
