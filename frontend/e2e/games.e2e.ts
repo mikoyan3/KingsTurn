@@ -201,14 +201,20 @@ test('an Experiment fits a laptop window, and its tiles open and close', async (
   await page.getByRole('link', { name: 'Back to overview' }).click()
   const overview = page.getByRole('list', { name: 'Overview' })
   // Both Games judged: the tiles then show the most.
-  await expect(overview.getByRole('list', { name: 'Accuracy, 0 to 100' })).toContainText(/\d\.\d/)
+  await expect(overview.getByRole('list', { name: 'Move classes' })).toContainText(/Accuracy \d/)
   await expect(overview.getByRole('link', { name: /^Game \d+$/ })).not.toHaveCount(0)
   expect(await pageOverflow(page)).toEqual({ down: 0, sideways: 0 })
 
   const tile = overview.getByRole('group', { name: 'Play quality' }).getByRole('link')
   await tile.click()
   await expect(page).toHaveURL(/\/quality$/)
-  await expect(page.getByRole('figure', { name: 'Move classes per Agent' })).toBeVisible()
+  await expect(page.getByRole('figure', { name: /Move classes per Agent$/ })).toBeVisible()
+  // A graph, or plain numbers below 5 judged Games.
+  await expect(page.getByText(/^Accuracy of every Game/).first()).toBeVisible()
+  for (const graph of await page.getByRole('figure').all()) {
+    const box = await graph.boundingBox()
+    expect(box && box.y + box.height).toBeLessThanOrEqual(900)
+  }
 
   await page.goBack()
   await expect(tile).toBeFocused()
@@ -271,22 +277,5 @@ test('in a narrow window the board comes before the Agents and nothing is cut of
     const black = page.getByRole('region', { name: /\(Black\)$/ })
     await black.scrollIntoViewIfNeeded()
     await expect(black).toBeInViewport({ ratio: 0.99 })
-  }
-})
-
-test('the graphs of play quality fit one screen', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await queueGamePair(page, 'Slice 1: native-bare-v2 baseline')
-  await page.getByRole('link', { name: 'Back to overview' }).click()
-  await page.getByRole('link', { name: /^Play is evenly matched|plays more accurately/ }).click()
-
-  // The fake Model plays a short Game, so the Accuracy of every Game is in plain numbers here.
-  const accuracy = page.getByRole('region', { name: 'Accuracy of every Game so far' })
-  await expect(accuracy.getByRole('link', { name: /^Game 1: \d/ }).first()).toBeVisible()
-  const graphs = page.getByRole('figure')
-  await expect(graphs).toHaveCount(2)
-  for (const graph of await graphs.all()) {
-    const box = await graph.boundingBox()
-    expect(box && box.y + box.height).toBeLessThanOrEqual(900)
   }
 })

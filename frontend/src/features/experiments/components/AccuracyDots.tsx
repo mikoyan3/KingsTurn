@@ -23,11 +23,11 @@ const config = {
 const HIT_AREA_PX = 3
 
 interface NamedDot {
-  readonly label: string
+  readonly dot: Dot
   readonly cx: number
   readonly cy: number
 }
-type OnName = (dot: NamedDot | null) => void
+type OnName = (named: NamedDot | null) => void
 
 /**
  * The Accuracy of every Game (#218): one dot per judged Game of each Agent, with a line at the
@@ -38,7 +38,12 @@ export function AccuracyDots({
   className,
 }: Readonly<{ accuracies: readonly AgentAccuracies[]; className: string }>): ReactElement {
   const plot = useMemo(() => accuracyPlot(accuracies), [accuracies])
-  const [named, setNamed] = useState<NamedDot | null>(null)
+  const [hovered, setHovered] = useState<NamedDot | null>(null)
+  const [focused, setFocused] = useState<NamedDot | null>(null)
+  // Another judged Game gives new dots in other places: the old one is no longer where it was.
+  const named = [hovered, focused].find(
+    (candidate) => candidate && plot.dots.includes(candidate.dot),
+  )
 
   return (
     <ChartFigure
@@ -56,7 +61,7 @@ export function AccuracyDots({
       table={accuracyTable(accuracies)}
     >
       <div className="relative">
-        <DotsPlot plot={plot} onName={setNamed} />
+        <DotsPlot plot={plot} onHover={setHovered} onFocus={setFocused} />
         {named && (
           <div
             role="tooltip"
@@ -66,7 +71,7 @@ export function AccuracyDots({
               top: `${String(named.cy - 10)}px`,
             }}
           >
-            {named.label}
+            {named.dot.label}
           </div>
         )}
       </div>
@@ -80,8 +85,9 @@ export function AccuracyDots({
  */
 const DotsPlot = memo(function DotsPlot({
   plot: { names, rowHeight, height, domain, ticks, dots, averages },
-  onName,
-}: Readonly<{ plot: AccuracyPlot; onName: OnName }>): ReactElement {
+  onHover,
+  onFocus,
+}: Readonly<{ plot: AccuracyPlot; onHover: OnName; onFocus: OnName }>): ReactElement {
   return (
     <ChartContainer
       config={config}
@@ -125,7 +131,8 @@ const DotsPlot = memo(function DotsPlot({
                 cx={cx}
                 cy={cy + MARK_OFFSET_PX + payload.offset}
                 dot={payload}
-                onName={onName}
+                onHover={onHover}
+                onFocus={onFocus}
               />
             )
           }
@@ -161,14 +168,15 @@ function GameDot({
   cx,
   cy,
   dot,
-  onName,
-}: Readonly<{ cx: number; cy: number; dot: Dot; onName: OnName }>): ReactElement {
-  const name = () => {
-    onName({ label: dot.label, cx, cy })
-  }
-  const unname = () => {
-    onName(null)
-  }
+  onHover,
+  onFocus,
+}: Readonly<{
+  cx: number
+  cy: number
+  dot: Dot
+  onHover: OnName
+  onFocus: OnName
+}>): ReactElement {
   return (
     <Link
       to={`/games/${dot.gameId}`}
@@ -176,10 +184,18 @@ function GameDot({
       tabIndex={dot.isFirst ? 0 : -1}
       data-dot
       className="group outline-none"
-      onMouseEnter={name}
-      onMouseLeave={unname}
-      onFocus={name}
-      onBlur={unname}
+      onMouseEnter={() => {
+        onHover({ dot, cx, cy })
+      }}
+      onMouseLeave={() => {
+        onHover(null)
+      }}
+      onFocus={() => {
+        onFocus({ dot, cx, cy })
+      }}
+      onBlur={() => {
+        onFocus(null)
+      }}
       onKeyDown={moveFocus}
     >
       <circle cx={cx} cy={cy} r={dot.radius + HIT_AREA_PX} fill="none" pointerEvents="all" />

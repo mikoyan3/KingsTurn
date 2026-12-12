@@ -1,14 +1,14 @@
 import { QueryClient } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { App } from '@/app/App.tsx'
 import { baseline, experimentGame } from '@/test/fixtures/experiments.ts'
 import { BLACK, WHITE } from '@/test/fixtures/game.ts'
 import { baselineResults } from '@/test/fixtures/results.ts'
 import { server } from '@/test/server.ts'
-import type { ExperimentGame, ExperimentResults } from './api.ts'
+import { EXPERIMENT_POLL_MS, type ExperimentGame, type ExperimentResults } from './api.ts'
 
 // The default handlers (`@/test/server.ts`) serve `baseline`, its Games and its results.
 async function open(path = '/quality') {
@@ -154,6 +154,44 @@ describe('the Accuracy of every Game', () => {
       'Game 4: claude-test 95.0, against gpt-test',
     )
     await user.unhover(dot)
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+
+  it('keeps naming the dot with the focus when the pointer leaves another one', async () => {
+    serveGames(FIVE)
+    const user = await open()
+    const figure = within(await dots())
+    act(() => {
+      figure.getByRole('link', { name: /^Game 2: gpt-test/ }).focus()
+    })
+    const other = figure.getByRole('link', { name: /^Game 4: claude-test/ })
+
+    await user.hover(other)
+    expect(screen.getByRole('tooltip')).toHaveTextContent(/^Game 4: claude-test/)
+    await user.unhover(other)
+    expect(screen.getByRole('tooltip')).toHaveTextContent(/^Game 2: gpt-test/)
+  })
+
+  it('stops naming a dot once another judged Game has moved the dots', async () => {
+    let games = FIVE
+    server.use(http.get('/api/experiments/:id/games', () => HttpResponse.json(games)))
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    await open()
+    const figure = within(await dots())
+    act(() => {
+      figure.getByRole('link', { name: /^Game 2: gpt-test/ }).focus()
+    })
+    expect(screen.getByRole('tooltip')).toBeInTheDocument()
+
+    games = [...FIVE, judged(6, 10, 20)]
+    await act(() => vi.advanceTimersByTimeAsync(EXPERIMENT_POLL_MS))
+
+    await vi.waitFor(() => {
+      expect(figure.getAllByRole('link')).toHaveLength(12)
+    })
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
 

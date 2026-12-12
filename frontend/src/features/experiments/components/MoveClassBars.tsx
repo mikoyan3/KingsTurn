@@ -1,17 +1,12 @@
 import type { ReactElement } from 'react'
 import type { AgentRow } from '../agentRows.ts'
-import { CLASS_ORDER, classMark, moveShares } from '../moveShares.ts'
+import { CLASS_ORDER, classLabel, classMark, moveShares } from '../moveShares.ts'
 import { formatDecimal } from '../resultsFormat.ts'
 import type { MoveClass } from '@/shared/api/contract.ts'
 import { MOVE_CLASSES } from '@/shared/lib/moveClasses.ts'
 
 /** A part of the bar narrower than this, in percent, has no room for its mark. */
 const MARKED_FROM = { symbol: 5, word: 14 }
-
-const LEGEND = CLASS_ORDER.flatMap((moveClass) => {
-  const { name, symbol } = MOVE_CLASSES[moveClass]
-  return symbol ? [`${symbol} ${name}`] : []
-})
 
 /**
  * Each Agent's Moves by class as one bar, best play on the left, for the closed tile (#218). Drawn
@@ -52,8 +47,14 @@ export function MoveClassBars({ rows }: Readonly<{ rows: readonly AgentRow[] }>)
         aria-hidden="true"
         className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground"
       >
-        {LEGEND.map((entry) => (
-          <span key={entry}>{entry}</span>
+        {CLASS_ORDER.map((moveClass) => (
+          <span key={moveClass} className="flex items-center gap-1">
+            <span
+              className="size-2 rounded-sm"
+              style={{ backgroundColor: `var(--move-${moveClass})` }}
+            />
+            {classLabel(moveClass)}
+          </span>
         ))}
       </p>
     </div>
