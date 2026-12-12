@@ -98,15 +98,22 @@ function thinking(): string | null {
 }
 
 /**
- * Lets `ms` pass in steps of 50 ms and returns every position the board showed, in order, and the
- * fake time at which each "… is thinking…" status first appeared after the previous one.
+ * Lets up to `ms` pass, one due timer at a time, and returns every position the board showed, in
+ * order, and the fake time at which each "… is thinking…" status first appeared after the previous
+ * one. It stops early once no timer is left (a finished replay, nothing polling).
+ *
+ * Jumping from timer to timer, not in fixed slices, keeps a test's cost proportional to the phases
+ * it plays rather than to the fake time it watches (#234): 50 ms slices made one test take ~1,800
+ * renders, time out under load, and keep running into the tests after it.
  */
 async function watch(ms: number) {
   const positions = [boardFen()]
   let lastThinking = thinking()
   const thinkingStarts = lastThinking === null ? [] : [{ who: lastThinking, at: 0 }]
-  for (let at = 50; at <= ms; at += 50) {
-    await elapse(50)
+  const start = Date.now()
+  while (vi.getTimerCount() > 0 && Date.now() - start < ms) {
+    await act(() => vi.advanceTimersToNextTimerAsync())
+    const at = Date.now() - start
     const fen = boardFen()
     if (positions.at(-1) !== fen) positions.push(fen)
     const now = thinking()
