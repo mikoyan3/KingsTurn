@@ -19,6 +19,8 @@ environment does not tell you by itself.
 
 - `scripts/check.sh` runs what CI runs, on the host (`--fast` skips the test suites). Run it before a
   commit; never pipe a check into `tail`/`head` before `&&`, as the pipe hides its exit code.
+- In a linked worktree Git runs hooks with `GIT_DIR` set, and then takes the current directory as the top of the
+  work tree. `check.sh` unsets it (#248); a new hook that changes directory must do the same.
 - Backend tests on the host: `docker compose up -d db`, then `cd backend; uv run pytest`. No database
   URL is needed: the tests default to the Compose `db` on `127.0.0.1:${POSTGRES_HOST_PORT:-5432}`.
   The Stockfish tests (seven today) skip on the host (no `stockfish` binary); CI and the `api` container run them.

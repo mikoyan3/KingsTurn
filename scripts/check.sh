@@ -15,6 +15,11 @@ case "${1:-}" in
   *) echo "usage: scripts/check.sh [--fast]" >&2; exit 2 ;;
 esac
 
+# In a linked worktree Git runs hooks with GIT_DIR set, and then takes the current directory as the top of
+# the work tree: a check that changes directory sees every file as untracked (#248). Without these, Git finds
+# the repository from the directory, as in a shell. GIT_INDEX_FILE stays: it names what is being committed.
+unset GIT_DIR GIT_WORK_TREE
+
 root="$(git rev-parse --show-toplevel)"
 cd "$root"
 
