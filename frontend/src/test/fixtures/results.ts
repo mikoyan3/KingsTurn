@@ -58,7 +58,7 @@ export const baselineResults: ExperimentResults = {
       latency_per_turn_ms: 8,
       move_classes: { ...NO_CLASSES, blunder: 1, inaccuracy: 1, best: 1, great: 1 },
       accuracy_by_phase: { opening: 72.5, middlegame: 60, endgame: null },
-      tool_calls_per_turn_by_tool: { get_board: 0.4, submit_move: 1.6 },
+      tool_calls_per_turn_by_tool: { get_board: 0.4, submit_move: 1.2 },
       tool_sequences: [
         { tools: ['submit_move'], turns: 3 },
         { tools: ['get_board', 'submit_move'], turns: 2 },

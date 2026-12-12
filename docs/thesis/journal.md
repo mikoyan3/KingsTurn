@@ -18,6 +18,33 @@ Entry template:
 
 ---
 
+## 2026-12-12 — Tool use in plain words, and cost (#219, spec #207)
+
+**Built:** The tool-use tile is a heatmap with plain Tool names that lists every Tool the Agents were offered. Opened, it
+adds each Agent's usual routine as a sentence with its share of the Turns. The opened cost tile shows the spend as a bar.
+
+**Why this way:**
+
+- **An unused Tool is a result.** The old heatmap only had the Tools that somebody called, so "never used" and "did not
+  have it" looked the same. They now differ in every cell. The rules are in product design §11.11.
+- **No API change.** The offered Tools come from the Tool sets the API already serves. #220 changes that source to
+  the Harness version's own list; only `offeredTools.ts` has to follow.
+
+**Surprises / problems:**
+
+- **"Play" is not always a Move.** A Tool sequence has only names, so a Turn that ended in a Forfeit looks like one that
+  ended in a Move. Earlier submitted moves are certain: a legal one would have ended the Turn.
+- **The first closed heatmap broke the overview.** With nine Tools the page grew to 1115 px at 1440×900. jsdom tests cannot
+  see that; a browser check with invented results did.
+
+**AI-assisted development notes:** `/implement` with tests through the rendered app first. The recorded Games only used the
+`bare` Tool set, so the heatmap was checked in the browser with invented results for two richer Tool sets.
+
+**Open questions:** should the title compare only the calls before the Move? Today an Agent whose moves are often rejected
+also "makes more tool calls".
+
+---
+
 ## 2026-12-12 — Play quality: how and when play breaks down (#218, spec #207)
 
 **Built:** The play-quality tile shows each Agent's move classes. Opened, it has three graphs side by side, each titled

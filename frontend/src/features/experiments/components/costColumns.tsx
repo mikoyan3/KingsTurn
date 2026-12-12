@@ -1,7 +1,8 @@
 import { createColumnHelper } from '@tanstack/react-table'
 import { Link } from 'react-router'
-import type { AgentCost, GameCost } from '../api.ts'
+import type { AgentCost, Experiment, GameCost } from '../api.ts'
 import { gameStatusLabel } from '../status.ts'
+import { AgentMark } from './AgentMark.tsx'
 import type { DataTableColumns, DataTableFeatures } from '@/shared/components/dataTableFeatures.ts'
 import { formatNumber, formatSpend, formatTurnCost } from '@/shared/lib/format.ts'
 
@@ -17,50 +18,61 @@ const costPerMove = (row: AgentCost | GameCost): number | undefined =>
 const agent = createColumnHelper<DataTableFeatures, AgentCost>()
 
 /** The opened Cost tile's Agents, in the Experiment's order: spend, Turns, Moves and cost per Move. */
-export const agentCostColumns: DataTableColumns<AgentCost> = agent.columns([
-  agent.accessor((row) => row.agent.name, {
-    id: 'agent',
-    header: 'Agent',
-    enableSorting: false,
-    meta: { isRowHeader: true, cellClassName: 'font-medium' },
-  }),
-  agent.accessor('model', {
-    header: 'Model',
-    enableSorting: false,
-    meta: { cellClassName: 'font-mono' },
-  }),
-  agent.accessor((row) => Number(row.spend_usd), {
-    id: 'spend',
-    header: 'Spend',
-    sortFn: 'basic',
-    sortDescFirst: true,
-    meta: { cellClassName: 'tabular-nums' },
-    cell: (info) => formatSpend(info.getValue()),
-  }),
-  agent.accessor('turns', {
-    header: 'Turns',
-    sortFn: 'basic',
-    sortDescFirst: true,
-    meta: { cellClassName: 'tabular-nums' },
-    cell: (info) => formatNumber(info.getValue()),
-  }),
-  agent.accessor('moves', {
-    header: 'Moves',
-    sortFn: 'basic',
-    sortDescFirst: true,
-    meta: { cellClassName: 'tabular-nums' },
-    cell: (info) => formatNumber(info.getValue()),
-  }),
-  agent.accessor(costPerMove, {
-    id: 'cost_per_move',
-    header: 'Cost per Move',
-    sortFn: 'basic',
-    sortDescFirst: true,
-    sortUndefined: 'last',
-    meta: { cellClassName: 'tabular-nums' },
-    cell: (info) => formatCostPerMove(info.row.original.cost_per_move_usd),
-  }),
-])
+export function agentCostColumns(agents: Experiment['agents']): DataTableColumns<AgentCost> {
+  return agent.columns([
+    agent.accessor((row) => row.agent.name, {
+      id: 'agent',
+      header: 'Agent',
+      enableSorting: false,
+      meta: { isRowHeader: true, cellClassName: 'font-medium' },
+      cell: (info) => {
+        const { agent: cellAgent, model } = info.row.original
+        return (
+          <span className="flex items-baseline gap-2">
+            <AgentMark agent={{ id: cellAgent.id, model }} agents={agents} />
+            <span className="wrap-anywhere">{info.getValue()}</span>
+          </span>
+        )
+      },
+    }),
+    agent.accessor('model', {
+      header: 'Model',
+      enableSorting: false,
+      meta: { cellClassName: 'font-mono' },
+    }),
+    agent.accessor((row) => Number(row.spend_usd), {
+      id: 'spend',
+      header: 'Spend',
+      sortFn: 'basic',
+      sortDescFirst: true,
+      meta: { cellClassName: 'tabular-nums' },
+      cell: (info) => formatSpend(info.getValue()),
+    }),
+    agent.accessor('turns', {
+      header: 'Turns',
+      sortFn: 'basic',
+      sortDescFirst: true,
+      meta: { cellClassName: 'tabular-nums' },
+      cell: (info) => formatNumber(info.getValue()),
+    }),
+    agent.accessor('moves', {
+      header: 'Moves',
+      sortFn: 'basic',
+      sortDescFirst: true,
+      meta: { cellClassName: 'tabular-nums' },
+      cell: (info) => formatNumber(info.getValue()),
+    }),
+    agent.accessor(costPerMove, {
+      id: 'cost_per_move',
+      header: 'Cost per Move',
+      sortFn: 'basic',
+      sortDescFirst: true,
+      sortUndefined: 'last',
+      meta: { cellClassName: 'tabular-nums' },
+      cell: (info) => formatCostPerMove(info.row.original.cost_per_move_usd),
+    }),
+  ])
+}
 
 const game = createColumnHelper<DataTableFeatures, GameCost>()
 

@@ -767,3 +767,38 @@ not read them as significance.
 
 **Rejected:** averaging an Agent's Games for the line (a second Accuracy next to the served one); a Tab stop per dot
 (an Experiment can have hundreds); the scale from 0 (the dots would crowd into the right third).
+
+### 11.11 Tool use and cost, as built (#219)
+
+**Decision:**
+
+- **The heatmap** is a table of calls per Turn, one row per Agent and one column per Tool, tinted in one hue by the
+  share of its largest number. Its columns are every Tool an Agent was offered or called, in the Tool server's order.
+- **Three kinds of nothing:** "0.00" is a Tool that was offered and never called, "not offered" a Tool the Agent's
+  Harness does not have, and a dash an Agent without a Turn. A rate that would round to 0.00 is "<0.01".
+- **A Tool called without being offered** keeps its number and "not offered" below it (research design §19).
+- **Plain names** are in `toolNames.ts`: "Play a move", "Test a move", "Check a square". The real name is in the column's
+  tooltip, and an unknown Tool is shown by it.
+- **The closed tile** has the three most used Tools of up to four Agents, which leaves room for long names, and says how many Tools it leaves out. The
+  column "All Tools", which the tile's title compares, is in the opened tile.
+- **A routine** is the Agent's most common Tool sequence (research design §19) as a sentence, with its share of the
+  Turns in percent and in numbers. Up to four others are listed below it.
+- **Submitted moves in a routine:** the last call is "play". An earlier one is "have a move rejected", because a legal
+  move ends the Turn.
+- **Only a move to play:** when `submit_move` was every Agent's only Tool, the title is "The Agents could only play a
+  move", and a sentence replaces the heatmap. The routines stay, because they show how often a move was rejected.
+- **Otherwise the titles** keep the rules of §11.7.
+- **Cost:** the opened tile has the closed one's bar, then the same numbers and tables as before (research design §20).
+
+**Why:**
+
+- **"Not offered" apart from 0,** because the thesis compares Harnesses with different Tools: not using a Tool is the
+  Agent's choice, not having it is ours.
+- **No comparison of calls when there was no choice,** because more calls then only mean more rejected moves.
+- **All common routines stay in view,** because the most common one can be a small share of the Turns, or a tie.
+
+**Limit:** the API does not say whether a Turn's last submitted move was accepted, so a Turn that ended in a Forfeit also
+ends in "play". The tile says so. That is at most one Turn per Game.
+
+**Rejected:** the offered Tools as a new API field now (Harness versions get their own list of Tools in #220; until then the
+frontend reads them from the Tool sets); all nine Tools in the closed tile (the overview would no longer fit 1440×900).

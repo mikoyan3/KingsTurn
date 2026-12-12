@@ -7,6 +7,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- Tool use and cost tiles in plain words (#219, spec #207). The tool-use tile is a heatmap of calls per Turn with plain
+  Tool names ("Check a square"), in one hue and with its numbers. It lists every Tool the Agents were offered,
+  unused ones too, and says "not offered" where an Agent did not have a Tool. Opened, it adds each Agent's usual
+  routine in words with how often it happens ("Check a square, then test a move, then play", in 38.0% of its
+  Turns). When playing a move was the only Tool, the tile and its title say so instead. The opened cost tile
+  shows the spend against the Spending cap as a bar too, and marks each Agent with its Model's colour.
+
 - Play quality in three graphs side by side (#218, spec #207). The closed tile shows each Agent's move classes as
   a bar with their symbols. Opened, it shows the move classes, the Accuracy of every Game and the Illegal move
   attempts by move number, all in view at 1440×900. Each graph is titled with its finding by fixed rules

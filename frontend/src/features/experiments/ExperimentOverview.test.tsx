@@ -186,7 +186,7 @@ describe('opening a tile', () => {
   ])('closes with %s, and returns the focus to the tile', async (_name, close) => {
     open(OVERVIEW)
     await userEvent.click(await tileLink('Tool use'))
-    await screen.findByRole('table', { name: 'Tool use' })
+    await screen.findByRole('heading', { name: 'Usual routines' })
 
     await close()
 

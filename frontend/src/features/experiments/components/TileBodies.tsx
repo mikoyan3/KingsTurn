@@ -5,20 +5,27 @@ import { Link } from 'react-router'
 import { agentRows } from '../agentRows.ts'
 import type { Experiment, ExperimentGame, ExperimentResults, LeaderboardRow } from '../api.ts'
 import { matchGames, matchScore, miniMatches } from '../miniMatches.ts'
+import { couldOnlyPlay, useOfferedTools } from '../offeredTools.ts'
 import { pairings } from '../pairings.ts'
-import { formatDecimal, formatRating } from '../resultsFormat.ts'
+import { formatRating } from '../resultsFormat.ts'
 import { gameStatusLabel } from '../status.ts'
+import { mostUsed, toolsOf } from '../toolUse.ts'
 import { AdvantageLine } from './AdvantageLine.tsx'
 import { AgentMark } from './AgentMark.tsx'
 import { AwaitingReferee } from './AwaitingReferee.tsx'
 import { HeadToHeadBars } from './HeadToHeadBars.tsx'
 import { MoveClassBars } from './MoveClassBars.tsx'
+import { OnlyPlayed } from './OnlyPlayed.tsx'
+import { SpendMeter } from './SpendMeter.tsx'
+import { ToolUseHeatmap } from './ToolUseHeatmap.tsx'
 import { formatNumber, formatShare, formatUsd } from '@/shared/lib/format.ts'
 
 /** An Experiment can have 16 Agents; a tile shows the first few and says how many it leaves out. */
 const SHOWN = 4
 /** A mini match needs two lines, so the Games tile shows fewer of them. */
 const SHOWN_MATCHES = 3
+/** The columns of Tools that leave a tile room for long Agent names; there are nine Tools. */
+const SHOWN_TOOLS = 3
 
 /** The head-to-head bars, then each Agent's Rating. */
 export function AheadBody({
@@ -66,17 +73,32 @@ export function QualityBody({
   )
 }
 
+/** The most used Tools as a small heatmap. */
 export function ToolsBody({
   experiment,
   results,
 }: Readonly<{ experiment: Experiment; results: ExperimentResults }>): ReactElement {
+  const offered = useOfferedTools(experiment)
+  if (!offered) return <Muted>Loading…</Muted>
+  if (couldOnlyPlay(experiment, offered)) return <OnlyPlayed />
+  const rows = agentRows(experiment.agents, results)
+  const shown = rows.slice(0, SHOWN)
+  const tools = toolsOf(rows, offered)
   return (
-    <AgentFigures
-      label="Tool calls per Turn"
-      experiment={experiment}
-      results={results}
-      figure={(row) => formatDecimal(row.tool_calls_per_turn, 2)}
-    />
+    <div className="flex flex-col gap-2">
+      <ToolUseHeatmap
+        rows={shown}
+        tools={mostUsed(tools, shown, SHOWN_TOOLS)}
+        offered={offered}
+        size="tile"
+      />
+      <Muted>
+        {tools.length > SHOWN_TOOLS
+          ? `Calls per Turn, and ${formatNumber(tools.length - SHOWN_TOOLS)} more Tools`
+          : 'Calls per Turn'}
+      </Muted>
+      <LeftOut count={rows.length - SHOWN} what="Agents" />
+    </div>
   )
 }
 
@@ -149,12 +171,9 @@ export function GamesBody({
 export function CostBody({ experiment }: Readonly<{ experiment: Experiment }>): ReactElement {
   const spend = Number(experiment.spend_usd)
   const cap = Number(experiment.spending_cap_usd)
-  const percent = cap === 0 ? 0 : Math.min(100, (100 * spend) / cap)
   return (
     <div className="flex flex-col gap-2">
-      <div aria-hidden="true" className="h-2.5 overflow-hidden rounded-full bg-muted">
-        <div className="h-full rounded-full bg-primary" style={{ width: `${String(percent)}%` }} />
-      </div>
+      <SpendMeter spend={spend} cap={cap} />
       <p className="text-sm text-muted-foreground tabular-nums">
         {`${formatShare(spend, cap)} of the ${formatUsd(cap)} Spending cap`}
       </p>

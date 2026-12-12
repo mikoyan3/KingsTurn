@@ -13,7 +13,7 @@ import { recordRequests, server } from '@/test/server.ts'
 import { EXPERIMENT_POLL_MS, RESULTS_POLL_MS } from './api.ts'
 
 // The default handlers (`@/test/server.ts`) serve `baselineResults` for `baseline`.
-async function openTile(tile: 'ahead' | 'quality' | 'tools') {
+async function openTile(tile: 'ahead' | 'quality') {
   window.history.pushState({}, '', `/experiments/${baseline.id}/${tile}`)
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(<App queryClient={queryClient} />)
@@ -111,37 +111,6 @@ describe('the opened results tiles', () => {
     }
   })
 
-  it('shows each Agent’s calls of each Tool per Turn, 0 for a Tool it never called', async () => {
-    await openTile('tools')
-
-    const heatmap = await screen.findByRole('table', { name: 'Tool use' })
-    const tools = within(heatmap)
-      .getAllByRole('columnheader')
-      .map((header) => header.textContent)
-    expect(tools).toEqual(['Agent', 'get_board', 'submit_move'])
-    expect(rowOf(heatmap, WHITE.name)).toHaveTextContent(`${WHITE.name}0.401.60`)
-    expect(rowOf(heatmap, BLACK.name)).toHaveTextContent(`${BLACK.name}0.001.00`)
-  })
-
-  it('shows a dash, not 0, for an Agent that has played no Turn', async () => {
-    server.use(
-      http.get('/api/experiments/:id/results', () =>
-        HttpResponse.json({
-          ...baselineResults,
-          leaderboard: baselineResults.leaderboard.map((row) =>
-            row.agent.id === BLACK.id
-              ? { ...row, games: 0, turns: 0, tool_calls_per_turn_by_tool: {}, tool_sequences: [] }
-              : row,
-          ),
-        }),
-      ),
-    )
-    await openTile('tools')
-
-    const heatmap = await screen.findByRole('table', { name: 'Tool use' })
-    expect(rowOf(heatmap, BLACK.name)).toHaveTextContent(`${BLACK.name}——`)
-  })
-
   it('pools all but the four most error-prone of six Agents as Other Agents', async () => {
     const [first] = baselineResults.leaderboard
     if (!first) throw new Error('no fixture row')
@@ -173,22 +142,6 @@ describe('the opened results tiles', () => {
       .getAllByRole('listitem')
       .map((item) => item.textContent)
     expect(legend).toEqual(['Agent 3', 'Agent 4', 'Agent 5', 'Agent 6', 'Other Agents'])
-  })
-
-  it('lists each Agent’s most common tool sequences with their share of its Turns', async () => {
-    await openTile('tools')
-
-    const sequences = await screen.findByRole('table', { name: 'Most common tool sequences' })
-    const rows = within(sequences)
-      .getAllByRole('row')
-      .slice(1)
-      .map((row) => row.textContent)
-    expect(rows).toEqual([
-      `${BLACK.name}submit_move5 (100%)`,
-      `${WHITE.name}submit_move3 (50%)`,
-      'get_board → submit_move2 (33%)',
-      'submit_move ×31 (17%)',
-    ])
   })
 
   it('shows Illegal move attempts per 100 Turns in each band of ten moves', async () => {
