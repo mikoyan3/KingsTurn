@@ -21,7 +21,7 @@ from azure.core.exceptions import (
     ServiceRequestError,
     ServiceResponseError,
 )
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError
 
 from kingsturn.application.ports.model_client import (
     AssistantMessage,
@@ -74,6 +74,16 @@ def entra_token_provider() -> TokenProvider:
         DefaultAzureCredential(), COGNITIVE_SERVICES_SCOPE
     )
     return provider
+
+
+def foundry_client(endpoint: str, api_key: SecretStr | None) -> "FoundryModelClient":
+    """The client the app and the by-hand scripts use: the API key when one is configured
+    (locally only), otherwise Entra ID through ``DefaultAzureCredential``."""
+    return FoundryModelClient(
+        endpoint=endpoint,
+        api_key=api_key.get_secret_value() if api_key else None,
+        token_provider=None if api_key else entra_token_provider(),
+    )
 
 
 class FoundryModelClient:

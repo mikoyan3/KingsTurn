@@ -25,7 +25,7 @@ from pathlib import Path
 import anyio
 import chess
 
-from kingsturn.adapters.providers.foundry import FoundryModelClient, entra_token_provider
+from kingsturn.adapters.providers.foundry import foundry_client
 from kingsturn.application.ports.model_client import (
     FinishReason,
     FunctionDefinition,
@@ -241,10 +241,10 @@ def results_table(results: Iterable[CheckResult]) -> str:
         )
         for r in results
     ]
-    return "\n".join(_table_row(row) for row in (header, ("---",) * len(header), *rows))
+    return "\n".join(table_row(row) for row in (header, ("---",) * len(header), *rows))
 
 
-def _table_row(cells: Iterable[str]) -> str:
+def table_row(cells: Iterable[str]) -> str:
     """One Markdown table row: a Provider message may hold line breaks and pipes."""
     safe = (" ".join(cell.split()).replace("|", r"\|") for cell in cells)
     return f"| {' | '.join(safe)} |"
@@ -258,12 +258,7 @@ async def _main() -> int:
     settings = get_settings()
     if settings.foundry_endpoint is None:
         parser.error("KINGSTURN_FOUNDRY_ENDPOINT is not set")
-    api_key = settings.foundry_api_key.get_secret_value() if settings.foundry_api_key else None
-    client = FoundryModelClient(
-        endpoint=settings.foundry_endpoint,
-        api_key=api_key,
-        token_provider=None if api_key else entra_token_provider(),
-    )
+    client = foundry_client(settings.foundry_endpoint, settings.foundry_api_key)
 
     results = [await check_model(client, model, args.record) for model in LINEUP]
     print(results_table(results))

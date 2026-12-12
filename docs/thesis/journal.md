@@ -18,6 +18,64 @@ Entry template:
 
 ---
 
+## 2026-12-12 — The Explanation trial: asking is not enough under `native` (#211, spec #207)
+
+**Built:** `kingsturn.adapters.providers.explanation_trial`, a by-hand script in the spirit of the
+model-access check. It plays single real Turns (Agent loop, in-process Tool server, nothing stored) for each
+Lineup Model, Tool set, position and *variant*, a variant being where a request for an Explanation is put
+(system prompt, Turn message) and under which Tool-call protocol. Five paid runs, about $0.45 of the $3 the
+owner allowed. Results in `experiments.md` ("Explanation trial"), the decision in research design §29.
+
+**Why this way:**
+
+- **Real Turns, not a probe.** A one-request probe (like the access check) would miss what happens after a
+  reminder or a Calculate Tool call. Running `play_turn` itself meant the trial measured exactly the code
+  that will play the Games, and it is what found gpt-oss's format loop.
+- **Fixed positions instead of Games:** comparable cells, a mate-in-one to see whether the words match the
+  play, and a cost of fractions of a cent per Turn.
+- **Raw responses kept per Turn.** The first run said "0 of 72" and I did not trust it until the bodies
+  showed `content: null` / `""`. The second run was paid for that check alone; it is worth keeping the raw
+  bodies from the start next time.
+
+**Surprises / problems:**
+
+- **The planned design did not work.** §24 assumed one sentence in the system prompt would do. Under
+  `native` no Model wrote a word beside its tool call, whatever we asked; only gpt-4.1-mini gave in to a
+  forceful wording, and then mixed fake tool-call syntax into its prose. Under `text` all three explained
+  almost every Move. The protocol, not the wording, decides it: a native tool call is a separate channel
+  the Models treat as the whole answer, while the `text` protocol's "You may write text before the block"
+  invites prose.
+- **Llama on Foundry accepts only one native Tool.** The model-access check (#15) had concluded "Llama
+  accepts native tool calls"; true, but its probe offered one Tool. Every Tool set above `bare` is refused
+  with HTTP 400. A one-request check can only confirm what it asks about.
+- **gpt-oss slips into its own tool-call format under `text`** (the `<|channel|>commentary to=…` tokens it
+  was trained on), then loops on empty replies until the model-call limit forfeits the Turn. A reminder that
+  shows the block cured every slip in run 5 but moved the Explanation off the Move's reply.
+- **The Explanations are confident and often wrong:** checks that are not there, a FEN misread aloud. Llama,
+  which wrote the longest texts, never found the mate in one (0 of 24); gpt-oss, the tersest, found it 19 of
+  22 times. Length of the explanation and quality of the play look unrelated, if anything inverse.
+
+**AI-assisted development notes:** `/implement` with `/tdd` at the agreed seam (`run_trial` and its table,
+with the scripted fake Model and the real Tool server), 13 tests. The owner approved every spend: about $0.10
+for the first run, then a $3 budget "to figure out how". Two of my first-draft numbers in the docs were
+wrong (a total and a Turn count) and were caught by recounting from the saved Turns before committing; the
+two-axis `/code-review` then caught a third, "0 of 144 Moves", which counted Turns (it is 0 of 120 Moves).
+That review also asked for ADR-0037, the per-Model cost table, and one shared `foundry_client` builder for
+the app and the two by-hand scripts.
+
+**Decided afterwards, same day:** the owner asked why not `text` for all three, and chose it for every new
+Harness version (§30), with Llama's native limit only shown on the Models screen. On the trial's data all
+three pass ADR-0007's `text` gate (Malformed blocks 1.7%, 0.7%, 0%), a check I had not thought to run until
+the question came. The owner left the reminder to me: `text` versions show the block (§31), because a format
+Forfeit costs a Game for a reason that is not chess.
+
+**Open questions:**
+
+- Does the `text` protocol itself change move quality against `native`? The trial cannot say; the `text`
+  baseline Harness version (§29) and ADR-0007's gpt-4.1-mini `native` vs `text` Experiment will.
+- Does the example move `e4` in the block reminder nudge Models toward e4? It only appears after a failed
+  tool call, but it is worth watching in the first `text` Games.
+
 ## 2026-12-11 — What a Model said and did, in plain words (#210, spec #207)
 
 **Built:** The API serves each model call's `reply_text` and `reasoning_text`. The Game viewer shows, for each
