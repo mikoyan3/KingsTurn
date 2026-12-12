@@ -49,11 +49,17 @@ function openGame(gameId = recordedGame.id) {
   return queryClient
 }
 
+/** Opens the drawer that holds the move list, the Referee's details, the Turn trace and the PGN. */
+async function openDetails(user = userEvent.setup()) {
+  await user.click(await screen.findByRole('button', { name: 'Moves and details' }))
+}
+
 describe('Game viewer', () => {
   it('shows who played, the move list, and the final position', async () => {
     serveGame()
 
     openGame()
+    await openDetails()
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'GPT baseline vs Claude baseline' }),
@@ -75,6 +81,7 @@ describe('Game viewer', () => {
     serveGame()
 
     openGame()
+    await openDetails()
 
     const link = await screen.findByRole('link', { name: 'Download PGN' })
     expect(link).toHaveAttribute('href', `/api/games/${recordedGame.id}/pgn`)
@@ -85,6 +92,7 @@ describe('Game viewer', () => {
     serveGame()
     const user = userEvent.setup()
     openGame()
+    await openDetails(user)
     const board = await screen.findByRole('figure', { name: 'Board' })
 
     await user.keyboard('{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}') // one more than needed
@@ -107,6 +115,7 @@ describe('Game viewer', () => {
     serveGame()
     const user = userEvent.setup()
     openGame()
+    await openDetails(user)
 
     await user.click(await screen.findByRole('button', { name: '1… e5' }))
 
@@ -131,6 +140,7 @@ describe('Game viewer', () => {
     serveGame({ ...recordedGame, turns: [spoken, ...recordedGame.turns.slice(1)] })
     const user = userEvent.setup()
     openGame()
+    await openDetails(user)
     await user.click(await screen.findByRole('button', { name: '1. e4' }))
 
     const decided = screen.getByRole('region', { name: 'How GPT baseline (White) decided' })
@@ -151,6 +161,7 @@ describe('Game viewer', () => {
     serveGame()
     const user = userEvent.setup()
     openGame()
+    await openDetails(user)
     await user.click(await screen.findByRole('button', { name: '1. e4' }))
 
     const decided = screen.getByRole('region', { name: 'How GPT baseline (White) decided' })
@@ -165,10 +176,11 @@ describe('Game viewer', () => {
     serveGame()
     const user = userEvent.setup()
     openGame()
+    await openDetails(user)
     await user.click(await screen.findByRole('button', { name: '1. e4' }))
     expect(screen.queryByRole('region', { name: 'Turn trace' })).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Technical details' }))
+    await user.click(screen.getByRole('button', { name: /^Technical details/ }))
 
     expect(screen.getByRole('region', { name: 'Turn trace' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Turn statistics' })).toBeInTheDocument()
@@ -178,8 +190,9 @@ describe('Game viewer', () => {
     serveGame()
     const user = userEvent.setup()
     openGame()
+    await openDetails(user)
     await user.click(await screen.findByRole('button', { name: '1. e4' }))
-    await user.click(screen.getByRole('button', { name: 'Technical details' }))
+    await user.click(screen.getByRole('button', { name: /^Technical details/ }))
     const trace = screen.getByRole('region', { name: 'Turn trace' })
 
     expect(within(trace).getByText(recordedTurn(0).turn_message)).toBeInTheDocument()
@@ -210,9 +223,10 @@ describe('Game viewer', () => {
     serveGame(gameWithNotes)
     const user = userEvent.setup()
     openGame(gameWithNotes.id)
+    await openDetails(user)
 
     await user.click(await screen.findByRole('button', { name: '1. e4' }))
-    await user.click(screen.getByRole('button', { name: 'Technical details' }))
+    await user.click(screen.getByRole('button', { name: /^Technical details/ }))
     const written = within(screen.getByRole('region', { name: 'Turn trace' })).getByRole('region', {
       name: 'Note written',
     })
@@ -235,8 +249,9 @@ describe('Game viewer', () => {
     serveGame()
     const user = userEvent.setup()
     openGame()
+    await openDetails(user)
     await user.click(await screen.findByRole('button', { name: '1. e4' }))
-    await user.click(screen.getByRole('button', { name: 'Technical details' }))
+    await user.click(screen.getByRole('button', { name: /^Technical details/ }))
 
     await screen.findByText('2 / 6') // the Turn budget arrives with the Experiments
     expect(statistic('Tokens in / out')).toBe('2,400 / 160')
@@ -251,6 +266,7 @@ describe('Game viewer', () => {
     serveGame()
     const user = userEvent.setup()
     openGame()
+    await openDetails(user)
     await screen.findByRole('button', { name: '2… Forfeit' })
     // The board is a picture: react-chessboard's focusable pieces sit in an inert subtree, which
     // browsers skip when tabbing (jsdom does not implement `inert`, so this is checked directly).
@@ -268,7 +284,7 @@ describe('Game viewer', () => {
 
     expect(await tabTo(/^1\. e4$/)).toHaveAccessibleName('1. e4')
     await user.keyboard('{Enter}')
-    expect(await tabTo(/^Technical details$/)).toHaveAttribute('aria-expanded', 'false')
+    expect(await tabTo(/^Technical details/)).toHaveAttribute('aria-expanded', 'false')
     await user.keyboard('{Enter}')
     const modelCall = await tabTo(/^Model call 1/)
     expect(modelCall).toHaveAttribute('aria-expanded', 'false')
@@ -310,7 +326,8 @@ describe('Game viewer', () => {
     serveGame({ ...recordedGame, status: 'aborted', turns: [aborted] })
     const user = userEvent.setup()
     openGame()
-    await user.click(await screen.findByRole('button', { name: 'Technical details' }))
+    await openDetails(user)
+    await user.click(await screen.findByRole('button', { name: /^Technical details/ }))
     const timeline = screen.getByRole('list', { name: 'Timeline' })
 
     expect(
@@ -369,6 +386,7 @@ describe('Game viewer with the Referee Evaluations', () => {
     serveGame(recordedGame, [olderEvaluationSet, latestEvaluationSet])
 
     openGame()
+    await openDetails()
 
     const moves = await screen.findByRole('list', { name: 'Moves' })
     await within(moves).findByRole('button', { name: '1. e4 Best move' })
@@ -386,6 +404,7 @@ describe('Game viewer with the Referee Evaluations', () => {
     serveGame(recordedGame, [latestEvaluationSet])
     const user = userEvent.setup()
     openGame()
+    await openDetails(user)
 
     const graph = await screen.findByRole('figure', { name: 'Winning chances for White' })
     // One point per judged move, from White's view: after e5 Black stands at −0.30, White +0.30.
@@ -415,6 +434,7 @@ describe('Game viewer with the Referee Evaluations', () => {
     serveGame(recordedGame, [latestEvaluationSet])
     const user = userEvent.setup()
     openGame()
+    await openDetails(user)
     await user.click(await screen.findByRole('button', { name: '1… e5 Mistake' }))
     const board = screen.getByRole('figure', { name: 'Board' })
     const toggle = screen.getByRole('switch', { name: "Referee's best move" })
@@ -435,6 +455,7 @@ describe('Game viewer with the Referee Evaluations', () => {
   it('sums the Game up: its result, how it ended and the totals of each Agent', async () => {
     serveGame(recordedGame, [latestEvaluationSet])
     openGame()
+    await openDetails()
 
     const summary = await screen.findByRole('region', { name: 'Game summary' })
     expect(within(summary).getByText('1-0')).toBeInTheDocument()
@@ -443,32 +464,25 @@ describe('Game viewer with the Referee Evaluations', () => {
     expect(
       within(table)
         .getAllByRole('row')
-        .map((row) =>
-          within(row)
-            .getAllByRole(row.querySelector('th[scope="col"]') ? 'columnheader' : 'cell')
-            .map((cell) => cell.textContent),
-        ),
+        .map((row) => [...row.children].map((cell) => cell.textContent)),
     ).toEqual([
-      // Each class column shows its symbol and names the class for screen readers.
-      [
-        'Agent',
-        'Accuracy',
-        'Avg centipawn loss',
-        '!!Great move',
-        '★Best move',
-        '?!Inaccuracy',
-        '?Mistake',
-        '??Blunder',
-        'Illegal move attempts',
-      ],
-      ['GPT baseline (White)', '100.0', '0', '1', '1', '0', '0', '0', '1'],
-      ['Claude baseline (Black)', '41.5', '120', '0', '0', '0', '1', '0', '3'],
+      ['', 'GPT baseline (White)', 'Claude baseline (Black)'],
+      ['Accuracy', '100.0', '41.5'],
+      ['Avg centipawn loss', '0', '120'],
+      // Each class shows its symbol, hidden from screen readers, and its name.
+      ['!! Great move', '1', '0'],
+      ['★ Best move', '1', '0'],
+      ['?! Inaccuracy', '0', '0'],
+      ['? Mistake', '0', '1'],
+      ['?? Blunder', '0', '0'],
+      ['Illegal move attempts', '1', '3'],
     ])
   })
 
   it('sums up a Game the Referee has not judged with its result alone', async () => {
     serveGame(recordedGame, [])
     openGame()
+    await openDetails()
 
     const summary = await screen.findByRole('region', { name: 'Game summary' })
     expect(within(summary).getByText('1-0')).toBeInTheDocument()
@@ -484,6 +498,7 @@ describe('Game viewer with the Referee Evaluations', () => {
       ),
     )
     openGame()
+    await openDetails()
 
     const summary = await screen.findByRole('region', { name: 'Game summary' })
     expect(await within(summary).findByRole('alert')).toHaveTextContent(
@@ -501,6 +516,7 @@ describe('Game viewer with the Referee Evaluations', () => {
     })
     const requests = recordRequests()
     openGame()
+    await openDetails()
 
     await screen.findByRole('region', { name: 'Game summary' })
 
@@ -512,6 +528,7 @@ describe('Game viewer with the Referee Evaluations', () => {
     serveGame(recordedGame, [olderEvaluationSet, latestEvaluationSet])
     const user = userEvent.setup()
     openGame()
+    await openDetails(user)
     const picker = await screen.findByRole('combobox', { name: 'Evaluation set' })
 
     expect(
@@ -582,6 +599,7 @@ describe('Game viewer polling', () => {
     fakePollingClock()
     const gameRequests = serveSnapshots(runningAfter(2), runningAfter(3))
     openGame()
+    await openDetails()
     const main = screen.getByRole('main')
 
     expect(
@@ -600,6 +618,7 @@ describe('Game viewer polling', () => {
     fakePollingClock()
     const gameRequests = serveSnapshots(runningAfter(3), recordedGame)
     openGame()
+    await openDetails()
     await screen.findByRole('status', { name: 'Claude baseline (Black) is thinking…' })
 
     await poll()
@@ -650,6 +669,7 @@ describe('Game viewer polling', () => {
     fakePollingClock()
     const gameRequests = serveSnapshots(recordedGame)
     openGame()
+    await openDetails()
     await screen.findByRole('button', { name: '2… Forfeit' })
 
     await poll(4)
@@ -666,6 +686,7 @@ describe('Game viewer polling', () => {
     onTestFinished(() => notifyManager.setScheduler(defaultScheduler))
     serveSnapshots(runningAfter(2), 502, runningAfter(3))
     const queryClient = openGame()
+    await openDetails()
     await screen.findByRole('button', { name: '1… e5' })
 
     await poll()

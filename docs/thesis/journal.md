@@ -18,6 +18,38 @@ Entry template:
 
 ---
 
+## 2026-12-12 — Agents face to face under a scoreboard (#212, spec #207)
+
+**Built:** The Game viewer's final composition: a scoreboard, the two Agents on either side of the board, a
+strip with one column per Turn, and a drawer with the move list and everything technical.
+
+**Why this way:**
+
+- **The shell gives a screen the window's height; the screen does not compute it.** The prototype subtracted
+  fixed pixel sums from `100vh`. Here the app frame is a column as high as the window, the viewer fills what
+  the bar and the footer leave, and the board is the largest square in its cell. A wrong estimate of the
+  middle column's width costs some empty space, never a scrollbar.
+- **Each panel shows its own Agent's last Turn,** not only the Turn in focus. Otherwise one side would be empty
+  at any time, and the panels would not be "face to face".
+- **The match score reuses the Experiment results** (`GET /api/experiments/{id}/results`), so no API change.
+
+**Surprises / problems:**
+
+- **The only real Game in the local database is one Agent against itself.** Its head-to-head said "1 : 1" after
+  one Game, because every win of a self-play Agent is also its loss. The scoreboard now says "One Agent
+  plays both sides".
+- **Nearly every older viewer test broke at once,** since the move list moved behind a button. The tests now
+  open the drawer as a user would; what they check did not change.
+
+**AI-assisted development notes:** `/implement` with `/tdd`: the new behaviour was written as failing tests through
+the rendered app, then built; the layout itself (no scrolling, steady panels, narrow window) is checked in
+a real browser by the end-to-end tests, because jsdom has no layout.
+
+**Open questions:** the scoreboard shows a live Game's result as soon as it is known, also while the playback is
+still some Turns behind. Is that a spoiler worth hiding? To be judged in use.
+
+---
+
 ## 2026-12-11 — What a Model said and did, in plain words (#210, spec #207)
 
 **Built:** The API serves each model call's `reply_text` and `reasoning_text`. The Game viewer shows, for each

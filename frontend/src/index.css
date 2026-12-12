@@ -31,6 +31,9 @@
  */
 
 @custom-variant dark (&:where(.dark, .dark *));
+/* A window large enough for a screen that fits it without page scrolling (the Game viewer, #212):
+   laptop width, and tall enough for a readable board. Below it such a screen scrolls as usual. */
+@custom-variant fit (@media (width >= 64rem) and (height >= 40rem));
 
 @theme inline {
   --font-heading: 'Bricolage Grotesque Variable', system-ui, sans-serif;

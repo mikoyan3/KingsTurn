@@ -4,5 +4,5 @@
 export { ExperimentsPage } from './ExperimentsPage.tsx'
 export { ExperimentDetailPage } from './ExperimentDetailPage.tsx'
 export { NewExperimentPage } from './NewExperimentPage.tsx'
-export { useExperiments } from './api.ts'
+export { useExperiments, useHeadToHead } from './api.ts'
 export type { Experiment, ExperimentGame, ExperimentResults, SpendEstimate } from './api.ts'

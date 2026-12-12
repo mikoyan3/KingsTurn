@@ -66,10 +66,9 @@ test('a queued Game is watched live until its result, one Move at a time', async
   await recordBoardMotion(page)
   await expect(page.getByText('is thinking…')).toBeVisible()
 
-  const summary = page.getByRole('region', { name: 'Game summary' })
-  await expect(summary).toContainText('Checkmate')
-  await expect(summary).toContainText('0-1')
-  await expect(page.getByRole('list', { name: 'Moves' }).getByRole('button')).toHaveCount(4)
+  const scoreboard = page.getByRole('region', { name: 'Scoreboard' })
+  await expect(scoreboard).toContainText('Black won 0-1 · Checkmate')
+  await expect(page.getByRole('list', { name: 'Turns' }).getByRole('button')).toHaveCount(4)
   // The fake Model plays faster than the viewer polls, so Moves arrive together; the viewer still
   // plays them one by one to the end.
   const board = page.getByRole('figure', { name: 'Board' })
@@ -86,7 +85,7 @@ test('with reduced motion, Moves appear in order without sliding or pulsing', as
   await page.getByRole('link', { name: 'Game 1' }).click()
   const board = page.getByRole('figure', { name: 'Board' })
   // Finished and shown to its end, so Play replays it from the start.
-  await expect(page.getByRole('region', { name: 'Game summary' })).toContainText('Checkmate')
+  await expect(page.getByRole('region', { name: 'Scoreboard' })).toContainText('Checkmate')
   await expect(board).toContainText('Last move: d8 to h4.')
   await recordBoardMotion(page)
 
@@ -102,6 +101,7 @@ test('with reduced motion, Moves appear in order without sliding or pulsing', as
 test('a finished Game is replayed with its trace and the Referee’s judgement', async ({ page }) => {
   await queueGamePair(page, 'Slice 1: native-bare-v2 baseline')
   await page.getByRole('link', { name: 'Game 1' }).click()
+  await page.getByRole('button', { name: 'Moves and details' }).click()
   const moves = page.getByRole('list', { name: 'Moves' })
   // 2. g4 allows mate in one: a Blunder whatever the Engine's depth.
   await expect(moves.getByRole('button', { name: /g4.*Blunder/ })).toBeVisible()
@@ -119,7 +119,7 @@ test('a finished Game is replayed with its trace and the Referee’s judgement',
   await expect(decided.getByRole('list', { name: 'Steps' })).toContainText(
     'Tried e2e5, but its pawn on e2 cannot move to e5.',
   )
-  await page.getByRole('button', { name: 'Technical details' }).click()
+  await page.getByRole('button', { name: /^Technical details/ }).click()
   const trace = page.getByRole('region', { name: 'Turn trace' })
   await trace.getByRole('button', { name: /^Model call 1 / }).click()
   await expect(trace.getByRole('heading', { name: 'Raw request' })).toBeVisible()
@@ -128,4 +128,78 @@ test('a finished Game is replayed with its trace and the Referee’s judgement',
   await page.keyboard.press('ArrowRight')
   await expect(board).toContainText('Last move: e7 to e5.')
   await expect(board).not.toContainText('Illegal move attempts')
+})
+
+/** How far the page can scroll, in CSS pixels, down and sideways: 0 and 0 when it fits. */
+async function pageOverflow(page: Page): Promise<{ down: number; sideways: number }> {
+  return page.evaluate(() => {
+    const { scrollHeight, clientHeight, scrollWidth, clientWidth } = document.documentElement
+    return { down: scrollHeight - clientHeight, sideways: scrollWidth - clientWidth }
+  })
+}
+
+test('the Game viewer fits a laptop window without page scrolling', async ({ page }) => {
+  await queueGamePair(page, 'Slice 1: native-bare-v1 smoke test')
+  await page.getByRole('link', { name: 'Game 1' }).click()
+  await expect(page.getByRole('region', { name: 'Scoreboard' })).toContainText('Checkmate')
+  const board = page.getByRole('figure', { name: 'Board' })
+  const white = page.getByRole('region', { name: /\(White\)$/ })
+  const black = page.getByRole('region', { name: /\(Black\)$/ })
+
+  for (const viewport of [
+    { width: 1366, height: 700 },
+    { width: 1440, height: 900 },
+    { width: 1920, height: 1080 },
+  ]) {
+    await page.setViewportSize(viewport)
+    expect(await pageOverflow(page)).toEqual({ down: 0, sideways: 0 })
+    // The whole board is in view and still large enough to read, with the Agents on either side.
+    await expect(board).toBeInViewport({ ratio: 1 })
+    const [boardBox, whiteBox, blackBox] = [
+      await board.boundingBox(),
+      await white.boundingBox(),
+      await black.boundingBox(),
+    ]
+    if (!boardBox || !whiteBox || !blackBox) throw new Error('The board or a panel is not shown')
+    expect(boardBox.width).toBeGreaterThan(340)
+    expect(whiteBox.x + whiteBox.width).toBeLessThanOrEqual(boardBox.x)
+    expect(blackBox.x).toBeGreaterThanOrEqual(boardBox.x + boardBox.width)
+  }
+})
+
+test('a panel keeps its size while its Agent thinks', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 700 })
+  await queueGamePair(page, 'Slice 1: native-bare-v1 smoke test')
+  await page.getByRole('link', { name: 'Game 1' }).click()
+  await expect(page.getByRole('region', { name: 'Scoreboard' })).toContainText('Checkmate')
+  const white = page.getByRole('region', { name: /\(White\)$/ })
+  const atRest = await white.boundingBox()
+
+  await page.getByRole('button', { name: 'Play' }).click()
+
+  await expect(white).toContainText('is thinking…')
+  expect(await white.boundingBox()).toEqual(atRest)
+  await expect(white).toContainText('Tried e2e5')
+  expect(await white.boundingBox()).toEqual(atRest)
+})
+
+test('in a narrow window the board comes before the Agents and nothing is cut off', async ({
+  page,
+}) => {
+  await queueGamePair(page, 'Slice 1: native-bare-v1 smoke test')
+  await page.getByRole('link', { name: 'Game 1' }).click()
+  await expect(page.getByRole('region', { name: 'Scoreboard' })).toContainText('Checkmate')
+
+  for (const width of [800, 400]) {
+    await page.setViewportSize({ width, height: 800 })
+    expect((await pageOverflow(page)).sideways).toBe(0)
+    const board = await page.getByRole('figure', { name: 'Board' }).boundingBox()
+    const white = await page.getByRole('region', { name: /\(White\)$/ }).boundingBox()
+    if (!board || !white) throw new Error('The board or a panel is not shown')
+    expect(board.y + board.height).toBeLessThanOrEqual(white.y)
+    // The last panel can be scrolled into view whole.
+    const black = page.getByRole('region', { name: /\(Black\)$/ })
+    await black.scrollIntoViewIfNeeded()
+    await expect(black).toBeInViewport({ ratio: 1 })
+  }
 })

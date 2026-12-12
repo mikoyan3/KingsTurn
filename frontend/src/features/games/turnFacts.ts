@@ -1,6 +1,12 @@
-import type { Game, Turn } from './api/game.ts'
+import { formatWords } from '@/shared/lib/format.ts'
+import { modelColour } from '@/shared/lib/modelColours.ts'
+import { unreachable } from '@/shared/lib/unreachable.ts'
+import type { Game, ToolCall, Turn } from './api/game.ts'
 
 type GameAgent = Game['white_agent']
+
+/** A side of the board, as a Turn names it in `color`. */
+export type Side = 'white' | 'black'
 
 /** The Agent who plays `color` in `game`, and its opponent. */
 export function agentsBy(
@@ -20,4 +26,70 @@ export function sideLabel(game: Game, color: string): string {
 /** The real time a Turn's model calls took, in milliseconds. */
 export function thinkingMs(turn: Turn): number {
   return turn.model_calls.reduce((total, call) => total + call.latency_ms, 0)
+}
+
+/**
+ * The colour of the Agent who plays `color`: its Model's colour, the lighter tint for the second
+ * Agent of the same Model (by id, so it stays the same when the Agents swap sides).
+ */
+export function agentColour(game: Game, color: string): string {
+  const { agent, opponent } = agentsBy(game, color)
+  return modelColour(agent.model, agent.model === opponent.model && agent.id > opponent.id)
+}
+
+/**
+ * The side whose Turn is in progress in a running Game and its tool calls so far, as the API serves
+ * them in `turn_in_progress` on every poll (#123); `null` when no Turn can be in progress.
+ */
+export function liveTurn(
+  game: Game,
+): { readonly color: Side; readonly toolCalls: readonly ToolCall[] } | null {
+  if (game.status !== 'running') return null
+  // Turns alternate from the side to move in the start position (the FEN's second field).
+  const whiteStarts = game.start_fen.split(' ')[1] !== 'b'
+  const whiteToMove = (game.turns.length % 2 === 0) === whiteStarts
+  return {
+    color: whiteToMove ? 'white' : 'black',
+    toolCalls: game.turn_in_progress?.tool_calls ?? [],
+  }
+}
+
+/** How the Game ended: `Checkmate`, `Forfeit: illegal move limit`, or its status while unended. */
+export function ending(game: Game): string {
+  switch (game.status) {
+    case 'queued':
+    case 'running':
+      return 'Still being played'
+    case 'aborted':
+      return 'Aborted (no result)'
+    case 'finished':
+      return game.termination === 'forfeit'
+        ? `Forfeit: ${formatWords(game.forfeit_reason ?? 'unknown')}`
+        : capitalised(formatWords(game.termination))
+    default:
+      return unreachable(game)
+  }
+}
+
+const capitalised = (value: string): string => value.charAt(0).toUpperCase() + value.slice(1)
+
+/** How the Game stands, in one line: waiting, in progress, or its result and how it ended. */
+export function gameState(game: Game): string {
+  switch (game.status) {
+    case 'queued':
+      return 'Waiting for the Game to start…'
+    case 'running':
+      return 'Game in progress'
+    case 'aborted':
+      return ending(game)
+    case 'finished':
+      return `${winner(game.result)} ${game.result} · ${ending(game)}`
+    default:
+      return unreachable(game)
+  }
+}
+
+/** Who a PGN result says won. */
+function winner(result: string): string {
+  return result === '1-0' ? 'White won' : result === '0-1' ? 'Black won' : 'Draw'
 }
