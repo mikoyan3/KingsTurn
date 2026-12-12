@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { Experiment, ExperimentResults } from './api.ts'
-import { aheadTitle, costTitle, gamesTitle, qualityTitle, toolsTitle } from './findings.ts'
+import {
+  aheadTitle,
+  blundersTitle,
+  costTitle,
+  gamesTitle,
+  illegalMovesTitle,
+  qualityTitle,
+  steadinessTitle,
+  toolsTitle,
+} from './findings.ts'
 import { baseline, fresh } from '@/test/fixtures/experiments.ts'
 import { BLACK, WHITE } from '@/test/fixtures/game.ts'
 import { baselineResults } from '@/test/fixtures/results.ts'
@@ -131,6 +140,89 @@ describe('play quality', () => {
   it('is neutral while an Accuracy is missing', () => {
     expect(qualityTitle(baseline, resultsWith({ accuracy: null }, {}))).toBe('Play quality')
     expect(qualityTitle(baseline, undefined)).toBe('Play quality')
+  })
+})
+
+describe('the graphs of play quality', () => {
+  const many = { games: 6 }
+
+  it('names the Model that blunders more, from a gap of 1 Blunder per 100 Moves', () => {
+    const title = (black: number | null, white: number) =>
+      blundersTitle(
+        baseline,
+        resultsWith(
+          { ...many, blunders_per_100_moves: black },
+          { ...many, blunders_per_100_moves: white },
+        ),
+      )
+    expect(title(8, 7)).toBe('claude-test blunders more often')
+    expect(title(7.9, 7)).toBe('Blunders are about equally frequent')
+    expect(title(0, 0)).toBe('No Blunders')
+    expect(title(null, 7)).toBe('How good the Moves are')
+  })
+
+  it('words a finding about Blunders with care while few Games are judged', () => {
+    expect(blundersTitle(baseline, baselineResults)).toBe('gpt-test blunders more often so far')
+    const waiting = resultsWith(many, many, { games_awaiting_evaluation: 2 })
+    expect(blundersTitle(baseline, waiting)).toBe('gpt-test blunders more often so far')
+  })
+
+  it('names the Model whose Accuracy varies less, from a gap of 2 points', () => {
+    const title = (first: readonly number[], second: readonly number[]) =>
+      steadinessTitle([
+        { name: 'gpt-test', accuracies: first },
+        { name: 'claude-test', accuracies: second },
+      ])
+    // Standard deviations 1 and 10.
+    expect(title([80, 82, 80, 82, 80, 82], [60, 80, 60, 80, 60, 80])).toBe(
+      'gpt-test is steadier from Game to Game',
+    )
+    expect(title([80, 82, 80, 82], [60, 80, 60, 80])).toBe(
+      'gpt-test is steadier from Game to Game so far',
+    )
+    // Standard deviations 1 and 2.
+    expect(title([80, 82, 80, 82, 80, 82], [70, 74, 70, 74, 70, 74])).toBe(
+      'The Agents are about equally steady',
+    )
+    expect(title([80, 82, 80, 82, 80, 82], [70])).toBe('How Accuracy varies from Game to Game')
+  })
+
+  it('says who tries more illegal moves, and when, once both parts have enough Turns', () => {
+    const plays = (early: number, late: number, turns = 20) => ({
+      ...many,
+      illegal_move_attempts_per_100_turns: 30,
+      illegal_move_attempts_by_move_number: [
+        { move_number: 10, turns, illegal_move_attempts: early },
+        { move_number: 11, turns, illegal_move_attempts: late },
+      ],
+    })
+    const none = { ...many, illegal_move_attempts_per_100_turns: 0 }
+    const title = (white: Partial<Row>) => illegalMovesTitle(baseline, resultsWith(none, white))
+
+    expect(title(plays(1, 11))).toBe('gpt-test tries more illegal moves, above all after move 10')
+    expect(title(plays(11, 1))).toBe(
+      'gpt-test tries more illegal moves, above all in the first 10 moves',
+    )
+    expect(title(plays(6, 6))).toBe('gpt-test tries more illegal moves')
+    expect(title(plays(1, 11, 19))).toBe('gpt-test tries more illegal moves')
+    expect(title({ ...plays(1, 11), games: 4 })).toBe(
+      'gpt-test tries more illegal moves so far, above all after move 10',
+    )
+    expect(title(none)).toBe('No illegal moves tried')
+    expect(title({ illegal_move_attempts_per_100_turns: null })).toBe(
+      'When illegal moves are tried',
+    )
+  })
+
+  it('says "most" among three Agents', () => {
+    const { experiment, results } = threeAgents([1600, 1500, 1400], [8, 8, 8])
+    const [first, ...others] = results.leaderboard
+    if (!first) throw new Error('no row')
+    const worst = { ...first, blunders_per_100_moves: 90, illegal_move_attempts_per_100_turns: 50 }
+    const three = { ...results, leaderboard: [worst, ...others] }
+
+    expect(blundersTitle(experiment, three)).toBe('claude-test blunders most often')
+    expect(illegalMovesTitle(experiment, three)).toBe('claude-test tries the most illegal moves')
   })
 })
 

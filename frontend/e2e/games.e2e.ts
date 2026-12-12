@@ -273,3 +273,20 @@ test('in a narrow window the board comes before the Agents and nothing is cut of
     await expect(black).toBeInViewport({ ratio: 0.99 })
   }
 })
+
+test('the graphs of play quality fit one screen', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await queueGamePair(page, 'Slice 1: native-bare-v2 baseline')
+  await page.getByRole('link', { name: 'Back to overview' }).click()
+  await page.getByRole('link', { name: /^Play is evenly matched|plays more accurately/ }).click()
+
+  // The fake Model plays a short Game, so the Accuracy of every Game is in plain numbers here.
+  const accuracy = page.getByRole('region', { name: 'Accuracy of every Game so far' })
+  await expect(accuracy.getByRole('link', { name: /^Game 1: \d/ }).first()).toBeVisible()
+  const graphs = page.getByRole('figure')
+  await expect(graphs).toHaveCount(2)
+  for (const graph of await graphs.all()) {
+    const box = await graph.boundingBox()
+    expect(box && box.y + box.height).toBeLessThanOrEqual(900)
+  }
+})

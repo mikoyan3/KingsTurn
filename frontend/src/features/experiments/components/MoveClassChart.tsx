@@ -1,6 +1,25 @@
 import type { ReactElement } from 'react'
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
-import type { ExperimentResults } from '../api.ts'
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  LabelList,
+  Rectangle,
+  XAxis,
+  YAxis,
+  type BarShapeProps,
+  type LabelProps,
+} from 'recharts'
+import {
+  AXIS_TITLE,
+  CHART_MARGIN,
+  MARK_OFFSET_PX,
+  rowHeight as rowHeightOf,
+  rowsChartHeight,
+} from '../agentChart.ts'
+import type { AgentRow } from '../agentRows.ts'
+import { CLASS_ORDER, classLabel, classMark, moveShares } from '../moveShares.ts'
+import { AgentTick } from './AgentTick.tsx'
 import { ChartFigure } from './ChartFigure.tsx'
 import type { MoveClass } from '@/shared/api/contract.ts'
 import { formatNumber } from '@/shared/lib/format.ts'
@@ -12,91 +31,103 @@ import {
   type ChartConfig,
 } from '@/shared/ui/chart.tsx'
 
-/** Best play first, so the stack reads from good to bad, left to right. */
-const ORDER: readonly MoveClass[] = ['great', 'best', 'good', 'inaccuracy', 'mistake', 'blunder']
-
 const config = Object.fromEntries(
-  ORDER.map((moveClass) => [
+  CLASS_ORDER.map((moveClass) => [
     moveClass,
-    { label: legendName(moveClass), color: `var(--move-${moveClass})` },
+    { label: classLabel(moveClass), color: `var(--move-${moveClass})` },
   ]),
 ) satisfies ChartConfig
 
 const PERCENT = 100
-/** The chart grows with the number of Agents: one bar row each, plus the axis below. */
-const BAR_ROW_HEIGHT_PX = 40
-const AXIS_HEIGHT_PX = 48
+/** The bar is as high as its row, less the name above it. */
+const NAME_PX = 20
+const MAX_BAR_PX = 64
+/** A part of a bar needs this width for its mark: a symbol, or the word "Good". */
+const MARK_WIDTH_PX = { symbol: 16, word: 34 }
 
 /**
- * The move-class distribution per Agent (product design §5, view 3): one 100% stacked bar per
- * Agent over its judged Moves, coloured on a diverging scale from Great to Blunder. The legend
- * names every class with its symbol, so colour is never the only signal; the counts are in the
- * tooltip and the data table.
+ * The move-class distribution per Agent (product design §5, view 3, and §11.10): one 100% stacked
+ * bar per Agent over its judged Moves, on a diverging scale from Great to Blunder. Each part wears
+ * its class's symbol where it fits, in the order of the legend, so colour is never the only signal.
  */
 export function MoveClassChart({
-  results,
-}: Readonly<{ results: ExperimentResults }>): ReactElement {
-  const data = results.leaderboard.map((row) => {
-    const count = (moveClass: MoveClass): number => row.move_classes[moveClass] ?? 0
-    const judged = ORDER.reduce((sum, moveClass) => sum + count(moveClass), 0)
-    return {
-      agent: row.agent.name,
-      ...Object.fromEntries(
-        ORDER.map((moveClass) => [moveClass, judged ? (PERCENT * count(moveClass)) / judged : 0]),
-      ),
-    }
-  })
+  finding,
+  rows,
+  className,
+}: Readonly<{ finding: string; rows: readonly AgentRow[]; className: string }>): ReactElement {
+  const rowHeight = rowHeightOf(rows.length)
+  const data = rows.map(({ row, name }) => ({ id: row.agent.id, name, ...moveShares(row) }))
 
   return (
     <ChartFigure
       title="Move classes per Agent"
+      finding={finding}
+      className={className}
       config={config}
-      legend={ORDER.map((moveClass) => ({
-        label: legendName(moveClass),
+      legend={CLASS_ORDER.map((moveClass) => ({
+        label: classLabel(moveClass),
         color: `var(--move-${moveClass})`,
       }))}
       table={{
         rowLabel: 'Agent',
-        columns: ORDER.map(legendName),
-        rows: results.leaderboard.map((row) => ({
-          header: row.agent.name,
-          cells: ORDER.map((moveClass) => formatNumber(row.move_classes[moveClass] ?? 0)),
+        columns: CLASS_ORDER.map(classLabel),
+        rows: rows.map(({ row, name }) => ({
+          header: name,
+          cells: CLASS_ORDER.map((moveClass) => formatNumber(row.move_classes[moveClass] ?? 0)),
         })),
       }}
     >
       <ChartContainer
         config={config}
         className="aspect-auto w-full"
-        style={{ height: `${String(AXIS_HEIGHT_PX + BAR_ROW_HEIGHT_PX * data.length)}px` }}
+        style={{ height: `${String(rowsChartHeight(rows.length))}px` }}
       >
-        <BarChart data={data} layout="vertical" margin={{ top: 4, right: 12, bottom: 16, left: 8 }}>
+        <BarChart data={data} layout="vertical" margin={CHART_MARGIN}>
           <CartesianGrid horizontal={false} />
           <XAxis
             type="number"
             domain={[0, PERCENT]}
             ticks={[0, 25, 50, 75, 100]}
             tickLine={false}
-            label={{ value: 'Share of judged Moves (%)', position: 'insideBottom', offset: -8 }}
+            label={{ ...AXIS_TITLE, value: 'Share of judged Moves (%)' }}
           />
-          <YAxis type="category" dataKey="agent" tickLine={false} width={180} />
+          <YAxis
+            type="category"
+            dataKey="id"
+            width={1}
+            interval={0}
+            axisLine={false}
+            tickLine={false}
+            tick={({ y, index }: { y: number | string; index: number }) => (
+              <AgentTick y={y} rowHeight={rowHeight} name={rows[index]?.name} />
+            )}
+          />
           <ChartTooltip
             content={
               <ChartTooltipContent
+                labelFormatter={(id) => data.find((row) => row.id === id)?.name}
                 formatter={(value, name) => `${String(name)}: ${Number(value).toFixed(1)}%`}
               />
             }
           />
-          {ORDER.map((moveClass) => (
+          {CLASS_ORDER.map((moveClass) => (
             <Bar
               key={moveClass}
               dataKey={moveClass}
-              name={legendName(moveClass)}
+              name={classLabel(moveClass)}
               stackId="classes"
+              barSize={Math.min(MAX_BAR_PX, rowHeight - NAME_PX)}
               fill={`var(--color-${moveClass})`}
               stroke="var(--background)"
               strokeWidth={2}
               isAnimationActive={false}
-            />
+              shape={(bar: BarShapeProps) => <Rectangle {...bar} y={bar.y + MARK_OFFSET_PX} />}
+            >
+              <LabelList
+                dataKey={moveClass}
+                content={(label: LabelProps) => <PartMark label={label} moveClass={moveClass} />}
+              />
+            </Bar>
           ))}
         </BarChart>
       </ChartContainer>
@@ -104,8 +135,25 @@ export function MoveClassChart({
   )
 }
 
-/** `Great move !!`, `Good move`: the class's name with its fixed symbol, if it has one. */
-function legendName(moveClass: MoveClass): string {
-  const { name, symbol } = MOVE_CLASSES[moveClass]
-  return symbol ? `${name} ${symbol}` : name
+/** The symbol of `moveClass` on its part of a bar, where there is room for it. */
+function PartMark({
+  label: { x, y, width, height },
+  moveClass,
+}: Readonly<{ label: LabelProps; moveClass: MoveClass }>): ReactElement {
+  const room = MOVE_CLASSES[moveClass].symbol ? MARK_WIDTH_PX.symbol : MARK_WIDTH_PX.word
+  if (!(Number(width) >= room)) return <g />
+  return (
+    <text
+      x={Number(x) + Number(width) / 2}
+      y={Number(y) + Number(height) / 2 + MARK_OFFSET_PX}
+      textAnchor="middle"
+      dominantBaseline="central"
+      fontSize={12}
+      fontWeight={700}
+      fill={`var(--on-move-${moveClass})`}
+      pointerEvents="none"
+    >
+      {classMark(moveClass)}
+    </text>
+  )
 }

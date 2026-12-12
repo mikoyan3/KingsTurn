@@ -14,10 +14,14 @@ export interface LegendItem {
   label: string
   /** A colour or a theme variable, e.g. `var(--move-great)`. */
   color: string
+  /** For a series drawn as a line: its `stroke-dasharray`, `none` for a solid one. */
+  dash?: string
 }
 
 export interface ChartExport {
   title: string
+  /** What the chart shows, under a title that states its finding. */
+  subject?: string
   config: ChartConfig
   /** Drawn under the chart; empty for a chart with one series, which needs no legend. */
   legend: readonly LegendItem[]
@@ -34,12 +38,18 @@ const FONT = "'Hanken Grotesk Variable', 'Hanken Grotesk', system-ui, sans-serif
 const FONT_SIZE_PX = 12
 const TITLE_HEIGHT_PX = 32
 const TITLE_SIZE_PX = 14
+/** Each line after the first: more of the title, and the subject. */
+const TITLE_LINE_PX = 18
 const LEGEND_ROW_HEIGHT_PX = 20
 const SWATCH_PX = 10
+/** Long enough to show a dash pattern. */
+const LINE_SWATCH_PX = 24
 const SWATCH_GAP_PX = 6
 const LEGEND_ITEM_GAP_PX = 16
 /** A rough width per character at 12px, to lay the legend out without measuring text. */
 const CHAR_WIDTH_PX = 7
+/** The same at the size of the title, which is bold. */
+const TITLE_CHAR_WIDTH_PX = 8
 const PADDING_PX = 12
 const PNG_SCALE = 2
 /** How long a download's object URL lives, as FileSaver.js keeps it. */
@@ -52,14 +62,20 @@ export const LIGHT_THEME: Readonly<Record<string, string>> = lightTheme(themeCss
  * The chart's SVG, drawn inside `svg` by Recharts, as a standalone light-theme SVG document with
  * the chart's title above and its legend below.
  */
-export function chartSvg(svg: SVGSVGElement, { title, config, legend }: ChartExport): string {
+export function chartSvg(
+  svg: SVGSVGElement,
+  { title, subject, config, legend }: ChartExport,
+): string {
   const variables = { ...LIGHT_THEME, ...chartVariables(config) }
   const width = dimension(svg, 'width')
   const height = dimension(svg, 'height')
   // As on the page (ChartFigure): one series needs no legend, the title names it.
   const legendRows = legend.length > 1 ? layoutLegend(legend, width) : []
   const legendHeight = legendRows.length ? legendRows.length * LEGEND_ROW_HEIGHT_PX + PADDING_PX : 0
-  const totalHeight = TITLE_HEIGHT_PX + height + legendHeight
+  const titleLines = wrap(title, (width - 2 * PADDING_PX) / TITLE_CHAR_WIDTH_PX)
+  const subjectLines = subject ? wrap(subject, (width - 2 * PADDING_PX) / CHAR_WIDTH_PX) : []
+  const chartTop = TITLE_HEIGHT_PX + (titleLines.length + subjectLines.length - 1) * TITLE_LINE_PX
+  const totalHeight = chartTop + height + legendHeight
 
   const chart = svg.cloneNode(true) as SVGSVGElement
   for (const element of [chart, ...chart.querySelectorAll('*')]) {
@@ -67,9 +83,12 @@ export function chartSvg(svg: SVGSVGElement, { title, config, legend }: ChartExp
       const value = element.getAttribute(attribute)
       if (value?.includes('var(')) element.setAttribute(attribute, resolve(value, variables))
     }
+    // A mark that links to a page of the app would lead nowhere from the file.
+    element.removeAttribute('href')
+    element.removeAttribute('tabindex')
   }
   chart.setAttribute('x', '0')
-  chart.setAttribute('y', String(TITLE_HEIGHT_PX))
+  chart.setAttribute('y', String(chartTop))
   chart.removeAttribute('style')
 
   const document_ = document.implementation.createDocument(SVG_NS, 'svg', null)
@@ -87,29 +106,43 @@ export function chartSvg(svg: SVGSVGElement, { title, config, legend }: ChartExp
       height: '100%',
       fill: resolve('var(--background)', variables),
     }),
-    text(document_, title, {
-      x: String(PADDING_PX),
-      y: String(TITLE_HEIGHT_PX - PADDING_PX),
-      'font-size': String(TITLE_SIZE_PX),
-      'font-weight': '600',
-      fill: resolve('var(--foreground)', variables),
-    }),
+    ...[...titleLines, ...subjectLines].map((line, index) =>
+      text(document_, line, {
+        x: String(PADDING_PX),
+        y: String(TITLE_HEIGHT_PX - PADDING_PX + index * TITLE_LINE_PX),
+        ...(index < titleLines.length && {
+          'font-size': String(TITLE_SIZE_PX),
+          'font-weight': '600',
+        }),
+        fill: resolve('var(--foreground)', variables),
+      }),
+    ),
     document_.importNode(chart, true),
   )
   legendRows.forEach((row, index) => {
-    const y = TITLE_HEIGHT_PX + height + index * LEGEND_ROW_HEIGHT_PX + PADDING_PX
+    const y = chartTop + height + index * LEGEND_ROW_HEIGHT_PX + PADDING_PX
     for (const { item, x } of row) {
       root.append(
-        element(document_, 'rect', {
-          x: String(x),
-          y: String(y),
-          width: String(SWATCH_PX),
-          height: String(SWATCH_PX),
-          rx: '2',
-          fill: resolve(item.color, variables),
-        }),
+        item.dash === undefined
+          ? element(document_, 'rect', {
+              x: String(x),
+              y: String(y),
+              width: String(SWATCH_PX),
+              height: String(SWATCH_PX),
+              rx: '2',
+              fill: resolve(item.color, variables),
+            })
+          : element(document_, 'line', {
+              x1: String(x),
+              x2: String(x + LINE_SWATCH_PX),
+              y1: String(y + SWATCH_PX / 2),
+              y2: String(y + SWATCH_PX / 2),
+              stroke: resolve(item.color, variables),
+              'stroke-width': '2',
+              'stroke-dasharray': item.dash,
+            }),
         text(document_, item.label, {
-          x: String(x + SWATCH_PX + SWATCH_GAP_PX),
+          x: String(x + swatchWidth(item) + SWATCH_GAP_PX),
           y: String(y + SWATCH_PX - 1),
           fill: resolve('var(--foreground)', variables),
         }),
@@ -200,6 +233,25 @@ function dimension(svg: SVGSVGElement, name: 'width' | 'height'): number {
   return Number(svg.getAttribute(name)) || svg.getBoundingClientRect()[name]
 }
 
+function swatchWidth({ dash }: LegendItem): number {
+  return dash === undefined ? SWATCH_PX : LINE_SWATCH_PX
+}
+
+/** `content` in lines of at most `length` characters, broken between words. */
+function wrap(content: string, length: number): string[] {
+  const lines: string[] = []
+  let line = ''
+  for (const word of content.split(' ')) {
+    if (line && line.length + 1 + word.length > length) {
+      lines.push(line)
+      line = word
+    } else {
+      line = line ? `${line} ${word}` : word
+    }
+  }
+  return [...lines, line]
+}
+
 function layoutLegend(
   items: readonly LegendItem[],
   width: number,
@@ -208,7 +260,7 @@ function layoutLegend(
   let row: { item: LegendItem; x: number }[] = []
   let x = PADDING_PX
   for (const item of items) {
-    const itemWidth = SWATCH_PX + SWATCH_GAP_PX + item.label.length * CHAR_WIDTH_PX
+    const itemWidth = swatchWidth(item) + SWATCH_GAP_PX + item.label.length * CHAR_WIDTH_PX
     if (row.length && x + itemWidth > width - PADDING_PX) {
       rows.push(row)
       row = []
