@@ -255,7 +255,7 @@ export function HarnessVersionForm({
           </div>
         </fieldset>
       </div>
-      <div className="self-start lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+      <div className="min-w-0 self-start lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <ChangesPanel sourceName={source.name} changes={changesFrom(source, draft, budget)} />
       </div>
       <div className="flex min-w-0 flex-col gap-4">

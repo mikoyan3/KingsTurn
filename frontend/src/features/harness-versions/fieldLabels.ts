@@ -21,5 +21,9 @@ export const FIELD_LABELS = {
 
 /** The label of a field the API names; one this file does not know keeps its real name. */
 export function fieldLabel(field: string): string {
-  return Object.hasOwn(FIELD_LABELS, field) ? FIELD_LABELS[field as LabelledField] : field
+  return isLabelled(field) ? FIELD_LABELS[field] : field
+}
+
+function isLabelled(field: string): field is LabelledField {
+  return Object.hasOwn(FIELD_LABELS, field)
 }
