@@ -24,8 +24,8 @@ import { formatNumber, formatShare, formatUsd } from '@/shared/lib/format.ts'
 const SHOWN = 4
 /** A mini match needs two lines, so the Games tile shows fewer of them. */
 const SHOWN_MATCHES = 3
-/** The columns of Tools that a tile has room for; there are nine Tools. */
-const SHOWN_TOOLS = 4
+/** The columns of Tools that leave a tile room for long Agent names; there are nine Tools. */
+const SHOWN_TOOLS = 3
 
 /** The head-to-head bars, then each Agent's Rating. */
 export function AheadBody({
@@ -82,12 +82,13 @@ export function ToolsBody({
   if (!offered) return <Muted>Loading…</Muted>
   if (couldOnlyPlay(experiment, offered)) return <OnlyPlayed />
   const rows = agentRows(experiment.agents, results)
+  const shown = rows.slice(0, SHOWN)
   const tools = toolsOf(rows, offered)
   return (
     <div className="flex flex-col gap-2">
       <ToolUseHeatmap
-        rows={rows.slice(0, SHOWN)}
-        tools={mostUsed(tools, rows, SHOWN_TOOLS)}
+        rows={shown}
+        tools={mostUsed(tools, shown, SHOWN_TOOLS)}
         offered={offered}
         size="tile"
       />

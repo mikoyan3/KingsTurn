@@ -779,7 +779,7 @@ not read them as significance.
 - **A Tool called without being offered** keeps its number and "not offered" below it (research design §19).
 - **Plain names** are in `toolNames.ts`: "Play a move", "Test a move", "Check a square". The real name is in the column's
   tooltip, and an unknown Tool is shown by it.
-- **The closed tile** has the four most used Tools of up to four Agents and says how many Tools it leaves out. The
+- **The closed tile** has the three most used Tools of up to four Agents, which leaves room for long names, and says how many Tools it leaves out. The
   column "All Tools", which the tile's title compares, is in the opened tile.
 - **A routine** is the Agent's most common Tool sequence (research design §19) as a sentence, with its share of the
   Turns in percent and in numbers. Up to four others are listed below it.

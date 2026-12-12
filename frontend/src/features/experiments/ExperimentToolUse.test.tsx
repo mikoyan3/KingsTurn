@@ -139,7 +139,26 @@ describe('the heatmap of tool use', () => {
     ).toBeVisible()
   })
 
-  it('is in the closed tile with the four most used Tools', async () => {
+  it('says that no Tool was called when there is none to list', async () => {
+    server.use(http.get('/api/tool-sets', () => problem(500, 'internal_error', 'Unexpected')))
+    const leaderboard = baselineResults.leaderboard.map((row) => ({
+      ...row,
+      tool_calls_per_turn: 0,
+      tool_calls_per_turn_by_tool: {},
+      tool_sequences: [{ tools: [], turns: row.turns }],
+    }))
+    server.use(
+      http.get('/api/experiments/:id/results', () =>
+        HttpResponse.json({ ...baselineResults, leaderboard }),
+      ),
+    )
+    open('/tools')
+
+    expect(await screen.findByText('No Agent called a Tool.')).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  })
+
+  it('is in the closed tile with the three most used Tools', async () => {
     server.use(
       http.get('/api/tool-sets', () =>
         HttpResponse.json([
@@ -166,8 +185,44 @@ describe('the heatmap of tool use', () => {
       within(heatmap)
         .getAllByRole('columnheader')
         .map((header) => header.textContent),
-    ).toEqual(['Agent', 'Play a move', 'See the board', 'Read the game state', 'Test a move'])
-    expect(within(tile).getByText('Calls per Turn, and 2 more Tools')).toBeInTheDocument()
+    ).toEqual(['Agent', 'Play a move', 'See the board', 'Test a move'])
+    expect(within(tile).getByText('Calls per Turn, and 3 more Tools')).toBeInTheDocument()
+  })
+})
+
+describe('the closed tile of more than four Agents', () => {
+  it('chooses the Tools by the Agents it shows', async () => {
+    const [first] = baselineResults.leaderboard
+    const [agent] = baseline.agents
+    if (!first || !agent) throw new Error('no fixture row')
+    const rows = [1, 2, 3, 4, 5].map((n) => ({
+      ...first,
+      agent: {
+        id: `00000000-0000-4000-8000-00000000090${String(n)}`,
+        name: `Agent ${String(n)}`,
+        model: `model-${String(n)}`,
+      },
+      tool_calls_per_turn_by_tool:
+        n === 5
+          ? { submit_move: 1, lookup_opening: 3 }
+          : { submit_move: 1, get_board: 0.5, get_legal_moves: 0.2 },
+    }))
+    server.use(
+      http.get('/api/experiments/:id', () =>
+        HttpResponse.json({ ...baseline, agents: rows.map((row) => ({ ...agent, ...row.agent })) }),
+      ),
+      http.get('/api/experiments/:id/results', () =>
+        HttpResponse.json({ ...baselineResults, leaderboard: rows, head_to_head: [] }),
+      ),
+    )
+    open('')
+
+    expect(Object.keys((await tableRows(HEATMAP))[0] ?? {})).toEqual([
+      'Agent',
+      'Play a move',
+      'See the board',
+      'List legal moves',
+    ])
   })
 })
 

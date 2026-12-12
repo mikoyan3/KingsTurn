@@ -37,6 +37,9 @@ export function ToolUseHeatmap({
   offered: OfferedTools
   size: 'tile' | 'full'
 }>): ReactElement {
+  if (tools.length === 0) {
+    return <p className="text-sm text-muted-foreground">No Agent called a Tool.</p>
+  }
   const largest = Math.max(
     ...rows.flatMap(({ row }) => tools.map((tool) => callRate(row, tool) ?? 0)),
   )
