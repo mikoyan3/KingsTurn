@@ -1,9 +1,9 @@
 import type { ReactElement } from 'react'
 import type { MoveClass } from '../api/evaluations.ts'
 import { buttonVariants } from '@/shared/ui/button.tsx'
-import { MOVE_CLASSES } from '@/shared/lib/moveClasses.ts'
 import { moveLabel, type ReplayedMove } from '../replay.ts'
 import { cn } from '@/shared/lib/utils.ts'
+import { ClassMark } from './ClassMark.tsx'
 
 /**
  * The Game's moves in order; the selected one is marked with `aria-current`. A move the Referee
@@ -40,20 +40,5 @@ export function MoveList({
         </li>
       ))}
     </ol>
-  )
-}
-
-function ClassMark({ moveClass }: { moveClass: MoveClass | undefined }) {
-  if (!moveClass) return null
-  const { symbol, name } = MOVE_CLASSES[moveClass]
-  if (!symbol) return null
-  return (
-    <>
-      {' '}
-      <span aria-hidden="true" className="font-semibold">
-        {symbol}
-      </span>
-      <span className="sr-only">{name}</span>
-    </>
   )
 }

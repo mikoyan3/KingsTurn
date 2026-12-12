@@ -110,6 +110,9 @@ Rules:
 - Use shadcn `ChartContainer` + Recharts. Colours come from chart tokens.
 - Every chart must be exportable as SVG for the thesis, and has a title, axis labels with units, and a
   legend when there is more than one series.
+- Custom points that take focus: keep the chart's data and props constant (Recharts rebuilds the points
+  when they change identity), pass the selection through a context, and set `accessibilityLayer={false}`
+  when the points are buttons (`WinningChancesGraph`).
 - Read the `dataviz` skill before designing a new chart.
 
 ## Chessboard
@@ -128,7 +131,8 @@ Rules:
 - The viewer's pace lives in `features/games/playback.ts` (pure phases) and `usePlayback.ts`; never
   slow the Agents or the polling to pace the screen.
 - Move classes use fixed symbols: Great `!!`, Best `★`, Good (none), Inaccuracy `?!`, Mistake `?`,
-  Blunder `??`. Do not invent others.
+  Blunder `??`. Do not invent others. After a Move use `ClassMark` (`features/games`): the symbol in the
+  text colour over a bar in `--move-<class>`; those colours are too dark or pale for text.
 
 ## Layout and accessibility
 

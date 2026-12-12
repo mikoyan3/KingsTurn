@@ -202,7 +202,8 @@ frontend/src/
                        and Turn-outcome unions; evaluations.ts: useEvaluationSets, the Game's
                        Evaluation sets once it has ended) · components/ (GameBoard, the only
                        react-chessboard user; Scoreboard, AgentPanel, TurnStrip; DetailsDrawer with
-                       MoveList, TurnTrace, GameSummary, WinningChancesGraph, #212) ·
+                       MoveList, TurnTrace, GameSummary, #212; Verdict with WinningChancesGraph, #213) ·
+                       verdict.ts (who played better and the turning point, pure) ·
                        replay.ts (a Game as the viewer shows it) · playback.ts (the paced playback's
                        phases, pure, #209) + usePlayback.ts (its timer, controls and ← / →) ·
                        PlaybackControls, TurnStatus · turnFacts.ts · useReducedMotion.ts · toolCalls.ts
@@ -331,12 +332,19 @@ frontend/src/
   `DetailsDrawer`. The match score comes from `useHeadToHead` (experiments feature), which reads
   `GET /api/experiments/{id}/results` when the Game opens and once more when it ends; it never polls. The
   drawer is a non-modal shadcn `Sheet`, so the board and ← / → stay in use beside it.
+- **The Referee's verdict (#213):** once a Game has finished and the playback has reached its end, `Verdict`
+  takes the strip's place; a button switches between the two. It shows "The referee is reviewing the game"
+  while there is no Evaluation set, an error with "Try again" when the sets could not be read, and then the
+  comparison and turning point that `verdict.ts` derives from the shown Evaluation set. An aborted Game keeps
+  its strip. `WinningChancesGraph` hands its points what a selection changes through a React context and
+  keeps every Recharts prop constant: Recharts rebuilds the points when its data or props change identity,
+  and a rebuilt point loses the keyboard focus.
 - **Screens that fit the window (#212):** a screen marks its root `data-fit-screen`; `AppShell` then gives it
   the window's exact height through the `fit` variant (`index.css`: at least 64rem wide and 40rem high),
   and only the screen's own parts scroll. In a smaller window the same screen is an ordinary scrolling
   page. The board is the largest square its grid cell allows (container query units).
 - **Move quality in the viewer (#126):** once the Game has ended, `useEvaluationSets` reads
-  `GET /api/games/{id}/evaluations`; while none exists it re-fetches every 10 s, at most 30 times, since the
+  `GET /api/games/{id}/evaluations`; while none exists it re-fetches every 10 s, at most 90 times, since the
   worker evaluates a Game shortly after it ends and a Game that is never evaluated must not keep the API
   awake. The response is parsed with the generated `zEvaluationSetResponse` (ADR-0030); each judged Move
   carries its Evaluations as `best_evaluation`, `second_evaluation` and `evaluation_after` (#170, #171),

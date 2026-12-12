@@ -546,7 +546,7 @@ are words (the steps are what the Agent did).
   a tool call; an Illegal move attempt is a hollow red block. Turns the playback has not reached are paler.
   The strip is one Tab stop, and ← / → take the focus along. A very long Game scrolls inside the strip.
 - **Drawer "Moves and details":** the move list, the Referee's best-move switch, the Evaluation set choice,
-  the Winning-chances graph, the Game summary, the technical details of the Turn on the board, and the PGN
+  the Winning-chances graph (moved to the verdict in §11.5), the Game summary, the technical details of the Turn on the board, and the PGN
   download. It is not modal: the board and the playback stay in use beside it. The summary table has one
   column per Agent, so that it fits.
 - **No page scrolling** in a window at least 1024 px wide and 640 px high; the board takes the height that is
@@ -563,3 +563,36 @@ are words (the steps are what the Agent did).
 
 **Rejected:** polling the match score (only this Game's end changes it, and each read can refit the Ratings);
 a separate announcement of every Move during playback (§11.2: a screen reader would be flooded).
+
+### 11.5 The Referee's verdict, as built (#213)
+
+**Decision:**
+
+- **When it appears:** the verdict takes the strip's place once the Game has finished *and* the playback has
+  shown its end. While the last Turns still play, the strip stays. After that the verdict stays when the
+  reader steps back. "Show every Turn" / "Show the verdict" switches by hand at any time after the end.
+- **States:** "Loading the verdict…" until the first answer; "The referee is reviewing the game" while there is
+  no Evaluation set; an error with "Try again" when the sets could not be read; then the verdict. An aborted
+  Game is never evaluated, so it keeps its strip.
+- **Words:** "gpt-4.1-mini (White) played better", with ", but gpt-oss-120b (Black) won" or ", but the Game was
+  drawn" when the better side did not win; "The two sides were evenly matched"; or "Play cannot be compared:
+  Black has no judged Move". Below it both Accuracies, "–" for a side without one.
+- **Turning point:** a button with the Move and its class symbol, which goes to that Turn. Of equal losses the
+  first counts. Without one: "This Game had no single turning point."
+- **The story of the Game** is the Winning-chances graph, moved here from the drawer, with a dashed line named
+  "Turning point". It is as high as the strip, so the board keeps its size. Its title names the measure,
+  and the axes have no titles of their own. Each point is a button whose label gives its value; the graph
+  is one Tab stop, and ← / → take the focus along.
+- **Move classes in the move list:** the symbol in the text colour, over a bar in the class's colour.
+- **Waiting:** the viewer asks for the Evaluation sets every 10 s for up to 15 minutes (before: 5).
+
+**Why:**
+
+- **The verdict waits for the playback,** because it names the Move that decided the Game.
+- **One graph, not two:** the same curve in the drawer and under the board would be two places to look.
+- **The class colours are a bar, not the text,** because Blunder red on the dark panel is far below 4.5:1.
+- **15 minutes:** the Referee needs about 2 s per position, so 5 minutes ended before a Game of 150 Plies or
+  more was judged, and the verdict would have needed a reload.
+
+**Rejected:** saying "reviewing" before the first answer (an old Game would flash it every time it is opened);
+an animation that counts the Accuracies up (a screen reader would hear every number).

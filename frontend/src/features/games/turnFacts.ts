@@ -89,7 +89,13 @@ export function gameState(game: Game): string {
   }
 }
 
-/** Who a PGN result says won. */
+/** The side a PGN result says won; `null` for a draw. */
+export function winningSide(result: string): Side | null {
+  return result === '1-0' ? 'white' : result === '0-1' ? 'black' : null
+}
+
+/** Who a PGN result says won, in words. */
 function winner(result: string): string {
-  return result === '1-0' ? 'White won' : result === '0-1' ? 'Black won' : 'Draw'
+  const side = winningSide(result)
+  return side === null ? 'Draw' : `${side === 'white' ? 'White' : 'Black'} won`
 }
