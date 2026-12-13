@@ -14,6 +14,7 @@ import {
   recordedGame,
   recordedTurn,
 } from '@/test/fixtures/game.ts'
+import { setPrefersReducedMotion } from '@/test/matchMedia.ts'
 import { nth } from '@/test/nth.ts'
 import { server } from '@/test/server.ts'
 
@@ -180,7 +181,8 @@ describe('Game viewer playback', () => {
 
     expect(atTwo).toBeLessThan(atOne)
     expect(atFour).toBeLessThan(atTwo)
-  })
+    // It replays the whole Game three times: ~13 s alone on a Windows laptop, too close to 15 s.
+  }, 30_000)
 
   it('draws an Illegal move attempt in red during its step only', async () => {
     serveSnapshots(recordedGame)
@@ -356,6 +358,25 @@ describe('Game viewer playback', () => {
 
     expect(screen.getByText('The referee is reviewing the game')).toBeInTheDocument()
     expect(screen.queryByRole('list', { name: 'Turns' })).not.toBeInTheDocument()
+  })
+
+  it('slides each Move into place when the system allows motion', async () => {
+    // Every other test runs with reduced motion, so only this one plays a Move the animated way.
+    setPrefersReducedMotion(false)
+    serveSnapshots(recordedGame)
+    await openGame()
+    const board = screen.getByRole('figure', { name: 'Board' })
+    /** The piece the board draws on `square` (`wP`), or `null`: its picture, not its caption. */
+    const pieceOn = (square: string) =>
+      board.querySelector(`[data-square="${square}"] [data-piece]`)?.getAttribute('data-piece') ??
+      null
+
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }))
+    const { positions } = await watch(30_000, stopped)
+
+    expect(positions).toEqual([START_FEN, AFTER_E4, AFTER_E5, AFTER_NF3])
+    expect([pieceOn('e4'), pieceOn('e5'), pieceOn('f3')]).toEqual(['wP', 'bP', 'wN'])
+    expect([pieceOn('e2'), pieceOn('e7'), pieceOn('g1')]).toEqual([null, null, null])
   })
 
   it('shows the real thinking time of a Turn', async () => {

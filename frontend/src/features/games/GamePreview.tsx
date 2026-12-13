@@ -9,7 +9,7 @@ import { PlaybackBoard } from './components/PlaybackBoard.tsx'
 import { isTurnComplete, lastShownTurn, type Playback } from './playback.ts'
 import { moveLabel, replayGame } from './replay.ts'
 import { turnWords } from './steps.ts'
-import { gameState, liveTurn, sideLabel, winningSide } from './turnFacts.ts'
+import { asksForExplanation, gameState, liveTurn, sideLabel, winningSide } from './turnFacts.ts'
 import { usePlayback } from './usePlayback.ts'
 
 /**
@@ -47,12 +47,12 @@ function Preview({ game }: Readonly<{ game: Game }>): ReactElement {
   const shown = shownTurns.at(-1)
   const lastMove = shownTurns.findLast((turn) => turn.outcome === 'move')
   // Its Message says it best; a reasoning Model may have returned only its Reasoning.
-  const words = shown && turnWords(shown).at(-1)
+  const words = shown && turnWords(shown, asksForExplanation(game, shown.color)).at(-1)
   const over = !live && behind === 0
   const turnsBehind = `${behind} ${behind === 1 ? 'Turn' : 'Turns'} behind`
 
   return (
-    <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
+    <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_19rem]">
       <div className="flex min-w-0 flex-col items-start gap-4">
         <p className="text-sm font-semibold tabular-nums">
           {over
@@ -101,7 +101,7 @@ function Preview({ game }: Readonly<{ game: Game }>): ReactElement {
           </Link>
         </div>
       </div>
-      <div className="w-full max-w-96 max-lg:order-first">
+      <div className="w-full max-w-76 max-lg:order-first">
         <PlaybackBoard game={game} moves={moves} playback={playback} />
       </div>
     </div>

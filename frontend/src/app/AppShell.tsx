@@ -33,7 +33,7 @@ const SCREENS: readonly Screen[] = [
     current: (path) => /^\/(experiments|games)(\/|$)/.test(path),
   },
   { to: '/compare', label: 'Compare', Icon: ChartColumn, current: under('/compare') },
-  { to: '/harnesses', label: 'Harnesses', Icon: SlidersHorizontal, current: under('/harnesses') },
+  { to: '/harnesses', label: 'AI setups', Icon: SlidersHorizontal, current: under('/harnesses') },
   { to: '/models', label: 'Models', Icon: Cpu, current: under('/models') },
   { to: '/spending', label: 'Spending', Icon: Wallet, current: under('/spending') },
 ]

@@ -20,6 +20,7 @@ export const v1: HarnessVersion = {
   temperature: 1,
   reasoning_effort: null,
   turn_budget: budget,
+  explanation_sentence_version: null,
   based_on_id: null,
   change_note: 'The first Harness version (Slice 1).',
   created_at: '2026-12-04T00:00:00Z',

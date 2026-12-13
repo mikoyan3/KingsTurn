@@ -1,6 +1,6 @@
 import type { HarnessDraft, HarnessVersion } from './api.ts'
 import { BUDGET_KEYS, numberIn, type BudgetText } from './draft.ts'
-import { FIELD_LABELS } from './fieldLabels.ts'
+import { FIELD_LABELS, explanationText } from './fieldLabels.ts'
 import { inToolOrder, toolName } from '@/shared/lib/toolNames.ts'
 
 /** One thing a draft does differently from the version it is made from. */
@@ -28,6 +28,11 @@ export function changesFrom(
       text: `${FIELD_LABELS[field]}: edited`,
     })),
     ...setting('tool_call_protocol', source.tool_call_protocol, draft.tool_call_protocol),
+    ...setting(
+      'explanation_sentence_version',
+      explanationText(source.explanation_sentence_version),
+      explanationText(draft.explanation_sentence_version),
+    ),
     ...setting(
       'temperature',
       source.temperature ?? 'Provider default',

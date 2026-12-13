@@ -76,6 +76,10 @@ class HarnessVersionResponse(_Response):
     temperature: float | None
     reasoning_effort: ReasoningEffort | None
     turn_budget: TurnBudgetResponse
+    explanation_sentence_version: int | None = Field(
+        description="The Explanation sentence added on its own line after the system prompt "
+        "(#222, experiments.md), or `null`: the version asks for no Explanation."
+    )
 
     @classmethod
     def of(cls, version: HarnessVersion) -> "HarnessVersionResponse":
@@ -91,6 +95,7 @@ class HarnessVersionResponse(_Response):
             temperature=version.temperature,
             reasoning_effort=version.reasoning_effort,
             turn_budget=TurnBudgetResponse.of(version.turn_budget),
+            explanation_sentence_version=version.explanation_sentence_version,
         )
 
 
@@ -421,9 +426,24 @@ class GameAgentResponse(_Response):
     name: str
     model: str
 
+
+class GamePlayerResponse(GameAgentResponse):
+    """An Agent as a Game shows it: with what its Harness version asks of its replies."""
+
+    explanation_sentence_version: int | None = Field(
+        description="The Explanation sentence the Agent's Harness version asks with (#222), or "
+        "`null`. Only when it asks is the text of its replies an Explanation; otherwise it is a "
+        "Message."
+    )
+
     @classmethod
-    def of(cls, agent: Agent) -> "GameAgentResponse":
-        return cls(id=agent.id, name=agent.name, model=agent.model)
+    def of(cls, agent: Agent) -> "GamePlayerResponse":
+        return cls(
+            id=agent.id,
+            name=agent.name,
+            model=agent.model,
+            explanation_sentence_version=agent.harness.explanation_sentence_version,
+        )
 
 
 class GameResponse(_Response):
@@ -431,8 +451,8 @@ class GameResponse(_Response):
 
     id: UUID
     experiment_id: UUID
-    white_agent: GameAgentResponse
-    black_agent: GameAgentResponse
+    white_agent: GamePlayerResponse
+    black_agent: GamePlayerResponse
     start_fen: str
     status: GameStatus
     result: str | None
@@ -478,8 +498,8 @@ class GameResponse(_Response):
         response = cls(
             id=game.id,
             experiment_id=game.experiment_id,
-            white_agent=GameAgentResponse.of(game.white),
-            black_agent=GameAgentResponse.of(game.black),
+            white_agent=GamePlayerResponse.of(game.white),
+            black_agent=GamePlayerResponse.of(game.black),
             start_fen=game.start_fen,
             status=game.status,
             result=game.result,

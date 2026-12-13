@@ -35,7 +35,7 @@ describe('Harnesses', () => {
   it('lists every Harness version with its change note and what it was made from', async () => {
     openHarnesses()
 
-    const list = await screen.findByRole('list', { name: 'Harness versions' })
+    const list = await screen.findByRole('list', { name: 'AI setups' })
     const items = within(list).getAllByRole('listitem')
     expect(items).toHaveLength(2)
     expect(
@@ -46,14 +46,14 @@ describe('Harnesses', () => {
     expect(nth(items, 0)).toHaveTextContent('First version, 04-12-2026')
   })
 
-  it('says so when there are no Harness versions', async () => {
+  it('says so when there are no AI setups', async () => {
     server.use(http.get('/api/harness-versions', () => HttpResponse.json([])))
     openHarnesses()
 
-    expect(
-      await screen.findByText('There are no Harness versions yet.', { exact: false }),
-    ).toHaveRole('status')
-    expect(screen.queryByRole('list', { name: 'Harness versions' })).not.toBeInTheDocument()
+    expect(await screen.findByText('There are no AI setups yet.', { exact: false })).toHaveRole(
+      'status',
+    )
+    expect(screen.queryByRole('list', { name: 'AI setups' })).not.toBeInTheDocument()
   })
 
   it('keeps the visible text of each version action in its accessible name', async () => {
@@ -257,6 +257,49 @@ describe('Harnesses', () => {
     expect(changesPanel()).toHaveTextContent('Nothing changed yet.')
   })
 
+  /** The switch that asks for an Explanation with every Move (#222). */
+  const explanationSwitch = () => screen.getByRole('switch', { name: /Ask for an Explanation/ })
+
+  it('asks for an Explanation on the text protocol and saves sentence 1', async () => {
+    let sent: unknown
+    server.use(
+      http.post('/api/harness-versions', async ({ request }) => {
+        sent = await request.json()
+        return HttpResponse.json(v2, { status: 201 })
+      }),
+    )
+    const { user } = await openForm('native-bare-v2')
+    expect(explanationSwitch()).not.toBeChecked()
+
+    await user.click(explanationSwitch())
+
+    expect(explanationSwitch()).toBeChecked()
+    expect(screen.getByLabelText('Tool-call protocol')).toHaveDisplayValue('text')
+    await user.type(screen.getByLabelText('What changed and why'), 'Ask for an Explanation.')
+    await user.click(screen.getByRole('button', { name: 'Save new version' }))
+    await screen.findByText(/^Saved/)
+    expect(sent).toMatchObject({ tool_call_protocol: 'text', explanation_sentence_version: 1 })
+  })
+
+  it('says in plain words that asking for an Explanation can change how a Model plays', async () => {
+    await openForm('native-bare-v2')
+
+    expect(explanationSwitch()).toHaveAccessibleDescription(
+      /Asking can change how a Model plays, so compare it with a version that does not ask\./,
+    )
+  })
+
+  it('lists asking for an Explanation and the protocol it leads to as two changes', async () => {
+    const { user } = await openForm('native-bare-v2')
+
+    await user.click(explanationSwitch())
+
+    expect(changesListed()).toEqual([
+      'Tool-call protocol: native → text',
+      'Explanation: not asked → asked with sentence 1',
+    ])
+  })
+
   it('removes a change that is undone', async () => {
     const { user, tools } = await openForm('native-bare-v2')
     const board = within(tools).getByRole('switch', { name: 'See the board' })
@@ -359,7 +402,7 @@ describe('Harnesses', () => {
     )
     openHarnesses()
 
-    const list = await screen.findByRole('list', { name: 'Harness versions' })
+    const list = await screen.findByRole('list', { name: 'AI setups' })
     const [first, second] = within(list).getAllByRole('listitem')
     expect(first).toHaveTextContent('Tool set bare')
     expect(second).toHaveTextContent('Custom Tools: Play a move, Test a move')
@@ -432,6 +475,7 @@ describe('Harnesses', () => {
       tool_call_protocol: v2.tool_call_protocol,
       reasoning_effort: v2.reasoning_effort,
       turn_budget: v2.turn_budget,
+      explanation_sentence_version: null,
       temperature: 0.2,
       based_on_id: v2.id,
       change_note: 'Steadier play?',
@@ -572,6 +616,60 @@ describe('Harnesses', () => {
         .getAllByRole('cell')
         .map((cell) => cell.textContent),
     ).toEqual(['3', '5'])
+  })
+
+  it('previews the prompt with the Explanation sentence when it is asked for', async () => {
+    const sentence = 'With each move, write one or two sentences explaining why you chose it.'
+    let sent: unknown
+    server.use(
+      http.post('/api/harness-versions/preview', async ({ request }) => {
+        sent = await request.json()
+        return HttpResponse.json({
+          fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2',
+          system_prompt: `${v2.system_prompt}\n${sentence}\n\nYou call tools by writing a tool call block`,
+          turn_message: 'Position (FEN): rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b',
+          function_names: [],
+        })
+      }),
+    )
+    const { user } = await openForm('native-bare-v2')
+
+    await user.click(explanationSwitch())
+    await user.click(screen.getByRole('button', { name: 'Preview' }))
+
+    const shown = await screen.findByRole('region', { name: 'Preview' })
+    expect(within(shown).getByLabelText('System prompt sent')).toHaveTextContent(sentence)
+    expect(sent).toMatchObject({ tool_call_protocol: 'text', explanation_sentence_version: 1 })
+  })
+
+  it('compares the Explanation setting in words', async () => {
+    const explained = { ...v2, explanation_sentence_version: 1, tool_call_protocol: 'text' }
+    server.use(
+      http.get(`/api/harness-versions/${v1.id}/diff/${v2.id}`, () =>
+        HttpResponse.json({
+          left: v1,
+          right: explained,
+          texts: [],
+          tools: [],
+          settings: [
+            { field: 'explanation_sentence_version', left: null, right: 1, changed: true },
+          ],
+        }),
+      ),
+    )
+    const user = userEvent.setup()
+    openHarnesses()
+
+    await user.selectOptions(await screen.findByLabelText('Compare'), v1.id)
+    await user.selectOptions(screen.getByLabelText('with'), v2.id)
+
+    const settings = await screen.findByRole('table', { name: 'Settings' })
+    const row = within(settings).getByRole('row', { name: /Explanation/ })
+    expect(
+      within(row)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent),
+    ).toEqual(['not asked', 'asked with sentence 1'])
   })
 
   it('shows that the comparison is loading', async () => {

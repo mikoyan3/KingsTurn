@@ -45,12 +45,12 @@ describe('Models', () => {
     openModels()
 
     expect(await rowOf('gpt-oss-120b')).toEqual({
-      Deployment: 'gpt-oss-120b',
+      Model: 'gpt-oss-120b',
       Family: 'OpenAI',
       Tier: '2',
       Reasoning: 'Yes',
-      'Tool-call protocols': 'native, text',
-      'Model-access check': 'Reachable, native tool calls work (03-12-2026)',
+      'How it asks for Tools': 'native, text',
+      'Last check': 'Reachable, native tool calls work (03-12-2026)',
       'Price per 1M tokens (in / out)': '$0.15 / $0.60 Price table v1, unverified',
     })
   })
@@ -79,13 +79,13 @@ describe('Models', () => {
     server.use(http.get('/api/models', () => HttpResponse.json([unchecked, unreachable, textOnly])))
     openModels()
 
-    expect((await rowOf('new-model'))['Model-access check']).toBe('Not checked')
+    expect((await rowOf('new-model'))['Last check']).toBe('Not checked')
     expect(await rowOf('gone-model')).toMatchObject({
-      'Model-access check': 'Not reachable (03-12-2026)',
+      'Last check': 'Not reachable (03-12-2026)',
       'Price per 1M tokens (in / out)': 'No price: its costs are unknown',
     })
     expect(await rowOf('text-model')).toMatchObject({
-      'Model-access check': 'Reachable, no native tool calls (03-12-2026)',
+      'Last check': 'Reachable, no native tool calls (03-12-2026)',
       'Price per 1M tokens (in / out)': '$1.10 / $4.40, reasoning $8.00 Price table v2',
     })
   })
@@ -96,8 +96,25 @@ describe('Models', () => {
     server.use(http.get('/api/models', () => HttpResponse.json([llama, several])))
     openModels()
 
-    expect((await rowOf('llama'))['Tool-call protocols']).toBe('native (one Tool at most), text')
-    expect((await rowOf('several'))['Tool-call protocols']).toBe('native (3 Tools at most), text')
+    expect((await rowOf('llama'))['How it asks for Tools']).toBe('native (one Tool at most), text')
+    expect((await rowOf('several'))['How it asks for Tools']).toBe('native (3 Tools at most), text')
+  })
+
+  it('names the exact term behind a plain column heading when it is reached by keyboard', async () => {
+    const user = userEvent.setup()
+    openModels()
+    const table = await screen.findByRole('table', { name: 'Model lineup' })
+    const protocol = within(table).getByRole('button', { name: 'How it asks for Tools' })
+    const check = within(table).getByRole('button', { name: 'Last check' })
+
+    await user.click(within(table).getByRole('button', { name: 'Tier' }))
+    await user.tab()
+    expect(protocol).toHaveFocus()
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Exact term: Tool-call protocol.')
+
+    await user.tab()
+    expect(check).toHaveFocus()
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Exact term: Model-access check.')
   })
 
   it('sorts the lineup by Tier, highest first, then lowest first', async () => {
@@ -131,7 +148,7 @@ describe('Models', () => {
     openModels()
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'The Model lineup could not be loaded.',
+      'The Model lineup could not be loaded. Check that the API is running, then reload the page.',
     )
   })
 })

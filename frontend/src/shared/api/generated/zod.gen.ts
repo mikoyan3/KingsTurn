@@ -154,6 +154,20 @@ export const zGamePhase = z.enum(['opening', 'middlegame', 'endgame'])
 export type GamePhase = z.infer<typeof zGamePhase>
 
 /**
+ * GamePlayerResponse
+ *
+ * An Agent as a Game shows it: with what its Harness version asks of its replies.
+ */
+export const zGamePlayerResponse = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  model: z.string(),
+  explanation_sentence_version: z.int().nullable(),
+})
+
+export type GamePlayerResponse = z.infer<typeof zGamePlayerResponse>
+
+/**
  * GameStatus
  *
  * Where a Game is in its life: ``queued`` -> ``running`` -> ``finished`` or ``aborted``.
@@ -891,6 +905,7 @@ export const zHarnessDraftRequest = z.object({
   temperature: z.number().gte(0).lte(2).nullable(),
   reasoning_effort: z.enum(['low', 'medium', 'high']).nullable(),
   turn_budget: zTurnBudgetRequest,
+  explanation_sentence_version: z.literal(1).nullish(),
 })
 
 export type HarnessDraftRequest = z.infer<typeof zHarnessDraftRequest>
@@ -914,6 +929,7 @@ export const zNewHarnessVersionRequest = z.object({
   temperature: z.number().gte(0).lte(2).nullable(),
   reasoning_effort: z.enum(['low', 'medium', 'high']).nullable(),
   turn_budget: zTurnBudgetRequest,
+  explanation_sentence_version: z.literal(1).nullish(),
   based_on_id: z.uuid(),
   change_note: z.string().min(1).max(2000),
 })
@@ -952,6 +968,7 @@ export const zHarnessVersionEntryResponse = z.object({
   temperature: z.number().nullable(),
   reasoning_effort: z.enum(['low', 'medium', 'high']).nullable(),
   turn_budget: zTurnBudgetResponse,
+  explanation_sentence_version: z.int().nullable(),
   based_on_id: z.uuid().nullable(),
   change_note: z.string().nullable(),
   created_at: z.iso.datetime({ offset: true }),
@@ -991,10 +1008,11 @@ export const zHarnessVersionExportResponse = z.object({
   temperature: z.number().nullable(),
   reasoning_effort: z.enum(['low', 'medium', 'high']).nullable(),
   turn_budget: zTurnBudgetResponse,
+  explanation_sentence_version: z.int().nullable(),
   based_on_id: z.uuid().nullable(),
   change_note: z.string().nullable(),
   created_at: z.iso.datetime({ offset: true }),
-  format: z.literal('kingsturn.harness-version/2'),
+  format: z.literal('kingsturn.harness-version/3'),
 })
 
 export type HarnessVersionExportResponse = z.infer<typeof zHarnessVersionExportResponse>
@@ -1016,6 +1034,7 @@ export const zHarnessVersionResponse = z.object({
   temperature: z.number().nullable(),
   reasoning_effort: z.enum(['low', 'medium', 'high']).nullable(),
   turn_budget: zTurnBudgetResponse,
+  explanation_sentence_version: z.int().nullable(),
 })
 
 export type HarnessVersionResponse = z.infer<typeof zHarnessVersionResponse>
@@ -1120,8 +1139,8 @@ export type TurnResponse = z.infer<typeof zTurnResponse>
 export const zGameResponse = z.object({
   id: z.uuid(),
   experiment_id: z.uuid(),
-  white_agent: zGameAgentResponse,
-  black_agent: zGameAgentResponse,
+  white_agent: zGamePlayerResponse,
+  black_agent: zGamePlayerResponse,
   start_fen: z.string(),
   status: zGameStatus,
   result: z.string().nullable(),
@@ -1266,8 +1285,8 @@ export type TurnResponseWritable = z.infer<typeof zTurnResponseWritable>
 export const zGameResponseWritable = z.object({
   id: z.uuid(),
   experiment_id: z.uuid(),
-  white_agent: zGameAgentResponse,
-  black_agent: zGameAgentResponse,
+  white_agent: zGamePlayerResponse,
+  black_agent: zGamePlayerResponse,
   start_fen: z.string(),
   status: zGameStatus,
   result: z.string().nullable(),

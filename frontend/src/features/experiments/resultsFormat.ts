@@ -24,14 +24,19 @@ export function formatMatchScore({
   draws,
   losses,
 }: Readonly<{ wins: number; draws: number; losses: number }>): string {
-  return `${points(wins, draws)} : ${points(losses, draws)}`
+  return formatPointsPair(wins + draws / 2, losses + draws / 2)
+}
+
+/** Two sides' points, in halves: `2½ : 1½`. */
+export function formatPointsPair(left: number, right: number): string {
+  return `${formatPoints(left)} : ${formatPoints(right)}`
 }
 
 /** `2`, `2½`, `½`. */
-function points(wins: number, draws: number): string {
-  const whole = wins + Math.floor(draws / 2)
-  if (draws % 2 === 0) return String(whole)
-  return whole === 0 ? '½' : `${whole}½`
+function formatPoints(points: number): string {
+  const whole = Math.floor(points)
+  if (points - whole < 0.5) return String(whole)
+  return whole === 0 ? '½' : `${String(whole)}½`
 }
 
 /** A Rating as Elo ratings are written: whole points, not grouped (`1551`). */

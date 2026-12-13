@@ -20,6 +20,7 @@ const HARNESS_VERSION = {
     max_malformed_tool_calls: 2,
     max_note_chars: 500,
   },
+  explanation_sentence_version: null,
 } satisfies Experiment['agents'][number]['harness_version']
 
 /** `GET /api/experiments`: the Experiment the recorded Game (`game.ts`) belongs to. */

@@ -395,7 +395,7 @@ def test_a_version_exports_as_a_json_file(api: TestClient) -> None:
         'attachment; filename="harness-version-native-bare-v2.json"'
     )
     exported = response.json()
-    assert exported["format"] == "kingsturn.harness-version/2"
+    assert exported["format"] == "kingsturn.harness-version/3"
     assert {k: v for k, v in exported.items() if k != "format"} == v2
 
 

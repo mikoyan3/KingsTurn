@@ -17,6 +17,7 @@ export const FIELD_LABELS = {
   max_illegal_move_attempts: 'Illegal move attempts',
   max_malformed_tool_calls: 'Malformed tool calls',
   max_note_chars: 'Note characters',
+  explanation_sentence_version: 'Explanation',
 } as const satisfies Record<LabelledField, string>
 
 /** The label of a field the API names; one this file does not know keeps its real name. */
@@ -26,4 +27,9 @@ export function fieldLabel(field: string): string {
 
 function isLabelled(field: string): field is LabelledField {
   return Object.hasOwn(FIELD_LABELS, field)
+}
+
+/** The Explanation setting in words (#222): which sentence a version asks with, or that it does not. */
+export function explanationText(sentenceVersion: number | null | undefined): string {
+  return sentenceVersion == null ? 'not asked' : `asked with sentence ${String(sentenceVersion)}`
 }

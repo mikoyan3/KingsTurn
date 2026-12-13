@@ -191,6 +191,32 @@ describe('Home: no running Game', () => {
     )
   })
 
+  it('shows the latest Game without downloading the chart library, which Home does not use', async () => {
+    // Home shows a board but no graph: the chart library stays with the Game viewer (#225).
+    const loaded: string[] = []
+    vi.resetModules()
+    vi.doMock('recharts', async (importOriginal) => {
+      loaded.push('recharts')
+      return importOriginal()
+    })
+    onTestFinished(() => {
+      vi.doUnmock('recharts')
+    })
+    const { App: FreshApp } = await import('@/app/App.tsx')
+    serveLatest()
+    serveGame(recordedGame)
+    window.history.pushState({}, '', '/')
+    render(
+      <FreshApp queryClient={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />,
+    )
+
+    const game = await currentGame()
+    expect(
+      await within(game).findByRole('figure', { name: 'Board' }, { timeout: 20_000 }),
+    ).toBeInTheDocument()
+    expect(loaded).toEqual([])
+  }, 30_000)
+
   it('says how to start when no Game was ever played', async () => {
     openHome()
 

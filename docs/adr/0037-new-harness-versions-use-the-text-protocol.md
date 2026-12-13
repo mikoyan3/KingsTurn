@@ -1,6 +1,6 @@
 # 0037. New Harness versions use the `text` Tool-call protocol
 
-- **Status:** Accepted, not built yet (#222 builds the Explanation setting)
+- **Status:** Accepted; the Explanation setting built on 2026-12-12 (#222, research design §32)
 - **Date:** 2026-12-12
 - **Relates to:** [ADR-0007](0007-tool-call-protocol-is-a-harness-setting.md) (the two Tool-call
   protocols, its gate and its rule of one protocol per Experiment); research design §24, §29, §30, §31.

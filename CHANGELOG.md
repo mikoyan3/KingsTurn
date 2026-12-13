@@ -7,6 +7,32 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- Motion that shows what changed (#225): a match score counts to its new value when a Game ends (Game viewer,
+  two-Agent Experiment), and head-to-head, move-class and spend bars grow when they appear. With reduced
+  motion, numbers jump and bars stand still.
+
+- Compare: choose 2 to 4 Agents from any Experiments and see their prompts, Tools and settings side by side, with the
+  number of differences and each differing row marked in words, then how they played (finished Games, Accuracy, best
+  or great moves, Illegal move attempts, model time per Turn, cost per Move). No Ratings; a warning for fewer than
+  5 finished Games or different opponents, and a neutral title when the opponents differ; missing numbers shown as missing; the choice kept in the address (#223).
+
+- The remaining pages speak plainly (#224): a Harness version is an "AI setup" on screen (top bar, its page, the
+  comparison, the new-Experiment form), the Experiments list shows each Agent as its Model and AI setup, and a plain
+  word that stands for an exact term opens that term in a tooltip by keyboard, mouse or tap (`Term`). Every load
+  error says what to do next (`LoadError`), Spending says where to start when there are no Experiments, the
+  new-Experiment form shows the Spending cap and Game pairs errors under their fields, and the estimate names both
+  Spending caps and what each has spent before anything is created or queued.
+
+- Asking the Model for an Explanation (#222, ADR-0037, research design §29, §32). A switch in the Harness form,
+  "Ask for an Explanation with every Move", adds Explanation sentence version 1 ("With each move, write one or two
+  sentences explaining why you chose it.") on its own line after the system prompt, the same for every Model, and
+  chooses the `text` Tool-call protocol; the form says in plain words that asking can change how a Model plays.
+  The preview shows the exact prompt under either protocol, the change list and the comparison name the setting, and
+  the Game viewer labels an asked-for reply "Explanation" ("Message" otherwise). A Move without one is not an error
+  and costs no Strike. Existing versions do not ask and keep their prompts byte for byte (migration `0017`).
+  Versions and Game players are served with `explanation_sentence_version`. **The export formats are now
+  `kingsturn.harness-version/3` and `kingsturn.experiment/3`:** both add `explanation_sentence_version`.
+
 - "What you changed" beside the form for a new Harness version (#221, ADR-0036). It lists every Tool switched on or off,
   every edited text and every changed setting, compared with the version it is made from, and updates while typing.
   From two changes on it warns: "You changed 3 things, so you won't know which one caused a difference." Saving is
@@ -675,6 +701,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Removed
 
+- The unused Tabs component and sidebar colour tokens of the old design (#225).
+
 - Accuracy by Game phase and the quality-vs-cost scatter are no longer on the Experiment screen (#215).
   `GET /api/experiments/{id}/results` and the Export bundle keep their data.
 
@@ -687,6 +715,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   `EvaluationSet`. The frontend parses the generated schema directly again. No database change.
 
 ### Fixed
+
+- Home no longer downloads the chart library with its live board; it loads 256 kB of JavaScript instead of
+  364 kB (#225). The Game viewer loads it with the verdict's graph.
+
+- Home's live board is smaller, so the Experiments show below it at 1366×700 (#225).
+
+- A screen reader reads a differing setting on Compare as "Tools, differs" instead of "Toolsdiffers" (#225).
 
 - The board and the Agents' panels in the Game viewer no longer move when the match score arrives, at the
   first Turn, or when the verdict and the strip of Turns change places (#245). Those places

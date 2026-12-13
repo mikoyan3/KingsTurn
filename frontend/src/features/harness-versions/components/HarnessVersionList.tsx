@@ -14,7 +14,7 @@ export function HarnessVersionList({
 }>): ReactElement {
   const names = new Map(versions.map((version) => [version.id, version.name]))
   return (
-    <ul aria-label="Harness versions" className="flex flex-col gap-3">
+    <ul aria-label="AI setups" className="flex flex-col gap-3">
       {versions.map((version) => (
         <li key={version.id} className="rounded-lg border p-4">
           <h2 className="font-heading text-lg font-medium">{version.name}</h2>

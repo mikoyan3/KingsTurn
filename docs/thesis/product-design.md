@@ -508,8 +508,9 @@ feature); a "behind" count for a finished Game (there is no real Game to be behi
 **Decision:**
 
 - **Under each Turn's closing sentence,** a panel "How … decided" shows the Model's words first, then its
-  steps. Words are labelled "Reasoning" (returned by a reasoning Model by itself) or "Message" (other reply
-  text), each joined over the Turn's model calls. A part with nothing in it is left out, so a Turn without
+  steps. Words are labelled "Reasoning" (returned by a reasoning Model by itself), "Explanation" (the reply
+  text of an Agent whose Harness version asks for one, #222) or "Message" (other reply text), each joined
+  over the Turn's model calls. A part with nothing in it is left out, so a Turn without
   words shows only its steps.
 - **Each step is one plain sentence with what the Tool answered:** "Tested Nd5: the opponent has 27
   replies", "Looked at e4 (White pawn): attacked by 2, defended by 0", "Played e4". An Illegal move attempt
@@ -850,3 +851,143 @@ frontend reads them from the Tool sets; since #220 it reads that list); all nine
 
 **Rejected:** the edited lines of a text inside the panel (too narrow; the comparison shows them after saving);
 disabling Save when nothing changed, as in the prototype (the issue asks only to say so).
+
+### 11.14 Asking for an Explanation, as built (#222)
+
+**Decision:**
+
+- **One switch in the Harness form,** "Ask for an Explanation with every Move", under the Tool-call protocol. Its
+  description says what it adds, that it uses the `text` protocol, and in plain words that asking can change how a
+  Model plays, so the version should be compared with one that does not ask.
+- **Switching it on also chooses `text`** (research design §29). The protocol stays a free choice: a researcher can
+  set it back to `native`, and the preview then shows the sentence under `native`. Switching it off leaves the protocol.
+- **The change list counts two changes** when a `native` version is the source: the protocol and the Explanation
+  ("Explanation: not asked → asked with sentence 1"), so the warning appears. The comparison names the setting in
+  the same words.
+- **The preview shows the exact prompt** with the sentence, rendered by the API as a Game sends it.
+- **In the Game viewer** an Agent's reply text is labelled "Explanation" only when its Harness version asks for one,
+  on every model call of the Turn; otherwise it stays "Message".
+
+**Why:** the Explanation is only useful against a baseline that differs in that one setting, so the form names the
+effect on play where the choice is made, and the change list shows that the protocol changed with it.
+
+**Rejected:** locking the protocol to `text` while the switch is on (the spec asks for the sentence under both
+protocols, and ADR-0007 keeps the protocol a researcher's choice); free text for the sentence (it is fixed and
+versioned, so every Model gets the same words).
+
+### 11.15 The remaining pages in plain words, as built (#224)
+
+**Decision:**
+
+- **"AI setup" on screen:** the top bar's page, its heading, the list, the comparison and the new-Experiment form call a
+  Harness version an "AI setup". Its route (`/harnesses`), the code and the API keep their names. The buttons "New
+  version from this" and "Export JSON" keep theirs: a new version of a setup is still a version.
+- **An Agent is its Model and setup:** the Experiments list shows each Agent on its own line as "Model · AI setup"
+  instead of its stored name; the Experiment's "Agents and setups" drawer still lists the names.
+- **Exact terms in a tooltip:** a plain word that stands for a term of `CONTEXT.md` is a dotted-underlined button
+  (`Term`). Its tooltip ("Exact term: Harness version.", with an optional sentence) opens when the word is reached by
+  keyboard, pointed at with a mouse, or tapped, and closes with Escape, on leaving it, or with a second tap. While
+  open it describes the word to a screen reader. It is used on the AI setups page, the new-Experiment form and two
+  Models columns ("How it asks for Tools" for Tool-call protocol, "Last check" for Model-access check). A sorting
+  column heading cannot hold one, because it is a button already, so "Tier" keeps its name.
+- **Every load error says what to do next:** "… could not be loaded[: the API's reason]. Check that the API is
+  running, then reload the page." (`LoadError`). Empty states say where to start: Spending links to "Create an
+  Experiment"; the comparison asks for two setups and says what it will show.
+- **Form errors stand at their field:** the Spending cap and the Game pairs of the new-Experiment form show what is
+  wrong under the field and announce it as the field's error message; "Still needed" stays at the Create button.
+- **The estimate names both Spending caps and their spend** before anything is created or queued, in the foreground
+  colour, on the new-Experiment form and the "Queue Game pairs" form alike.
+
+**Why:**
+
+- **A tooltip that only opens on hover** reaches neither keyboard nor touch users, and the reader needs the exact term
+  to match the screen with the thesis.
+- **The Model and setup are what an Agent is;** its stored name is a label someone typed and may not say either.
+
+**Rejected:** Radix's tooltip (opens on hover and focus, not on a tap); a popover dialog for one line of text (moves
+the focus away from the word); renaming the route to `/ai-setups` (the code keeps the terms of `CONTEXT.md`).
+
+### 11.16 Compare, as built (#223)
+
+**Decision:**
+
+- **A choice is an Agent in one Experiment** (research design §26). The page offers, per Experiment with a finished
+  Game, one toggle button per Agent ("Model · AI setup"). The choices are in the address
+  (`/compare?agent=<experiment id>.<agent id>&agent=…`), so a reload or a shared link shows the same comparison.
+- **2 to 4, explained:** with none or one chosen the page says what to do; a fifth is refused with a sentence, and the
+  four stay. An address with more than four compares the first four and says so; one that names an Agent it cannot
+  find says how many were left out.
+- **What differs:** a heading counts the differing settings ("4 settings differ"), and each differing row says
+  "differs" in words beside its name, on a tinted background. The rows: Model, the three prompts, Tools,
+  Tool-call protocol, asked to explain, temperature, reasoning effort, the five Turn budget limits and the opening suite.
+- **Prompts in full:** each prompt is shown whole, one line per line; a line another chosen prompt lacks is marked
+  "≠" and, for a screen reader, "Differs:".
+- **Tools by name:** each choice lists its Tools in plain words (the exact name on hover) and says whether they are a
+  preset or a custom choice, so two custom choices can be told apart.
+- **How they played:** finished Games, Accuracy, best or great moves (a share of the judged Moves), Illegal move
+  attempts per 100 Turns, model time per Turn and cost per Move, each from the Agent's row in its own Experiment.
+  No Rating appears anywhere on the page.
+- **Missing is not zero:** a missing number is a dash with its reason: "not judged yet" while the Experiment's Games
+  await the Referee, "price not known" when a model call has no price, "not measured" otherwise.
+- **Read with care:** a warning lists each Agent with fewer than 5 finished Games, and says when the Agents faced
+  different opponents. Two chosen Agents of one Experiment that played each other count as having the same opponents.
+- **The title is the finding** by the careful-wording rules: who plays more accurately (a gap under 2 points is
+  "evenly matched"), with "so far" below 5 judged Games, and plain "Compare" while an Accuracy is missing.
+
+**Why:**
+
+- **The address holds the choice** because a comparison is something to come back to and to cite in the thesis.
+- **Accuracy names the finding** because it is the one measure comparable across Experiments that does not count
+  outcomes against a particular opponent; the same rule and gap as the Game viewer's verdict and the Experiment's
+  play-quality title keep one meaning for "plays more accurately".
+- **Whole-line marking** works for 3 or 4 prompts, where a two-sided diff does not; the AI setups page keeps the
+  line diff of two versions.
+
+**Rejected:** a bar chart per measure, as in the prototype (the numbers are few and a table reads them exactly);
+silently ignoring a fifth click, as the prototype's toast nearly does; offering Experiments with no finished Game
+(they have nothing to compare); suppressing the finding when the opponents differ (the rules do not ask it; the
+warning stands beside it).
+
+### 11.17 The final check of every screen, as built (#225)
+
+**Decision:**
+
+- **All 80 stories of the spec (#207) were checked in the running app**, with the fake Model, at 1440×900, 1366×700
+  and 900×700 in both themes, against "Final mix". The result table is in the PR. Three stories did not hold and
+  were fixed here (35, 77, 79); the rest held.
+- **Numbers count when they change, not when a screen opens.** A match score (Game viewer, two-Agent Experiment)
+  counts in whole points to its new value over 0.7 s when a finished Game changes it, easing out. A screen that
+  opens shows its numbers at once.
+- **Bars grow when they appear:** head-to-head, move-class and spend bars grow from their start over 0.75 s, as in
+  the prototype; the spend bar also glides to a new width.
+- **Panels glide** as built in §11.7 (the tile's view transition). Nothing else moves: the board's Move marks
+  (§11.2), the theme switch's colour fade and the tile's lift on hover are the only other motion.
+- **Reduced motion stops all of it:** measured with `prefers-reduced-motion: reduce`, no animation runs on the
+  board, the tiles or the bars, and numbers jump.
+- **Home's live board is 304 px wide**, as in the prototype, so the Experiments show at 1366×700.
+- **Home never downloads the chart library:** the verdict's graph is loaded with the verdict. First load, gzip as
+  served: 207 kB of JavaScript on every screen without a board or graph, 256 kB on Home with a Game (was 364 kB),
+  366 kB in the Game viewer of a judged Game.
+- **Contrast** was measured on every screen in both themes against the lightest pixel behind each text (text
+  hidden, screenshot sampled): all app text reaches WCAG AA. Only the board's coordinates (react-chessboard's
+  default colours, about 2.3:1) do not; left for a follow-up because it changes the board's look.
+- **Removed:** the shadcn Tabs primitive (the Results tabs were replaced by tiles, #215) and the unused sidebar
+  tokens (§11 rejected a sidebar).
+
+**Why:**
+
+- **Counting on change, not on entry,** because the story's reason is "so that I notice what changed". A number
+  that counts up every time a screen opens shows false values for most of a second and is read aloud mid-count;
+  a count after a Game ends draws the eye to the one number that moved.
+- **Whole points only** while counting, so a win never passes a half point that reads like a draw.
+- **Bars grow on entry** because a bar has no value to misread on the way: its numbers stand beside it in text.
+
+**Rejected:** counting every number on every screen as the prototype does; "Final mix"'s bar charts on Compare
+(§11.16).
+
+**Open for the owner:** orange is both Llama's colour and the main button's tint in the dark theme, and in the light
+theme the selected option is a white pill beside orange-tinted unselected ones. The screens to judge it on: the
+Game viewer with Llama (orange edge) beside the "Play" button, Home's "See the Game" / "See the Experiment"
+buttons, and Compare's Agent toggles in the light theme.
+Also open: the board keeps react-chessboard's brown squares, where "Final mix" draws blue ones; changing it
+would also be the moment to fix the coordinates' contrast.

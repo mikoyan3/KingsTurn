@@ -47,6 +47,25 @@ class HarnessVersion:
     temperature: float | None
     reasoning_effort: ReasoningEffort | None
     turn_budget: TurnBudget
+    explanation_sentence_version: int | None = None
+    """The Explanation sentence it adds to the system prompt (#222); ``None``: it asks for none."""
+
+
+EXPLANATION_SENTENCES = {
+    1: "With each move, write one or two sentences explaining why you chose it.",
+}
+"""The Explanation sentences by version (#222, research design §29, experiments.md). A new
+wording is a new version; a stored one never changes. Every Model gets the same sentence."""
+
+
+def system_prompt_of(version: HarnessVersion) -> str:
+    """The Harness version's system prompt as it is sent: with its Explanation sentence, if it
+    asks for one, on its own line after it. Without the setting it is the stored prompt, byte for
+    byte."""
+    if version.explanation_sentence_version is None:
+        return version.system_prompt
+    sentence = EXPLANATION_SENTENCES[version.explanation_sentence_version]
+    return f"{version.system_prompt}\n{sentence}"
 
 
 @dataclass(frozen=True)

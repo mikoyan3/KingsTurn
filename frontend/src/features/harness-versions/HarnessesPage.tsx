@@ -4,7 +4,9 @@ import { HarnessComparison } from './components/HarnessComparison.tsx'
 import { HarnessPreviewPanel } from './components/HarnessPreviewPanel.tsx'
 import { HarnessVersionForm } from './components/HarnessVersionForm.tsx'
 import { HarnessVersionList } from './components/HarnessVersionList.tsx'
+import { LoadError } from '@/shared/components/LoadError.tsx'
 import { Page } from '@/shared/components/Page.tsx'
+import { Term } from '@/shared/components/Term.tsx'
 
 /**
  * Harness versions (product design §7, #28): the list with change notes, "New version from this",
@@ -16,17 +18,21 @@ export function HarnessesPage(): ReactElement {
   const [saved, setSaved] = useState<string | null>(null)
 
   return (
-    <Page title="Harnesses">
+    <Page title="AI setups">
+      <p className="text-sm text-muted-foreground">
+        An{' '}
+        <Term exact="Harness version" note="An Agent is a Model playing with one of them.">
+          AI setup
+        </Term>{' '}
+        is everything a Model is given besides the position: its prompt, its Tools and its limits. A
+        saved setup never changes; make a new version from it instead.
+      </p>
       {versions.isPending && (
         <p role="status" className="text-sm text-muted-foreground">
-          Loading Harness versions…
+          Loading the AI setups…
         </p>
       )}
-      {versions.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          Harness versions could not be loaded.
-        </p>
-      )}
+      {versions.isError && <LoadError what="The AI setups" />}
       {saved && (
         <p role="status" className="text-sm">
           Saved {saved}.
@@ -48,8 +54,8 @@ export function HarnessesPage(): ReactElement {
       {versions.data && versions.data.length > 1 && <HarnessComparison versions={versions.data} />}
       {versions.data?.length === 0 && (
         <p role="status" className="text-sm text-muted-foreground">
-          There are no Harness versions yet. A new version is made from an existing one, and the
-          API&apos;s database migrations add the first ones.
+          There are no AI setups yet. The API&apos;s database migrations add the first ones; run
+          them, then reload the page. Every later setup is made from an existing one.
         </p>
       )}
       {versions.data && versions.data.length > 0 && (

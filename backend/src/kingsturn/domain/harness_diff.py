@@ -58,6 +58,7 @@ SETTING_FIELDS = (
     "max_illegal_move_attempts",
     "max_malformed_tool_calls",
     "max_note_chars",
+    "explanation_sentence_version",
 )
 """The settings compared in a table, in the order it shows them."""
 
@@ -142,4 +143,5 @@ def _settings(version: HarnessVersion) -> dict[str, Setting]:
         "max_illegal_move_attempts": budget.max_illegal_move_attempts,
         "max_malformed_tool_calls": budget.max_malformed_tool_calls,
         "max_note_chars": budget.max_note_chars,
+        "explanation_sentence_version": version.explanation_sentence_version,
     }

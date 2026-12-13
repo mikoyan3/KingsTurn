@@ -12,11 +12,7 @@ export function EstimateLine({
   hint,
 }: Readonly<{ estimate: UseQueryResult<SpendEstimate>; hint: string | null }>): ReactElement {
   return (
-    <p
-      role="status"
-      aria-label="Pre-start estimate"
-      className="text-sm text-muted-foreground tabular-nums"
-    >
+    <p role="status" aria-label="Pre-start estimate" className="text-sm tabular-nums">
       {hint ?? describe(estimate)}
     </p>
   )
@@ -40,9 +36,9 @@ function describe(estimate: UseQueryResult<SpendEstimate>): string {
     return `${count}: no estimate, a Model has no price in Price table ${table}. Such Games are never started.`
   }
   const caps =
-    `the Experiment’s cap (${formatUsd(Number(cap))}) and the global cap ` +
-    `(${formatUsd(Number(globalCap))}), with ${formatSpend(Number(spent))} and ` +
-    `${formatSpend(Number(globalSpent))} already spent`
+    `the Experiment’s Spending cap (${formatUsd(Number(cap))}, ` +
+    `${formatSpend(Number(spent))} spent so far) and the global Spending cap ` +
+    `(${formatUsd(Number(globalCap))}, ${formatSpend(Number(globalSpent))} spent so far)`
   return within
     ? `${count}: about ${formatUsd(Number(cost))}. Within ${caps}.`
     : `${count}: about ${formatUsd(Number(cost))}. Over ${caps}: the queue would be held before the Game that breaks a cap.`

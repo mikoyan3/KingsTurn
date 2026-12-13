@@ -18,6 +18,165 @@ Entry template:
 
 ---
 
+## 2026-12-13 — The final check of every screen (#225, spec #207)
+
+**Built:** no new screen; a check of the whole redesign against its 80 user stories and "Final mix", and the fixes
+it called for. The app ran in a separate Compose project on the fake Model (no tokens spent), seeded through the
+API with a three-Agent Experiment, an AI setup that asks for an Explanation, and Game pairs watched live. Every
+screen was captured at 1440×900, 1366×700 and 900×700 in both themes. Three stories did not hold and were fixed:
+Home's board was too large for 1366×700 (35); numbers never counted and bars never grew (77); and Compare's
+differing rows were read as one word, "Toolsdiffers" (79). Home also downloaded the chart library without drawing
+a chart: the verdict's graph is now loaded with the verdict, and Home's first load fell from 364 kB to 256 kB.
+The unused Tabs component and sidebar tokens went.
+
+**Why this way:**
+
+- Numbers count when they change, not when a screen opens (product design §11.17). The story asks for motion "so
+  that I notice what changed"; a count on every page load shows wrong values for most of a second and has a screen
+  reader read them. A match score after a Game ends is the number that changes in front of the reader.
+- The count steps in whole points, so a win never passes "½", which reads like a draw.
+- Contrast was measured, not estimated: each text hidden, the screenshot sampled behind its box, and the darkest
+  ratio over the lightest background pixel kept. That treats glass over a glow honestly, which a token pair cannot.
+
+**Surprises / problems:**
+
+- The first contrast run flagged most buttons at 2:1. The cause was the measurement: buttons have
+  `transition-all`, so hiding their text faded it, and the screenshot caught half-visible letters as
+  "background". With transitions off, every app text passes AA in both themes; only react-chessboard's
+  coordinates (about 2.3:1, its default colours) do not.
+- jsdom's `requestAnimationFrame` hands callbacks a clock that is not `performance.now()`'s, so a count timed
+  from `performance.now()` started at a negative progress and showed "-2". The count now times itself from its
+  first frame.
+- jsdom also drives `requestAnimationFrame` from the timers that the polling tests fake, so a count never ended
+  there. Tests now run with reduced motion by default, which also matches what they assert: the settled screen.
+- The Vite dev server in Docker on Windows did not see edits to the mounted sources (no file events through
+  the bind mount), so the running app was checked on a production build served by `vite preview`.
+
+**AI-assisted development notes:** Claude Code drove the app with the Playwright browser tools, wrote the
+contrast, motion and bundle measurements as page scripts, and compared screenshots with the prototype by eye.
+The TDD skill shaped the three behaviour fixes (red outputs kept for the PR). The first contrast numbers were
+wrong and looked plausible; a zoomed screenshot exposed them.
+
+**Open questions:**
+
+- Orange is Llama's colour and the dark theme's main-button tint; in the light theme the selected option is a
+  white pill beside orange-tinted unselected ones. Left to the owner, with the screens to judge it on.
+- The board's brown squares differ from the prototype's blue, and its coordinates miss AA contrast.
+
+---
+
+## 2026-12-13 — Compare gets its purpose (#223, spec #207)
+
+**Built:** the Compare page, which had said "To come..." since v1, now compares 2 to 4 Agents from any
+Experiments. A choice is an Agent in one Experiment (research design §26), written in the address as
+`agent=<experiment id>.<agent id>`, so a comparison survives a reload and can be cited. The page first shows
+"N settings differ" and a table of every setting (the Model, the three prompts in full, Tools by name, protocol,
+Explanation, temperature, reasoning effort, the Turn budget, the opening suite), each differing row saying "differs"
+in words. Then "How they played": finished Games, Accuracy, best or great moves, Illegal move attempts per 100 Turns,
+model time per Turn and cost per Move. The title states who plays more accurately, by the same rules as the
+Experiment tiles and the Game viewer's verdict. It needed no backend: `GET /api/experiments` already carries every
+Agent's whole Harness version, and each Experiment's results carry the leaderboard and the head-to-head records.
+
+**Why this way:**
+
+- No Rating on the page at all, not even hidden: a Rating is fitted within one Experiment, so two from different
+  Experiments share no scale (§12). Accuracy is the finding instead, because it is judged per Move by the Referee.
+- Missing is not zero. A dash always says why: "not judged yet" while the Referee has the Experiment's Games,
+  "price not known" when a model call had no price (the API sends `null` then, because an incomplete sum is not a
+  cost), "not measured" otherwise.
+- Prompts are compared line by line as wholes: a line another chosen prompt lacks is marked "≠". A two-sided diff,
+  as on the AI setups page, does not extend to three or four prompts.
+- "The opponents differ" compares the sets of Agents each choice finished a Game against. An Agent reused across
+  Experiments is the same opponent, which is exactly what makes a cross-Experiment comparison fair.
+
+**Surprises / problems:**
+
+- The first version of the opponent warning fired for the most natural comparison of all: two Agents of one
+  Experiment that played each other. Their opponent sets are {B} and {A}, so they "differ", although they met in
+  the same Games. They now count as facing "each other".
+- The prototype refused to go below 2 Agents with a toast that vanished; the acceptance criterion asks for
+  explanations, not refusals, so too few, a fifth, an address with more than four and an unknown Agent each get a
+  sentence that stays.
+
+**AI-assisted development notes:** built test-first at the rendered-app seam (MSW), in parallel with #222 and #224
+on one shared branch and worktree; each agent committed only its own paths.
+
+**Open questions:**
+
+- *Settled by the owner the same day:* differing opponents make the title neutral (research design §26). The
+  careful-wording rules of spec #207 had only asked for "so far" below 5 Games and neutrality when a number is
+  missing, so the first build still stated the finding beside the warning.
+- "Few Games" counts finished Games; "so far" in the title counts judged Games. The two can disagree for a while
+  after a Game ends.
+- When an Agent's Turns all ended without a Move, the API sends a `null` cost per Move, which the page reads as
+  "price not known"; the leaderboard row does not say which.
+
+---
+
+## 2026-12-13 — The remaining pages in plain words (#224, spec #207)
+
+**Built:** the last pages of the redesign got the words of product design §11: "AI setup" for a Harness version on
+screen (the top bar, the AI setups page, its comparison, the new-Experiment form), each Agent in the Experiments
+list as "Model · AI setup", Models columns in plain words ("How it asks for Tools", "Last check"), error states that
+say what to do next, an empty state on Spending that links to "Create an Experiment", field errors next to the
+Spending cap and the Game pairs, and an estimate line that names both Spending caps and their spend. Two small shared
+components carry it: `Term` (a plain word with its exact term in a tooltip) and `LoadError`.
+
+**Why this way:** the spec's reader has basic chess and AI knowledge. "Harness version" is the right term for the
+thesis and the code, but on screen it reads as jargon; the exact term must still be reachable, because the thesis
+text uses it and the reader has to match the two.
+
+**Surprises / problems:**
+
+- No tooltip in the stack works by touch: Radix's tooltip opens on hover and focus only, and a tap on a button
+  focuses it before it clicks it, so a naive "open on focus, toggle on click" opens and closes the tooltip in one
+  tap. `Term` remembers that a pointer started the focus and lets the click decide.
+- A sorting column heading is already a button, so it cannot hold a `Term` without nesting buttons. "Tier" keeps
+  its name for that reason; the plain words went to the headings that do not sort.
+- Showing an Agent as its Model and setup drops its stored name from the Experiments list. The name stays in the
+  Experiment's "Agents and setups" drawer, so no ability is lost.
+
+**AI-assisted development notes:** built test-first at the rendered-app seam, in parallel with #222 and #223 on one
+shared branch; commits were built from a temporary index holding only this ticket's paths.
+
+**Open questions:**
+
+- *Settled by the owner:* "Spending cap" stays on screen rather than the prototype's "limit", for consistency with
+  the Cost tile, the Spending page, the estimate and the glossary (research design §26).
+- The buttons "New version from this" and "Export JSON" keep "version": an AI setup has versions. Judge in use.
+
+---
+
+## 2026-12-12 — Asking the Model for an Explanation (#222, spec #207)
+
+**Built:** a Harness version setting, `explanation_sentence_version`, that adds Explanation sentence version 1 on
+its own line after the system prompt (migration `0017`; every older version is `null`). The Agent loop and the
+preview build the sent prompt with one function. The Harness form has a switch that also chooses `text`, a plain
+warning that asking can change play, and the change list and comparison name the setting. A Game says per Agent
+whether its version asks, and the viewer labels that reply text "Explanation". Both export formats moved to `/3`.
+
+**Why this way:** a version stores *which* sentence it asks with, not a yes/no, so a later wording cannot change
+what a stored version meant (ADR-0006). Keeping the sentence out of the stored `system_prompt` lets the comparison
+show one setting change instead of an edited prompt, and lets the change list count it as one change. The form
+leads to `text`, as the trial requires, but does not lock it: the spec asks for the sentence under both protocols,
+and ADR-0007 leaves the protocol to the researcher. Research design §32 has the choices and what was rejected.
+
+**Surprises / problems:** switching the Explanation on from a `native` source makes two changes (protocol and
+Explanation), so the "you changed 2 things" warning fires at once. That is honest: the trial showed the protocol
+itself changes what Models write, which is why §29 compares against a `text` baseline. The Game summaries in lists
+did not carry the Harness version, so only the full Game serves the field (`GamePlayerResponse`), not every list.
+
+**AI-assisted development notes:** built test-first at the two seams of spec #207: the HTTP API with the real
+database and the fake Model (a real Fool's mate under the new version for "every Model gets the same sentence" and
+"a missing Explanation costs no Strike"), and the rendered app with MSW. Two tests passed on their first run
+because an earlier slice had already made them true; each was shown to fail by undoing that one line. Goldens and
+the notebooks' sample bundle were regenerated; the only difference is the added field.
+
+**Open questions:** none of its own. The no-tool-call reminder for `text` versions was settled separately
+(research design §31: the block reminder); this ticket does not touch any reminder.
+
+---
+
 ## 2026-12-12 — The pre-commit hook works in worktrees (#248)
 
 **Built:** `scripts/check.sh` unsets `GIT_DIR` and `GIT_WORK_TREE` before it looks for the repository.

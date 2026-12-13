@@ -197,9 +197,16 @@ frontend/src/
   app/                 main.tsx; App.tsx: providers (TanStack Query) + client-side routes (React
                        Router), the Game viewer loaded on demand (React.lazy); AppShell (top bar, main
                        navigation), ApiStatus + its useHealth hook (health.ts);
-                       theme/ (theme.ts, useTheme, ThemeSwitch); placeholders/ for the Compare
-                       screen until its ticket
+                       theme/ (theme.ts, useTheme, ThemeSwitch)
   features/
+    compare/           index.ts · ComparePage (/compare?agent=<experiment id>.<agent id>…, #223: 2 to
+                       4 Agents, each in one Experiment, side by side) · selection.ts (the choices
+                       read from and written to the address) · setup.ts (the settings compared and
+                       which differ; a prompt's differing lines) · play.ts (the measures from each
+                       Agent's own leaderboard row; no Rating) · cautions.ts (few Games, different
+                       opponents) · title.ts (the finding by the careful-wording rules) · api.ts
+                       (useResultsOf: each chosen Experiment's results) · components/ (AgentPicker,
+                       SetupTable, PlayTable)
     home/              index.ts · HomePage (/, #214) · api.ts (useLatestGame) · components/
                        (CurrentGame: the running Game, else the latest finished one, else how to
                        start)
@@ -208,11 +215,11 @@ frontend/src/
                        while the Game is queued or running; game.ts: the response parsed into status
                        and Turn-outcome unions; evaluations.ts: useEvaluationSets, the Game's
                        Evaluation sets once it has ended) · components/ (PlaybackBoard, the board at the playback's point; Scoreboard, AgentPanel, TurnStrip; DetailsDrawer with
-                       MoveList, TurnTrace, GameSummary, #212; Verdict with WinningChancesGraph, #213) ·
+                       MoveList, TurnTrace, GameSummary, #212; Verdict with WinningChancesGraph, loaded with the verdict, #213, #225) ·
                        verdict.ts (who played better and the turning point, pure) ·
                        replay.ts (a Game as the viewer shows it) · playback.ts (the paced playback's
                        phases, pure, #209) + usePlayback.ts (its timer, controls and ← / →) ·
-                       PlaybackControls, TurnStatus · turnFacts.ts · useReducedMotion.ts · toolCalls.ts
+                       PlaybackControls, TurnStatus · turnFacts.ts · toolCalls.ts
                        (the one-line tool call summary)
     harness-versions/  index.ts · HarnessesPage · api.ts (Harness version, Tool and preset hooks,
                        the TurnBudget type) · toolDescriptions.ts (what each Tool does, in plain words)
@@ -238,7 +245,8 @@ frontend/src/
                        WhoIsAhead, GamesDetails (MiniMatches or rows, with AdvantageLine, #217), PlayQuality, ToolUse (ToolUseHeatmap and
                        ToolRoutines, #219), and CostDetails; ExperimentScoreboard for two Agents,
                        RankedScoreboard for more, #216; AgentsDrawer, NextStep, #215; each chart in a ChartFigure with its data table and
-                       downloads, #32) · resultsFormat.ts (how results are written) · routineText.ts
+                       downloads, #32) · resultsFormat.ts (how results are written) · countedScore.tsx (a match score that
+                       counts to its new value, #225) · routineText.ts
                        (Tool sequences in plain words) · offeredTools.ts (the Tools each Agent was offered) · chartExport.ts (a chart as a light-theme SVG or PNG)
     spending/          index.ts · SpendingPage (/spending: the global spend against the global
                        cap, by Experiment and by Model, #33) · api.ts (useSpending) · components/
@@ -255,15 +263,21 @@ frontend/src/
                        move-class symbols) · lib/modelColours.ts (an Agent's colour) ·
                        lib/toolNames.ts (the Tools in plain words, and their order) ·
                        lib/evenlyMatched.ts (the gap in Accuracy that counts as even) ·
+                       lib/useReducedMotion.ts (the system asks for less motion) · lib/useCountedNumber.ts
+                       (a number that counts to its new value when it changes, #225) ·
                        components/GameBoard.tsx (the only react-chessboard user; on demand only, #217) ·
                        components/Scoreboard.tsx (two Agents side by side: Game viewer, Experiment) ·
                        components/Page.tsx (the screen layout: the h1, then the content on a
                        glass panel) · components/ScreenErrorBoundary.tsx (code that could not be
-                       loaded on demand) · components/DataTable.tsx (the
+                       loaded on demand) · components/Term.tsx (a plain word with its exact
+                       CONTEXT.md term in a keyboard, mouse and touch tooltip, #224) ·
+                       components/LoadError.tsx (a screen's error state with what to do next) ·
+                       components/DataTable.tsx (the
                        TanStack data table every list uses, with dataTableFeatures.ts, its one
                        feature set, and columnMeta.ts, the column `meta` fields; shared since
                        #30) · ui/ (shadcn/ui primitives, generated by the shadcn CLI)
-  test/                setup.ts (starts MSW; a first visit per test) · matchMedia.ts (the OS theme) · server.ts (the MSW server, its default handlers, and
+  test/                setup.ts (starts MSW; a first visit per test) · matchMedia.ts (the OS theme and reduced
+                       motion, on by default so a test reads the settled screen, #225) · server.ts (the MSW server, its default handlers, and
                        recordRequests) · fixtures/ (one typed fixture per API resource) · nth.ts ·
                        tableRows.ts (a data table's rows by column header)
   index.css            Tailwind v4 + theme tokens (shadcn CSS variables, light/dark, glass utilities)
@@ -277,10 +291,10 @@ frontend/src/
   `scripts/check.sh`. Features may depend on each other only through those entry points and without
   cycles: today `games` → `experiments`, `harness-versions`, and `experiments` →
   `harness-versions`, `models`, `queue` (the New Experiment form picks Models and Harness versions;
-  queueing Game pairs re-reads the queue status by its `QUEUE_KEY`), and `home` → `experiments`, `games`,
-  `queue`. `games` is loaded only by a dynamic `import('@/features/games')`, in `App.tsx` and on Home
+  queueing Game pairs re-reads the queue status by its `QUEUE_KEY`), `home` → `experiments`, `games`,
+  `queue`, and `compare` → `experiments` (the Experiments, and the "so far" rule of their findings). `games` is loaded only by a dynamic `import('@/features/games')`, in `App.tsx` and on Home
   (code splitting below); other code may take its types (`import type`) but not its values. Code moves to `shared/` only once two
-  features need it (ARCH-6). New screens become features of their own (spending, #33; compare next).
+  features need it (ARCH-6). New screens become features of their own (spending, #33; compare, #223).
 - **Models screen (#29):** reads `GET /api/models` (`adapters/http/models.py`). The lineup is the
   domain constant `LINEUP` (`domain/lineup.py`): each Model's family, reasoning mode (its Tier
   follows from it), Tool-call protocols, the most Tools it may be offered under `native` when the
@@ -330,6 +344,14 @@ frontend/src/
   of every Game needs no request of its own. The closed tile's `MoveClassBars` is plain HTML. The titles come from
   `findings.ts`; `ChartFigure` shows a title as the graph's finding above what it shows. The dots are links inside the
   Recharts drawing: it is memoised apart from its tooltip, because a redrawn dot loses the focus.
+- **Compare (#223, research design §26):** built from what is already served, with no API of its own:
+  `GET /api/experiments` (each Agent with its whole Harness version) and `GET /api/experiments/{id}/results` of
+  each chosen Agent's Experiment, under the same query key as the Experiment screen. A choice is an Agent in one
+  Experiment, written in the address as `agent=<experiment id>.<agent id>` (repeated), so a reload or a shared
+  link shows the same comparison; values that name no Agent of an Experiment with a finished Game are reported,
+  not dropped unsaid. Only Experiments with a finished Game are offered. Opponents are compared as the sets of
+  Agent ids each choice finished a Game against (`head_to_head`), with two chosen Agents of one Experiment
+  counting as "each other". No Rating is read: Ratings from different Experiments share no scale.
 - **Top bar (#208):** `AppShell`'s sticky glass bar: the app's name (home), one link with an icon and
   a name per screen (Experiments is current inside an Experiment or a Game), then the queue's
   `QueueMenu` (its state in a word, opening to `QueueStatusLine` with Stop / Resume) and the theme
@@ -337,8 +359,9 @@ frontend/src/
   at the foot of the page.
 - **Routing:** nginx falls back to `index.html` for unknown paths, so client routes such as `/compare`
   load directly.
-- **Code splitting (#129, #214):** the `games` feature (the Game viewer and Home's Game) needs Recharts,
-  react-chessboard and chess.js, and an Experiment's opened "Who is ahead" and "Play quality" tiles need Recharts, its mini matches
+- **Code splitting (#129, #214, #225):** the `games` feature (the Game viewer and Home's Game) needs
+  react-chessboard and chess.js, its verdict's graph Recharts (`WinningChancesGraph`, loaded only with a
+  verdict, so Home's Game does not bring it), and an Experiment's opened "Who is ahead" and "Play quality" tiles need Recharts, its mini matches
   react-chessboard. Home and the Experiment
   detail screen load those parts on demand inside the screen; `App.tsx` loads the Game viewer with `React.lazy` inside a `Suspense` whose fallback is a "Loading…"
   status in the app frame (header stays). A `ScreenErrorBoundary` around it catches a chunk that cannot be
@@ -348,8 +371,11 @@ frontend/src/
   (Recharts and the libraries only it uses), so the viewer's chunk stays under Vite's 500 kB warning, and
   `react` (React, react-dom, scheduler, clsx, use-sync-external-store) at a higher priority, because Rolldown otherwise pulls those
   into `charts` as Recharts' dependencies and the entry would then preload all of `charts`. A screen first
-  opened at `/games/<id>` downloads the entry, `react`, the viewer chunk and `charts`; Home downloads the
-  same once it has a Game to show; every other screen only the first two (plus the Rolldown runtime). A new library used by one heavy screen belongs in a group
+  opened at `/games/<id>` downloads the entry, `react`, the viewer chunk, `GameBoard` and, for a judged Game,
+  `charts`; Home downloads the viewer chunk and `GameBoard` once it has a Game to show, never `charts`; every other
+  screen only the first two (plus the Rolldown runtime). Measured on a production build (#225, 13-12-2026,
+  transferred JavaScript): 207 kB on every screen without a board or graph, 256 kB on Home with a Game, 366 kB in
+  the Game viewer (gzip, as served). `HomePage.test.tsx` fails if Home's Game loads Recharts. A new library used by one heavy screen belongs in a group
   of its own the same way; CI fails when `dist/index.html`
   preloads `charts`, `games` or `GameBoard`.
 - **Game viewer (#20):** reads `GET /api/games/{id}` and `GET /api/experiments` (for the Turn budget).
@@ -693,6 +719,12 @@ flowchart LR
   preview, so a draft that could never be played (no `submit_move`, an unknown or repeated Tool, a
   template that does not render) is refused before it exists. The side-by-side diff, the
   Tools that differ and the settings table are pure domain functions (`domain/harness_diff.py`).
+- **The Explanation sentence (#222, ADR-0037).** `HarnessVersion.explanation_sentence_version` (column of the
+  same name, migration `0017`; NULL for every older version) names a sentence in `EXPLANATION_SENTENCES`
+  (`domain/harness.py`). `system_prompt_of` gives the system prompt as sent, with the sentence on its own line
+  after it; the Agent loop and the preview both use it, so the preview cannot drift from a Game. Under `text`
+  the protocol and the Tools follow it. A Game serves each Agent with `explanation_sentence_version`, which
+  the Game viewer uses to label reply text "Explanation" rather than "Message".
 - **Tools and presets (#143, #220, ADR-0036).** `domain/tools.py` holds the Tool names, their fixed order, the
   presets (`TOOL_PRESETS`, the Tool sets of ADR-0009) and `choose_tools`, which refuses a choice nobody could
   play, puts the rest in the server's order and names it after the preset it equals, or `custom`. A

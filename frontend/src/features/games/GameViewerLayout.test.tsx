@@ -112,7 +112,11 @@ describe('Game viewer scoreboard', () => {
       ),
     )
     serveGame([
-      { ...recordedGame, white_agent: { ...WHITE, model }, black_agent: { ...BLACK, model } },
+      {
+        ...recordedGame,
+        white_agent: { ...recordedGame.white_agent, model },
+        black_agent: { ...recordedGame.black_agent, model },
+      },
     ])
 
     const scoreboard = await openGame()
@@ -143,7 +147,7 @@ describe('Game viewer scoreboard', () => {
   })
 
   it('shows no match score when one Agent plays itself', async () => {
-    serveGame([{ ...recordedGame, black_agent: WHITE }])
+    serveGame([{ ...recordedGame, black_agent: recordedGame.white_agent }])
 
     const scoreboard = await openGame()
 

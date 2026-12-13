@@ -1,6 +1,7 @@
 import { useId, useState, type ReactElement } from 'react'
 import { type DiffRow, type HarnessDiff, type HarnessVersion, useHarnessDiff } from '../api.ts'
-import { fieldLabel } from '../fieldLabels.ts'
+import { explanationText, fieldLabel } from '../fieldLabels.ts'
+import { LoadError } from '@/shared/components/LoadError.tsx'
 import { Label } from '@/shared/ui/label.tsx'
 import { NativeSelect, NativeSelectOption } from '@/shared/ui/native-select.tsx'
 import { toolName } from '@/shared/lib/toolNames.ts'
@@ -96,11 +97,18 @@ function ToolDiffTable({ left, right, tools }: Readonly<HarnessDiff>) {
   )
 }
 
-function display(value: string | number | null): string {
+/** A setting's value as the table shows it: the Explanation in words (#222), others as served. */
+function display(field: string, value: string | number | null): string {
+  if (field === 'explanation_sentence_version' && typeof value !== 'string') {
+    return explanationText(value)
+  }
   return value === null ? '—' : String(value)
 }
 
-/** Compare (product design §7): a side-by-side text diff of two versions and a table of settings. */
+/**
+ * Compare (product design §7): a side-by-side text diff of two versions and a table of settings. On
+ * screen a Harness version is an "AI setup" (product design §11).
+ */
 export function HarnessComparison({
   versions,
 }: Readonly<{ versions: readonly HarnessVersion[] }>): ReactElement {
@@ -110,6 +118,7 @@ export function HarnessComparison({
   const leftSelect = useId()
   const rightSelect = useId()
   const headingId = useId()
+  const titleId = useId()
 
   const picker = (
     id: string,
@@ -120,7 +129,7 @@ export function HarnessComparison({
     <div className="flex items-center gap-2">
       <Label htmlFor={id}>{label}</Label>
       <NativeSelect id={id} value={value ?? ''} onChange={(e) => onChange(e.target.value || null)}>
-        <NativeSelectOption value="">Choose a version</NativeSelectOption>
+        <NativeSelectOption value="">Choose an AI setup</NativeSelectOption>
         {versions.map((version) => (
           <NativeSelectOption key={version.id} value={version.id}>
             {version.name}
@@ -131,26 +140,30 @@ export function HarnessComparison({
   )
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border p-4">
+    <section aria-labelledby={titleId} className="flex flex-col gap-3 rounded-lg border p-4">
+      <h2 id={titleId} className="font-heading text-lg font-medium">
+        Compare two AI setups
+      </h2>
       <div className="flex flex-wrap items-center gap-4">
         {picker(leftSelect, 'Compare', leftId, setLeftId)}
         {picker(rightSelect, 'with', rightId, setRightId)}
       </div>
+      {(leftId === null || rightId === null) && (
+        <p className="text-sm text-muted-foreground">
+          Choose two AI setups to see what differs: their prompts, Tools and settings.
+        </p>
+      )}
       {diff.isLoading && (
         <p role="status" className="text-sm text-muted-foreground">
           Loading the comparison…
         </p>
       )}
-      {diff.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          The comparison could not be loaded.
-        </p>
-      )}
+      {diff.isError && <LoadError what="The comparison" reason={diff.error.message} />}
       {diff.data && (
         <section aria-labelledby={headingId} className="flex flex-col gap-4">
-          <h2 id={headingId} className="font-heading text-lg font-medium">
+          <h3 id={headingId} className="font-heading text-base font-medium">
             {diff.data.left.name} → {diff.data.right.name}
-          </h2>
+          </h3>
           {diff.data.texts.map((text) =>
             text.changed ? (
               <TextDiffTable key={text.field} field={text.field} rows={text.rows} />
@@ -177,14 +190,14 @@ export function HarnessComparison({
                     {fieldLabel(setting.field)}
                     {setting.changed && <span className="sr-only"> (changed)</span>}
                   </th>
-                  <td className="tabular-nums">{display(setting.left)}</td>
-                  <td className="tabular-nums">{display(setting.right)}</td>
+                  <td className="tabular-nums">{display(setting.field, setting.left)}</td>
+                  <td className="tabular-nums">{display(setting.field, setting.right)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </section>
       )}
-    </div>
+    </section>
   )
 }

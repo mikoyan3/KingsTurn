@@ -1,9 +1,12 @@
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http } from 'msw/http'
 import { describe, expect, it } from 'vitest'
 import { App } from '@/app/App.tsx'
+import { problem } from '@/test/fixtures/problems.ts'
 import { nth } from '@/test/nth.ts'
+import { server } from '@/test/server.ts'
 
 // The default handlers (`@/test/server.ts`) serve `baseline` and `fresh` as the Experiments.
 function openExperiments() {
@@ -30,14 +33,37 @@ describe('Experiments', () => {
   it('lists each Experiment with its Agents, Game count, spend against its cap and status', async () => {
     openExperiments()
 
-    expect(await rowOf('Baseline')).toEqual({
+    expect(await rowOf('Baseline')).toMatchObject({
       Name: 'Baseline',
-      Agents: 'GPT baseline, Claude baseline',
       Games: '6',
       'Spend / cap': '$0.4213 of $10.00',
       Status: 'Active',
     })
     expect(await rowOf('Harness v1 vs v2')).toMatchObject({ Games: '0', Status: 'New' })
+  })
+
+  it('shows each Agent as its Model and AI setup', async () => {
+    openExperiments()
+
+    const table = await screen.findByRole('table', { name: 'Experiments' })
+    const row = within(table).getByRole('rowheader', { name: 'Baseline' }).closest('tr')
+    if (row === null) throw new Error('No table row for Baseline')
+    const agents = within(row).getByRole('list', { name: 'Agents of Baseline' })
+
+    expect(
+      within(agents)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['gpt-test · baseline v1', 'claude-test · baseline v1'])
+  })
+
+  it('says what to do next when the Experiments cannot be loaded', async () => {
+    server.use(http.get('/api/experiments', () => problem(503, 'no_database', 'No database.')))
+    openExperiments()
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('The Experiments could not be loaded')
+    expect(alert).toHaveTextContent('Check that the API is running, then reload the page.')
   })
 
   it('opens an Experiment from the list', async () => {

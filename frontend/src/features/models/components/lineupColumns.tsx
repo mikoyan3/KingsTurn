@@ -3,6 +3,7 @@ import type { Model } from '../api.ts'
 import { AccessCheckCell } from './AccessCheckCell.tsx'
 import { PriceCell } from './PriceCell.tsx'
 import type { DataTableColumns, DataTableFeatures } from '@/shared/components/dataTableFeatures.ts'
+import { Term } from '@/shared/components/Term.tsx'
 
 const column = createColumnHelper<DataTableFeatures, Model>()
 
@@ -19,10 +20,12 @@ function nativeLabel(maxTools: number | null): string {
  * The lineup's columns, in display order. Only Tier sorts: it is the one numeric column, and the
  * lineup is short enough to read in the API's order otherwise. Each column's `meta`
  * (`@/shared/components/columnMeta.ts`) says how its cells render: the deployment is the row header.
+ * Headings are plain words; where one replaces a term of CONTEXT.md, the term is in its tooltip
+ * (#224). Only a heading that does not sort can hold one: a sorting heading is a button already.
  */
 export const lineupColumns: DataTableColumns<Model> = column.columns([
   column.accessor('deployment', {
-    header: 'Deployment',
+    header: 'Model',
     enableSorting: false,
     meta: { isRowHeader: true, cellClassName: 'font-mono font-normal' },
   }),
@@ -39,7 +42,14 @@ export const lineupColumns: DataTableColumns<Model> = column.columns([
     cell: (info) => (info.getValue() ? 'Yes' : 'No'),
   }),
   column.accessor('protocols', {
-    header: 'Tool-call protocols',
+    header: () => (
+      <Term
+        exact="Tool-call protocol"
+        note="native: the Provider's own function calling; text: a block in the reply that KingsTurn reads."
+      >
+        How it asks for Tools
+      </Term>
+    ),
     enableSorting: false,
     cell: (info) =>
       info
@@ -50,7 +60,14 @@ export const lineupColumns: DataTableColumns<Model> = column.columns([
         .join(', '),
   }),
   column.accessor('access_check', {
-    header: 'Model-access check',
+    header: () => (
+      <Term
+        exact="Model-access check"
+        note="A by-hand run that checks the Model answers, calls a Tool and reads a text Turn."
+      >
+        Last check
+      </Term>
+    ),
     enableSorting: false,
     cell: (info) => <AccessCheckCell check={info.getValue()} />,
   }),

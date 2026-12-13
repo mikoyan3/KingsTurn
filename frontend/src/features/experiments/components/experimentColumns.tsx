@@ -8,7 +8,8 @@ import { formatNumber, formatSpend, formatUsd } from '@/shared/lib/format.ts'
 const column = createColumnHelper<DataTableFeatures, Experiment>()
 
 /**
- * The Experiments list's columns (product design §2): name (a link to the Experiment), Agents,
+ * The Experiments list's columns (product design §2): name (a link to the Experiment), Agents
+ * (each as its Model and AI setup),
  * Game count, spend against the Spending cap, Experiment status. The numeric columns sort.
  */
 export const experimentColumns: DataTableColumns<Experiment> = column.columns([
@@ -25,10 +26,21 @@ export const experimentColumns: DataTableColumns<Experiment> = column.columns([
       </Link>
     ),
   }),
-  column.accessor((experiment) => experiment.agents.map((agent) => agent.name).join(', '), {
+  // On screen an Agent is its Model and its AI setup (product design §11), one per line.
+  column.accessor((experiment) => experiment.agents, {
     id: 'agents',
     header: 'Agents',
     enableSorting: false,
+    cell: (info) => (
+      <ul aria-label={`Agents of ${info.row.original.name}`}>
+        {info.getValue().map((agent) => (
+          <li key={agent.id}>
+            <span className="font-mono">{agent.model}</span>
+            {` · ${agent.harness_version.name}`}
+          </li>
+        ))}
+      </ul>
+    ),
   }),
   column.accessor((experiment) => gameCount(experiment.games), {
     id: 'games',

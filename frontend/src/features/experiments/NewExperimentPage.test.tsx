@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
 import { describe, expect, it } from 'vitest'
@@ -45,10 +45,10 @@ async function fillTwoAgents() {
   const user = userEvent.setup()
   await user.type(await screen.findByLabelText('Name'), 'Harness v1 vs v2')
   await user.selectOptions(await screen.findByLabelText('Model of Agent 1'), 'gpt-4.1-mini')
-  await user.selectOptions(screen.getByLabelText('Harness version of Agent 1'), v1.name)
+  await user.selectOptions(screen.getByLabelText('AI setup of Agent 1'), v1.name)
   await user.click(screen.getByRole('button', { name: 'Add Agent' }))
   await user.selectOptions(screen.getByLabelText('Model of Agent 2'), 'gpt-oss-120b')
-  await user.selectOptions(screen.getByLabelText('Harness version of Agent 2'), v2.name)
+  await user.selectOptions(screen.getByLabelText('AI setup of Agent 2'), v2.name)
   const cap = screen.getByLabelText('Spending cap (USD)')
   await user.clear(cap)
   await user.type(cap, '5')
@@ -86,7 +86,10 @@ describe('New Experiment', () => {
 
     const shown = await screen.findByRole('status', { name: 'Pre-start estimate' })
     expect(shown).toHaveTextContent('2 Games: about $1.23')
-    expect(shown).toHaveTextContent('Within the Experiment’s cap ($5.00) and the global cap')
+    expect(shown).toHaveTextContent(
+      'Within the Experiment’s Spending cap ($5.00, $0.0000 spent so far) ' +
+        'and the global Spending cap ($60.00, $3.50 spent so far)',
+    )
     expect(asked.at(-1)).toMatchObject({ pairs: 1, spending_cap_usd: '5' })
   })
 
@@ -97,8 +100,60 @@ describe('New Experiment', () => {
 
     expect(create).toBeDisabled()
     expect(create).toHaveAccessibleDescription(
-      'Still needed: a name, a Model and a Harness version for every Agent.',
+      'Still needed: a name, a Model and an AI setup for every Agent.',
     )
+  })
+
+  it('picks each Agent as a Model and an AI setup, with the exact term one focus away', async () => {
+    const user = userEvent.setup()
+    openNewExperiment()
+
+    const agents = await screen.findByRole('group', { name: /^Agents/ })
+    expect(within(agents).getByLabelText('AI setup of Agent 1')).toHaveDisplayValue(
+      'Choose an AI setup',
+    )
+    await user.click(screen.getByLabelText('Name'))
+    await user.tab()
+
+    expect(within(agents).getByRole('button', { name: 'AI setup' })).toHaveFocus()
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Exact term: Harness version.')
+  })
+
+  it('says what is wrong with the Spending cap and the Game pairs next to each field', async () => {
+    const user = userEvent.setup()
+    openNewExperiment()
+    const cap = await screen.findByLabelText('Spending cap (USD)')
+    const pairs = screen.getByLabelText('Game pairs per pairing (estimate)')
+    expect(cap).not.toHaveAccessibleErrorMessage()
+
+    await user.clear(cap)
+    await user.type(cap, '2000')
+    await user.clear(pairs)
+    await user.type(pairs, '0')
+
+    expect(cap).toHaveAccessibleErrorMessage('Enter an amount above $0 and at most $1000.')
+    expect(pairs).toHaveAccessibleErrorMessage(
+      'No estimate until this is a whole number from 1 to 50.',
+    )
+  })
+
+  it('creates the Experiment while the Game pairs are wrong, since they only feed the estimate', async () => {
+    answerEstimates()
+    const created = acceptCreation()
+    openNewExperiment()
+
+    const user = await fillTwoAgents()
+    const pairs = screen.getByLabelText('Game pairs per pairing (estimate)')
+    await user.clear(pairs)
+    await user.type(pairs, '0')
+
+    expect(pairs).toHaveAccessibleErrorMessage(
+      'No estimate until this is a whole number from 1 to 50.',
+    )
+    await user.click(screen.getByRole('button', { name: 'Create Experiment' }))
+    expect(await screen.findByRole('heading', { level: 1, name: fresh.name })).toBeInTheDocument()
+    expect(created).toHaveLength(1)
+    expect(created[0]).not.toHaveProperty('pairs')
   })
 
   it('says why the API refused the Experiment', async () => {

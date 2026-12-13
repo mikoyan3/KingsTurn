@@ -52,7 +52,7 @@ from kingsturn.application.tool_call_outcome import (
 )
 from kingsturn.application.turn_tools import MALFORMED, BoardTurnTools, run_tool_call
 from kingsturn.domain.chess_rules import IllegalMoveKind
-from kingsturn.domain.harness import Agent, ToolCallProtocol
+from kingsturn.domain.harness import Agent, ToolCallProtocol, system_prompt_of
 from kingsturn.domain.pricing import CURRENT_PRICE_TABLE, PriceTable
 from kingsturn.domain.text_tool_calls import (
     MalformedBlock,
@@ -140,7 +140,7 @@ class _Turn:
         self._price_table = price_table
         self._on_progress = on_progress
         self._text = agent.harness.tool_call_protocol is ToolCallProtocol.TEXT
-        system_prompt = agent.harness.system_prompt
+        system_prompt = system_prompt_of(agent.harness)
         if self._text:
             system_prompt = text_system_prompt(system_prompt, session.functions)
         self._messages: list[Message] = [

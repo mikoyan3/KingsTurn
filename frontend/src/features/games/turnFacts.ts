@@ -23,6 +23,12 @@ export function sideLabel(game: Game, color: string): string {
   return `${agentsBy(game, color).agent.name} (${color === 'white' ? 'White' : 'Black'})`
 }
 
+/** Whether the Agent who plays `color` in `game` plays under a Harness version that asks for an
+ * Explanation (#222): only then is its reply text an Explanation. */
+export function asksForExplanation(game: Game, color: string): boolean {
+  return agentsBy(game, color).agent.explanation_sentence_version !== null
+}
+
 /** The real time a Turn's model calls took, in milliseconds. */
 export function thinkingMs(turn: Turn): number {
   return turn.model_calls.reduce((total, call) => total + call.latency_ms, 0)

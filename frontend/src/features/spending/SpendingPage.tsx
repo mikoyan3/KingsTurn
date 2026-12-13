@@ -1,7 +1,9 @@
 import { useMemo, type ReactElement } from 'react'
+import { Link } from 'react-router'
 import { useSpending, type Spending } from './api.ts'
 import { experimentSpendColumns, modelSpendColumns } from './components/spendColumns.tsx'
 import { DataTable } from '@/shared/components/DataTable.tsx'
+import { LoadError } from '@/shared/components/LoadError.tsx'
 import { Page } from '@/shared/components/Page.tsx'
 import { formatNumber, formatShare, formatSpend, formatUsd } from '@/shared/lib/format.ts'
 
@@ -19,11 +21,7 @@ export function SpendingPage(): ReactElement {
           Loading the spending…
         </p>
       )}
-      {spending.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {`The spending could not be loaded: ${spending.error.message}`}
-        </p>
-      )}
+      {spending.isError && <LoadError what="The spending" reason={spending.error.message} />}
       {spending.data && <SpendingBreakdown spending={spending.data} />}
     </Page>
   )
@@ -52,11 +50,24 @@ function SpendingBreakdown({ spending }: Readonly<{ spending: Spending }>): Reac
       </div>
       <section className="flex flex-col gap-2">
         <h2 className="text-base font-medium">By Experiment</h2>
-        <DataTable
-          label="Spend by Experiment"
-          columns={experimentSpendColumns}
-          data={spending.experiments}
-        />
+        {spending.experiments.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            There are no Experiments yet, so nothing has been spent.{' '}
+            <Link
+              to="/experiments/new"
+              className="font-medium text-foreground underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              Create an Experiment
+            </Link>{' '}
+            to start playing Games.
+          </p>
+        ) : (
+          <DataTable
+            label="Spend by Experiment"
+            columns={experimentSpendColumns}
+            data={spending.experiments}
+          />
+        )}
       </section>
       <section className="flex flex-col gap-2">
         <h2 className="text-base font-medium">By Model</h2>

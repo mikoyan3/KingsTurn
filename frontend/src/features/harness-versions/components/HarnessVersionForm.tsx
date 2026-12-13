@@ -19,10 +19,12 @@ import {
   budgetText,
   checkNewVersion,
   draftFrom,
+  EXPLANATION_SENTENCE_VERSION,
   numberIn,
 } from '../draft.ts'
 import { FIELD_LABELS } from '../fieldLabels.ts'
 import { ChangesPanel } from './ChangesPanel.tsx'
+import { ExplanationSwitch } from './ExplanationSwitch.tsx'
 import { ToolSwitches } from './ToolSwitches.tsx'
 
 const { tool_call_protocol: zProtocol, reasoning_effort: zReasoningEffort } =
@@ -230,6 +232,21 @@ export function HarnessVersionForm({
             )}
           </Field>
         </div>
+        <ExplanationSwitch
+          isOn={draft.explanation_sentence_version != null}
+          onToggle={(isOn) => {
+            // Under `native` no Model wrote an Explanation beside its tool call (ADR-0037).
+            setDraft((current) =>
+              isOn
+                ? {
+                    ...current,
+                    explanation_sentence_version: EXPLANATION_SENTENCE_VERSION,
+                    tool_call_protocol: 'text',
+                  }
+                : { ...current, explanation_sentence_version: null },
+            )
+          }}
+        />
         <ToolSwitches chosen={draft.tools} onChange={(tools) => set('tools', tools)} />
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-sm font-medium">Turn budget (limits per Turn)</legend>

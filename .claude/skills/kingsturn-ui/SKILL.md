@@ -7,11 +7,32 @@ description: Conventions for building KingsTurn frontend UI with shadcn/ui, Tail
 
 Stack (ADR-0014): **shadcn/ui** (Radix primitives + Tailwind CSS), **TanStack Query** for server state,
 **TanStack Table** for tables, **Recharts** via shadcn's chart components, **react-chessboard** (MIT).
-Product decisions: `docs/thesis/product-design.md`. Vocabulary: `CONTEXT.md` (use its terms in UI text
-and code: Experiment, Agent, Harness version, Turn, Strike…).
+Product decisions: `docs/thesis/product-design.md`. Vocabulary: `CONTEXT.md` (use its terms in code,
+API and docs: Experiment, Agent, Harness version, Turn, Strike…; on screen see "Words on screen").
 
 **Redesign agreed on 2026-12-10:** where this file differs from product design §11 (words on screen, theme,
 fonts, board arrows, Results views), §11 wins. Update the rule here in the PR that builds the change.
+
+## Words on screen (product design §11, §11.15)
+
+The reader has basic chess and AI knowledge. Plain words come first; the exact term is one focus or tap away.
+
+- **A Harness version is an "AI setup" on screen** (page name, headings, labels, options, messages). Code,
+  routes (`/harnesses`), the API and the thesis keep "Harness version".
+- **An Agent is shown as its Model and setup** ("gpt-4.1-mini · baseline v1"), not by its stored name alone.
+- Other `CONTEXT.md` terms stay where a reader can follow them (Experiment, Game pair, Spending cap, Opening
+  suite, Price table, Tier). Where a plain word replaces one, wrap it in `Term`
+  (`shared/components/Term.tsx`): `<Term exact="Tool-call protocol" note="…">How it asks for Tools</Term>`.
+  Its tooltip opens on keyboard focus, mouse hover and tap; never use a hover-only tooltip or a `title` for a
+  term. A sorting column heading is a button already, so it cannot hold a `Term`.
+- **States say what to do next.** Loading: `role="status"`, "Loading the …". Error: `LoadError`
+  (`shared/components/LoadError.tsx`): "… could not be loaded[: reason]. Check that the API is running, then
+  reload the page." Empty: what is missing and where to start (a link when there is a page for it).
+- **Form errors stand at their field:** a visible message under the field, `aria-invalid` and
+  `aria-errormessage` pointing at it; a summary ("Still needed: …") may sit at the submit button as well.
+- **Money before spending:** any form that creates or queues Games shows the estimate against both Spending
+  caps and what each has spent (`EstimateLine`) before its button is pressed.
+- Raw data and real names (Tools, deployments, JSON) sit behind "Technical details" or in a `Term`.
 
 ## Layout: feature folders
 
@@ -21,7 +42,7 @@ fonts, board arrows, Results views), §11 wins. Update the rule here in the PR t
 - `features/<feature>/`: everything one feature owns: its screen (`<Name>Page.tsx`), its API hooks
   (`api.ts`, or `api/` when there are several), `components/`, helpers, and the tests next to the code
   they test. Today: `home`, `games`, `harness-versions`, `queue`, `experiments`, `models`,
-  `spending`.
+  `spending`, `compare`.
 - `shared/`: the fetch client (`api/client.ts`), the generated API contract (`api/contract.ts`),
   `lib/format.ts`, `lib/utils.ts`, the `Page` layout (`components/Page.tsx`) and the shadcn
   primitives (`ui/`).
@@ -58,6 +79,9 @@ Rules:
   Then Testing Library's async helpers hang (they wait on a real `setTimeout(0)`): use `fireEvent`
   instead of `userEvent`, `vi.waitFor({ interval: 1 })` instead of `findBy…`, and
   `act(() => vi.advanceTimersByTimeAsync(ms))` to let time pass.
+- Every test runs with reduced motion (`src/test/matchMedia.ts`): it reads the settled screen, and a
+  count on `requestAnimationFrame` would stall under the faked timers. A test of the motion itself
+  calls `setPrefersReducedMotion(false)` (`useCountedNumber.test.tsx`).
 
 ## Components
 
@@ -105,6 +129,9 @@ Rules:
   in id checks in the table component. Sortable
   headers are buttons, and the `<th>` carries `aria-sort`.
 - Rates are shown per 100 moves or per 100 Turns, labelled with the unit.
+- A missing number is a dash with its reason ("not judged yet", "price not known"), never `0`. Ratings stand only
+  beside Ratings of the same Experiment: Compare (#223), which spans Experiments, shows none.
+- Mark a difference by more than colour: say "differs" in words, or mark a line "≠" (Compare, #223).
 - Heatmaps (Agent × Tool) are tables with a colour-scaled cell background, not charts. "Not offered" is never 0 (#219).
 - Name a Tool with `toolName` (`shared/lib/toolNames.ts`); its real name goes in a tooltip. Which Tools exist comes from the
   API (`useTools`), never from a list in the frontend (#220).
@@ -121,6 +148,9 @@ Rules:
   `title` says what it shows. Agents keep `agentColour` in charts; lines of one colour differ in dashes (#218).
 - A move class's symbol on its own colour uses `--on-move-<class>`, never the theme's text colour.
 - Read the `dataviz` skill before designing a new chart.
+- Recharts never reaches a screen that draws no chart: a chart inside a feature that another screen
+  loads for something else is itself loaded with `React.lazy` (the verdict's `WinningChancesGraph`:
+  Home loads the games feature for its board only). `HomePage.test.tsx` guards it.
 
 ## Chessboard
 
@@ -130,7 +160,7 @@ Rules:
   stops at the new square's edge (`moveMark`); Illegal move attempt = red translucent "ghost" arrow;
   Referee best move = green arrow, off by default.
 - Only the Move being played slides (`moveMark.animate`); a stepped-to or chosen position appears at
-  once. With reduced motion (`useReducedMotion`) nothing slides, draws or pulses (product design §11.2).
+  once. With reduced motion (`useReducedMotion`, `shared/lib/`) nothing slides, draws or pulses (product design §11.2).
 - A Turn is shown in plain words first (`features/games/steps.ts`): the Model's words labelled
   "Reasoning" or "Message" ("Explanation" only for text a Harness asks for), then one step per tool
   call with the Tool's answer. A new Tool gets its wording there; an unknown one keeps its real name.
@@ -202,7 +232,11 @@ differs from the docs, the docs win.
   says who plays White. Validate any change with the `dataviz` validator in both themes.
 - **Top bar:** one link per page with an icon and a name; add a new page to `SCREENS` in
   `AppShell.tsx`. The Game queue and the theme switch stay at its right end on every page.
-- **Motion:** respect `prefers-reduced-motion` (`motion-reduce:` variants) for every animation.
+- **Motion** (product design §11.17): panels glide (React `ViewTransition`), numbers count, bars grow,
+  and nothing else moves without a reason. A number that changes counts with `useCountedNumber`
+  (first render at once; whole steps; a match score through `CountedMatchScore`). A bar grows from its
+  start with `origin-left animate-grow-x`. Every animation stops under `prefers-reduced-motion`:
+  `motion-reduce:` variants in CSS, `useReducedMotion()` in code.
 - Chart exports always render with the light theme.
 - Keep accent colours apart from move-class and chart series colours, so meaning never depends on the
   theme.

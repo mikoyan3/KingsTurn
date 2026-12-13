@@ -32,7 +32,7 @@ from kingsturn.application.ports.tools import ToolServer
 from kingsturn.domain.harness import HarnessVersion, ToolCallProtocol, TurnBudget
 from kingsturn.domain.harness_diff import DiffKind, compare
 
-EXPORT_FORMAT = "kingsturn.harness-version/2"
+EXPORT_FORMAT = "kingsturn.harness-version/3"
 """The ``format`` field of an exported Harness version: bumped if the export's shape changes."""
 
 MAX_SYSTEM_PROMPT_CHARS = 16_000
@@ -73,7 +73,7 @@ class HarnessVersionEntryResponse(HarnessVersionResponse):
 class HarnessVersionExportResponse(HarnessVersionEntryResponse):
     """An exported Harness version: the version with its lineage, and the export's shape."""
 
-    format: Literal["kingsturn.harness-version/2"] = Field(
+    format: Literal["kingsturn.harness-version/3"] = Field(
         description="The shape of the export; bumped if it changes."
     )
 
@@ -240,6 +240,13 @@ class HarnessDraftRequest(BaseModel):
     temperature: float | None = Field(ge=0, le=2)
     reasoning_effort: Literal["low", "medium", "high"] | None
     turn_budget: TurnBudgetRequest
+    explanation_sentence_version: Literal[1] | None = Field(
+        default=None,
+        description="Ask for an Explanation with every Move by adding this Explanation sentence on "
+        "its own line after the system prompt (#222, research design §29); `null` or left out: ask "
+        "for none. Version 1 is `With each move, write one or two sentences explaining why you "
+        "chose it.`",
+    )
 
     def to_version(self, tool_server: ToolServer) -> HarnessVersion:
         """The draft as a version. Raises ``InvalidHarnessVersion`` for its choice of Tools."""
@@ -256,6 +263,7 @@ class HarnessDraftRequest(BaseModel):
             temperature=self.temperature,
             reasoning_effort=self.reasoning_effort,
             turn_budget=TurnBudget(**self.turn_budget.model_dump()),
+            explanation_sentence_version=self.explanation_sentence_version,
         )
 
 

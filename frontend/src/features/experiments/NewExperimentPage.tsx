@@ -11,6 +11,7 @@ import { useHarnessVersions } from '@/features/harness-versions'
 import { useModels } from '@/features/models'
 import { zNewExperimentEstimateRequest, zNewExperimentRequest } from '@/shared/api/contract.ts'
 import { Page } from '@/shared/components/Page.tsx'
+import { Term } from '@/shared/components/Term.tsx'
 import { Button } from '@/shared/ui/button.tsx'
 import { Input } from '@/shared/ui/input.tsx'
 import { Label } from '@/shared/ui/label.tsx'
@@ -25,6 +26,9 @@ interface AgentRow {
 
 /** The highest Spending cap the API takes (backend `MAX_SPENDING_CAP_USD`). */
 const MAX_CAP_USD = 1000
+
+/** The most Game pairs per pairing the estimate takes (backend, `NewExperimentEstimateRequest`). */
+const MAX_PAIRS = 50
 
 /**
  * Create an Experiment (product design §2, #30): its name, its Agents picked as Model x Harness
@@ -44,6 +48,8 @@ export function NewExperimentPage(): ReactElement {
 
   const capValue = Number(cap)
   const capValid = cap.trim() !== '' && capValue > 0 && capValue <= MAX_CAP_USD
+  const pairsValue = Number(pairs)
+  const pairsValid = /^\d+$/.test(pairs.trim()) && pairsValue >= 1 && pairsValue <= MAX_PAIRS
   const plan = {
     agents: rows.map((row) => ({ model: row.model, harness_version_id: row.harnessVersionId })),
     opening_suite: openingSuite.trim(),
@@ -51,7 +57,7 @@ export function NewExperimentPage(): ReactElement {
   }
   const parsedEstimate = zNewExperimentEstimateRequest.safeParse({ ...plan, pairs: Number(pairs) })
   const estimatePlan: NewExperimentEstimate | null =
-    capValid && rows.length >= 2 && pairs.trim() !== '' && parsedEstimate.success
+    capValid && rows.length >= 2 && pairsValid && parsedEstimate.success
       ? parsedEstimate.data
       : null
   const estimate = useNewExperimentEstimate(estimatePlan)
@@ -60,7 +66,7 @@ export function NewExperimentPage(): ReactElement {
   const missing = [
     ...(name.trim() === '' ? ['a name'] : []),
     ...(rows.some((row) => row.model === '' || row.harnessVersionId === '')
-      ? ['a Model and a Harness version for every Agent']
+      ? ['a Model and an AI setup for every Agent']
       : []),
     ...(openingSuite.trim() === '' ? ['an Opening suite'] : []),
     ...(capValid ? [] : [`a Spending cap above $0 and at most $${MAX_CAP_USD}`]),
@@ -96,7 +102,12 @@ export function NewExperimentPage(): ReactElement {
         </div>
 
         <fieldset className="flex flex-col gap-3">
-          <legend className="mb-1 text-sm font-medium">Agents (Model × Harness version)</legend>
+          <legend className="mb-1 text-sm font-medium">
+            Agents: each is a Model playing with an{' '}
+            <Term exact="Harness version" note="Its prompt, its Tools and its limits.">
+              AI setup
+            </Term>
+          </legend>
           {rows.map((row, index) => {
             const n = index + 1
             return (
@@ -119,9 +130,7 @@ export function NewExperimentPage(): ReactElement {
                   </NativeSelect>
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <Label
-                    htmlFor={`agent-${row.key}-harness`}
-                  >{`Harness version of Agent ${n}`}</Label>
+                  <Label htmlFor={`agent-${row.key}-harness`}>{`AI setup of Agent ${n}`}</Label>
                   <NativeSelect
                     id={`agent-${row.key}-harness`}
                     value={row.harnessVersionId}
@@ -129,7 +138,7 @@ export function NewExperimentPage(): ReactElement {
                       updateRow(row.key, { harnessVersionId: e.target.value })
                     }}
                   >
-                    <NativeSelectOption value="">Choose a Harness version</NativeSelectOption>
+                    <NativeSelectOption value="">Choose an AI setup</NativeSelectOption>
                     {versions.data?.map((version) => (
                       <NativeSelectOption key={version.id} value={version.id}>
                         {version.name}
@@ -173,7 +182,8 @@ export function NewExperimentPage(): ReactElement {
           </div>
           {(models.isError || versions.isError) && (
             <p role="alert" className="text-sm text-destructive">
-              The Models or Harness versions could not be loaded, so no Agent can be picked.
+              The Models or AI setups could not be loaded, so no Agent can be picked. Check that the
+              API is running, then reload the page.
             </p>
           )}
         </fieldset>
@@ -199,6 +209,7 @@ export function NewExperimentPage(): ReactElement {
               value={cap}
               aria-invalid={!capValid}
               aria-describedby="experiment-cap-hint"
+              aria-errormessage={capValid ? undefined : 'experiment-cap-error'}
               onChange={(e) => {
                 setCap(e.target.value)
               }}
@@ -206,6 +217,11 @@ export function NewExperimentPage(): ReactElement {
             <span id="experiment-cap-hint" className="text-xs text-muted-foreground">
               {`More than $0, at most $${MAX_CAP_USD}.`}
             </span>
+            {!capValid && (
+              <span id="experiment-cap-error" className="text-xs font-medium text-destructive">
+                {`Enter an amount above $0 and at most $${MAX_CAP_USD}.`}
+              </span>
+            )}
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="experiment-pairs">Game pairs per pairing (estimate)</Label>
@@ -214,10 +230,19 @@ export function NewExperimentPage(): ReactElement {
               className="w-28 tabular-nums"
               inputMode="numeric"
               value={pairs}
+              aria-invalid={!pairsValid}
+              aria-errormessage={pairsValid ? undefined : 'experiment-pairs-error'}
               onChange={(e) => {
                 setPairs(e.target.value)
               }}
             />
+            {/* Pairs only feed the estimate, never the Experiment: a wrong number holds back the
+                estimate, not Create, and the words say so. */}
+            {!pairsValid && (
+              <span id="experiment-pairs-error" className="text-xs font-medium text-destructive">
+                {`No estimate until this is a whole number from 1 to ${MAX_PAIRS}.`}
+              </span>
+            )}
           </div>
         </div>
 

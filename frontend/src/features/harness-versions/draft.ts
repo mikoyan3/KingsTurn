@@ -65,9 +65,18 @@ function nextVersionName(name: string): string {
   return stem !== undefined && number !== undefined ? `${stem}${Number(number) + 1}` : `${name}-v2`
 }
 
+/** The Explanation sentence a version that asks for one is given: the newest the API accepts. */
+export const EXPLANATION_SENTENCE_VERSION = 1 satisfies NonNullable<
+  HarnessDraft['explanation_sentence_version']
+>
+
 /** The form's starting point for "New version from this": the version's fields, renamed. */
 export function draftFrom(version: HarnessVersion): HarnessDraft {
   return {
+    // The generated contract accepts every sentence the API serves, so this never throws.
+    explanation_sentence_version: fields.explanation_sentence_version.parse(
+      version.explanation_sentence_version,
+    ),
     name: nextVersionName(version.name),
     system_prompt: version.system_prompt,
     turn_message_template: version.turn_message_template,

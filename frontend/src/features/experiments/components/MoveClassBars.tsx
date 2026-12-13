@@ -69,7 +69,7 @@ function Bar({ shares }: Readonly<{ shares: Record<MoveClass, number> }>): React
       aria-label={parts
         .map((moveClass) => `${MOVE_CLASSES[moveClass].name} ${shares[moveClass].toFixed(0)}%`)
         .join(', ')}
-      className="flex h-5 gap-0.5 overflow-hidden rounded-md"
+      className="flex h-5 origin-left animate-grow-x gap-0.5 overflow-hidden rounded-md motion-reduce:animate-none"
     >
       {parts.map((moveClass) => {
         const room = MOVE_CLASSES[moveClass].symbol ? MARKED_FROM.symbol : MARKED_FROM.word
