@@ -10,6 +10,7 @@ import type { TileSlug } from './tiles.ts'
 import { EVEN_ACCURACY_GAP } from '@/shared/lib/evenlyMatched.ts'
 import { formatNumber, formatSpend } from '@/shared/lib/format.ts'
 import { unreachable } from '@/shared/lib/unreachable.ts'
+import { agentName, modelName, type AgentNaming } from '@/shared/lib/modelNames.ts'
 
 /** Below this many Games a finding is worded with care (spec #207). */
 export const FEW_GAMES = 5
@@ -26,12 +27,12 @@ const EARLY_LATE_TURNS = 20
 /** The early part of a Game: up to this move number. */
 const EARLY_MOVES = 10
 
-type NamedAgent = Readonly<{ id: string; name: string; model: string }>
+type NamedAgent = AgentNaming & Readonly<{ id: string }>
 
-/** An Agent in few words: its Model, or its full name when another of the Agents has that Model. */
+/** An Agent in few words: its Model, or its Model and setup when another of the Agents has that Model. */
 export function shortName(agent: NamedAgent, agents: readonly NamedAgent[]): string {
   const shared = agents.some(({ id, model }) => model === agent.model && id !== agent.id)
-  return shared ? agent.name : agent.model
+  return shared ? agentName(agent) : modelName(agent)
 }
 
 /** `finding`, marked as early while it rests on few Games. */

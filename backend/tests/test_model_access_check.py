@@ -28,7 +28,9 @@ from kingsturn.application.text_protocol import STOP_SEQUENCES, text_system_prom
 from kingsturn.domain.harness import ToolCallProtocol
 from kingsturn.domain.lineup import LineupModel
 
-MODEL = LineupModel("gpt-4.1-mini", "OpenAI", False, (ToolCallProtocol.TEXT,), None)
+MODEL = LineupModel(
+    "gpt-4.1-mini", "GPT-4.1 mini", "GPT", "OpenAI", False, (ToolCallProtocol.TEXT,), None
+)
 READY = Reply(content="ready")
 NATIVE_CALL = submit_move("e4")
 # As a Provider that honours the stop sequence returns it: without the closing tag.

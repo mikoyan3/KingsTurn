@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
 import { describe, expect, it } from 'vitest'
 import { App } from '@/app/App.tsx'
@@ -52,6 +53,27 @@ describe('Spending', () => {
       { Model: 'gpt-test', Spend: '$2.25', 'Model calls': '1,200', 'Share of spend': '64.3%' },
       { Model: 'claude-test', Spend: '$1.25', 'Model calls': '800', 'Share of spend': '35.7%' },
     ])
+  })
+
+  it('names a Lineup Model by its display name, its deployment name in a tooltip', async () => {
+    const user = userEvent.setup()
+    const gpt = {
+      ...nth(spending.models, 0),
+      model: 'gpt-4.1-mini',
+      model_display_name: 'GPT-4.1 mini',
+      model_short_name: 'GPT',
+      unpriced_model_calls: 3,
+    }
+    server.use(http.get('/api/spending', () => HttpResponse.json({ ...spending, models: [gpt] })))
+    openSpending()
+
+    expect((await tableRows('Spend by Model'))[0]).toMatchObject({ Model: 'GPT-4.1 mini' })
+    expect(
+      screen.getByText('3 model calls of GPT-4.1 mini had no price: their cost is not counted.'),
+    ).toBeInTheDocument()
+
+    await user.hover(screen.getByRole('button', { name: 'GPT-4.1 mini' }))
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Deployment name: gpt-4.1-mini.')
   })
 
   it('says when model calls had no price, so their cost is missing from the sums', async () => {

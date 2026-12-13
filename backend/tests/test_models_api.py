@@ -26,6 +26,8 @@ def test_the_lineup_is_served_with_its_check_results_and_verified_prices() -> No
     assert models() == [
         {
             "deployment": "gpt-4.1-mini",
+            "display_name": "GPT-4.1 mini",
+            "short_name": "GPT",
             "family": "OpenAI",
             "tier": 1,
             "reasoning": False,
@@ -46,6 +48,8 @@ def test_the_lineup_is_served_with_its_check_results_and_verified_prices() -> No
         },
         {
             "deployment": "Llama-3.3-70B-Instruct",
+            "display_name": "Llama 3.3",
+            "short_name": "Llama",
             "family": "Meta",
             "tier": 1,
             "reasoning": False,
@@ -66,6 +70,8 @@ def test_the_lineup_is_served_with_its_check_results_and_verified_prices() -> No
         },
         {
             "deployment": "gpt-oss-120b",
+            "display_name": "GPT-OSS 120B",
+            "short_name": "GPT-OSS",
             "family": "OpenAI",
             "tier": 2,
             "reasoning": True,
@@ -88,13 +94,17 @@ def test_the_lineup_is_served_with_its_check_results_and_verified_prices() -> No
 
 
 def test_a_model_without_a_price_or_a_check_result_is_served_with_nulls() -> None:
-    unchecked = LineupModel("new-model", "Mistral", True, (ToolCallProtocol.TEXT,), None)
+    unchecked = LineupModel(
+        "new-model", "Mistral Large", "Mistral", "Mistral", True, (ToolCallProtocol.TEXT,), None
+    )
     verified = PriceTable(version="v9", verified=True, prices={})
 
     [served] = models(lineup=(unchecked,), price_table=verified)
 
     assert served == {
         "deployment": "new-model",
+        "display_name": "Mistral Large",
+        "short_name": "Mistral",
         "family": "Mistral",
         "tier": 2,
         "reasoning": True,
@@ -106,7 +116,9 @@ def test_a_model_without_a_price_or_a_check_result_is_served_with_nulls() -> Non
 
 
 def test_a_verified_price_with_its_own_reasoning_price_is_served_as_verified() -> None:
-    model = LineupModel("priced", "OpenAI", True, (ToolCallProtocol.NATIVE,), None)
+    model = LineupModel(
+        "priced", "Priced", "Priced", "OpenAI", True, (ToolCallProtocol.NATIVE,), None
+    )
     table = PriceTable(
         version="v2",
         verified=True,

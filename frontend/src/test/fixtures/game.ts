@@ -27,11 +27,15 @@ export const WHITE = {
   id: '00000000-0000-4000-8000-00000000c001',
   name: 'GPT baseline',
   model: 'gpt-test',
+  model_display_name: null,
+  model_short_name: null,
 }
 export const BLACK = {
   id: '00000000-0000-4000-8000-00000000c002',
   name: 'Claude baseline',
   model: 'claude-test',
+  model_display_name: null,
+  model_short_name: null,
 }
 
 /** The recorded Game's Experiment (`experiments.ts`). IDs are UUIDs, as the API contract says. */

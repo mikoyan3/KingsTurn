@@ -8,11 +8,14 @@ import { useId, useRef, useState, type ReactElement, type ReactNode } from 'reac
  */
 export function Term({
   exact,
+  lead = 'Exact term',
   note,
   children,
 }: Readonly<{
   /** The term of CONTEXT.md, as the code, the API and the thesis call it. */
   exact: string
+  /** What `exact` is, before it in the tooltip; a name that is not a term says what it is instead. */
+  lead?: string
   /** An optional sentence after the term, saying what it means. */
   note?: string
   children: ReactNode
@@ -64,7 +67,7 @@ export function Term({
           id={id}
           className="absolute top-full left-0 z-50 mt-1 w-max max-w-72 rounded-lg bg-popover/95 px-2.5 py-1.5 text-left text-xs font-normal text-popover-foreground shadow-md ring-1 ring-foreground/10"
         >
-          {`Exact term: ${exact}.`}
+          {`${lead}: ${exact}.`}
           {note !== undefined && ` ${note}`}
         </span>
       )}

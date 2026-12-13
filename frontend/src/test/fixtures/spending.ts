@@ -16,8 +16,22 @@ export const spending: SpendingResponse = {
     { id: fresh.id, name: fresh.name, spend_usd: '0.0001', spending_cap_usd: '5.00' },
   ],
   models: [
-    { model: 'gpt-test', spend_usd: '2.25', model_calls: 1200, unpriced_model_calls: 0 },
-    { model: 'claude-test', spend_usd: '1.25', model_calls: 800, unpriced_model_calls: 0 },
+    {
+      model: 'gpt-test',
+      spend_usd: '2.25',
+      model_calls: 1200,
+      unpriced_model_calls: 0,
+      model_display_name: null,
+      model_short_name: null,
+    },
+    {
+      model: 'claude-test',
+      spend_usd: '1.25',
+      model_calls: 800,
+      unpriced_model_calls: 0,
+      model_display_name: null,
+      model_short_name: null,
+    },
   ],
 }
 
@@ -40,6 +54,8 @@ export const baselineCost: ExperimentCostResponse = {
     {
       agent: white,
       model: WHITE.model,
+      model_display_name: null,
+      model_short_name: null,
       spend_usd: '0.2120000000',
       model_calls: 45,
       unpriced_model_calls: 0,
@@ -50,6 +66,8 @@ export const baselineCost: ExperimentCostResponse = {
     {
       agent: black,
       model: BLACK.model,
+      model_display_name: null,
+      model_short_name: null,
       spend_usd: '0.2093000000',
       model_calls: 42,
       unpriced_model_calls: 0,

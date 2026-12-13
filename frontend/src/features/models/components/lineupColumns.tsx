@@ -19,15 +19,21 @@ function nativeLabel(maxTools: number | null): string {
 /**
  * The lineup's columns, in display order. Only Tier sorts: it is the one numeric column, and the
  * lineup is short enough to read in the API's order otherwise. Each column's `meta`
- * (`@/shared/components/columnMeta.ts`) says how its cells render: the deployment is the row header.
+ * (`@/shared/components/columnMeta.ts`) says how its cells render: the display name is the row header.
  * Headings are plain words; where one replaces a term of CONTEXT.md, the term is in its tooltip
  * (#224). Only a heading that does not sort can hold one: a sorting heading is a button already.
  */
 export const lineupColumns: DataTableColumns<Model> = column.columns([
-  column.accessor('deployment', {
+  column.accessor('display_name', {
     header: 'Model',
     enableSorting: false,
-    meta: { isRowHeader: true, cellClassName: 'font-mono font-normal' },
+    meta: { isRowHeader: true },
+  }),
+  // The one page that shows every Model's deployment name in full (research design §33.6).
+  column.accessor('deployment', {
+    header: 'Deployment',
+    enableSorting: false,
+    meta: { cellClassName: 'font-mono' },
   }),
   column.accessor('family', { header: 'Family', enableSorting: false }),
   column.accessor('tier', {

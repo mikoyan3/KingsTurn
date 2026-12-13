@@ -6,6 +6,7 @@ results are recorded here with the date of the run, as they are in ``experiments
 that changes a result updates both.
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 
@@ -30,6 +31,10 @@ class LineupModel:
     """A Model of the lineup, named by its Foundry deployment."""
 
     deployment: str
+    display_name: str
+    """The Model's name on screen, e.g. "GPT-4.1 mini" (research design §33.6)."""
+    short_name: str
+    """The Model's name where space is tight, e.g. "GPT"; a badge shows its first letter."""
     family: str
     reasoning: bool
     protocols: tuple[ToolCallProtocol, ...]
@@ -52,16 +57,39 @@ _BOTH_PROTOCOLS = (ToolCallProtocol.NATIVE, ToolCallProtocol.TEXT)
 _CHECK_OF_2026_12_12 = AccessCheckResult(date(2026, 12, 12), reachable=True, native_tool_calls=True)
 
 LINEUP: tuple[LineupModel, ...] = (
-    LineupModel("gpt-4.1-mini", "OpenAI", False, _BOTH_PROTOCOLS, _CHECK_OF_2026_12_12),
+    LineupModel(
+        "gpt-4.1-mini",
+        "GPT-4.1 mini",
+        "GPT",
+        "OpenAI",
+        False,
+        _BOTH_PROTOCOLS,
+        _CHECK_OF_2026_12_12,
+    ),
     # Foundry refuses more than one native Tool for Llama: HTTP 400 ``UnsupportedToolUse``, found by
     # the Explanation trial (#211) and confirmed by the check's two-Tool probe on 2026-12-12 (#232).
     LineupModel(
         "Llama-3.3-70B-Instruct",
+        "Llama 3.3",
+        "Llama",
         "Meta",
         False,
         _BOTH_PROTOCOLS,
         _CHECK_OF_2026_12_12,
         max_native_tools=1,
     ),
-    LineupModel("gpt-oss-120b", "OpenAI", True, _BOTH_PROTOCOLS, _CHECK_OF_2026_12_12),
+    LineupModel(
+        "gpt-oss-120b",
+        "GPT-OSS 120B",
+        "GPT-OSS",
+        "OpenAI",
+        True,
+        _BOTH_PROTOCOLS,
+        _CHECK_OF_2026_12_12,
+    ),
 )
+
+
+def lineup_model(lineup: Iterable[LineupModel], deployment: str) -> LineupModel | None:
+    """The Model of ``lineup`` with this deployment name; ``None`` for a Model outside it."""
+    return next((model for model in lineup if model.deployment == deployment), None)

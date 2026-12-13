@@ -23,8 +23,7 @@ async function rowOf(deployment: string): Promise<Record<string, string>> {
   const headers = within(table)
     .getAllByRole('columnheader')
     .map((header) => header.textContent)
-  const rowHeader = within(table).getByRole('rowheader', { name: deployment })
-  const row = rowHeader.closest('tr')
+  const row = within(table).getByRole('cell', { name: deployment }).closest('tr')
   if (row === null) throw new Error(`No table row for ${deployment}`)
   const cells = [within(row).getByRole('rowheader'), ...within(row).getAllByRole('cell')].map(
     (cell) => cell.textContent,
@@ -38,14 +37,15 @@ describe('Models', () => {
 
     const table = await screen.findByRole('table', { name: 'Model lineup' })
     const rowHeaders = within(table).getAllByRole('rowheader')
-    expect(rowHeaders.map((header) => header.textContent)).toEqual(['gpt-4.1-mini', 'gpt-oss-120b'])
+    expect(rowHeaders.map((header) => header.textContent)).toEqual(['GPT-4.1 mini', 'GPT-OSS 120B'])
   })
 
   it('shows what each Model is, its model-access check result and its unverified price', async () => {
     openModels()
 
     expect(await rowOf('gpt-oss-120b')).toEqual({
-      Model: 'gpt-oss-120b',
+      Model: 'GPT-OSS 120B',
+      Deployment: 'gpt-oss-120b',
       Family: 'OpenAI',
       Tier: '2',
       Reasoning: 'Yes',
@@ -121,7 +121,7 @@ describe('Models', () => {
     const user = userEvent.setup()
     openModels()
     const table = await screen.findByRole('table', { name: 'Model lineup' })
-    const deployments = () =>
+    const names = () =>
       within(table)
         .getAllByRole('rowheader')
         .map((header) => header.textContent)
@@ -131,14 +131,14 @@ describe('Models', () => {
       'aria-sort',
       'descending',
     )
-    expect(deployments()).toEqual(['gpt-oss-120b', 'gpt-4.1-mini'])
+    expect(names()).toEqual(['GPT-OSS 120B', 'GPT-4.1 mini'])
 
     await user.click(within(table).getByRole('button', { name: 'Tier' }))
     expect(within(table).getByRole('columnheader', { name: 'Tier' })).toHaveAttribute(
       'aria-sort',
       'ascending',
     )
-    expect(deployments()).toEqual(['gpt-4.1-mini', 'gpt-oss-120b'])
+    expect(names()).toEqual(['GPT-4.1 mini', 'GPT-OSS 120B'])
   })
 
   it('says so when the lineup cannot be loaded', async () => {

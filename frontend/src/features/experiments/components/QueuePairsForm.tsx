@@ -6,6 +6,7 @@ import { Button } from '@/shared/ui/button.tsx'
 import { Input } from '@/shared/ui/input.tsx'
 import { Label } from '@/shared/ui/label.tsx'
 import { NativeSelect, NativeSelectOption } from '@/shared/ui/native-select.tsx'
+import { agentName } from '@/shared/lib/modelNames.ts'
 
 type Mode = 'round-robin' | 'two'
 
@@ -136,7 +137,7 @@ function AgentSelect({
       >
         {agents.map((agent) => (
           <NativeSelectOption key={agent.id} value={agent.id}>
-            {agent.name}
+            {agentName(agent)}
           </NativeSelectOption>
         ))}
       </NativeSelect>

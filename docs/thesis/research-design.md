@@ -1545,6 +1545,12 @@ renaming them would break that link.
 version (a migration and a mutable field for two seeded names); new seeded versions with plainer names only for the
 look (a version is made for an experiment, not for the screen).
 
+**As built (#252):** the Agent references carry the Model's two names but not the setup's name. The screen reads the
+setup from the Agent's name, which `agent_name` always makes `<deployment> · <setup>`, and shows a name of any other
+shape unchanged. The deployment name has its own column on Models; elsewhere it is in the `Term` tooltip only where
+the Model's name is not inside a button. Rejected: a setup name in every Agent reference (a wider API change for a
+value the name already holds).
+
 ### 33.7 The referee's review says how many moves it checks, not how far it is
 
 **Decision:** while the referee reviews a Game, the Game viewer shows Final mix's spinner and the heading "The referee

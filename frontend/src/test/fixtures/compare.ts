@@ -11,6 +11,8 @@ export const GPT_TOOLS = {
   id: '00000000-0000-4000-8000-00000000c003',
   name: 'GPT with tools',
   model: 'gpt-test',
+  model_display_name: null,
+  model_short_name: null,
 }
 
 const [baselineAgent] = baseline.agents

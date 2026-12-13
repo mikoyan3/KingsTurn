@@ -7,6 +7,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- Models by plain names (#252, research design §33.6): each Lineup Model has a display name ("GPT-4.1 mini") and a
+  short name ("GPT"), served by `GET /api/models` and by every Agent reference that names the Model
+  (`model_display_name`, `model_short_name`; `null` outside the Lineup). Every screen shows the display name, an
+  Agent as "display name · setup"; the deployment name has its own column on Models and is in a tooltip on the
+  Experiments list, the Cost tile and Spending.
+
 - The app's look matches Final mix (#251, research design §33): panels with Final mix's border, padding, 20px
   gaps and a lift on hover; pages up to 1384px wide at 1440px with no panel around the whole page; the current page
   as an orange outline on an orange tint under Final mix's line icons; the main button in Final mix's orange,

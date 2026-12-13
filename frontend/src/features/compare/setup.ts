@@ -4,6 +4,7 @@
  */
 import type { Choice } from './selection.ts'
 import { inToolOrder } from '@/shared/lib/toolNames.ts'
+import { modelName } from '@/shared/lib/modelNames.ts'
 
 /** How a setting's value is shown: plain text, a prompt shown in full, or a list of Tools. */
 export type SettingKind = 'text' | 'prompt' | 'tools'
@@ -18,7 +19,7 @@ export type Setting = Readonly<{
 const MODEL_DEFAULT = 'Model default'
 
 export const SETTINGS: readonly Setting[] = [
-  { label: 'Model', kind: 'text', value: ({ agent }) => agent.model },
+  { label: 'Model', kind: 'text', value: ({ agent }) => modelName(agent) },
   {
     label: 'System prompt',
     kind: 'prompt',

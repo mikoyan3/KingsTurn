@@ -3,6 +3,7 @@ import type { LeaderboardRow } from '../api.ts'
 import { formatDecimal, formatRating, formatRecord } from '../resultsFormat.ts'
 import type { DataTableColumns, DataTableFeatures } from '@/shared/components/dataTableFeatures.ts'
 import { formatTurnCost } from '@/shared/lib/format.ts'
+import { agentName } from '@/shared/lib/modelNames.ts'
 
 const column = createColumnHelper<DataTableFeatures, LeaderboardRow>()
 
@@ -39,7 +40,7 @@ function numberColumn(
  * the header: per 100 moves, per 100 Turns, or per Turn.
  */
 export const leaderboardColumns: DataTableColumns<LeaderboardRow> = column.columns([
-  column.accessor((row) => row.agent.name, {
+  column.accessor((row) => agentName(row.agent), {
     id: 'agent',
     header: 'Agent',
     enableSorting: false,

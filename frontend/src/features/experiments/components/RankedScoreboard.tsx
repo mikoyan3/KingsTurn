@@ -8,6 +8,7 @@ import { HeadToHeadBars } from './HeadToHeadBars.tsx'
 import { agentColour } from '@/shared/lib/modelColours.ts'
 import { cn } from '@/shared/lib/utils.ts'
 import { Button } from '@/shared/ui/button.tsx'
+import { modelName } from '@/shared/lib/modelNames.ts'
 
 /** The ids of the Agents chosen on the scoreboard, at most two, the one chosen first in front. */
 export type ChosenAgents = readonly string[]
@@ -122,7 +123,7 @@ function AgentRow({
     >
       <span className="w-6 shrink-0 font-scoreboard text-xl tabular-nums">{rank ?? '–'}</span>{' '}
       <span className="flex min-w-40 flex-1 flex-wrap items-baseline gap-x-2">
-        <span className="font-scoreboard text-xl wrap-anywhere">{agent.model}</span>{' '}
+        <span className="font-scoreboard text-xl wrap-anywhere">{modelName(agent)}</span>{' '}
         <span className="text-sm wrap-anywhere">{setup}</span>
       </span>{' '}
       <span className="w-16 shrink-0 text-sm whitespace-nowrap tabular-nums">

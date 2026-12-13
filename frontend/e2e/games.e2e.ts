@@ -258,10 +258,14 @@ test('a panel keeps its size while its Agent thinks', async ({ page }) => {
   expect(await white.boundingBox()).toEqual(atRest)
 })
 
-/** What the Game viewer reads besides the Game, and the text that shows it has arrived. */
-const LATE_ANSWERS = [
+/**
+ * What the Game viewer reads besides the Game, and the text that shows it has arrived. The setup
+ * has none: the scoreboard reads each Agent's setup from its name until the Experiments arrive
+ * (#252), so the test knows their answer is held by its request, and that it arrived by its response.
+ */
+const LATE_ANSWERS: readonly { late: string; path: RegExp; arrived?: string }[] = [
   { late: 'match score', path: /\/results$/, arrived: 'Match score in this Experiment' },
-  { late: 'setup', path: /\/api\/experiments$/, arrived: 'Plays White · native-bare-v1' },
+  { late: 'setup', path: /\/api\/experiments$/ },
   { late: 'verdict', path: /\/evaluations$/, arrived: 'Accuracy: White' },
 ]
 for (const { late, path, arrived } of LATE_ANSWERS) {
@@ -269,29 +273,41 @@ for (const { late, path, arrived } of LATE_ANSWERS) {
     await page.setViewportSize({ width: 1366, height: 700 })
     await queueGamePair(page, 'Slice 1: native-bare-v1 smoke test')
     await page.getByRole('link', { name: 'Game 1', exact: true }).click()
-    await expect(page.getByText(arrived).first()).toBeVisible()
+    if (arrived) await expect(page.getByText(arrived).first()).toBeVisible()
 
     let answer = () => {}
     const held = new Promise<void>((resolve) => {
       answer = resolve
     })
+    let asked = () => {}
+    const requested = new Promise<void>((resolve) => {
+      asked = resolve
+    })
     await page.route(path, async (route) => {
+      asked()
       await held
       await route.continue()
     })
     await page.reload()
     const white = page.getByRole('region', { name: /\(White\)$/ })
     await expect(white).toBeVisible()
-    // Only the held answer is still missing.
+    // Only the held answer is still missing: it was asked for and is waiting.
+    await requested
     for (const other of LATE_ANSWERS.filter((answered) => answered.late !== late)) {
-      await expect(page.getByText(other.arrived).first()).toBeVisible()
+      if (other.arrived) await expect(page.getByText(other.arrived).first()).toBeVisible()
     }
-    await expect(page.getByText(arrived)).toHaveCount(0)
+    if (arrived) await expect(page.getByText(arrived)).toHaveCount(0)
     const before = await white.boundingBox()
 
+    const answered = page.waitForResponse(path)
     answer()
+    await answered
 
-    await expect(page.getByText(arrived).first()).toBeVisible()
+    if (arrived) await expect(page.getByText(arrived).first()).toBeVisible()
+    // Two frames after the answer: React has rendered it and the browser has laid it out.
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    )
     expect(await white.boundingBox()).toEqual(before)
   })
 }

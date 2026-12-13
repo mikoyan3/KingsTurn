@@ -25,9 +25,9 @@ async function openRanking(): Promise<HTMLElement> {
 }
 
 /** The row of `agent`, a button that chooses it. */
-function row({ model, harness_version }: typeof LLAMA): HTMLElement {
+function row({ model_display_name, harness_version }: typeof LLAMA): HTMLElement {
   return within(screen.getByRole('list', { name: 'Agents by Rating' })).getByRole('button', {
-    name: new RegExp(`${model}.* ${harness_version.name} `),
+    name: new RegExp(`${String(model_display_name)}.* ${harness_version.name} `),
   })
 }
 
@@ -43,10 +43,10 @@ describe('the scoreboard of three or more Agents', () => {
       .getAllByRole('button')
       .map((button) => button.textContent.replace(/\s+/g, ' ').trim())
     expect(rows).toEqual([
-      '1 Llama-3.3-70B v1 wins, draws, losses: 7–2–1 Rating: 1640 (1560–1731)',
-      '2 gpt-4.1-mini v2 wins, draws, losses: 4–1–3 Rating: 1520 (1440–1601) provisional',
-      '3 gpt-4.1-mini v1 wins, draws, losses: 2–1–5 Rating: 1430 (1350–1512) provisional',
-      '4 gpt-oss-120b v1 wins, draws, losses: 0–0–4 Rating: 1409 (1290–1500) provisional',
+      '1 Llama 3.3 v1 wins, draws, losses: 7–2–1 Rating: 1640 (1560–1731)',
+      '2 GPT-4.1 mini v2 wins, draws, losses: 4–1–3 Rating: 1520 (1440–1601) provisional',
+      '3 GPT-4.1 mini v1 wins, draws, losses: 2–1–5 Rating: 1430 (1350–1512) provisional',
+      '4 GPT-OSS 120B v1 wins, draws, losses: 0–0–4 Rating: 1409 (1290–1500) provisional',
     ])
   })
 
@@ -82,7 +82,7 @@ describe('the scoreboard of three or more Agents', () => {
       .getAllByRole('button')
       .map((button) => button.textContent.replace(/\s+/g, ' ').trim())
     expect(rows.map((text) => text.charAt(0))).toEqual(['1', '2', '3', '–'])
-    expect(rows.at(-1)).toBe('– gpt-4.1-mini v2 wins, draws, losses: 0–0–0 No Rating yet')
+    expect(rows.at(-1)).toBe('– GPT-4.1 mini v2 wins, draws, losses: 0–0–0 No Rating yet')
   })
 
   it('shows the record and the bar of two chosen Agents, the higher ranked first', async () => {
@@ -90,14 +90,14 @@ describe('the scoreboard of three or more Agents', () => {
     expect(headToHead()).toHaveTextContent('Choose two Agents to see their Games')
 
     await userEvent.click(row(MINI_V1))
-    expect(headToHead()).toHaveTextContent('Choose an opponent for gpt-4.1-mini · v1')
+    expect(headToHead()).toHaveTextContent('Choose an opponent for GPT-4.1 mini · v1')
     await userEvent.click(row(LLAMA))
 
     expect(row(LLAMA)).toHaveAttribute('aria-pressed', 'true')
     expect(row(MINI_V1)).toHaveAttribute('aria-pressed', 'true')
     expect(headToHead()).toHaveTextContent('3½ : ½')
     expect(within(headToHead()).getByRole('listitem')).toHaveTextContent(
-      'Llama-3.3-70Bgpt-4.1-mini · v13 wins1 draw0 wins',
+      'Llama 3.3GPT-4.1 mini · v13 wins1 draw0 wins',
     )
   })
 
@@ -108,7 +108,7 @@ describe('the scoreboard of three or more Agents', () => {
     await userEvent.click(row(MINI_V2))
 
     expect(headToHead()).toHaveTextContent(
-      'gpt-4.1-mini · v2 and gpt-oss-120b have not finished a Game against each other.',
+      'GPT-4.1 mini · v2 and GPT-OSS 120B have not finished a Game against each other.',
     )
   })
 
@@ -177,7 +177,10 @@ describe('the scoreboard of three or more Agents', () => {
       http.get('/api/experiments/:id/results', () =>
         HttpResponse.json({
           ...rankedResults,
-          leaderboard: many.map(({ id, name, model }) => ({ ...line, agent: { id, name, model } })),
+          leaderboard: many.map(({ id, name, model, model_display_name, model_short_name }) => ({
+            ...line,
+            agent: { id, name, model, model_display_name, model_short_name },
+          })),
           head_to_head: many.flatMap((a) =>
             many
               .filter((b) => b !== a)
@@ -192,6 +195,6 @@ describe('the scoreboard of three or more Agents', () => {
     await userEvent.click(row(nth(many, 15)))
 
     expect(within(headToHead()).getAllByRole('listitem')).toHaveLength(1)
-    expect(headToHead()).toHaveTextContent('gpt-4.1-mini · setup 15gpt-4.1-mini · setup 16')
+    expect(headToHead()).toHaveTextContent('GPT-4.1 mini · setup 15GPT-4.1 mini · setup 16')
   })
 })

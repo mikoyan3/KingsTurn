@@ -70,6 +70,25 @@ describe('the opened Cost tile', () => {
     )
   })
 
+  it('names the Agents of each Game by display name and setup', async () => {
+    const named = {
+      ...baseline,
+      agents: baseline.agents.map((agent) => ({
+        ...agent,
+        name: `${agent.model} · ${agent.harness_version.name}`,
+        model_display_name: `Plain ${agent.model}`,
+      })),
+    }
+    server.use(http.get('/api/experiments/:id', () => HttpResponse.json(named)))
+    await openCost()
+
+    const [first] = await tableRows('Cost by Game')
+    expect(first).toMatchObject({
+      White: 'Plain gpt-test · baseline v1',
+      Black: 'Plain claude-test · baseline v1',
+    })
+  })
+
   it('sorts Games with an unknown cost per Move last, cheapest first too', async () => {
     await openCost()
     const user = userEvent.setup()

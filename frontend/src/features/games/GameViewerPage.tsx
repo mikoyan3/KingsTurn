@@ -27,6 +27,7 @@ import { asksForExplanation, liveTurn, sideLabel, thinkingMs, type Side } from '
 import { isTurnComplete, lastShownTurn } from './playback.ts'
 import { moveLabel, replayGame, uciSquares } from './replay.ts'
 import { usePlayback } from './usePlayback.ts'
+import { agentName } from '@/shared/lib/modelNames.ts'
 
 /** Watch and replay one Game, with the trace of each Turn (product design §3–4). */
 export function GameViewerPage(): ReactElement {
@@ -122,7 +123,7 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
 
   return (
     <section data-fit-screen className="flex flex-col gap-5 fit:h-full">
-      <h1 className="sr-only">{`${game.white_agent.name} vs ${game.black_agent.name}`}</h1>
+      <h1 className="sr-only">{`${agentName(game.white_agent)} vs ${agentName(game.black_agent)}`}</h1>
       <Scoreboard game={game} agents={agents} />
       {/* Announces the chosen move, so stepping with ← / → is heard, not only seen. Silent while
           the playback runs, so a screen reader is not flooded with every Turn. */}

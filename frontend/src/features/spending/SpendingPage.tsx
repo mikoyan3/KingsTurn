@@ -6,6 +6,7 @@ import { DataTable } from '@/shared/components/DataTable.tsx'
 import { LoadError } from '@/shared/components/LoadError.tsx'
 import { Page } from '@/shared/components/Page.tsx'
 import { formatNumber, formatShare, formatSpend, formatUsd } from '@/shared/lib/format.ts'
+import { modelName } from '@/shared/lib/modelNames.ts'
 
 /**
  * Where the credit went (product design §2, #33): the global spend against the global Spending
@@ -43,7 +44,7 @@ function SpendingBreakdown({ spending }: Readonly<{ spending: Spending }>): Reac
           .filter((model) => model.unpriced_model_calls > 0)
           .map((model) => (
             <p key={model.model} className="text-sm text-muted-foreground">
-              {`${formatNumber(model.unpriced_model_calls)} model calls of ${model.model} had ` +
+              {`${formatNumber(model.unpriced_model_calls)} model calls of ${modelName(model)} had ` +
                 'no price: their cost is not counted.'}
             </p>
           ))}
