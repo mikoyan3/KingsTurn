@@ -116,6 +116,22 @@ describe('New Experiment', () => {
     expect(screen.getByRole('tooltip')).toHaveTextContent('Exact term: Harness version.')
   })
 
+  it('says what is wrong with the Spending cap and the Game pairs next to each field', async () => {
+    const user = userEvent.setup()
+    openNewExperiment()
+    const cap = await screen.findByLabelText('Spending cap (USD)')
+    const pairs = screen.getByLabelText('Game pairs per pairing (estimate)')
+    expect(cap).not.toHaveAccessibleErrorMessage()
+
+    await user.clear(cap)
+    await user.type(cap, '2000')
+    await user.clear(pairs)
+    await user.type(pairs, '0')
+
+    expect(cap).toHaveAccessibleErrorMessage('Enter an amount above $0 and at most $1000.')
+    expect(pairs).toHaveAccessibleErrorMessage('Enter a whole number from 1 to 50.')
+  })
+
   it('says why the API refused the Experiment', async () => {
     answerEstimates()
     server.use(

@@ -27,6 +27,9 @@ interface AgentRow {
 /** The highest Spending cap the API takes (backend `MAX_SPENDING_CAP_USD`). */
 const MAX_CAP_USD = 1000
 
+/** The most Game pairs per pairing the estimate takes (backend, `NewExperimentEstimateRequest`). */
+const MAX_PAIRS = 50
+
 /**
  * Create an Experiment (product design §2, #30): its name, its Agents picked as Model x Harness
  * version pairs (the API reuses the Agent of a pair that has one), its Opening suite and Spending
@@ -45,6 +48,8 @@ export function NewExperimentPage(): ReactElement {
 
   const capValue = Number(cap)
   const capValid = cap.trim() !== '' && capValue > 0 && capValue <= MAX_CAP_USD
+  const pairsValue = Number(pairs)
+  const pairsValid = /^\d+$/.test(pairs.trim()) && pairsValue >= 1 && pairsValue <= MAX_PAIRS
   const plan = {
     agents: rows.map((row) => ({ model: row.model, harness_version_id: row.harnessVersionId })),
     opening_suite: openingSuite.trim(),
@@ -52,7 +57,7 @@ export function NewExperimentPage(): ReactElement {
   }
   const parsedEstimate = zNewExperimentEstimateRequest.safeParse({ ...plan, pairs: Number(pairs) })
   const estimatePlan: NewExperimentEstimate | null =
-    capValid && rows.length >= 2 && pairs.trim() !== '' && parsedEstimate.success
+    capValid && rows.length >= 2 && pairsValid && parsedEstimate.success
       ? parsedEstimate.data
       : null
   const estimate = useNewExperimentEstimate(estimatePlan)
@@ -204,6 +209,7 @@ export function NewExperimentPage(): ReactElement {
               value={cap}
               aria-invalid={!capValid}
               aria-describedby="experiment-cap-hint"
+              aria-errormessage={capValid ? undefined : 'experiment-cap-error'}
               onChange={(e) => {
                 setCap(e.target.value)
               }}
@@ -211,6 +217,11 @@ export function NewExperimentPage(): ReactElement {
             <span id="experiment-cap-hint" className="text-xs text-muted-foreground">
               {`More than $0, at most $${MAX_CAP_USD}.`}
             </span>
+            {!capValid && (
+              <span id="experiment-cap-error" className="text-xs font-medium text-destructive">
+                {`Enter an amount above $0 and at most $${MAX_CAP_USD}.`}
+              </span>
+            )}
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="experiment-pairs">Game pairs per pairing (estimate)</Label>
@@ -219,10 +230,17 @@ export function NewExperimentPage(): ReactElement {
               className="w-28 tabular-nums"
               inputMode="numeric"
               value={pairs}
+              aria-invalid={!pairsValid}
+              aria-errormessage={pairsValid ? undefined : 'experiment-pairs-error'}
               onChange={(e) => {
                 setPairs(e.target.value)
               }}
             />
+            {!pairsValid && (
+              <span id="experiment-pairs-error" className="text-xs font-medium text-destructive">
+                {`Enter a whole number from 1 to ${MAX_PAIRS}.`}
+              </span>
+            )}
           </div>
         </div>
 
