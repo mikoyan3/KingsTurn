@@ -3,7 +3,7 @@ import type { Game } from '../api/game.ts'
 import { isTurnComplete, lastShownTurn, type Playback } from '../playback.ts'
 import { attemptArrow, type ReplayedMove } from '../replay.ts'
 import { agentColour } from '../turnFacts.ts'
-import { useReducedMotion } from '../useReducedMotion.ts'
+import { useReducedMotion } from '@/shared/lib/useReducedMotion.ts'
 import { GameBoard, type SquarePair } from '@/shared/components/GameBoard.tsx'
 
 /**

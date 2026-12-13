@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
+export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 
 /**
  * Whether the reader's system asks for reduced motion, kept current when the setting changes. The

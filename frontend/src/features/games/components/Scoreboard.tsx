@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react'
-import { formatMatchScore, useHeadToHead, type Experiment } from '@/features/experiments'
+import { CountedMatchScore, useHeadToHead, type Experiment } from '@/features/experiments'
 import { Scoreboard as TwoSides, type ScoreboardSide } from '@/shared/components/Scoreboard.tsx'
 import { isGameLive, type Game } from '../api/game.ts'
 import { agentColour, agentsBy, gameState, type Side } from '../turnFacts.ts'
@@ -62,14 +62,19 @@ function MatchScore({ game }: Readonly<{ game: Game }>) {
     !isGameLive(game),
   )
   const known = headToHead.data !== undefined
+  const scoreClass = 'font-scoreboard text-3xl whitespace-nowrap tabular-nums'
   return (
     <>
-      <p
-        aria-hidden={!known}
-        className="font-scoreboard text-3xl whitespace-nowrap tabular-nums aria-hidden:text-muted-foreground"
-      >
-        {known ? formatMatchScore(headToHead.data ?? { wins: 0, draws: 0, losses: 0 }) : '–'}
-      </p>
+      {headToHead.data === undefined ? (
+        <p aria-hidden className={`${scoreClass} text-muted-foreground`}>
+          –
+        </p>
+      ) : (
+        <CountedMatchScore
+          record={headToHead.data ?? { wins: 0, draws: 0, losses: 0 }}
+          className={scoreClass}
+        />
+      )}
       <p className="text-xs text-muted-foreground">
         {known
           ? 'Match score in this Experiment'

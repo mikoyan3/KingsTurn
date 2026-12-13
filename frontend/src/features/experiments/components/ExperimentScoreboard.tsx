@@ -2,7 +2,8 @@ import type { UseQueryResult } from '@tanstack/react-query'
 import type { ReactElement } from 'react'
 import type { Experiment, ExperimentResults } from '../api.ts'
 import { recordBetween } from '../findings.ts'
-import { formatDecimal, formatMatchScore } from '../resultsFormat.ts'
+import { CountedMatchScore } from '../countedScore.tsx'
+import { formatDecimal } from '../resultsFormat.ts'
 import { Scoreboard, type ScoreboardSide } from '@/shared/components/Scoreboard.tsx'
 import { agentColour } from '@/shared/lib/modelColours.ts'
 
@@ -70,9 +71,10 @@ function Score({
   const games = record.wins + record.draws + record.losses
   return (
     <>
-      <p className="font-scoreboard text-5xl whitespace-nowrap tabular-nums">
-        {formatMatchScore(record)}
-      </p>
+      <CountedMatchScore
+        record={record}
+        className="font-scoreboard text-5xl whitespace-nowrap tabular-nums"
+      />
       <p className="text-xs text-muted-foreground">
         {games === 1 ? '1 Game between them' : `${String(games)} Games between them`}
       </p>
