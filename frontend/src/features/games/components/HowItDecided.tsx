@@ -5,8 +5,9 @@ import { stepText, type Words } from '../steps.ts'
 
 /**
  * How an Agent decided (product design §11, #210): what the Model said first, each part under its
- * label ("Reasoning", "Message"), then its steps in plain words. A part with nothing in it is not
- * shown at all, so a Turn without words shows only its steps and there is never an empty box.
+ * label ("Reasoning", "Explanation" or "Message"), then its steps in plain words. A part with
+ * nothing in it is not shown at all, so a Turn without words shows only its steps and there is
+ * never an empty box.
  */
 export function HowItDecided({
   words,

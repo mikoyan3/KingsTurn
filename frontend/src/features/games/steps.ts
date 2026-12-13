@@ -12,24 +12,34 @@ import { stringArgument } from './replay.ts'
  * is shown by its real name, with the first line of its answer.
  */
 
-/** "Reasoning": what a reasoning Model returned by itself. "Message": any other reply text. An
- * "Explanation" a Harness asks for arrives with that Harness setting (spec #207). */
-export type WordsLabel = 'Reasoning' | 'Message'
+/** "Reasoning": what a reasoning Model returned by itself. "Explanation": the reply text of an
+ * Agent whose Harness version asks for one (#222, research design §24). "Message": any other reply
+ * text. */
+export type WordsLabel = 'Reasoning' | 'Explanation' | 'Message'
 
 export interface Words {
   readonly label: WordsLabel
   readonly text: string
 }
 
-/** The Turn's words, Reasoning before Message, each joined over its model calls; none is empty. */
-export function turnWords(turn: { readonly model_calls: readonly ModelCall[] }): Words[] {
+/**
+ * The Turn's words, Reasoning before the reply text, each joined over its model calls; none is
+ * empty. The reply text is an Explanation when `asksForExplanation` (the Agent's Harness version
+ * asks for one), else a Message.
+ */
+export function turnWords(
+  turn: { readonly model_calls: readonly ModelCall[] },
+  asksForExplanation = false,
+): Words[] {
   const joined = (texts: (string | null)[]) =>
     texts.filter((text): text is string => text !== null).join('\n\n')
   const reasoning = joined(turn.model_calls.map((call) => call.reasoning_text))
   const message = joined(turn.model_calls.map((call) => call.reply_text))
   return [
     ...(reasoning ? [{ label: 'Reasoning' as const, text: reasoning }] : []),
-    ...(message ? [{ label: 'Message' as const, text: message }] : []),
+    ...(message
+      ? [{ label: asksForExplanation ? 'Explanation' : 'Message', text: message } as const]
+      : []),
   ]
 }
 

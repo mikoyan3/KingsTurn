@@ -3,7 +3,7 @@ import { formatWords } from '@/shared/lib/format.ts'
 import { unreachable } from '@/shared/lib/unreachable.ts'
 import type { Game, ToolCall, Turn } from '../api/game.ts'
 import { turnWords, type Words } from '../steps.ts'
-import { sideLabel, thinkingMs } from '../turnFacts.ts'
+import { asksForExplanation, sideLabel, thinkingMs } from '../turnFacts.ts'
 import { HowItDecided } from './HowItDecided.tsx'
 
 /**
@@ -44,7 +44,7 @@ export function TurnDecision({
   game,
   turn,
 }: Readonly<{ game: Game; turn: Turn }>): ReactElement | null {
-  const words = turnWords(turn)
+  const words = turnWords(turn, asksForExplanation(game, turn.color))
   if (words.length === 0 && turn.tool_calls.length === 0) return null
   return (
     <section aria-label={`How ${sideLabel(game, turn.color)} decided`}>

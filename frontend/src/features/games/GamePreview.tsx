@@ -9,7 +9,7 @@ import { PlaybackBoard } from './components/PlaybackBoard.tsx'
 import { isTurnComplete, lastShownTurn, type Playback } from './playback.ts'
 import { moveLabel, replayGame } from './replay.ts'
 import { turnWords } from './steps.ts'
-import { gameState, liveTurn, sideLabel, winningSide } from './turnFacts.ts'
+import { asksForExplanation, gameState, liveTurn, sideLabel, winningSide } from './turnFacts.ts'
 import { usePlayback } from './usePlayback.ts'
 
 /**
@@ -47,7 +47,7 @@ function Preview({ game }: Readonly<{ game: Game }>): ReactElement {
   const shown = shownTurns.at(-1)
   const lastMove = shownTurns.findLast((turn) => turn.outcome === 'move')
   // Its Message says it best; a reasoning Model may have returned only its Reasoning.
-  const words = shown && turnWords(shown).at(-1)
+  const words = shown && turnWords(shown, asksForExplanation(game, shown.color)).at(-1)
   const over = !live && behind === 0
   const turnsBehind = `${behind} ${behind === 1 ? 'Turn' : 'Turns'} behind`
 

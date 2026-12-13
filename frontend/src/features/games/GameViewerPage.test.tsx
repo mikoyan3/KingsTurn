@@ -157,6 +157,49 @@ describe('Game viewer', () => {
     ).toEqual(['Tried Ke3: the king cannot move there.', 'Played e4'])
   })
 
+  it('labels the reply text "Explanation" only for an Agent whose Harness asks for one', async () => {
+    const [white, black] = [recordedTurn(0), recordedTurn(1)]
+    const said = (turn: Turn): Turn => ({
+      ...turn,
+      model_calls: turn.model_calls.map((call) => ({
+        ...call,
+        reasoning_text: null,
+        reply_text: null,
+      })),
+    })
+    const spoken = (turn: Turn, text: string): Turn => {
+      const quiet = said(turn)
+      return {
+        ...quiet,
+        model_calls: quiet.model_calls.map((call, index) =>
+          index === quiet.model_calls.length - 1 ? { ...call, reply_text: text } : call,
+        ),
+      }
+    }
+    serveGame({
+      ...recordedGame,
+      white_agent: { ...recordedGame.white_agent, explanation_sentence_version: 1 },
+      turns: [
+        spoken(white, 'e4 takes the centre.'),
+        spoken(black, 'e5 answers in kind.'),
+        ...recordedGame.turns.slice(2),
+      ],
+    })
+    const user = userEvent.setup()
+    openGame()
+    await openDetails(user)
+    const headings = (name: string) =>
+      within(screen.getByRole('region', { name }))
+        .getAllByRole('heading')
+        .map((heading) => heading.textContent)
+
+    await user.click(await screen.findByRole('button', { name: '1. e4' }))
+    expect(headings('How GPT baseline (White) decided')).toEqual(['Explanation', 'Steps'])
+
+    await user.click(screen.getByRole('button', { name: '1… e5' }))
+    expect(headings('How Claude baseline (Black) decided')[0]).toBe('Message')
+  })
+
   it('shows only the steps of a Turn whose Model said nothing, with no empty box', async () => {
     serveGame()
     const user = userEvent.setup()

@@ -23,7 +23,7 @@ import { PlaybackBoard } from './components/PlaybackBoard.tsx'
 import { PlaybackControls } from './components/PlaybackControls.tsx'
 import { ThinkingStatus, TurnDecision, TurnStatement } from './components/TurnStatus.tsx'
 import { turnWords } from './steps.ts'
-import { liveTurn, sideLabel, thinkingMs, type Side } from './turnFacts.ts'
+import { asksForExplanation, liveTurn, sideLabel, thinkingMs, type Side } from './turnFacts.ts'
 import { isTurnComplete, lastShownTurn } from './playback.ts'
 import { moveLabel, replayGame, uciSquares } from './replay.ts'
 import { usePlayback } from './usePlayback.ts'
@@ -98,7 +98,11 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
         {replayed ? (
           <ThinkingStatus
             who={sideLabel(game, side)}
-            words={phase.kind === 'reason' ? turnWords(replayed) : []}
+            words={
+              phase.kind === 'reason'
+                ? turnWords(replayed, asksForExplanation(game, replayed.color))
+                : []
+            }
             toolCalls={replayed.tool_calls.slice(0, stepsShown)}
             realMs={thinkingMs(replayed)}
           />
