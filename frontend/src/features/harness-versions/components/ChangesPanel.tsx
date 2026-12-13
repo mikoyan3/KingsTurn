@@ -1,5 +1,5 @@
-import { TriangleAlert } from 'lucide-react'
 import { useId, type ReactElement } from 'react'
+import { Warning } from '@/shared/components/Warning.tsx'
 import type { Change } from '../changes.ts'
 
 /**
@@ -13,7 +13,7 @@ export function ChangesPanel({
 }: Readonly<{ sourceName: string; changes: readonly Change[] }>): ReactElement {
   const headingId = useId()
   return (
-    <section aria-labelledby={headingId} className="glass-panel flex flex-col gap-3 p-4 text-sm">
+    <section aria-labelledby={headingId} className="glass-panel flex flex-col gap-3 p-5.5 text-sm">
       <div>
         <h3 id={headingId} className="font-heading font-medium">
           What you changed
@@ -33,10 +33,9 @@ export function ChangesPanel({
           </ul>
         )}
         {changes.length > 1 && (
-          <p className="flex gap-2 rounded-md border border-ring p-3">
-            <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+          <Warning>
             {`You changed ${String(changes.length)} things, so you won't know which one caused a difference.`}
-          </p>
+          </Warning>
         )}
       </div>
     </section>

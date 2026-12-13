@@ -99,7 +99,7 @@ function GameCell({ matchGame }: Readonly<{ matchGame: MatchGame }>): ReactEleme
     <div
       role="group"
       aria-label={name}
-      className="relative flex min-w-0 flex-col gap-1.5 rounded-lg text-sm has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50"
+      className="relative flex min-w-0 flex-col gap-1.5 rounded-lg text-sm has-[a:focus-visible]:outline-3 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-focus"
     >
       <div className={cn(game.status === 'queued' && 'opacity-50')}>
         <GameBoard

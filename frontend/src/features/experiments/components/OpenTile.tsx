@@ -70,7 +70,7 @@ export function OpenTile({
     <ViewTransition name={`experiment-${tile.slug}`} update="none">
       <section
         aria-labelledby={OPEN_TILE_TITLE_ID}
-        className="glass-panel flex min-w-0 flex-col gap-6 p-6 lg:min-h-[calc(100svh-21rem)]"
+        className="glass-panel flex min-w-0 flex-col gap-6 p-5.5 lg:min-h-[calc(100svh-21rem)]"
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">

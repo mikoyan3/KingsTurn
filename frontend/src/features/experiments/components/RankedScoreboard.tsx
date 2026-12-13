@@ -46,7 +46,7 @@ export function RankedScoreboard({
   return (
     <section
       aria-label="Scoreboard"
-      className="glass-panel grid min-w-0 gap-x-8 gap-y-5 p-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
+      className="glass-panel grid min-w-0 gap-x-8 gap-y-5 p-5.5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
     >
       <div className="flex flex-col gap-3">
         <p className="text-sm text-muted-foreground">
@@ -112,7 +112,7 @@ function AgentRow({
       aria-pressed={chosen}
       onClick={onToggle}
       className={cn(
-        'flex w-full flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border-l-8 px-3 py-2 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+        'flex w-full flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border-l-8 px-3 py-2 text-left outline-none focus-outline',
         chosen ? 'ring-2 ring-foreground' : 'hover:bg-glass-hover',
       )}
       style={{

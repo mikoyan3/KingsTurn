@@ -56,7 +56,7 @@ describe('the Game queue in the top bar', () => {
 
     const queue = await screen.findByRole('region', { name: 'Game queue' })
     expect(queue).toHaveTextContent(`Queue held: ${HELD_REASON}`)
-    expect(screen.getByRole('button', { name: 'Stop after current Game' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Stop after the current game' })).toBeInTheDocument()
   })
 
   it('says when the status cannot be read', async () => {

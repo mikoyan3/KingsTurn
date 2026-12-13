@@ -39,7 +39,7 @@ export function AgentPanel({
       // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex
       tabIndex={0}
       className={cn(
-        'glass-panel h-72 min-w-0 overflow-y-auto p-5 transition-shadow duration-300 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transition-none',
+        'glass-panel h-72 min-w-0 overflow-y-auto p-5.5 transition-shadow duration-300 outline-none focus-outline motion-reduce:transition-none',
         className,
       )}
       style={

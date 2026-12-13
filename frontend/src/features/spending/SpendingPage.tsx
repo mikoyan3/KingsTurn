@@ -55,7 +55,7 @@ function SpendingBreakdown({ spending }: Readonly<{ spending: Spending }>): Reac
             There are no Experiments yet, so nothing has been spent.{' '}
             <Link
               to="/experiments/new"
-              className="font-medium text-foreground underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="font-medium text-foreground underline underline-offset-4 focus-outline"
             >
               Create an Experiment
             </Link>{' '}

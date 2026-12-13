@@ -40,7 +40,7 @@ export function ExperimentTiles({
     return <p className="text-sm text-muted-foreground">There are no Experiments yet.</p>
   }
   return (
-    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
       {[...experiments.data].reverse().map((experiment) => (
         <ExperimentTile key={experiment.id} experiment={experiment} />
       ))}
@@ -52,7 +52,7 @@ function ExperimentTile({ experiment }: Readonly<{ experiment: Experiment }>): R
   const standing = useStanding(experiment)
   const { agents } = experiment
   return (
-    <li className="glass-panel relative flex min-w-0 flex-col gap-3 p-5 transition-transform focus-within:ring-3 focus-within:ring-ring/50 hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+    <li className="glass-panel panel-hover relative flex min-w-0 flex-col gap-3 p-5.5 focus-outline-within">
       <h3 className="text-lg font-semibold wrap-anywhere">
         {/* Covers the whole tile, so it is one large link named by the Experiment. */}
         <Link

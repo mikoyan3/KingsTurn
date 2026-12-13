@@ -219,7 +219,8 @@ describe('Harnesses', () => {
 
     await user.type(screen.getByLabelText('System prompt'), ' Good luck.')
     await user.type(screen.getByLabelText('Turn message template'), ' Go.')
-    expect(within(changesPanel()).getByText(warning)).toHaveTextContent(
+    // Final mix's warning box, read as a note beside the list (research design §33).
+    expect(within(changesPanel()).getByRole('note')).toHaveTextContent(
       "You changed 2 things, so you won't know which one caused a difference.",
     )
 

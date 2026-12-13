@@ -7,6 +7,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- The app's look matches Final mix (#251, research design §33): panels with Final mix's border, padding, 20px
+  gaps and a lift on hover; pages up to 1384px wide at 1440px with no panel around the whole page; the current page
+  as an orange outline on an orange tint under Final mix's line icons; the main button in Final mix's orange,
+  selected choices in white, Final mix's switch, 12px-radius inputs and a 3px focus outline 2px away, in both themes.
+  New shared parts: a range with a word at each end, a warning box and a toast announced as a status. Solid Model
+  fills and their text colours are theme tokens. The Game queue's words are in sentence case.
+
 - Motion that shows what changed (#225): a match score counts to its new value when a Game ends (Game viewer,
   two-Agent Experiment), and head-to-head, move-class and spend bars grow when they appear. With reduced
   motion, numbers jump and bars stand still.

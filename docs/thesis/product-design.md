@@ -992,3 +992,36 @@ Game viewer with Llama (orange edge) beside the "Play" button, Home's "See the G
 buttons, and Compare's Agent toggles in the light theme.
 Also open: the board keeps react-chessboard's brown squares, where "Final mix" draws blue ones; changing it
 would also be the moment to fix the coordinates' contrast.
+
+### 11.18 Final mix's tokens, shell and controls, as built (#251)
+
+Research design §33 decided that Final mix wins on the look, except the app's sizes (§33.4). This is the part every
+screen stands on; the screens follow in #252–#263.
+
+**Decision:**
+
+- **Panels:** Final mix's fill (white 7% in dark), border (white 15%) and 22px padding; 20px between panels. A
+  panel that opens something (the Experiment cards and tiles) lifts 4px with a lighter fill and border on hover; it
+  does not move under reduced motion.
+- **Page:** up to 1520px with 28px each side, so 1384px of content at 1440px (14px each side in a narrow window).
+  `Page` gives the h1 and puts the screen's blocks straight on the background: no glass panel around the whole page.
+- **Top bar:** the current page is a 10px rounded item, an orange outline on orange 22% (light: the white pill with
+  a 1px `#b9400c` ring); the icons are Final mix's line icons at 16px. The theme pill (§33.1), the Game queue chip
+  and the API status line (§33.2) stay; the theme pill's choice is white like any selected choice.
+- **Controls:** the main button in Final mix's orange (20% fill, 56% edge); a plain button in white 8%; a selected
+  choice (`aria-pressed`) white 22%, whatever its variant; pressed 96%, disabled 40%. The switch is 42×24 with an
+  18px white knob that springs. Text inputs, text areas and selects have a 12px radius on Final mix's dark field.
+  `Range` is a slider with a word under each end; `Warning` is Final mix's orange-edged box, read as a note; a
+  toast (`useToast`) slides down at the top centre for 2.6 s and is announced as a status.
+- **Focus:** a 3px outline 2px away, white in dark and `#141833` in light, on every control (`focus-outline`); a card
+  with a covering link is outlined as a whole.
+- **Model fills:** the four fills, their text colours and the tint fills of §33.5 are tokens
+  (`bg-model-gpt-fill text-model-gpt-fill-text`, ...), written once for both themes.
+- **Words:** sentence case on screen (§33.3); the Game queue now says "No game running" and "Stop after the current
+  game".
+
+**Why:** each value is Final mix's (review tables T, S, B); the light theme maps them as §33.13 says. Contrast was
+re-measured over the glows (the table at the top of `index.css`).
+
+**Rejected:** a white focus outline in light (invisible on the page, §33.13); Final mix's faint off track in light
+(below 3:1 there; black 50% instead).

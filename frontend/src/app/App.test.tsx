@@ -63,9 +63,9 @@ describe('Game queue in the top bar', () => {
       await user.click(await within(bar).findByRole('button', { name: 'Game queue: Idle' }))
 
       const queue = await screen.findByRole('region', { name: 'Game queue' })
-      expect(within(queue).getByText('No Game running')).toBeInTheDocument()
+      expect(within(queue).getByText('No game running')).toBeInTheDocument()
       expect(
-        within(queue).getByRole('button', { name: 'Stop after current Game' }),
+        within(queue).getByRole('button', { name: 'Stop after the current game' }),
       ).toBeInTheDocument()
     },
   )

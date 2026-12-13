@@ -18,6 +18,46 @@ Entry template:
 
 ---
 
+## 2026-12-13 — Final mix's tokens, shell and controls (#251, spec #207)
+
+**What was built:** the look every screen stands on, taken value by value from Final mix (research design §33,
+review tables T, S and B). Panels have Final mix's border (white 15%) and 22px padding, sit 20px apart, and a panel
+that opens something lifts 4px with a lighter fill and border. The page is up to 1520px with 28px each side (1384px
+of content at 1440px), and `Page` no longer wraps a whole screen in one glass panel. The current page is a 10px
+rounded item with an orange outline on orange 22%, under Final mix's own line icons at 16px. The main button is Final
+mix's orange, a selected choice (`aria-pressed`) is white whatever the button's variant, the switch is 42×24 with a
+white knob, inputs have a 12px radius, and every focus is a 3px outline 2px away. New shared parts: `Range` (a slider
+with a word under each end), `Warning` (Final mix's warning box, a note) and a toast (`ToastProvider`, `useToast`)
+announced as a status. Model fills and their text colours are tokens, the same in both themes (§33.5). The light
+theme maps each part as §33.13 says. Queue words are in sentence case ("Stop after the current game").
+
+**Why this way:**
+
+- **A focus utility instead of rings.** The first build drew focus as a 3px orange ring at 50% with no gap, written
+  out on 25 elements. Final mix has one rule for all of them, so the app now has one too: `:focus-visible` in the
+  base layer for elements with no class, and `focus-outline` (more specific than `outline-none`) for the controls
+  that hide the browser's own. A card whose covering link has the focus is outlined as a whole.
+- **Selected is a state, not a variant.** Screens chose `default` (orange) for a pressed toggle; making `aria-pressed`
+  white in the button itself fixes every toggle at once and keeps the look tied to what a screen reader hears.
+- **The toast's live region is always on the page,** empty between toasts, so a screen reader announces each new
+  one; a region added together with its text is not announced reliably.
+- **Tests pin the values, not pixels.** jsdom draws no CSS, so the token test reads `index.css` and checks each of
+  Final mix's values and each Model fill's contrast (WCAG formula, at least 4.5:1); behaviour (the slider's name and
+  ends, the toast's status, the page without a wrapping panel, the warning as a note) is tested through the DOM.
+
+**Surprises / problems:**
+
+- **Final mix's off switch is faint** (white 19% on the dark page, about 1.9:1). The white knob carries the
+  contrast (6.1:1 over the brightest glow), so dark keeps Final mix's track; light needed black 50% to pass 3:1.
+- **A panel's padding was set screen by screen** (`p-4` to `p-6`); every panel now uses 22px.
+- Screens that sat inside the page's panel (AI setups, Compare, Models, Spending, the Experiments list) now stand on
+  the background until their own tickets (#259, #260, #262) give their blocks panels.
+
+**AI-assisted development notes:** the values came from the prototype's CSS, not its screenshots; one inline script
+failed on a template literal and wrote nothing, after which the edit was redone with the Edit tool.
+
+**Open questions:** none new; Llama's orange beside the main button's orange stays with the final check (#264).
+
 ## 2026-12-13 — The final check of every screen (#225, spec #207)
 
 **Built:** no new screen; a check of the whole redesign against its 80 user stories and "Final mix", and the fixes

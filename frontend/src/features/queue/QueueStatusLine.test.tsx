@@ -109,7 +109,7 @@ describe('the Game queue status line', () => {
     await screen.findByText('3 queued')
     serveQueue({ ...busy, running: null, stop_requested: true })
     await poll(QUEUE_POLL_MS)
-    await screen.findByText('Stopping after current Game')
+    await screen.findByText('Stopping after the current game')
     const requests = recordRequests()
 
     await poll(QUEUE_POLL_MS * 5)
@@ -133,7 +133,7 @@ describe('the Game queue status line', () => {
   it('says when no Game is running', async () => {
     renderStatusLine()
 
-    expect(await screen.findByText('No Game running')).toBeInTheDocument()
+    expect(await screen.findByText('No game running')).toBeInTheDocument()
     expect(screen.getByText('0 queued')).toBeInTheDocument()
     expect(screen.getByText('$0.0000 spent')).toBeInTheDocument()
   })
@@ -144,9 +144,9 @@ describe('the Game queue status line', () => {
     const user = userEvent.setup()
     renderStatusLine()
 
-    await user.click(await screen.findByRole('button', { name: 'Stop after current Game' }))
+    await user.click(await screen.findByRole('button', { name: 'Stop after the current game' }))
 
-    expect(await screen.findByText('Stopping after current Game')).toBeInTheDocument()
+    expect(await screen.findByText('Stopping after the current game')).toBeInTheDocument()
     expect(requests).toContain('POST /api/queue/stop-after-current')
   })
 
@@ -159,9 +159,9 @@ describe('the Game queue status line', () => {
     await user.click(await screen.findByRole('button', { name: 'Resume queue' }))
 
     expect(
-      await screen.findByRole('button', { name: 'Stop after current Game' }),
+      await screen.findByRole('button', { name: 'Stop after the current game' }),
     ).toBeInTheDocument()
-    expect(screen.queryByText('Stopping after current Game')).not.toBeInTheDocument()
+    expect(screen.queryByText('Stopping after the current game')).not.toBeInTheDocument()
     expect(requests).toContain('POST /api/queue/resume')
   })
 
@@ -196,7 +196,7 @@ describe('the Game queue status line', () => {
     openApp()
     const queue = await openQueueFromBar(user)
 
-    await user.click(within(queue).getByRole('button', { name: 'Stop after current Game' }))
+    await user.click(within(queue).getByRole('button', { name: 'Stop after the current game' }))
 
     expect(await within(queue).findByRole('alert')).toHaveTextContent(
       'The queue could not be stopped: Something went wrong on the server.',

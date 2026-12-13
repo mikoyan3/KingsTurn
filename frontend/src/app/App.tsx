@@ -8,6 +8,7 @@ import { HomePage } from '@/features/home'
 import { ModelsPage } from '@/features/models'
 import { SpendingPage } from '@/features/spending'
 import { ScreenErrorBoundary } from '@/shared/components/ScreenErrorBoundary.tsx'
+import { ToastProvider } from '@/shared/components/Toast.tsx'
 import { AppShell } from './AppShell.tsx'
 
 // The Game viewer brings Recharts, react-chessboard and chess.js: load it only when a Game is opened,
@@ -34,30 +35,32 @@ function ScreenLoading() {
 export function App({ queryClient }: Readonly<{ queryClient: QueryClient }>): ReactElement {
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <Routes>
-          <Route element={<AppShell />}>
-            <Route index element={<HomePage />} />
-            <Route path="experiments" element={<ExperimentsPage />} />
-            <Route path="experiments/new" element={<NewExperimentPage />} />
-            <Route path="experiments/:experimentId/:tile?" element={<ExperimentDetailPage />} />
-            <Route path="harnesses" element={<HarnessesPage />} />
-            <Route path="models" element={<ModelsPage />} />
-            <Route path="spending" element={<SpendingPage />} />
-            <Route path="compare" element={<ComparePage />} />
-            <Route
-              path="games/:gameId"
-              element={
-                <ScreenErrorBoundary>
-                  <Suspense fallback={<ScreenLoading />}>
-                    <GameViewerPage />
-                  </Suspense>
-                </ScreenErrorBoundary>
-              }
-            />
-          </Route>
-        </Routes>
-      </BrowserRouter>
+      <ToastProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route element={<AppShell />}>
+              <Route index element={<HomePage />} />
+              <Route path="experiments" element={<ExperimentsPage />} />
+              <Route path="experiments/new" element={<NewExperimentPage />} />
+              <Route path="experiments/:experimentId/:tile?" element={<ExperimentDetailPage />} />
+              <Route path="harnesses" element={<HarnessesPage />} />
+              <Route path="models" element={<ModelsPage />} />
+              <Route path="spending" element={<SpendingPage />} />
+              <Route path="compare" element={<ComparePage />} />
+              <Route
+                path="games/:gameId"
+                element={
+                  <ScreenErrorBoundary>
+                    <Suspense fallback={<ScreenLoading />}>
+                      <GameViewerPage />
+                    </Suspense>
+                  </ScreenErrorBoundary>
+                }
+              />
+            </Route>
+          </Routes>
+        </BrowserRouter>
+      </ToastProvider>
     </QueryClientProvider>
   )
 }

@@ -30,7 +30,7 @@ export function Term({
       <button
         type="button"
         aria-describedby={open ? id : undefined}
-        className="cursor-help rounded-sm underline decoration-dotted decoration-1 underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="cursor-help rounded-sm underline decoration-dotted decoration-1 underline-offset-4 outline-none focus-outline"
         onPointerDown={(event) => {
           pressedBy.current = event.pointerType
         }}
