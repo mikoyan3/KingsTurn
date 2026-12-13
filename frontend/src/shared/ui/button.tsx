@@ -8,12 +8,14 @@ const NEUTRAL_GLASS =
   'glass-secondary hover:bg-glass-secondary-hover aria-expanded:bg-glass-secondary-hover'
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-full border border-transparent bg-clip-padding text-sm font-semibold whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  // KingsTurn (research design §33): Final mix's 3px focus outline 2px away, a press to 96%, 40%
+  // when disabled, and a selected choice (`aria-pressed`) in white, whatever its variant.
+  "group/button inline-flex shrink-0 items-center justify-center rounded-full border border-transparent bg-clip-padding text-sm font-semibold whitespace-nowrap transition-all outline-none select-none focus-outline active:not-aria-[haspopup]:scale-[0.96] motion-reduce:transition-none motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-40 aria-pressed:glass-selected aria-pressed:hover:bg-glass-selected aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
         // KingsTurn: buttons are pills with one thin edge (product design §9, §11, §11.1).
-        // `default` is the primary button (light: white; dark: orange-tinted glass); `outline`
+        // `default` is the primary button (light: white; dark: Final mix's orange); `outline`
         // and `secondary` are the secondary one (light: orange-tinted glass; dark: plain glass),
         // so screens written for shadcn's variants get the look too. Text stays the foreground
         // colour on all of them, because white on the dark theme's orange fails WCAG AA. `ghost`
@@ -26,7 +28,7 @@ const buttonVariants = cva(
         ghost:
           'text-foreground hover:border-glass-border hover:bg-glass-hover aria-expanded:border-glass-border aria-expanded:bg-glass-hover',
         destructive:
-          'bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40',
+          'bg-destructive/10 text-destructive hover:bg-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30',
         link: 'text-primary underline-offset-4 hover:underline',
       },
       size: {

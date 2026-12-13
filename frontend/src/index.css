@@ -28,6 +28,15 @@
  *   dark   foreground on primary glass button ... 6.7:1
  *   dark   muted text on glass .................. 5.0:1  (#b6bbdb gave 4.4:1, so it was lightened)
  *   dark   white on solid orange is only ~2.8:1: never use it; text stays the foreground colour.
+ *
+ * Final mix's parts (research design §33, #251), same method, worst glow:
+ *   dark   foreground on the main (orange) button 6.6:1 hovered; on a selected (white 22%)
+ *          choice 5.6:1; on the current page 7.7:1; on the warning box 8.6:1; on a field 15.2:1;
+ *          on the toast 11.9:1; muted text on a hovered panel 4.5:1
+ *   dark   focus outline (white) 10.5:1; switch knob 6.1:1 (the off track is Final mix's faint
+ *          white 19%: the knob carries the contrast)
+ *   light  focus outline (#141833) 10.4:1; switch on and current-page ring (#b9400c) 3.3:1;
+ *          switch off (black 50%) above 3:1
  */
 
 @custom-variant dark (&:where(.dark, .dark *));
@@ -86,7 +95,36 @@
   --color-glass-hover: color-mix(in oklab, var(--foreground) 10%, var(--glass));
   --color-glass-primary-hover: var(--button-primary-hover);
   --color-glass-secondary-hover: var(--button-secondary-hover);
-  --color-nav-hover: color-mix(in oklab, var(--foreground) 8%, transparent);
+  --color-glass-selected: var(--button-selected);
+  --color-nav-hover: var(--nav-hover);
+  --color-focus: var(--focus);
+  --color-switch-on: var(--switch-on);
+  --color-switch-off: var(--switch-off);
+  --color-switch-knob: var(--switch-knob);
+  --color-field: var(--field);
+  --color-field-border: var(--field-border);
+  --color-toast: var(--toast);
+  --color-toast-border: var(--toast-border);
+  /* Solid Model fills for scoreboards and badges (research design §33.5): bg-model-gpt-fill with
+     text-model-gpt-fill-text, and so on; the same in both themes. */
+  --color-model-gpt-fill: var(--model-gpt-fill);
+  --color-model-gpt-fill-text: var(--model-gpt-fill-text);
+  --color-model-gpt-tint-fill: var(--model-gpt-tint-fill);
+  --color-model-gpt-tint-fill-text: var(--model-gpt-tint-fill-text);
+  --color-model-llama-fill: var(--model-llama-fill);
+  --color-model-llama-fill-text: var(--model-llama-fill-text);
+  --color-model-llama-tint-fill: var(--model-llama-tint-fill);
+  --color-model-llama-tint-fill-text: var(--model-llama-tint-fill-text);
+  --color-model-oss-fill: var(--model-oss-fill);
+  --color-model-oss-fill-text: var(--model-oss-fill-text);
+  --color-model-oss-tint-fill: var(--model-oss-tint-fill);
+  --color-model-oss-tint-fill-text: var(--model-oss-tint-fill-text);
+  --color-model-other-fill: var(--model-other-fill);
+  --color-model-other-fill-text: var(--model-other-fill-text);
+  --color-model-other-tint-fill: var(--model-other-tint-fill);
+  --color-model-other-tint-fill-text: var(--model-other-tint-fill-text);
+  /* A toast sliding down into place (Final mix's #toast). */
+  --animate-toast-in: toast-in 350ms ease-out both;
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -98,6 +136,12 @@
   @keyframes grow-x {
     from {
       transform: scaleX(0);
+    }
+  }
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(-30px);
     }
   }
   @keyframes board-arrow-draw {
@@ -185,15 +229,41 @@
   --glass-border: oklch(0 0 0 / 10%);
   --glass-panel: oklch(1 0 0 / 55%);
   --glass-bar: oklch(0.985 0.004 100 / 75%);
+  /* Panels (Final mix's .pane and .tile:hover, research design §33): a thin border, and on hover
+     a lighter fill, a stronger border and a 4px lift. */
+  --panel-border: oklch(0 0 0 / 10%);
+  --panel-hover: oklch(1 0 0 / 75%);
+  --panel-hover-border: oklch(0 0 0 / 22%);
+  /* Focus: Final mix's 3px outline 2px away, near-black here because white would not show (§33.13). */
+  --focus: #141833;
+  /* The top bar: the current page is the white pill with a 1px ring in the mark orange (§33.13). */
+  --nav-hover: oklch(0 0 0 / 6%);
+  --nav-current: #ffffff;
+  --nav-current-ring: #b9400c;
   /* Buttons (the owner's choice, #208): primary is a white pill with one thin edge; secondary is
-     glass with the dark theme's orange tint (#f97316). Text is the foreground on both. */
-  --button-primary: oklch(1 0 0);
+     glass with the dark theme's orange tint (#f97316). Text is the foreground on both. A selected
+     choice is the white pill too (§33.13). */
+  --button-primary: #ffffff;
   --button-primary-border: oklch(0 0 0 / 14%);
   --button-primary-hover: color-mix(in oklab, #f97316 8%, oklch(1 0 0));
   --button-primary-foreground: var(--foreground);
   --button-secondary: color-mix(in oklab, #f97316 18%, var(--glass));
   --button-secondary-border: color-mix(in oklab, #f97316 45%, var(--glass-border));
   --button-secondary-hover: color-mix(in oklab, #f97316 30%, var(--glass));
+  --button-selected: #ffffff;
+  --button-selected-border: oklch(0 0 0 / 14%);
+  /* Switch: Final mix's 42×24 track and white knob; on in the mark orange (§33.13). */
+  --switch-on: #b9400c;
+  --switch-off: oklch(0 0 0 / 50%);
+  --switch-knob: #ffffff;
+  /* Text inputs (Final mix's 12px-radius field). */
+  --field: oklch(1 0 0 / 70%);
+  --field-border: oklch(0 0 0 / 19%);
+  /* Warning box and toast: Final mix's shapes on light glass, the warning with an orange edge. */
+  --warning: oklch(1 0 0 / 60%);
+  --warning-border: #b9400c;
+  --toast: oklch(1 0 0 / 95%);
+  --toast-border: oklch(0 0 0 / 14%);
   /* Background glows, blue top-left and orange bottom-right: as bold as in the dark theme (the
      owner's choice, #208). */
   --glow-start: oklch(0.62 0.19 265 / 40%);
@@ -211,6 +281,26 @@
   --model-oss-tint: #4dc1a4;
   --model-other: #6f7287;
   --model-other-tint: #a9abba;
+  /* Solid Model fills (research design §33.5), the same in both themes: the scoreboard slabs and
+     the Experiment cards' badges. Each pair is checked in tokens.test.ts: white on #3f63e0 5.2:1,
+     #141833 on #f97316 6.2:1, on #00a888 5.8:1; every pair at least 4.5:1. The text's contrast is
+     against the fill, not the page, so one set serves both themes. */
+  --model-gpt-fill: #3f63e0;
+  --model-gpt-fill-text: #ffffff;
+  --model-gpt-tint-fill: #8ca1ec;
+  --model-gpt-tint-fill-text: #141833;
+  --model-llama-fill: #f97316;
+  --model-llama-fill-text: #141833;
+  --model-llama-tint-fill: #fbb27e;
+  --model-llama-tint-fill-text: #141833;
+  --model-oss-fill: #00a888;
+  --model-oss-fill-text: #141833;
+  --model-oss-tint-fill: #7ee0c8;
+  --model-oss-tint-fill-text: #141833;
+  --model-other-fill: #8a8fb0;
+  --model-other-fill-text: #141833;
+  --model-other-tint-fill: #c3c6dc;
+  --model-other-tint-fill-text: #141833;
   /* Game board marks: the same in both themes, apart from the accent and chart colours. */
   --board-last-move: oklch(0.85 0.15 95 / 55%);
   --board-ghost-arrow: oklch(0.6 0.22 25 / 45%);
@@ -264,17 +354,38 @@
   --on-move-good: #ffffff;
   --glass: oklch(1 0 0 / 8%);
   --glass-border: oklch(1 0 0 / 18%);
-  --glass-panel: oklch(1 0 0 / 7%);
+  /* Final mix's values from here on (docs/reviews/2026-12-13-final-mix-diff.md, T, S and B). */
+  --glass-panel: #ffffff12;
   --glass-bar: oklch(0.26 0.07 275 / 75%);
-  /* Buttons: primary is glass with the orange tint, secondary plain glass; text is the
-     foreground (white on solid orange fails AA). */
-  --button-primary: color-mix(in oklab, var(--primary) 18%, var(--glass));
-  --button-primary-border: color-mix(in oklab, var(--primary) 45%, var(--glass-border));
-  --button-primary-hover: color-mix(in oklab, var(--primary) 30%, var(--glass));
+  --panel-border: #ffffff26;
+  --panel-hover: #ffffff1e;
+  --panel-hover-border: #ffffff50;
+  --focus: #ffffff;
+  /* The current page: an orange outline on orange 22% (Final mix's #bar .nav.on). */
+  --nav-hover: #ffffff14;
+  --nav-current: #f9731638;
+  --nav-current-ring: #f97316a0;
+  /* Buttons: the main one in Final mix's orange (.btn.key), the plain one glass (.btn), a selected
+     choice white (.btn.on). Text is the foreground (white on solid orange fails AA). */
+  --button-primary: #f9731633;
+  --button-primary-border: #f9731690;
+  --button-primary-hover: #f9731655;
   --button-primary-foreground: var(--foreground);
-  --button-secondary: var(--glass);
-  --button-secondary-border: var(--glass-border);
-  --button-secondary-hover: color-mix(in oklab, var(--foreground) 10%, var(--glass));
+  --button-secondary: #ffffff14;
+  --button-secondary-border: #ffffff30;
+  --button-secondary-hover: #ffffff28;
+  --button-selected: #ffffff38;
+  --button-selected-border: #ffffff30;
+  /* Switch (.sw): the white knob carries the contrast against the page. */
+  --switch-on: #c9560a;
+  --switch-off: #ffffff30;
+  --switch-knob: #ffffff;
+  --field: #0e122b90;
+  --field-border: #ffffff30;
+  --warning: #f9731626;
+  --warning-border: #f9731680;
+  --toast: #2b3269;
+  --toast-border: #ffffff40;
   --glow-start: oklch(0.55 0.22 268 / 40%);
   --glow-end: oklch(0.7 0.19 45 / 32%);
   /* Model colours: all six together pass the CVD check (worst pair ΔE 9.0) and the
@@ -314,12 +425,80 @@
   backdrop-filter: blur(12px);
 }
 
-/* Glass panel: the airy surface screens are built from (prototype "Final mix"). */
+/* A selected choice (Final mix's .btn.on): white, not the main button's orange. */
+@utility glass-selected {
+  background-color: var(--button-selected);
+  border-color: var(--button-selected-border);
+  color: var(--foreground);
+  backdrop-filter: blur(12px);
+}
+
+/* Glass panel: the airy surface screens are built from (Final mix's .pane). Its padding is the
+   panel's own (`p-5.5`, 22px); 20px (`gap-5`) between panels. */
 @utility glass-panel {
   background-color: var(--glass-panel);
-  border: 1px solid var(--glass-border);
+  border: 1px solid var(--panel-border);
   border-radius: calc(var(--radius) * 2.4);
   backdrop-filter: blur(16px);
+}
+
+/* A panel that opens something (Final mix's .tile:hover): a lighter fill, a stronger border and a
+   4px lift; no lift with reduced motion. */
+@utility panel-hover {
+  transition:
+    background-color 0.2s,
+    border-color 0.2s,
+    transform 0.2s;
+  &:hover {
+    background-color: var(--panel-hover);
+    border-color: var(--panel-hover-border);
+    transform: translateY(-4px);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+    &:hover {
+      transform: none;
+    }
+  }
+}
+
+/* The current page in the top bar: an orange outline on an orange tint (dark), the white pill
+   with an orange ring (light). */
+@utility nav-current {
+  background-color: var(--nav-current);
+  box-shadow: inset 0 0 0 1px var(--nav-current-ring);
+  color: var(--foreground);
+}
+
+/* Focus (Final mix): a 3px outline 2px away from the control. `outline-none` elsewhere on the
+   element does not hide it, being less specific. `focus-outline-within` marks a card whose
+   covering link has the focus. */
+@utility focus-outline {
+  &:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+/* Inside a scrolling strip, where an outline outside the control would be clipped (the Turn strip). */
+@utility focus-outline-inset {
+  &:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: -3px;
+  }
+}
+@utility focus-outline-within {
+  &:has(:focus-visible) {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+
+/* Final mix's warning box (.warn). */
+@utility warning-box {
+  background-color: var(--warning);
+  border: 1px solid var(--warning-border);
+  border-radius: 14px;
+  padding: 12px 16px;
 }
 
 /* The top bar: a more opaque glass, so the page scrolling under it never hurts its text. */
@@ -338,7 +517,13 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
+  }
+  /* Every focus looks the same (Final mix): a 3px outline 2px away. A control that sets
+     `outline-none` brings it back with `focus-outline`. */
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
   }
   /* The playback speed of a Move on the Game board, which the board-* animations divide by. */
   [data-speed='2'] {

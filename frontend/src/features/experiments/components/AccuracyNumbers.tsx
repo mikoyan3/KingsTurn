@@ -45,7 +45,7 @@ export function AccuracyNumbers({
                     // An Agent that plays itself has the same Game twice.
                     key={`${gameId}-${String(index)}`}
                     to={`/games/${gameId}`}
-                    className="rounded-sm underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                    className="rounded-sm underline underline-offset-4 outline-none focus-outline"
                   >
                     {`Game ${String(number)}: ${formatDecimal(accuracy, 1)}`}
                   </Link>

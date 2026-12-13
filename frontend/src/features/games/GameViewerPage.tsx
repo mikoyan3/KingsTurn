@@ -121,7 +121,7 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
   }
 
   return (
-    <section data-fit-screen className="flex flex-col gap-3 fit:h-full">
+    <section data-fit-screen className="flex flex-col gap-5 fit:h-full">
       <h1 className="sr-only">{`${game.white_agent.name} vs ${game.black_agent.name}`}</h1>
       <Scoreboard game={game} agents={agents} />
       {/* Announces the chosen move, so stepping with ← / → is heard, not only seen. Silent while
@@ -131,7 +131,7 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
       </p>
       {/* A narrow window stacks these in source order: board, controls and strip, Agents. A window the
           screen fits in (`fit`) puts the board between the Agents, as large as the height allows. */}
-      <div className="grid min-h-0 grid-cols-2 gap-3 max-sm:grid-cols-1 fit:flex-1 fit:grid-cols-[minmax(15rem,1fr)_min(46vw,calc(100svh_-_20.5rem))_minmax(15rem,1fr)] fit:grid-rows-[minmax(0,1fr)_auto]">
+      <div className="grid min-h-0 grid-cols-2 gap-5 max-sm:grid-cols-1 fit:flex-1 fit:grid-cols-[minmax(15rem,1fr)_min(46vw,calc(100svh_-_21.5rem))_minmax(15rem,1fr)] fit:grid-rows-[minmax(0,1fr)_auto]">
         <div className="col-span-full flex items-center justify-center fit:col-span-1 fit:col-start-2 fit:row-start-1 fit:[container-type:size]">
           <div className="w-full max-w-[32rem] fit:w-[min(100cqw,100cqh)] fit:max-w-none">
             <PlaybackBoard game={game} moves={moves} playback={playback} bestMove={bestMove} />
@@ -194,7 +194,7 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
                     <select
                       value={evaluationSet.id}
                       onChange={(event) => setChosenSet(event.target.value)}
-                      className="h-8 rounded-md border bg-background px-2 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                      className="h-8 rounded-md border bg-background px-2 focus-outline"
                     >
                       {[...sets].reverse().map((set) => (
                         <option key={set.id} value={set.id}>
@@ -213,7 +213,7 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
               />
               {shown && (
                 <Collapsible open={technicalOpen} onOpenChange={setTechnicalOpen}>
-                  <CollapsibleTrigger className="group flex items-center gap-1 rounded-md text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
+                  <CollapsibleTrigger className="group flex items-center gap-1 rounded-md text-sm text-muted-foreground outline-none hover:text-foreground focus-outline">
                     <ChevronRight
                       aria-hidden="true"
                       className="size-4 transition-transform group-data-[state=open]:rotate-90 motion-reduce:transition-none"

@@ -67,7 +67,7 @@ export function TurnStrip({
                 tabIndex={index === Math.max(selected, 0) ? 0 : -1}
                 onClick={() => onSelect(index)}
                 className={cn(
-                  'flex size-full cursor-pointer rounded-sm border border-transparent p-0.5 outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+                  'flex size-full cursor-pointer rounded-sm border border-transparent p-0.5 outline-none hover:bg-foreground/10 focus-outline-inset',
                   index === selected && 'border-foreground bg-foreground/15',
                 )}
               >

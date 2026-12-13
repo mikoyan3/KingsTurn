@@ -6,7 +6,7 @@ import { formatSpend } from '@/shared/lib/format.ts'
 
 /**
  * The Game queue at a glance (product design §3, #26): the running Game, how many wait, the spend
- * so far, why the queue is held at a Spending cap (#27), and the "Stop after current Game"
+ * so far, why the queue is held at a Spending cap (#27), and the "Stop after the current game"
  * control. Opened from the Game queue in the top bar on every screen (`QueueMenu`, #208).
  */
 export function QueueStatusLine(): ReactElement | null {
@@ -41,11 +41,11 @@ export function QueueStatusLine(): ReactElement | null {
           </Link>
         </span>
       ) : (
-        <span>No Game running</span>
+        <span>No game running</span>
       )}
       <span>{`${queued} queued`}</span>
       <span>{`${formatSpend(Number(spend))} spent`}</span>
-      {stopping && <span role="status">Stopping after current Game</span>}
+      {stopping && <span role="status">Stopping after the current game</span>}
       {heldReason !== null && <span role="status">{`Queue held: ${heldReason}`}</span>}
       <Button
         size="sm"
@@ -53,7 +53,7 @@ export function QueueStatusLine(): ReactElement | null {
         disabled={control.isPending}
         onClick={() => control.mutate(!stopping)}
       >
-        {stopping ? 'Resume queue' : 'Stop after current Game'}
+        {stopping ? 'Resume queue' : 'Stop after the current game'}
       </Button>
       {control.isError && (
         <span role="alert" className="text-destructive">

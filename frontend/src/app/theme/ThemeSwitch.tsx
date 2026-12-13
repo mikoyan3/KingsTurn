@@ -11,7 +11,8 @@ const OPTIONS: readonly { choice: ThemeChoice; label: string; Icon: LucideIcon }
 ]
 
 /**
- * Light / dark / system, as three toggle buttons in one glass pill (product design §11). The icons
+ * Light / dark / system, as three toggle buttons in one glass pill (product design §11, kept by
+ * research design §33.1 in Final mix's colours). The icons
  * carry the look; each button's name is its word, shown as a tooltip and read by screen readers.
  */
 export function ThemeSwitch(): ReactElement {
@@ -34,8 +35,9 @@ export function ThemeSwitch(): ReactElement {
             setChoice(option)
           }}
           className={cn(
-            'grid size-8 place-items-center rounded-full text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50',
-            choice === option && 'glass-primary text-foreground',
+            'grid size-8 place-items-center rounded-full border border-transparent text-muted-foreground transition-colors outline-none hover:text-foreground focus-outline',
+            // The chosen theme is a selected choice: white, as in Final mix (research design §33.1).
+            choice === option && 'glass-selected text-foreground',
           )}
         >
           <Icon aria-hidden="true" className="size-4" />

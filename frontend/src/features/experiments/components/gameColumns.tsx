@@ -20,7 +20,7 @@ export const gameColumns: DataTableColumns<MatchGame> = column.columns([
     cell: (info) => (
       <Link
         to={`/games/${info.row.original.game.id}`}
-        className="underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="underline underline-offset-4 focus-outline"
       >
         {`Game ${String(info.getValue())}`}
       </Link>

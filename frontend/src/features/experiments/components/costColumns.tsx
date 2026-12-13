@@ -83,10 +83,7 @@ export const gameCostColumns: DataTableColumns<GameCost> = game.columns([
     enableSorting: false,
     meta: { isRowHeader: true, cellClassName: 'tabular-nums font-normal' },
     cell: (info) => (
-      <Link
-        to={`/games/${info.getValue()}`}
-        className="underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-      >
+      <Link to={`/games/${info.getValue()}`} className="underline underline-offset-4 focus-outline">
         {`Game ${info.row.index + 1}`}
       </Link>
     ),

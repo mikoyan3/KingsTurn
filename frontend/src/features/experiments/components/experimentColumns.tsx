@@ -20,7 +20,7 @@ export const experimentColumns: DataTableColumns<Experiment> = column.columns([
     cell: (info) => (
       <Link
         to={`/experiments/${info.row.original.id}`}
-        className="underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="underline-offset-4 hover:underline focus-outline"
       >
         {info.getValue()}
       </Link>

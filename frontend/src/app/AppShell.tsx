@@ -1,41 +1,41 @@
-import {
-  ChartColumn,
-  Cpu,
-  FlaskConical,
-  House,
-  SlidersHorizontal,
-  Wallet,
-  type LucideIcon,
-} from 'lucide-react'
 import type { ReactElement } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
 import { QueueMenu } from '@/features/queue'
 import { cn } from '@/shared/lib/utils.ts'
 import { ApiStatus } from './ApiStatus.tsx'
+import {
+  CompareIcon,
+  ExperimentsIcon,
+  HomeIcon,
+  ModelsIcon,
+  SetupsIcon,
+  SpendingIcon,
+  type NavIcon,
+} from './navIcons.tsx'
 import { ThemeSwitch } from './theme/ThemeSwitch.tsx'
 
 interface Screen {
   to: string
   label: string
-  Icon: LucideIcon
+  Icon: NavIcon
   /** Whether this screen's link is the current one for `path`. */
   current: (path: string) => boolean
 }
 
 /** Top-level screens (product design §2, §11), in the top bar's order. */
 const SCREENS: readonly Screen[] = [
-  { to: '/', label: 'Home', Icon: House, current: (path) => path === '/' },
+  { to: '/', label: 'Home', Icon: HomeIcon, current: (path) => path === '/' },
   {
     to: '/experiments',
     label: 'Experiments',
-    Icon: FlaskConical,
+    Icon: ExperimentsIcon,
     // An Experiment and its Games live under Experiments.
     current: (path) => /^\/(experiments|games)(\/|$)/.test(path),
   },
-  { to: '/compare', label: 'Compare', Icon: ChartColumn, current: under('/compare') },
-  { to: '/harnesses', label: 'AI setups', Icon: SlidersHorizontal, current: under('/harnesses') },
-  { to: '/models', label: 'Models', Icon: Cpu, current: under('/models') },
-  { to: '/spending', label: 'Spending', Icon: Wallet, current: under('/spending') },
+  { to: '/compare', label: 'Compare', Icon: CompareIcon, current: under('/compare') },
+  { to: '/harnesses', label: 'AI setups', Icon: SetupsIcon, current: under('/harnesses') },
+  { to: '/models', label: 'Models', Icon: ModelsIcon, current: under('/models') },
+  { to: '/spending', label: 'Spending', Icon: SpendingIcon, current: under('/spending') },
 ]
 
 function under(prefix: string): (path: string) => boolean {
@@ -55,7 +55,7 @@ function TopBar(): ReactElement {
       <div className="flex h-14 items-center gap-2 overflow-x-auto px-4 lg:gap-4 lg:px-7">
         <Link
           to="/"
-          className="mr-2 shrink-0 rounded-md font-heading text-xl font-bold tracking-tight outline-none focus-visible:ring-3 focus-visible:ring-ring/50 lg:mr-6"
+          className="mr-2 shrink-0 rounded-md font-heading text-xl font-bold tracking-tight outline-none focus-outline lg:mr-6"
         >
           KingsTurn
         </Link>
@@ -70,8 +70,10 @@ function TopBar(): ReactElement {
                     aria-current={active ? 'page' : undefined}
                     title={label}
                     className={cn(
-                      'flex items-center gap-2 rounded-full border border-transparent px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-nav-hover hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50',
-                      active && 'glass-primary text-foreground',
+                      'flex items-center gap-2 rounded-[10px] px-3 py-1.5 text-sm transition-colors outline-none focus-outline',
+                      active
+                        ? 'nav-current text-foreground'
+                        : 'text-muted-foreground hover:bg-nav-hover hover:text-foreground',
                     )}
                   >
                     <Icon aria-hidden="true" className="size-4 shrink-0" />
@@ -101,10 +103,12 @@ export function AppShell(): ReactElement {
   return (
     <div className="group/shell flex min-h-svh flex-col fit:has-data-fit-screen:h-svh">
       <TopBar />
-      <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-8 max-lg:group-has-data-fit-screen/shell:px-4 max-lg:group-has-data-fit-screen/shell:py-4 fit:group-has-data-fit-screen/shell:min-h-0 fit:group-has-data-fit-screen/shell:max-w-screen-2xl fit:group-has-data-fit-screen/shell:py-3">
+      {/* Final mix's page (research design §33): up to 1520px with 28px each side, so 1384px of
+          content at 1440px; 14px each side in a narrow window. */}
+      <main className="mx-auto w-full max-w-380 flex-1 px-7 py-6 max-lg:px-3.5 max-lg:group-has-data-fit-screen/shell:py-4 fit:group-has-data-fit-screen/shell:min-h-0 fit:group-has-data-fit-screen/shell:py-3">
         <Outlet />
       </main>
-      <footer className="mx-auto w-full max-w-7xl px-6 pb-4 fit:group-has-data-fit-screen/shell:max-w-screen-2xl fit:group-has-data-fit-screen/shell:pb-2">
+      <footer className="mx-auto w-full max-w-380 px-7 pb-4 max-lg:px-3.5 fit:group-has-data-fit-screen/shell:pb-2">
         <ApiStatus />
       </footer>
     </div>

@@ -165,7 +165,7 @@ function infrastructureEntry(event: InfrastructureEvent): Entry {
 function TimelineEntry({ summary, children }: { summary: string; children: ReactNode }) {
   return (
     <Collapsible className="rounded-lg border">
-      <CollapsibleTrigger className="group flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+      <CollapsibleTrigger className="group flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm outline-none focus-outline">
         <ChevronRight
           aria-hidden="true"
           className="size-4 shrink-0 transition-transform group-data-[state=open]:rotate-90"

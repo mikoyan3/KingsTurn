@@ -182,6 +182,19 @@ Rules:
 - Meet WCAG 2.1 AA contrast. Never rely on colour alone: move classes always show their symbol.
 - Run `design:accessibility-review` on new screens.
 
+## Words on screen
+
+- **Sentence case** (research design §33.3): a capital only at the start of a heading, label, button or
+  sentence. Glossary terms are lower case inside a sentence on screen: "6 of 10 games played", "3 turns behind
+  the real game", "Your experiments", "Stop after the current game". Names keep their spelling: Model names,
+  AI setup names, "KingsTurn".
+- Use Final mix's words where it has them: "Watch the game", "See the match", "illegal try", "The referee is
+  reviewing the game".
+- Where a plain word replaces a glossary term, wrap it in `Term` with the exact term ("illegal try" opens
+  "Exact term: Illegal move attempt"). A lower-cased term ("game" for Game) needs no `Term`.
+- Code, the API, tests' fixtures, the docs and the thesis keep the capitals and terms of `CONTEXT.md`. Tests
+  query the words the screen shows.
+
 ## Formats
 
 - Dates in the UI: **DD-MM-YYYY** (e.g. 03-12-2026), with times as 24-hour HH:mm. Use one shared
@@ -212,14 +225,27 @@ differs from the docs, the docs win.
 - **Fonts** (bundled from npm, never loaded from another site): `font-heading` Bricolage Grotesque
   (h1–h3 get it automatically), `font-sans` Hanken Grotesk for text, `font-scoreboard` Barlow
   Condensed only on scoreboards.
-- **Surfaces:** `glass-panel` for screen panels (airy, large radius), `glass-bar` for the top bar,
-  `glass` for status chips, `glass-primary` / `glass-secondary` for buttons, the current page and a
-  selected option. `Page` already puts a screen's content on a panel. Menus and popovers over
-  content use a near-opaque `bg-popover/95` so text behind never shows through.
-- **Buttons** are pills with one thin edge (`Button`). `default` is the primary one (light: white;
-  dark: orange-tinted glass); `outline` and `secondary` the secondary one (light: orange-tinted
-  glass; dark: plain glass); `glass` a plain status chip. The colours are the `--button-*` tokens.
-  Text is always the foreground colour: white on orange fails AA.
+- **Surfaces** (Final mix, #251): `glass-panel` with `p-5.5` (22px) for each block of a screen, 20px
+  (`gap-5`) between panels; add `panel-hover` to a panel that opens something (lighter fill, border,
+  4px lift). `Page` gives the h1 only: it puts nothing around the whole page, so each block that needs
+  glass is its own panel. Pages are up to 1384px of content (`AppShell`). `glass-bar` for the top bar,
+  `glass` for status chips, `nav-current` for the current page, `glass-selected` for a selected choice.
+  Menus and popovers over content use a near-opaque `bg-popover/95` so text behind never shows through.
+- **Buttons** are pills with one thin edge (`Button`). `default` is the main one (light: white;
+  dark: Final mix's orange); `outline` and `secondary` the plain one (light: orange-tinted glass;
+  dark: white 8%); `glass` a plain status chip. A toggle sets `aria-pressed` and turns white by
+  itself; don't switch its variant. The colours are the `--button-*` tokens. Text is always the
+  foreground colour: white on orange fails AA.
+- **Controls:** shadcn `Switch`, `Input`, `Textarea` and `NativeSelect` already have Final mix's look
+  (42×24 switch, 12px fields). A range is `Range` (`shared/components`) with a word under each end; a
+  warning is `Warning` (a note); a short confirmation or refusal is a toast: `useToast()` (announced as
+  a status, gone after 2.6 s).
+- **Focus:** every control shows a 3px outline 2px away (`--focus`: white in dark, `#141833` in light).
+  A control with `outline-none` adds `focus-outline`; a card whose covering link takes the focus uses
+  `focus-outline-within`; a control inside a scrolling strip, where an outside outline is clipped,
+  `focus-outline-inset`. Never a `focus-visible:ring-*`.
+- **Model fills** (scoreboard slabs, badges): `bg-model-<m>-fill` with `text-model-<m>-fill-text`, a
+  second Agent's `-tint-fill` / `-tint-fill-text`; the same in both themes (research design §33.5).
 - **Contrast on glass:** text must reach 4.5:1 over the lightest real background behind it, which is
   the middle of a glow, not the plain page. The measured values are in the comment at the top of
   `index.css`; re-measure when a token, a glow or a glass opacity changes.
@@ -231,7 +257,8 @@ differs from the docs, the docs win.
   Agent's name with its colour (light-theme tints are below 3:1); a word or icon, not the colour,
   says who plays White. Validate any change with the `dataviz` validator in both themes.
 - **Top bar:** one link per page with an icon and a name; add a new page to `SCREENS` in
-  `AppShell.tsx`. The Game queue and the theme switch stay at its right end on every page.
+  `AppShell.tsx`, with a 24-unit line icon in `app/navIcons.tsx` (Final mix's style: stroke 1.8,
+  drawn at 16px). The Game queue and the theme switch stay at its right end on every page.
 - **Motion** (product design §11.17): panels glide (React `ViewTransition`), numbers count, bars grow,
   and nothing else moves without a reason. A number that changes counts with `useCountedNumber`
   (first render at once; whole steps; a match score through `CountedMatchScore`). A bar grows from its

@@ -27,7 +27,7 @@ export function OverviewTiles(content: Readonly<TileContent>): ReactElement {
   return (
     <ul
       aria-label="Overview"
-      className="grid gap-4 md:grid-cols-2 lg:min-h-[calc(100svh-21rem)] lg:grid-cols-3 lg:grid-rows-2"
+      className="grid gap-5 md:grid-cols-2 lg:min-h-[calc(100svh-21rem)] lg:grid-cols-3 lg:grid-rows-2"
     >
       {tiles.map(({ slug, topic, title }) => (
         <li key={slug} className={cn('min-w-0', slug === 'ahead' && 'md:row-span-2')}>
@@ -35,7 +35,7 @@ export function OverviewTiles(content: Readonly<TileContent>): ReactElement {
             <div
               role="group"
               aria-label={topic}
-              className="glass-panel relative flex h-full flex-col gap-4 p-5 transition-transform hover:-translate-y-0.5 has-[h2_a:focus-visible]:ring-3 has-[h2_a:focus-visible]:ring-ring/50 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+              className="glass-panel panel-hover relative flex h-full flex-col gap-4 p-5.5 has-[h2_a:focus-visible]:outline-3 has-[h2_a:focus-visible]:outline-offset-2 has-[h2_a:focus-visible]:outline-focus"
             >
               <div className="flex items-start gap-3">
                 <div className="min-w-0 flex-1">

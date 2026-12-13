@@ -50,7 +50,7 @@ export function DataTable<TData extends RowData>({
                     <button
                       type="button"
                       onClick={header.column.getToggleSortingHandler()}
-                      className="inline-flex items-center gap-1 rounded-sm font-medium hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      className="inline-flex items-center gap-1 rounded-sm font-medium hover:text-foreground focus-outline"
                     >
                       <table.FlexRender header={header} />
                       {sorted === 'desc' ? (
