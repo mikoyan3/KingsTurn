@@ -180,7 +180,8 @@ describe('Game viewer playback', () => {
 
     expect(atTwo).toBeLessThan(atOne)
     expect(atFour).toBeLessThan(atTwo)
-  })
+    // It replays the whole Game three times: ~13 s alone on a Windows laptop, too close to 15 s.
+  }, 30_000)
 
   it('draws an Illegal move attempt in red during its step only', async () => {
     serveSnapshots(recordedGame)
