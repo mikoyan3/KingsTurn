@@ -1,6 +1,7 @@
 import { type QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { lazy, Suspense, type ReactElement } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router'
+import { ComparePage } from '@/features/compare'
 import { ExperimentDetailPage, ExperimentsPage, NewExperimentPage } from '@/features/experiments'
 import { HarnessesPage } from '@/features/harness-versions'
 import { HomePage } from '@/features/home'
@@ -8,7 +9,6 @@ import { ModelsPage } from '@/features/models'
 import { SpendingPage } from '@/features/spending'
 import { ScreenErrorBoundary } from '@/shared/components/ScreenErrorBoundary.tsx'
 import { AppShell } from './AppShell.tsx'
-import { ComparePage } from './placeholders/ComparePage.tsx'
 
 // The Game viewer brings Recharts, react-chessboard and chess.js: load it only when a Game is opened,
 // so the other screens do not download them (issue #129). Only a dynamic import, here and on Home, may
