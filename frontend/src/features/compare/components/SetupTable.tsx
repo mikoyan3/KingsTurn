@@ -1,7 +1,7 @@
 import { useId, type ReactElement } from 'react'
 import { cn } from '@/shared/lib/utils.ts'
 import { agentLabel, choiceColour, type Choice } from '../selection.ts'
-import { differencesText, differs, SETTINGS, type Setting } from '../setup.ts'
+import { differencesText, differs, promptLines, SETTINGS, type Setting } from '../setup.ts'
 
 /** The column header of a choice: its colour, its Model and setup, and its Experiment. */
 export function ChoiceHeader({
@@ -87,9 +87,48 @@ function SettingRow({
             setting.kind === 'prompt' && 'font-mono text-xs whitespace-pre-wrap',
           )}
         >
-          {setting.value(choice)}
+          {setting.kind === 'prompt' ? (
+            <Prompt setting={setting} choice={choice} choices={choices} />
+          ) : (
+            setting.value(choice)
+          )}
         </td>
       ))}
     </tr>
   )
+}
+
+/** A prompt in full, one line per line; a line another prompt lacks is marked "≠" and in words. */
+function Prompt({
+  setting,
+  choice,
+  choices,
+}: Readonly<{ setting: Setting; choice: Choice; choices: readonly Choice[] }>): ReactElement {
+  return (
+    <>
+      {keyedLines(promptLines(setting, choice, choices)).map(({ key, line, differs: marked }) =>
+        marked ? (
+          <mark key={key} className="block rounded-sm bg-accent px-1 text-accent-foreground">
+            <span aria-hidden="true">≠ </span>
+            <span className="sr-only">Differs: </span>
+            {line}
+          </mark>
+        ) : (
+          <span key={key} className="block px-1">
+            {line || ' '}
+          </span>
+        ),
+      )}
+    </>
+  )
+}
+
+/** Keys from each line's content and how often it came before, so repeated lines stay apart. */
+function keyedLines<Line extends { line: string }>(lines: readonly Line[]) {
+  const seen = new Map<string, number>()
+  return lines.map((entry) => {
+    const count = seen.get(entry.line) ?? 0
+    seen.set(entry.line, count + 1)
+    return { ...entry, key: `${entry.line}#${String(count)}` }
+  })
 }

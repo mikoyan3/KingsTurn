@@ -80,6 +80,25 @@ export function differs(setting: Setting, choices: readonly Choice[]): boolean {
   return new Set(choices.map(setting.value)).size > 1
 }
 
+/**
+ * A prompt's lines, each marked when another choice's prompt lacks it. Lines are compared whole,
+ * so a reworded line is marked in both prompts; with several choices this stays readable where a
+ * line-by-line diff of two would not.
+ */
+export function promptLines(
+  setting: Setting,
+  choice: Choice,
+  choices: readonly Choice[],
+): { line: string; differs: boolean }[] {
+  const others = choices
+    .filter(({ key }) => key !== choice.key)
+    .map((other) => new Set(setting.value(other).split('\n')))
+  return setting
+    .value(choice)
+    .split('\n')
+    .map((line) => ({ line, differs: others.some((lines) => !lines.has(line)) }))
+}
+
 /** "4 settings differ", "1 setting differs", "No setting differs". */
 export function differencesText(count: number): string {
   if (count === 0) return 'No setting differs'

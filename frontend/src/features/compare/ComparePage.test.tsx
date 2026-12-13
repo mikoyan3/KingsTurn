@@ -152,6 +152,22 @@ describe('Compare', () => {
     expect(differing).toEqual(['System prompt', 'Tools', 'Asked to explain', 'Temperature'])
   })
 
+  it('shows each prompt in full and marks the lines the others lack', async () => {
+    serveTwoExperiments()
+    open(`/compare?agent=${baseline.id}.${WHITE.id}&agent=${toolsTrial.id}.${GPT_TOOLS.id}`)
+
+    const setup = await screen.findByRole('table', { name: 'What differs' })
+    const row = within(setup)
+      .getByRole('rowheader', { name: /^System prompt/ })
+      .closest('tr')
+    if (row === null) throw new Error('No System prompt row')
+    const [baselinePrompt, toolsPrompt] = within(row).getAllByRole('cell')
+    expect(baselinePrompt).toHaveTextContent(/^You are playing chess\.$/)
+    expect(toolsPrompt).toHaveTextContent(
+      /^You are playing chess\.\s*≠ Differs: Test a move before you play it\.$/,
+    )
+  })
+
   it('compares the first four when the address names more, and says so', async () => {
     const played = { ...fresh, games: { ...fresh.games, finished: 1 } }
     server.use(
