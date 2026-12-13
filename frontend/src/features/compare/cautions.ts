@@ -10,15 +10,19 @@ import { agentLabel } from './selection.ts'
 
 /** The cautions for `played`, in words; empty when there is nothing to be careful about. */
 export function cautions(played: readonly PlayedChoice[]): string[] {
-  const opponents = new Set(played.map((entry) => opponentsOf(entry, played)))
   return [
     ...fewGames(played),
-    ...(opponents.size > 1
+    ...(facedDifferentOpponents(played)
       ? [
           'They faced different opponents, so a gap between them can come from the opponents rather than from the Agents.',
         ]
       : []),
   ]
+}
+
+/** Whether the choices faced different opponents; the title then states no finding (owner, 2026-12-13). */
+export function facedDifferentOpponents(played: readonly PlayedChoice[]): boolean {
+  return new Set(played.map((entry) => opponentsOf(entry, played))).size > 1
 }
 
 /**

@@ -268,6 +268,14 @@ describe('Compare', () => {
     )
   })
 
+  it('keeps the title neutral when the Agents faced different opponents', async () => {
+    serveTwoExperiments()
+    open(`/compare?agent=${baseline.id}.${WHITE.id}&agent=${toolsTrial.id}.${BLACK.id}`)
+
+    await screen.findByRole('list', { name: 'Read with care' })
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Compare$/)
+  })
+
   it('does not call two Agents that played each other opponents of different Agents', async () => {
     serveTwoExperiments()
     open(`/compare?agent=${toolsTrial.id}.${GPT_TOOLS.id}&agent=${toolsTrial.id}.${BLACK.id}`)

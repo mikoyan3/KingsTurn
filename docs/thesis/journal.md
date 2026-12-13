@@ -56,9 +56,9 @@ on one shared branch and worktree; each agent committed only its own paths.
 
 **Open questions:**
 
-- Should differing opponents also make the title neutral? Today the finding is stated and the warning stands
-  beside it, because the careful-wording rules of spec #207 only ask for "so far" below 5 Games and neutrality
-  when a number is missing.
+- *Settled by the owner the same day:* differing opponents make the title neutral (research design §26). The
+  careful-wording rules of spec #207 had only asked for "so far" below 5 Games and neutrality when a number is
+  missing, so the first build still stated the finding beside the warning.
 - "Few Games" counts finished Games; "so far" in the title counts judged Games. The two can disagree for a while
   after a Game ends.
 - When an Agent's Turns all ended without a Move, the API sends a `null` cost per Move, which the page reads as
@@ -94,8 +94,8 @@ shared branch; commits were built from a temporary index holding only this ticke
 
 **Open questions:**
 
-- Should "Spending cap" also get a plainer word ("limit", as the prototype has)? It is kept because the Cost tile,
-  the Spending page and the estimate already use it consistently.
+- *Settled by the owner:* "Spending cap" stays on screen rather than the prototype's "limit", for consistency with
+  the Cost tile, the Spending page, the estimate and the glossary (research design §26).
 - The buttons "New version from this" and "Export JSON" keep "version": an AI setup has versions. Judge in use.
 
 ---

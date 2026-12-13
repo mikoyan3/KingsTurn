@@ -10,7 +10,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 - Compare: choose 2 to 4 Agents from any Experiments and see their prompts, Tools and settings side by side, with the
   number of differences and each differing row marked in words, then how they played (finished Games, Accuracy, best
   or great moves, Illegal move attempts, model time per Turn, cost per Move). No Ratings; a warning for fewer than
-  5 finished Games or different opponents; missing numbers shown as missing; the choice kept in the address (#223).
+  5 finished Games or different opponents, and a neutral title when the opponents differ; missing numbers shown as missing; the choice kept in the address (#223).
 
 - The remaining pages speak plainly (#224): a Harness version is an "AI setup" on screen (top bar, its page, the
   comparison, the new-Experiment form), the Experiments list shows each Agent as its Model and AI setup, and a plain

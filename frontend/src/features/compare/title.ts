@@ -2,9 +2,10 @@
  * The Compare screen's title (#223): its main finding, written by the fixed rules for careful wording
  * (spec #207), never by a Model. It names who plays more accurately, by the gap the verdict and
  * the Experiment's play quality use; below 5 judged Games it says "so far"; while a choice's
- * Accuracy is missing it is neutral.
+ * Accuracy is missing, or when the choices faced different opponents, it is neutral.
  */
 import { withCare } from '@/features/experiments'
+import { facedDifferentOpponents } from './cautions.ts'
 import { EVEN_ACCURACY_GAP } from '@/shared/lib/evenlyMatched.ts'
 import type { PlayedChoice } from './play.ts'
 import { agentLabel, type Choice } from './selection.ts'
@@ -19,6 +20,7 @@ export function compareTitle(played: readonly PlayedChoice[]): string {
   })
   const [first, second] = known.sort((a, b) => b.accuracy - a.accuracy)
   if (!first || !second || known.length < played.length) return NEUTRAL_TITLE
+  if (facedDifferentOpponents(played)) return NEUTRAL_TITLE
   // An Experiment does not say whose Games await the Referee, so all of them may be this Agent's.
   const judged = Math.min(
     ...known.map(({ entry }) => (entry.row?.games ?? 0) - entry.awaitingReferee),

@@ -1170,9 +1170,16 @@ computed per Move or Turn, but still depend on the opponents, hence the warning.
   reused in two Experiments is the same opponent in both. Two chosen Agents of one Experiment that played each
   other count as facing "each other", so a direct match-up is not flagged.
 - **The title's finding is Accuracy** (who plays more accurately, "evenly matched" under 2 points), worded with
-  "so far" below 5 judged Games and neutral while an Accuracy is missing. It is stated even when the opponents
-  differ; the warning stands beside it. *Open question for the owner:* should differing opponents also make the
-  title neutral?
+  "so far" below 5 judged Games and neutral while an Accuracy is missing.
+- **Different opponents make the title neutral** (decided by the owner on 2026-12-13). Accuracy depends on whom an
+  Agent played, so a gap between Agents that faced different opponents is not a finding the title may state; the
+  numbers and the warning stay on the page. *Rejected:* stating the finding with the warning beside it, which put
+  the claim in the most prominent place and the reason to doubt it in a smaller one.
+
+**On-screen words kept (#224, owner, 2026-12-13):** "Spending cap" stays on screen, although the prototype says
+"limit", because the Cost tile, the Spending page and the estimate already use it, and the glossary term and the
+screen word then match. *Rejected:* "limit" on screen with "Spending cap" in a tooltip, for one more pair of words to
+map.
 
 ## 27. The viewer's pace is not the Model's
 
