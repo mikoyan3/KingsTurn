@@ -276,6 +276,15 @@ describe('Compare', () => {
     expect(screen.queryByRole('list', { name: 'Read with care' })).not.toBeInTheDocument()
   })
 
+  it('titles the page with who plays more accurately, from 5 finished Games on', async () => {
+    serveTwoExperiments()
+    open(`/compare?agent=${toolsTrial.id}.${GPT_TOOLS.id}&agent=${toolsTrial.id}.${BLACK.id}`)
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'gpt-test plays more accurately' }),
+    ).toBeInTheDocument()
+  })
+
   it('compares the first four when the address names more, and says so', async () => {
     const played = { ...fresh, games: { ...fresh.games, finished: 1 } }
     server.use(

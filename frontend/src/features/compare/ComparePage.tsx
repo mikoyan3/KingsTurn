@@ -9,6 +9,7 @@ import { PlayTable } from './components/PlayTable.tsx'
 import { SetupTable } from './components/SetupTable.tsx'
 import { playedChoices } from './play.ts'
 import { CHOICE_PARAM, MAX_CHOICES, MIN_CHOICES, readChoices, type Choice } from './selection.ts'
+import { compareTitle, NEUTRAL_TITLE } from './title.ts'
 
 /**
  * Compare (#223, research design §26): 2 to 4 Agents from any Experiments, what differs in their
@@ -51,6 +52,8 @@ function Comparison({ experiments }: Readonly<{ experiments: readonly Experiment
   const chosen = new Set(choices.map(({ key }) => key))
   const enough = choices.length >= MIN_CHOICES
   const results = useResultsOf(enough ? experimentsOf(choices) : [])
+  const played =
+    enough && results.status === 'success' ? playedChoices(choices, results.results) : null
   // A fifth choice is refused with a reason, never silently (#223).
   const [refused, setRefused] = useState(false)
 
@@ -68,7 +71,7 @@ function Comparison({ experiments }: Readonly<{ experiments: readonly Experiment
   }
 
   return (
-    <Page title="Compare">
+    <Page title={played ? compareTitle(played) : NEUTRAL_TITLE}>
       {problems.length > 0 && (
         <p role="alert" className="text-sm">
           {problems.join(' ')}
@@ -81,18 +84,17 @@ function Comparison({ experiments }: Readonly<{ experiments: readonly Experiment
           : guidance(choices.length)}
       </p>
       {enough && <SetupTable choices={choices} />}
-      {enough && <Play choices={choices} results={results} />}
+      {played && <PlayTable played={played} />}
+      {enough && !played && <ResultsState results={results} />}
     </Page>
   )
 }
 
-/** How the chosen Agents played, once their Experiments' results are in. */
-function Play({
-  choices,
-  results,
-}: Readonly<{ choices: readonly Choice[]; results: ResultsByExperiment }>): ReactElement {
+/** Why "How they played" is not shown yet: its results are loading or could not be read. */
+function ResultsState({ results }: Readonly<{ results: ResultsByExperiment }>): ReactElement {
   switch (results.status) {
     case 'pending':
+    case 'success':
       return (
         <p role="status" className="text-sm text-muted-foreground">
           Loading how they played…
@@ -100,8 +102,6 @@ function Play({
       )
     case 'error':
       return <p role="alert">The results could not be loaded: {results.message}</p>
-    case 'success':
-      return <PlayTable played={playedChoices(choices, results.results)} />
     default:
       return unreachable(results)
   }
