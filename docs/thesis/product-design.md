@@ -874,3 +874,35 @@ effect on play where the choice is made, and the change list shows that the prot
 **Rejected:** locking the protocol to `text` while the switch is on (the spec asks for the sentence under both
 protocols, and ADR-0007 keeps the protocol a researcher's choice); free text for the sentence (it is fixed and
 versioned, so every Model gets the same words).
+
+### 11.15 The remaining pages in plain words, as built (#224)
+
+**Decision:**
+
+- **"AI setup" on screen:** the top bar's page, its heading, the list, the comparison and the new-Experiment form call a
+  Harness version an "AI setup". Its route (`/harnesses`), the code and the API keep their names. The buttons "New
+  version from this" and "Export JSON" keep theirs: a new version of a setup is still a version.
+- **An Agent is its Model and setup:** the Experiments list shows each Agent on its own line as "Model · AI setup"
+  instead of its stored name; the Experiment's "Agents and setups" drawer still lists the names.
+- **Exact terms in a tooltip:** a plain word that stands for a term of `CONTEXT.md` is a dotted-underlined button
+  (`Term`). Its tooltip ("Exact term: Harness version.", with an optional sentence) opens when the word is reached by
+  keyboard, pointed at with a mouse, or tapped, and closes with Escape, on leaving it, or with a second tap. While
+  open it describes the word to a screen reader. It is used on the AI setups page, the new-Experiment form and two
+  Models columns ("How it asks for Tools" for Tool-call protocol, "Last check" for Model-access check). A sorting
+  column heading cannot hold one, because it is a button already, so "Tier" keeps its name.
+- **Every load error says what to do next:** "… could not be loaded[: the API's reason]. Check that the API is
+  running, then reload the page." (`LoadError`). Empty states say where to start: Spending links to "Create an
+  Experiment"; the comparison asks for two setups and says what it will show.
+- **Form errors stand at their field:** the Spending cap and the Game pairs of the new-Experiment form show what is
+  wrong under the field and announce it as the field's error message; "Still needed" stays at the Create button.
+- **The estimate names both Spending caps and their spend** before anything is created or queued, in the foreground
+  colour, on the new-Experiment form and the "Queue Game pairs" form alike.
+
+**Why:**
+
+- **A tooltip that only opens on hover** reaches neither keyboard nor touch users, and the reader needs the exact term
+  to match the screen with the thesis.
+- **The Model and setup are what an Agent is;** its stored name is a label someone typed and may not say either.
+
+**Rejected:** Radix's tooltip (opens on hover and focus, not on a tap); a popover dialog for one line of text (moves
+the focus away from the word); renaming the route to `/ai-setups` (the code keeps the terms of `CONTEXT.md`).

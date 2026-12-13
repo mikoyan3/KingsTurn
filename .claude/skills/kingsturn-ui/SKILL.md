@@ -7,11 +7,32 @@ description: Conventions for building KingsTurn frontend UI with shadcn/ui, Tail
 
 Stack (ADR-0014): **shadcn/ui** (Radix primitives + Tailwind CSS), **TanStack Query** for server state,
 **TanStack Table** for tables, **Recharts** via shadcn's chart components, **react-chessboard** (MIT).
-Product decisions: `docs/thesis/product-design.md`. Vocabulary: `CONTEXT.md` (use its terms in UI text
-and code: Experiment, Agent, Harness version, Turn, Strike…).
+Product decisions: `docs/thesis/product-design.md`. Vocabulary: `CONTEXT.md` (use its terms in code,
+API and docs: Experiment, Agent, Harness version, Turn, Strike…; on screen see "Words on screen").
 
 **Redesign agreed on 2026-12-10:** where this file differs from product design §11 (words on screen, theme,
 fonts, board arrows, Results views), §11 wins. Update the rule here in the PR that builds the change.
+
+## Words on screen (product design §11, §11.15)
+
+The reader has basic chess and AI knowledge. Plain words come first; the exact term is one focus or tap away.
+
+- **A Harness version is an "AI setup" on screen** (page name, headings, labels, options, messages). Code,
+  routes (`/harnesses`), the API and the thesis keep "Harness version".
+- **An Agent is shown as its Model and setup** ("gpt-4.1-mini · baseline v1"), not by its stored name alone.
+- Other `CONTEXT.md` terms stay where a reader can follow them (Experiment, Game pair, Spending cap, Opening
+  suite, Price table, Tier). Where a plain word replaces one, wrap it in `Term`
+  (`shared/components/Term.tsx`): `<Term exact="Tool-call protocol" note="…">How it asks for Tools</Term>`.
+  Its tooltip opens on keyboard focus, mouse hover and tap; never use a hover-only tooltip or a `title` for a
+  term. A sorting column heading is a button already, so it cannot hold a `Term`.
+- **States say what to do next.** Loading: `role="status"`, "Loading the …". Error: `LoadError`
+  (`shared/components/LoadError.tsx`): "… could not be loaded[: reason]. Check that the API is running, then
+  reload the page." Empty: what is missing and where to start (a link when there is a page for it).
+- **Form errors stand at their field:** a visible message under the field, `aria-invalid` and
+  `aria-errormessage` pointing at it; a summary ("Still needed: …") may sit at the submit button as well.
+- **Money before spending:** any form that creates or queues Games shows the estimate against both Spending
+  caps and what each has spent (`EstimateLine`) before its button is pressed.
+- Raw data and real names (Tools, deployments, JSON) sit behind "Technical details" or in a `Term`.
 
 ## Layout: feature folders
 
