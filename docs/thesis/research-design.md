@@ -1175,6 +1175,8 @@ computed per Move or Turn, but still depend on the opponents, hence the warning.
   Agent played, so a gap between Agents that faced different opponents is not a finding the title may state; the
   numbers and the warning stay on the page. *Rejected:* stating the finding with the warning beside it, which put
   the claim in the most prominent place and the reason to doubt it in a smaller one.
+- **Changing the choice rewrites the address** from the compared choices, so Agents the address named beyond 4,
+  or that were unknown, are dropped then; the alert explained them when the page opened.
 
 **On-screen words kept (#224, owner, 2026-12-13):** "Spending cap" stays on screen, although the prototype says
 "limit", because the Cost tile, the Spending page and the estimate already use it, and the glossary term and the
