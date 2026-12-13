@@ -244,6 +244,20 @@ describe('Compare', () => {
     ])
   })
 
+  it('warns when an Agent has finished fewer than 5 Games', async () => {
+    serveTwoExperiments()
+    open(`/compare?agent=${baseline.id}.${WHITE.id}&agent=${toolsTrial.id}.${GPT_TOOLS.id}`)
+
+    const warnings = await screen.findByRole('list', { name: 'Read with care' })
+    expect(
+      within(warnings)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      'gpt-test, baseline v1 in Baseline has finished only 3 Games, so its numbers can still change a lot.',
+    ])
+  })
+
   it('compares the first four when the address names more, and says so', async () => {
     const played = { ...fresh, games: { ...fresh.games, finished: 1 } }
     server.use(

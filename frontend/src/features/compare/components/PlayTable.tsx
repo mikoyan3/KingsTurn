@@ -1,4 +1,6 @@
+import { TriangleAlert } from 'lucide-react'
 import { useId, type ReactElement } from 'react'
+import { cautions } from '../cautions.ts'
 import { MEASURES, type PlayedChoice, type Shown } from '../play.ts'
 import { ChoiceHeader } from './SetupTable.tsx'
 
@@ -11,6 +13,7 @@ export function PlayTable({ played }: Readonly<{ played: readonly PlayedChoice[]
       <h2 id={headingId} className="text-lg font-semibold">
         How they played
       </h2>
+      <Cautions played={played} />
       <div className="overflow-x-auto">
         <table aria-labelledby={headingId} className="w-full table-fixed text-sm tabular-nums">
           <thead>
@@ -40,6 +43,26 @@ export function PlayTable({ played }: Readonly<{ played: readonly PlayedChoice[]
         </table>
       </div>
     </section>
+  )
+}
+
+/** What to keep in mind before reading the numbers; nothing when there is nothing to say. */
+function Cautions({ played }: Readonly<{ played: readonly PlayedChoice[] }>) {
+  const headingId = useId()
+  const notes = cautions(played)
+  if (notes.length === 0) return null
+  return (
+    <div className="rounded-md border border-ring p-3 text-sm">
+      <h3 id={headingId} className="flex items-center gap-2 font-medium">
+        <TriangleAlert aria-hidden="true" className="size-4" />
+        Read with care
+      </h3>
+      <ul aria-labelledby={headingId} className="mt-1 list-disc pl-6">
+        {notes.map((note) => (
+          <li key={note}>{note}</li>
+        ))}
+      </ul>
+    </div>
   )
 }
 
