@@ -1,6 +1,6 @@
 import { useId, useState, type ReactElement } from 'react'
 import { type DiffRow, type HarnessDiff, type HarnessVersion, useHarnessDiff } from '../api.ts'
-import { fieldLabel } from '../fieldLabels.ts'
+import { explanationText, fieldLabel } from '../fieldLabels.ts'
 import { Label } from '@/shared/ui/label.tsx'
 import { NativeSelect, NativeSelectOption } from '@/shared/ui/native-select.tsx'
 import { toolName } from '@/shared/lib/toolNames.ts'
@@ -96,7 +96,11 @@ function ToolDiffTable({ left, right, tools }: Readonly<HarnessDiff>) {
   )
 }
 
-function display(value: string | number | null): string {
+/** A setting's value as the table shows it: the Explanation in words (#222), others as served. */
+function display(field: string, value: string | number | null): string {
+  if (field === 'explanation_sentence_version' && typeof value !== 'string') {
+    return explanationText(value)
+  }
   return value === null ? '—' : String(value)
 }
 
@@ -177,8 +181,8 @@ export function HarnessComparison({
                     {fieldLabel(setting.field)}
                     {setting.changed && <span className="sr-only"> (changed)</span>}
                   </th>
-                  <td className="tabular-nums">{display(setting.left)}</td>
-                  <td className="tabular-nums">{display(setting.right)}</td>
+                  <td className="tabular-nums">{display(setting.field, setting.left)}</td>
+                  <td className="tabular-nums">{display(setting.field, setting.right)}</td>
                 </tr>
               ))}
             </tbody>

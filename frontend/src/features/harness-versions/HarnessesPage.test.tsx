@@ -618,6 +618,60 @@ describe('Harnesses', () => {
     ).toEqual(['3', '5'])
   })
 
+  it('previews the prompt with the Explanation sentence when it is asked for', async () => {
+    const sentence = 'With each move, write one or two sentences explaining why you chose it.'
+    let sent: unknown
+    server.use(
+      http.post('/api/harness-versions/preview', async ({ request }) => {
+        sent = await request.json()
+        return HttpResponse.json({
+          fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2',
+          system_prompt: `${v2.system_prompt}\n${sentence}\n\nYou call tools by writing a tool call block`,
+          turn_message: 'Position (FEN): rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b',
+          function_names: [],
+        })
+      }),
+    )
+    const { user } = await openForm('native-bare-v2')
+
+    await user.click(explanationSwitch())
+    await user.click(screen.getByRole('button', { name: 'Preview' }))
+
+    const shown = await screen.findByRole('region', { name: 'Preview' })
+    expect(within(shown).getByLabelText('System prompt sent')).toHaveTextContent(sentence)
+    expect(sent).toMatchObject({ tool_call_protocol: 'text', explanation_sentence_version: 1 })
+  })
+
+  it('compares the Explanation setting in words', async () => {
+    const explained = { ...v2, explanation_sentence_version: 1, tool_call_protocol: 'text' }
+    server.use(
+      http.get(`/api/harness-versions/${v1.id}/diff/${v2.id}`, () =>
+        HttpResponse.json({
+          left: v1,
+          right: explained,
+          texts: [],
+          tools: [],
+          settings: [
+            { field: 'explanation_sentence_version', left: null, right: 1, changed: true },
+          ],
+        }),
+      ),
+    )
+    const user = userEvent.setup()
+    openHarnesses()
+
+    await user.selectOptions(await screen.findByLabelText('Compare'), v1.id)
+    await user.selectOptions(screen.getByLabelText('with'), v2.id)
+
+    const settings = await screen.findByRole('table', { name: 'Settings' })
+    const row = within(settings).getByRole('row', { name: /Explanation/ })
+    expect(
+      within(row)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent),
+    ).toEqual(['not asked', 'asked with sentence 1'])
+  })
+
   it('shows that the comparison is loading', async () => {
     server.use(
       http.get(`/api/harness-versions/${v1.id}/diff/${v2.id}`, async () => {
