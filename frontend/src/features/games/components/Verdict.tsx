@@ -1,5 +1,5 @@
 import { LoaderCircle } from 'lucide-react'
-import type { ReactElement } from 'react'
+import { lazy, Suspense, type ReactElement } from 'react'
 import { MOVE_CLASSES } from '@/shared/lib/moveClasses.ts'
 import { unreachable } from '@/shared/lib/unreachable.ts'
 import { Button } from '@/shared/ui/button.tsx'
@@ -8,7 +8,14 @@ import type { Game } from '../api/game.ts'
 import { agentsBy, winningSide, type Side } from '../turnFacts.ts'
 import { comparePlay, turningPoint, type JudgedMove } from '../verdict.ts'
 import { ClassMark } from './ClassMark.tsx'
-import { WinningChancesGraph } from './WinningChancesGraph.tsx'
+
+// The chart library loads only once a verdict has a graph to draw: Home loads this feature for its
+// board and must not download it (#225).
+const WinningChancesGraph = lazy(() =>
+  import('./WinningChancesGraph.tsx').then((module) => ({
+    default: module.WinningChancesGraph,
+  })),
+)
 
 type FinishedGame = Extract<Game, { status: 'finished' }>
 
@@ -92,13 +99,16 @@ export function Verdict({
       </div>
       {evaluationSet && evaluationSet.moves.length > 0 && (
         <div className="min-w-0 flex-[1.3]">
-          <WinningChancesGraph
-            evaluationSet={evaluationSet}
-            labels={labels}
-            turningPly={turning?.ply}
-            selectedPly={selectedPly}
-            onSelect={onSelect}
-          />
+          {/* The graph's height while its code loads, so the verdict does not jump. */}
+          <Suspense fallback={<div className="h-24" />}>
+            <WinningChancesGraph
+              evaluationSet={evaluationSet}
+              labels={labels}
+              turningPly={turning?.ply}
+              selectedPly={selectedPly}
+              onSelect={onSelect}
+            />
+          </Suspense>
         </div>
       )}
     </section>
