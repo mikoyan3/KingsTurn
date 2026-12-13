@@ -1,7 +1,10 @@
 import type { ReactElement } from 'react'
-import { Link } from 'react-router'
-import { useExperiments } from '@/features/experiments'
+import { Link, useSearchParams } from 'react-router'
+import { useExperiments, type Experiment } from '@/features/experiments'
 import { Page } from '@/shared/components/Page.tsx'
+import { AgentPicker } from './components/AgentPicker.tsx'
+import { SetupTable } from './components/SetupTable.tsx'
+import { CHOICE_PARAM, MIN_CHOICES, readChoices } from './selection.ts'
 
 /**
  * Compare (#223, research design §26): 2 to 4 Agents from any Experiments, what differs in their
@@ -28,7 +31,28 @@ export function ComparePage(): ReactElement {
   }
   const played = experiments.data.filter(({ games }) => games.finished > 0)
   if (played.length === 0) return <NoResults />
-  return <Page title="Compare" />
+  return <Comparison experiments={played} />
+}
+
+function Comparison({ experiments }: Readonly<{ experiments: readonly Experiment[] }>) {
+  const [params, setParams] = useSearchParams()
+  const keys = params.getAll(CHOICE_PARAM)
+  const { choices } = readChoices(keys, experiments)
+  const chosen = new Set(choices.map(({ key }) => key))
+
+  const toggle = (key: string) => {
+    const next = chosen.has(key)
+      ? choices.filter((choice) => choice.key !== key).map((choice) => choice.key)
+      : [...choices.map((choice) => choice.key), key]
+    setParams(new URLSearchParams(next.map((value) => [CHOICE_PARAM, value])))
+  }
+
+  return (
+    <Page title="Compare">
+      <AgentPicker experiments={experiments} chosen={chosen} onToggle={toggle} />
+      {choices.length >= MIN_CHOICES && <SetupTable choices={choices} />}
+    </Page>
+  )
 }
 
 function NoResults(): ReactElement {
