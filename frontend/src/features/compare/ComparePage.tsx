@@ -1,10 +1,10 @@
-import type { ReactElement } from 'react'
+import { useState, type ReactElement } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useExperiments, type Experiment } from '@/features/experiments'
 import { Page } from '@/shared/components/Page.tsx'
 import { AgentPicker } from './components/AgentPicker.tsx'
 import { SetupTable } from './components/SetupTable.tsx'
-import { CHOICE_PARAM, MIN_CHOICES, readChoices } from './selection.ts'
+import { CHOICE_PARAM, MAX_CHOICES, MIN_CHOICES, readChoices } from './selection.ts'
 
 /**
  * Compare (#223, research design §26): 2 to 4 Agents from any Experiments, what differs in their
@@ -37,22 +37,60 @@ export function ComparePage(): ReactElement {
 function Comparison({ experiments }: Readonly<{ experiments: readonly Experiment[] }>) {
   const [params, setParams] = useSearchParams()
   const keys = params.getAll(CHOICE_PARAM)
-  const { choices } = readChoices(keys, experiments)
+  const found = readChoices(keys, experiments)
+  const choices = found.choices.slice(0, MAX_CHOICES)
+  const problems = [
+    found.unknown.length > 0 && unknownText(found.unknown.length),
+    found.choices.length > MAX_CHOICES &&
+      `The address names ${String(found.choices.length)} Agents; only the first ${String(MAX_CHOICES)} are compared.`,
+  ].filter((problem) => problem !== false)
   const chosen = new Set(choices.map(({ key }) => key))
+  // A fifth choice is refused with a reason, never silently (#223).
+  const [refused, setRefused] = useState(false)
 
   const toggle = (key: string) => {
-    const next = chosen.has(key)
-      ? choices.filter((choice) => choice.key !== key).map((choice) => choice.key)
-      : [...choices.map((choice) => choice.key), key]
+    const adding = !chosen.has(key)
+    if (adding && choices.length >= MAX_CHOICES) {
+      setRefused(true)
+      return
+    }
+    setRefused(false)
+    const next = adding
+      ? [...choices.map((choice) => choice.key), key]
+      : choices.filter((choice) => choice.key !== key).map((choice) => choice.key)
     setParams(new URLSearchParams(next.map((value) => [CHOICE_PARAM, value])))
   }
 
   return (
     <Page title="Compare">
+      {problems.length > 0 && (
+        <p role="alert" className="text-sm">
+          {problems.join(' ')}
+        </p>
+      )}
       <AgentPicker experiments={experiments} chosen={chosen} onToggle={toggle} />
+      <p role="status" className="text-sm text-muted-foreground empty:hidden">
+        {refused
+          ? `You can compare at most ${String(MAX_CHOICES)} Agents. Remove one before you add another.`
+          : guidance(choices.length)}
+      </p>
       {choices.length >= MIN_CHOICES && <SetupTable choices={choices} />}
     </Page>
   )
+}
+
+/** What to do next while too few Agents are chosen; nothing once there are enough. */
+function guidance(chosen: number): string {
+  if (chosen === 0) return 'Choose 2 to 4 Agents to compare.'
+  if (chosen < MIN_CHOICES) return 'Choose at least one more Agent to compare.'
+  return ''
+}
+
+/** That the address names Agents not found, which are left out rather than dropped unsaid. */
+function unknownText(count: number): string {
+  return count === 1
+    ? 'The address names 1 Agent that is in no Experiment with results, so it is left out.'
+    : `The address names ${String(count)} Agents that are in no Experiment with results, so they are left out.`
 }
 
 function NoResults(): ReactElement {

@@ -4,8 +4,14 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
 import { describe, expect, it } from 'vitest'
 import { App } from '@/app/App.tsx'
-import { compareExperiments, toolsTrial, toolsTrialResults } from '@/test/fixtures/compare.ts'
-import { fresh } from '@/test/fixtures/experiments.ts'
+import {
+  compareExperiments,
+  GPT_TOOLS,
+  toolsTrial,
+  toolsTrialResults,
+} from '@/test/fixtures/compare.ts'
+import { baseline, fresh } from '@/test/fixtures/experiments.ts'
+import { BLACK, WHITE } from '@/test/fixtures/game.ts'
 import { server } from '@/test/server.ts'
 
 function open(path: string) {
@@ -70,5 +76,96 @@ describe('Compare', () => {
       'gpt-test, baseline v1in Baseline',
       'gpt-test, tools v2in Tools trial',
     ])
+  })
+
+  it('explains that one Agent is not enough to compare', async () => {
+    serveTwoExperiments()
+    const user = userEvent.setup()
+    open('/compare')
+
+    await user.click(await choice('Tools trial', 'gpt-test, tools v2'))
+
+    expect(within(screen.getByRole('main')).getByRole('status')).toHaveTextContent(
+      'Choose at least one more Agent to compare.',
+    )
+    expect(screen.queryByRole('table', { name: 'What differs' })).not.toBeInTheDocument()
+  })
+
+  it('explains that a fifth Agent cannot be added, and keeps the four', async () => {
+    const played = { ...fresh, games: { ...fresh.games, finished: 1 } }
+    server.use(
+      http.get('/api/experiments', () =>
+        HttpResponse.json([...compareExperiments.filter(({ id }) => id !== fresh.id), played]),
+      ),
+      http.get(`/api/experiments/${toolsTrial.id}/results`, () =>
+        HttpResponse.json(toolsTrialResults),
+      ),
+    )
+    const user = userEvent.setup()
+    open('/compare')
+    for (const [experiment, name] of [
+      ['Baseline', 'gpt-test, baseline v1'],
+      ['Baseline', 'claude-test, baseline v1'],
+      ['Tools trial', 'gpt-test, tools v2'],
+      ['Tools trial', 'claude-test, baseline v1'],
+    ] as const) {
+      await user.click(await choice(experiment, name))
+    }
+
+    await user.click(await choice(fresh.name, 'gpt-test, baseline v1'))
+
+    expect(within(screen.getByRole('main')).getByRole('status')).toHaveTextContent(
+      'You can compare at most 4 Agents. Remove one before you add another.',
+    )
+    expect(await choice(fresh.name, 'gpt-test, baseline v1')).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+    const setup = screen.getByRole('table', { name: 'What differs' })
+    expect(within(setup).getAllByRole('columnheader')).toHaveLength(5)
+  })
+
+  it('says so when the address names an Agent it cannot find, and compares the rest', async () => {
+    serveTwoExperiments()
+    const unknown = `${baseline.id}.00000000-0000-4000-8000-00000000dead`
+    open(
+      `/compare?agent=${baseline.id}.${WHITE.id}&agent=${unknown}&agent=${toolsTrial.id}.${GPT_TOOLS.id}`,
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The address names 1 Agent that is in no Experiment with results, so it is left out.',
+    )
+    const setup = screen.getByRole('table', { name: 'What differs' })
+    expect(within(setup).getAllByRole('columnheader')).toHaveLength(3)
+  })
+
+  it('compares the first four when the address names more, and says so', async () => {
+    const played = { ...fresh, games: { ...fresh.games, finished: 1 } }
+    server.use(
+      http.get('/api/experiments', () =>
+        HttpResponse.json([...compareExperiments.filter(({ id }) => id !== fresh.id), played]),
+      ),
+      http.get(`/api/experiments/${toolsTrial.id}/results`, () =>
+        HttpResponse.json(toolsTrialResults),
+      ),
+    )
+    const keys = [
+      `${baseline.id}.${WHITE.id}`,
+      `${baseline.id}.${BLACK.id}`,
+      `${toolsTrial.id}.${GPT_TOOLS.id}`,
+      `${toolsTrial.id}.${BLACK.id}`,
+      `${fresh.id}.${WHITE.id}`,
+    ]
+    open(`/compare?${keys.map((key) => `agent=${key}`).join('&')}`)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The address names 5 Agents; only the first 4 are compared.',
+    )
+    expect(await choice(fresh.name, 'gpt-test, baseline v1')).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+    const setup = screen.getByRole('table', { name: 'What differs' })
+    expect(within(setup).getAllByRole('columnheader')).toHaveLength(5)
   })
 })
