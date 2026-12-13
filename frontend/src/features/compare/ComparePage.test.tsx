@@ -38,6 +38,18 @@ async function choice(experiment: string, name: string): Promise<HTMLElement> {
   })
 }
 
+/** Each body row of the table called `name`: its header's text, then its cells' text. */
+async function tableRows(name: string): Promise<string[][]> {
+  const table = await screen.findByRole('table', { name })
+  return within(table)
+    .getAllByRole('rowheader')
+    .map((header) => {
+      const row = header.closest('tr')
+      if (row === null) throw new Error(`A row header outside a row in ${name}`)
+      return [header, ...within(row).getAllByRole('cell')].map((cell) => cell.textContent)
+    })
+}
+
 describe('Compare', () => {
   it('says how to get results when no Experiment has a finished Game', async () => {
     server.use(http.get('/api/experiments', () => HttpResponse.json([fresh])))
@@ -188,6 +200,21 @@ describe('Compare', () => {
       ['Play a move', 'See the board', 'List legal moves'],
       ['Play a move', 'See the board', 'Test a move'],
     ])
+  })
+
+  it('sets how they played side by side, without a Rating', async () => {
+    serveTwoExperiments()
+    open(`/compare?agent=${baseline.id}.${WHITE.id}&agent=${toolsTrial.id}.${GPT_TOOLS.id}`)
+
+    expect(await tableRows('How they played')).toEqual([
+      ['Finished Games', '3', '6'],
+      ['Accuracy', '72.5', '80.0'],
+      ['Best or great moves', '50.0%', '40.0%'],
+      ['Illegal move attempts per 100 Turns', '83.3', '2.5'],
+      ['Model time per Turn', '8 ms', '2.4 s'],
+      ['Cost per Move', '$0.0001', '— price not known'],
+    ])
+    expect(screen.queryByText(/rating/i)).not.toBeInTheDocument()
   })
 
   it('compares the first four when the address names more, and says so', async () => {

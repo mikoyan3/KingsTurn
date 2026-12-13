@@ -2,9 +2,13 @@ import { useState, type ReactElement } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useExperiments, type Experiment } from '@/features/experiments'
 import { Page } from '@/shared/components/Page.tsx'
+import { unreachable } from '@/shared/lib/unreachable.ts'
+import { useResultsOf, type ResultsByExperiment } from './api.ts'
 import { AgentPicker } from './components/AgentPicker.tsx'
+import { PlayTable } from './components/PlayTable.tsx'
 import { SetupTable } from './components/SetupTable.tsx'
-import { CHOICE_PARAM, MAX_CHOICES, MIN_CHOICES, readChoices } from './selection.ts'
+import { playedChoices } from './play.ts'
+import { CHOICE_PARAM, MAX_CHOICES, MIN_CHOICES, readChoices, type Choice } from './selection.ts'
 
 /**
  * Compare (#223, research design §26): 2 to 4 Agents from any Experiments, what differs in their
@@ -45,6 +49,8 @@ function Comparison({ experiments }: Readonly<{ experiments: readonly Experiment
       `The address names ${String(found.choices.length)} Agents; only the first ${String(MAX_CHOICES)} are compared.`,
   ].filter((problem) => problem !== false)
   const chosen = new Set(choices.map(({ key }) => key))
+  const enough = choices.length >= MIN_CHOICES
+  const results = useResultsOf(enough ? experimentsOf(choices) : [])
   // A fifth choice is refused with a reason, never silently (#223).
   const [refused, setRefused] = useState(false)
 
@@ -74,9 +80,36 @@ function Comparison({ experiments }: Readonly<{ experiments: readonly Experiment
           ? `You can compare at most ${String(MAX_CHOICES)} Agents. Remove one before you add another.`
           : guidance(choices.length)}
       </p>
-      {choices.length >= MIN_CHOICES && <SetupTable choices={choices} />}
+      {enough && <SetupTable choices={choices} />}
+      {enough && <Play choices={choices} results={results} />}
     </Page>
   )
+}
+
+/** How the chosen Agents played, once their Experiments' results are in. */
+function Play({
+  choices,
+  results,
+}: Readonly<{ choices: readonly Choice[]; results: ResultsByExperiment }>): ReactElement {
+  switch (results.status) {
+    case 'pending':
+      return (
+        <p role="status" className="text-sm text-muted-foreground">
+          Loading how they played…
+        </p>
+      )
+    case 'error':
+      return <p role="alert">The results could not be loaded: {results.message}</p>
+    case 'success':
+      return <PlayTable played={playedChoices(choices, results.results)} />
+    default:
+      return unreachable(results)
+  }
+}
+
+/** Each choice's Experiment, once each, in the choices' order. */
+function experimentsOf(choices: readonly Choice[]): Experiment[] {
+  return [...new Map(choices.map(({ experiment }) => [experiment.id, experiment])).values()]
 }
 
 /** What to do next while too few Agents are chosen; nothing once there are enough. */
