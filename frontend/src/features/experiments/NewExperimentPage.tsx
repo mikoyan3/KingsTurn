@@ -11,6 +11,7 @@ import { useHarnessVersions } from '@/features/harness-versions'
 import { useModels } from '@/features/models'
 import { zNewExperimentEstimateRequest, zNewExperimentRequest } from '@/shared/api/contract.ts'
 import { Page } from '@/shared/components/Page.tsx'
+import { Term } from '@/shared/components/Term.tsx'
 import { Button } from '@/shared/ui/button.tsx'
 import { Input } from '@/shared/ui/input.tsx'
 import { Label } from '@/shared/ui/label.tsx'
@@ -60,7 +61,7 @@ export function NewExperimentPage(): ReactElement {
   const missing = [
     ...(name.trim() === '' ? ['a name'] : []),
     ...(rows.some((row) => row.model === '' || row.harnessVersionId === '')
-      ? ['a Model and a Harness version for every Agent']
+      ? ['a Model and an AI setup for every Agent']
       : []),
     ...(openingSuite.trim() === '' ? ['an Opening suite'] : []),
     ...(capValid ? [] : [`a Spending cap above $0 and at most $${MAX_CAP_USD}`]),
@@ -96,7 +97,12 @@ export function NewExperimentPage(): ReactElement {
         </div>
 
         <fieldset className="flex flex-col gap-3">
-          <legend className="mb-1 text-sm font-medium">Agents (Model × Harness version)</legend>
+          <legend className="mb-1 text-sm font-medium">
+            Agents: each is a Model playing with an{' '}
+            <Term exact="Harness version" note="Its prompt, its Tools and its limits.">
+              AI setup
+            </Term>
+          </legend>
           {rows.map((row, index) => {
             const n = index + 1
             return (
@@ -119,9 +125,7 @@ export function NewExperimentPage(): ReactElement {
                   </NativeSelect>
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <Label
-                    htmlFor={`agent-${row.key}-harness`}
-                  >{`Harness version of Agent ${n}`}</Label>
+                  <Label htmlFor={`agent-${row.key}-harness`}>{`AI setup of Agent ${n}`}</Label>
                   <NativeSelect
                     id={`agent-${row.key}-harness`}
                     value={row.harnessVersionId}
@@ -129,7 +133,7 @@ export function NewExperimentPage(): ReactElement {
                       updateRow(row.key, { harnessVersionId: e.target.value })
                     }}
                   >
-                    <NativeSelectOption value="">Choose a Harness version</NativeSelectOption>
+                    <NativeSelectOption value="">Choose an AI setup</NativeSelectOption>
                     {versions.data?.map((version) => (
                       <NativeSelectOption key={version.id} value={version.id}>
                         {version.name}
@@ -173,7 +177,8 @@ export function NewExperimentPage(): ReactElement {
           </div>
           {(models.isError || versions.isError) && (
             <p role="alert" className="text-sm text-destructive">
-              The Models or Harness versions could not be loaded, so no Agent can be picked.
+              The Models or AI setups could not be loaded, so no Agent can be picked. Check that the
+              API is running, then reload the page.
             </p>
           )}
         </fieldset>

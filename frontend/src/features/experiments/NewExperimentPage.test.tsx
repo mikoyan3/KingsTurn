@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
 import { describe, expect, it } from 'vitest'
@@ -45,10 +45,10 @@ async function fillTwoAgents() {
   const user = userEvent.setup()
   await user.type(await screen.findByLabelText('Name'), 'Harness v1 vs v2')
   await user.selectOptions(await screen.findByLabelText('Model of Agent 1'), 'gpt-4.1-mini')
-  await user.selectOptions(screen.getByLabelText('Harness version of Agent 1'), v1.name)
+  await user.selectOptions(screen.getByLabelText('AI setup of Agent 1'), v1.name)
   await user.click(screen.getByRole('button', { name: 'Add Agent' }))
   await user.selectOptions(screen.getByLabelText('Model of Agent 2'), 'gpt-oss-120b')
-  await user.selectOptions(screen.getByLabelText('Harness version of Agent 2'), v2.name)
+  await user.selectOptions(screen.getByLabelText('AI setup of Agent 2'), v2.name)
   const cap = screen.getByLabelText('Spending cap (USD)')
   await user.clear(cap)
   await user.type(cap, '5')
@@ -97,8 +97,23 @@ describe('New Experiment', () => {
 
     expect(create).toBeDisabled()
     expect(create).toHaveAccessibleDescription(
-      'Still needed: a name, a Model and a Harness version for every Agent.',
+      'Still needed: a name, a Model and an AI setup for every Agent.',
     )
+  })
+
+  it('picks each Agent as a Model and an AI setup, with the exact term one focus away', async () => {
+    const user = userEvent.setup()
+    openNewExperiment()
+
+    const agents = await screen.findByRole('group', { name: /^Agents/ })
+    expect(within(agents).getByLabelText('AI setup of Agent 1')).toHaveDisplayValue(
+      'Choose an AI setup',
+    )
+    await user.click(screen.getByLabelText('Name'))
+    await user.tab()
+
+    expect(within(agents).getByRole('button', { name: 'AI setup' })).toHaveFocus()
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Exact term: Harness version.')
   })
 
   it('says why the API refused the Experiment', async () => {
