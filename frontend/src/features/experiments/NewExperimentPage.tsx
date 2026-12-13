@@ -236,9 +236,11 @@ export function NewExperimentPage(): ReactElement {
                 setPairs(e.target.value)
               }}
             />
+            {/* Pairs only feed the estimate, never the Experiment: a wrong number holds back the
+                estimate, not Create, and the words say so. */}
             {!pairsValid && (
               <span id="experiment-pairs-error" className="text-xs font-medium text-destructive">
-                {`Enter a whole number from 1 to ${MAX_PAIRS}.`}
+                {`No estimate until this is a whole number from 1 to ${MAX_PAIRS}.`}
               </span>
             )}
           </div>

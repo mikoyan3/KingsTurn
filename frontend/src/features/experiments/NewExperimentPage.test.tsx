@@ -132,7 +132,28 @@ describe('New Experiment', () => {
     await user.type(pairs, '0')
 
     expect(cap).toHaveAccessibleErrorMessage('Enter an amount above $0 and at most $1000.')
-    expect(pairs).toHaveAccessibleErrorMessage('Enter a whole number from 1 to 50.')
+    expect(pairs).toHaveAccessibleErrorMessage(
+      'No estimate until this is a whole number from 1 to 50.',
+    )
+  })
+
+  it('creates the Experiment while the Game pairs are wrong, since they only feed the estimate', async () => {
+    answerEstimates()
+    const created = acceptCreation()
+    openNewExperiment()
+
+    const user = await fillTwoAgents()
+    const pairs = screen.getByLabelText('Game pairs per pairing (estimate)')
+    await user.clear(pairs)
+    await user.type(pairs, '0')
+
+    expect(pairs).toHaveAccessibleErrorMessage(
+      'No estimate until this is a whole number from 1 to 50.',
+    )
+    await user.click(screen.getByRole('button', { name: 'Create Experiment' }))
+    expect(await screen.findByRole('heading', { level: 1, name: fresh.name })).toBeInTheDocument()
+    expect(created).toHaveLength(1)
+    expect(created[0]).not.toHaveProperty('pairs')
   })
 
   it('says why the API refused the Experiment', async () => {
