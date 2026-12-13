@@ -1,4 +1,6 @@
 import { useId, type ReactElement } from 'react'
+import { CUSTOM_TOOL_SET, inToolOrder, toolName } from '@/shared/lib/toolNames.ts'
+import { unreachable } from '@/shared/lib/unreachable.ts'
 import { cn } from '@/shared/lib/utils.ts'
 import { agentLabel, choiceColour, type Choice } from '../selection.ts'
 import { differencesText, differs, promptLines, SETTINGS, type Setting } from '../setup.ts'
@@ -87,14 +89,50 @@ function SettingRow({
             setting.kind === 'prompt' && 'font-mono text-xs whitespace-pre-wrap',
           )}
         >
-          {setting.kind === 'prompt' ? (
-            <Prompt setting={setting} choice={choice} choices={choices} />
-          ) : (
-            setting.value(choice)
-          )}
+          <SettingValue setting={setting} choice={choice} choices={choices} />
         </td>
       ))}
     </tr>
+  )
+}
+
+function SettingValue({
+  setting,
+  choice,
+  choices,
+}: Readonly<{ setting: Setting; choice: Choice; choices: readonly Choice[] }>): ReactElement {
+  switch (setting.kind) {
+    case 'prompt':
+      return <Prompt setting={setting} choice={choice} choices={choices} />
+    case 'tools':
+      return <ToolList harness={choice.agent.harness_version} />
+    case 'text':
+      return <>{setting.value(choice)}</>
+    default:
+      return unreachable(setting.kind)
+  }
+}
+
+/**
+ * Every Tool offered, by its plain name (the exact one on hover), and whether they are a preset or
+ * a custom choice (ADR-0036): two custom choices are told apart by the names, not the label.
+ */
+function ToolList({
+  harness,
+}: Readonly<{ harness: Choice['agent']['harness_version'] }>): ReactElement {
+  return (
+    <>
+      <ul className="flex flex-col">
+        {inToolOrder(harness.tools).map((tool) => (
+          <li key={tool} title={tool}>
+            {toolName(tool)}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1 text-xs text-muted-foreground">
+        {harness.tool_set === CUSTOM_TOOL_SET ? 'Custom choice' : `Preset ${harness.tool_set}`}
+      </p>
+    </>
   )
 }
 

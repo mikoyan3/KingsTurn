@@ -168,6 +168,28 @@ describe('Compare', () => {
     )
   })
 
+  it('lists every Tool by name, so two custom choices can be told apart', async () => {
+    serveTwoExperiments()
+    open(`/compare?agent=${baseline.id}.${WHITE.id}&agent=${toolsTrial.id}.${GPT_TOOLS.id}`)
+
+    const setup = await screen.findByRole('table', { name: 'What differs' })
+    const row = within(setup)
+      .getByRole('rowheader', { name: /^Tools/ })
+      .closest('tr')
+    if (row === null) throw new Error('No Tools row')
+    const tools = within(row)
+      .getAllByRole('list')
+      .map((list) =>
+        within(list)
+          .getAllByRole('listitem')
+          .map((item) => item.textContent),
+      )
+    expect(tools).toEqual([
+      ['Play a move', 'See the board', 'List legal moves'],
+      ['Play a move', 'See the board', 'Test a move'],
+    ])
+  })
+
   it('compares the first four when the address names more, and says so', async () => {
     const played = { ...fresh, games: { ...fresh.games, finished: 1 } }
     server.use(

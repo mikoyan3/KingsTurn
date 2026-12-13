@@ -3,9 +3,10 @@
  * the Experiment's opening suite. A setting differs when its value is not the same for every choice.
  */
 import type { Choice } from './selection.ts'
+import { inToolOrder } from '@/shared/lib/toolNames.ts'
 
-/** How a setting's value is shown: plain text, or a prompt shown in full. */
-export type SettingKind = 'text' | 'prompt'
+/** How a setting's value is shown: plain text, a prompt shown in full, or a list of Tools. */
+export type SettingKind = 'text' | 'prompt' | 'tools'
 
 export type Setting = Readonly<{
   label: string
@@ -33,7 +34,12 @@ export const SETTINGS: readonly Setting[] = [
     kind: 'prompt',
     value: ({ agent }) => agent.harness_version.no_tool_call_reminder,
   },
-  { label: 'Tools', kind: 'text', value: ({ agent }) => agent.harness_version.tools.join(', ') },
+  // Compared as a set, in the Tool server's order; shown as a list of names (`ToolList`).
+  {
+    label: 'Tools',
+    kind: 'tools',
+    value: ({ agent }) => inToolOrder(agent.harness_version.tools).join(', '),
+  },
   {
     label: 'Tool-call protocol',
     kind: 'text',
