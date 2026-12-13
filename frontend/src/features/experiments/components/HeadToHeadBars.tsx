@@ -17,7 +17,10 @@ export function HeadToHeadBars({
             <span className="min-w-0 wrap-anywhere">{first.name}</span>
             <span className="min-w-0 text-right wrap-anywhere">{second.name}</span>
           </p>
-          <div aria-hidden="true" className="flex h-5 gap-0.5 overflow-hidden rounded-full">
+          <div
+            aria-hidden="true"
+            className="flex h-5 origin-left animate-grow-x gap-0.5 overflow-hidden rounded-full motion-reduce:animate-none"
+          >
             <Segment share={record.wins} colour={first.colour} />
             <Segment share={record.draws} colour="var(--chart-5)" />
             <Segment share={record.losses} colour={second.colour} />

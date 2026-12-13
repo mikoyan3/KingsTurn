@@ -5,7 +5,10 @@ export function SpendMeter({ spend, cap }: Readonly<{ spend: number; cap: number
   const percent = cap === 0 ? 0 : Math.min(100, (100 * spend) / cap)
   return (
     <div aria-hidden="true" className="h-2.5 overflow-hidden rounded-full bg-muted">
-      <div className="h-full rounded-full bg-primary" style={{ width: `${String(percent)}%` }} />
+      <div
+        className="h-full origin-left animate-grow-x rounded-full bg-primary transition-[width] duration-700 motion-reduce:animate-none motion-reduce:transition-none"
+        style={{ width: `${String(percent)}%` }}
+      />
     </div>
   )
 }

@@ -47,6 +47,8 @@
   --animate-board-arrow-head: board-arrow-head calc(500ms / var(--board-speed, 1)) ease-out both;
   --animate-board-pulse: board-pulse calc(1000ms / var(--board-speed, 1)) ease-out both;
   --animate-board-ghost: board-ghost calc(1500ms / var(--board-speed, 1)) ease-out both;
+  /* A bar growing from its start when it appears (product design §11, "bars grow"). */
+  --animate-grow-x: grow-x 750ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   --color-model-gpt: var(--model-gpt);
   --color-model-gpt-tint: var(--model-gpt-tint);
   --color-model-llama: var(--model-llama);
@@ -93,6 +95,11 @@
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
 
+  @keyframes grow-x {
+    from {
+      transform: scaleX(0);
+    }
+  }
   @keyframes board-arrow-draw {
     from {
       stroke-dasharray: 1;
