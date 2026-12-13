@@ -3,6 +3,7 @@
 Computed from the Experiment's finished Games each time they are asked for; nothing is stored.
 """
 
+from collections.abc import Iterable
 from decimal import Decimal
 from uuid import UUID
 
@@ -10,7 +11,8 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from kingsturn.adapters.http import problems
-from kingsturn.adapters.http.dependencies import ResultsDep
+from kingsturn.adapters.http.dependencies import LineupDep, ResultsDep
+from kingsturn.adapters.http.model_names import ModelDisplayName, ModelShortName, model_names
 from kingsturn.adapters.http.problems import problem_responses
 from kingsturn.application.experiment_results import (
     HeadToHead,
@@ -20,6 +22,7 @@ from kingsturn.application.experiment_results import (
 )
 from kingsturn.application.ports.experiment_results import ExperimentAgent, MoveNumberPlay
 from kingsturn.domain.game_phases import GamePhase
+from kingsturn.domain.lineup import LineupModel
 from kingsturn.domain.move_quality import MoveClass
 from kingsturn.domain.ratings import Rating
 
@@ -32,10 +35,17 @@ class ResultsAgentResponse(BaseModel):
     id: UUID
     name: str
     model: str = Field(description="The Model it plays with, so no client reads it from the name.")
+    model_display_name: ModelDisplayName
+    model_short_name: ModelShortName
 
     @classmethod
-    def of(cls, agent: ExperimentAgent) -> "ResultsAgentResponse":
-        return cls(id=agent.id, name=agent.name, model=agent.model)
+    def of(cls, agent: ExperimentAgent, lineup: Iterable[LineupModel]) -> "ResultsAgentResponse":
+        return cls(
+            id=agent.id,
+            name=agent.name,
+            model=agent.model,
+            **model_names(agent.model, lineup),
+        )
 
 
 class RatingResponse(BaseModel):
@@ -135,9 +145,9 @@ class LeaderboardRowResponse(BaseModel):
     )
 
     @classmethod
-    def of(cls, row: LeaderboardRow) -> "LeaderboardRowResponse":
+    def of(cls, row: LeaderboardRow, lineup: Iterable[LineupModel]) -> "LeaderboardRowResponse":
         return cls(
-            agent=ResultsAgentResponse.of(row.agent),
+            agent=ResultsAgentResponse.of(row.agent, lineup),
             games=row.record.games,
             wins=row.record.wins,
             draws=row.record.draws,
@@ -199,7 +209,9 @@ class ExperimentResultsResponse(BaseModel):
     "/experiments/{experiment_id}/results",
     responses=problem_responses(problems.NO_SUCH_EXPERIMENT, problems.NO_DATABASE),
 )
-def get_experiment_results(experiment_id: UUID, results: ResultsDep) -> ExperimentResultsResponse:
+def get_experiment_results(
+    experiment_id: UUID, results: ResultsDep, lineup: LineupDep
+) -> ExperimentResultsResponse:
     """The Experiment's leaderboard and head-to-head matrix, from its finished Games.
 
     Ratings are Bradley-Terry fitted to all finished Games at once (a draw is half a win, a
@@ -209,7 +221,7 @@ def get_experiment_results(experiment_id: UUID, results: ResultsDep) -> Experime
     """
     computed = experiment_results(results, experiment_id)
     return ExperimentResultsResponse(
-        leaderboard=[LeaderboardRowResponse.of(row) for row in computed.leaderboard],
+        leaderboard=[LeaderboardRowResponse.of(row, lineup) for row in computed.leaderboard],
         head_to_head=[HeadToHeadResponse.of(cell) for cell in computed.head_to_head],
         games_awaiting_evaluation=computed.games_awaiting_evaluation,
     )

@@ -6,6 +6,8 @@ const CHECKED = { checked_on: '2026-12-03', reachable: true, native_tool_calls: 
 export const lineup: readonly Model[] = [
   {
     deployment: 'gpt-4.1-mini',
+    display_name: 'GPT-4.1 mini',
+    short_name: 'GPT',
     family: 'OpenAI',
     tier: 1,
     reasoning: false,
@@ -22,6 +24,8 @@ export const lineup: readonly Model[] = [
   },
   {
     deployment: 'gpt-oss-120b',
+    display_name: 'GPT-OSS 120B',
+    short_name: 'GPT-OSS',
     family: 'OpenAI',
     tier: 2,
     reasoning: true,

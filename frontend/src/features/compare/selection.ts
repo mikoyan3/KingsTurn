@@ -5,6 +5,7 @@
  */
 import type { Experiment } from '@/features/experiments'
 import { agentColour } from '@/shared/lib/modelColours.ts'
+import { agentName } from '@/shared/lib/modelNames.ts'
 
 /** The fewest and the most Agents compared at once. */
 export const MIN_CHOICES = 2
@@ -56,6 +57,6 @@ export function choiceColour(choice: Choice, choices: readonly Choice[]): string
 }
 
 /** An Agent as the screens show it: its Model and its setup (product design §11). */
-export function agentLabel({ model, harness_version }: Agent): string {
-  return `${model} · ${harness_version.name}`
+export function agentLabel(agent: Agent): string {
+  return agentName(agent, agent.harness_version.name)
 }

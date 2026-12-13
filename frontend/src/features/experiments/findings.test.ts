@@ -17,7 +17,13 @@ import { nth } from '@/test/nth.ts'
 
 type Row = ExperimentResults['leaderboard'][number]
 
-const THIRD = { id: '00000000-0000-4000-8000-00000000c003', name: 'OSS baseline', model: 'oss' }
+const THIRD = {
+  id: '00000000-0000-4000-8000-00000000c003',
+  name: 'OSS baseline',
+  model: 'oss',
+  model_display_name: null,
+  model_short_name: null,
+}
 
 /** The fixture's results with each Agent's row changed; the row order stays BLACK, WHITE. */
 function resultsWith(

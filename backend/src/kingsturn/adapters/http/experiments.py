@@ -5,6 +5,7 @@ Harness version pairs, and each pair reuses the Agent that already plays it or c
 The response models are in ``game_responses.py``.
 """
 
+from collections.abc import Iterable
 from decimal import Decimal
 from typing import Annotated
 from uuid import UUID
@@ -21,6 +22,7 @@ from kingsturn.adapters.http.dependencies import (
     SpendingGuardDep,
 )
 from kingsturn.adapters.http.game_responses import ExperimentResponse, GameAgentResponse
+from kingsturn.adapters.http.model_names import model_names
 from kingsturn.adapters.http.pages import CursorQuery, LimitQuery, fetch_size, page
 from kingsturn.adapters.http.problems import problem_responses
 from kingsturn.adapters.http.queue import MAX_PAIRS, SpendEstimateResponse
@@ -32,6 +34,7 @@ from kingsturn.application.experiments import (
 from kingsturn.application.game_queue import NoSuchExperiment
 from kingsturn.application.ports.experiments import AgentChoice, GameDetails, GameSummary
 from kingsturn.domain.games import GameStatus
+from kingsturn.domain.lineup import LineupModel
 from kingsturn.domain.opening_suite import DEFAULT_OPENING_SUITE
 from kingsturn.domain.spending import DEFAULT_EXPERIMENT_SPENDING_CAP_USD
 
@@ -101,6 +104,7 @@ class NewExperimentEstimateRequest(ExperimentPlanRequest):
 )
 def list_experiments(
     configuration: ConfigurationDep,
+    lineup: LineupDep,
     request: Request,
     response: Response,
     limit: LimitQuery = None,
@@ -117,19 +121,21 @@ def list_experiments(
         request=request,
         response=response,
     )
-    return [ExperimentResponse.of(experiment) for experiment in experiments]
+    return [ExperimentResponse.of(experiment, lineup) for experiment in experiments]
 
 
 @router.get(
     "/experiments/{experiment_id}",
     responses=problem_responses(problems.NO_SUCH_EXPERIMENT, problems.NO_DATABASE),
 )
-def get_experiment(experiment_id: UUID, configuration: ConfigurationDep) -> ExperimentResponse:
+def get_experiment(
+    experiment_id: UUID, configuration: ConfigurationDep, lineup: LineupDep
+) -> ExperimentResponse:
     """One Experiment, as the list shows it: Agents, Games by status, spend and status."""
     experiment = configuration.get_experiment(experiment_id)
     if experiment is None:
         raise NoSuchExperiment(experiment_id)
-    return ExperimentResponse.of(experiment)
+    return ExperimentResponse.of(experiment, lineup)
 
 
 class AgentRefResponse(BaseModel):
@@ -150,14 +156,20 @@ class GameSummaryResponse(BaseModel):
     termination: str | None = Field(description="How it ended, e.g. ``checkmate``.")
 
     @classmethod
-    def of(cls, game: GameSummary) -> "GameSummaryResponse":
+    def of(cls, game: GameSummary, lineup: Iterable[LineupModel]) -> "GameSummaryResponse":
         return cls(
             id=game.id,
             white_agent=GameAgentResponse(
-                id=game.white_agent_id, name=game.white_agent_name, model=game.white_agent_model
+                id=game.white_agent_id,
+                name=game.white_agent_name,
+                model=game.white_agent_model,
+                **model_names(game.white_agent_model, lineup),
             ),
             black_agent=GameAgentResponse(
-                id=game.black_agent_id, name=game.black_agent_name, model=game.black_agent_model
+                id=game.black_agent_id,
+                name=game.black_agent_name,
+                model=game.black_agent_model,
+                **model_names(game.black_agent_model, lineup),
             ),
             status=game.status,
             result=game.result,
@@ -195,10 +207,12 @@ class ExperimentGameResponse(GameSummaryResponse):
     )
 
     @classmethod
-    def of_details(cls, game: GameDetails) -> "ExperimentGameResponse":
+    def of_details(
+        cls, game: GameDetails, lineup: Iterable[LineupModel]
+    ) -> "ExperimentGameResponse":
         judgement = game.judgement
         return cls(
-            **dict(GameSummaryResponse.of(game.summary)),
+            **dict(GameSummaryResponse.of(game.summary, lineup)),
             fen=game.fen,
             forfeit_reason=game.forfeit_reason,
             pair=game.pair,
@@ -217,6 +231,7 @@ class ExperimentGameResponse(GameSummaryResponse):
 def list_experiment_games(
     experiment_id: UUID,
     experiments: ExperimentsDep,
+    lineup: LineupDep,
     request: Request,
     response: Response,
     limit: LimitQuery = None,
@@ -233,7 +248,7 @@ def list_experiment_games(
     games = page(
         listed, limit, id_of=lambda game: game.summary.id, request=request, response=response
     )
-    return [ExperimentGameResponse.of_details(game) for game in games]
+    return [ExperimentGameResponse.of_details(game, lineup) for game in games]
 
 
 @router.post(
@@ -258,7 +273,7 @@ def new_experiment(
     Harness version does not exist; 409 if the name is taken.
     """
     created = create_experiment(experiments, body.to_draft(body.name), lineup=lineup, now=now)
-    return ExperimentResponse.of(created)
+    return ExperimentResponse.of(created, lineup)
 
 
 @router.post(

@@ -153,6 +153,8 @@ describe('the closed tile of more than four Agents', () => {
         id: `00000000-0000-4000-8000-00000000090${String(n)}`,
         name: `Agent ${String(n)}`,
         model: `model-${String(n)}`,
+        model_display_name: null,
+        model_short_name: null,
       },
       tool_calls_per_turn_by_tool:
         n === 5

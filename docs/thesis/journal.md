@@ -18,6 +18,42 @@ Entry template:
 
 ---
 
+## 2026-12-13 — Model display and short names (#252, spec #207)
+
+**Built:** each Lineup Model has a display name and a short name in `LINEUP`; `GET /api/models` and every Agent
+reference that names the Model serve them, `null` outside the Lineup. The frontend names Models and Agents through
+one helper (`shared/lib/modelNames.ts`) and a `ModelName` part that keeps the deployment name in a tooltip; Models
+gained a Deployment column. Product design §11.19 has the details.
+
+**Why this way:** §33.6 kept the names in the backend so no frontend list drifts from the Lineup. The names are
+looked up in the HTTP adapter from the injected Lineup, so a test that passes its own Lineup gets its own names. The
+Agent references were not given the setup's name: an Agent's name is `<deployment> · <setup>` by construction
+(`agent_name`), so the frontend reads the setup from it and shows any other name unchanged.
+
+**Surprises / problems:**
+
+- Both characterization goldens (`experiments_slice_one.json`, `game_every_field_family.json`) gained the two
+  fields: the change is additive, and the Game's unpriced Black shows the `null` names of a Model outside the Lineup.
+- Most screens did not need touching one by one: the mini matches, pairings, graphs and findings all name an Agent
+  through `findings.shortName`, so changing it changed them all.
+- The Game viewer's scoreboard showed the raw Agent name as the setup until the Experiment loaded, which put the
+  deployment name back on screen; it now falls back to the setup read from the name.
+- The test fixtures' Agents use made-up Models (`gpt-test`), now with `null` names, so their screens keep their
+  text; the ranking fixture uses the real Lineup's names and its tests read the display names.
+
+**AI-assisted development notes:** `/implement` with `/tdd`: the HTTP API tests and the rendered-app tests (Models,
+Spending, the new-Experiment form, the ranked scoreboard, the Game viewer) were written red first.
+
+- The review caught that `Term` says "Exact term" before anything it holds; a deployment name is not a glossary
+  term, so `Term` now takes the word before it ("Deployment name"). It also caught helpers for the short name and
+  the badge letter that no screen used yet (CODING_STANDARDS GEN-6); they were taken out until a screen needs them.
+
+**Open questions:** the sentence-case pass of §33.3 covers the words this change added; each screen's remaining
+words are rewritten by its restyle ticket (#253–#262). The Game queue's running Game still names its Agents by name
+only, so the queue line shows the deployment name until `GET /api/queue` gives the Model's names too.
+
+---
+
 ## 2026-12-13 — Final mix's tokens, shell and controls (#251, spec #207)
 
 **What was built:** the look every screen stands on, taken value by value from Final mix (research design §33,

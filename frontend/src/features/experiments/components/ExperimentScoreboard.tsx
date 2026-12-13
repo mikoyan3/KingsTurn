@@ -6,6 +6,7 @@ import { CountedMatchScore } from '../countedScore.tsx'
 import { formatDecimal } from '../resultsFormat.ts'
 import { Scoreboard, type ScoreboardSide } from '@/shared/components/Scoreboard.tsx'
 import { agentColour } from '@/shared/lib/modelColours.ts'
+import { agentName, modelName } from '@/shared/lib/modelNames.ts'
 
 type Agent = Experiment['agents'][number]
 
@@ -25,8 +26,8 @@ export function ExperimentScoreboard({
   const side = (agent: Agent): ScoreboardSide => {
     const accuracy = results.data?.leaderboard.find((row) => row.agent.id === agent.id)?.accuracy
     return {
-      agentName: agent.name,
-      model: agent.model,
+      agentName: agentName(agent),
+      model: modelName(agent),
       colour: agentColour(agent, [first, second]),
       details: (
         <>

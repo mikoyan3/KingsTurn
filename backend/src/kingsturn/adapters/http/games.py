@@ -14,6 +14,7 @@ from kingsturn.adapters.http.dependencies import (
     ConfigurationDep,
     ExperimentsDep,
     GamesDep,
+    LineupDep,
     ModelClientDep,
     SeedSourceDep,
 )
@@ -89,19 +90,21 @@ class LatestGameResponse(BaseModel):
 
 # Declared before ``/games/{game_id}``, which would otherwise read "latest" as a Game's id.
 @router.get("/games/latest", responses=problem_responses(problems.NO_DATABASE))
-def get_latest_game(experiments: ExperimentsDep) -> LatestGameResponse:
+def get_latest_game(experiments: ExperimentsDep, lineup: LineupDep) -> LatestGameResponse:
     """The most recently finished Game over all Experiments: Home's latest result (#214).
 
     An aborted Game has no result, so it does not count. The running Game is in ``GET /api/queue``.
     """
     latest = experiments.latest_finished_game()
-    return LatestGameResponse(game=None if latest is None else GameSummaryResponse.of(latest))
+    return LatestGameResponse(
+        game=None if latest is None else GameSummaryResponse.of(latest, lineup)
+    )
 
 
 @router.get(
     "/games/{game_id}", responses=problem_responses(problems.NO_SUCH_GAME, problems.NO_DATABASE)
 )
-def get_game(game_id: UUID, games: GamesDep) -> GameResponse:
+def get_game(game_id: UUID, games: GamesDep, lineup: LineupDep) -> GameResponse:
     """A Game with its result, PGN and every Turn's full trace.
 
     Costs (USD, decimal strings): each model call has ``cost_usd`` and ``price_table_version``,
@@ -111,4 +114,4 @@ def get_game(game_id: UUID, games: GamesDep) -> GameResponse:
     game = games.read_game(game_id)
     if game is None:
         raise NoSuchGame(game_id)
-    return GameResponse.of(game)
+    return GameResponse.of(game, lineup)

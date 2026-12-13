@@ -53,6 +53,8 @@ export const zAgentCostResponse = z.object({
   cost_per_move_usd: z.string().nullable(),
   agent: zAgentRefResponse,
   model: z.string(),
+  model_display_name: z.string().nullable(),
+  model_short_name: z.string().nullable(),
 })
 
 export type AgentCostResponse = z.infer<typeof zAgentCostResponse>
@@ -126,6 +128,8 @@ export const zGameAgentResponse = z.object({
   id: z.uuid(),
   name: z.string(),
   model: z.string(),
+  model_display_name: z.string().nullable(),
+  model_short_name: z.string().nullable(),
 })
 
 export type GameAgentResponse = z.infer<typeof zGameAgentResponse>
@@ -162,6 +166,8 @@ export const zGamePlayerResponse = z.object({
   id: z.uuid(),
   name: z.string(),
   model: z.string(),
+  model_display_name: z.string().nullable(),
+  model_short_name: z.string().nullable(),
   explanation_sentence_version: z.int().nullable(),
 })
 
@@ -392,6 +398,8 @@ export type ModelPriceResponse = z.infer<typeof zModelPriceResponse>
  */
 export const zModelSpendResponse = z.object({
   model: z.string(),
+  model_display_name: z.string().nullable(),
+  model_short_name: z.string().nullable(),
   spend_usd: z.string(),
   model_calls: z.int(),
   unpriced_model_calls: z.int(),
@@ -569,6 +577,8 @@ export const zResultsAgentResponse = z.object({
   id: z.uuid(),
   name: z.string(),
   model: z.string(),
+  model_display_name: z.string().nullable(),
+  model_short_name: z.string().nullable(),
 })
 
 export type ResultsAgentResponse = z.infer<typeof zResultsAgentResponse>
@@ -691,6 +701,8 @@ export type ToolCallProtocol = z.infer<typeof zToolCallProtocol>
  */
 export const zModelResponse = z.object({
   deployment: z.string(),
+  display_name: z.string(),
+  short_name: z.string(),
   family: z.string(),
   tier: z.int(),
   reasoning: z.boolean(),
@@ -1048,6 +1060,8 @@ export const zAgentResponse = z.object({
   id: z.uuid(),
   name: z.string(),
   model: z.string(),
+  model_display_name: z.string().nullable(),
+  model_short_name: z.string().nullable(),
   harness_version: zHarnessVersionResponse,
 })
 

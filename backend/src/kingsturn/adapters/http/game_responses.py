@@ -8,12 +8,14 @@ Longer than ~300 lines on purpose: it is declarations only (one class per respon
 with its field descriptions and a one-line ``of`` copy), so there is no logic to split it by.
 """
 
+from collections.abc import Iterable
 from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, computed_field
 
+from kingsturn.adapters.http.model_names import ModelDisplayName, ModelShortName, model_names
 from kingsturn.application.game_read_model import (
     GameReadModel,
     InfrastructureEventReadModel,
@@ -33,6 +35,7 @@ from kingsturn.domain.harness import (
     ToolCallProtocol,
     TurnBudget,
 )
+from kingsturn.domain.lineup import LineupModel
 from kingsturn.domain.turns import ToolCallValidity, TurnOutcome
 
 
@@ -105,14 +108,17 @@ class AgentResponse(_Response):
     id: UUID
     name: str
     model: str
+    model_display_name: ModelDisplayName
+    model_short_name: ModelShortName
     harness_version: HarnessVersionResponse
 
     @classmethod
-    def of(cls, agent: Agent) -> "AgentResponse":
+    def of(cls, agent: Agent, lineup: Iterable[LineupModel]) -> "AgentResponse":
         return cls(
             id=agent.id,
             name=agent.name,
             model=agent.model,
+            **model_names(agent.model, lineup),
             harness_version=HarnessVersionResponse.of(agent.harness),
         )
 
@@ -142,13 +148,15 @@ class ExperimentResponse(_Response):
     )
 
     @classmethod
-    def of(cls, experiment: ExperimentReadModel) -> "ExperimentResponse":
+    def of(
+        cls, experiment: ExperimentReadModel, lineup: Iterable[LineupModel]
+    ) -> "ExperimentResponse":
         return cls(
             id=experiment.id,
             name=experiment.name,
             opening_suite=experiment.opening_suite,
             spending_cap_usd=experiment.spending_cap_usd,
-            agents=[AgentResponse.of(agent) for agent in experiment.agents],
+            agents=[AgentResponse.of(agent, lineup) for agent in experiment.agents],
             games=GameCountsResponse.of(experiment.games),
             spend_usd=experiment.spend_usd,
             status=experiment.games.status,
@@ -425,6 +433,8 @@ class GameAgentResponse(_Response):
     id: UUID
     name: str
     model: str
+    model_display_name: ModelDisplayName
+    model_short_name: ModelShortName
 
 
 class GamePlayerResponse(GameAgentResponse):
@@ -437,11 +447,12 @@ class GamePlayerResponse(GameAgentResponse):
     )
 
     @classmethod
-    def of(cls, agent: Agent) -> "GamePlayerResponse":
+    def of(cls, agent: Agent, lineup: Iterable[LineupModel]) -> "GamePlayerResponse":
         return cls(
             id=agent.id,
             name=agent.name,
             model=agent.model,
+            **model_names(agent.model, lineup),
             explanation_sentence_version=agent.harness.explanation_sentence_version,
         )
 
@@ -493,13 +504,13 @@ class GameResponse(_Response):
         return self._price_table_versions
 
     @classmethod
-    def of(cls, game: GameReadModel) -> "GameResponse":
+    def of(cls, game: GameReadModel, lineup: Iterable[LineupModel]) -> "GameResponse":
         """The response of a Game read model: every value is the read model's, none is computed."""
         response = cls(
             id=game.id,
             experiment_id=game.experiment_id,
-            white_agent=GamePlayerResponse.of(game.white),
-            black_agent=GamePlayerResponse.of(game.black),
+            white_agent=GamePlayerResponse.of(game.white, lineup),
+            black_agent=GamePlayerResponse.of(game.black, lineup),
             start_fen=game.start_fen,
             status=game.status,
             result=game.result,

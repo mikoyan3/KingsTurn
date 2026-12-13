@@ -2017,6 +2017,30 @@
           "model": {
             "type": "string",
             "title": "Model"
+          },
+          "model_display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Display Name",
+            "description": "The Model's name on screen, e.g. ``GPT-4.1 mini``; ``null`` for a Model outside the Lineup, which is shown by its deployment name."
+          },
+          "model_short_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Short Name",
+            "description": "The Model's name where space is tight, e.g. ``GPT``; ``null`` for a Model outside the Lineup."
           }
         },
         "type": "object",
@@ -2028,7 +2052,9 @@
           "moves",
           "cost_per_move_usd",
           "agent",
-          "model"
+          "model",
+          "model_display_name",
+          "model_short_name"
         ],
         "title": "AgentCostResponse",
         "description": "One Agent's Turns in the Experiment's Games and what they cost."
@@ -2068,6 +2094,30 @@
             "type": "string",
             "title": "Model"
           },
+          "model_display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Display Name",
+            "description": "The Model's name on screen, e.g. ``GPT-4.1 mini``; ``null`` for a Model outside the Lineup, which is shown by its deployment name."
+          },
+          "model_short_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Short Name",
+            "description": "The Model's name where space is tight, e.g. ``GPT``; ``null`` for a Model outside the Lineup."
+          },
           "harness_version": {
             "$ref": "#/components/schemas/HarnessVersionResponse"
           }
@@ -2077,6 +2127,8 @@
           "id",
           "name",
           "model",
+          "model_display_name",
+          "model_short_name",
           "harness_version"
         ],
         "title": "AgentResponse",
@@ -2681,13 +2733,39 @@
           "model": {
             "type": "string",
             "title": "Model"
+          },
+          "model_display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Display Name",
+            "description": "The Model's name on screen, e.g. ``GPT-4.1 mini``; ``null`` for a Model outside the Lineup, which is shown by its deployment name."
+          },
+          "model_short_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Short Name",
+            "description": "The Model's name where space is tight, e.g. ``GPT``; ``null`` for a Model outside the Lineup."
           }
         },
         "type": "object",
         "required": [
           "id",
           "name",
-          "model"
+          "model",
+          "model_display_name",
+          "model_short_name"
         ],
         "title": "GameAgentResponse"
       },
@@ -2831,6 +2909,30 @@
             "type": "string",
             "title": "Model"
           },
+          "model_display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Display Name",
+            "description": "The Model's name on screen, e.g. ``GPT-4.1 mini``; ``null`` for a Model outside the Lineup, which is shown by its deployment name."
+          },
+          "model_short_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Short Name",
+            "description": "The Model's name where space is tight, e.g. ``GPT``; ``null`` for a Model outside the Lineup."
+          },
           "explanation_sentence_version": {
             "anyOf": [
               {
@@ -2849,6 +2951,8 @@
           "id",
           "name",
           "model",
+          "model_display_name",
+          "model_short_name",
           "explanation_sentence_version"
         ],
         "title": "GamePlayerResponse",
@@ -4193,7 +4297,18 @@
         "properties": {
           "deployment": {
             "type": "string",
-            "title": "Deployment"
+            "title": "Deployment",
+            "description": "The Foundry deployment name: the Model's id in the API."
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name",
+            "description": "The Model's name on screen, e.g. ``GPT-4.1 mini``."
+          },
+          "short_name": {
+            "type": "string",
+            "title": "Short Name",
+            "description": "The Model's name where space is tight, e.g. ``GPT``; a badge shows its first letter."
           },
           "family": {
             "type": "string",
@@ -4249,6 +4364,8 @@
         "type": "object",
         "required": [
           "deployment",
+          "display_name",
+          "short_name",
           "family",
           "tier",
           "reasoning",
@@ -4267,6 +4384,30 @@
             "title": "Model",
             "description": "The Model's deployment name."
           },
+          "model_display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Display Name",
+            "description": "The Model's name on screen, e.g. ``GPT-4.1 mini``; ``null`` for a Model outside the Lineup, which is shown by its deployment name."
+          },
+          "model_short_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Short Name",
+            "description": "The Model's name where space is tight, e.g. ``GPT``; ``null`` for a Model outside the Lineup."
+          },
           "spend_usd": {
             "type": "string",
             "title": "Spend Usd"
@@ -4284,6 +4425,8 @@
         "type": "object",
         "required": [
           "model",
+          "model_display_name",
+          "model_short_name",
           "spend_usd",
           "model_calls",
           "unpriced_model_calls"
@@ -4784,13 +4927,39 @@
             "type": "string",
             "title": "Model",
             "description": "The Model it plays with, so no client reads it from the name."
+          },
+          "model_display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Display Name",
+            "description": "The Model's name on screen, e.g. ``GPT-4.1 mini``; ``null`` for a Model outside the Lineup, which is shown by its deployment name."
+          },
+          "model_short_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Short Name",
+            "description": "The Model's name where space is tight, e.g. ``GPT``; ``null`` for a Model outside the Lineup."
           }
         },
         "type": "object",
         "required": [
           "id",
           "name",
-          "model"
+          "model",
+          "model_display_name",
+          "model_short_name"
         ],
         "title": "ResultsAgentResponse",
         "description": "An Agent of the Experiment: its id, its name and its Model."

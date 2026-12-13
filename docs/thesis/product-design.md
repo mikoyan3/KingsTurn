@@ -1025,3 +1025,37 @@ re-measured over the glows (the table at the top of `index.css`).
 
 **Rejected:** a white focus outline in light (invisible on the page, §33.13); Final mix's faint off track in light
 (below 3:1 there; black 50% instead).
+
+### 11.19 Model display and short names, as built (#252)
+
+Research design §33.6 decided that a Lineup Model is shown by a display name kept with the Lineup. This is the part
+the restyled screens (#253–#262) name Models and Agents with.
+
+**Decision:**
+
+- **Where the names live:** `LINEUP` (`domain/lineup.py`) gives each Model a display name and a short name
+  ("GPT-4.1 mini" / "GPT", "Llama 3.3" / "Llama", "GPT-OSS 120B" / "GPT-OSS"). `GET /api/models` serves them as
+  `display_name` and `short_name`; every Agent reference that names the Model (an Experiment's Agents, a Game's
+  players, the listed and latest Games, the leaderboard, the cost by Agent, the spend by Model) serves them beside
+  `model` as `model_display_name` and `model_short_name`, `null` for a Model outside the Lineup.
+- **On screen** (`shared/lib/modelNames.ts`): a Model is its display name, or its deployment name outside the
+  Lineup; an Agent is "display name · setup". No screen built so far has a place too tight for that or a badge:
+  "short name, setup" and a badge's letter (the short name's first) come with the screens Final mix adds them to
+  (Compare's rows, the Experiment cards' badges, #256–#259), which read the short name the API already serves.
+  The Cost tile's Games name only their Agents, so their Models' names come from the Experiment's Agents. The setup is the Harness version's name where
+  the screen has it, else the part of the Agent's name after its deployment name (`agent_name` makes every Agent's
+  name that way); a name of another shape is shown as it is.
+- **The deployment name** has a column of its own on Models, after the display name, and is one focus away in a
+  `Term` tooltip (`ModelName`, "Deployment name: gpt-4.1-mini." rather than "Exact term": it is a name, not a
+  glossary term) on the Experiments list, the Cost tile and Spending. Inside a button (the ranked
+  scoreboard's rows) the display name stands alone: a button cannot hold the tooltip's own button.
+- **Changed:** Models, the Experiments list, the new-Experiment form's Model choice, both scoreboards, the
+  leaderboard, the head-to-head, mini matches, the play-quality and Tool-use graphs, the Cost tile, Spending, the
+  Game viewer's titles and verdict, Home's latest Game and Compare. Not yet: the Game queue's line, whose running
+  Game names its Agents by name only (`GET /api/queue`), so it still shows the deployment name.
+
+**Why:** one list of names, in the backend, as §16 and §33.6 want. Reading the setup from the Agent's name keeps the
+Agent references as they are: the name is made by one domain function, so its shape is a fact, not a guess.
+
+**Rejected:** a setup name in every Agent reference (a wider API change for a value the name already holds); the
+tooltip on every Model name (a button in every table cell and chart label for a value the Models page lists).

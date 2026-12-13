@@ -4,7 +4,7 @@ from datetime import date
 from decimal import Decimal
 
 from fastapi import APIRouter
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from kingsturn.adapters.http.dependencies import LineupDep, PriceTableDep
 from kingsturn.domain.harness import ToolCallProtocol
@@ -48,7 +48,12 @@ class ModelPriceResponse(BaseModel):
 class ModelResponse(BaseModel):
     """One Model of the lineup."""
 
-    deployment: str
+    deployment: str = Field(description="The Foundry deployment name: the Model's id in the API.")
+    display_name: str = Field(description="The Model's name on screen, e.g. ``GPT-4.1 mini``.")
+    short_name: str = Field(
+        description="The Model's name where space is tight, e.g. ``GPT``; a badge shows its "
+        "first letter."
+    )
     family: str
     tier: int
     reasoning: bool
@@ -62,6 +67,8 @@ class ModelResponse(BaseModel):
         price = prices.prices.get(model.deployment)
         return cls(
             deployment=model.deployment,
+            display_name=model.display_name,
+            short_name=model.short_name,
             family=model.family,
             tier=model.tier,
             reasoning=model.reasoning,

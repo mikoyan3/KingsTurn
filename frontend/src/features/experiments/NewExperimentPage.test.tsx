@@ -119,6 +119,19 @@ describe('New Experiment', () => {
     expect(screen.getByRole('tooltip')).toHaveTextContent('Exact term: Harness version.')
   })
 
+  it('offers each Model of the Lineup by its display name', async () => {
+    openNewExperiment()
+
+    const model = await screen.findByLabelText('Model of Agent 1')
+    await screen.findByRole('option', { name: 'GPT-4.1 mini' })
+
+    expect(
+      within(model)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Choose a Model', 'GPT-4.1 mini', 'GPT-OSS 120B'])
+  })
+
   it('says what is wrong with the Spending cap and the Game pairs next to each field', async () => {
     const user = userEvent.setup()
     openNewExperiment()

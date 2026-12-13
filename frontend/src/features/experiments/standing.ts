@@ -2,6 +2,7 @@ import type { UseQueryResult } from '@tanstack/react-query'
 import type { Experiment, ExperimentResults } from './api.ts'
 import { ratingComparison, recordBetween, withCare } from './findings.ts'
 import { formatMatchScore } from './resultsFormat.ts'
+import { agentName } from '@/shared/lib/modelNames.ts'
 
 /**
  * How an Experiment stands, in a few words: the score of its two Agents, in the order they are
@@ -26,5 +27,5 @@ export function standingText(
   const ratings = ratingComparison(results.data)
   if (!ratings) return 'No score yet'
   if (!ratings.leader) return 'No leader yet'
-  return withCare(`${ratings.leader.agent.name} leads`, ratings.games)
+  return withCare(`${agentName(ratings.leader.agent)} leads`, ratings.games)
 }

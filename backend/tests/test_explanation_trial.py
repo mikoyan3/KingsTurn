@@ -28,7 +28,9 @@ from kingsturn.domain.harness import ToolCallProtocol
 from kingsturn.domain.lineup import LineupModel
 from kingsturn.domain.turns import TurnOutcome
 
-MODEL = LineupModel("gpt-4.1-mini", "OpenAI", False, (ToolCallProtocol.NATIVE,), None)
+MODEL = LineupModel(
+    "gpt-4.1-mini", "GPT-4.1 mini", "GPT", "OpenAI", False, (ToolCallProtocol.NATIVE,), None
+)
 START, ITALIAN = POSITIONS[0], POSITIONS[1]
 SENTENCE = "Explain your move in one sentence."
 ASKED = Variant("S", system_sentence=SENTENCE)

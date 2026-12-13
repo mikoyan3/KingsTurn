@@ -8,6 +8,7 @@ import type { Game } from '../api/game.ts'
 import { agentsBy, winningSide, type Side } from '../turnFacts.ts'
 import { comparePlay, turningPoint, type JudgedMove } from '../verdict.ts'
 import { ClassMark } from './ClassMark.tsx'
+import { modelName } from '@/shared/lib/modelNames.ts'
 
 // The chart library loads only once a verdict has a graph to draw: Home loads this feature for its
 // board and must not download it (#225).
@@ -135,9 +136,9 @@ function TurningPoint({
   )
 }
 
-/** `gpt-4.1-mini (White)`: the Model as the scoreboard names it, with the side for self-play. */
+/** `GPT-4.1 mini (White)`: the Model as the scoreboard names it, with the side for self-play. */
 function player(game: Game, side: Side): string {
-  return `${agentsBy(game, side).agent.model} (${side === 'white' ? 'White' : 'Black'})`
+  return `${modelName(agentsBy(game, side).agent)} (${side === 'white' ? 'White' : 'Black'})`
 }
 
 const NO_JUDGED_MOVE = {

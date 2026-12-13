@@ -11,6 +11,7 @@ import { moveLabel, replayGame } from './replay.ts'
 import { turnWords } from './steps.ts'
 import { asksForExplanation, gameState, liveTurn, sideLabel, winningSide } from './turnFacts.ts'
 import { usePlayback } from './usePlayback.ts'
+import { agentName } from '@/shared/lib/modelNames.ts'
 
 /**
  * One Game at a glance, for Home (#214): a small board that plays a running Game one Move at a time,
@@ -68,7 +69,7 @@ function Preview({ game }: Readonly<{ game: Game }>): ReactElement {
           {over ? resultHeadline(game) : liveHeadline(game, playback, behind)}
         </h2>
         <p className="text-sm wrap-anywhere text-muted-foreground">
-          {`${game.white_agent.name} (White) vs ${game.black_agent.name} (Black)`}
+          {`${agentName(game.white_agent)} (White) vs ${agentName(game.black_agent)} (Black)`}
         </p>
         {over && game.status === 'finished' && (
           <p className="text-sm">{`${gameState(game)} · ${formatDateTime(game.finished_at)}`}</p>

@@ -9,6 +9,7 @@ import { facedDifferentOpponents } from './cautions.ts'
 import { EVEN_ACCURACY_GAP } from '@/shared/lib/evenlyMatched.ts'
 import type { PlayedChoice } from './play.ts'
 import { agentLabel, type Choice } from './selection.ts'
+import { modelName } from '@/shared/lib/modelNames.ts'
 
 /** The title while there is no finding to state. */
 export const NEUTRAL_TITLE = 'Compare'
@@ -41,7 +42,7 @@ export function compareTitle(played: readonly PlayedChoice[]): string {
 export function shortName(choice: Choice, choices: readonly Choice[]): string {
   const others = choices.filter(({ key }) => key !== choice.key)
   const { model } = choice.agent
-  if (!others.some(({ agent }) => agent.model === model)) return model
+  if (!others.some(({ agent }) => agent.model === model)) return modelName(choice.agent)
   const label = agentLabel(choice.agent)
   if (!others.some(({ agent }) => agentLabel(agent) === label)) return label
   return `${label} in ${choice.experiment.name}`

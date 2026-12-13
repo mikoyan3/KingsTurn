@@ -5,12 +5,16 @@
     "id": "00000000-0000-4000-8000-000000000201",
     "name": "gpt-4.1-mini · native-bare-v1",
     "model": "gpt-4.1-mini",
+    "model_display_name": "GPT-4.1 mini",
+    "model_short_name": "GPT",
     "explanation_sentence_version": null
   },
   "black_agent": {
     "id": "00000000-0000-4000-8000-000000000202",
     "name": "Llama-3.3-70B-Instruct · native-bare-v1",
     "model": "unpriced-model",
+    "model_display_name": null,
+    "model_short_name": null,
     "explanation_sentence_version": null
   },
   "start_fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",

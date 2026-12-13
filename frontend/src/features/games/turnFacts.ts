@@ -2,6 +2,7 @@ import { formatWords } from '@/shared/lib/format.ts'
 import { agentColour as colourAmong } from '@/shared/lib/modelColours.ts'
 import { unreachable } from '@/shared/lib/unreachable.ts'
 import type { Game, ToolCall, Turn } from './api/game.ts'
+import { agentName } from '@/shared/lib/modelNames.ts'
 
 type GameAgent = Game['white_agent']
 
@@ -20,7 +21,7 @@ export function agentsBy(
 
 /** `GPT baseline (White)`: the Agent who plays `color` in `game`. */
 export function sideLabel(game: Game, color: string): string {
-  return `${agentsBy(game, color).agent.name} (${color === 'white' ? 'White' : 'Black'})`
+  return `${agentName(agentsBy(game, color).agent)} (${color === 'white' ? 'White' : 'Black'})`
 }
 
 /** Whether the Agent who plays `color` in `game` plays under a Harness version that asks for an

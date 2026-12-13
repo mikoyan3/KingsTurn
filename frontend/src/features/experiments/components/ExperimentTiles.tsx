@@ -4,6 +4,7 @@ import { agentColour } from '@/shared/lib/modelColours.ts'
 import { useExperimentsAfter, useStanding, type Experiment } from '../api.ts'
 import { standingText } from '../standing.ts'
 import { progressText, statusLabel } from '../status.ts'
+import { agentName } from '@/shared/lib/modelNames.ts'
 
 /**
  * The Experiments on Home (#214), newest first: each with its Agents, its score or leader, how many
@@ -70,7 +71,7 @@ function ExperimentTile({ experiment }: Readonly<{ experiment: Experiment }>): R
               className="size-2.5 shrink-0 rounded-full"
               style={{ backgroundColor: agentColour(agent, agents) }}
             />
-            {agent.name}
+            {agentName(agent)}
           </li>
         ))}
       </ul>

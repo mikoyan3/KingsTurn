@@ -252,8 +252,20 @@ describe('Games as rows', () => {
   })
 
   it('keeps one Agent on top when the Experiment lists neither', async () => {
-    const first = { id: id(801), name: 'Stranger 1', model: 'model-1' }
-    const second = { id: id(802), name: 'Stranger 2', model: 'model-2' }
+    const first = {
+      id: id(801),
+      name: 'Stranger 1',
+      model: 'model-1',
+      model_display_name: null,
+      model_short_name: null,
+    }
+    const second = {
+      id: id(802),
+      name: 'Stranger 2',
+      model: 'model-2',
+      model_display_name: null,
+      model_short_name: null,
+    }
     await openGames(
       [
         experimentGame({ id: id(1), pair: 1, white_agent: second, black_agent: first }),

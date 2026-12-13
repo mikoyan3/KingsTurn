@@ -91,6 +91,26 @@ describe('Game viewer scoreboard', () => {
     expect(within(black).getByText(/baseline v1/)).toBeInTheDocument()
   })
 
+  it('names a Lineup Model by its display name and its Agent by display name and setup', async () => {
+    const gpt = {
+      model: 'gpt-4.1-mini',
+      model_display_name: 'GPT-4.1 mini',
+      model_short_name: 'GPT',
+    }
+    serveGame([
+      {
+        ...recordedGame,
+        white_agent: { ...recordedGame.white_agent, ...gpt, name: 'gpt-4.1-mini · baseline v1' },
+      },
+    ])
+
+    const scoreboard = await openGame()
+
+    const white = within(scoreboard).getByRole('group', { name: 'GPT-4.1 mini · baseline v1' })
+    expect(white).toHaveTextContent('GPT-4.1 mini')
+    expect(white).not.toHaveTextContent('gpt-4.1-mini')
+  })
+
   it('tells two Agents of the same Model apart by the name of their setup', async () => {
     const [first, second] = [nth(baseline.agents, 0), nth(baseline.agents, 1)]
     const model = 'gpt-4.1-mini'

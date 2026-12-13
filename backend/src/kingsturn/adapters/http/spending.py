@@ -5,6 +5,7 @@ Spending caps check, so a breakdown adds up to the spend it breaks down. Unprice
 nothing and are counted apart. Nothing is stored: each read sums again.
 """
 
+from collections.abc import Iterable
 from decimal import Decimal
 from typing import TypedDict
 from uuid import UUID
@@ -16,11 +17,13 @@ from kingsturn.adapters.http import problems
 from kingsturn.adapters.http.dependencies import (
     ConfigurationDep,
     ExperimentsDep,
+    LineupDep,
     PriceTableDep,
     SettingsDep,
     SpendBreakdownDep,
 )
 from kingsturn.adapters.http.experiments import AgentRefResponse
+from kingsturn.adapters.http.model_names import ModelDisplayName, ModelShortName, model_names
 from kingsturn.adapters.http.problems import problem_responses
 from kingsturn.application.ports.games import ExperimentReadModel
 from kingsturn.application.ports.spending import CostTally, ModelSpend
@@ -31,6 +34,7 @@ from kingsturn.application.spending_report import (
     spending_overview,
 )
 from kingsturn.domain.games import GameStatus
+from kingsturn.domain.lineup import LineupModel
 
 router = APIRouter(tags=["spending"])
 
@@ -65,14 +69,17 @@ class ModelSpendResponse(BaseModel):
     """What one Model's stored model calls cost, across every Experiment."""
 
     model: str = Field(description="The Model's deployment name.")
+    model_display_name: ModelDisplayName
+    model_short_name: ModelShortName
     spend_usd: Decimal
     model_calls: int
     unpriced_model_calls: int = Field(description=_UNPRICED)
 
     @classmethod
-    def of(cls, row: ModelSpend) -> "ModelSpendResponse":
+    def of(cls, row: ModelSpend, lineup: Iterable[LineupModel]) -> "ModelSpendResponse":
         return cls(
             model=row.model,
+            **model_names(row.model, lineup),
             spend_usd=row.spend_usd,
             model_calls=row.model_calls,
             unpriced_model_calls=row.unpriced_model_calls,
@@ -102,6 +109,7 @@ def get_spending(
     spend: SpendBreakdownDep,
     settings: SettingsDep,
     price_table: PriceTableDep,
+    lineup: LineupDep,
 ) -> SpendingResponse:
     """The Spending screen: global spend against the global cap, by Experiment and by Model."""
     overview = spending_overview(
@@ -116,7 +124,7 @@ def get_spending(
         price_table_version=overview.price_table_version,
         recorded_price_table_versions=list(overview.recorded_price_table_versions),
         experiments=[ExperimentSpendResponse.of(e) for e in overview.experiments],
-        models=[ModelSpendResponse.of(row) for row in overview.models],
+        models=[ModelSpendResponse.of(row, lineup) for row in overview.models],
     )
 
 
@@ -158,12 +166,15 @@ class AgentCostResponse(CostTallyFields):
 
     agent: AgentRefResponse
     model: str
+    model_display_name: ModelDisplayName
+    model_short_name: ModelShortName
 
     @classmethod
-    def of(cls, row: AgentCost) -> "AgentCostResponse":
+    def of(cls, row: AgentCost, lineup: Iterable[LineupModel]) -> "AgentCostResponse":
         return cls(
             agent=AgentRefResponse(id=row.agent.id, name=row.agent.name),
             model=row.agent.model,
+            **model_names(row.agent.model, lineup),
             **_tally_fields(row.tally, row.cost_per_move_usd),
         )
 
@@ -206,6 +217,7 @@ def get_experiment_cost(
     configuration: ConfigurationDep,
     experiments: ExperimentsDep,
     spend: SpendBreakdownDep,
+    lineup: LineupDep,
 ) -> ExperimentCostResponse:
     """The Experiment's Cost tile: its spend against its cap, by Agent, by Game and per Move.
 
@@ -214,7 +226,7 @@ def get_experiment_cost(
     cost = experiment_cost(configuration, experiments, spend, experiment_id)
     return ExperimentCostResponse(
         spending_cap_usd=cost.experiment.spending_cap_usd,
-        agents=[AgentCostResponse.of(row) for row in cost.agents],
+        agents=[AgentCostResponse.of(row, lineup) for row in cost.agents],
         games=[GameCostResponse.of(row) for row in cost.games],
         **_tally_fields(cost.total, cost.cost_per_move_usd),
     )

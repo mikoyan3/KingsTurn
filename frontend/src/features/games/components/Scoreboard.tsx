@@ -3,6 +3,7 @@ import { CountedMatchScore, useHeadToHead, type Experiment } from '@/features/ex
 import { Scoreboard as TwoSides, type ScoreboardSide } from '@/shared/components/Scoreboard.tsx'
 import { isGameLive, type Game } from '../api/game.ts'
 import { agentColour, agentsBy, gameState, type Side } from '../turnFacts.ts'
+import { agentName, agentSetup, modelName } from '@/shared/lib/modelNames.ts'
 
 /**
  * The match at a glance (product design §11, #212): each Agent on its own side with its Model, its
@@ -35,10 +36,13 @@ function agentSide(
   agents: Experiment['agents'] | undefined,
 ): ScoreboardSide {
   const { agent } = agentsBy(game, side)
-  const setup = agents?.find(({ id }) => id === agent.id)?.harness_version.name ?? agent.name
+  const setup =
+    agents?.find(({ id }) => id === agent.id)?.harness_version.name ??
+    agentSetup(agent) ??
+    agent.name
   return {
-    agentName: agent.name,
-    model: agent.model,
+    agentName: agentName(agent),
+    model: modelName(agent),
     colour: agentColour(game, side),
     details: (
       <>

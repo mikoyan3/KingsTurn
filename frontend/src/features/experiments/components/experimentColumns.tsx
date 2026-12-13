@@ -4,6 +4,7 @@ import type { Experiment } from '../api.ts'
 import { gameCount, statusLabel } from '../status.ts'
 import type { DataTableColumns, DataTableFeatures } from '@/shared/components/dataTableFeatures.ts'
 import { formatNumber, formatSpend, formatUsd } from '@/shared/lib/format.ts'
+import { ModelName } from '@/shared/components/ModelName.tsx'
 
 const column = createColumnHelper<DataTableFeatures, Experiment>()
 
@@ -35,7 +36,7 @@ export const experimentColumns: DataTableColumns<Experiment> = column.columns([
       <ul aria-label={`Agents of ${info.row.original.name}`}>
         {info.getValue().map((agent) => (
           <li key={agent.id}>
-            <span className="font-mono">{agent.model}</span>
+            <ModelName model={agent} />
             {` · ${agent.harness_version.name}`}
           </li>
         ))}

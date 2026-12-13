@@ -124,7 +124,7 @@ export function NewExperimentPage(): ReactElement {
                     <NativeSelectOption value="">Choose a Model</NativeSelectOption>
                     {models.data?.map((model) => (
                       <NativeSelectOption key={model.deployment} value={model.deployment}>
-                        {model.deployment}
+                        {model.display_name}
                       </NativeSelectOption>
                     ))}
                   </NativeSelect>

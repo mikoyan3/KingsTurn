@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import type { ExperimentSpend, ModelSpend } from '../api.ts'
 import type { DataTableColumns, DataTableFeatures } from '@/shared/components/dataTableFeatures.ts'
 import { formatNumber, formatShare, formatSpend, formatUsd } from '@/shared/lib/format.ts'
+import { ModelName } from '@/shared/components/ModelName.tsx'
 
 const experiment = createColumnHelper<DataTableFeatures, ExperimentSpend>()
 
@@ -59,7 +60,8 @@ export function modelSpendColumns(totalUsd: number): DataTableColumns<ModelSpend
     model.accessor('model', {
       header: 'Model',
       enableSorting: false,
-      meta: { isRowHeader: true, cellClassName: 'font-mono font-normal' },
+      meta: { isRowHeader: true, cellClassName: 'font-normal' },
+      cell: (info) => <ModelName model={info.row.original} />,
     }),
     model.accessor((row) => Number(row.spend_usd), {
       id: 'spend',

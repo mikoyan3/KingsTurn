@@ -40,6 +40,7 @@ function CostBreakdown({
   cost,
 }: Readonly<{ experiment: Experiment; cost: ExperimentCost }>): ReactElement {
   const agentColumns = useMemo(() => agentCostColumns(agents), [agents])
+  const gameColumns = useMemo(() => gameCostColumns(agents), [agents])
   const spend = Number(cost.spend_usd)
   const cap = Number(cost.spending_cap_usd)
   const perMove =
@@ -74,7 +75,7 @@ function CostBreakdown({
         {cost.games.length === 0 ? (
           <p className="text-sm text-muted-foreground">No Games yet.</p>
         ) : (
-          <DataTable label="Cost by Game" columns={gameCostColumns} data={cost.games} />
+          <DataTable label="Cost by Game" columns={gameColumns} data={cost.games} />
         )}
       </section>
     </div>
