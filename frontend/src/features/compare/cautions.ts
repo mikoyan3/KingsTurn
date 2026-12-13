@@ -10,7 +10,7 @@ import { agentLabel } from './selection.ts'
 
 /** The cautions for `played`, in words; empty when there is nothing to be careful about. */
 export function cautions(played: readonly PlayedChoice[]): string[] {
-  const opponents = new Set(played.map((entry) => [...entry.opponents].sort().join(' ')))
+  const opponents = new Set(played.map((entry) => opponentsOf(entry, played)))
   return [
     ...fewGames(played),
     ...(opponents.size > 1
@@ -19,6 +19,21 @@ export function cautions(played: readonly PlayedChoice[]): string[] {
         ]
       : []),
   ]
+}
+
+/**
+ * The opponents of `entry` as one comparable text. An opponent that is itself one of the choices in
+ * the same Experiment counts as "each other": two Agents that played each other met the same
+ * Games, and are not warned about for having different opponents.
+ */
+function opponentsOf(entry: PlayedChoice, played: readonly PlayedChoice[]): string {
+  const chosenHere = new Set(
+    played
+      .filter(({ choice }) => choice.experiment.id === entry.choice.experiment.id)
+      .map(({ choice }) => choice.agent.id),
+  )
+  const names = [...entry.opponents].map((id) => (chosenHere.has(id) ? 'each other' : id))
+  return [...new Set(names)].sort().join(' ')
 }
 
 function fewGames(played: readonly PlayedChoice[]): string[] {

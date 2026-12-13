@@ -268,6 +268,14 @@ describe('Compare', () => {
     )
   })
 
+  it('does not call two Agents that played each other opponents of different Agents', async () => {
+    serveTwoExperiments()
+    open(`/compare?agent=${toolsTrial.id}.${GPT_TOOLS.id}&agent=${toolsTrial.id}.${BLACK.id}`)
+
+    await screen.findByRole('table', { name: 'How they played' })
+    expect(screen.queryByRole('list', { name: 'Read with care' })).not.toBeInTheDocument()
+  })
+
   it('compares the first four when the address names more, and says so', async () => {
     const played = { ...fresh, games: { ...fresh.games, finished: 1 } }
     server.use(
