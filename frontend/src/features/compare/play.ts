@@ -17,6 +17,8 @@ export type PlayedChoice = Readonly<{
   choice: Choice
   row: LeaderboardRow | undefined
   awaitingReferee: number
+  /** The ids of the Agents it finished a Game against. */
+  opponents: ReadonlySet<string>
 }>
 
 /** Each choice with its row on its own Experiment's leaderboard. */
@@ -30,6 +32,11 @@ export function playedChoices(
       choice,
       row: own?.leaderboard.find(({ agent }) => agent.id === choice.agent.id),
       awaitingReferee: own?.games_awaiting_evaluation ?? 0,
+      opponents: new Set(
+        own?.head_to_head
+          .filter(({ agent_id }) => agent_id === choice.agent.id)
+          .map(({ opponent_id }) => opponent_id),
+      ),
     }
   })
 }

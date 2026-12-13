@@ -258,6 +258,16 @@ describe('Compare', () => {
     ])
   })
 
+  it('warns when the Agents faced different opponents', async () => {
+    serveTwoExperiments()
+    open(`/compare?agent=${baseline.id}.${WHITE.id}&agent=${toolsTrial.id}.${BLACK.id}`)
+
+    const warnings = await screen.findByRole('list', { name: 'Read with care' })
+    expect(within(warnings).getAllByRole('listitem').at(-1)).toHaveTextContent(
+      'They faced different opponents, so a gap between them can come from the opponents rather than from the Agents.',
+    )
+  })
+
   it('compares the first four when the address names more, and says so', async () => {
     const played = { ...fresh, games: { ...fresh.games, finished: 1 } }
     server.use(
