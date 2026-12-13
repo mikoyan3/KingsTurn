@@ -947,3 +947,47 @@ the focus away from the word); renaming the route to `/ai-setups` (the code keep
 silently ignoring a fifth click, as the prototype's toast nearly does; offering Experiments with no finished Game
 (they have nothing to compare); suppressing the finding when the opponents differ (the rules do not ask it; the
 warning stands beside it).
+
+### 11.17 The final check of every screen, as built (#225)
+
+**Decision:**
+
+- **All 80 stories of the spec (#207) were checked in the running app**, with the fake Model, at 1440×900, 1366×700
+  and 900×700 in both themes, against "Final mix". The result table is in the PR. Three stories did not hold and
+  were fixed here (35, 77, 79); the rest held.
+- **Numbers count when they change, not when a screen opens.** A match score (Game viewer, two-Agent Experiment)
+  counts in whole points to its new value over 0.7 s when a finished Game changes it, easing out. A screen that
+  opens shows its numbers at once.
+- **Bars grow when they appear:** head-to-head, move-class and spend bars grow from their start over 0.75 s, as in
+  the prototype; the spend bar also glides to a new width.
+- **Panels glide** as built in §11.7 (the tile's view transition). Nothing else moves: the board's Move marks
+  (§11.2), the theme switch's colour fade and the tile's lift on hover are the only other motion.
+- **Reduced motion stops all of it:** measured with `prefers-reduced-motion: reduce`, no animation runs on the
+  board, the tiles or the bars, and numbers jump.
+- **Home's live board is 304 px wide**, as in the prototype, so the Experiments show at 1366×700.
+- **Home never downloads the chart library:** the verdict's graph is loaded with the verdict. First load, gzip as
+  served: 207 kB of JavaScript on every screen without a board or graph, 256 kB on Home with a Game (was 364 kB),
+  366 kB in the Game viewer of a judged Game.
+- **Contrast** was measured on every screen in both themes against the lightest pixel behind each text (text
+  hidden, screenshot sampled): all app text reaches WCAG AA. Only the board's coordinates (react-chessboard's
+  default colours, about 2.3:1) do not; left for a follow-up because it changes the board's look.
+- **Removed:** the shadcn Tabs primitive (the Results tabs were replaced by tiles, #215) and the unused sidebar
+  tokens (§11 rejected a sidebar).
+
+**Why:**
+
+- **Counting on change, not on entry,** because the story's reason is "so that I notice what changed". A number
+  that counts up every time a screen opens shows false values for most of a second and is read aloud mid-count;
+  a count after a Game ends draws the eye to the one number that moved.
+- **Whole points only** while counting, so a win never passes a half point that reads like a draw.
+- **Bars grow on entry** because a bar has no value to misread on the way: its numbers stand beside it in text.
+
+**Rejected:** counting every number on every screen as the prototype does; "Final mix"'s bar charts on Compare
+(§11.16).
+
+**Open for the owner:** orange is both Llama's colour and the main button's tint in the dark theme, and in the light
+theme the selected option is a white pill beside orange-tinted unselected ones. The screens to judge it on: the
+Game viewer with Llama (orange edge) beside the "Play" button, Home's "See the Game" / "See the Experiment"
+buttons, and Compare's Agent toggles in the light theme.
+Also open: the board keeps react-chessboard's brown squares, where "Final mix" draws blue ones; changing it
+would also be the moment to fix the coordinates' contrast.
