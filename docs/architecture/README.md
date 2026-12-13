@@ -197,9 +197,16 @@ frontend/src/
   app/                 main.tsx; App.tsx: providers (TanStack Query) + client-side routes (React
                        Router), the Game viewer loaded on demand (React.lazy); AppShell (top bar, main
                        navigation), ApiStatus + its useHealth hook (health.ts);
-                       theme/ (theme.ts, useTheme, ThemeSwitch); placeholders/ for the Compare
-                       screen until its ticket
+                       theme/ (theme.ts, useTheme, ThemeSwitch)
   features/
+    compare/           index.ts · ComparePage (/compare?agent=<experiment id>.<agent id>…, #223: 2 to
+                       4 Agents, each in one Experiment, side by side) · selection.ts (the choices
+                       read from and written to the address) · setup.ts (the settings compared and
+                       which differ; a prompt's differing lines) · play.ts (the measures from each
+                       Agent's own leaderboard row; no Rating) · cautions.ts (few Games, different
+                       opponents) · title.ts (the finding by the careful-wording rules) · api.ts
+                       (useResultsOf: each chosen Experiment's results) · components/ (AgentPicker,
+                       SetupTable, PlayTable)
     home/              index.ts · HomePage (/, #214) · api.ts (useLatestGame) · components/
                        (CurrentGame: the running Game, else the latest finished one, else how to
                        start)
@@ -280,10 +287,10 @@ frontend/src/
   `scripts/check.sh`. Features may depend on each other only through those entry points and without
   cycles: today `games` → `experiments`, `harness-versions`, and `experiments` →
   `harness-versions`, `models`, `queue` (the New Experiment form picks Models and Harness versions;
-  queueing Game pairs re-reads the queue status by its `QUEUE_KEY`), and `home` → `experiments`, `games`,
-  `queue`. `games` is loaded only by a dynamic `import('@/features/games')`, in `App.tsx` and on Home
+  queueing Game pairs re-reads the queue status by its `QUEUE_KEY`), `home` → `experiments`, `games`,
+  `queue`, and `compare` → `experiments` (the Experiments, and the "so far" rule of their findings). `games` is loaded only by a dynamic `import('@/features/games')`, in `App.tsx` and on Home
   (code splitting below); other code may take its types (`import type`) but not its values. Code moves to `shared/` only once two
-  features need it (ARCH-6). New screens become features of their own (spending, #33; compare next).
+  features need it (ARCH-6). New screens become features of their own (spending, #33; compare, #223).
 - **Models screen (#29):** reads `GET /api/models` (`adapters/http/models.py`). The lineup is the
   domain constant `LINEUP` (`domain/lineup.py`): each Model's family, reasoning mode (its Tier
   follows from it), Tool-call protocols, the most Tools it may be offered under `native` when the
@@ -333,6 +340,14 @@ frontend/src/
   of every Game needs no request of its own. The closed tile's `MoveClassBars` is plain HTML. The titles come from
   `findings.ts`; `ChartFigure` shows a title as the graph's finding above what it shows. The dots are links inside the
   Recharts drawing: it is memoised apart from its tooltip, because a redrawn dot loses the focus.
+- **Compare (#223, research design §26):** built from what is already served, with no API of its own:
+  `GET /api/experiments` (each Agent with its whole Harness version) and `GET /api/experiments/{id}/results` of
+  each chosen Agent's Experiment, under the same query key as the Experiment screen. A choice is an Agent in one
+  Experiment, written in the address as `agent=<experiment id>.<agent id>` (repeated), so a reload or a shared
+  link shows the same comparison; values that name no Agent of an Experiment with a finished Game are reported,
+  not dropped unsaid. Only Experiments with a finished Game are offered. Opponents are compared as the sets of
+  Agent ids each choice finished a Game against (`head_to_head`), with two chosen Agents of one Experiment
+  counting as "each other". No Rating is read: Ratings from different Experiments share no scale.
 - **Top bar (#208):** `AppShell`'s sticky glass bar: the app's name (home), one link with an icon and
   a name per screen (Experiments is current inside an Experiment or a Game), then the queue's
   `QueueMenu` (its state in a word, opening to `QueueStatusLine` with Stop / Resume) and the theme
