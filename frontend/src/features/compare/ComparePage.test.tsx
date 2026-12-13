@@ -160,8 +160,17 @@ describe('Compare', () => {
     const differing = within(setup)
       .getAllByRole('rowheader')
       .filter((header) => header.textContent.endsWith('differs'))
-      .map((header) => header.textContent.replace(/differs$/, ''))
+      .map((header) => header.textContent.replace(/, differs$/, ''))
     expect(differing).toEqual(['System prompt', 'Tools', 'Asked to explain', 'Temperature'])
+  })
+
+  it('names a differing row for a screen reader with a pause before "differs"', async () => {
+    serveTwoExperiments()
+    open(`/compare?agent=${baseline.id}.${WHITE.id}&agent=${toolsTrial.id}.${GPT_TOOLS.id}`)
+
+    const setup = await screen.findByRole('table', { name: 'What differs' })
+
+    expect(within(setup).getByRole('rowheader', { name: 'Tools, differs' })).toBeInTheDocument()
   })
 
   it('shows each prompt in full and marks the lines the others lack', async () => {

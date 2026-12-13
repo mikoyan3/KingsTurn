@@ -78,7 +78,11 @@ function SettingRow({
       >
         {setting.label}
         {differing && (
-          <span className="ml-2 rounded-full border px-1.5 text-xs font-medium">differs</span>
+          <>
+            {/* A pause for a screen reader, which otherwise reads "Toolsdiffers". */}
+            <span className="sr-only">, </span>
+            <span className="ml-2 rounded-full border px-1.5 text-xs font-medium">differs</span>
+          </>
         )}
       </th>
       {choices.map((choice) => (
