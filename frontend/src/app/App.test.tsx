@@ -88,7 +88,7 @@ describe('top bar', () => {
       'Home',
       'Experiments',
       'Compare',
-      'Harnesses',
+      'AI setups',
       'Models',
       'Spending',
     ])
@@ -158,7 +158,7 @@ describe('navigation', () => {
     expect(within(nav).getByRole('link', { current: 'page' })).toHaveTextContent('Home')
   })
 
-  it.each(['Home', 'Harnesses', 'Models', 'Spending', 'Experiments'])(
+  it.each(['Home', 'AI setups', 'Models', 'Spending', 'Experiments'])(
     'reaches the %s screen from the navigation',
     async (screenName) => {
       const user = userEvent.setup()

@@ -16,7 +16,7 @@ export function HarnessesPage(): ReactElement {
   const [saved, setSaved] = useState<string | null>(null)
 
   return (
-    <Page title="Harnesses">
+    <Page title="AI setups">
       {versions.isPending && (
         <p role="status" className="text-sm text-muted-foreground">
           Loading Harness versions…
