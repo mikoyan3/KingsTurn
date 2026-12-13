@@ -79,6 +79,9 @@ Rules:
   Then Testing Library's async helpers hang (they wait on a real `setTimeout(0)`): use `fireEvent`
   instead of `userEvent`, `vi.waitFor({ interval: 1 })` instead of `findBy…`, and
   `act(() => vi.advanceTimersByTimeAsync(ms))` to let time pass.
+- Every test runs with reduced motion (`src/test/matchMedia.ts`): it reads the settled screen, and a
+  count on `requestAnimationFrame` would stall under the faked timers. A test of the motion itself
+  calls `setPrefersReducedMotion(false)` (`useCountedNumber.test.tsx`).
 
 ## Components
 
@@ -145,6 +148,9 @@ Rules:
   `title` says what it shows. Agents keep `agentColour` in charts; lines of one colour differ in dashes (#218).
 - A move class's symbol on its own colour uses `--on-move-<class>`, never the theme's text colour.
 - Read the `dataviz` skill before designing a new chart.
+- Recharts never reaches a screen that draws no chart: a chart inside a feature that another screen
+  loads for something else is itself loaded with `React.lazy` (the verdict's `WinningChancesGraph`:
+  Home loads the games feature for its board only). `HomePage.test.tsx` guards it.
 
 ## Chessboard
 
@@ -154,7 +160,7 @@ Rules:
   stops at the new square's edge (`moveMark`); Illegal move attempt = red translucent "ghost" arrow;
   Referee best move = green arrow, off by default.
 - Only the Move being played slides (`moveMark.animate`); a stepped-to or chosen position appears at
-  once. With reduced motion (`useReducedMotion`) nothing slides, draws or pulses (product design §11.2).
+  once. With reduced motion (`useReducedMotion`, `shared/lib/`) nothing slides, draws or pulses (product design §11.2).
 - A Turn is shown in plain words first (`features/games/steps.ts`): the Model's words labelled
   "Reasoning" or "Message" ("Explanation" only for text a Harness asks for), then one step per tool
   call with the Tool's answer. A new Tool gets its wording there; an unknown one keeps its real name.
@@ -226,7 +232,11 @@ differs from the docs, the docs win.
   says who plays White. Validate any change with the `dataviz` validator in both themes.
 - **Top bar:** one link per page with an icon and a name; add a new page to `SCREENS` in
   `AppShell.tsx`. The Game queue and the theme switch stay at its right end on every page.
-- **Motion:** respect `prefers-reduced-motion` (`motion-reduce:` variants) for every animation.
+- **Motion** (product design §11.17): panels glide (React `ViewTransition`), numbers count, bars grow,
+  and nothing else moves without a reason. A number that changes counts with `useCountedNumber`
+  (first render at once; whole steps; a match score through `CountedMatchScore`). A bar grows from its
+  start with `origin-left animate-grow-x`. Every animation stops under `prefers-reduced-motion`:
+  `motion-reduce:` variants in CSS, `useReducedMotion()` in code.
 - Chart exports always render with the light theme.
 - Keep accent colours apart from move-class and chart series colours, so meaning never depends on the
   theme.
