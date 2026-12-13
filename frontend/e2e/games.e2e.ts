@@ -258,10 +258,13 @@ test('a panel keeps its size while its Agent thinks', async ({ page }) => {
   expect(await white.boundingBox()).toEqual(atRest)
 })
 
-/** What the Game viewer reads besides the Game, and the text that shows it has arrived. */
+/**
+ * What the Game viewer reads besides the Game, and the text that shows it has arrived. The
+ * Experiments are not among them: the scoreboard reads each Agent's setup from its name until they
+ * arrive (#252), so their answer changes nothing on screen.
+ */
 const LATE_ANSWERS = [
   { late: 'match score', path: /\/results$/, arrived: 'Match score in this Experiment' },
-  { late: 'setup', path: /\/api\/experiments$/, arrived: 'Plays White · native-bare-v1' },
   { late: 'verdict', path: /\/evaluations$/, arrived: 'Accuracy: White' },
 ]
 for (const { late, path, arrived } of LATE_ANSWERS) {
