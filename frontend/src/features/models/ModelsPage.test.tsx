@@ -131,7 +131,7 @@ describe('Models', () => {
     openModels()
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'The Model lineup could not be loaded.',
+      'The Model lineup could not be loaded. Check that the API is running, then reload the page.',
     )
   })
 })

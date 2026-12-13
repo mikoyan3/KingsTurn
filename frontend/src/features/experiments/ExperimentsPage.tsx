@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { useExperiments } from './api.ts'
 import { experimentColumns } from './components/experimentColumns.tsx'
 import { DataTable } from '@/shared/components/DataTable.tsx'
+import { LoadError } from '@/shared/components/LoadError.tsx'
 import { Page } from '@/shared/components/Page.tsx'
 import { buttonVariants } from '@/shared/ui/button.tsx'
 
@@ -26,9 +27,7 @@ export function ExperimentsPage(): ReactElement {
         </p>
       )}
       {experiments.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {`The Experiments could not be loaded: ${experiments.error.message}`}
-        </p>
+        <LoadError what="The Experiments" reason={experiments.error.message} />
       )}
       {experiments.data?.length === 0 && (
         <p role="status" className="text-sm text-muted-foreground">

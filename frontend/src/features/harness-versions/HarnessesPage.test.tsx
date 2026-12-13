@@ -35,7 +35,7 @@ describe('Harnesses', () => {
   it('lists every Harness version with its change note and what it was made from', async () => {
     openHarnesses()
 
-    const list = await screen.findByRole('list', { name: 'Harness versions' })
+    const list = await screen.findByRole('list', { name: 'AI setups' })
     const items = within(list).getAllByRole('listitem')
     expect(items).toHaveLength(2)
     expect(
@@ -46,14 +46,14 @@ describe('Harnesses', () => {
     expect(nth(items, 0)).toHaveTextContent('First version, 04-12-2026')
   })
 
-  it('says so when there are no Harness versions', async () => {
+  it('says so when there are no AI setups', async () => {
     server.use(http.get('/api/harness-versions', () => HttpResponse.json([])))
     openHarnesses()
 
-    expect(
-      await screen.findByText('There are no Harness versions yet.', { exact: false }),
-    ).toHaveRole('status')
-    expect(screen.queryByRole('list', { name: 'Harness versions' })).not.toBeInTheDocument()
+    expect(await screen.findByText('There are no AI setups yet.', { exact: false })).toHaveRole(
+      'status',
+    )
+    expect(screen.queryByRole('list', { name: 'AI setups' })).not.toBeInTheDocument()
   })
 
   it('keeps the visible text of each version action in its accessible name', async () => {
@@ -402,7 +402,7 @@ describe('Harnesses', () => {
     )
     openHarnesses()
 
-    const list = await screen.findByRole('list', { name: 'Harness versions' })
+    const list = await screen.findByRole('list', { name: 'AI setups' })
     const [first, second] = within(list).getAllByRole('listitem')
     expect(first).toHaveTextContent('Tool set bare')
     expect(second).toHaveTextContent('Custom Tools: Play a move, Test a move')

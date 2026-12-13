@@ -1,8 +1,11 @@
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
+import { http } from 'msw/http'
 import { describe, expect, it } from 'vitest'
 import { App } from '@/app/App.tsx'
+import { problem } from '@/test/fixtures/problems.ts'
+import { server } from '@/test/server.ts'
 
 // The words of the AI setups page (#224, product design §11): plain words on screen, the exact
 // term of CONTEXT.md one focus or tap away. The default handlers serve `v1` and `v2`.
@@ -19,6 +22,15 @@ async function tabTo(user: UserEvent, element: HTMLElement) {
 }
 
 describe('AI setups words', () => {
+  it('says what to do next when the AI setups cannot be loaded', async () => {
+    server.use(http.get('/api/harness-versions', () => problem(503, 'no_database', 'No database.')))
+    openSetups()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The AI setups could not be loaded. Check that the API is running, then reload the page.',
+    )
+  })
+
   it('shows the exact term of "AI setup" when it is reached by keyboard', async () => {
     const user = userEvent.setup()
     openSetups()

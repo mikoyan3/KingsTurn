@@ -74,6 +74,20 @@ describe('Spending', () => {
     server.use(http.get('/api/spending', () => problem(503, 'no_database', 'No database.')))
     openSpending()
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('The spending could not be loaded')
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('The spending could not be loaded')
+    expect(alert).toHaveTextContent('Check that the API is running, then reload the page.')
+  })
+
+  it('says where to start when no Experiment has spent anything', async () => {
+    server.use(http.get('/api/spending', () => HttpResponse.json({ ...spending, experiments: [] })))
+    openSpending()
+
+    expect(await screen.findByText(/There are no Experiments yet/)).toBeInTheDocument()
+    expect(screen.queryByRole('table', { name: 'Spend by Experiment' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Create an Experiment' })).toHaveAttribute(
+      'href',
+      '/experiments/new',
+    )
   })
 })

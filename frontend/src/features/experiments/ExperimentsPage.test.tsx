@@ -1,9 +1,12 @@
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http } from 'msw/http'
 import { describe, expect, it } from 'vitest'
 import { App } from '@/app/App.tsx'
+import { problem } from '@/test/fixtures/problems.ts'
 import { nth } from '@/test/nth.ts'
+import { server } from '@/test/server.ts'
 
 // The default handlers (`@/test/server.ts`) serve `baseline` and `fresh` as the Experiments.
 function openExperiments() {
@@ -52,6 +55,15 @@ describe('Experiments', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual(['gpt-test · baseline v1', 'claude-test · baseline v1'])
+  })
+
+  it('says what to do next when the Experiments cannot be loaded', async () => {
+    server.use(http.get('/api/experiments', () => problem(503, 'no_database', 'No database.')))
+    openExperiments()
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('The Experiments could not be loaded')
+    expect(alert).toHaveTextContent('Check that the API is running, then reload the page.')
   })
 
   it('opens an Experiment from the list', async () => {
