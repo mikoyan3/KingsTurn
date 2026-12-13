@@ -18,6 +18,88 @@ Entry template:
 
 ---
 
+## 2026-12-13 — Compare gets its purpose (#223, spec #207)
+
+**Built:** the Compare page, which had said "To come..." since v1, now compares 2 to 4 Agents from any
+Experiments. A choice is an Agent in one Experiment (research design §26), written in the address as
+`agent=<experiment id>.<agent id>`, so a comparison survives a reload and can be cited. The page first shows
+"N settings differ" and a table of every setting (the Model, the three prompts in full, Tools by name, protocol,
+Explanation, temperature, reasoning effort, the Turn budget, the opening suite), each differing row saying "differs"
+in words. Then "How they played": finished Games, Accuracy, best or great moves, Illegal move attempts per 100 Turns,
+model time per Turn and cost per Move. The title states who plays more accurately, by the same rules as the
+Experiment tiles and the Game viewer's verdict. It needed no backend: `GET /api/experiments` already carries every
+Agent's whole Harness version, and each Experiment's results carry the leaderboard and the head-to-head records.
+
+**Why this way:**
+
+- No Rating on the page at all, not even hidden: a Rating is fitted within one Experiment, so two from different
+  Experiments share no scale (§12). Accuracy is the finding instead, because it is judged per Move by the Referee.
+- Missing is not zero. A dash always says why: "not judged yet" while the Referee has the Experiment's Games,
+  "price not known" when a model call had no price (the API sends `null` then, because an incomplete sum is not a
+  cost), "not measured" otherwise.
+- Prompts are compared line by line as wholes: a line another chosen prompt lacks is marked "≠". A two-sided diff,
+  as on the AI setups page, does not extend to three or four prompts.
+- "The opponents differ" compares the sets of Agents each choice finished a Game against. An Agent reused across
+  Experiments is the same opponent, which is exactly what makes a cross-Experiment comparison fair.
+
+**Surprises / problems:**
+
+- The first version of the opponent warning fired for the most natural comparison of all: two Agents of one
+  Experiment that played each other. Their opponent sets are {B} and {A}, so they "differ", although they met in
+  the same Games. They now count as facing "each other".
+- The prototype refused to go below 2 Agents with a toast that vanished; the acceptance criterion asks for
+  explanations, not refusals, so too few, a fifth, an address with more than four and an unknown Agent each get a
+  sentence that stays.
+
+**AI-assisted development notes:** built test-first at the rendered-app seam (MSW), in parallel with #222 and #224
+on one shared branch and worktree; each agent committed only its own paths.
+
+**Open questions:**
+
+- Should differing opponents also make the title neutral? Today the finding is stated and the warning stands
+  beside it, because the careful-wording rules of spec #207 only ask for "so far" below 5 Games and neutrality
+  when a number is missing.
+- "Few Games" counts finished Games; "so far" in the title counts judged Games. The two can disagree for a while
+  after a Game ends.
+- When an Agent's Turns all ended without a Move, the API sends a `null` cost per Move, which the page reads as
+  "price not known"; the leaderboard row does not say which.
+
+---
+
+## 2026-12-13 — The remaining pages in plain words (#224, spec #207)
+
+**Built:** the last pages of the redesign got the words of product design §11: "AI setup" for a Harness version on
+screen (the top bar, the AI setups page, its comparison, the new-Experiment form), each Agent in the Experiments
+list as "Model · AI setup", Models columns in plain words ("How it asks for Tools", "Last check"), error states that
+say what to do next, an empty state on Spending that links to "Create an Experiment", field errors next to the
+Spending cap and the Game pairs, and an estimate line that names both Spending caps and their spend. Two small shared
+components carry it: `Term` (a plain word with its exact term in a tooltip) and `LoadError`.
+
+**Why this way:** the spec's reader has basic chess and AI knowledge. "Harness version" is the right term for the
+thesis and the code, but on screen it reads as jargon; the exact term must still be reachable, because the thesis
+text uses it and the reader has to match the two.
+
+**Surprises / problems:**
+
+- No tooltip in the stack works by touch: Radix's tooltip opens on hover and focus only, and a tap on a button
+  focuses it before it clicks it, so a naive "open on focus, toggle on click" opens and closes the tooltip in one
+  tap. `Term` remembers that a pointer started the focus and lets the click decide.
+- A sorting column heading is already a button, so it cannot hold a `Term` without nesting buttons. "Tier" keeps
+  its name for that reason; the plain words went to the headings that do not sort.
+- Showing an Agent as its Model and setup drops its stored name from the Experiments list. The name stays in the
+  Experiment's "Agents and setups" drawer, so no ability is lost.
+
+**AI-assisted development notes:** built test-first at the rendered-app seam, in parallel with #222 and #223 on one
+shared branch; commits were built from a temporary index holding only this ticket's paths.
+
+**Open questions:**
+
+- Should "Spending cap" also get a plainer word ("limit", as the prototype has)? It is kept because the Cost tile,
+  the Spending page and the estimate already use it consistently.
+- The buttons "New version from this" and "Export JSON" keep "version": an AI setup has versions. Judge in use.
+
+---
+
 ## 2026-12-12 — Asking the Model for an Explanation (#222, spec #207)
 
 **Built:** a Harness version setting, `explanation_sentence_version`, that adds Explanation sentence version 1 on
@@ -43,8 +125,8 @@ database and the fake Model (a real Fool's mate under the new version for "every
 because an earlier slice had already made them true; each was shown to fail by undoing that one line. Goldens and
 the notebooks' sample bundle were regenerated; the only difference is the added field.
 
-**Open questions:** whether `text` versions use the no-tool-call reminder that shows the block (owner, from the
-trial's run 5) stays open; this ticket does not touch the reminder.
+**Open questions:** none of its own. The no-tool-call reminder for `text` versions was settled separately
+(research design §31: the block reminder); this ticket does not touch any reminder.
 
 ---
 

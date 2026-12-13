@@ -7,6 +7,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- Compare: choose 2 to 4 Agents from any Experiments and see their prompts, Tools and settings side by side, with the
+  number of differences and each differing row marked in words, then how they played (finished Games, Accuracy, best
+  or great moves, Illegal move attempts, model time per Turn, cost per Move). No Ratings; a warning for fewer than
+  5 finished Games or different opponents; missing numbers shown as missing; the choice kept in the address (#223).
+
+- The remaining pages speak plainly (#224): a Harness version is an "AI setup" on screen (top bar, its page, the
+  comparison, the new-Experiment form), the Experiments list shows each Agent as its Model and AI setup, and a plain
+  word that stands for an exact term opens that term in a tooltip by keyboard, mouse or tap (`Term`). Every load
+  error says what to do next (`LoadError`), Spending says where to start when there are no Experiments, the
+  new-Experiment form shows the Spending cap and Game pairs errors under their fields, and the estimate names both
+  Spending caps and what each has spent before anything is created or queued.
+
 - Asking the Model for an Explanation (#222, ADR-0037, research design §29, §32). A switch in the Harness form,
   "Ask for an Explanation with every Move", adds Explanation sentence version 1 ("With each move, write one or two
   sentences explaining why you chose it.") on its own line after the system prompt, the same for every Model, and
