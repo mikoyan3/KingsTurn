@@ -30,14 +30,28 @@ describe('Experiments', () => {
   it('lists each Experiment with its Agents, Game count, spend against its cap and status', async () => {
     openExperiments()
 
-    expect(await rowOf('Baseline')).toEqual({
+    expect(await rowOf('Baseline')).toMatchObject({
       Name: 'Baseline',
-      Agents: 'GPT baseline, Claude baseline',
       Games: '6',
       'Spend / cap': '$0.4213 of $10.00',
       Status: 'Active',
     })
     expect(await rowOf('Harness v1 vs v2')).toMatchObject({ Games: '0', Status: 'New' })
+  })
+
+  it('shows each Agent as its Model and AI setup', async () => {
+    openExperiments()
+
+    const table = await screen.findByRole('table', { name: 'Experiments' })
+    const row = within(table).getByRole('rowheader', { name: 'Baseline' }).closest('tr')
+    if (row === null) throw new Error('No table row for Baseline')
+    const agents = within(row).getByRole('list', { name: 'Agents of Baseline' })
+
+    expect(
+      within(agents)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['gpt-test · baseline v1', 'claude-test · baseline v1'])
   })
 
   it('opens an Experiment from the list', async () => {
