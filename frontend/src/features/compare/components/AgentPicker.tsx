@@ -20,7 +20,8 @@ export function AgentPicker({
         Choose Agents
       </h2>
       <p className="text-sm text-muted-foreground">
-        Choose 2 to 4, from any Experiment. Each one is an Agent with its results in that Experiment.
+        Choose 2 to 4, from any Experiment. Each one is an Agent with its results in that
+        Experiment.
       </p>
       {experiments.map((experiment) => (
         <ExperimentChoices

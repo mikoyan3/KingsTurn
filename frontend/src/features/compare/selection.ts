@@ -4,6 +4,7 @@
  * `agent=<experiment id>.<agent id>` parameters, so a comparison can be returned to.
  */
 import type { Experiment } from '@/features/experiments'
+import { agentColour } from '@/shared/lib/modelColours.ts'
 
 /** The fewest and the most Agents compared at once. */
 export const MIN_CHOICES = 2
@@ -43,6 +44,15 @@ function findChoice(key: string, experiments: readonly Experiment[]): Choice | u
   const experiment = experiments.find(({ id }) => id === experimentId)
   const agent = experiment?.agents.find(({ id }) => id === agentId)
   return experiment && agent ? { key, experiment, agent } : undefined
+}
+
+/**
+ * A choice's colour: its Model's, or the lighter tint for a later choice of the same Model. The
+ * same Agent in two Experiments is two choices, so the key, not the Agent's id, tells them apart.
+ */
+export function choiceColour(choice: Choice, choices: readonly Choice[]): string {
+  const asAgent = ({ key, agent }: Choice) => ({ id: key, model: agent.model })
+  return agentColour(asAgent(choice), choices.map(asAgent))
 }
 
 /** An Agent as the screens show it: its Model and its setup (product design §11). */

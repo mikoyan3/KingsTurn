@@ -1,6 +1,5 @@
 import type { ReactElement } from 'react'
-import { agentColour } from '@/shared/lib/modelColours.ts'
-import { agentLabel, type Choice } from '../selection.ts'
+import { agentLabel, choiceColour, type Choice } from '../selection.ts'
 
 /** The column header of a choice: its colour, its Model and setup, and its Experiment. */
 export function ChoiceHeader({
@@ -22,15 +21,6 @@ export function ChoiceHeader({
       </span>
     </th>
   )
-}
-
-/**
- * A choice's colour: its Model's, or the lighter tint for a later choice of the same Model. The
- * same Agent in two Experiments is two choices, so the key, not the Agent's id, tells them apart.
- */
-export function choiceColour(choice: Choice, choices: readonly Choice[]): string {
-  const asAgent = ({ key, agent }: Choice) => ({ id: key, model: agent.model })
-  return agentColour(asAgent(choice), choices.map(asAgent))
 }
 
 /** What differs in the chosen Agents' setups: one row per setting, one column per choice. */
