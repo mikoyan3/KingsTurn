@@ -86,7 +86,10 @@ describe('New Experiment', () => {
 
     const shown = await screen.findByRole('status', { name: 'Pre-start estimate' })
     expect(shown).toHaveTextContent('2 Games: about $1.23')
-    expect(shown).toHaveTextContent('Within the Experiment’s cap ($5.00) and the global cap')
+    expect(shown).toHaveTextContent(
+      'Within the Experiment’s Spending cap ($5.00, $0.0000 spent so far) ' +
+        'and the global Spending cap ($60.00, $3.50 spent so far)',
+    )
     expect(asked.at(-1)).toMatchObject({ pairs: 1, spending_cap_usd: '5' })
   })
 
