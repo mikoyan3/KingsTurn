@@ -9,20 +9,29 @@ import type { Choice } from './selection.ts'
 
 export type LeaderboardRow = ExperimentResults['leaderboard'][number]
 
-/** A choice with its leaderboard row; `undefined` while its Experiment has no row for it. */
-export type PlayedChoice = Readonly<{ choice: Choice; row: LeaderboardRow | undefined }>
+/**
+ * A choice with its leaderboard row (`undefined` while its Experiment has no row for it) and the
+ * number of its Experiment's finished Games that still await the Referee.
+ */
+export type PlayedChoice = Readonly<{
+  choice: Choice
+  row: LeaderboardRow | undefined
+  awaitingReferee: number
+}>
 
 /** Each choice with its row on its own Experiment's leaderboard. */
 export function playedChoices(
   choices: readonly Choice[],
   results: ReadonlyMap<string, ExperimentResults>,
 ): PlayedChoice[] {
-  return choices.map((choice) => ({
-    choice,
-    row: results
-      .get(choice.experiment.id)
-      ?.leaderboard.find(({ agent }) => agent.id === choice.agent.id),
-  }))
+  return choices.map((choice) => {
+    const own = results.get(choice.experiment.id)
+    return {
+      choice,
+      row: own?.leaderboard.find(({ agent }) => agent.id === choice.agent.id),
+      awaitingReferee: own?.games_awaiting_evaluation ?? 0,
+    }
+  })
 }
 
 /** A shown value, or why there is none: a missing number is never shown as zero. */
@@ -32,8 +41,17 @@ export type Measure = Readonly<{ label: string; show: (played: PlayedChoice) => 
 
 const NOT_MEASURED: Shown = { missing: 'not measured' }
 
-function number(value: number | null | undefined, format: (value: number) => string): Shown {
-  return value === null || value === undefined ? NOT_MEASURED : { text: format(value) }
+function number(
+  value: number | null | undefined,
+  format: (value: number) => string,
+  missing: Shown = NOT_MEASURED,
+): Shown {
+  return value === null || value === undefined ? missing : { text: format(value) }
+}
+
+/** Why a number the Referee gives is missing: its Games still await it, or there are none. */
+function unjudged({ row, awaitingReferee }: PlayedChoice): Shown {
+  return row && row.games > 0 && awaitingReferee > 0 ? { missing: 'not judged yet' } : NOT_MEASURED
 }
 
 const oneDecimal = (value: number) =>
@@ -53,10 +71,18 @@ function duration(ms: number): string {
 
 export const MEASURES: readonly Measure[] = [
   { label: 'Finished Games', show: ({ row }) => ({ text: formatNumber(row?.games ?? 0) }) },
-  { label: 'Accuracy', show: ({ row }) => number(row?.accuracy, oneDecimal) },
+  {
+    label: 'Accuracy',
+    show: (played) => number(played.row?.accuracy, oneDecimal, unjudged(played)),
+  },
   {
     label: 'Best or great moves',
-    show: ({ row }) => number(row && bestOrGreatShare(row), (share) => `${oneDecimal(share)}%`),
+    show: (played) =>
+      number(
+        played.row && bestOrGreatShare(played.row),
+        (share) => `${oneDecimal(share)}%`,
+        unjudged(played),
+      ),
   },
   {
     label: 'Illegal move attempts per 100 Turns',

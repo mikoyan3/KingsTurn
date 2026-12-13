@@ -217,6 +217,33 @@ describe('Compare', () => {
     expect(screen.queryByText(/rating/i)).not.toBeInTheDocument()
   })
 
+  it('shows numbers not yet judged as missing, not as zero', async () => {
+    const [toolsRow, ...rest] = toolsTrialResults.leaderboard
+    if (!toolsRow) throw new Error('toolsTrialResults has rows')
+    const unjudged = {
+      ...toolsRow,
+      accuracy: null,
+      move_classes: { blunder: 0, mistake: 0, inaccuracy: 0, good: 0, best: 0, great: 0 },
+    }
+    server.use(
+      http.get('/api/experiments', () => HttpResponse.json(compareExperiments)),
+      http.get(`/api/experiments/${toolsTrial.id}/results`, () =>
+        HttpResponse.json({
+          ...toolsTrialResults,
+          leaderboard: [unjudged, ...rest],
+          games_awaiting_evaluation: 6,
+        }),
+      ),
+    )
+    open(`/compare?agent=${baseline.id}.${WHITE.id}&agent=${toolsTrial.id}.${GPT_TOOLS.id}`)
+
+    const rows = await tableRows('How they played')
+    expect(rows.slice(1, 3)).toEqual([
+      ['Accuracy', '72.5', '— not judged yet'],
+      ['Best or great moves', '50.0%', '— not judged yet'],
+    ])
+  })
+
   it('compares the first four when the address names more, and says so', async () => {
     const played = { ...fresh, games: { ...fresh.games, finished: 1 } }
     server.use(
