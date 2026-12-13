@@ -1144,7 +1144,8 @@ exposes the Engine.
 
 ## 26. Comparing Agents across Experiments
 
-**Status:** agreed with the owner on 2026-12-10; not built yet.
+**Status:** agreed with the owner on 2026-12-10; built on 2026-12-13 (#223). The screen details are in
+product design §11.16; the choices made while building it are under "As built" below.
 
 **Question:** What does the Compare screen compare, and which numbers may stand side by side?
 
@@ -1159,6 +1160,19 @@ one Experiment, so two Ratings from different Experiments share no scale (§12).
 computed per Move or Turn, but still depend on the opponents, hence the warning.
 
 **Rejected:** comparing whole Experiments (their averages mix different Agents).
+
+**As built (#223):**
+
+- **A choice is an Agent in one Experiment**, because its numbers are computed there. The same Agent in two
+  Experiments is two choices.
+- **"Few Games" is fewer than 5 finished Games**, the threshold of the careful-wording rules (spec #207).
+- **"The opponents differ"** when the sets of Agents each choice finished a Game against are not the same. An Agent
+  reused in two Experiments is the same opponent in both. Two chosen Agents of one Experiment that played each
+  other count as facing "each other", so a direct match-up is not flagged.
+- **The title's finding is Accuracy** (who plays more accurately, "evenly matched" under 2 points), worded with
+  "so far" below 5 judged Games and neutral while an Accuracy is missing. It is stated even when the opponents
+  differ; the warning stands beside it. *Open question for the owner:* should differing opponents also make the
+  title neutral?
 
 ## 27. The viewer's pace is not the Model's
 
