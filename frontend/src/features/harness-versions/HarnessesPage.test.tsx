@@ -257,6 +257,49 @@ describe('Harnesses', () => {
     expect(changesPanel()).toHaveTextContent('Nothing changed yet.')
   })
 
+  /** The switch that asks for an Explanation with every Move (#222). */
+  const explanationSwitch = () => screen.getByRole('switch', { name: /Ask for an Explanation/ })
+
+  it('asks for an Explanation on the text protocol and saves sentence 1', async () => {
+    let sent: unknown
+    server.use(
+      http.post('/api/harness-versions', async ({ request }) => {
+        sent = await request.json()
+        return HttpResponse.json(v2, { status: 201 })
+      }),
+    )
+    const { user } = await openForm('native-bare-v2')
+    expect(explanationSwitch()).not.toBeChecked()
+
+    await user.click(explanationSwitch())
+
+    expect(explanationSwitch()).toBeChecked()
+    expect(screen.getByLabelText('Tool-call protocol')).toHaveDisplayValue('text')
+    await user.type(screen.getByLabelText('What changed and why'), 'Ask for an Explanation.')
+    await user.click(screen.getByRole('button', { name: 'Save new version' }))
+    await screen.findByText(/^Saved/)
+    expect(sent).toMatchObject({ tool_call_protocol: 'text', explanation_sentence_version: 1 })
+  })
+
+  it('says in plain words that asking for an Explanation can change how a Model plays', async () => {
+    await openForm('native-bare-v2')
+
+    expect(explanationSwitch()).toHaveAccessibleDescription(
+      /Asking can change how a Model plays, so compare it with a version that does not ask\./,
+    )
+  })
+
+  it('lists asking for an Explanation and the protocol it leads to as two changes', async () => {
+    const { user } = await openForm('native-bare-v2')
+
+    await user.click(explanationSwitch())
+
+    expect(changesListed()).toEqual([
+      'Tool-call protocol: native → text',
+      'Explanation: not asked → asked with sentence 1',
+    ])
+  })
+
   it('removes a change that is undone', async () => {
     const { user, tools } = await openForm('native-bare-v2')
     const board = within(tools).getByRole('switch', { name: 'See the board' })
@@ -432,6 +475,7 @@ describe('Harnesses', () => {
       tool_call_protocol: v2.tool_call_protocol,
       reasoning_effort: v2.reasoning_effort,
       turn_budget: v2.turn_budget,
+      explanation_sentence_version: null,
       temperature: 0.2,
       based_on_id: v2.id,
       change_note: 'Steadier play?',

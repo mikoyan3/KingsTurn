@@ -28,3 +28,8 @@ export function fieldLabel(field: string): string {
 function isLabelled(field: string): field is LabelledField {
   return Object.hasOwn(FIELD_LABELS, field)
 }
+
+/** The Explanation setting in words (#222): which sentence a version asks with, or that it does not. */
+export function explanationText(sentenceVersion: number | null | undefined): string {
+  return sentenceVersion == null ? 'not asked' : `asked with sentence ${String(sentenceVersion)}`
+}
