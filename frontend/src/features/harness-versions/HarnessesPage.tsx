@@ -5,6 +5,7 @@ import { HarnessPreviewPanel } from './components/HarnessPreviewPanel.tsx'
 import { HarnessVersionForm } from './components/HarnessVersionForm.tsx'
 import { HarnessVersionList } from './components/HarnessVersionList.tsx'
 import { Page } from '@/shared/components/Page.tsx'
+import { Term } from '@/shared/components/Term.tsx'
 
 /**
  * Harness versions (product design §7, #28): the list with change notes, "New version from this",
@@ -17,6 +18,14 @@ export function HarnessesPage(): ReactElement {
 
   return (
     <Page title="AI setups">
+      <p className="text-sm text-muted-foreground">
+        An{' '}
+        <Term exact="Harness version" note="An Agent is a Model playing with one of them.">
+          AI setup
+        </Term>{' '}
+        is everything a Model is given besides the position: its prompt, its Tools and its limits. A
+        saved setup never changes; make a new version from it instead.
+      </p>
       {versions.isPending && (
         <p role="status" className="text-sm text-muted-foreground">
           Loading Harness versions…

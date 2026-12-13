@@ -1,0 +1,47 @@
+import { QueryClient } from '@tanstack/react-query'
+import { render, screen } from '@testing-library/react'
+import userEvent, { type UserEvent } from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+import { App } from '@/app/App.tsx'
+
+// The words of the AI setups page (#224, product design §11): plain words on screen, the exact
+// term of CONTEXT.md one focus or tap away. The default handlers serve `v1` and `v2`.
+function openSetups() {
+  window.history.pushState({}, '', '/harnesses')
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(<App queryClient={queryClient} />)
+}
+
+/** Presses Tab until `element` has the focus, as a keyboard user reaches it. */
+async function tabTo(user: UserEvent, element: HTMLElement) {
+  for (let i = 0; i < 50 && document.activeElement !== element; i++) await user.tab()
+  expect(element).toHaveFocus()
+}
+
+describe('AI setups words', () => {
+  it('shows the exact term of "AI setup" when it is reached by keyboard', async () => {
+    const user = userEvent.setup()
+    openSetups()
+    const term = await screen.findByRole('button', { name: 'AI setup' })
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+
+    await tabTo(user, term)
+
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Harness version')
+    expect(term).toHaveAccessibleDescription(/Harness version/)
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+
+  it('shows the exact term of "AI setup" on a tap, and hides it on a second tap', async () => {
+    const user = userEvent.setup()
+    openSetups()
+    const term = await screen.findByRole('button', { name: 'AI setup' })
+
+    await user.pointer({ keys: '[TouchA]', target: term })
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Exact term: Harness version.')
+
+    await user.pointer({ keys: '[TouchA]', target: term })
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+  })
+})
