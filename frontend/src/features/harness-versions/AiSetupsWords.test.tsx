@@ -85,4 +85,26 @@ describe('AI setups words', () => {
     await user.pointer({ keys: '[TouchA]', target: term })
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
   })
+
+  it('keeps the exact term of "AI setup" open on a mouse click or a key press', async () => {
+    const user = userEvent.setup()
+    openSetups()
+    const term = await screen.findByRole('button', { name: 'AI setup' })
+
+    // A mouse user points at the word, which opens it, then clicks it.
+    await user.hover(term)
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Exact term: Harness version.')
+    await user.click(term)
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Exact term: Harness version.')
+    await user.unhover(term)
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+
+    // A keyboard user reaches the word, which opens it, then presses Enter and Space.
+    await user.tab()
+    await tabTo(user, term)
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Exact term: Harness version.')
+    await user.keyboard(' ')
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Exact term: Harness version.')
+  })
 })

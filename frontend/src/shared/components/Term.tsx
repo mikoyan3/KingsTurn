@@ -18,9 +18,11 @@ export function Term({
   children: ReactNode
 }>): ReactElement {
   const [open, setOpen] = useState(false)
-  // A tap or click focuses the word before it clicks it: that focus must not open the tooltip, or
-  // the click would close it again at once.
-  const byPointer = useRef(false)
+  // The pointer that is pressing the word, from its press to its click; null for a key press. A tap
+  // or click focuses the word before it clicks it: that focus must not open the tooltip, or a tap
+  // would close it again at once. Only a tap toggles: a mouse user already opened it by pointing
+  // at it and a keyboard user by reaching it, so their click or key press keeps it open.
+  const pressedBy = useRef<string | null>(null)
   const id = useId()
 
   return (
@@ -29,18 +31,19 @@ export function Term({
         type="button"
         aria-describedby={open ? id : undefined}
         className="cursor-help rounded-sm underline decoration-dotted decoration-1 underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-        onPointerDown={() => {
-          byPointer.current = true
+        onPointerDown={(event) => {
+          pressedBy.current = event.pointerType
         }}
         onFocus={() => {
-          if (!byPointer.current) setOpen(true)
+          if (pressedBy.current === null) setOpen(true)
         }}
         onClick={() => {
-          byPointer.current = false
-          setOpen((current) => !current)
+          const tapped = pressedBy.current === 'touch' || pressedBy.current === 'pen'
+          pressedBy.current = null
+          setOpen((current) => (tapped ? !current : true))
         }}
         onBlur={() => {
-          byPointer.current = false
+          pressedBy.current = null
           setOpen(false)
         }}
         onKeyDown={(event) => {
