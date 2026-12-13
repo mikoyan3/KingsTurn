@@ -52,7 +52,7 @@ function Preview({ game }: Readonly<{ game: Game }>): ReactElement {
   const turnsBehind = `${behind} ${behind === 1 ? 'Turn' : 'Turns'} behind`
 
   return (
-    <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
+    <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_19rem]">
       <div className="flex min-w-0 flex-col items-start gap-4">
         <p className="text-sm font-semibold tabular-nums">
           {over
@@ -101,7 +101,7 @@ function Preview({ game }: Readonly<{ game: Game }>): ReactElement {
           </Link>
         </div>
       </div>
-      <div className="w-full max-w-96 max-lg:order-first">
+      <div className="w-full max-w-76 max-lg:order-first">
         <PlaybackBoard game={game} moves={moves} playback={playback} />
       </div>
     </div>
