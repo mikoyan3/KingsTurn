@@ -139,6 +139,19 @@ describe('Compare', () => {
     expect(within(setup).getAllByRole('columnheader')).toHaveLength(3)
   })
 
+  it('states how many settings differ and marks their rows in words', async () => {
+    serveTwoExperiments()
+    open(`/compare?agent=${baseline.id}.${WHITE.id}&agent=${toolsTrial.id}.${GPT_TOOLS.id}`)
+
+    const setup = await screen.findByRole('table', { name: 'What differs' })
+    expect(screen.getByRole('heading', { name: '4 settings differ' })).toBeInTheDocument()
+    const differing = within(setup)
+      .getAllByRole('rowheader')
+      .filter((header) => header.textContent.endsWith('differs'))
+      .map((header) => header.textContent.replace(/differs$/, ''))
+    expect(differing).toEqual(['System prompt', 'Tools', 'Asked to explain', 'Temperature'])
+  })
+
   it('compares the first four when the address names more, and says so', async () => {
     const played = { ...fresh, games: { ...fresh.games, finished: 1 } }
     server.use(
