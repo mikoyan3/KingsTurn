@@ -1,9 +1,10 @@
 import { QueryClient } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { http } from 'msw/http'
 import { describe, expect, it } from 'vitest'
 import { App } from '@/app/App.tsx'
+import { v1, v2 } from '@/test/fixtures/harnessVersions.ts'
 import { problem } from '@/test/fixtures/problems.ts'
 import { server } from '@/test/server.ts'
 
@@ -29,6 +30,34 @@ describe('AI setups words', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'The AI setups could not be loaded. Check that the API is running, then reload the page.',
     )
+  })
+
+  it('asks for two AI setups to compare, and says what the comparison shows', async () => {
+    openSetups()
+
+    const compare = await screen.findByRole('region', { name: 'Compare two AI setups' })
+    expect(within(compare).getByLabelText('Compare')).toHaveDisplayValue('Choose an AI setup')
+    expect(within(compare).getByLabelText('with')).toHaveDisplayValue('Choose an AI setup')
+    expect(compare).toHaveTextContent(
+      'Choose two AI setups to see what differs: their prompts, Tools and settings.',
+    )
+  })
+
+  it('says what to do next when the comparison cannot be loaded', async () => {
+    server.use(
+      http.get('/api/harness-versions/:left/diff/:right', () =>
+        problem(503, 'no_database', 'No database.'),
+      ),
+    )
+    const user = userEvent.setup()
+    openSetups()
+
+    await user.selectOptions(await screen.findByLabelText('Compare'), v1.id)
+    await user.selectOptions(screen.getByLabelText('with'), v2.id)
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('The comparison could not be loaded: The API has no database')
+    expect(alert).toHaveTextContent('Check that the API is running, then reload the page.')
   })
 
   it('shows the exact term of "AI setup" when it is reached by keyboard', async () => {
