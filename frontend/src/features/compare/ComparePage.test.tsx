@@ -68,25 +68,25 @@ describe('Compare', () => {
     const user = userEvent.setup()
     const { unmount } = open('/compare')
 
-    await user.click(await choice('Baseline', 'gpt-test, baseline v1'))
-    await user.click(await choice('Tools trial', 'gpt-test, tools v2'))
+    await user.click(await choice('Baseline', 'gpt-test · baseline v1'))
+    await user.click(await choice('Tools trial', 'gpt-test · tools v2'))
     const address = window.location.pathname + window.location.search
     unmount()
     open(address)
 
     const pressed = async (experiment: string, name: string) =>
       (await choice(experiment, name)).getAttribute('aria-pressed')
-    expect(await pressed('Baseline', 'gpt-test, baseline v1')).toBe('true')
-    expect(await pressed('Tools trial', 'gpt-test, tools v2')).toBe('true')
-    expect(await pressed('Tools trial', 'claude-test, baseline v1')).toBe('false')
+    expect(await pressed('Baseline', 'gpt-test · baseline v1')).toBe('true')
+    expect(await pressed('Tools trial', 'gpt-test · tools v2')).toBe('true')
+    expect(await pressed('Tools trial', 'claude-test · baseline v1')).toBe('false')
     const setup = await screen.findByRole('table', { name: 'What differs' })
     const headers = within(setup)
       .getAllByRole('columnheader')
       .map((header) => header.textContent)
     expect(headers).toEqual([
       'Setting',
-      'gpt-test, baseline v1in Baseline',
-      'gpt-test, tools v2in Tools trial',
+      'gpt-test · baseline v1in Baseline',
+      'gpt-test · tools v2in Tools trial',
     ])
   })
 
@@ -95,7 +95,7 @@ describe('Compare', () => {
     const user = userEvent.setup()
     open('/compare')
 
-    await user.click(await choice('Tools trial', 'gpt-test, tools v2'))
+    await user.click(await choice('Tools trial', 'gpt-test · tools v2'))
 
     expect(within(screen.getByRole('main')).getByRole('status')).toHaveTextContent(
       'Choose at least one more Agent to compare.',
@@ -116,20 +116,20 @@ describe('Compare', () => {
     const user = userEvent.setup()
     open('/compare')
     for (const [experiment, name] of [
-      ['Baseline', 'gpt-test, baseline v1'],
-      ['Baseline', 'claude-test, baseline v1'],
-      ['Tools trial', 'gpt-test, tools v2'],
-      ['Tools trial', 'claude-test, baseline v1'],
+      ['Baseline', 'gpt-test · baseline v1'],
+      ['Baseline', 'claude-test · baseline v1'],
+      ['Tools trial', 'gpt-test · tools v2'],
+      ['Tools trial', 'claude-test · baseline v1'],
     ] as const) {
       await user.click(await choice(experiment, name))
     }
 
-    await user.click(await choice(fresh.name, 'gpt-test, baseline v1'))
+    await user.click(await choice(fresh.name, 'gpt-test · baseline v1'))
 
     expect(within(screen.getByRole('main')).getByRole('status')).toHaveTextContent(
       'You can compare at most 4 Agents. Remove one before you add another.',
     )
-    expect(await choice(fresh.name, 'gpt-test, baseline v1')).toHaveAttribute(
+    expect(await choice(fresh.name, 'gpt-test · baseline v1')).toHaveAttribute(
       'aria-pressed',
       'false',
     )
@@ -254,7 +254,7 @@ describe('Compare', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual([
-      'gpt-test, baseline v1 in Baseline has finished only 3 Games, so its numbers can still change a lot.',
+      'gpt-test · baseline v1 in Baseline has finished only 3 Games, so its numbers can still change a lot.',
     ])
   })
 
@@ -292,7 +292,7 @@ describe('Compare', () => {
     expect(
       await screen.findByRole('heading', {
         level: 1,
-        name: 'gpt-test, tools v2 plays more accurately so far',
+        name: 'gpt-test · tools v2 plays more accurately so far',
       }),
     ).toBeInTheDocument()
   })
@@ -335,7 +335,7 @@ describe('Compare', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'The address names 5 Agents; only the first 4 are compared.',
     )
-    expect(await choice(fresh.name, 'gpt-test, baseline v1')).toHaveAttribute(
+    expect(await choice(fresh.name, 'gpt-test · baseline v1')).toHaveAttribute(
       'aria-pressed',
       'false',
     )

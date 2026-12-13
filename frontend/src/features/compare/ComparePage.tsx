@@ -1,6 +1,7 @@
 import { useState, type ReactElement } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useExperiments, type Experiment } from '@/features/experiments'
+import { LoadError } from '@/shared/components/LoadError.tsx'
 import { Page } from '@/shared/components/Page.tsx'
 import { unreachable } from '@/shared/lib/unreachable.ts'
 import { useResultsOf, type ResultsByExperiment } from './api.ts'
@@ -30,7 +31,7 @@ export function ComparePage(): ReactElement {
   if (experiments.isError) {
     return (
       <Page title="Compare">
-        <p role="alert">The Experiments could not be loaded: {experiments.error.message}</p>
+        <LoadError what="The Experiments" reason={experiments.error.message} />
       </Page>
     )
   }
@@ -101,7 +102,7 @@ function ResultsState({ results }: Readonly<{ results: ResultsByExperiment }>): 
         </p>
       )
     case 'error':
-      return <p role="alert">The results could not be loaded: {results.message}</p>
+      return <LoadError what="The results" reason={results.message} />
     default:
       return unreachable(results)
   }

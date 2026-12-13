@@ -57,5 +57,5 @@ export function choiceColour(choice: Choice, choices: readonly Choice[]): string
 
 /** An Agent as the screens show it: its Model and its setup (product design §11). */
 export function agentLabel({ model, harness_version }: Agent): string {
-  return `${model}, ${harness_version.name}`
+  return `${model} · ${harness_version.name}`
 }
