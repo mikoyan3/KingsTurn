@@ -18,6 +18,53 @@ Entry template:
 
 ---
 
+## 2026-12-13 — The final check of every screen (#225, spec #207)
+
+**Built:** no new screen; a check of the whole redesign against its 80 user stories and "Final mix", and the fixes
+it called for. The app ran in a separate Compose project on the fake Model (no tokens spent), seeded through the
+API with a three-Agent Experiment, an AI setup that asks for an Explanation, and Game pairs watched live. Every
+screen was captured at 1440×900, 1366×700 and 900×700 in both themes. Three stories did not hold and were fixed:
+Home's board was too large for 1366×700 (35); numbers never counted and bars never grew (77); and Compare's
+differing rows were read as one word, "Toolsdiffers" (79). Home also downloaded the chart library without drawing
+a chart: the verdict's graph is now loaded with the verdict, and Home's first load fell from 364 kB to 256 kB.
+The unused Tabs component and sidebar tokens went.
+
+**Why this way:**
+
+- Numbers count when they change, not when a screen opens (product design §11.17). The story asks for motion "so
+  that I notice what changed"; a count on every page load shows wrong values for most of a second and has a screen
+  reader read them. A match score after a Game ends is the number that changes in front of the reader.
+- The count steps in whole points, so a win never passes "½", which reads like a draw.
+- Contrast was measured, not estimated: each text hidden, the screenshot sampled behind its box, and the darkest
+  ratio over the lightest background pixel kept. That treats glass over a glow honestly, which a token pair cannot.
+
+**Surprises / problems:**
+
+- The first contrast run flagged most buttons at 2:1. The cause was the measurement: buttons have
+  `transition-all`, so hiding their text faded it, and the screenshot caught half-visible letters as
+  "background". With transitions off, every app text passes AA in both themes; only react-chessboard's
+  coordinates (about 2.3:1, its default colours) do not.
+- jsdom's `requestAnimationFrame` hands callbacks a clock that is not `performance.now()`'s, so a count timed
+  from `performance.now()` started at a negative progress and showed "-2". The count now times itself from its
+  first frame.
+- jsdom also drives `requestAnimationFrame` from the timers that the polling tests fake, so a count never ended
+  there. Tests now run with reduced motion by default, which also matches what they assert: the settled screen.
+- The Vite dev server in Docker on Windows did not see edits to the mounted sources (no file events through
+  the bind mount), so the running app was checked on a production build served by `vite preview`.
+
+**AI-assisted development notes:** Claude Code drove the app with the Playwright browser tools, wrote the
+contrast, motion and bundle measurements as page scripts, and compared screenshots with the prototype by eye.
+The TDD skill shaped the three behaviour fixes (red outputs kept for the PR). The first contrast numbers were
+wrong and looked plausible; a zoomed screenshot exposed them.
+
+**Open questions:**
+
+- Orange is Llama's colour and the dark theme's main-button tint; in the light theme the selected option is a
+  white pill beside orange-tinted unselected ones. Left to the owner, with the screens to judge it on.
+- The board's brown squares differ from the prototype's blue, and its coordinates miss AA contrast.
+
+---
+
 ## 2026-12-13 — Compare gets its purpose (#223, spec #207)
 
 **Built:** the Compare page, which had said "To come..." since v1, now compares 2 to 4 Agents from any

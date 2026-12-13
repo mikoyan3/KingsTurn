@@ -7,6 +7,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- Motion that shows what changed (#225): a match score counts to its new value when a Game ends (Game viewer,
+  two-Agent Experiment), and head-to-head, move-class and spend bars grow when they appear. With reduced
+  motion, numbers jump and bars stand still.
+
 - Compare: choose 2 to 4 Agents from any Experiments and see their prompts, Tools and settings side by side, with the
   number of differences and each differing row marked in words, then how they played (finished Games, Accuracy, best
   or great moves, Illegal move attempts, model time per Turn, cost per Move). No Ratings; a warning for fewer than
@@ -697,6 +701,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Removed
 
+- The unused Tabs component and sidebar colour tokens of the old design (#225).
+
 - Accuracy by Game phase and the quality-vs-cost scatter are no longer on the Experiment screen (#215).
   `GET /api/experiments/{id}/results` and the Export bundle keep their data.
 
@@ -709,6 +715,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   `EvaluationSet`. The frontend parses the generated schema directly again. No database change.
 
 ### Fixed
+
+- Home no longer downloads the chart library with its live board; it loads 256 kB of JavaScript instead of
+  364 kB (#225). The Game viewer loads it with the verdict's graph.
+
+- Home's live board is smaller, so the Experiments show below it at 1366×700 (#225).
+
+- A screen reader reads a differing setting on Compare as "Tools, differs" instead of "Toolsdiffers" (#225).
 
 - The board and the Agents' panels in the Game viewer no longer move when the match score arrives, at the
   first Turn, or when the verdict and the strip of Turns change places (#245). Those places
