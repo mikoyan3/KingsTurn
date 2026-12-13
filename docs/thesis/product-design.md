@@ -558,7 +558,7 @@ are words (the steps are what the Agent did).
 
 - **A non-modal drawer** lets the reader pick Moves from the list while watching the board.
 - **Tinted glass instead of the prototype's solid colour bars:** white text on the solid Model colours does not
-  reach 4.5:1.
+  reach 4.5:1. *Replaced on 2026-12-13 by research design §33.5:* the prototype's own fills do reach it.
 - **The scoreboard stays above the board in a narrow window,** because it says who is playing. The board is
   the first thing under it.
 
@@ -850,7 +850,8 @@ frontend reads them from the Tool sets; since #220 it reads that list); all nine
   needs two stored versions.
 
 **Rejected:** the edited lines of a text inside the panel (too narrow; the comparison shows them after saving);
-disabling Save when nothing changed, as in the prototype (the issue asks only to say so).
+disabling Save when nothing changed, as in the prototype (the issue asks only to say so). *Replaced on 2026-12-13
+by research design §33.10:* Save is disabled until something changed, with the reason under it.
 
 ### 11.14 Asking for an Explanation, as built (#222)
 

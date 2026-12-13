@@ -33,3 +33,10 @@ AI agents over a long project. The thesis repository should avoid copyleft licen
 
 - We maintain the generated component code. In return, we can read and change all of it.
 - New charts must fit Recharts or be expressed as tables.
+
+## Amendment (2026-12-13): static board thumbnails
+
+A **thumbnail** of a position (a small, non-interactive picture, such as the 52px final positions in the closed Games
+tile) is an SVG drawn from the FEN by our own code, not a react-chessboard instance. react-chessboard stays the only
+*board*: anything that moves pieces, draws Move marks or takes input. Reason: the overview must not download the board
+library (product design §11.9), and a picture needs none of it. See research design §33.17.

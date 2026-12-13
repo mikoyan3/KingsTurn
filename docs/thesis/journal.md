@@ -4833,3 +4833,30 @@ fresh from the Game.
 
 **AI-assisted development notes:** Found by the code review of #34. The wrong diagnosis is a reason to
 reproduce a review finding before filing it.
+
+## 2026-12-13: Grilling the app against "Final mix" (follow-up of #207)
+
+**What was built:** no code. The value-by-value review of the merged redesign against the chosen prototype
+(`docs/reviews/2026-12-13-final-mix-diff.md`) was grilled against the docs, one question at a time. The decisions
+are research design §33.1–§33.21; spec #207 got a section "Follow-up: match Final mix" (stories 81–139), split into
+tickets #251–#264.
+
+**Why this way:** the first build followed #207's rule that the docs win over the prototype, and the app ended up
+not looking like the design the owner chose. The new rule gives the prototype the look and keeps behaviour with the
+docs; each place where the prototype leaves out a user story was decided on its own.
+
+**Surprises / problems:**
+
+- **Sizes were the exception nobody wrote down.** Side by side, the owner preferred the app's smaller text and
+  controls to the prototype's 16px base, so "Final mix wins" now excludes sizes (§33.4).
+- **An old reason did not hold.** Product design §11.4 rejected solid scoreboard colours for failing contrast, but it
+  had measured the Model line colours; the prototype's own fills pass AA (§33.5).
+- **The prototype quietly broke accessibility rules** in three places (count-up, colour-only move classes, a
+  colour-only illegal try) and the bundle rule once (board thumbnails); each was kept in effect (§33.16, §33.17).
+- **A new ability came out of the grilling:** AI setups from zero (§33.20). Storage already allowed a version
+  without a source; only the API and the form required one.
+
+**Open questions:** Llama's orange still equals the main buttons' orange; the final check (#264) judges it.
+
+**AI-assisted development notes:** reading the prototype's script, not only its screenshots, showed that its theme
+button was a placeholder, which settled Q1 at once.

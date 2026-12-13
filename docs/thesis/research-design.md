@@ -1413,3 +1413,423 @@ and its Games stay reproducible, and how does the screen tell an Explanation fro
 into the stored system prompt (an edit by hand could then not be told from the setting, and the comparison would
 show a text change); refusing `native` with the setting (ADR-0007 keeps the protocol a researcher's choice);
 labelling by the text's position (a reply cannot tell whether it was asked for).
+
+## 33. Matching the app to "Final mix"
+
+**Status:** decided by the owner on 2026-12-13, in a grilling of the review
+[`docs/reviews/2026-12-13-final-mix-diff.md`](../reviews/2026-12-13-final-mix-diff.md). Each decision is a
+subsection below; the review marks its rows as decided.
+
+**Question:** The redesign of spec #207 is merged, but the app does not look like "Final mix", the prototype the
+owner chose. Which of the two wins where they differ?
+
+**Decision:** **Final mix wins** on every difference of look and words, except what the owner and Claude agreed
+otherwise in the session of 2026-12-12/13 (the review's table K: the neutral Compare title when the opponents
+differ, §26; "Spending cap" on screen, §26; the Explanation switch also choosing `text`, §29, §32) and what the
+subsections below keep. Where Final mix leaves out something a user story asks for, the owner decides it here.
+
+**Why:** the owner chose Final mix's look, and the first build followed the docs wherever they and the prototype
+differed, which left the app looking unlike the choice. Behaviour stays with the docs; the look follows the
+prototype.
+
+**Rejected:** spec #207's rule that "where the prototype differs from the docs, the docs win", for the look of the
+screens.
+
+### 33.1 The theme switch and the Game queue stay as built
+
+**Decision:** the theme switch keeps its three icon buttons (light, dark, system) in a glass pill at the right end
+of the bar, and the Game queue keeps its chip with the state in a word or two, both as built in #208 (product
+design §11.1). Final mix's single "Dark" button is not copied.
+
+**Why:** Final mix's theme button was a placeholder: it only showed "The light theme comes after you pick a
+direction". The built pill shows all three choices at once (story 73). Final mix has no queue control, and story 40
+needs Stop and Resume on every page.
+
+**Rejected:** one nav-style button opening a menu of the three themes (hides the choices behind a click); one
+button that cycles through them (you cannot see the next state before choosing it); dropping the queue chip.
+
+### 33.2 The API status stays at the foot of the page
+
+**Decision:** "API online — v0.1.0 (local)" stays under every page, as built in #208 (product design §11.1),
+although Final mix has no footer. It takes Final mix's text styles like the rest of the page.
+
+**Why:** the owner finds it useful: it shows at a glance that the API is up and which version and environment
+the screens come from, which matters when the same app runs locally and in Azure.
+
+**Rejected:** dropping it and relying on the load errors (§11.15), which only speak once a read has failed; the
+version in a tooltip on the app's name (hidden).
+
+### 33.3 Sentence case and Final mix's words on screen
+
+**Decision:**
+
+- **Sentence case on screen:** a capital only at the start of a heading, label, button or sentence. Glossary terms
+  are written in lower case inside a sentence: "6 of 10 games played", "3 turns behind the real game", "Your
+  experiments". Names keep their own spelling: Model names, AI setup names, "KingsTurn".
+- **Final mix's words** where it has words for something: "Watch the game", "See the match", "illegal try", "The
+  referee is reviewing the game".
+- **Where a plain word replaces a glossary term,** it is wrapped in a `Term` tooltip that names the exact term
+  (product design §11.15), e.g. "illegal try" → "Exact term: Illegal move attempt".
+- Code, the API, test fixtures, the docs and the thesis keep the capitals and the terms of `CONTEXT.md`. The UI
+  skill's "Words on screen" gets the rule in the ticket that builds it.
+
+**Why:** the capitals mark glossary terms in writing that must be exact; on screen they read as odd capitals to
+the reader of §11, who has basic chess and AI knowledge. `CONTEXT.md` binds code, issues, tests, docs and the
+thesis, not the screen, and the `Term` tooltip keeps the exact term one focus away.
+
+**Rejected:** the glossary capitals on screen (the first build's choice); lower case without a tooltip for
+replaced terms (the reader would lose the link to the thesis's words).
+
+### 33.4 The app's sizes for text and controls, Final mix for the rest
+
+**Decision:**
+
+- **The app keeps its sizes** for text and controls: body text 14px; nav items with 16px icons; buttons (`h-9`, small
+  `h-8`), icon buttons, inputs and labels as built; headings h1 30px, h2 24px, h3 18–20px. Display text takes that
+  scale too: the Home headline is an h1 of 30px, not Final mix's 62px.
+- **Final mix wins on everything else:** colours and fills (the current page as an orange outline on orange 22%, the
+  orange main button, white for a selected choice, the switch's colours), shapes and radii (the 10px rounded nav item,
+  12px inputs), the spacing between panels, the page width, the layout of each screen, motion, the boards and the
+  scoreboard, whose sizes are layout, not type.
+
+**Why:** the owner compared both at 1440×900 and prefers the app's denser type: Final mix's 16px text and larger
+controls make every screen feel bigger than it needs to be, most visibly in the top bar.
+
+**Rejected:** Final mix's 16px base and its larger controls and headings (the first reading of "Final mix wins");
+keeping the app's brown pill for the current page (a size choice does not carry over to colour and shape).
+
+### 33.5 A solid fill per Model for scoreboards and badges
+
+**Decision:** each Model gets a solid **fill** and the text colour on it, beside its line colour and tint (product
+design §11.1). The scoreboard slabs and the Experiment cards' badges use it. The values are the same in both themes.
+
+| Model | Fill | Text on it | Fill of a second Agent of the Model |
+| --- | --- | --- | --- |
+| gpt-4.1-mini | `#3f63e0` | white | `#8ca1ec`, text `#141833` |
+| Llama | `#f97316` | `#141833` | `#fbb27e`, text `#141833` |
+| gpt-oss | `#00a888` | `#141833` | `#7ee0c8`, text `#141833` |
+| Any other Model | `#8a8fb0` | `#141833` | `#c3c6dc`, text `#141833` |
+
+A Model that joins the Lineup gets its fill, text and tint then, checked with the `dataviz` validator; until then it
+is "other". When two Agents of the same Model meet, the second (the larger id, §11.2) takes the tint fill, and the
+setup's name under each name tells them apart.
+
+**Why:** Final mix's solid slabs are what the owner chose, and they pass WCAG AA: white on `#3f63e0` is 5.2:1,
+`#141833` on `#f97316` 6.2:1 and on `#00a888` 5.8:1. Product design §11.4 rejected solid bars because white text
+on the Model *line* colours fails 4.5:1; that was true of those colours, not of these fills, so the reason no longer
+holds. The text's contrast is against the fill, not the page, so one set serves both themes.
+
+**Rejected:** tinted glass with a coloured edge (the first build, §11.4); the Model line colours as fills (white
+text fails); Final mix's badge orange `#e8691b` for Llama beside the slab's `#f97316` (two oranges for one Model;
+the main buttons' orange stays the open question of spec #207).
+
+### 33.6 Display names: Models in the Lineup, AI setups as typed
+
+**Decision:**
+
+- **Each Lineup Model has a display name and a short name** ("GPT-4.1 mini" / "GPT", "Llama 3.3" / "Llama",
+  "GPT-OSS 120B" / "GPT-OSS") in `LINEUP` (§16). `GET /api/models` serves them, and so does every Agent reference
+  that already names the Model (spec #207). A badge shows the short name's first letter. A Model outside the Lineup
+  is shown by its deployment name. The deployment name stays on the Models page and in a `Term` tooltip.
+- **An AI setup is shown by the name it was given.** No field is added. Existing Harness versions keep their names
+  (`native-bare-v1`, `-v2`); the form's name field suggests a plain phrase ("e.g. board and move testing").
+- **An Agent on screen** is "short name, setup" where space is tight ("GPT, native-bare-v2") and "display name ·
+  setup" elsewhere.
+
+**Why:** §16 keeps the Lineup in one backend list and rejected a second list in the frontend, which would drift.
+Tool names are words for the screen and live in the frontend (§11.12); Model names are facts about the Lineup. A
+Harness version never changes (ADR-0006), and the seeded names are cited in `experiments.md` and the journal, so
+renaming them would break that link.
+
+**Rejected:** a frontend table of Model names (§16's drift); a changeable display label for AI setups outside the
+version (a migration and a mutable field for two seeded names); new seeded versions with plainer names only for the
+look (a version is made for an experiment, not for the screen).
+
+### 33.7 The referee's review says how many moves it checks, not how far it is
+
+**Decision:** while the referee reviews a Game, the Game viewer shows Final mix's spinner and the heading "The referee
+is reviewing the game" (at the sizes of §33.4), and under it "Checking 17 moves": the number of Moves the Game has,
+which the frontend already knows. There is no progress count and no time estimate. The API does not change.
+
+**Why:** an Evaluation set is stored whole, once the referee has judged every Move, so nothing exists to count while it
+works (spec #207 and product design §11 say the same). A count would need the referee to store its progress per
+position, in Azure from inside the Game runner job, which is backend work and a migration for a waiting screen. The
+number of Moves tells the reader the size of the job without claiming progress.
+
+**Rejected:** Final mix's "Checking move 1 of 17" (needs stored progress); a time estimate from about 2 s per position
+(§11.5), which the job's start-up in Azure makes unreliable.
+
+### 33.8 The Game viewer's drawer keeps every ability in Final mix's order
+
+**Decision:** the "Moves and details" drawer takes Final mix's look (440px, a close button, the moves in a grid
+`34px 1fr 1fr`, the current Move on orange, the move-class legend under the list). From top to bottom:
+
+1. the moves and the legend;
+2. "Technical details of Qe7" under the chosen Move, closed at first, holding the **full** Turn trace: Turn message,
+   Notes, raw requests and responses, tool calls and what they answered, tokens, latency and cost (story 26);
+3. a small "Referee" group: the best-move switch, off at first (story 33), and the Evaluation set choice, shown only
+   when the Game has more than one set (story 34);
+4. "Game summary", a closed disclosure with the totals per Agent;
+5. "Download PGN" at the foot (story 34).
+
+**Why:** Final mix already puts the technical details under each Move, which keeps story 26 once the whole trace is
+in it. The best move, the Evaluation set and the PGN are kept by stories 33 and 34; Final mix only leaves them out of
+the drawing. Most Games have one Evaluation set, so a choice with one option would be noise.
+
+**Rejected:** dropping what Final mix does not draw (breaks stories 26, 33, 34); the Turn trace as one panel for the
+Turn on the board, as built in §11.4 (Final mix ties it to the Move chosen in the list); the summary open at first
+(the verdict already says who played better).
+
+### 33.9 The Experiment's title row: Final mix's buttons, the rest in the drawer
+
+**Decision:**
+
+- **The title row** has the Experiment's name (h1, §33.4) and at the right: "Watch game 7" only while a Game of this
+  Experiment is running; "Agents and setups"; and the main button "Play more games", which opens the existing queue
+  form with its estimate.
+- **The muted line under the name goes.** Games played are in the scoreboard's middle, the spend in the cost tile.
+- **The "Agents and setups" drawer** starts with the Experiment's status and Opening suite, and ends with "Download
+  export bundle".
+
+**Why:** Final mix keeps the title row to what the reader does next. Its "Play 2 more games" queued at once, which
+story 55 forbids: the estimate against both Spending caps comes first (§11.15). Story 56 keeps the Agents, their
+setups and the Export bundle; together in the drawer they are the Experiment's reference material.
+
+**Rejected:** queueing from the button without the estimate (story 55); keeping the status line and three buttons
+(the first build; Final mix shows the name alone); the Export bundle as a fourth button in the row.
+
+### 33.10 AI setups: the list at one address, Final mix's form at another
+
+**Decision:**
+
+- **`/harnesses`** is the "AI setups" page: the list of setups and the comparison of two, with the main button "New AI
+  setup" at the right of the title.
+- **`/harnesses/new`** is Final mix's form in three panes; "New version from this" opens `/harnesses/new?from=<id>`.
+- **The form pane:** Name; "Prompt" (the system prompt, in the text font); the Explanation switch; "Randomness", a
+  slider over the temperature range with "Predictable" and "Surprising" under it; and a closed "Technical details"
+  holding the Turn message template and the reminder (monospace, because they hold placeholders), the Tool-call
+  protocol, reasoning effort and the five Turn budget fields.
+- **The Tools pane** as in Final mix: preset buttons, a switch at the right of each Tool, "Always on" for "Play a
+  move", a mark beside a changed Tool.
+- **The "What you changed" pane:** the changes and the warning; "Why this change?", the Change note, required when
+  the version is made from another; "Preview what the model reads", which opens the existing preview; "Save AI
+  setup", disabled until something changed and the note is written, with the reason under it; and "Cancel".
+
+**Why:** Final mix draws only the form; story 72 keeps the list, the comparison, the Change note and the preview. Two
+addresses give the form the width its three panes need and give "New version from this" a link of its own. The Change
+note is the "why" of the changes, so it belongs where the changes are listed. A disabled Save with its reason in words
+says the same as the first build's message, at the place the reader looks.
+
+**Rejected:** the list, the comparison and the form on one page (the first build; no room for three panes); the
+Change note at the foot of the form, away from the changes; Save always enabled (§11.13's choice, which rested only on
+the issue asking to say so).
+
+### 33.11 "Who is ahead" with two Agents: measures first, wins and Ratings when opened
+
+**Decision:**
+
+- **The closed tile** (two Agents) shows Final mix's measure bars: a legend, then per measure two bars growing outwards
+  from the centre with the numbers at their ends: Accuracy, best or great moves, illegal moves tried per 100 turns, and
+  average thinking time per move. Its title keeps §11.7's rule (more wins against the other).
+- **The opened tile:** Final mix's sentence, the score (Barlow, 100px), the measure bars; then the win/draw/loss bar with
+  its data and downloads (§11.7); then the full leaderboard with Ratings, intervals and the provisional mark (story 47).
+- **Three or more Agents:** unchanged (§11.8).
+
+**Why:** the scoreboard directly above the tiles already shows the score, so a win bar in the closed tile says it
+twice; the measures show why one Agent is ahead. Every measure is served per Agent by the results already
+(`accuracy`, `move_classes`, `illegal_move_attempts_per_100_turns`, `latency_per_turn_ms`). The API measures time per
+Turn; a Turn ends in one Move, so "per move" names the same number in plain words.
+
+**Rejected:** the win bar and Ratings in the closed tile (the first build); dropping them (stories 47 and the
+head-to-head of §11.7 keep them).
+
+### 33.12 Compare: cost per move, five plain rows, and a toast below two
+
+**Decision:**
+
+- **"How they played"** uses Final mix's bar rows (a short name, a bar in the choice's colour, the value). The cost
+  measure is **"Cost per move"**.
+- **"N things differ"** is Final mix's table: Model, Tools (one phrase, "7 of 9, including see the board and test a
+  move", with the full list in a tooltip), Asked to explain, Randomness and the Prompt, shown in full in the text font
+  with its changed lines marked. Differing rows are bold. The other settings (Turn message template, reminder,
+  Tool-call protocol, reasoning effort, Turn budget) follow in a closed "Technical details" part of the same table. The
+  heading counts every differing row.
+- **Fewer than two:** removing the second-to-last choice is refused with the toast "Keep at least 2 to compare",
+  announced as a status. A page that opens with fewer than two (from the address or a first visit) says so in a
+  sentence, as built in #223.
+
+**Why:** the API serves cost per move per Agent, and per move does not punish an Agent for longer Games. Final mix's
+five rows are the settings a reader compares first; story 59 and #223 still need every setting and the full prompt,
+so the rest stays one click away. Refusing the removal keeps a comparison on screen; a page opened with fewer than two
+has nothing to refuse, so only a sentence can help there.
+
+**Rejected:** "Cost per game" (not served, and it grows with Game length); only Final mix's five rows (breaks story
+59); every setting open at once (the first build's 15 rows); the sentence alone after a removal (Final mix's refusal
+keeps the screen useful).
+
+### 33.13 The light theme: product design §11.1, with Final mix's new parts mapped onto it
+
+**Decision:** the light theme keeps the owner's choices of product design §11.1 (bold glows; white pills for the main
+button, the current page and the selected option; orange-tinted secondary buttons; `#b9400c` for marks; muted text
+`#4a4d5e`). What Final mix adds to the dark theme is carried over like this:
+
+| Part | Light |
+| --- | --- |
+| Current page | The white pill with a 1px ring in `#b9400c` |
+| Main button, selected choice | The white pill |
+| Focus | A 3px outline in `#141833`, 2px apart |
+| Switch, on | Track `#b9400c`, white knob |
+| Board squares, scoreboard slabs, badges | As in dark (§33.5): solid colours that carry their own contrast |
+| Warning box, toast | Final mix's shapes on light glass; the warning box with a `#b9400c` edge |
+
+Every pair is checked against 3:1 (marks) or 4.5:1 (text) over the bold glows, as §11.1 did, in the final check.
+
+**Why:** Final mix has no light theme; the light theme the owner chose on 2026-12-11 stays, and only the parts Final mix
+changes in dark need a counterpart. Final mix's white focus outline and orange outline would not show, or would not
+pass, on a light page, so their shapes stay and their colours follow §11.1.
+
+**Rejected:** deriving light again from §9's royal blue (replaced by the owner in §11.1); a white focus outline in both
+themes (invisible on light).
+
+### 33.14 Home: "New experiment" beside "Your experiments"
+
+**Decision:** the button at the right of "Your experiments" on Home is "New experiment", a plain button in Final mix's
+style, as built (§11.6) but in sentence case (§33.3).
+
+**Why:** a button beside a list makes one more of that list. The path to a first Game goes through an Experiment, and
+the new-Experiment form already says when no AI setup exists and links to it. "New AI setup" has its own main button
+on the AI setups page (§33.10).
+
+**Rejected:** Final mix's "New AI setup" there (it makes something the list does not show).
+
+### 33.15 Opened tiles: Final mix first, every built ability after it
+
+**Decision:** each opened tile of the Experiment takes Final mix's look and order for what Final mix draws, and keeps
+everything product design §11.9–§11.11 and §20 built that Final mix leaves out, after Final mix's part and in its styles.
+
+- **Games:** Final mix's switch ("Mini matches" / "One row per game") and its cards (a board per Game, the piece and
+  points above and below, the ending in words); kept: the pages, the view and page in the address, opening at the
+  running Game, aborted Games and "Single game" (§11.9).
+- **Play quality:** Final mix's three graphs side by side; kept: their finding titles, numbers instead of dots below 5
+  Games (story 51), the keyboard path through the dots and the downloads (§11.10, story 57).
+- **Tool use:** the heatmap in Final mix's one blue hue; the routine as chips joined by "then" with its share of the
+  Turns; kept: the other routines as smaller chip rows, "0.00", "not offered" and the dash, the "All Tools" column, the
+  case of only a move to play and the note on Forfeits (§11.11).
+- **Cost:** Final mix's 16px meter with "of the Spending cap" (§26) and a bar per Model; kept: the numbers and tables
+  of §20, in Final mix's table style.
+- **Who is ahead:** §33.11.
+
+**Why:** Final mix and the built tiles show mostly the same content; Final mix shows less of it. The rule of §33 gives
+Final mix the look, and the stories and the research design keep the rest.
+
+**Rejected:** only what Final mix draws (drops stories 49, 51, 57 and the measures §11.11 and §20 rely on); the built
+tiles as they are (not the chosen look).
+
+### 33.16 Where Final mix meets the accessibility rules, the rules keep their effect
+
+**Decision:**
+
+- **Counting numbers** (the Accuracies of the verdict and elsewhere) count up for the eye only: the changing text is
+  hidden from screen readers and a hidden copy holds the final value from the start. Under reduced motion the number
+  shows at once (story 78).
+- **Move-class bars** take Final mix's shape (24px, 2px gaps, 3px radius) and legend, and keep the class symbol on each
+  part wide enough for it and in the legend ("Great ‼"). The tooltip keeps the class and the count.
+- **An illegal try in the Turn strip** is a hollow block outlined in Final mix's `#ff8a80`; the caption says "A hollow
+  red block is an illegal try".
+
+**Why:** product design §9 says move classes are never shown by colour alone, and §11.5 rejected a count-up because a
+screen reader would hear every number. A filled pink block differs from a step only by colour, which a colour-blind
+reader cannot find (story 79). Each rule keeps its effect while the look follows Final mix.
+
+**Rejected:** Final mix as drawn in these three places (it breaks §9, §11.5 and story 79); no count-up at all (Final
+mix's motion is the chosen look, and the fix costs nothing).
+
+### 33.17 Board thumbnails are pictures, not boards
+
+**Decision:** the 52px final positions in the closed Games tile (Final mix's C10 and E7) are SVG pictures drawn by our
+own code from the FEN the API serves: 64 squares in Final mix's blues and the pieces as Unicode chess glyphs. The board
+library stays on the Game viewer, Home's board and the opened Games tile. ADR-0014 gets an amendment saying so.
+
+**Why:** product design §11.9 left boards out of the closed tile so that the overview would not download the board
+library (also §11.6 and spec #207). A picture of a position needs none of the library, so Final mix's thumbnails cost a
+few dozen lines and no dependency.
+
+**Rejected:** react-chessboard in the closed tile (the overview's first load grows by the library); no thumbnails, as
+built (not the chosen look).
+
+**The same rule for graphs:** Final mix draws its graphs (the story of the Game, the advantage lines, the measure and
+cost bars) in its own SVG and CSS. Their look is copied with the means ADR-0014 already allows: Recharts for graphs
+with axes or values to read (the story of the Game keeps its keyboard path and point labels, §11.5), plain elements
+for bars and small lines, as the overview already does (§11.7).
+
+### 33.18 Models and Spending in Final mix's patterns
+
+**Decision:** the two pages Final mix does not draw are built from patterns it draws elsewhere, at the sizes of §33.4,
+without the wrapping panel.
+
+- **Models:** h1 "Models" with the subtitle "The models KingsTurn can play, what they cost, and whether they answered the
+  last check." One pane per Model in three columns (Home's cards): a 38px badge in the Model's fill (§33.5), the display
+  name as h3 and a muted line ("Non-reasoning · tier 1 · OpenAI"); then key–value rows in Final mix's table style: "How
+  it asks for tools" and "Last check" (each a `Term`), "Price per 1M tokens" (in / out); at the foot "Deployment:
+  gpt-4.1-mini" (§33.6).
+- **Spending:** h1 "Spending" with the subtitle "Where the credit went." A top pane with "$0.31 of the $10.00 spending
+  cap" and Final mix's 16px meter, the Price table line, and unpriced model calls in the warning box. Then two panes side
+  by side: "By experiment" (the name as a link, a 10px meter against its own cap, "$0.12 of $5.00") and "By model" (the
+  badge and display name, a bar of its share of the spend in its fill, the amount, the number of model calls). Every
+  number is in text. The empty state keeps its link to create an Experiment.
+
+**Why:** the owner asked for these pages to match the look of the drawn ones. The Lineup has three Models, so a sortable
+table buys nothing, while a card shows each Model's colour and badge as every other screen does. Spending reuses the cost
+tile's meter and Compare's bar rows, so the same numbers look the same everywhere.
+
+**Rejected:** the sortable tables restyled (the first build in a new skin; a table of three rows); a meter or bar without
+its number in text (§9, story 79).
+
+### 33.19 Presets as three buttons for the base sets
+
+**Decision:** the Tools pane has Final mix's three buttons, one per base set of ADR-0009: "Move only" (`bare`), "See the
+board" (`observe`), "See and test moves" (`calculate`). Pressing one sets the core Tools to that set and leaves "Leave a
+note" and "Look up an opening" as they are. A button is shown as on while the core Tools equal its set. A muted line
+under the buttons names the preset the whole choice equals ("Equals preset calculate+memory") or says "Custom choice".
+
+**Why:** the 12 presets are three base sets times four optional layers, and the layers are two Tools that already have
+their own switches. Three buttons cover every preset in two steps, and the line keeps ADR-0036's naming visible.
+
+**Rejected:** a button per preset (product design §11.12: twelve buttons above nine switches); the select of §11.12 (not
+the chosen look).
+
+### 33.20 AI setups can be built from zero
+
+**Decision:**
+
+- **"New AI setup"** opens `/harnesses/new` without a source. The form is filled with **starting values served by the
+  API** (a new read): a short neutral system prompt, the standard Turn message template with its four placeholders, the
+  `text` protocol (ADR-0037), the "Move only" Tools, no Explanation, and the default temperature and Turn budget. Every
+  field can be changed or cleared.
+- **The side pane** is "This setup" instead of "What you changed": a summary (Tools "1 of 9", protocol, Randomness,
+  Explanation) and no change count or warning.
+- **The note** is "Why this setup?", required as for every version (product design §7), and stored as the version's
+  Change note with no source. The version is the root of a new lineage, as the seeded `native-bare-v1` already is.
+- **The API:** `based_on_id` becomes optional on `POST /api/harness-versions`, and a read serves the starting values.
+  Both only add.
+
+**Why:** the owner wants to start a setup without carrying another one's choices. Storage already allows a version
+without a source (the seeded root); only the create request and the form required one. Starting values, rather than empty
+fields, keep every draft valid from the first key: an empty Turn message template would fail on its placeholders. They are
+served by the API so that the frontend does not keep a second copy of the defaults.
+
+**Rejected:** only "New version from this" (the first build); an empty form (invalid until every field is filled; the
+template's placeholders are easy to forget); starting values written into the frontend (a second copy that drifts, the
+rule of §16); no note for a version from zero (§7 requires the reasoning for every version).
+
+### 33.21 Compare's choices: Final mix's buttons, grouped by Experiment
+
+**Decision:** the choices are Final mix's buttons (a colour dot and "short name, setup"; white 22% when chosen),
+grouped under each Experiment's name as a small muted label, newest Experiment first, 10px apart within a group.
+Elsewhere on the page a chosen Agent's label adds its Experiment only when two choices would otherwise read the same.
+
+**Why:** a choice is an Agent in one Experiment (§26), so the same Agent in two Experiments is two choices that Final
+mix's single row would show as two identical buttons. Groups also keep a long list of Experiments readable.
+
+**Rejected:** Final mix's single flat row (identical buttons, no Experiment); the Experiment in every button's label
+(long buttons for the common case of one Experiment).
