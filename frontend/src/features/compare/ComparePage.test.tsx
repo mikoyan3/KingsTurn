@@ -285,6 +285,34 @@ describe('Compare', () => {
     ).toBeInTheDocument()
   })
 
+  it('says "so far" in the title while an Agent has fewer than 5 finished Games', async () => {
+    serveTwoExperiments()
+    open(`/compare?agent=${baseline.id}.${WHITE.id}&agent=${toolsTrial.id}.${GPT_TOOLS.id}`)
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'gpt-test, tools v2 plays more accurately so far',
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('keeps the title neutral while an Accuracy is missing', async () => {
+    serveTwoExperiments()
+    server.use(
+      http.get(`/api/experiments/${toolsTrial.id}/results`, () =>
+        HttpResponse.json({
+          ...toolsTrialResults,
+          leaderboard: toolsTrialResults.leaderboard.map((row) => ({ ...row, accuracy: null })),
+        }),
+      ),
+    )
+    open(`/compare?agent=${toolsTrial.id}.${GPT_TOOLS.id}&agent=${toolsTrial.id}.${BLACK.id}`)
+
+    await screen.findByRole('table', { name: 'How they played' })
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Compare$/)
+  })
+
   it('compares the first four when the address names more, and says so', async () => {
     const played = { ...fresh, games: { ...fresh.games, finished: 1 } }
     server.use(
