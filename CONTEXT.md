@@ -9,12 +9,12 @@ When a term is missing or ambiguous, add or sharpen it here in the same PR (see 
 
 | Term | Definition | Avoid |
 | --- | --- | --- |
-| **Model** | A specific AI model offered by a provider, identified by provider + model id (e.g. `azure-openai:gpt-x`). Has no behaviour on its own. | "AI", "bot" |
+| **Model** | A specific AI model offered by a provider, identified by provider + model id (e.g. `azure-openai:gpt-x`). Has no behaviour on its own. On screen a Lineup Model is shown by its **display name** ("GPT-4.1 mini") or, where space is tight, its **short name** ("GPT"), both kept with the Lineup; any other Model by its deployment name. | "AI", "bot" |
 | **Tier** | A group of Models compared against each other: cost-efficient Models of different families that share a reasoning mode. Tier 1 = non-reasoning, Tier 2 = reasoning. | "size class", "level" |
 | **Provider** | The service that hosts a Model and exposes an API (Microsoft Foundry, OpenAI, Anthropic, …). | "vendor" |
 | **Harness** | Everything around a Model that shapes how it plays: system prompt, Turn message template, Tools, Tool-call protocol, temperature and reasoning effort, Turn budget. Exists as immutable **Harness versions**. | "setup", "config" (too vague) |
 | **Harness version** | One frozen snapshot of a Harness. Never edited once a Game has used it; any change creates a new version. | "edited harness" |
-| **Change note** | The required "what changed and why" text stored with a Harness version made from another one ("New version from this"). Together with the version it was made from, it forms the Harness version's lineage. | "commit message", "description" |
+| **Change note** | The required "what changed and why" text stored with a Harness version made from another one ("New version from this"). Together with the version it was made from, it forms the Harness version's lineage. A version made from no other (from zero) is the **root** of its lineage; its Change note says why it was made. | "commit message", "description" |
 | **Agent** | A Model *plus* a Harness version. The unit that actually plays and the unit that is compared. Two agents may share a model and differ only in harness. | "player" when you mean the configuration |
 | **Player** | A participant in a single Game. Currently always an Agent: Games are Agent vs Agent. Engines and humans are not Players for now. | — |
 | **Engine** | A traditional chess engine (e.g. Stockfish). Used as the referee that produces Evaluations, not as an opponent. | "AI" |
