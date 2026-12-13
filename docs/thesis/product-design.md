@@ -906,3 +906,44 @@ versioned, so every Model gets the same words).
 
 **Rejected:** Radix's tooltip (opens on hover and focus, not on a tap); a popover dialog for one line of text (moves
 the focus away from the word); renaming the route to `/ai-setups` (the code keeps the terms of `CONTEXT.md`).
+
+### 11.16 Compare, as built (#223)
+
+**Decision:**
+
+- **A choice is an Agent in one Experiment** (research design §26). The page offers, per Experiment with a finished
+  Game, one toggle button per Agent ("Model · AI setup"). The choices are in the address
+  (`/compare?agent=<experiment id>.<agent id>&agent=…`), so a reload or a shared link shows the same comparison.
+- **2 to 4, explained:** with none or one chosen the page says what to do; a fifth is refused with a sentence, and the
+  four stay. An address with more than four compares the first four and says so; one that names an Agent it cannot
+  find says how many were left out.
+- **What differs:** a heading counts the differing settings ("4 settings differ"), and each differing row says
+  "differs" in words beside its name, on a tinted background. The rows: Model, the three prompts, Tools,
+  Tool-call protocol, asked to explain, temperature, reasoning effort, the five Turn budget limits and the opening suite.
+- **Prompts in full:** each prompt is shown whole, one line per line; a line another chosen prompt lacks is marked
+  "≠" and, for a screen reader, "Differs:".
+- **Tools by name:** each choice lists its Tools in plain words (the exact name on hover) and says whether they are a
+  preset or a custom choice, so two custom choices can be told apart.
+- **How they played:** finished Games, Accuracy, best or great moves (a share of the judged Moves), Illegal move
+  attempts per 100 Turns, model time per Turn and cost per Move, each from the Agent's row in its own Experiment.
+  No Rating appears anywhere on the page.
+- **Missing is not zero:** a missing number is a dash with its reason: "not judged yet" while the Experiment's Games
+  await the Referee, "price not known" when a model call has no price, "not measured" otherwise.
+- **Read with care:** a warning lists each Agent with fewer than 5 finished Games, and says when the Agents faced
+  different opponents. Two chosen Agents of one Experiment that played each other count as having the same opponents.
+- **The title is the finding** by the careful-wording rules: who plays more accurately (a gap under 2 points is
+  "evenly matched"), with "so far" below 5 judged Games, and plain "Compare" while an Accuracy is missing.
+
+**Why:**
+
+- **The address holds the choice** because a comparison is something to come back to and to cite in the thesis.
+- **Accuracy names the finding** because it is the one measure comparable across Experiments that does not count
+  outcomes against a particular opponent; the same rule and gap as the Game viewer's verdict and the Experiment's
+  play-quality title keep one meaning for "plays more accurately".
+- **Whole-line marking** works for 3 or 4 prompts, where a two-sided diff does not; the AI setups page keeps the
+  line diff of two versions.
+
+**Rejected:** a bar chart per measure, as in the prototype (the numbers are few and a table reads them exactly);
+silently ignoring a fifth click, as the prototype's toast nearly does; offering Experiments with no finished Game
+(they have nothing to compare); suppressing the finding when the opponents differ (the rules do not ask it; the
+warning stands beside it).
