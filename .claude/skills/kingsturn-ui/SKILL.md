@@ -42,7 +42,7 @@ The reader has basic chess and AI knowledge. Plain words come first; the exact t
 - `features/<feature>/`: everything one feature owns: its screen (`<Name>Page.tsx`), its API hooks
   (`api.ts`, or `api/` when there are several), `components/`, helpers, and the tests next to the code
   they test. Today: `home`, `games`, `harness-versions`, `queue`, `experiments`, `models`,
-  `spending`.
+  `spending`, `compare`.
 - `shared/`: the fetch client (`api/client.ts`), the generated API contract (`api/contract.ts`),
   `lib/format.ts`, `lib/utils.ts`, the `Page` layout (`components/Page.tsx`) and the shadcn
   primitives (`ui/`).
@@ -126,6 +126,9 @@ Rules:
   in id checks in the table component. Sortable
   headers are buttons, and the `<th>` carries `aria-sort`.
 - Rates are shown per 100 moves or per 100 Turns, labelled with the unit.
+- A missing number is a dash with its reason ("not judged yet", "price not known"), never `0`. Ratings stand only
+  beside Ratings of the same Experiment: Compare (#223), which spans Experiments, shows none.
+- Mark a difference by more than colour: say "differs" in words, or mark a line "≠" (Compare, #223).
 - Heatmaps (Agent × Tool) are tables with a colour-scaled cell background, not charts. "Not offered" is never 0 (#219).
 - Name a Tool with `toolName` (`shared/lib/toolNames.ts`); its real name goes in a tooltip. Which Tools exist comes from the
   API (`useTools`), never from a list in the frontend (#220).
