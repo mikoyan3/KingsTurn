@@ -562,9 +562,28 @@ explained, and the entry for it here should quote it.
 
 The two seeded notes were written after the fact by migration `0013`, from the seed's own description.
 A version can be downloaded as JSON (`GET /api/harness-versions/{id}/export`) for the reproducibility
-appendix; the file's `format` field is `kingsturn.harness-version/2`, and any change to its shape bumps it. Format 2
+appendix; the file's `format` field is `kingsturn.harness-version/3`, and any change to its shape bumps it. Format 2
 (2026-12-12, #220) added `tools`, the list of Tools in the order they are offered. In format 1 the Tools are
-those of `tool_set`.
+those of `tool_set`. Format 3 (2026-12-12, #222) added `explanation_sentence_version`; in formats 1 and 2 it is
+`null` (no version asked for an Explanation before it).
+
+### The Explanation sentence (2026-12-12, #222)
+
+A Harness version can ask for an Explanation with every Move (research design §24, §29; ADR-0037). The setting is
+`explanation_sentence_version`: `null` (it asks for none, every version made before #222) or the version of the
+sentence it adds. The sentence goes on its own line after the system prompt (`"\n"` between them), the same for
+every Model, under both Tool-call protocols; under `text` the protocol and the Tools follow it after a blank
+line. The preview shows the prompt exactly as a Game sends it. A Move without an Explanation is not an error,
+costs no Strike and is not retried.
+
+| Version | Since | Sentence |
+| --- | --- | --- |
+| 1 | 2026-12-12 (#211 trial, built in #222) | `With each move, write one or two sentences explaining why you chose it.` |
+
+A new wording is a new version of the sentence; a stored version never changes which sentence it uses. The form
+chooses `text` when the switch is turned on, and an Experiment that measures the Explanation compares it with a
+`text` version without the sentence (research design §29). The sentence lives in `EXPLANATION_SENTENCES`
+(`backend/src/kingsturn/domain/harness.py`).
 A version is saved only if its preview renders: its Tools must be served, each listed once
 and with `submit_move` among them, and the Turn message template may
 use only `{fen}`, `{side_to_move}`, `{move_number}` and `{opponent_last_move}`.
@@ -1141,7 +1160,12 @@ The input to all thesis analysis (product design §8, research design §21): one
 "Download Export bundle" on the Experiment screen (`GET /api/experiments/{id}/export`). The notebooks in
 `analysis/` read it.
 
-### Format `kingsturn.experiment/2` (2026-12-12, #220; format 1 from 2026-12-09, #34)
+### Format `kingsturn.experiment/3` (2026-12-12, #222; format 2 from #220, format 1 from 2026-12-09, #34)
+
+Format 3 added `explanation_sentence_version` to each entry of `harness_versions` in `experiment.json`: the
+Explanation sentence the version asks with, or `null`. Nothing else changed; a format 1 or 2 bundle reads as
+`null`.
+
 
 Format 2 added `tools` to each entry of `harness_versions` in `experiment.json`: the Tools in the order they are
 offered. `tool_set` is the preset's name, or `custom`. Nothing else changed, so a notebook that does not read

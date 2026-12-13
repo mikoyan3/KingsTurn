@@ -18,6 +18,36 @@ Entry template:
 
 ---
 
+## 2026-12-12 — Asking the Model for an Explanation (#222, spec #207)
+
+**Built:** a Harness version setting, `explanation_sentence_version`, that adds Explanation sentence version 1 on
+its own line after the system prompt (migration `0017`; every older version is `null`). The Agent loop and the
+preview build the sent prompt with one function. The Harness form has a switch that also chooses `text`, a plain
+warning that asking can change play, and the change list and comparison name the setting. A Game says per Agent
+whether its version asks, and the viewer labels that reply text "Explanation". Both export formats moved to `/3`.
+
+**Why this way:** a version stores *which* sentence it asks with, not a yes/no, so a later wording cannot change
+what a stored version meant (ADR-0006). Keeping the sentence out of the stored `system_prompt` lets the comparison
+show one setting change instead of an edited prompt, and lets the change list count it as one change. The form
+leads to `text`, as the trial requires, but does not lock it: the spec asks for the sentence under both protocols,
+and ADR-0007 leaves the protocol to the researcher. Research design §32 has the choices and what was rejected.
+
+**Surprises / problems:** switching the Explanation on from a `native` source makes two changes (protocol and
+Explanation), so the "you changed 2 things" warning fires at once. That is honest: the trial showed the protocol
+itself changes what Models write, which is why §29 compares against a `text` baseline. The Game summaries in lists
+did not carry the Harness version, so only the full Game serves the field (`GamePlayerResponse`), not every list.
+
+**AI-assisted development notes:** built test-first at the two seams of spec #207: the HTTP API with the real
+database and the fake Model (a real Fool's mate under the new version for "every Model gets the same sentence" and
+"a missing Explanation costs no Strike"), and the rendered app with MSW. Two tests passed on their first run
+because an earlier slice had already made them true; each was shown to fail by undoing that one line. Goldens and
+the notebooks' sample bundle were regenerated; the only difference is the added field.
+
+**Open questions:** whether `text` versions use the no-tool-call reminder that shows the block (owner, from the
+trial's run 5) stays open; this ticket does not touch the reminder.
+
+---
+
 ## 2026-12-12 — The pre-commit hook works in worktrees (#248)
 
 **Built:** `scripts/check.sh` unsets `GIT_DIR` and `GIT_WORK_TREE` before it looks for the repository.

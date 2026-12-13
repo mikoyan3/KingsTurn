@@ -508,8 +508,9 @@ feature); a "behind" count for a finished Game (there is no real Game to be behi
 **Decision:**
 
 - **Under each Turn's closing sentence,** a panel "How … decided" shows the Model's words first, then its
-  steps. Words are labelled "Reasoning" (returned by a reasoning Model by itself) or "Message" (other reply
-  text), each joined over the Turn's model calls. A part with nothing in it is left out, so a Turn without
+  steps. Words are labelled "Reasoning" (returned by a reasoning Model by itself), "Explanation" (the reply
+  text of an Agent whose Harness version asks for one, #222) or "Message" (other reply text), each joined
+  over the Turn's model calls. A part with nothing in it is left out, so a Turn without
   words shows only its steps.
 - **Each step is one plain sentence with what the Tool answered:** "Tested Nd5: the opponent has 27
   replies", "Looked at e4 (White pawn): attacked by 2, defended by 0", "Played e4". An Illegal move attempt
@@ -850,3 +851,26 @@ frontend reads them from the Tool sets; since #220 it reads that list); all nine
 
 **Rejected:** the edited lines of a text inside the panel (too narrow; the comparison shows them after saving);
 disabling Save when nothing changed, as in the prototype (the issue asks only to say so).
+
+### 11.14 Asking for an Explanation, as built (#222)
+
+**Decision:**
+
+- **One switch in the Harness form,** "Ask for an Explanation with every Move", under the Tool-call protocol. Its
+  description says what it adds, that it uses the `text` protocol, and in plain words that asking can change how a
+  Model plays, so the version should be compared with one that does not ask.
+- **Switching it on also chooses `text`** (research design §29). The protocol stays a free choice: a researcher can
+  set it back to `native`, and the preview then shows the sentence under `native`. Switching it off leaves the protocol.
+- **The change list counts two changes** when a `native` version is the source: the protocol and the Explanation
+  ("Explanation: not asked → asked with sentence 1"), so the warning appears. The comparison names the setting in
+  the same words.
+- **The preview shows the exact prompt** with the sentence, rendered by the API as a Game sends it.
+- **In the Game viewer** an Agent's reply text is labelled "Explanation" only when its Harness version asks for one,
+  on every model call of the Turn; otherwise it stays "Message".
+
+**Why:** the Explanation is only useful against a baseline that differs in that one setting, so the form names the
+effect on play where the choice is made, and the change list shows that the protocol changed with it.
+
+**Rejected:** locking the protocol to `text` while the switch is on (the spec asks for the sentence under both
+protocols, and ADR-0007 keeps the protocol a researcher's choice); free text for the sentence (it is fixed and
+versioned, so every Model gets the same words).

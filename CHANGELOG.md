@@ -7,6 +7,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- Asking the Model for an Explanation (#222, ADR-0037, research design §29, §32). A switch in the Harness form,
+  "Ask for an Explanation with every Move", adds Explanation sentence version 1 ("With each move, write one or two
+  sentences explaining why you chose it.") on its own line after the system prompt, the same for every Model, and
+  chooses the `text` Tool-call protocol; the form says in plain words that asking can change how a Model plays.
+  The preview shows the exact prompt under either protocol, the change list and the comparison name the setting, and
+  the Game viewer labels an asked-for reply "Explanation" ("Message" otherwise). A Move without one is not an error
+  and costs no Strike. Existing versions do not ask and keep their prompts byte for byte (migration `0017`).
+  Versions and Game players are served with `explanation_sentence_version`. **The export formats are now
+  `kingsturn.harness-version/3` and `kingsturn.experiment/3`:** both add `explanation_sentence_version`.
+
 - "What you changed" beside the form for a new Harness version (#221, ADR-0036). It lists every Tool switched on or off,
   every edited text and every changed setting, compared with the version it is made from, and updates while typing.
   From two changes on it warns: "You changed 3 things, so you won't know which one caused a difference." Saving is

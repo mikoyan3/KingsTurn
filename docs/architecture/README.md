@@ -693,6 +693,12 @@ flowchart LR
   preview, so a draft that could never be played (no `submit_move`, an unknown or repeated Tool, a
   template that does not render) is refused before it exists. The side-by-side diff, the
   Tools that differ and the settings table are pure domain functions (`domain/harness_diff.py`).
+- **The Explanation sentence (#222, ADR-0037).** `HarnessVersion.explanation_sentence_version` (column of the
+  same name, migration `0017`; NULL for every older version) names a sentence in `EXPLANATION_SENTENCES`
+  (`domain/harness.py`). `system_prompt_of` gives the system prompt as sent, with the sentence on its own line
+  after it; the Agent loop and the preview both use it, so the preview cannot drift from a Game. Under `text`
+  the protocol and the Tools follow it. A Game serves each Agent with `explanation_sentence_version`, which
+  the Game viewer uses to label reply text "Explanation" rather than "Message".
 - **Tools and presets (#143, #220, ADR-0036).** `domain/tools.py` holds the Tool names, their fixed order, the
   presets (`TOOL_PRESETS`, the Tool sets of ADR-0009) and `choose_tools`, which refuses a choice nobody could
   play, puts the rest in the server's order and names it after the preset it equals, or `custom`. A

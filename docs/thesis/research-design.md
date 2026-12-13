@@ -1011,7 +1011,7 @@ reproducible?
 - **The configuration is written out, not only named:** full Harness versions with their lineage, the
   suite's positions and the Price tables' prices. The metric definitions are named by version; their
   formulas are in `experiments.md`.
-- **The bundle has a format version** (`kingsturn.experiment/1`, since #220 `/2`). A notebook refuses a format it was not
+- **The bundle has a format version** (`kingsturn.experiment/1`, since #220 `/2`, since #222 `/3`). A notebook refuses a format it was not
   written for.
 - **A notebook reads one bundle and writes the figure and its numbers.** CI runs it on a small committed
   bundle of scripted Games, and a backend test fails if that sample's format drifts from the API's.
@@ -1081,8 +1081,8 @@ testing afterwards (a failing commit would already be public).
 
 ## 24. Asking a Model to explain its Move
 
-**Status:** agreed with the owner on 2026-12-10; not built yet. The wording and the Tool-call protocol were
-decided after the trial (#211): §29.
+**Status:** agreed with the owner on 2026-12-10; built on 2026-12-12 (#222). The wording and the Tool-call
+protocol were decided after the trial (#211): §29; how it was built: §32.
 
 **Question:** The owner wants to see what a Model is thinking. Reasoning Models return reasoning text, but
 in the first recorded Game gpt-4.1-mini answered with the bare tool call (about 16 output tokens). Where
@@ -1218,7 +1218,7 @@ in plain language do, spec #207).
 
 ## 29. How the Explanation is asked for: the `text` protocol and one sentence
 
-**Status:** decided by the owner on 2026-12-12, from the Explanation trial (#211); built by #222. See [ADR-0037](../adr/0037-new-harness-versions-use-the-text-protocol.md).
+**Status:** decided by the owner on 2026-12-12, from the Explanation trial (#211); built on 2026-12-12 by #222 (§32). See [ADR-0037](../adr/0037-new-harness-versions-use-the-text-protocol.md).
 
 **Question:** §24 planned one fixed sentence in the system prompt. In the first recorded Game gpt-4.1-mini
 called the Tool and wrote nothing beside it. Does each Lineup Model write an Explanation when asked, and
@@ -1353,3 +1353,40 @@ one Model).
 **Known costs:** the samples are small (24 Turns each); the example move `e4` in the reminder could nudge a
 Model toward e4, though it only appears after a Model has already failed to call a Tool. Every Model gets
 the same reminder.
+
+## 32. How the Explanation setting is stored, sent and shown
+
+**Status:** built on 2026-12-12 (#222), within the owner's decisions of §24 and §29. The choices below were made
+while building it; none changes what is asked of a Model.
+
+**Question:** §24 and §29 fix the sentence and the protocol. How is the setting kept, so that a stored version
+and its Games stay reproducible, and how does the screen tell an Explanation from a Message?
+
+**Decision:**
+
+- **A version stores which sentence it asks with,** not a yes/no: `explanation_sentence_version`, `null` for
+  "asks for none". Every version made before #222 is `null` (migration `0017`, expand-only), so its prompts stay
+  byte-identical. A later wording becomes sentence 2 and leaves the versions that use sentence 1 as they are.
+- **One function builds the system prompt as sent** (`system_prompt_of`), used by both the Agent loop and the
+  preview: the stored prompt, a line break, the sentence; under `text` the protocol and the Tools follow.
+- **The sentence is a setting, not part of the system prompt text.** The comparison lists it in the settings
+  table and the system prompt diff stays unchanged; the change list counts it as one change.
+- **The form leads to `text` but does not lock it.** Switching the Explanation on also chooses `text`; the
+  researcher can still choose `native`, where the preview shows the sentence too (the spec asks for both).
+- **The label follows the Agent's Harness version.** A Game serves each Agent with the sentence it asks with; the
+  viewer labels that Agent's reply text "Explanation", every other reply text "Message", and reasoning stays
+  "Reasoning". Under §31's block reminder an Explanation can sit on a slipped reply; it is still labelled
+  "Explanation", because the Harness asked for it.
+- **Both export formats are bumped:** `kingsturn.harness-version/3` and `kingsturn.experiment/3` add the field.
+
+**Why:**
+
+- **Storing the version number** keeps a stored Harness version's meaning fixed when the wording changes, which
+  a yes/no would not (ADR-0006: a version never changes).
+- **One function for Game and preview** means the preview cannot show a prompt the Model never gets.
+- **A setting row instead of a diff line** shows the reader one deliberate change, not an edited prompt.
+
+**Rejected:** a boolean `asks_for_explanation` (it would silently follow a future wording); writing the sentence
+into the stored system prompt (an edit by hand could then not be told from the setting, and the comparison would
+show a text change); refusing `native` with the setting (ADR-0007 keeps the protocol a researcher's choice);
+labelling by the text's position (a reply cannot tell whether it was asked for).
