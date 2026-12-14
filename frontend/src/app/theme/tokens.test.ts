@@ -161,6 +161,8 @@ describe('theme tokens', () => {
       '--scoreboard-middle-text',
       '--scoreboard-middle-muted',
       '--move-dot',
+      // The drawer's current Move (#255): Final mix's orange, the foreground readable on it in both.
+      '--move-current',
     ])
     const dark = new Set(variables('.dark'))
 

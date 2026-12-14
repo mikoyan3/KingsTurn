@@ -7,6 +7,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- The Game viewer's drawer in Final mix's look (#255, research design §33.8): 440px with a close button; the moves in
+  a grid of move numbers with the current Move on orange and the move-class key under it; "Technical details of Qe7"
+  under the moves with the whole Turn trace of the chosen Move; a "Referee" group with "Show the best move" (off at
+  first) and the Evaluation set choice only when there is more than one; a closed "Game summary" and "Download PGN"
+  at the foot. Words in sentence case, "Illegal tries" with its exact term in a tooltip.
+
 - The Game viewer in Final mix's look (#254, research design §33.4–§33.7, §33.16): the scoreboard edge to edge in
   solid Model fills with the side not thinking dimmed (also on the two-Agent Experiment); Agent panels centred beside
   the board, headed "Move 8, thought for 3.9 s" or "Move 8, thinking" with bouncing dots, the steps as a timeline with

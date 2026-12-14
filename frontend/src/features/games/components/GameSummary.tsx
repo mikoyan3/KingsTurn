@@ -4,15 +4,17 @@ import type { Game } from '../api/game.ts'
 import { formatNumber } from '@/shared/lib/format.ts'
 import { MOVE_CLASSES } from '@/shared/lib/moveClasses.ts'
 import { ending, sideLabel, type Side } from '../turnFacts.ts'
+import { Term } from '@/shared/components/Term.tsx'
 
 /** The classes counted in the table, best first; Good is the unmarked rest. */
 const COUNTED: readonly MoveClass[] = ['great', 'best', 'inaccuracy', 'mistake', 'blunder']
 
 /**
- * The Game in one glance (product design §4): its result, how it ended (with the Forfeit reason),
- * and, once the Referee has judged it, each Agent's Accuracy, average centipawn loss and move
- * classes, next to the Illegal move attempts from the trace. When the Evaluation sets could not be
- * loaded (`evaluationSetsError`) and none is shown, it says so instead of calling the Game unjudged.
+ * The Game in one glance (product design §4), inside the closed "Game summary" at the drawer's foot
+ * (research design §33.8): its result, how it ended (with the Forfeit reason), and, once the Referee has
+ * judged it, each Agent's Accuracy, average centipawn loss and move classes, next to the Illegal
+ * move attempts from the trace. When the Evaluation sets could not be loaded (`evaluationSetsError`)
+ * and none is shown, it says so instead of calling the Game unjudged.
  */
 export function GameSummary({
   game,
@@ -24,10 +26,7 @@ export function GameSummary({
   evaluationSetsError: Error | null
 }>): ReactElement {
   return (
-    <section aria-labelledby="game-summary-title" className="flex flex-col gap-3">
-      <h2 id="game-summary-title" className="text-sm font-medium">
-        Game summary
-      </h2>
+    <section aria-label="Game summary" className="flex flex-col gap-3">
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         <dt className="text-muted-foreground">Result</dt>
         <dd className="tabular-nums">{game.status === 'finished' ? game.result : 'Not decided'}</dd>
@@ -38,10 +37,10 @@ export function GameSummary({
         <MoveQualityTable game={game} evaluationSet={evaluationSet} />
       ) : evaluationSetsError ? (
         <p role="alert" className="text-sm text-destructive">
-          {`The Referee's Evaluation sets could not be loaded: ${evaluationSetsError.message}`}
+          {`The referee's evaluation sets could not be loaded: ${evaluationSetsError.message}`}
         </p>
       ) : (
-        <p className="text-sm text-muted-foreground">Not evaluated by the Referee yet.</p>
+        <p className="text-sm text-muted-foreground">The referee has not reviewed this game yet.</p>
       )}
     </section>
   )
@@ -70,7 +69,7 @@ function MoveQualityTable({
   )
   return (
     <table className="w-full border-collapse text-sm [&_td]:py-1 [&_td]:pl-3 [&_th]:py-1">
-      <caption className="sr-only">Move quality by Agent</caption>
+      <caption className="sr-only">Move quality by agent</caption>
       <thead>
         <tr className="border-b text-right align-bottom [&>th]:pl-3 [&>th]:font-medium">
           <td />
@@ -97,7 +96,11 @@ function MoveQualityTable({
             )}
           </Fragment>
         ))}
-        {row('Illegal move attempts', illegalMoveAttempts('white'), illegalMoveAttempts('black'))}
+        {row(
+          <Term exact="Illegal move attempt">Illegal tries</Term>,
+          illegalMoveAttempts('white'),
+          illegalMoveAttempts('black'),
+        )}
       </tbody>
     </table>
   )

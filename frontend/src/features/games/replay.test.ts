@@ -10,7 +10,7 @@ import {
   recordedGame,
   recordedTurn,
 } from '@/test/fixtures/game.ts'
-import { moveLabel, replayGame } from './replay.ts'
+import { moveLabel, movePrefix, movesByNumber, replayGame } from './replay.ts'
 
 /** `json` (what the API sends) as the viewer reads it, parsed by its schema for the Game. */
 function viewed(json: GameResponse): Game {
@@ -134,5 +134,41 @@ describe('moveLabel', () => {
     [{ move_san: null, move_uci: null, outcome: 'aborted' as const }, '1. Aborted'],
   ])('labels %o as %s', (fields, label) => {
     expect(moveLabel(viewedTurn({ ...recordedTurn(0), ...fields }))).toBe(label)
+  })
+})
+
+describe('movesByNumber', () => {
+  it('pairs White’s and Black’s Move of each move number, keeping each Move’s index', () => {
+    const rows = movesByNumber(replayGame(viewed(recordedGame)))
+
+    expect(
+      rows.map(({ number, moves }) => [
+        number,
+        moves.map(({ move, index }) => [move.turn.ply, index]),
+      ]),
+    ).toEqual([
+      [
+        1,
+        [
+          [1, 0],
+          [2, 1],
+        ],
+      ],
+      [
+        2,
+        [
+          [3, 2],
+          [4, 3],
+        ],
+      ],
+    ])
+  })
+})
+
+describe('movePrefix', () => {
+  it('numbers White’s Move with a full stop and Black’s with an ellipsis', () => {
+    const [white, black] = recordedGame.turns.map((turn) => viewedTurn(turn))
+
+    expect([white, black].map((turn) => turn && movePrefix(turn))).toEqual(['1.', '1…'])
   })
 })

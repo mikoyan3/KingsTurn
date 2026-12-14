@@ -91,6 +91,8 @@
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
+  --color-move-current: var(--move-current);
+  --color-drawer: var(--drawer);
   --color-glass: var(--glass);
   --color-glass-border: var(--glass-border);
   /* Hover and pressed states of glass, mixed from the tokens above (bg-glass-hover, ...). */
@@ -351,6 +353,11 @@
   --scoreboard-middle-text: #141833;
   --scoreboard-middle-muted: #4a4e6e;
   --move-dot: #ffffff;
+  /* The Game viewer's drawer (G15, #255): Final mix's orange behind the current Move, the same in
+     both themes (the foreground on it: light 13.6:1 over white, dark 9.4:1 over the drawer), and the
+     drawer's near-opaque fill, white here and Final mix's blue in dark. */
+  --move-current: #f9731650;
+  --drawer: #fffffff5;
   /* The frames round the Game viewer's board and Home's board (C5, C9): Final mix's white glass in
      dark, the light theme's glass here. */
   --board-frame: oklch(1 0 0 / 60%);
@@ -386,6 +393,7 @@
   --card-foreground: #ffffff;
   --popover: #1b2044;
   --popover-foreground: #ffffff;
+  --drawer: #1d2350f5;
   --primary: #f97316;
   --primary-foreground: #141833;
   --secondary: #232a55;

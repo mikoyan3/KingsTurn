@@ -59,6 +59,13 @@ async function openDetails(user = userEvent.setup()) {
   await user.click(await screen.findByRole('button', { name: 'Moves and details' }))
 }
 
+/** Opens the drawer and its closed "Game summary", and returns the summary. */
+async function openSummary(user = userEvent.setup()) {
+  await openDetails(user)
+  await user.click(screen.getByRole('button', { name: 'Game summary' }))
+  return screen.getByRole('region', { name: 'Game summary' })
+}
+
 describe('Game viewer', () => {
   it('shows who played, the move list, and the final position', async () => {
     serveGame()
@@ -129,8 +136,10 @@ describe('Game viewer', () => {
   /** The value shown next to `term` in the Turn statistics. */
   function statistic(term: string): string | null {
     const stats = screen.getByRole('region', { name: 'Turn statistics' })
-    const label = within(stats).getByText(term, { selector: 'dt' })
-    return label.nextElementSibling?.textContent ?? null
+    const label = within(stats)
+      .getAllByRole('term')
+      .find((dt) => dt.textContent === term)
+    return label?.nextElementSibling?.textContent ?? null
   }
 
   it('shows what the Model said above its steps, each step in plain words', async () => {
@@ -304,7 +313,7 @@ describe('Game viewer', () => {
     expect(statistic('Latency')).toBe('2,000 ms')
     expect(statistic('Cost')).toBe('$0.0025')
     expect(statistic('Model calls')).toBe('2 / 6')
-    expect(statistic('Illegal move attempts')).toBe('1 / 3')
+    expect(statistic('Illegal tries')).toBe('1 / 3')
     expect(statistic('Malformed tool calls')).toBe('0 / 2')
   })
   it('reaches every move and every trace entry with the keyboard, and never the board', async () => {
@@ -482,7 +491,7 @@ describe('Game viewer with the Referee Evaluations', () => {
     await openDetails(user)
     await user.click(await screen.findByRole('button', { name: '1… e5 Mistake' }))
     const board = screen.getByRole('figure', { name: 'Board' })
-    const toggle = screen.getByRole('switch', { name: "Referee's best move" })
+    const toggle = screen.getByRole('switch', { name: 'Show the best move' })
 
     expect(toggle).not.toBeChecked()
     expect(board).not.toHaveTextContent('Referee best move')
@@ -500,12 +509,11 @@ describe('Game viewer with the Referee Evaluations', () => {
   it('sums the Game up: its result, how it ended and the totals of each Agent', async () => {
     serveGame(recordedGame, [latestEvaluationSet])
     openGame()
-    await openDetails()
 
-    const summary = await screen.findByRole('region', { name: 'Game summary' })
+    const summary = await openSummary()
     expect(within(summary).getByText('1-0')).toBeInTheDocument()
     expect(within(summary).getByText('Forfeit: illegal move limit')).toBeInTheDocument()
-    const table = await within(summary).findByRole('table', { name: 'Move quality by Agent' })
+    const table = await within(summary).findByRole('table', { name: 'Move quality by agent' })
     expect(
       within(table)
         .getAllByRole('row')
@@ -520,18 +528,19 @@ describe('Game viewer with the Referee Evaluations', () => {
       ['?! Inaccuracy', '0', '0'],
       ['? Mistake', '0', '1'],
       ['?? Blunder', '0', '0'],
-      ['Illegal move attempts', '1', '3'],
+      ['Illegal tries', '1', '3'],
     ])
   })
 
   it('sums up a Game the Referee has not judged with its result alone', async () => {
     serveGame(recordedGame, [])
     openGame()
-    await openDetails()
 
-    const summary = await screen.findByRole('region', { name: 'Game summary' })
+    const summary = await openSummary()
     expect(within(summary).getByText('1-0')).toBeInTheDocument()
-    expect(within(summary).getByText('Not evaluated by the Referee yet.')).toBeInTheDocument()
+    expect(
+      within(summary).getByText('The referee has not reviewed this game yet.'),
+    ).toBeInTheDocument()
     expect(within(summary).queryByRole('table')).not.toBeInTheDocument()
   })
 
@@ -543,13 +552,14 @@ describe('Game viewer with the Referee Evaluations', () => {
       ),
     )
     openGame()
-    await openDetails()
 
-    const summary = await screen.findByRole('region', { name: 'Game summary' })
+    const summary = await openSummary()
     expect(await within(summary).findByRole('alert')).toHaveTextContent(
-      "The Referee's Evaluation sets could not be loaded: Something went wrong on the server.",
+      "The referee's evaluation sets could not be loaded: Something went wrong on the server.",
     )
-    expect(within(summary).queryByText('Not evaluated by the Referee yet.')).not.toBeInTheDocument()
+    expect(
+      within(summary).queryByText('The referee has not reviewed this game yet.'),
+    ).not.toBeInTheDocument()
   })
 
   it('does not ask for the Evaluations of an aborted Game, which is never evaluated', async () => {
@@ -561,9 +571,8 @@ describe('Game viewer with the Referee Evaluations', () => {
     })
     const requests = recordRequests()
     openGame()
-    await openDetails()
 
-    await screen.findByRole('region', { name: 'Game summary' })
+    await openSummary()
 
     expect(requests).toContain(`GET /api/games/${recordedGame.id}`)
     expect(requests).not.toContain(`GET /api/games/${recordedGame.id}/evaluations`)

@@ -1094,7 +1094,7 @@ line and X); a coloured square under the Move mark (two marks for one move).
 ### 11.21 The Game viewer in Final mix's look, as built (#254)
 
 Rows D1–D10 and G1–G14 of the Final mix comparison (`docs/reviews/2026-12-13-final-mix-diff.md`) and research design
-§33.4–§33.7 and §33.16. The drawer (G15) is #255.
+§33.4–§33.7 and §33.16. The drawer (G15) is §11.22.
 
 **Decision:**
 
@@ -1148,3 +1148,44 @@ sizes (§33.4).
 **Rejected:** the story filled in one Model's colour (Final mix's example only had GPT ahead; two colours cut at the
 baseline say who was ahead for any game); the verdict's h2 at the app's 24px (it does not fit the dock beside the
 story); a separate "Steps" heading (Final mix has none: the list keeps "Steps" as its accessible name).
+
+### 11.22 The Game viewer's drawer in Final mix's look, as built (#255)
+
+Row G15 of the Final mix comparison (`docs/reviews/2026-12-13-final-mix-diff.md`) and research design §33.8.
+
+**Decision:**
+
+- **The drawer** (`DetailsDrawer`): still the non-modal `Sheet` on the right under the top bar, now 440px
+  (`min(440px, 94vw)`), radius 24px on the left, padding 22px, Final mix's near-opaque `--drawer` fill (`#1d2350f5` in
+  dark, white 96% in light), sliding fully in from the right over 0.4 s on Final mix's curve (still under reduced
+  motion). The title "Moves and details" and a round "Close" button with an X share the top row.
+- **From top to bottom:**
+  1. **The moves** (`MoveList`) in Final mix's grid `34px 1fr 1fr`: the move number, then White's and Black's Move,
+     one list item per move number. The current Move is on `--move-current` (Final mix's `#f9731650`, the same in both
+     themes; the foreground on it is 13.6:1 in light and 9.4:1 in dark) and keeps `aria-current`. Each button is still
+     named "1. e4" / "1… e5": the number before the Move is screen-reader text, since the row shows it once; each
+     row is a subgrid, not `display: contents`, so it stays a list item for screen readers. Under the list the key
+     to the symbols (`MoveClassKey`, built from `MOVE_CLASSES`, which now carries Final mix's short word per class),
+     "!! great, ★ best, ?! inaccurate, ? mistake, ?? blunder", with the two classes Final mix's example game did not
+     need and "inaccurate" a `Term` for Inaccuracy; or, before the referee has judged the game, "The referee
+     marks good and bad moves when the game is over."
+  2. **"Technical details of Qe7"**, named after the chosen Move and closed at first, holding the whole Turn trace
+     as before (statistics, Turn message, Notes, the timeline of model calls with their raw requests and responses,
+     tool calls with their arguments and results, Infrastructure events). It stays open while the reader steps from
+     Move to Move.
+  3. **"Referee"**, a small group once an Evaluation set exists: the switch "Show the best move", off at first, and
+     the "Evaluation set" choice only when the Game has more than one.
+  4. **"Game summary"**, a closed disclosure with the result, how the Game ended and the totals per Agent.
+  5. **"Download PGN"** at the foot.
+- **Words** in sentence case (§33.3): "The referee has not reviewed this game yet.", "The referee's evaluation sets
+  could not be loaded: …", "Cut to the note length". "Illegal tries" replaces "Illegal move attempts" in the Turn
+  statistics and the summary, as a `Term` naming the exact term.
+
+Both disclosures use one small `Disclosure` component (a chevron and the title over a Radix `Collapsible`), and the
+page composes both. The rows of the grid come from `movesByNumber` in `replay.ts`, tested without rendering.
+
+**Why:** §33.8: Final mix's look and order, with every ability of stories 26, 33 and 34 kept.
+
+**Rejected:** the Technical details inline under the chosen row of the grid (the trace is wider than a grid cell, and
+the list would jump while stepping); the Referee group shown with an empty switch before any Evaluation set (there is
+no best move to show).
