@@ -1,6 +1,6 @@
 import { Chess, SQUARES, type Color, type PieceSymbol, type Square } from 'chess.js'
 import { unreachable } from '@/shared/lib/unreachable.ts'
-import type { SquarePair } from '@/shared/components/GameBoard.tsx'
+import type { CapturedPiece, SquarePair } from '@/shared/components/GameBoard.tsx'
 import type { Game, ToolCall, Turn } from './api/game.ts'
 
 /** One Turn as the Game viewer shows it. */
@@ -21,18 +21,27 @@ export interface ReplayedMove {
    * square it moved from; `null` when the Turn played no move or the piece cannot be read.
    */
   readonly movedPiece: string | null
+  /**
+   * The piece the move took and the square it stood on (beside the move's square after en
+   * passant), for the board to fade it; `null` when it took nothing or played no move.
+   */
+  readonly captured: CapturedPiece | null
 }
 
 /** Every Turn of the Game in order, with the position to show for it. */
 export function replayGame(game: Game): readonly ReplayedMove[] {
-  return game.turns.map((turn) => ({
-    turn,
-    fen: turn.outcome === 'move' ? positionAfter(turn.fen_before, turn.move_uci) : turn.fen_before,
-    lastMove: turn.outcome === 'move' ? uciSquares(turn.move_uci) : null,
-    ghostArrows: ghostArrows(turn),
-    movedPiece:
-      turn.outcome === 'move' ? pieceOn(turn.fen_before, turn.move_uci.slice(0, 2)) : null,
-  }))
+  return game.turns.map((turn) => {
+    const played = turn.outcome === 'move' ? playMove(turn.fen_before, turn.move_uci) : null
+    return {
+      turn,
+      fen: played?.fen ?? turn.fen_before,
+      lastMove: turn.outcome === 'move' ? uciSquares(turn.move_uci) : null,
+      ghostArrows: ghostArrows(turn),
+      movedPiece:
+        turn.outcome === 'move' ? pieceOn(turn.fen_before, turn.move_uci.slice(0, 2)) : null,
+      captured: played?.captured ?? null,
+    }
+  })
 }
 
 /** The piece on `square` in `fen`, as react-chessboard names it (`wP`), or `null`. */
@@ -48,17 +57,25 @@ function pieceOn(fen: string, square: string): string | null {
 }
 
 /**
- * The position after playing `uci` from `fen`. A move chess.js refuses (it would throw while
- * rendering) leaves the position as it was before the Turn; the move itself is still in the move
- * list.
+ * The position after playing `uci` from `fen`, and the piece it took. A move chess.js refuses (it
+ * would throw while rendering) gives `null`: the position stays as it was before the Turn; the move
+ * itself is still in the move list.
  */
-function positionAfter(fen: string, uci: string): string {
+function playMove(
+  fen: string,
+  uci: string,
+): { readonly fen: string; readonly captured: CapturedPiece | null } | null {
   try {
     const board = new Chess(fen)
-    board.move(uci)
-    return board.fen()
+    const move = board.move(uci)
+    const taken = move.captured
+    if (taken === undefined) return { fen: board.fen(), captured: null }
+    // En passant takes the pawn beside the target square: on the mover's rank, the target's file.
+    const square = move.isEnPassant() ? `${move.to.charAt(0)}${move.from.charAt(1)}` : move.to
+    const colour = move.color === 'w' ? 'b' : 'w'
+    return { fen: board.fen(), captured: { piece: `${colour}${taken.toUpperCase()}`, square } }
   } catch {
-    return fen
+    return null
   }
 }
 

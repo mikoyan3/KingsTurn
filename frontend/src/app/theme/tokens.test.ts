@@ -147,8 +147,11 @@ describe('theme tokens', () => {
       '--on-move-inaccuracy',
       '--on-move-mistake',
       '--on-move-blunder',
-      '--board-last-move',
-      '--board-ghost-arrow',
+      '--board-square-light',
+      '--board-square-dark',
+      '--board-illegal-try',
+      '--board-piece-white',
+      '--board-piece-black',
       '--board-best-arrow',
     ])
     const dark = new Set(variables('.dark'))

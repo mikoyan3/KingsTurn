@@ -6,6 +6,7 @@ import {
   agentOn,
   endingWords,
   matchScore,
+  positionLabel,
   type MatchGame,
   type MiniMatch,
 } from '../miniMatches.ts'
@@ -92,7 +93,6 @@ function MiniMatchCard({
 function GameCell({ matchGame }: Readonly<{ matchGame: MatchGame }>): ReactElement {
   const { game, number, top, bottom, topSide } = matchGame
   const name = `Game ${String(number)}`
-  const over = game.status === 'finished' || game.status === 'aborted'
   const accuracy = (agent: typeof top, side: typeof topSide) =>
     `${agent.name} ${formatDecimal(accuracyOf(matchGame, side), 1)}`
   return (
@@ -102,11 +102,7 @@ function GameCell({ matchGame }: Readonly<{ matchGame: MatchGame }>): ReactEleme
       className="relative flex min-w-0 flex-col gap-1.5 rounded-lg text-sm has-[a:focus-visible]:outline-3 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-focus"
     >
       <div className={cn(game.status === 'queued' && 'opacity-50')}>
-        <GameBoard
-          small
-          fen={game.fen}
-          label={`${name}: ${over ? 'final' : game.status === 'running' ? 'current' : 'starting'} position`}
-        />
+        <GameBoard fen={game.fen} label={positionLabel(matchGame)} />
       </div>
       <AdvantageLine matchGame={matchGame} />
       <Link

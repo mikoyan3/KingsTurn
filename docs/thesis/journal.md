@@ -18,6 +18,36 @@ Entry template:
 
 ---
 
+## 2026-12-14 — The board and thumbnails in Final mix's look (#253, spec #207)
+
+**Built:** the Game board in Final mix's blues with 10px corners, no coordinates and no yellow last-move squares
+(the Move mark is the only highlight); an illegal try as a red line with an X, drawn by our own overlay instead of
+the library's arrow; a 550ms slide in Final mix's easing, a 28% ghost for 1.7s and a captured piece fading over
+300ms, all shorter by the playback speed and off under reduced motion; Final mix's frames on the Game viewer
+(`board-frame`) and Home (`board-slab`); and `BoardThumbnail`, a 52px SVG of a position drawn from the FEN, in the
+closed Games tile. Product design §11.20 has the details.
+
+**Why this way:** §33.17 and the ADR-0014 amendment: a picture of a position needs none of the board library, so the
+overview keeps its light first load; a test renders the overview with react-chessboard mocked and proves it is never
+imported. The captured piece is named by replaying the move with chess.js, which also knows the en passant square.
+
+**Surprises / problems:**
+
+- react-chessboard writes the slide as an inline `transition: transform Nms`, so its easing can only be changed by a
+  stylesheet rule with `!important` (`[data-board] [style*='transition']`).
+- jsdom has no layout, so the library never starts a slide in a test: the duration is read from `slideDuration`, and
+  the existing playback test still proves the pieces arrive.
+- `toHaveStyle` cannot compare a `var(...)` value in jsdom; the tests read the element's inline style instead.
+
+**AI-assisted development notes:** `/implement` with `/tdd`: the board tests (`GameBoard.test.tsx`), the replay's
+captured piece, the frames and the thumbnails were written red first through the component and the rendered app.
+
+**Open questions:** the Games tile's layout around the thumbnails (two latest mini matches, the endings in words)
+is #257's; Home's board size is #256's. The board's screen-reader caption still says "Illegal move attempts": a
+caption cannot hold a `Term`, so it keeps the exact term.
+
+---
+
 ## 2026-12-13 — Model display and short names (#252, spec #207)
 
 **Built:** each Lineup Model has a display name and a short name in `LINEUP`; `GET /api/models` and every Agent

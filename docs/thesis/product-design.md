@@ -1059,3 +1059,34 @@ Agent references as they are: the name is made by one domain function, so its sh
 
 **Rejected:** a setup name in every Agent reference (a wider API change for a value the name already holds); the
 tooltip on every Model name (a button in every table cell and chart label for a value the Models page lists).
+
+### 11.20 The board and thumbnails in Final mix's look, as built (#253)
+
+Rows C1–C10 of the Final mix comparison (`docs/reviews/2026-12-13-final-mix-diff.md`) and research design §33.17.
+
+**Decision:**
+
+- **The board** (`GameBoard`): squares `#aab4ea` / `#4c5aa8` (`--board-square-light`, `--board-square-dark`, the same
+  in both themes), 10px corners, no letters or numbers. The last move colours no square: the Move mark of §11.2 is
+  the only highlight, and the screen-reader caption still names the last move.
+- **An illegal try** is Final mix's red line (`--board-illegal-try`, `#ff5d50`, width 0.14 of a square) from the
+  centre of the piece's square to the centre of the square tried, with an X there, drawn in the board's own overlay;
+  react-chessboard's arrows are left to the Referee's best move.
+- **A Move being played** slides in 550ms with Final mix's easing (`cubic-bezier(.3,.7,.2,1)`), leaves a 28% ghost on
+  the square it left for 1.7s and fades the piece it took (on its own square, also after en passant) over 300ms. All
+  three are divided by the playback speed; under reduced motion none of them runs.
+- **Frames:** the Game viewer's board in `board-frame` (12px padding, 22px radius, Final mix's white glass, border
+  and shadow), Home's in the larger `board-slab` (14px, 30px). The light theme uses its own glass for them
+  (`--board-frame*`); Home's board size stays as built until #256.
+- **Thumbnails** (`BoardThumbnail`, features/experiments): a 52px SVG drawn from the FEN, 5px corners, the same
+  blues, the pieces as Unicode glyphs (White's white with a dark edge, Black's dark), named "Game N: final position".
+  The closed Games tile shows one beside each Game; the opened tile keeps react-chessboard. The overview never
+  imports the board library (tested).
+- **Words:** the Games tile's states are in sentence case ("Loading the games…", "Open this tile to queue game
+  pairs.").
+
+**Why:** Final mix's board, as §33 decided; the thumbnails as pictures so the overview stays light (§11.9, ADR-0014
+amendment).
+
+**Rejected:** keeping react-chessboard's arrow for an illegal try (an arrowhead and translucent red, not Final mix's
+line and X); a coloured square under the Move mark (two marks for one move).

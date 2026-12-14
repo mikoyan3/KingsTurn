@@ -135,7 +135,13 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
       <div className="grid min-h-0 grid-cols-2 gap-5 max-sm:grid-cols-1 fit:flex-1 fit:grid-cols-[minmax(15rem,1fr)_min(46vw,calc(100svh_-_21.5rem))_minmax(15rem,1fr)] fit:grid-rows-[minmax(0,1fr)_auto]">
         <div className="col-span-full flex items-center justify-center fit:col-span-1 fit:col-start-2 fit:row-start-1 fit:[container-type:size]">
           <div className="w-full max-w-[32rem] fit:w-[min(100cqw,100cqh)] fit:max-w-none">
-            <PlaybackBoard game={game} moves={moves} playback={playback} bestMove={bestMove} />
+            <PlaybackBoard
+              game={game}
+              moves={moves}
+              playback={playback}
+              bestMove={bestMove}
+              frame="viewer"
+            />
           </div>
         </div>
         <div className="glass-panel col-span-full flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3 lg:flex-nowrap fit:row-start-2">

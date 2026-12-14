@@ -4,7 +4,7 @@ import { isTurnComplete, lastShownTurn, type Playback } from '../playback.ts'
 import { attemptArrow, type ReplayedMove } from '../replay.ts'
 import { agentColour } from '../turnFacts.ts'
 import { useReducedMotion } from '@/shared/lib/useReducedMotion.ts'
-import { GameBoard, type SquarePair } from '@/shared/components/GameBoard.tsx'
+import { GameBoard, type BoardFrame, type SquarePair } from '@/shared/components/GameBoard.tsx'
 
 /**
  * The board at the playback's point in the Game, for the Game viewer and Home: the position after
@@ -16,12 +16,15 @@ export function PlaybackBoard({
   moves,
   playback,
   bestMove = null,
+  frame,
 }: Readonly<{
   game: Game
   moves: readonly ReplayedMove[]
   playback: Playback
   /** The Referee's best move to draw, or `null` for none. */
   bestMove?: SquarePair | null
+  /** Final mix's frame for the screen: the Game viewer's or Home's. */
+  frame: BoardFrame
 }>): ReactElement {
   const reducedMotion = useReducedMotion()
   const complete = isTurnComplete(playback)
@@ -42,12 +45,14 @@ export function PlaybackBoard({
               ...shown.lastMove,
               colour: agentColour(game, shown.turn.color),
               piece: shown.movedPiece,
+              captured: shown.captured,
               animate: phase.kind === 'move',
               speed: playback.speed,
             }
           : null
       }
       reducedMotion={reducedMotion}
+      frame={frame}
     />
   )
 }

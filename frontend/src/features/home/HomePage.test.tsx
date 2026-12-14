@@ -62,6 +62,15 @@ const serveLatest = () =>
 const currentGame = () => screen.findByRole('region', { name: 'Current Game' })
 
 describe('Home: the running Game', () => {
+  it("shows its board in Final mix's larger frame", async () => {
+    serveQueue(runningQueue)
+    serveGame(runningAfter(1))
+    openHome()
+
+    const game = await currentGame()
+    expect(await within(game).findByRole('figure', { name: 'Board' })).toHaveClass('board-slab')
+  })
+
   it('shows its board, who is thinking, the last Move and the way to watch it', async () => {
     serveQueue(runningQueue)
     serveGame(runningAfter(1))

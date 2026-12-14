@@ -156,11 +156,15 @@ Rules:
 
 - Wrap react-chessboard in one `GameBoard` component (`src/shared/components/`, loaded on demand only); screens never use the
   library directly.
-- Arrow conventions: last move = square highlight and a solid arrow in the Agent's Model colour that
-  stops at the new square's edge (`moveMark`); Illegal move attempt = red translucent "ghost" arrow;
-  Referee best move = green arrow, off by default.
-- Only the Move being played slides (`moveMark.animate`); a stepped-to or chosen position appears at
-  once. With reduced motion (`useReducedMotion`, `shared/lib/`) nothing slides, draws or pulses (product design §11.2).
+- Final mix's look (product design §11.20): blue squares (`--board-square-*`), 10px corners, no coordinates.
+  Marks: last move = only the solid arrow in the Agent's Model colour that stops at the new square's edge
+  (`moveMark`), no square colour; Illegal move attempt = a `--board-illegal-try` line with an X at the target
+  (our overlay); Referee best move = green arrow, off by default. Frames: `frame="viewer"` / `"home"`.
+- Only the Move being played slides (`moveMark.animate`, 550ms, a 1.7s ghost, the captured piece fading); a
+  stepped-to or chosen position appears at once. With reduced motion (`useReducedMotion`, `shared/lib/`) nothing
+  slides, draws, fades or pulses (product design §11.2).
+- A small, still picture of a position is a `BoardThumbnail` (SVG from the FEN, ADR-0014 amendment), never a
+  `GameBoard`: a screen with only thumbnails must not load react-chessboard (`ExperimentOverview.test.tsx`).
 - A Turn is shown in plain words first (`features/games/steps.ts`): the Model's words labelled
   "Reasoning" or "Message" ("Explanation" only for text a Harness asks for), then one step per tool
   call with the Tool's answer. A new Tool gets its wording there; an unknown one keeps its real name.

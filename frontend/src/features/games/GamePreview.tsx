@@ -103,7 +103,7 @@ function Preview({ game }: Readonly<{ game: Game }>): ReactElement {
         </div>
       </div>
       <div className="w-full max-w-76 max-lg:order-first">
-        <PlaybackBoard game={game} moves={moves} playback={playback} />
+        <PlaybackBoard game={game} moves={moves} playback={playback} frame="home" />
       </div>
     </div>
   )

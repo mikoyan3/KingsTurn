@@ -153,6 +153,13 @@ export function endingWords(matchGame: MatchGame): string {
   }
 }
 
+/** Names the picture of a Game's position: `Game 3: final position` once it is over. */
+export function positionLabel({ game, number }: MatchGame): string {
+  const over = game.status === 'finished' || game.status === 'aborted'
+  const which = over ? 'final' : game.status === 'running' ? 'current' : 'starting'
+  return `Game ${String(number)}: ${which} position`
+}
+
 /** The Accuracy of the Agent on `side`; `null` until the Referee has judged a Move of it. */
 export function accuracyOf({ game }: MatchGame, side: Side): number | null {
   return side === 'white' ? game.white_accuracy : game.black_accuracy

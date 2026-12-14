@@ -7,6 +7,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- The board in Final mix's look (#253, research design §33.17): blue squares, round corners, no coordinates and no
+  yellow last-move squares; an illegal try as a red line with an X; a 550ms slide, a ghost that stays 1.7s and a
+  captured piece that fades, all scaled by the playback speed and stopped under reduced motion; Final mix's frames
+  round the Game viewer's and Home's boards. The closed Games tile shows each Game's position as a small SVG picture
+  drawn without the board library.
+
 - Models by plain names (#252, research design §33.6): each Lineup Model has a display name ("GPT-4.1 mini") and a
   short name ("GPT"), served by `GET /api/models` and by every Agent reference that names the Model
   (`model_display_name`, `model_short_name`; `null` outside the Lineup). Every screen shows the display name, an
