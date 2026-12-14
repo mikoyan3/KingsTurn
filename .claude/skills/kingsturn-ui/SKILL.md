@@ -75,6 +75,11 @@ Rules:
 - No real timers: no `setTimeout` or sleeps. Polling runs on fake `setInterval` advanced by the
   feature's exported poll constant (`GAME_POLL_INTERVAL_MS`, `QUEUE_POLL_MS`); otherwise wait on
   something observable (`findBy…`, `vi.waitFor`). One behaviour per test.
+- A test file that renders something loaded with `lazy()` preloads that module in `beforeAll`
+  (`beforeAll(() => import('./components/WhoIsAhead.tsx'))`), including a chart behind a second `lazy()`
+  inside an already preloaded feature (`WinningChancesGraph`). Otherwise the first test to draw it
+  transforms Recharts inside its 5 s `findBy…` budget and fails under a busy full run (#270). Never
+  raise the budget instead.
 - Playback runs on `setTimeout`, so its tests fake `setTimeout` too (`GameViewerPlayback.test.tsx`).
   Then Testing Library's async helpers hang (they wait on a real `setTimeout(0)`): use `fireEvent`
   instead of `userEvent`, `vi.waitFor({ interval: 1 })` instead of `findBy…`, and

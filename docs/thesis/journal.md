@@ -48,6 +48,29 @@ the Game e2e tests pass against it.
 **Open questions:** the Referee group appears only once an Evaluation set exists, which the ticket's wording ("a
 Referee group: the best-move switch, off at first") does not say; recorded as built in research design §33.8 for the
 owner to confirm. A Turn without a Move is titled "Technical details of Forfeit". Home's preview is #256.
+## 2026-12-14 — Lazy charts preloaded in the frontend tests (#270)
+
+**Built:** six test files now preload the chart modules that their screens load with `lazy()`:
+`WinningChancesGraph` in the four Game viewer files, and `WhoIsAhead` and `PlayQuality` in the two results files.
+The kingsturn-ui skill's Tests section states the rule.
+
+**Why this way:** a full `npx vitest run` failed a few tests now and then, on `main` too. They were always tests
+waiting with `findBy…` for a chart, and they always passed alone. Each was the first test in its file to draw a chart
+behind an inner `lazy()`. Even on an idle machine it took 1.3–1.5 s against about 0.2 s for the tests after it, all of
+it spent transforming Recharts. Under a full parallel run that crossed the 5 s budget. The Game viewer files already
+preloaded `@/features/games`, but that loads only the feature, not the chunks it loads lazily itself. Preloading in
+`beforeAll` (`hookTimeout` is 30 s for exactly this) moves the cost out of the test. Raising the `findBy…` budget
+would only hide the next slow import. `ExperimentGames.test.tsx` already did this for `MiniMatches`.
+
+**Surprises / problems:** the flake looked like it came from #255's new tests, because one of the failures was in the
+file that ticket extended. Running `main` on the same machine showed the same failures, which ruled that out.
+Afterwards, three full runs in a row passed, against two failures in two runs of `main` just before.
+
+**AI-assisted development notes:** found while implementing #255 and proposed as its own session, then done in the
+same session at the owner's request. The per-test durations from `--reporter=verbose` confirmed the cause before any
+change.
+
+**Open questions:** none.
 
 ---
 

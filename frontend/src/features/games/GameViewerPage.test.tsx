@@ -28,7 +28,12 @@ import { recordRequests, server } from '@/test/server.ts'
 
 // The App loads the Game viewer on demand (issue #129). Load it once up front, so the first test's
 // `findBy…` waits are not spent transforming Recharts and react-chessboard under a busy test run.
-beforeAll(() => import('@/features/games'))
+// Load the Game viewer and the verdict's chart up front (#270): the chart sits behind its own
+// `lazy()`, so preloading the feature alone left the first test that draws it transforming
+// Recharts inside its `findBy…` budget, which a busy full run overran.
+beforeAll(() =>
+  Promise.all([import('@/features/games'), import('./components/WinningChancesGraph.tsx')]),
+)
 
 /**
  * Serves `game` as `GET /api/games/{id}` and `evaluations` (none by default) as its Evaluations.

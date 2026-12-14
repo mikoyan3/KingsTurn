@@ -2,13 +2,19 @@ import { QueryClient } from '@tanstack/react-query'
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { App } from '@/app/App.tsx'
 import { baseline, experimentGame } from '@/test/fixtures/experiments.ts'
 import { BLACK, WHITE } from '@/test/fixtures/game.ts'
 import { baselineResults } from '@/test/fixtures/results.ts'
 import { server } from '@/test/server.ts'
 import { EXPERIMENT_POLL_MS, type ExperimentGame, type ExperimentResults } from './api.ts'
+
+// The results tiles draw their charts behind `lazy()` (#214). Load them up front (#270), so the first
+// test that opens a tile does not transform Recharts inside its `findBy…` budget under a busy run.
+beforeAll(() =>
+  Promise.all([import('./components/WhoIsAhead.tsx'), import('./components/PlayQuality.tsx')]),
+)
 
 // The default handlers (`@/test/server.ts`) serve `baseline`, its Games and its results.
 async function open(path = '/quality') {

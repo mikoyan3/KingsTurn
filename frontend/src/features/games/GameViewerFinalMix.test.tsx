@@ -17,7 +17,12 @@ import { server } from '@/test/server.ts'
 // The Game viewer in Final mix's look (#254, research design §33): the scoreboard in solid Model
 // fills, the Agent panels with their timeline of steps, the dock, the strip and the verdict.
 
-beforeAll(() => import('@/features/games'))
+// Load the Game viewer and the verdict's chart up front (#270): the chart sits behind its own
+// `lazy()`, so preloading the feature alone left the first test that draws it transforming
+// Recharts inside its `findBy…` budget, which a busy full run overran.
+beforeAll(() =>
+  Promise.all([import('@/features/games'), import('./components/WinningChancesGraph.tsx')]),
+)
 
 /** Serves the Game and, as its Evaluation sets, `evaluations`. */
 function serveGame(game: Game, evaluations: EvaluationSet[] = []) {
