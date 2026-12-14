@@ -40,4 +40,4 @@ A **thumbnail** of a position (a small, non-interactive picture, such as the 52p
 tile) is an SVG drawn from the FEN by our own code, not a react-chessboard instance. react-chessboard stays the only
 *board*: anything that moves pieces, draws Move marks or takes input. Reason: the overview must not download the board
 library (product design §11.9), and a picture needs none of it. See research design §33.17. As built in #253:
-`BoardThumbnail` (`features/experiments/components/`), with the FEN read by `shared/lib/boardSquares.ts`.
+`BoardThumbnail` (`features/experiments/components/`), with the FEN read by `features/experiments/positionPieces.ts`.

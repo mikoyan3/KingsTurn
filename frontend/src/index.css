@@ -324,6 +324,7 @@
   --board-frame: oklch(1 0 0 / 60%);
   --board-frame-border: oklch(0 0 0 / 12%);
   --board-frame-shadow: oklch(0.2 0.05 275 / 18%);
+  --board-slab-shadow: oklch(0.2 0.05 275 / 20%);
   /* The Referee's best move (#126): green, opaque enough to read over both square colours. */
   --board-best-arrow: oklch(0.6 0.17 145 / 80%);
   /* Move classes (#31): a diverging scale, teal for good play and red for bad, gray Good in the
@@ -383,6 +384,7 @@
   --board-frame: #ffffff18;
   --board-frame-border: #ffffff35;
   --board-frame-shadow: #070a2080;
+  --board-slab-shadow: #070a2090;
   --focus: #ffffff;
   /* The current page: an orange outline on orange 22% (Final mix's #bar .nav.on). */
   --nav-hover: #ffffff14;
@@ -480,7 +482,7 @@
   border-radius: 30px;
   background-color: var(--board-frame);
   border: 1px solid var(--board-frame-border);
-  box-shadow: 0 40px 100px var(--board-frame-shadow);
+  box-shadow: 0 40px 100px var(--board-slab-shadow);
 }
 
 /* A panel that opens something (Final mix's .tile:hover): a lighter fill, a stronger border and a
@@ -573,9 +575,9 @@
   [data-speed='4'] {
     --board-speed: 4;
   }
-  /* Final mix's slide (C8). react-chessboard sets only the duration, inline, so its default easing
-     is overruled here. */
-  [data-board] [style*='transition'] {
+  /* Final mix's slide (C8). react-chessboard writes the sliding piece's `transition: transform …`
+     inline with the default easing, so only that is overruled here. */
+  [data-board] [style*='transition: transform'] {
     transition-timing-function: cubic-bezier(0.3, 0.7, 0.2, 1) !important;
   }
   body {

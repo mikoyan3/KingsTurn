@@ -66,7 +66,8 @@ describe('the game board', () => {
     // e1 is column 4, row 7; e3 is column 4, row 5 (a8 is the top left, one unit per square).
     expect(line).toHaveAttribute('d', 'M4.5 7.5L4.5 5.5')
     expect(cross).toHaveAttribute('d', 'M4.25 5.25l0.5 0.5M4.75 5.25l-0.5 0.5')
-    expect((tries[0] as SVGElement | undefined)?.style.stroke).toBe('var(--board-illegal-try)')
+    const group = tries[0]
+    expect(group instanceof SVGElement && group.style.stroke).toBe('var(--board-illegal-try)')
     expect(screen.getByRole('figure', { name: 'Board' })).toHaveTextContent(
       'Illegal move attempts: e1 to e3.',
     )

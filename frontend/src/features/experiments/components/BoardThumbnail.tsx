@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react'
-import { piecesOf } from '@/shared/lib/boardSquares.ts'
+import { piecesOf } from '../positionPieces.ts'
 
 /**
  * Each piece's Unicode chess glyph, the filled set for both sides (coloured below), each followed by
@@ -14,7 +14,13 @@ const GLYPH: Readonly<Record<string, string>> = {
   p: '♟︎',
 }
 
-const FILES = 'abcdefgh'
+/**
+ * A glyph within its square, in squares: its size, how far down its middle sits (a little below the
+ * centre, since the glyphs stand on a base), and the dark edge round White's pieces.
+ */
+const GLYPH_BOX = { size: 0.9, baseline: 0.56, edge: 0.06 } as const
+/** Final mix's thumbnail corners (C10): 5px at 52px. */
+const CORNER_PX = 5
 
 /**
  * A small picture of a position (Final mix's C10, research design §33.17): 64 squares in the
@@ -33,8 +39,8 @@ export function BoardThumbnail({
       aria-label={label}
       viewBox="0 0 8 8"
       className={className}
-      // Its own corners, as Final mix's thumbnails have (5px at 52px).
-      style={{ borderRadius: 5 }}
+
+      style={{ borderRadius: CORNER_PX }}
     >
       {Array.from({ length: 64 }, (_, index) => {
         const [x, y] = [index % 8, Math.floor(index / 8)]
@@ -51,19 +57,19 @@ export function BoardThumbnail({
           />
         )
       })}
-      {piecesOf(fen).map(({ letter, x, y }) => {
+      {piecesOf(fen).map(({ letter, x, y, square }) => {
         const white = letter === letter.toUpperCase()
         return (
           <text
-            key={`${String(x)}${String(y)}`}
+            key={square}
             data-piece={letter}
-            data-square={`${FILES.charAt(x)}${String(8 - y)}`}
+            data-square={square}
             x={x + 0.5}
-            y={y + 0.56}
-            fontSize={0.9}
+            y={y + GLYPH_BOX.baseline}
+            fontSize={GLYPH_BOX.size}
             textAnchor="middle"
             dominantBaseline="middle"
-            strokeWidth={0.06}
+            strokeWidth={GLYPH_BOX.edge}
             paintOrder="stroke"
             style={{
               fill: white ? 'var(--board-piece-white)' : 'var(--board-piece-black)',
