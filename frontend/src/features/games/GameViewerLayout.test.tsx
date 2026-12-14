@@ -272,6 +272,13 @@ describe('Game viewer Agent panels', () => {
     expect(screen.getByRole('figure', { name: 'Board' })).toHaveTextContent(`FEN: ${START_FEN}`)
     expect(screen.getByText('No Turn has been played yet.')).toBeInTheDocument()
   })
+
+  it("shows the board in Final mix's frame", async () => {
+    serveGame([live('queued', 0)])
+    await openGame()
+
+    expect(screen.getByRole('figure', { name: 'Board' })).toHaveClass('board-frame')
+  })
 })
 
 describe('Game viewer strip of Turns', () => {

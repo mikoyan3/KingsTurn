@@ -48,14 +48,16 @@
   --font-heading: 'Bricolage Grotesque Variable', system-ui, sans-serif;
   --font-sans: 'Hanken Grotesk Variable', system-ui, sans-serif;
   --font-scoreboard: 'Barlow Condensed', 'Arial Narrow', sans-serif;
-  /* A Move on the Game board (#209): the arrow draws itself, its head appears at the end, the new
-     square pulses and the ghost on the old square fades. `--board-speed` (the playback speed, set
-     from the board's `data-speed` in the base layer) shortens them to fit the `move` phase. With reduced motion the board does not
-     use them. */
+  /* A Move on the Game board (#209, Final mix's C8 in #253): the arrow draws itself, its head
+     appears at the end, the new square pulses, a 28% ghost stays 1.7s on the old square and a
+     captured piece fades over 300ms. `--board-speed` (the playback speed, set from the board's
+     `data-speed` in the base layer) shortens them to fit the `move` phase. With reduced motion the
+     board does not use them. */
   --animate-board-arrow-draw: board-arrow-draw calc(450ms / var(--board-speed, 1)) ease-out both;
   --animate-board-arrow-head: board-arrow-head calc(500ms / var(--board-speed, 1)) ease-out both;
   --animate-board-pulse: board-pulse calc(1000ms / var(--board-speed, 1)) ease-out both;
-  --animate-board-ghost: board-ghost calc(1500ms / var(--board-speed, 1)) ease-out both;
+  --animate-board-ghost: board-ghost calc(1700ms / var(--board-speed, 1)) step-end both;
+  --animate-board-captured: board-captured calc(300ms / var(--board-speed, 1)) ease-out both;
   /* A bar growing from its start when it appears (product design §11, "bars grow"). */
   --animate-grow-x: grow-x 750ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   --color-model-gpt: var(--model-gpt);
@@ -177,14 +179,20 @@
       stroke-width: 0.1;
     }
   }
+  /* Final mix's ghost: 28% for 1.7s, then gone (it is removed, not faded). */
   @keyframes board-ghost {
-    0% {
-      opacity: 0.3;
+    from {
+      opacity: 0.28;
     }
-    70% {
-      opacity: 0.3;
+    to {
+      opacity: 0;
     }
-    100% {
+  }
+  @keyframes board-captured {
+    from {
+      opacity: 1;
+    }
+    to {
       opacity: 0;
     }
   }
@@ -301,9 +309,22 @@
   --model-other-fill-text: #141833;
   --model-other-tint-fill: #c3c6dc;
   --model-other-tint-fill-text: #141833;
-  /* Game board marks: the same in both themes, apart from the accent and chart colours. */
-  --board-last-move: oklch(0.85 0.15 95 / 55%);
-  --board-ghost-arrow: oklch(0.6 0.22 25 / 45%);
+  /* The Game board (Final mix's C1 and C7, #253): its blues and the red of an illegal try, the
+     same in both themes, apart from the accent and chart colours. The last move has no square
+     colour: the Move mark is the only highlight. */
+  --board-square-light: #aab4ea;
+  --board-square-dark: #4c5aa8;
+  --board-illegal-try: #ff5d50;
+  /* The pieces of a position thumbnail (Unicode glyphs, §33.17): White's white with a dark edge,
+     Black's dark, as react-chessboard's pieces are. */
+  --board-piece-white: #ffffff;
+  --board-piece-black: #141833;
+  /* The frames round the Game viewer's board and Home's board (C5, C9): Final mix's white glass in
+     dark, the light theme's glass here. */
+  --board-frame: oklch(1 0 0 / 60%);
+  --board-frame-border: oklch(0 0 0 / 12%);
+  --board-frame-shadow: oklch(0.2 0.05 275 / 18%);
+  --board-slab-shadow: oklch(0.2 0.05 275 / 20%);
   /* The Referee's best move (#126): green, opaque enough to read over both square colours. */
   --board-best-arrow: oklch(0.6 0.17 145 / 80%);
   /* Move classes (#31): a diverging scale, teal for good play and red for bad, gray Good in the
@@ -360,6 +381,10 @@
   --panel-border: #ffffff26;
   --panel-hover: #ffffff1e;
   --panel-hover-border: #ffffff50;
+  --board-frame: #ffffff18;
+  --board-frame-border: #ffffff35;
+  --board-frame-shadow: #070a2080;
+  --board-slab-shadow: #070a2090;
   --focus: #ffffff;
   /* The current page: an orange outline on orange 22% (Final mix's #bar .nav.on). */
   --nav-hover: #ffffff14;
@@ -440,6 +465,24 @@
   border: 1px solid var(--panel-border);
   border-radius: calc(var(--radius) * 2.4);
   backdrop-filter: blur(16px);
+}
+
+/* The frame round the Game viewer's board (Final mix's .brd, C5). */
+@utility board-frame {
+  padding: 12px;
+  border-radius: 22px;
+  background-color: var(--board-frame);
+  border: 1px solid var(--board-frame-border);
+  box-shadow: 0 30px 80px var(--board-frame-shadow);
+}
+
+/* The larger frame round Home's board (Final mix's .slab, C9). */
+@utility board-slab {
+  padding: 14px;
+  border-radius: 30px;
+  background-color: var(--board-frame);
+  border: 1px solid var(--board-frame-border);
+  box-shadow: 0 40px 100px var(--board-slab-shadow);
 }
 
 /* A panel that opens something (Final mix's .tile:hover): a lighter fill, a stronger border and a
@@ -531,6 +574,11 @@
   }
   [data-speed='4'] {
     --board-speed: 4;
+  }
+  /* Final mix's slide (C8). react-chessboard writes the sliding piece's `transition: transform …`
+     inline with the default easing, so only that is overruled here. */
+  [data-board] [style*='transition: transform'] {
+    transition-timing-function: cubic-bezier(0.3, 0.7, 0.2, 1) !important;
   }
   body {
     @apply min-h-svh bg-background text-foreground;

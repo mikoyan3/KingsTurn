@@ -2,7 +2,7 @@ import { QueryClient } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { App } from '@/app/App.tsx'
 import { baseline, baselineGames, fresh } from '@/test/fixtures/experiments.ts'
 import { BLACK, WHITE } from '@/test/fixtures/game.ts'
@@ -91,6 +91,39 @@ describe('the overview of an Experiment', () => {
 
     expect(link).toHaveAttribute('href', `/games/${nth(baselineGames, 0).id}`)
   })
+
+  it('shows the position each Game played last reached as a small picture', async () => {
+    open(OVERVIEW)
+
+    const games = await screen.findByRole('list', { name: 'Mini matches started last' })
+    const picture = within(games).getByRole('img', { name: 'Game 1: final position' })
+
+    // Fool's mate: all 32 pieces still on the board, Black's queen on h4.
+    const pieces = [...picture.querySelectorAll('[data-piece]')]
+    expect(pieces).toHaveLength(32)
+    expect(pieces.find((piece) => piece.getAttribute('data-square') === 'h4')).toHaveAttribute(
+      'data-piece',
+      'q',
+    )
+    expect(picture.querySelectorAll('[data-square-colour]')).toHaveLength(64)
+  })
+
+  it('draws the pictures without loading the board library', async () => {
+    const loaded: string[] = []
+    vi.doMock('react-chessboard', () => {
+      loaded.push('react-chessboard')
+      return {}
+    })
+    onTestFinished(() => vi.doUnmock('react-chessboard'))
+    vi.resetModules()
+    const { App: FreshApp } = await import('@/app/App.tsx')
+    window.history.pushState({}, '', OVERVIEW)
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(<FreshApp queryClient={queryClient} />)
+
+    expect(await screen.findByRole('img', { name: 'Game 1: final position' })).toBeInTheDocument()
+    expect(loaded).toEqual([])
+  }, 30_000)
 
   it('keeps the rest when the results cannot be loaded, and says so once', async () => {
     server.use(

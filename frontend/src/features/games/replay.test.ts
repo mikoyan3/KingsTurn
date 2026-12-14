@@ -82,6 +82,31 @@ describe('replayGame', () => {
     },
   )
 
+  /** A one-Turn Game for White from `fen` that plays `uci`. */
+  function moveFrom(fen: string, uci: string): GameResponse {
+    return { ...recordedGame, turns: [{ ...recordedTurn(0), fen_before: fen, move_uci: uci }] }
+  }
+
+  it.each([
+    ['takes nothing', START_FEN, 'e2e4', null],
+    [
+      'takes on its square',
+      'rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2',
+      'e4d5',
+      { piece: 'bP', square: 'd5' },
+    ],
+    [
+      'takes en passant, beside its square',
+      'rnbqkbnr/ppp1p1pp/8/3pPp2/8/8/PPPP1PPP/RNBQKBNR w KQkq f6 0 3',
+      'e5f6',
+      { piece: 'bP', square: 'f5' },
+    ],
+  ])('names the piece a move %s', (_case, fen, uci, captured) => {
+    const [replayed] = replayGame(viewed(moveFrom(fen, uci)))
+
+    expect(replayed?.captured).toEqual(captured)
+  })
+
   it('keeps the position before a Turn whose move chess.js refuses, instead of failing', () => {
     // Castling as king-takes-rook (Chess960 style) from the start position.
     const odd = { ...recordedTurn(0), move_uci: 'e1h1', move_san: 'O-O' }

@@ -4,7 +4,7 @@ import type { ReactElement, ReactNode } from 'react'
 import { Link } from 'react-router'
 import { agentRows } from '../agentRows.ts'
 import type { Experiment, ExperimentGame, ExperimentResults, LeaderboardRow } from '../api.ts'
-import { matchGames, matchScore, miniMatches } from '../miniMatches.ts'
+import { matchGames, matchScore, miniMatches, positionLabel } from '../miniMatches.ts'
 import { couldOnlyPlay, offeredTools } from '../offeredTools.ts'
 import { pairings } from '../pairings.ts'
 import { formatRating } from '../resultsFormat.ts'
@@ -13,6 +13,7 @@ import { mostUsed, toolsOf } from '../toolUse.ts'
 import { AdvantageLine } from './AdvantageLine.tsx'
 import { AgentMark } from './AgentMark.tsx'
 import { AwaitingReferee } from './AwaitingReferee.tsx'
+import { BoardThumbnail } from './BoardThumbnail.tsx'
 import { HeadToHeadBars } from './HeadToHeadBars.tsx'
 import { MoveClassBars } from './MoveClassBars.tsx'
 import { OnlyPlayed } from './OnlyPlayed.tsx'
@@ -110,7 +111,7 @@ export function GamesBody({
   games: UseQueryResult<readonly ExperimentGame[]>
 }>): ReactElement {
   if (!games.data) {
-    return <Muted>{games.isError ? 'The Games could not be loaded.' : 'Loading the Games…'}</Muted>
+    return <Muted>{games.isError ? 'The games could not be loaded.' : 'Loading the games…'}</Muted>
   }
   const started = miniMatches(matchGames(games.data, agents))
     .filter((match) => match.games.some(({ game }) => game.status !== 'queued'))
@@ -119,7 +120,7 @@ export function GamesBody({
     return (
       <Muted>
         {games.data.length === 0
-          ? 'Open this tile to queue Game pairs.'
+          ? 'Open this tile to queue game pairs.'
           : `${formatNumber(games.data.length)} queued, none started.`}
       </Muted>
     )
@@ -143,6 +144,11 @@ export function GamesBody({
             <div className="grid grid-cols-2 gap-3">
               {match.games.map((matchGame) => (
                 <div key={matchGame.game.id} className="flex items-center gap-2">
+                  <BoardThumbnail
+                    fen={matchGame.game.fen}
+                    label={positionLabel(matchGame)}
+                    className="size-13 shrink-0"
+                  />
                   <Link
                     to={`/games/${matchGame.game.id}`}
                     // Above the link that covers the tile.
