@@ -1104,15 +1104,16 @@ Rows D1–D10 and G1–G14 of the Final mix comparison (`docs/reviews/2026-12-13
   (`agentFill`, §33.5) with the display name in Barlow `clamp(30px, 4vw, 56px)` and "White, <setup>" under it; the
   names line up with the page (`max(28px, 50vw − 760px)`). The middle is white with the score in Barlow 54px,
   "Match score" and the Game's state. The side not thinking takes `saturate(.7) brightness(.84)` over .5s.
-- **Layout:** Final mix's grid `minmax(250px, 1fr) | board | minmax(250px, 1fr)` with 20px gaps. The Agent panels are
+- **Layout:** Final mix's grid `minmax(250px, 1fr) | board | minmax(250px, 1fr)` with 20px gaps, 12px in a window
+  under 800px tall, so the board stays readable (over 340px) at 1366×700 under the taller dock. The Agent panels are
   centred beside the board, at least `min(100%, 350px)` high and at most the row, padding 22px; a thinking panel takes
   its Model's colour as border and a `0 0 44px -10px` glow.
 - **Panel content:** a 14px muted heading, "Move 8, thought for 3.9 s" (the real time) or, while the Turn is decided,
   "Move 8, thinking" and three 7px dots bouncing in the Model's colour (still under reduced motion), which is also the
   name of the panel's status; "Waiting for its first turn" before one. Then the words under a small label
   ("Explanation") in Bricolage 500 at 18px, and the steps as a timeline (`HowItDecided`): a 9px dot per step in the
-  Model's colour joined by a 1px line, what the Tool answered under the step (`describeStep`), an illegal try or a
-  broken call a pink `#ff8a80` diamond, and last, in bold with a white dot ringed in the Model's colour, "Played Qe7",
+  Model's colour joined by a 1px line, what the Tool answered under the step (`describeStep`), an illegal try a
+  pink `--illegal-try` (`#ff8a80`) diamond, and last, in bold with a white dot ringed in the Model's colour, "Played Qe7",
   "Forfeited the game: illegal move limit" or "Aborted by an infrastructure failure…". The accepted `submit_move` is
   that last step, not a step before it.
 - **Dock:** 144px high, radius 24px, padding 10px 22px. Left, 336px wide: "Move 7: Llama plays Qe7" in bold
@@ -1124,7 +1125,8 @@ Rows D1–D10 and G1–G14 of the Final mix comparison (`docs/reviews/2026-12-13
   Model's short name (`sideShortName`: the colour when both sides play the same Model); per Turn a column of 6px
   blocks, radius 2px, gap 2px, a block per step and one more for the Move, at most five a stack; unseen Turns at
   25%; an illegal try hollow, outlined in `#ff8a80` (§33.16); the current Turn ringed in white. The column's name is
-  "1. e4: 1 step, 1 illegal try"; the caption "Each column is a turn, each block a step. A hollow red block is an
+  "1. e4: 1 step, 1 illegal try", and its pointer title the steps in words ("2. Nf3: Tested Nf3: the opponent has
+  27 replies, played Nf3"), as Final mix's lane titles do; the caption "Each column is a turn, each block a step. A hollow red block is an
   illegal try", with "illegal try" a `Term` for Illegal move attempt.
 - **Verdict:** grid `minmax(230px, auto) 1fr`, gap 26px. Left: "Referee's verdict" (muted), an h2 at 20px
   ("GPT-4.1 mini played better", the side added only when both play the same Model), "96% accuracy against 90%" (the
@@ -1135,6 +1137,10 @@ Rows D1–D10 and G1–G14 of the Final mix comparison (`docs/reviews/2026-12-13
   point stays a button with its value in its name, one Tab stop (§11.5).
 - **Reviewing:** Final mix's 26px spinner and the h3 "The referee is reviewing the game" over "Checking 17 moves", the
   Game's number of Moves (§33.7); "Loading the verdict…" until the first answer.
+
+The colours Final mix uses only here (the illegal-try pink, the lane piece, the scoreboard's white middle and its text,
+the white dot of a Move) are tokens in `index.css`, the same in both themes. The Move appears in the timeline once its
+Turn is complete, not while it is replayed, as in Final mix.
 
 **Why:** Final mix's look, as §33 decided, with the accessibility rules of §33.16 kept in effect and the app's type
 sizes (§33.4).

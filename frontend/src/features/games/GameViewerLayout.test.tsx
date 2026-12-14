@@ -171,7 +171,7 @@ describe('Game viewer scoreboard', () => {
 
     const scoreboard = await openGame()
 
-    expect(within(scoreboard).getByText('One Agent plays both sides')).toBeInTheDocument()
+    expect(within(scoreboard).getByText('One agent plays both sides')).toBeInTheDocument()
     expect(scoreboard).not.toHaveTextContent('Match score')
   })
 
@@ -211,7 +211,7 @@ describe('Game viewer scoreboard', () => {
   })
 
   it.each<[string, Game, string]>([
-    ['queued', live('queued', 0), 'Waiting for the Game to start…'],
+    ['queued', live('queued', 0), 'Waiting for the game to start…'],
     ['running', live('running', 2), 'Game in progress'],
     [
       'finished',

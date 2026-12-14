@@ -125,6 +125,14 @@
   --color-model-other-fill-text: var(--model-other-fill-text);
   --color-model-other-tint-fill: var(--model-other-tint-fill);
   --color-model-other-tint-fill-text: var(--model-other-tint-fill-text);
+  /* The Game viewer's own colours (#254). */
+  --color-illegal-try: var(--illegal-try);
+  --color-lane-piece: var(--lane-piece);
+  --color-lane-piece-text: var(--lane-piece-text);
+  --color-scoreboard-middle: var(--scoreboard-middle);
+  --color-scoreboard-middle-text: var(--scoreboard-middle-text);
+  --color-scoreboard-middle-muted: var(--scoreboard-middle-muted);
+  --color-move-dot: var(--move-dot);
   /* A toast sliding down into place (Final mix's #toast). */
   --animate-toast-in: toast-in 350ms ease-out both;
   --animate-bob: bob 1s infinite;
@@ -333,6 +341,16 @@
      Black's dark, as react-chessboard's pieces are. */
   --board-piece-white: #ffffff;
   --board-piece-black: #141833;
+  /* The Game viewer in Final mix's look (#254), the same in both themes: an illegal try in the steps
+     and the strip; the piece of a strip lane; the scoreboard's white middle and its text; the white
+     dot of a Move on the timeline and of the turning point on the story. */
+  --illegal-try: #ff8a80;
+  --lane-piece: #8590d0;
+  --lane-piece-text: #141833;
+  --scoreboard-middle: #ffffff;
+  --scoreboard-middle-text: #141833;
+  --scoreboard-middle-muted: #4a4e6e;
+  --move-dot: #ffffff;
   /* The frames round the Game viewer's board and Home's board (C5, C9): Final mix's white glass in
      dark, the light theme's glass here. */
   --board-frame: oklch(1 0 0 / 60%);

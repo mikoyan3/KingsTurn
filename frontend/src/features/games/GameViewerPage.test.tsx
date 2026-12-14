@@ -397,7 +397,7 @@ describe('Game viewer', () => {
 
     expect(
       await screen.findByText(
-        'Could not load the Game: There is no Game with this ID. Check the link.',
+        'Could not load the game: There is no Game with this ID. Check the link.',
       ),
     ).toBeInTheDocument()
   })
@@ -412,9 +412,9 @@ describe('Game viewer', () => {
 
     openGame()
 
-    const message = await screen.findByText(/^Could not load the Game: /)
+    const message = await screen.findByText(/^Could not load the game: /)
     expect(message).toHaveTextContent(
-      `Could not load the Game: The API's response to GET /api/games/${recordedGame.id} breaks the API contract (status: `,
+      `Could not load the game: The API's response to GET /api/games/${recordedGame.id} breaks the API contract (status: `,
     )
     expect(message.textContent).toMatch(/\(status: .*"queued".*\)\.$/)
     expect(screen.queryByRole('list', { name: 'Moves' })).not.toBeInTheDocument()
@@ -743,7 +743,7 @@ describe('Game viewer polling', () => {
     )
 
     expect(screen.getByRole('button', { name: '1… e5' })).toBeInTheDocument()
-    expect(screen.queryByText(/Could not load the Game/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Could not load the game/)).not.toBeInTheDocument()
 
     await poll()
 
@@ -754,7 +754,7 @@ describe('Game viewer polling', () => {
     fakePollingClock()
     const gameRequests = serveSnapshots(404)
     openGame()
-    expect(await screen.findByText(/Could not load the Game: .*404/)).toBeInTheDocument()
+    expect(await screen.findByText(/Could not load the game: .*404/)).toBeInTheDocument()
 
     await poll(4)
 

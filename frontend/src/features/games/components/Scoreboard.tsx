@@ -32,7 +32,7 @@ export function Scoreboard({
     <TwoSides left={side('white')} right={side('black')}>
       {game.white_agent.id === game.black_agent.id ? (
         // Self-play: its wins are its losses, so a score would say nothing.
-        <p className="text-xs text-muted-foreground">One Agent plays both sides</p>
+        <p className="text-xs text-muted-foreground">One agent plays both sides</p>
       ) : (
         <MatchScore game={game} />
       )}

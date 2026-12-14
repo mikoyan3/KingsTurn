@@ -205,7 +205,7 @@ function PointButton({ cx, cy, point }: Readonly<{ cx: number; cy: number; point
       cx={cx}
       cy={cy}
       r={selected || turning ? 6 : points.radius}
-      fill={selected || turning ? '#ffffff' : 'var(--background)'}
+      fill={selected || turning ? 'var(--move-dot)' : 'var(--background)'}
       stroke={turning && !selected ? points.turningColour : 'var(--color-white)'}
       strokeWidth={turning ? 3 : 2}
       className="cursor-pointer outline-none focus-visible:stroke-ring focus-visible:stroke-[3px]"

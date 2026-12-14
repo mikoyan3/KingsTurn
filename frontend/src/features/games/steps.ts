@@ -64,6 +64,19 @@ export function isPlayedMove(call: ToolCall): boolean {
   return call.name === 'submit_move' && call.validity === 'valid'
 }
 
+/** The steps before the Move: every tool call but the one that played it, which is the Move. */
+export function stepsBeforeMove(calls: readonly ToolCall[]): ToolCall[] {
+  return calls.filter((call) => !isPlayedMove(call))
+}
+
+/** How a step is marked in the timeline and the strip: an illegal try apart, the Move last. */
+export type StepKind = 'step' | 'illegal' | 'move'
+
+/** The mark of a step before the Move. */
+export function stepKind(call: ToolCall): Exclude<StepKind, 'move'> {
+  return call.validity === 'illegal_move' ? 'illegal' : 'step'
+}
+
 /** One tool call as a step, with what the Tool answered apart. */
 export function describeStep(call: ToolCall): Step {
   switch (call.validity) {
@@ -73,7 +86,7 @@ export function describeStep(call: ToolCall): Step {
         withoutPrefix(call.result, 'Malformed tool call: '),
       )
     case 'skipped':
-      return answered(`Asked for ${call.name} after its Move`, 'it was not run', '; ')
+      return answered(`Asked for ${call.name} after its move`, 'it was not run', '; ')
     case 'illegal_move':
       return illegalAttempt(call)
     case 'valid':
@@ -122,7 +135,7 @@ const STEP_BY_TOOL: Partial<Record<string, DescribeStep>> = {
   submit_move: (result, call) => {
     const san =
       /^Move accepted: (.+?)\.?$/.exec(result)?.[1] ?? stringArgument(call.arguments, 'move')
-    return answered(san ? `Played ${san}` : 'Played its Move', null)
+    return answered(san ? `Played ${san}` : 'Played its move', null)
   },
   get_board: (result) => {
     const toMove = /^(White|Black) to move\./m.exec(result)?.[1]
@@ -189,9 +202,9 @@ const STEP_BY_TOOL: Partial<Record<string, DescribeStep>> = {
   },
   write_note: (result) => {
     const cut = /cut to its first (\d+) of/.exec(result)?.[1]
-    if (cut) return answered('Wrote a Note for its next Turn', `cut to ${cut} characters`, ', ')
+    if (cut) return answered('Wrote a note for its next turn', `cut to ${cut} characters`, ', ')
     const length = /^Note saved \((\d+) characters\)/.exec(result)?.[1]
-    return answered('Wrote a Note for its next Turn', length && `(${length} characters)`, ' ')
+    return answered('Wrote a note for its next turn', length && `(${length} characters)`, ' ')
   },
   lookup_opening: (result) => {
     if (result.startsWith('Not in the opening book')) {

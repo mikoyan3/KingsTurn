@@ -50,7 +50,7 @@ describe('a step in plain words, with what the Tool answered', () => {
 
   it('says a call after the Move was not run', () => {
     expect(step('get_board', 'Not run: the Turn had already ended.', { validity: 'skipped' })).toBe(
-      'Asked for get_board after its Move; it was not run',
+      'Asked for get_board after its move; it was not run',
     )
   })
 
@@ -176,11 +176,11 @@ describe('a step in plain words, with what the Tool answered', () => {
   it.each([
     [
       'Note saved (34 characters). It will be shown in your next turn message.',
-      'Wrote a Note for its next Turn (34 characters)',
+      'Wrote a note for its next turn (34 characters)',
     ],
     [
       'Note saved, but cut to its first 500 of 812 characters. It will be shown in your next turn message.',
-      'Wrote a Note for its next Turn, cut to 500 characters',
+      'Wrote a note for its next turn, cut to 500 characters',
     ],
   ])('writes a Note: %s', (result, expected) => {
     expect(step('write_note', result)).toBe(expected)

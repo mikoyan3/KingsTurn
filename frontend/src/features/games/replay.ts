@@ -185,8 +185,13 @@ function squaresOf(board: Chess, color: Color, type: PieceSymbol): Square[] {
 }
 
 /** `1. e4`, `1… e5`; a Turn without a move shows how it ended (`2… Forfeit`). */
+/** The move number of the Turn at `ply`: 1 for plies 1 and 2, as the move list numbers them. */
+export function moveNumber(ply: number): number {
+  return Math.ceil(ply / 2)
+}
+
 export function moveLabel(turn: Turn): string {
-  const number = Math.ceil(turn.ply / 2)
+  const number = moveNumber(turn.ply)
   const prefix = turn.color === 'white' ? `${number}.` : `${number}…`
   return `${prefix} ${turnText(turn)}`
 }

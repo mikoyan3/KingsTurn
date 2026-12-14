@@ -2,15 +2,14 @@ import { useId, type ReactElement } from 'react'
 import { formatWords } from '@/shared/lib/format.ts'
 import { unreachable } from '@/shared/lib/unreachable.ts'
 import type { Game, ToolCall, Turn } from '../api/game.ts'
+import { moveNumber } from '../replay.ts'
 import { turnWords, type Words } from '../steps.ts'
 import { agentColour, asksForExplanation, sideLabel, thinkingMs } from '../turnFacts.ts'
 import { HowItDecided } from './HowItDecided.tsx'
 
-/**
- * What an Agent panel shows (#212), in Final mix's look (#254): a small heading with the Turn's
- * move number and its real thinking time ("Move 8, thought for 3.9 s"), or "Move 8, thinking" with
- * three bouncing dots while it is decided; then the Model's words and its steps.
- */
+// What an Agent panel shows (#212), in Final mix's look (#254): a small heading with the Turn's move
+// number and its real thinking time ("Move 8, thought for 3.9 s"), or "Move 8, thinking" with three
+// bouncing dots while it is decided; then the Model's words and its steps.
 
 /**
  * An Agent thinking: the Turn being replayed, or the Turn in progress once the viewer has caught
@@ -38,7 +37,7 @@ export function ThinkingStatus({
   return (
     <div role="status" aria-labelledby={labelId} className="flex flex-col gap-4">
       <p id={labelId} className="text-sm text-muted-foreground">
-        {decided ? thought(ply, realMs) : `Move ${moveNumber(ply)}, thinking`}
+        {decided ? thought(ply, realMs) : `Move ${String(moveNumber(ply))}, thinking`}
         {!decided && <Dots colour={colour} />}
       </p>
       <HowItDecided words={words} toolCalls={toolCalls} colour={colour} />
@@ -94,10 +93,5 @@ function Dots({ colour }: Readonly<{ colour: string }>) {
 }
 
 function thought(ply: number, ms: number): string {
-  return `Move ${moveNumber(ply)}, thought for ${(ms / 1000).toFixed(1)} s`
-}
-
-/** The move number of the Turn at `ply`, as the move list numbers it. */
-function moveNumber(ply: number): string {
-  return String(Math.ceil(ply / 2))
+  return `Move ${String(moveNumber(ply))}, thought for ${(ms / 1000).toFixed(1)} s`
 }

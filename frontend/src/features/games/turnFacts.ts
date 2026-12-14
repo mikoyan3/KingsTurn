@@ -9,6 +9,11 @@ type GameAgent = Game['white_agent']
 /** A side of the board, as a Turn names it in `color`. */
 export type Side = 'white' | 'black'
 
+/** The side a Turn's `color` names. */
+export function sideOf(color: string): Side {
+  return color === 'white' ? 'white' : 'black'
+}
+
 /** The Agent who plays `color` in `game`, and its opponent. */
 export function agentsBy(
   game: Game,
@@ -94,7 +99,7 @@ const capitalised = (value: string): string => value.charAt(0).toUpperCase() + v
 export function gameState(game: Game): string {
   switch (game.status) {
     case 'queued':
-      return 'Waiting for the Game to start…'
+      return 'Waiting for the game to start…'
     case 'running':
       return 'Game in progress'
     case 'aborted':

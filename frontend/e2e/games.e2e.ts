@@ -63,7 +63,7 @@ test('a queued Game is watched live until its verdict, one Move at a time', asyn
 
   // The pair's second Game waits for the first, so the viewer is open before it starts.
   await page.getByRole('link', { name: 'Game 2', exact: true }).click()
-  await expect(page.getByText('Waiting for the Game to start…')).toBeVisible()
+  await expect(page.getByText('Waiting for the game to start…')).toBeVisible()
   await recordBoardMotion(page)
   await expect(page.getByText(/^Move \d+, thinking/)).toBeVisible()
 
@@ -115,7 +115,7 @@ test('with reduced motion, Moves appear in order without sliding or pulsing', as
   await expect(board).toContainText('Last move: d8 to h4.')
   await recordBoardMotion(page)
 
-  await page.getByRole('button', { name: 'Play' }).click()
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
 
   await expect(board).toContainText('Last move: f2 to f3.')
   await expect(board).toContainText('Last move: e7 to e5.')
@@ -250,7 +250,7 @@ test('a panel keeps its size while its Agent thinks', async ({ page }) => {
   const white = page.getByRole('region', { name: /\(White\)$/ })
   const atRest = await white.boundingBox()
 
-  await page.getByRole('button', { name: 'Play' }).click()
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
 
   await expect(white).toContainText(/Move \d+, thinking/)
   expect(await white.boundingBox()).toEqual(atRest)

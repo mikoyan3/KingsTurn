@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactElement } from 'react'
-import { MOVE_CLASSES } from '@/shared/lib/moveClasses.ts'
+import { cn } from '@/shared/lib/utils.ts'
 import { unreachable } from '@/shared/lib/unreachable.ts'
 import { useCountedNumber } from '@/shared/lib/useCountedNumber.ts'
 import { modelName } from '@/shared/lib/modelNames.ts'
@@ -7,6 +7,7 @@ import { Button } from '@/shared/ui/button.tsx'
 import type { EvaluationSet } from '../api/evaluations.ts'
 import type { Game } from '../api/game.ts'
 import { agentColour, agentsBy, sideShortName, winningSide, type Side } from '../turnFacts.ts'
+import { moveNumber } from '../replay.ts'
 import { comparePlay, turningPoint, type JudgedMove } from '../verdict.ts'
 
 // The chart library loads only once a verdict has a graph to draw: Home loads this feature for its
@@ -55,7 +56,7 @@ export function Verdict({
       aria-label="Referee’s verdict"
       className="grid w-full grid-cols-[minmax(230px,auto)_minmax(0,1fr)] items-center gap-x-6.5 gap-y-3 max-sm:grid-cols-1"
     >
-      <div className={`flex min-w-0 flex-col items-start gap-0.5 ${judged ? '' : 'col-span-full'}`}>
+      <div className={cn('flex min-w-0 flex-col items-start gap-0.5', !judged && 'col-span-full')}>
         {/* Always on screen, so that a screen reader announces the verdict when it arrives. */}
         <div role="status">
           {evaluationSet ? (
@@ -143,20 +144,21 @@ function Accuracies({ totals }: Readonly<{ totals: EvaluationSet['totals'] }>) {
   const play = comparePlay(totals)
   const first: Side = play.kind === 'better' ? play.side : 'white'
   const second: Side = first === 'white' ? 'black' : 'white'
-  const [a, b] = [totals[first].accuracy, totals[second].accuracy].map((accuracy) =>
-    accuracy === null ? null : Math.round(accuracy),
-  )
-  const percent = (value: number | null | undefined) =>
-    value === null || value === undefined ? '–' : `${String(value)}%`
+  const a = wholeNumber(totals[first].accuracy)
+  const b = wholeNumber(totals[second].accuracy)
+  const percent = (value: number | null) => (value === null ? '–' : `${String(value)}%`)
   return (
     <p className="mt-0.5 text-sm tabular-nums">
       <span aria-hidden="true">
-        <CountedPercent value={a ?? null} /> accuracy against <CountedPercent value={b ?? null} />
+        <CountedPercent value={a} /> accuracy against <CountedPercent value={b} />
       </span>
       <span className="sr-only">{`${percent(a)} accuracy against ${percent(b)}`}</span>
     </p>
   )
 }
+
+const wholeNumber = (accuracy: number | null): number | null =>
+  accuracy === null ? null : Math.round(accuracy)
 
 function CountedPercent({ value }: Readonly<{ value: number | null }>) {
   const shown = useCountedNumber(value ?? 0, 0)
@@ -171,7 +173,6 @@ function TurningPoint({
   return (
     <button
       type="button"
-      title={`${MOVE_CLASSES[move.move_class].name}: the move that lost its own side the most winning chances`}
       onClick={() => {
         onSelect(move.ply)
       }}
@@ -186,7 +187,7 @@ function TurningPoint({
 function turningWords(game: Game, move: JudgedMove): string {
   const played = game.turns.find((turn) => turn.ply === move.ply)
   const san = played?.outcome === 'move' ? played.move_san : move.move_uci
-  return `Turning point: ${sideShortName(game, move.color)} plays ${san} on move ${String(Math.ceil(move.ply / 2))}`
+  return `Turning point: ${sideShortName(game, move.color)} plays ${san} on move ${String(moveNumber(move.ply))}`
 }
 
 /** "GPT ahead": the words at the side's end of the story. */

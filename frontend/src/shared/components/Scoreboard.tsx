@@ -20,7 +20,7 @@ export function Scoreboard({
     >
       <Side side={left} edge="left" />
       {/* Muted text on white takes a dark grey: the page's muted colour is for dark glass. */}
-      <div className="flex min-w-0 flex-col items-center justify-center gap-0.5 bg-white px-2 text-center leading-tight text-[#141833] [&_.text-muted-foreground]:text-[#4a4e6e]">
+      <div className="flex min-w-0 flex-col items-center justify-center gap-0.5 bg-scoreboard-middle px-2 text-center leading-tight text-scoreboard-middle-text [&_.text-muted-foreground]:text-scoreboard-middle-muted">
         {children}
       </div>
       <Side side={right} edge="right" />

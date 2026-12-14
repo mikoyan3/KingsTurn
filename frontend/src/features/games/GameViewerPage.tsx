@@ -27,13 +27,14 @@ import {
   agentColour,
   asksForExplanation,
   liveTurn,
+  sideOf,
   sideShortName,
   thinkingMs,
   type Side,
 } from './turnFacts.ts'
 import { unreachable } from '@/shared/lib/unreachable.ts'
 import { isTurnComplete, lastShownTurn } from './playback.ts'
-import { moveLabel, replayGame, uciSquares } from './replay.ts'
+import { moveLabel, moveNumber, replayGame, uciSquares } from './replay.ts'
 import { usePlayback } from './usePlayback.ts'
 import { agentName } from '@/shared/lib/modelNames.ts'
 
@@ -44,8 +45,8 @@ export function GameViewerPage(): ReactElement {
 
   // A failed poll keeps the data it had: keep showing it, the next poll may succeed.
   if (game.data) return <GameViewer key={game.data.id} game={game.data} />
-  if (game.isError) return <Page title="Game">Could not load the Game: {game.error.message}</Page>
-  return <Page title="Game">Loading the Game…</Page>
+  if (game.isError) return <Page title="Game">Could not load the game: {game.error.message}</Page>
+  return <Page title="Game">Loading the game…</Page>
 }
 
 function GameViewer({ game }: Readonly<{ game: Game }>) {
@@ -131,14 +132,14 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
       </AgentPanel>
     )
   }
-  const thinkingSide: Side | null = playing
-    ? playing.color === 'white'
-      ? 'white'
-      : 'black'
-    : (inProgress?.color ?? null)
+  const thinker = playing?.color ?? inProgress?.color
+  const thinkingSide = thinker === undefined ? null : sideOf(thinker)
 
   return (
-    <section data-fit-screen className="flex flex-col gap-5 fit:h-full">
+    <section
+      data-fit-screen
+      className="flex flex-col gap-5 fit:h-full [@media(max-height:800px)]:gap-3"
+    >
       <h1 className="sr-only">{`${agentName(game.white_agent)} vs ${agentName(game.black_agent)}`}</h1>
       <Scoreboard game={game} agents={agents} thinking={thinkingSide} />
       {/* Announces the chosen move, so stepping with ← / → is heard, not only seen. Silent while
@@ -149,8 +150,10 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
       {/* A narrow window stacks these in source order: board, controls and strip, Agents. A window the
           screen fits in (`fit`) puts the board between the Agents, as large as the height allows. */}
       {/* Final mix's grid (#254): the board between the Agents, as large as the height allows, and
-          the dock across the foot. */}
-      <div className="grid min-h-0 grid-cols-2 gap-5 max-sm:grid-cols-1 fit:flex-1 fit:grid-cols-[minmax(250px,1fr)_min(46vw,calc(100svh_-_22.5rem))_minmax(250px,1fr)] fit:grid-rows-[minmax(0,1fr)_auto]">
+          the dock across the foot. The board's column is the height left over by the bar, the
+          scoreboard, the gaps, the dock and the footer (24rem; 21rem under 800px tall, where the
+          scoreboard is 72px and the gaps 12px), so the panels get the rest of the width. */}
+      <div className="grid min-h-0 grid-cols-2 gap-5 max-sm:grid-cols-1 [@media(max-height:800px)]:gap-3 fit:flex-1 fit:grid-cols-[minmax(250px,1fr)_min(46vw,calc(100svh_-_24rem))_minmax(250px,1fr)] fit:[@media(max-height:800px)]:grid-cols-[minmax(250px,1fr)_min(46vw,calc(100svh_-_21rem))_minmax(250px,1fr)] fit:grid-rows-[minmax(0,1fr)_auto]">
         <div className="col-span-full flex items-center justify-center fit:col-span-1 fit:col-start-2 fit:row-start-1 fit:[container-type:size]">
           <div className="w-full max-w-[32rem] fit:w-[min(100cqw,100cqh)] fit:max-w-none">
             <PlaybackBoard
@@ -290,7 +293,7 @@ const PANEL_SIZE =
 function callLine(game: Game, turn: Turn | undefined): string {
   if (!turn) return 'The game begins'
   const who = sideShortName(game, turn.color)
-  const move = `Move ${String(Math.ceil(turn.ply / 2))}`
+  const move = `Move ${String(moveNumber(turn.ply))}`
   switch (turn.outcome) {
     case 'move':
       return `${move}: ${who} plays ${turn.move_san}`

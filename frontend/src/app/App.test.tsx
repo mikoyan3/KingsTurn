@@ -201,7 +201,7 @@ describe('navigation', () => {
 
     arrive()
 
-    expect(await within(main).findByText('Loading the Game…')).toBeInTheDocument()
+    expect(await within(main).findByText('Loading the game…')).toBeInTheDocument()
     expect(within(main).queryByText('Loading…')).not.toBeInTheDocument()
     // The budget is for transforming the whole games feature after `resetModules` (several seconds
     // on a loaded dev machine), not for any wait the assertions make: those are held by `arrive`.

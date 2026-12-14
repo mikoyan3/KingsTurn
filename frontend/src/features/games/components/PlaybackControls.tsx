@@ -46,7 +46,7 @@ export function PlaybackControls({
         variant="outline"
         size="sm"
         aria-label={`Speed ${playback.speed}×`}
-        title="Playback speed: the Agents always play at full speed"
+        title="Playback speed: the agents always play at full speed"
         onClick={controls.cycleSpeed}
         className="tabular-nums"
       >

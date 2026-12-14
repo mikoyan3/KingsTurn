@@ -22,14 +22,14 @@ export function modelColour(model: string, tint = false): string {
   return `var(--model-${modelColourKey(model)}${tint ? '-tint' : ''})`
 }
 
+/** What picks an Agent's colour: its id (to order two Agents of one Model) and its Model. */
+export type ColouredAgent = Readonly<{ id: string; model: string }>
+
 /**
  * The colour of `agent` beside `others`: its Model's, or the lighter tint unless it is the first
  * of them (by id, so it never changes) with that Model. `others` may include `agent` itself.
  */
-export function agentColour(
-  agent: Readonly<{ id: string; model: string }>,
-  others: readonly Readonly<{ id: string; model: string }>[],
-): string {
+export function agentColour(agent: ColouredAgent, others: readonly ColouredAgent[]): string {
   return modelColour(agent.model, isSecond(agent, others))
 }
 
@@ -43,17 +43,11 @@ export interface ModelFill {
  * The solid fill of `agent` beside `others` (research design §33.5): its Model's, or the tint fill
  * for the second Agent of the same Model, as {@link agentColour} chooses. The same in both themes.
  */
-export function agentFill(
-  agent: Readonly<{ id: string; model: string }>,
-  others: readonly Readonly<{ id: string; model: string }>[],
-): ModelFill {
+export function agentFill(agent: ColouredAgent, others: readonly ColouredAgent[]): ModelFill {
   const token = `--model-${modelColourKey(agent.model)}${isSecond(agent, others) ? '-tint' : ''}-fill`
   return { fill: `var(${token})`, text: `var(${token}-text)` }
 }
 
-function isSecond(
-  agent: Readonly<{ id: string; model: string }>,
-  others: readonly Readonly<{ id: string; model: string }>[],
-): boolean {
+function isSecond(agent: ColouredAgent, others: readonly ColouredAgent[]): boolean {
   return others.some(({ id, model }) => model === agent.model && id < agent.id)
 }

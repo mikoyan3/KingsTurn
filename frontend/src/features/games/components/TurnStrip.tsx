@@ -1,11 +1,10 @@
 import { useEffect, useRef, type ReactElement } from 'react'
 import { Term } from '@/shared/components/Term.tsx'
 import { cn } from '@/shared/lib/utils.ts'
-import { modelShortName } from '@/shared/lib/modelNames.ts'
 import type { Game, Turn } from '../api/game.ts'
-import { moveLabel } from '../replay.ts'
-import { isPlayedMove } from '../steps.ts'
-import { agentColour, agentsBy, type Side } from '../turnFacts.ts'
+import { moveLabel, moveNumber } from '../replay.ts'
+import { stepKind, stepsBeforeMove, stepText, type StepKind } from '../steps.ts'
+import { agentColour, sideShortName, type Side } from '../turnFacts.ts'
 
 /**
  * Every Turn of the Game under the board (product design §11, #212), in Final mix's lanes (#254):
@@ -57,14 +56,14 @@ export function TurnStrip({
             <li
               key={turn.ply}
               style={{
-                gridColumn: moveNumber(turn) - moveNumber(first) + 1,
+                gridColumn: moveNumber(turn.ply) - moveNumber(first.ply) + 1,
                 gridRow: turn.color === 'white' ? 1 : 2,
               }}
             >
               <button
                 type="button"
                 aria-label={columnLabel(turn)}
-                title={columnLabel(turn)}
+                title={columnTitle(turn)}
                 aria-current={index === selected ? 'true' : undefined}
                 tabIndex={index === Math.max(selected, 0) ? 0 : -1}
                 onClick={() => onSelect(index)}
@@ -99,11 +98,11 @@ function LaneLabel({ game, side }: Readonly<{ game: Game; side: Side }>) {
       <span
         role="img"
         aria-label={white ? 'White' : 'Black'}
-        className="grid size-6 shrink-0 place-items-center rounded-md bg-[#8590d0] text-lg leading-none text-[#141833]"
+        className="grid size-6 shrink-0 place-items-center rounded-md bg-lane-piece text-lg leading-none text-lane-piece-text"
       >
         {white ? '♔' : '♚'}
       </span>
-      <span className="truncate">{modelShortName(agentsBy(game, side).agent)}</span>
+      <span className="truncate">{sideShortName(game, side)}</span>
     </span>
   )
 }
@@ -111,14 +110,10 @@ function LaneLabel({ game, side }: Readonly<{ game: Game; side: Side }>) {
 /** Blocks stacked in one column; a Turn with more gets further columns, so no block vanishes. */
 const BLOCKS_PER_STACK = 5
 
-type Block = 'step' | 'illegal' | 'move'
-
 /** A Turn's blocks, oldest at the top: a step per tool call, then the Move. */
-function blocksOf(turn: Turn): Block[] {
+function blocksOf(turn: Turn): StepKind[] {
   return [
-    ...turn.tool_calls
-      .filter((call) => !isPlayedMove(call))
-      .map((call): Block => (call.validity === 'illegal_move' ? 'illegal' : 'step')),
+    ...stepsBeforeMove(turn.tool_calls).map(stepKind),
     ...(turn.outcome === 'move' ? (['move'] as const) : []),
   ]
 }
@@ -151,7 +146,7 @@ function Blocks({
               data-block={block}
               className={cn(
                 'h-1.5 shrink-0 rounded-[2px]',
-                block === 'illegal' && 'border-[1.5px] border-[#ff8a80]',
+                block === 'illegal' && 'border-[1.5px] border-illegal-try',
               )}
               style={block === 'illegal' ? undefined : { backgroundColor: colour }}
             />
@@ -162,14 +157,23 @@ function Blocks({
   )
 }
 
-const moveNumber = (turn: Turn): number => Math.ceil(turn.ply / 2)
-
 /** `1. e4: 1 step, 1 illegal try`: the steps before the Move, and how many were illegal tries. */
 function columnLabel(turn: Turn): string {
-  const steps = turn.tool_calls.filter((call) => !isPlayedMove(call)).length
+  const steps = stepsBeforeMove(turn.tool_calls).length
   const illegal = turn.illegal_move_attempts
   return [
     `${moveLabel(turn)}: ${steps} ${steps === 1 ? 'step' : 'steps'}`,
     ...(illegal > 0 ? [`${illegal} ${illegal === 1 ? 'illegal try' : 'illegal tries'}`] : []),
   ].join(', ')
+}
+
+/**
+ * The column's steps in words for a pointer, as Final mix's lane titles give them: "2. Nf3: Tested
+ * Nf3: the opponent has 27 replies, played Nf3".
+ */
+function columnTitle(turn: Turn): string {
+  const steps = stepsBeforeMove(turn.tool_calls).map(stepText)
+  const move = turn.outcome === 'move' ? [`played ${turn.move_san}`] : []
+  const said = [...steps, ...move]
+  return said.length > 0 ? `${moveLabel(turn)}: ${said.join(', ')}` : moveLabel(turn)
 }
