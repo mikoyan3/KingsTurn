@@ -70,7 +70,7 @@ const panel = (name: string) => screen.getByRole('region', { name })
 /** A finished Game opens with the verdict; the strip of Turns is one click away. */
 async function openStrip(user = userEvent.setup()) {
   await openGame()
-  await user.click(screen.getByRole('button', { name: 'Show every Turn' }))
+  await user.click(screen.getByRole('button', { name: 'Show every turn' }))
 }
 const strip = () => screen.getByRole('list', { name: 'Turns' })
 
@@ -83,9 +83,9 @@ describe('Game viewer scoreboard', () => {
     const white = within(scoreboard).getByRole('group', { name: 'GPT baseline' })
     const black = within(scoreboard).getByRole('group', { name: 'Claude baseline' })
     expect(white).toHaveTextContent('gpt-test')
-    expect(white).toHaveTextContent('Plays White')
+    expect(white).toHaveTextContent('White, ')
     expect(black).toHaveTextContent('claude-test')
-    expect(black).toHaveTextContent('Plays Black')
+    expect(black).toHaveTextContent('Black, ')
     // The setup is the Agent's Harness version, which arrives with the Experiments.
     expect(await within(white).findByText(/baseline v1/)).toBeInTheDocument()
     expect(within(black).getByText(/baseline v1/)).toBeInTheDocument()
@@ -152,7 +152,7 @@ describe('Game viewer scoreboard', () => {
     const scoreboard = await openGame()
 
     expect(await within(scoreboard).findByText('2½ : ½')).toBeInTheDocument()
-    expect(scoreboard).toHaveTextContent('Match score in this Experiment')
+    expect(scoreboard).toHaveTextContent('Match score')
   })
 
   it('shows 0 : 0 before the two Agents have finished a Game', async () => {
@@ -245,8 +245,8 @@ describe('Game viewer Agent panels', () => {
     await openStrip(user)
     await user.click(within(strip()).getByRole('button', { name: /^2\. Nf3/ }))
 
-    expect(panel('GPT baseline (White)')).toHaveTextContent('GPT baseline (White) played Nf3')
-    expect(panel('Claude baseline (Black)')).toHaveTextContent('Claude baseline (Black) played e5')
+    expect(panel('GPT baseline (White)')).toHaveTextContent('Played Nf3')
+    expect(panel('Claude baseline (Black)')).toHaveTextContent('Played e5')
   })
 
   it('shows the thinking Agent on its side while the other keeps its last Turn', async () => {
@@ -255,22 +255,22 @@ describe('Game viewer Agent panels', () => {
 
     expect(
       within(panel('GPT baseline (White)')).getByRole('status', {
-        name: 'GPT baseline (White) is thinking…',
+        name: 'Move 2, thinking',
       }),
     ).toBeInTheDocument()
     const other = panel('Claude baseline (Black)')
     expect(within(other).queryByRole('status')).not.toBeInTheDocument()
-    expect(other).toHaveTextContent('Claude baseline (Black) played e5')
+    expect(other).toHaveTextContent('Played e5')
   })
 
   it('says that neither Agent has played in a queued Game', async () => {
     serveGame([live('queued', 0)])
     await openGame()
 
-    expect(panel('GPT baseline (White)')).toHaveTextContent('Has not played yet.')
-    expect(panel('Claude baseline (Black)')).toHaveTextContent('Has not played yet.')
+    expect(panel('GPT baseline (White)')).toHaveTextContent('Waiting for its first turn')
+    expect(panel('Claude baseline (Black)')).toHaveTextContent('Waiting for its first turn')
     expect(screen.getByRole('figure', { name: 'Board' })).toHaveTextContent(`FEN: ${START_FEN}`)
-    expect(screen.getByText('No Turn has been played yet.')).toBeInTheDocument()
+    expect(screen.getByText('No turn has been played yet.')).toBeInTheDocument()
   })
 
   it("shows the board in Final mix's frame", async () => {
@@ -282,7 +282,7 @@ describe('Game viewer Agent panels', () => {
 })
 
 describe('Game viewer strip of Turns', () => {
-  it('has one column per Turn, naming its steps and Illegal move attempts', async () => {
+  it('has one column per Turn, naming its steps before the Move and its illegal tries', async () => {
     serveGame([recordedGame])
     await openStrip()
 
@@ -291,10 +291,10 @@ describe('Game viewer strip of Turns', () => {
         .getAllByRole('button')
         .map((button) => button.getAttribute('aria-label')),
     ).toEqual([
-      '1. e4: 2 steps, 1 Illegal move attempt',
-      '1… e5: 2 steps, 1 Illegal move attempt',
-      '2. Nf3: 1 step',
-      '2… Forfeit: 2 steps, 2 Illegal move attempts',
+      '1. e4: 1 step, 1 illegal try',
+      '1… e5: 1 step, 1 illegal try',
+      '2. Nf3: 0 steps',
+      '2… Forfeit: 2 steps, 2 illegal tries',
     ])
   })
 
@@ -317,7 +317,9 @@ describe('Game viewer strip of Turns', () => {
     const user = userEvent.setup()
     await openStrip(user)
     const column = (name: RegExp) => within(strip()).getByRole('button', { name })
-    await user.tab({ shift: true }) // back from the button that opened the strip
+    // Back from the button that opened the strip, past the caption's "illegal try".
+    await user.tab({ shift: true })
+    await user.tab({ shift: true })
     expect(column(/^2… Forfeit/)).toHaveFocus()
 
     await user.keyboard('{ArrowLeft}')

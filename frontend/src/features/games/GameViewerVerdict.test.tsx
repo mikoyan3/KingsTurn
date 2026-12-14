@@ -48,7 +48,7 @@ describe('Game viewer verdict', () => {
 
     await act(() => vi.advanceTimersByTimeAsync(EVALUATION_POLL_INTERVAL_MS))
 
-    expect(await verdict.findByText('gpt-test (White) played better')).toBeInTheDocument()
+    expect(await verdict.findByText('gpt-test played better')).toBeInTheDocument()
     expect(verdict.queryByText('The referee is reviewing the game')).not.toBeInTheDocument()
   })
 
@@ -58,24 +58,24 @@ describe('Game viewer verdict', () => {
       '1-0',
       80.04,
       61.5,
-      'gpt-test (White) played better',
-      'Accuracy: White 80.0, Black 61.5',
+      'gpt-test played better',
+      '80% accuracy against 62%',
     ],
     [
       'the better player lost',
       '1-0',
       61.5,
       80,
-      'claude-test (Black) played better, but gpt-test (White) won',
-      'Accuracy: White 61.5, Black 80.0',
+      'claude-test played better, but gpt-test won',
+      '80% accuracy against 62%',
     ],
     [
       'the better player only drew',
       '1/2-1/2',
       80,
       78,
-      'gpt-test (White) played better, but the Game was drawn',
-      'Accuracy: White 80.0, Black 78.0',
+      'gpt-test played better, but the game was drawn',
+      '80% accuracy against 78%',
     ],
     [
       'the gap is under 2 points',
@@ -83,23 +83,23 @@ describe('Game viewer verdict', () => {
       79.9,
       78,
       'The two sides were evenly matched',
-      'Accuracy: White 79.9, Black 78.0',
+      '80% accuracy against 78%',
     ],
     [
       'one side has no judged Move',
       '1-0',
       90,
       null,
-      'Play cannot be compared: Black has no judged Move',
-      'Accuracy: White 90.0, Black –',
+      'Play cannot be compared: Black has no judged move',
+      '90% accuracy against –',
     ],
     [
       'neither side has a judged Move',
       '1-0',
       null,
       null,
-      'Play cannot be compared: neither side has a judged Move',
-      'Accuracy: White –, Black –',
+      'Play cannot be compared: neither side has a judged move',
+      '– accuracy against –',
     ],
   ])(
     'names who played better with both Accuracies when %s',
@@ -128,16 +128,17 @@ describe('Game viewer verdict', () => {
     serveGame(recordedGame, [latestEvaluationSet])
     const user = userEvent.setup()
     const verdict = await openVerdict()
-    const graph = within(await verdict.findByRole('figure', { name: /^The story of the Game/ }))
+    const graph = within(await verdict.findByRole('figure', { name: /^The story of the game/ }))
     expect(
       graph.getByRole('button', { name: '1… e5: White +0.30, turning point' }),
     ).toBeInTheDocument()
-    expect(graph.getByText('Turning point')).toBeInTheDocument()
 
-    await user.click(verdict.getByRole('button', { name: 'Turning point: 1… e5 Mistake' }))
+    await user.click(
+      verdict.getByRole('button', { name: 'Turning point: claude-test plays e5 on move 1' }),
+    )
 
     expect(screen.getByRole('figure', { name: 'Board' })).toHaveTextContent(`FEN: ${AFTER_E5}`)
-    expect(verdict.getByRole('figure', { name: /^The story of the Game/ })).toBeInTheDocument()
+    expect(verdict.getByRole('figure', { name: /^The story of the game/ })).toBeInTheDocument()
   })
 
   it.each([
@@ -158,14 +159,14 @@ describe('Game viewer verdict', () => {
 
     await verdict.findByRole('figure')
     expect(verdict.queryByRole('button', { name: /^Turning point/ }) !== null).toBe(expected)
-    expect(verdict.queryByText('This Game had no single turning point.') === null).toBe(expected)
+    expect(verdict.queryByText('This game had no single turning point.') === null).toBe(expected)
   })
 
   it('gives every graph value to the keyboard: one Tab stop, and ← / → take the focus along', async () => {
     serveGame(recordedGame, [latestEvaluationSet])
     const user = userEvent.setup()
     const verdict = await openVerdict()
-    const figure = await verdict.findByRole('figure', { name: /^The story of the Game/ })
+    const figure = await verdict.findByRole('figure', { name: /^The story of the game/ })
     await user.click(within(figure).getByRole('button', { name: /^2\. Nf3/ }))
 
     await user.keyboard('{ArrowLeft}')
@@ -180,7 +181,7 @@ describe('Game viewer verdict', () => {
     await openVerdict()
     expect(screen.queryByRole('list', { name: 'Turns' })).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'Show every Turn' }))
+    await user.click(screen.getByRole('button', { name: 'Show every turn' }))
 
     expect(screen.getByRole('list', { name: 'Turns' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'Referee’s verdict' })).not.toBeInTheDocument()
@@ -209,7 +210,7 @@ describe('Game viewer verdict', () => {
     await user.click(verdict.getByRole('button', { name: 'Try again' }))
 
     expect(
-      await verdict.findByRole('heading', { name: 'gpt-test (White) played better' }),
+      await verdict.findByRole('heading', { name: 'gpt-test played better' }),
     ).toBeInTheDocument()
   })
 

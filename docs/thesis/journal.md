@@ -18,6 +18,44 @@ Entry template:
 
 ---
 
+## 2026-12-14 — The Game viewer in Final mix's look (#254, spec #207)
+
+**Built:** the scoreboard as Final mix's slabs (edge to edge under the top bar, solid Model fills, the display name
+in 56px Barlow, "White, <setup>" under it, the side not thinking dimmed); Final mix's grid with the Agent panels
+centred beside the board, headed "Move 8, thought for 3.9 s" or "Move 8, thinking" with three bouncing dots; the
+steps as a timeline with what each Tool answered under its step and the Move last in bold; the dock with "Move 7:
+Llama plays Qe7", how far behind the real game the viewer is, and round icon buttons; the strip as two lanes with a
+piece and the short name, a block per step and one for the Move, an illegal try hollow in `#ff8a80`; the verdict
+with "Referee's verdict", "GPT-4.1 mini played better", whole-number Accuracies that count up, and the story of the
+game in Final mix's look on Recharts; the referee's review as "Checking 17 moves". Product design §11.21 has the
+details.
+
+**Why this way:** §33.4–§33.7 and §33.16. A step is now described in two parts (`describeStep`: what the Agent did,
+what the Tool answered), with the old one-sentence form kept for tooltips and tests; the Move's own `submit_move` is
+no longer a step before it but the bold last step, built from the Turn's outcome, so the timeline and the strip end
+the same way under both tool-call protocols.
+
+**Surprises / problems:**
+
+- `100vw` includes the scrollbar, so a full-bleed slab would make every scrolling page (the Experiment) scroll
+  sideways by a few pixels. The shell clips its horizontal overflow instead.
+- The page's top padding had to go only where a slab is: the shell drops it when its content has a
+  `data-full-bleed` element (`has-data-full-bleed:pt-0`), so the scoreboard needs no negative margin tied to the
+  shell's padding.
+- Final mix colours the whole story in GPT's colour because GPT led its example game; the app fills above the
+  baseline in White's colour and below in Black's, two areas cut at zero, which reads the same for any game.
+- The illegal try's `Term` in the strip's caption is a focusable button between the strip and the "Show the verdict"
+  button, so the keyboard test steps back over it.
+
+**AI-assisted development notes:** `/implement` with `/tdd`: `GameViewerFinalMix.test.tsx` was written red first
+through the rendered app (MSW, by role and label), then `describeStep`, `agentFill`, `modelShortName` and the
+count-up start as unit tests; the older Game viewer tests were moved to the new words.
+
+**Open questions:** Home's preview (#256) still says "… is thinking…"; the drawer is #255. The verdict's h2 is 20px
+(the app's h3 size), because a 24px h2 would not fit the 144px dock beside the story.
+
+---
+
 ## 2026-12-14 — The board and thumbnails in Final mix's look (#253, spec #207)
 
 **Built:** the Game board in Final mix's blues with 10px corners, no coordinates and no yellow last-move squares

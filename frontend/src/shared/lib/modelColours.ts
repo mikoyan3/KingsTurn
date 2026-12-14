@@ -30,8 +30,30 @@ export function agentColour(
   agent: Readonly<{ id: string; model: string }>,
   others: readonly Readonly<{ id: string; model: string }>[],
 ): string {
-  return modelColour(
-    agent.model,
-    others.some(({ id, model }) => model === agent.model && id < agent.id),
-  )
+  return modelColour(agent.model, isSecond(agent, others))
+}
+
+/** A solid fill for a large area (scoreboard slabs, badges) and the text colour on it. */
+export interface ModelFill {
+  readonly fill: string
+  readonly text: string
+}
+
+/**
+ * The solid fill of `agent` beside `others` (research design §33.5): its Model's, or the tint fill
+ * for the second Agent of the same Model, as {@link agentColour} chooses. The same in both themes.
+ */
+export function agentFill(
+  agent: Readonly<{ id: string; model: string }>,
+  others: readonly Readonly<{ id: string; model: string }>[],
+): ModelFill {
+  const token = `--model-${modelColourKey(agent.model)}${isSecond(agent, others) ? '-tint' : ''}-fill`
+  return { fill: `var(${token})`, text: `var(${token}-text)` }
+}
+
+function isSecond(
+  agent: Readonly<{ id: string; model: string }>,
+  others: readonly Readonly<{ id: string; model: string }>[],
+): boolean {
+  return others.some(({ id, model }) => model === agent.model && id < agent.id)
 }

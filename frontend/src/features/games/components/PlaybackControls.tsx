@@ -4,8 +4,9 @@ import { Button } from '@/shared/ui/button.tsx'
 import type { PlaybackControls as Controls } from '../usePlayback.ts'
 
 /**
- * Pause and resume, step, speed and "Jump to live" for the paced playback (#209), with how far the
- * viewer is behind the real Game. A finished Game has no live end, so its jump goes to the end.
+ * Pause and resume, step, speed and "Jump to live" for the paced playback (#209), in Final mix's
+ * look (#254): previous, play or pause and next as round icon buttons, play and pause in the main
+ * style. A finished Game has no live end, so its jump goes to the end.
  */
 export function PlaybackControls({
   controls,
@@ -24,9 +25,12 @@ export function PlaybackControls({
       >
         <ChevronLeft aria-hidden="true" />
       </Button>
-      <Button size="sm" onClick={controls.togglePlay}>
+      <Button
+        size="icon-sm"
+        aria-label={playback.playing ? 'Pause' : 'Play'}
+        onClick={controls.togglePlay}
+      >
         {playback.playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
-        {playback.playing ? 'Pause' : 'Play'}
       </Button>
       <Button
         variant="outline"
@@ -51,13 +55,6 @@ export function PlaybackControls({
       <Button variant="outline" size="sm" disabled={behind === 0} onClick={controls.jumpToLive}>
         {live ? 'Jump to live' : 'Jump to the end'}
       </Button>
-      {live && (
-        <span className="text-sm text-muted-foreground tabular-nums">
-          {behind === 0
-            ? 'Live'
-            : `${behind} ${behind === 1 ? 'Turn' : 'Turns'} behind the real Game`}
-        </span>
-      )}
     </div>
   )
 }

@@ -7,6 +7,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- The Game viewer in Final mix's look (#254, research design §33.4–§33.7, §33.16): the scoreboard edge to edge in
+  solid Model fills with the side not thinking dimmed (also on the two-Agent Experiment); Agent panels centred beside
+  the board, headed "Move 8, thought for 3.9 s" or "Move 8, thinking" with bouncing dots, the steps as a timeline with
+  what each Tool answered and the Move last in bold; a dock saying "Move 7: Llama plays Qe7" and how far behind the
+  game the viewer is, with round icon buttons; the strip with a piece and short name per row and a block for the Move;
+  the verdict with "Referee's verdict", whole-number Accuracies that count up and the story of the game filled in each
+  side's colour; "Checking 17 moves" while the referee reviews. Words in sentence case ("illegal try", "Show every
+  turn").
+
 - The board in Final mix's look (#253, research design §33.17): blue squares, round corners, no coordinates and no
   yellow last-move squares; an illegal try as a red line with an X; a 550ms slide, a ghost that stays 1.7s and a
   captured piece that fades, all scaled by the playback speed and stopped under reduced motion; Final mix's frames

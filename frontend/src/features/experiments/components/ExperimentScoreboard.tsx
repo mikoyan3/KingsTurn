@@ -4,8 +4,12 @@ import type { Experiment, ExperimentResults } from '../api.ts'
 import { recordBetween } from '../findings.ts'
 import { CountedMatchScore } from '../countedScore.tsx'
 import { formatDecimal } from '../resultsFormat.ts'
-import { Scoreboard, type ScoreboardSide } from '@/shared/components/Scoreboard.tsx'
-import { agentColour } from '@/shared/lib/modelColours.ts'
+import {
+  SCOREBOARD_SCORE_CLASS,
+  Scoreboard,
+  type ScoreboardSide,
+} from '@/shared/components/Scoreboard.tsx'
+import { agentFill } from '@/shared/lib/modelColours.ts'
 import { agentName, modelName } from '@/shared/lib/modelNames.ts'
 
 type Agent = Experiment['agents'][number]
@@ -28,7 +32,7 @@ export function ExperimentScoreboard({
     return {
       agentName: agentName(agent),
       model: modelName(agent),
-      colour: agentColour(agent, [first, second]),
+      fill: agentFill(agent, [first, second]),
       details: (
         <>
           {agent.harness_version.name}
@@ -72,10 +76,7 @@ function Score({
   const games = record.wins + record.draws + record.losses
   return (
     <>
-      <CountedMatchScore
-        record={record}
-        className="font-scoreboard text-5xl whitespace-nowrap tabular-nums"
-      />
+      <CountedMatchScore record={record} className={SCOREBOARD_SCORE_CLASS} />
       <p className="text-xs text-muted-foreground">
         {games === 1 ? '1 Game between them' : `${String(games)} Games between them`}
       </p>

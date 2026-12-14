@@ -22,6 +22,11 @@ export function modelName(ref: ModelNaming): string {
   return ref.model_display_name ?? ref.model
 }
 
+/** The Model's short name ("GPT") for tight places, else its display or deployment name. */
+export function modelShortName(ref: ModelNaming): string {
+  return ref.model_short_name ?? modelName(ref)
+}
+
 /**
  * The Agent's AI setup as its name gives it: what follows the deployment name (backend
  * `domain/harness.py`, `agent_name`); `null` for a name of another shape.

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ModelCallResponse as ModelCall, ToolCallResponse } from '@/shared/api/contract.ts'
 import { recordedTurn, toolCall } from '@/test/fixtures/game.ts'
 import { nth } from '@/test/nth.ts'
-import { stepText, turnWords } from './steps.ts'
+import { describeStep, isPlayedMove, stepText, turnWords } from './steps.ts'
 
 // The result texts are the Tools' own (backend `application/turn_tools.py`): they are part of the
 // Tool set version, so a step can read its answer from them.
@@ -206,6 +206,58 @@ describe('a step in plain words, with what the Tool answered', () => {
 
   it('keeps a known Tool’s step when its answer has a shape it cannot read', () => {
     expect(step('try_move', 'something new', { arguments: move('e4') })).toBe('Tested e4')
+  })
+})
+
+describe('a step split into what it did and what the Tool answered (#254)', () => {
+  const parts = (name: string, result: string, fields: Partial<ToolCallResponse> = {}) => {
+    const { text, answer } = describeStep(toolCall({ sequence: 1, name, result, ...fields }))
+    return [text, answer]
+  }
+
+  it.each<[string, string, string, string | null]>([
+    [
+      'try_move',
+      'After Nd5:\nFEN: x\nBlack legal replies (27): a6',
+      'Tested Nd5',
+      'The opponent has 27 replies',
+    ],
+    ['get_board', 'White to move.\nboard', 'Looked at the board', 'White to move'],
+    [
+      'submit_move',
+      'Illegal move: Nf6 is not a legal move: your knight on g8 cannot move to f6.',
+      'Tried Nf6',
+      'Its knight on g8 cannot move to f6.',
+    ],
+    [
+      'submit_move',
+      'Illegal move: Nf6 is not a legal move in this position.',
+      'Tried Nf6',
+      'Not a legal move here.',
+    ],
+    ['submit_move', 'Move accepted: Nf3.', 'Played Nf3', null],
+  ])('%s: %j', (name, result, text, answer) => {
+    const validity = result.startsWith('Illegal') ? 'illegal_move' : 'valid'
+    expect(parts(name, result, { arguments: move('Nf6'), validity })).toEqual([text, answer])
+  })
+
+  it('knows the accepted Move from the other steps', () => {
+    expect(
+      isPlayedMove(toolCall({ sequence: 1, name: 'submit_move', result: 'Move accepted: e4.' })),
+    ).toBe(true)
+    expect(
+      isPlayedMove(
+        toolCall({
+          sequence: 1,
+          name: 'submit_move',
+          result: 'Illegal move: x',
+          validity: 'illegal_move',
+        }),
+      ),
+    ).toBe(false)
+    expect(
+      isPlayedMove(toolCall({ sequence: 1, name: 'get_board', result: 'White to move.' })),
+    ).toBe(false)
   })
 })
 

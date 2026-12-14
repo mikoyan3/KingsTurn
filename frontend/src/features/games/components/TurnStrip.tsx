@@ -1,15 +1,20 @@
 import { useEffect, useRef, type ReactElement } from 'react'
+import { Term } from '@/shared/components/Term.tsx'
 import { cn } from '@/shared/lib/utils.ts'
+import { modelShortName } from '@/shared/lib/modelNames.ts'
 import type { Game, Turn } from '../api/game.ts'
 import { moveLabel } from '../replay.ts'
-import { agentColour } from '../turnFacts.ts'
+import { isPlayedMove } from '../steps.ts'
+import { agentColour, agentsBy, type Side } from '../turnFacts.ts'
 
 /**
- * Every Turn of the Game under the board (product design §11, #212): one column per Turn, White's in
- * the upper row and Black's in the lower, with one block per step (tool call). An Illegal move attempt
- * is a hollow red block, so it does not depend on colour alone, and the column's name counts them.
- * Choosing a column goes to that Turn. The strip is one Tab stop: ← / → already step through the
- * Turns from anywhere on the screen, and take the focus along when it is in the strip.
+ * Every Turn of the Game under the board (product design §11, #212), in Final mix's lanes (#254):
+ * a row per side, labelled with its piece and the Model's short name, and one column per Turn, with
+ * a block per step (tool call) and one more for the Move. An illegal try is a hollow block outlined
+ * in Final mix's pink, so it does not depend on colour alone (research design §33.16), and the
+ * column's name counts them. Choosing a column goes to that Turn. The strip is one Tab stop: ← / →
+ * already step through the Turns from anywhere on the screen, and take the focus along when it is in
+ * the strip.
  */
 export function TurnStrip({
   game,
@@ -34,22 +39,19 @@ export function TurnStrip({
   }, [selected])
 
   const [first] = game.turns
-  if (!first) return <p className="text-sm text-muted-foreground">No Turn has been played yet.</p>
+  if (!first) return <p className="text-sm text-muted-foreground">No turn has been played yet.</p>
   return (
     <div className="flex w-full min-w-0 flex-col gap-1">
-      <div className="flex min-w-0 gap-2">
-        <div
-          aria-hidden="true"
-          className="grid shrink-0 grid-rows-2 items-center text-xs text-muted-foreground"
-        >
-          <span>White</span>
-          <span>Black</span>
+      <div className="flex min-w-0 gap-3">
+        <div className="grid w-19 shrink-0 grid-rows-2 gap-1 text-xs">
+          <LaneLabel game={game} side="white" />
+          <LaneLabel game={game} side="black" />
         </div>
         {/* A fixed height that the rows share, so the scrollbar of a long Game adds none (#245). */}
         <ol
           ref={list}
           aria-label="Turns"
-          className="relative grid h-[4.625rem] min-w-0 flex-1 auto-cols-[minmax(0.875rem,1.75rem)] grid-rows-2 gap-0.5 overflow-x-auto [scrollbar-width:thin]"
+          className="relative grid h-[5.75rem] min-w-0 flex-1 auto-cols-[minmax(0.875rem,1.75rem)] grid-rows-2 gap-x-[3px] gap-y-1 overflow-x-auto [scrollbar-width:thin]"
         >
           {game.turns.map((turn, index) => (
             <li
@@ -67,8 +69,8 @@ export function TurnStrip({
                 tabIndex={index === Math.max(selected, 0) ? 0 : -1}
                 onClick={() => onSelect(index)}
                 className={cn(
-                  'flex size-full cursor-pointer rounded-sm border border-transparent p-0.5 outline-none hover:bg-foreground/10 focus-outline-inset',
-                  index === selected && 'border-foreground bg-foreground/15',
+                  'flex size-full cursor-pointer rounded-[4px] p-0.5 outline-none hover:bg-foreground/10 focus-outline-inset',
+                  index === selected && 'shadow-[0_0_0_2px_var(--foreground)]',
                 )}
               >
                 <Blocks
@@ -81,62 +83,93 @@ export function TurnStrip({
           ))}
         </ol>
       </div>
-      <p className="text-xs text-muted-foreground">
-        Each column is a Turn, each block a step. Hollow red blocks are Illegal move attempts.
+      <p className="pl-22 text-xs text-muted-foreground">
+        Each column is a turn, each block a step. A hollow red block is an{' '}
+        <Term exact="Illegal move attempt">illegal try</Term>.
       </p>
     </div>
   )
 }
 
-/** Steps stacked in one column; a Turn with more gets further columns, so no block vanishes. */
-const STEPS_PER_STACK = 8
+/** A row's label: the piece its side plays and the Model's short name. */
+function LaneLabel({ game, side }: Readonly<{ game: Game; side: Side }>) {
+  const white = side === 'white'
+  return (
+    <span className="flex min-w-0 items-center gap-1.5">
+      <span
+        role="img"
+        aria-label={white ? 'White' : 'Black'}
+        className="grid size-6 shrink-0 place-items-center rounded-md bg-[#8590d0] text-lg leading-none text-[#141833]"
+      >
+        {white ? '♔' : '♚'}
+      </span>
+      <span className="truncate">{modelShortName(agentsBy(game, side).agent)}</span>
+    </span>
+  )
+}
 
-/** A Turn's steps, bottom up; paler while the playback has not reached the Turn. */
+/** Blocks stacked in one column; a Turn with more gets further columns, so no block vanishes. */
+const BLOCKS_PER_STACK = 5
+
+type Block = 'step' | 'illegal' | 'move'
+
+/** A Turn's blocks, oldest at the top: a step per tool call, then the Move. */
+function blocksOf(turn: Turn): Block[] {
+  return [
+    ...turn.tool_calls
+      .filter((call) => !isPlayedMove(call))
+      .map((call): Block => (call.validity === 'illegal_move' ? 'illegal' : 'step')),
+    ...(turn.outcome === 'move' ? (['move'] as const) : []),
+  ]
+}
+
+/** A Turn's blocks, bottom aligned; faint while the playback has not reached the Turn. */
 function Blocks({
   turn,
   colour,
   reached,
 }: Readonly<{ turn: Turn; colour: string; reached: boolean }>) {
-  const steps = turn.tool_calls
-  const stacks = Math.max(1, Math.ceil(steps.length / STEPS_PER_STACK))
+  const blocks = blocksOf(turn)
+  const stacks = Array.from({ length: Math.ceil(blocks.length / BLOCKS_PER_STACK) }, (_, stack) =>
+    blocks.slice(stack * BLOCKS_PER_STACK, (stack + 1) * BLOCKS_PER_STACK),
+  )
   return (
     <span
       aria-hidden="true"
       className={cn(
-        'grid size-full auto-rows-[minmax(0,0.5rem)] content-end gap-px',
-        !reached && 'opacity-50',
+        'flex size-full items-end gap-[2px] transition-opacity duration-300 motion-reduce:transition-none',
+        !reached && 'opacity-25',
       )}
-      style={{ gridTemplateColumns: `repeat(${stacks}, minmax(0, 1fr))` }}
     >
       {/* A Turn that ended before its first step still has a mark, to be seen and chosen. */}
-      {steps.length === 0 && <span className="h-0.5 self-end bg-muted-foreground" />}
-      {[...steps]
-        .reverse()
-        .map((call) =>
-          call.validity === 'illegal_move' ? (
-            <span key={call.sequence} className="rounded-[2px] border-[1.5px] border-destructive" />
-          ) : (
+      {blocks.length === 0 && <span className="h-0.5 w-full bg-muted-foreground" />}
+      {stacks.map((stack, index) => (
+        <span key={index} className="flex min-w-0 flex-1 flex-col justify-end gap-[2px]">
+          {stack.map((block, position) => (
             <span
-              key={call.sequence}
-              className="rounded-[2px]"
-              style={{ backgroundColor: colour }}
+              key={position}
+              data-block={block}
+              className={cn(
+                'h-1.5 shrink-0 rounded-[2px]',
+                block === 'illegal' && 'border-[1.5px] border-[#ff8a80]',
+              )}
+              style={block === 'illegal' ? undefined : { backgroundColor: colour }}
             />
-          ),
-        )}
+          ))}
+        </span>
+      ))}
     </span>
   )
 }
 
 const moveNumber = (turn: Turn): number => Math.ceil(turn.ply / 2)
 
-/** `1. e4: 2 steps, 1 Illegal move attempt`. */
+/** `1. e4: 1 step, 1 illegal try`: the steps before the Move, and how many were illegal tries. */
 function columnLabel(turn: Turn): string {
-  const steps = turn.tool_calls.length
+  const steps = turn.tool_calls.filter((call) => !isPlayedMove(call)).length
   const illegal = turn.illegal_move_attempts
   return [
     `${moveLabel(turn)}: ${steps} ${steps === 1 ? 'step' : 'steps'}`,
-    ...(illegal > 0
-      ? [`${illegal} ${illegal === 1 ? 'Illegal move attempt' : 'Illegal move attempts'}`]
-      : []),
+    ...(illegal > 0 ? [`${illegal} ${illegal === 1 ? 'illegal try' : 'illegal tries'}`] : []),
   ].join(', ')
 }

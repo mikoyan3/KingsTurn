@@ -5,9 +5,9 @@ import { agentColour, sideLabel, type Side } from '../turnFacts.ts'
 
 /**
  * One Agent's side of the board (product design §11, #212): what it is thinking, or its last Turn
- * shown. The panel's size comes from the layout, never from its content, so it does not jump while
- * steps arrive; longer content scrolls inside it. The thinking side is highlighted in its Model's
- * colour, and its content says "… is thinking…" in words.
+ * shown. In Final mix's layout (#254) it is centred beside the board and at least as high as the
+ * shorter of the row and 350px; longer content scrolls inside it. The thinking side is highlighted
+ * in its Model's colour, and its heading says "Move 8, thinking" in words.
  */
 export function AgentPanel({
   game,
@@ -39,19 +39,13 @@ export function AgentPanel({
       // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex
       tabIndex={0}
       className={cn(
-        'glass-panel h-72 min-w-0 overflow-y-auto p-5.5 transition-shadow duration-300 outline-none focus-outline motion-reduce:transition-none',
+        'glass-panel min-w-0 overflow-y-auto p-5.5 [scrollbar-width:thin] transition-[border-color,box-shadow] duration-400 outline-none focus-outline motion-reduce:transition-none',
         className,
       )}
-      style={
-        thinking
-          ? {
-              borderColor: colour,
-              boxShadow: `inset 0 0 0 2px ${colour}, 0 0 2.5rem color-mix(in oklab, ${colour} 45%, transparent)`,
-            }
-          : undefined
-      }
+      // Final mix's thinking panel: its border and a soft glow in the Model's colour.
+      style={thinking ? { borderColor: colour, boxShadow: `0 0 44px -10px ${colour}` } : undefined}
     >
-      <div className="flex flex-col gap-3">{children}</div>
+      {children}
     </section>
   )
 }

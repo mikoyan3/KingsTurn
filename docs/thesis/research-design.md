@@ -1768,6 +1768,12 @@ cost bars) in its own SVG and CSS. Their look is copied with the means ADR-0014 
 with axes or values to read (the story of the Game keeps its keyboard path and point labels, §11.5), plain elements
 for bars and small lines, as the overview already does (§11.7).
 
+**As built (#254):** the story of the Game fills the area above the baseline in White's colour and below it in
+Black's, where Final mix fills it all in GPT's colour (its example game had GPT ahead throughout); with two colours the
+graph says who was ahead in any game. The verdict's heading is 20px, not the app's 24px h2 (§33.4), so that it fits the
+144px dock beside the story. Rejected: one colour (wrong for a game the other side led); the 24px heading (the dock
+would grow and the board shrink).
+
 ### 33.18 Models and Spending in Final mix's patterns
 
 **Decision:** the two pages Final mix does not draw are built from patterns it draws elsewhere, at the sizes of §33.4,
