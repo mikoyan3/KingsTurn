@@ -91,18 +91,18 @@ test('Home shows the running Game live, then its result', async ({ page }) => {
   await queueGamePair(page, 'Slice 1: native-bare-v1 smoke test')
   await page.getByRole('link', { name: 'KingsTurn' }).click()
 
-  const game = page.getByRole('region', { name: 'Current Game' })
-  await expect(game.getByText(/^Live now/)).toBeVisible()
+  const game = page.getByRole('region', { name: 'Current game' })
+  await expect(game.getByText('Live now', { exact: true })).toBeVisible()
   await recordBoardMotion(page)
-  await expect(game.getByRole('heading', { name: /is thinking…$/ })).toBeVisible()
+  await expect(game.getByRole('heading', { level: 1, name: /is thinking$/ })).toBeVisible()
   // Once both Games of the pair are over, the last one stays with its result.
-  await expect(game.getByText('Latest result')).toBeVisible({ timeout: 90_000 })
-  await expect(game.getByRole('heading', { name: /\(Black\) won$/ })).toBeVisible()
+  await expect(game.getByText(/^Latest result/)).toBeVisible({ timeout: 90_000 })
+  await expect(game.getByRole('heading', { level: 1, name: /won by checkmate$/ })).toBeVisible()
   await expect(game.getByRole('figure', { name: 'Board' })).toContainText('Last move: d8 to h4.')
   expect((await motionSeen(page))?.sliding).toBe(1)
   // The finished Games reached the Experiment's tile without a reload.
-  const experiments = page.getByRole('region', { name: 'Your Experiments' })
-  await expect(experiments.getByText(/^[1-9]\d* of \d+ Games played$/).first()).toBeVisible()
+  const experiments = page.getByRole('region', { name: 'Your experiments' })
+  await expect(experiments.getByText(/[1-9]\d*( of \d+)? games? played/).first()).toBeVisible()
 })
 
 test('with reduced motion, Moves appear in order without sliding or pulsing', async ({ page }) => {

@@ -7,6 +7,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- Home in Final mix's look (#256, research design §33.3, §33.4, §33.14): the result on the background with no panel,
+  a pulsing "Live now" dot and the headline as a 30px h1 by the Model's name ("Llama 3.3 is thinking", "GPT-4.1 mini
+  won by checkmate"); the quoted words under it; "Watch the game" and "See the match"; the board in Final mix's large
+  frame at `min(46vh, 430px)`. "Your experiments" with a plain "New experiment"; each card with a badge per Agent in
+  its Model's solid fill, the match score at the right, the name and one line of progress ("A game is live. 3 of 6
+  games played, 1 aborted"). Words in sentence case.
+
 - The Game viewer's drawer in Final mix's look (#255, research design §33.8): 440px with a close button; the moves in
   a grid of move numbers with the current Move on orange and the move-class key under it; "Technical details of Qe7"
   under the moves with the whole Turn trace of the chosen Move; a "Referee" group with "Show the best move" (off at

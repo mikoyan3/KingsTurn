@@ -545,6 +545,35 @@
   }
 }
 
+/* Home's "Live now" (Final mix's .live): a 9px dot whose ring grows and fades every 1.6s; a still
+   dot with reduced motion. */
+@utility live-now {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  &::before {
+    content: '';
+    width: 9px;
+    height: 9px;
+    border-radius: 9px;
+    background-color: var(--foreground);
+    animation: live-pulse 1.6s infinite;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &::before {
+      animation: none;
+    }
+  }
+}
+@keyframes live-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--foreground) 56%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 10px transparent;
+  }
+}
+
 /* The current page in the top bar: an orange outline on an orange tint (dark), the white pill
    with an orange ring (light). */
 @utility nav-current {
