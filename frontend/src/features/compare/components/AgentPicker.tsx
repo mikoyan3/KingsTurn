@@ -1,33 +1,36 @@
 import { useId, type ReactElement } from 'react'
 import type { Experiment } from '@/features/experiments'
+import { modelColour } from '@/shared/lib/modelColours.ts'
 import { Button } from '@/shared/ui/button.tsx'
-import { agentLabel, choiceKey } from '../selection.ts'
+import { choiceColour, choiceKey, shortLabel, type Choice } from '../selection.ts'
 
-/** One group of toggle buttons per Experiment with a finished Game: each chooses one of its Agents. */
+/**
+ * Final mix's choices (research design §33.21): a button per Agent, with its colour dot and "short
+ * name, setup", grouped under each Experiment's name, newest Experiment first. A chosen one is
+ * white (the button's `aria-pressed` look).
+ */
 export function AgentPicker({
   experiments,
-  chosen,
+  choices,
   onToggle,
 }: Readonly<{
   experiments: readonly Experiment[]
-  chosen: ReadonlySet<string>
+  choices: readonly Choice[]
   onToggle: (key: string) => void
 }>): ReactElement {
   const labelId = useId()
+  // The API lists the Experiments oldest first.
+  const newestFirst = [...experiments].reverse()
   return (
-    <div role="group" aria-labelledby={labelId} className="flex flex-col gap-3">
-      <h2 id={labelId} className="text-lg font-semibold">
-        Choose Agents
-      </h2>
-      <p className="text-sm text-muted-foreground">
-        Choose 2 to 4, from any Experiment. Each one is an Agent with its results in that
-        Experiment.
+    <div role="group" aria-labelledby={labelId} className="-mt-3.5 flex flex-col gap-4">
+      <p id={labelId} className="text-muted-foreground">
+        Choose 2 to 4, from any experiment.
       </p>
-      {experiments.map((experiment) => (
+      {newestFirst.map((experiment) => (
         <ExperimentChoices
           key={experiment.id}
           experiment={experiment}
-          chosen={chosen}
+          choices={choices}
           onToggle={onToggle}
         />
       ))}
@@ -37,37 +40,53 @@ export function AgentPicker({
 
 function ExperimentChoices({
   experiment,
-  chosen,
+  choices,
   onToggle,
 }: Readonly<{
   experiment: Experiment
-  chosen: ReadonlySet<string>
+  choices: readonly Choice[]
   onToggle: (key: string) => void
 }>): ReactElement {
   const labelId = useId()
   return (
-    <div role="group" aria-labelledby={labelId} className="flex flex-wrap items-center gap-2">
-      <h3 id={labelId} className="w-full text-sm font-medium text-muted-foreground sm:w-40">
+    <div role="group" aria-labelledby={labelId} className="flex flex-col gap-2">
+      <h2 id={labelId} className="text-xs font-medium text-muted-foreground">
         {experiment.name}
-      </h3>
-      {experiment.agents.map((agent) => {
-        const key = choiceKey(experiment.id, agent.id)
-        const pressed = chosen.has(key)
-        return (
-          <Button
-            key={agent.id}
-            type="button"
-            size="sm"
-            variant={pressed ? 'default' : 'outline'}
-            aria-pressed={pressed}
-            onClick={() => {
-              onToggle(key)
-            }}
-          >
-            {agentLabel(agent)}
-          </Button>
-        )
-      })}
+      </h2>
+      <div className="flex flex-wrap gap-2.5">
+        {experiment.agents.map((agent) => {
+          const key = choiceKey(experiment.id, agent.id)
+          const chosen = choices.find((choice) => choice.key === key)
+          return (
+            <Button
+              key={agent.id}
+              type="button"
+              variant="outline"
+              aria-pressed={chosen !== undefined}
+              className="h-auto min-h-9 py-1.5 text-left whitespace-normal"
+              onClick={() => {
+                onToggle(key)
+              }}
+            >
+              <ColourDot
+                colour={chosen ? choiceColour(chosen, choices) : modelColour(agent.model)}
+              />
+              {shortLabel(agent)}
+            </Button>
+          )
+        })}
+      </div>
     </div>
+  )
+}
+
+/** A choice's colour as Final mix's 10px dot; only for the eye. */
+export function ColourDot({ colour }: Readonly<{ colour: string }>): ReactElement {
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-block size-2.5 shrink-0 rounded-[3px]"
+      style={{ backgroundColor: colour }}
+    />
   )
 }

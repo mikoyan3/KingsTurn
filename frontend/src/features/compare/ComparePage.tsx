@@ -3,18 +3,23 @@ import { Link, useSearchParams } from 'react-router'
 import { useExperiments, type Experiment } from '@/features/experiments'
 import { LoadError } from '@/shared/components/LoadError.tsx'
 import { Page } from '@/shared/components/Page.tsx'
+import { useToast } from '@/shared/components/useToast.ts'
 import { unreachable } from '@/shared/lib/unreachable.ts'
 import { useResultsOf, type ResultsByExperiment } from './api.ts'
+import { cautions } from './cautions.ts'
 import { AgentPicker } from './components/AgentPicker.tsx'
-import { PlayTable } from './components/PlayTable.tsx'
+import { PlayBars } from './components/PlayBars.tsx'
 import { SetupTable } from './components/SetupTable.tsx'
 import { playedChoices } from './play.ts'
 import { CHOICE_PARAM, MAX_CHOICES, MIN_CHOICES, readChoices, type Choice } from './selection.ts'
 import { compareTitle, NEUTRAL_TITLE } from './title.ts'
 
+/** Final mix's refusal when a removal would leave fewer than two to compare (§33.12). */
+const KEEP_TWO = 'Keep at least 2 to compare'
+
 /**
- * Compare (#223, research design §26): 2 to 4 Agents from any Experiments, what differs in their
- * setup, then how they played.
+ * Compare (#223, research design §26, §33.12, §33.21): 2 to 4 Agents from any Experiments, in
+ * Final mix's look: the choices, then how they played beside what differs in their setups.
  */
 export function ComparePage(): ReactElement {
   const experiments = useExperiments()
@@ -23,7 +28,7 @@ export function ComparePage(): ReactElement {
     return (
       <Page title="Compare">
         <p role="status" className="text-sm text-muted-foreground">
-          Loading the Experiments…
+          Loading the experiments…
         </p>
       </Page>
     )
@@ -31,7 +36,7 @@ export function ComparePage(): ReactElement {
   if (experiments.isError) {
     return (
       <Page title="Compare">
-        <LoadError what="The Experiments" reason={experiments.error.message} />
+        <LoadError what="The experiments" reason={experiments.error.message} />
       </Page>
     )
   }
@@ -42,13 +47,14 @@ export function ComparePage(): ReactElement {
 
 function Comparison({ experiments }: Readonly<{ experiments: readonly Experiment[] }>) {
   const [params, setParams] = useSearchParams()
+  const showToast = useToast()
   const keys = params.getAll(CHOICE_PARAM)
   const found = readChoices(keys, experiments)
   const choices = found.choices.slice(0, MAX_CHOICES)
   const problems = [
     found.unknown.length > 0 && unknownText(found.unknown.length),
     found.choices.length > MAX_CHOICES &&
-      `The address names ${String(found.choices.length)} Agents; only the first ${String(MAX_CHOICES)} are compared.`,
+      `The address names ${String(found.choices.length)} agents; only the first ${String(MAX_CHOICES)} are compared.`,
   ].filter((problem) => problem !== false)
   const chosen = new Set(choices.map(({ key }) => key))
   const enough = choices.length >= MIN_CHOICES
@@ -64,6 +70,11 @@ function Comparison({ experiments }: Readonly<{ experiments: readonly Experiment
       setRefused(true)
       return
     }
+    // A comparison on screen stays one: the second-to-last choice is not removed (§33.12).
+    if (!adding && choices.length === MIN_CHOICES) {
+      showToast(KEEP_TWO)
+      return
+    }
     setRefused(false)
     const next = adding
       ? [...choices.map((choice) => choice.key), key]
@@ -73,20 +84,23 @@ function Comparison({ experiments }: Readonly<{ experiments: readonly Experiment
 
   return (
     <Page title={played ? compareTitle(played) : NEUTRAL_TITLE}>
+      <AgentPicker experiments={experiments} choices={choices} onToggle={toggle} />
       {problems.length > 0 && (
         <p role="alert" className="text-sm">
           {problems.join(' ')}
         </p>
       )}
-      <AgentPicker experiments={experiments} chosen={chosen} onToggle={toggle} />
       <p role="status" className="text-sm text-muted-foreground empty:hidden">
         {refused
-          ? `You can compare at most ${String(MAX_CHOICES)} Agents. Remove one before you add another.`
+          ? `You can compare at most ${String(MAX_CHOICES)}. Remove one before you add another.`
           : guidance(choices.length)}
       </p>
-      {enough && <SetupTable choices={choices} />}
-      {played && <PlayTable played={played} />}
-      {enough && !played && <ResultsState results={results} />}
+      {enough && (
+        <div className="grid gap-5 lg:grid-cols-[1.15fr_1fr]">
+          {played ? <PlayBars played={played} /> : <ResultsState results={results} />}
+          <SetupTable choices={choices} cautions={played ? cautions(played) : []} />
+        </div>
+      )}
     </Page>
   )
 }
@@ -113,18 +127,18 @@ function experimentsOf(choices: readonly Choice[]): Experiment[] {
   return [...new Map(choices.map(({ experiment }) => [experiment.id, experiment])).values()]
 }
 
-/** What to do next while too few Agents are chosen; nothing once there are enough. */
+/** What to do next while too few are chosen; nothing once there are enough. */
 function guidance(chosen: number): string {
-  if (chosen === 0) return 'Choose 2 to 4 Agents to compare.'
-  if (chosen < MIN_CHOICES) return 'Choose at least one more Agent to compare.'
+  if (chosen === 0) return 'Nothing is chosen yet.'
+  if (chosen < MIN_CHOICES) return 'Choose at least one more to compare.'
   return ''
 }
 
 /** That the address names Agents not found, which are left out rather than dropped unsaid. */
 function unknownText(count: number): string {
   return count === 1
-    ? 'The address names 1 Agent that is in no Experiment with results, so it is left out.'
-    : `The address names ${String(count)} Agents that are in no Experiment with results, so they are left out.`
+    ? 'The address names 1 agent that is in no experiment with results, so it is left out.'
+    : `The address names ${String(count)} agents that are in no experiment with results, so they are left out.`
 }
 
 function NoResults(): ReactElement {
@@ -135,12 +149,12 @@ function NoResults(): ReactElement {
           No results yet
         </h2>
         <p className="text-muted-foreground">
-          Compare needs Agents with finished Games. Create an Experiment, play its Games, then come
-          back to compare its Agents with each other or with Agents of other Experiments.
+          Compare needs finished games. Create an experiment, play its games, then come back to
+          compare its AI setups with each other or with those of other experiments.
         </p>
         <p>
           <Link to="/experiments/new" className="font-medium underline underline-offset-4">
-            New Experiment
+            New experiment
           </Link>
         </p>
       </section>

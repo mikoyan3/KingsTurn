@@ -1,63 +1,102 @@
-import { useId, type ReactElement } from 'react'
-import { CUSTOM_TOOL_SET, inToolOrder, toolName } from '@/shared/lib/toolNames.ts'
+import { ChevronRight } from 'lucide-react'
+import { useId, useState, type ReactElement } from 'react'
+import { Term } from '@/shared/components/Term.tsx'
+import { Warning } from '@/shared/components/Warning.tsx'
+import { inToolOrder, toolName } from '@/shared/lib/toolNames.ts'
 import { unreachable } from '@/shared/lib/unreachable.ts'
 import { cn } from '@/shared/lib/utils.ts'
-import { agentLabel, choiceColour, type Choice } from '../selection.ts'
-import { differencesText, differs, promptLines, SETTINGS, type Setting } from '../setup.ts'
+import { choiceColour, choiceLabel, type Choice } from '../selection.ts'
+import {
+  differencesText,
+  differs,
+  promptLines,
+  SETTINGS,
+  toolsPhrase,
+  type Setting,
+} from '../setup.ts'
+import { ColourDot } from './AgentPicker.tsx'
 
-/** The column header of a choice: its colour, its Model and setup, and its Experiment. */
-export function ChoiceHeader({
-  choice,
-  choices,
-}: Readonly<{ choice: Choice; choices: readonly Choice[] }>): ReactElement {
-  return (
-    <th scope="col" className="px-3 py-2 text-left align-bottom font-medium">
-      <span className="flex items-center gap-2">
-        <span
-          aria-hidden="true"
-          className="inline-block size-2.5 shrink-0 rounded-full"
-          style={{ backgroundColor: choiceColour(choice, choices) }}
-        />
-        {agentLabel(choice.agent)}
-      </span>
-      <span className="block text-xs font-normal text-muted-foreground">
-        in {choice.experiment.name}
-      </span>
-    </th>
-  )
-}
+const PLAIN = SETTINGS.filter(({ technical }) => !technical)
+const TECHNICAL = SETTINGS.filter(({ technical }) => technical)
 
 /**
- * What differs in the chosen Agents' setups: one row per setting, one column per choice. A
- * differing row says "differs" in words beside its name, so it never depends on colour alone.
+ * "N things differ" (research design §33.12): Final mix's table of the five plain rows, the other
+ * settings under a closed "Technical details", and the cautions under it. A differing row is bold
+ * and, for a screen reader, says "differs"; the heading counts every differing row, open or not.
  */
-export function SetupTable({ choices }: Readonly<{ choices: readonly Choice[] }>): ReactElement {
+export function SetupTable({
+  choices,
+  cautions,
+}: Readonly<{ choices: readonly Choice[]; cautions: readonly string[] }>): ReactElement {
   const headingId = useId()
-  const count = SETTINGS.filter((setting) => differs(setting, choices)).length
+  const technicalId = useId()
+  const [open, setOpen] = useState(false)
+  const count = (settings: readonly Setting[]) =>
+    settings.filter((setting) => differs(setting, choices)).length
+  const technicalCount = count(TECHNICAL)
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h2 id={headingId} className="text-lg font-semibold">
-        {differencesText(count)}
+    <section aria-labelledby={headingId} className="glass-panel min-w-0 p-5.5">
+      <h2 id={headingId} className="mb-2.5 font-heading text-2xl font-bold">
+        {differencesText(count(PLAIN) + technicalCount)}
       </h2>
       <div className="overflow-x-auto">
         <table aria-label="What differs" className="w-full table-fixed text-sm">
           <thead>
             <tr>
-              <th scope="col" className="w-48 px-3 py-2 text-left font-normal">
+              <th scope="col" className="w-36 py-2.5 pr-3 text-left font-normal">
                 <span className="sr-only">Setting</span>
               </th>
               {choices.map((choice) => (
-                <ChoiceHeader key={choice.key} choice={choice} choices={choices} />
+                <th
+                  key={choice.key}
+                  scope="col"
+                  className="py-2.5 pr-3 text-left align-bottom font-semibold"
+                >
+                  <span className="flex items-center gap-1.5">
+                    <ColourDot colour={choiceColour(choice, choices)} />
+                    {choiceLabel(choice, choices)}
+                  </span>
+                </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {SETTINGS.map((setting) => (
+            {PLAIN.map((setting) => (
               <SettingRow key={setting.label} setting={setting} choices={choices} />
             ))}
           </tbody>
+          <tbody id={technicalId}>
+            <tr className="border-t">
+              <td colSpan={choices.length + 1} className="py-1.5">
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  aria-controls={technicalId}
+                  onClick={() => {
+                    setOpen((current) => !current)
+                  }}
+                  className="flex items-center gap-1 rounded-sm py-1 text-muted-foreground outline-none hover:text-foreground focus-outline"
+                >
+                  <ChevronRight
+                    aria-hidden="true"
+                    className={cn(
+                      'size-4 transition-transform motion-reduce:transition-none',
+                      open && 'rotate-90',
+                    )}
+                  />
+                  Technical details
+                  {technicalCount > 0 && `, ${String(technicalCount)} differs`}
+                </button>
+              </td>
+            </tr>
+            {open &&
+              TECHNICAL.map((setting) => (
+                <SettingRow key={setting.label} setting={setting} choices={choices} />
+              ))}
+          </tbody>
         </table>
       </div>
+      {cautions.length > 0 && <Warning className="mt-4">{cautions.join(' ')}</Warning>}
     </section>
   )
 }
@@ -68,29 +107,23 @@ function SettingRow({
 }: Readonly<{ setting: Setting; choices: readonly Choice[] }>): ReactElement {
   const differing = differs(setting, choices)
   return (
-    <tr className={cn('border-t align-top', differing && 'bg-accent/40')}>
-      <th
-        scope="row"
-        className={cn(
-          'px-3 py-2 text-left font-normal',
-          differing ? 'font-medium' : 'text-muted-foreground',
+    <tr className="border-t align-top">
+      <th scope="row" className="py-2.5 pr-3 text-left font-normal text-muted-foreground">
+        {setting.exact === undefined ? (
+          setting.label
+        ) : (
+          <Term exact={setting.exact}>{setting.label}</Term>
         )}
-      >
-        {setting.label}
-        {differing && (
-          <>
-            {/* A pause for a screen reader, which otherwise reads "Toolsdiffers". */}
-            <span className="sr-only">,</span>{' '}
-            <span className="ml-2 rounded-full border px-1.5 text-xs font-medium">differs</span>
-          </>
-        )}
+        {/* Bold is for the eye; a screen reader hears it, after a pause. */}
+        {differing && <span className="sr-only">, differs</span>}
       </th>
       {choices.map((choice) => (
         <td
           key={choice.key}
           className={cn(
-            'px-3 py-2 break-words',
-            setting.kind === 'prompt' && 'font-mono text-xs whitespace-pre-wrap',
+            'py-2.5 pr-3 break-words',
+            differing && 'font-[650]',
+            setting.kind === 'prompt' && 'whitespace-pre-wrap',
           )}
         >
           <SettingValue setting={setting} choice={choice} choices={choices} />
@@ -109,7 +142,7 @@ function SettingValue({
     case 'prompt':
       return <Prompt setting={setting} choice={choice} choices={choices} />
     case 'tools':
-      return <ToolList harness={choice.agent.harness_version} />
+      return <Tools tools={choice.agent.harness_version.tools} />
     case 'text':
       return <>{setting.value(choice)}</>
     default:
@@ -117,26 +150,12 @@ function SettingValue({
   }
 }
 
-/**
- * Every Tool offered, by its plain name (the exact one on hover), and whether they are a preset or
- * a custom choice (ADR-0036): two custom choices are told apart by the names, not the label.
- */
-function ToolList({
-  harness,
-}: Readonly<{ harness: Choice['agent']['harness_version'] }>): ReactElement {
+/** The Tools in Final mix's phrase; every one by its plain name in a tooltip. */
+function Tools({ tools }: Readonly<{ tools: readonly string[] }>): ReactElement {
   return (
-    <>
-      <ul className="flex flex-col">
-        {inToolOrder(harness.tools).map((tool) => (
-          <li key={tool} title={tool}>
-            {toolName(tool)}
-          </li>
-        ))}
-      </ul>
-      <p className="mt-1 text-xs text-muted-foreground">
-        {harness.tool_set === CUSTOM_TOOL_SET ? 'Custom choice' : `Preset ${harness.tool_set}`}
-      </p>
-    </>
+    <Term lead="Tools" exact={inToolOrder(tools).map(toolName).join(', ')}>
+      {toolsPhrase(tools)}
+    </Term>
   )
 }
 
@@ -157,7 +176,7 @@ function Prompt({
           </mark>
         ) : (
           <span key={key} className="block px-1">
-            {line || ' '}
+            {line || ' '}
           </span>
         ),
       )}

@@ -1,7 +1,8 @@
 /**
- * How the chosen Agents played (#223): the measures Compare sets side by side, each from the Agent's
- * row on its own Experiment's leaderboard. No Rating: one is fitted within one Experiment, so two
- * from different Experiments share no scale (research design §12, §26).
+ * How the chosen Agents played (#223, research design §33.12): the measures Compare sets side by
+ * side as Final mix's bar rows, each from the Agent's row on its own Experiment's leaderboard. No
+ * Rating: one is fitted within one Experiment, so two from different Experiments share no scale
+ * (research design §12, §26).
  */
 import type { ExperimentResults } from '@/features/experiments'
 import { formatNumber, formatTurnCost } from '@/shared/lib/format.ts'
@@ -41,10 +42,20 @@ export function playedChoices(
   })
 }
 
-/** A shown value, or why there is none: a missing number is never shown as zero. */
-export type Shown = Readonly<{ text: string }> | Readonly<{ missing: string }>
+/**
+ * A shown value with the number its bar is drawn from, or why there is none: a missing number is
+ * never shown as zero.
+ */
+export type Shown = Readonly<{ text: string; value: number }> | Readonly<{ missing: string }>
 
-export type Measure = Readonly<{ label: string; show: (played: PlayedChoice) => Shown }>
+export type Measure = Readonly<{
+  label: string
+  /** The plain words at the start of `label` that replace a glossary term, and that term (§33.3). */
+  term?: Readonly<{ words: string; exact: string }>
+  /** The value a full bar stands for; without it, the largest value shown. */
+  full?: number
+  show: (played: PlayedChoice) => Shown
+}>
 
 const NOT_MEASURED: Shown = { missing: 'not measured' }
 
@@ -53,7 +64,7 @@ function number(
   format: (value: number) => string,
   missing: Shown = NOT_MEASURED,
 ): Shown {
-  return value === null || value === undefined ? missing : { text: format(value) }
+  return value === null || value === undefined ? missing : { text: format(value), value }
 }
 
 /** Why a number the Referee gives is missing: its Games still await it, or there are none. */
@@ -77,13 +88,15 @@ function duration(ms: number): string {
 }
 
 export const MEASURES: readonly Measure[] = [
-  { label: 'Finished Games', show: ({ row }) => ({ text: formatNumber(row?.games ?? 0) }) },
+  { label: 'Finished games', show: ({ row }) => number(row?.games ?? 0, formatNumber) },
   {
     label: 'Accuracy',
+    full: 100,
     show: (played) => number(played.row?.accuracy, oneDecimal, unjudged(played)),
   },
   {
     label: 'Best or great moves',
+    full: 100,
     show: (played) =>
       number(
         played.row && bestOrGreatShare(played.row),
@@ -92,18 +105,27 @@ export const MEASURES: readonly Measure[] = [
       ),
   },
   {
-    label: 'Illegal move attempts per 100 Turns',
+    label: 'Illegal moves tried, per 100 turns',
+    term: { words: 'Illegal moves tried', exact: 'Illegal move attempt' },
     show: ({ row }) => number(row?.illegal_move_attempts_per_100_turns, oneDecimal),
   },
-  { label: 'Model time per Turn', show: ({ row }) => number(row?.latency_per_turn_ms, duration) },
+  // The model time of a Turn, which ends in the move it chose.
+  { label: 'Average time per move', show: ({ row }) => number(row?.latency_per_turn_ms, duration) },
   {
-    label: 'Cost per Move',
+    label: 'Cost per move',
     show: ({ row }) => {
       if (!row || row.turns === 0) return NOT_MEASURED
       // The API sends `null` when a model call has no price: an incomplete sum is not a cost.
-      return row.cost_per_move_usd === null
-        ? { missing: 'price not known' }
-        : { text: formatTurnCost(Number(row.cost_per_move_usd)) }
+      if (row.cost_per_move_usd === null) return { missing: 'price not known' }
+      const cost = Number(row.cost_per_move_usd)
+      return { text: formatTurnCost(cost), value: cost }
     },
   },
 ]
+
+/** How long a bar is, as a share of the full width, for `shown` among every value of its measure. */
+export function barShare(measure: Measure, shown: Shown, all: readonly Shown[]): number | null {
+  if (!('value' in shown)) return null
+  const full = measure.full ?? Math.max(...all.map((other) => ('value' in other ? other.value : 0)))
+  return full > 0 ? Math.min(1, shown.value / full) : 0
+}
