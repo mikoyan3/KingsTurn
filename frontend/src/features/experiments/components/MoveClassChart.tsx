@@ -60,7 +60,7 @@ export function MoveClassChart({
 
   return (
     <ChartFigure
-      title="Move classes per Agent"
+      title="Move classes per agent"
       finding={finding}
       className={className}
       config={config}
@@ -89,7 +89,7 @@ export function MoveClassChart({
             domain={[0, PERCENT]}
             ticks={[0, 25, 50, 75, 100]}
             tickLine={false}
-            label={{ ...AXIS_TITLE, value: 'Share of judged Moves (%)' }}
+            label={{ ...AXIS_TITLE, value: 'Share of judged moves (%)' }}
           />
           <YAxis
             type="category"

@@ -47,14 +47,14 @@ export function AccuracyDots({
 
   return (
     <ChartFigure
-      title="Accuracy of every Game"
+      title="Accuracy of every game"
       finding={steadinessTitle(
         accuracies.map(({ name, games }) => ({
           name,
           accuracies: games.map(({ accuracy }) => accuracy),
         })),
       )}
-      note="Each dot is a Game; choose one to open it. The line is the Accuracy over all Moves."
+      note="Each dot is a game; choose one to open it. The line is the accuracy over all moves."
       className={className}
       config={config}
       legend={[]}

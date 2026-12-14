@@ -26,7 +26,7 @@ async function openGames(games: ExperimentGame[], search = ''): Promise<void> {
   window.history.pushState({}, '', `/experiments/${baseline.id}/games${search}`)
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(<App queryClient={queryClient} />)
-  await screen.findByRole('group', { name: 'Show the Games as' })
+  await screen.findByRole('group', { name: 'Show the games as' })
   await screen.findAllByRole('link', { name: /^Game \d+$/ })
 }
 
@@ -83,10 +83,10 @@ describe('Games as mini matches', () => {
     await openGames(pair)
 
     expect(screen.getByRole('group', { name: 'Game 1' })).toHaveTextContent(
-      'gpt-test plays Whiteclaude-test won by checkmate',
+      /White: ♔gpt-test0claude-test won by checkmate/,
     )
     expect(screen.getByRole('group', { name: 'Game 2' })).toHaveTextContent(
-      'claude-test plays Whitegpt-test won: claude-test tried too many illegal moves',
+      /White: ♔claude-test0gpt-test won: claude-test tried too many illegal moves/,
     )
   })
 
@@ -110,7 +110,7 @@ describe('Games as mini matches', () => {
       ...pair.map((g, i) => ({ ...g, id: id(i + 2) })),
     ])
 
-    const single = match('Single Game: Game 1')
+    const single = match('Single game: game 1')
     expect(within(single).getAllByRole('link')).toHaveLength(1)
     expect(single).toHaveTextContent('Waiting in the queue')
     expect(within(match('Mini match 1')).getByRole('link', { name: 'Game 3' })).toBeInTheDocument()
@@ -127,7 +127,7 @@ describe('Games as mini matches', () => {
 
     expect(match('Mini match 1')).toHaveTextContent('gpt-test0 : 1claude-test')
     expect(screen.getByRole('group', { name: 'Game 2' })).toHaveTextContent('Aborted, no result')
-    expect(match('Mini match 1')).toHaveTextContent('One Game was aborted and does not count.')
+    expect(match('Mini match 1')).toHaveTextContent('One game was aborted and does not count.')
   })
 
   it('keeps two pairs from the same position apart', async () => {
@@ -176,7 +176,7 @@ describe('Games as rows', () => {
   it('switches to one row per Game and keeps the choice in the address', async () => {
     await openGames(pair)
 
-    await userEvent.click(screen.getByRole('button', { name: 'One row per Game' }))
+    await userEvent.click(screen.getByRole('button', { name: 'One row per game' }))
 
     const rows = await tableRows('Games')
     expect(
@@ -186,7 +186,7 @@ describe('Games as rows', () => {
       ['Game 2', '1', 'claude-test', 'gpt-test won: claude-test tried too many illegal moves'],
     ])
     expect(window.location.search).toBe('?view=rows')
-    expect(screen.getByRole('button', { name: 'One row per Game' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'One row per game' })).toHaveAttribute(
       'aria-pressed',
       'true',
     )

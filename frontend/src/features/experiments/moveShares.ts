@@ -38,3 +38,9 @@ export function classLabel(moveClass: MoveClass): string {
 export function classMark(moveClass: MoveClass): string {
   return MOVE_CLASSES[moveClass].symbol ?? 'Good'
 }
+
+/** The share of `row`'s judged Moves that were best or great, in percent; `null` before one is judged. */
+export function bestOrGreatShare(row: LeaderboardRow): number | null {
+  const shares = moveShares(row)
+  return shares && shares.best + shares.great
+}

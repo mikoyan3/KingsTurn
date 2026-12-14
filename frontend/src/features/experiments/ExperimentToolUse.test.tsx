@@ -51,7 +51,8 @@ function black(change: Partial<Row>): void {
   )
 }
 
-const routineOf = (agent: string) => screen.findByRole('region', { name: agent })
+const routineOf = (agent: string) =>
+  screen.findByRole('region', { name: `The usual routine of ${agent}` })
 
 describe('the heatmap of tool use', () => {
   it('shows the calls per Turn of every offered Tool by its plain name, unused ones too', async () => {
@@ -63,14 +64,14 @@ describe('the heatmap of tool use', () => {
         'Play a move': '1.20',
         'See the board': '0.40',
         'List legal moves': '0.00',
-        'All Tools': '1.60',
+        'All tools': '1.60',
       },
       {
         Agent: BLACK.model,
         'Play a move': '1.00',
         'See the board': '0.00',
         'List legal moves': '0.00',
-        'All Tools': '1.00',
+        'All tools': '1.00',
       },
     ])
   })
@@ -85,7 +86,7 @@ describe('the heatmap of tool use', () => {
       'Play a move': '1.00',
       'See the board': 'not offered',
       'List legal moves': 'not offered',
-      'All Tools': '1.00',
+      'All tools': '1.00',
     })
   })
 
@@ -120,9 +121,9 @@ describe('the heatmap of tool use', () => {
       'Play a move': '—',
       'See the board': '—',
       'List legal moves': '—',
-      'All Tools': '—',
+      'All tools': '—',
     })
-    expect(await routineOf(BLACK.model)).toHaveTextContent('No Turn played yet')
+    expect(await routineOf(BLACK.model)).toHaveTextContent('No turn played yet')
   })
 
   it('is in the closed tile with the three most used Tools', async () => {
@@ -209,14 +210,14 @@ describe('the usual routines', () => {
     open('/tools')
 
     const white = await routineOf(WHITE.model)
-    expect(white).toHaveTextContent('PlayIn 50.0% of its Turns (3 of 6)')
+    expect(white).toHaveTextContent('PlayIn 50.0% of its turns (3 of 6)')
     expect(
-      within(white)
-        .getAllByRole('listitem')
+      within(within(white).getByRole('list', { name: `Other routines of ${WHITE.model}` }))
+        .getAllByRole('listitem', { name: /^Other routine/ })
         .map((item) => item.textContent),
     ).toEqual([
-      'See the board, then play33.3% (2 of 6)',
-      'Have a move rejected 2 times, then play16.7% (1 of 6)',
+      'See the boardthenPlay33.3% (2 of 6)',
+      'Have a move rejected 2 timesthenPlay16.7% (1 of 6)',
     ])
   })
 
@@ -232,9 +233,9 @@ describe('the usual routines', () => {
     open('/tools')
 
     const routine = await routineOf(BLACK.model)
-    expect(routine).toHaveTextContent('Check a square, then test a move 2 times, then play')
-    expect(routine).toHaveTextContent('In 60.0% of its Turns (6 of 10)')
+    expect(routine).toHaveTextContent('Check a squarethenTest a move 2 timesthenPlay')
+    expect(routine).toHaveTextContent('In 60.0% of its turns (6 of 10)')
     expect(routine).toHaveTextContent('Answer without a tool call')
-    expect(routine).toHaveTextContent('Have a move rejected, then call resign')
+    expect(routine).toHaveTextContent('Have a move rejectedthenCall resign')
   })
 })

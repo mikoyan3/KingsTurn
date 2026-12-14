@@ -71,11 +71,11 @@ describe('the opened results tiles', () => {
     const leaderboard = await screen.findByRole('table', { name: 'Leaderboard' })
     for (const header of [
       'Blunders / 100 moves',
-      'Illegal attempts / 100 Turns',
-      'Malformed calls / 100 Turns',
-      'Tool calls / Turn',
+      'Illegal attempts / 100 turns',
+      'Malformed calls / 100 turns',
+      'Tool calls / turn',
       'Cost / move',
-      'Latency / Turn (ms)',
+      'Latency / turn (ms)',
     ]) {
       expect(within(leaderboard).getByRole('columnheader', { name: header })).toBeInTheDocument()
     }
@@ -110,7 +110,7 @@ describe('the opened results tiles', () => {
   it('shows the move-class distribution per Agent with every class named', async () => {
     await openTile('quality')
 
-    const chart = await graph('Move classes per Agent')
+    const chart = await graph('Move classes per agent')
     const legend = within(chart).getByRole('list', { name: 'Legend' })
     for (const name of ['Great move !!', 'Best move ★', 'Blunder ??']) {
       expect(within(legend).getByText(name)).toBeInTheDocument()
@@ -149,7 +149,7 @@ describe('the opened results tiles', () => {
     const legend = within(within(figure).getByRole('list', { name: 'Legend' }))
       .getAllByRole('listitem')
       .map((item) => item.textContent)
-    expect(legend).toEqual(['Agent 3', 'Agent 4', 'Agent 5', 'Agent 6', 'Other Agents'])
+    expect(legend).toEqual(['Agent 3', 'Agent 4', 'Agent 5', 'Agent 6', 'Other agents'])
   })
 
   it('shows Illegal move attempts per 100 Turns in each band of ten moves', async () => {
@@ -174,7 +174,7 @@ describe('the opened results tiles', () => {
 
   it.each([
     ['ahead', ['Head to head']],
-    ['quality', ['Move classes per Agent', 'Illegal move attempts by move number']],
+    ['quality', ['Move classes per agent', 'Illegal move attempts by move number']],
   ] as const)('offers every graph of "%s" as an SVG and a PNG download', async (tile, graphs) => {
     await openTile(tile)
 
@@ -188,7 +188,7 @@ describe('the opened results tiles', () => {
 
   it('leaves Accuracy by game phase and quality against cost off the screen', async () => {
     await openTile('quality')
-    await graph('Move classes per Agent')
+    await graph('Move classes per agent')
 
     expect(screen.queryByText(/phase|quality vs cost/i)).not.toBeInTheDocument()
   })
@@ -264,7 +264,7 @@ describe('the opened results tiles', () => {
       await act(() => vi.advanceTimersByTimeAsync(RESULTS_POLL_MS))
 
       expect(requests).toContain(`GET /api/experiments/${baseline.id}/results`)
-      expect(screen.getByText(/^1 finished Game awaits the Referee/)).toBeInTheDocument()
+      expect(screen.getByText(/^1 finished game awaits the referee/)).toBeInTheDocument()
     })
 
     it('stops re-reading once every finished Game is evaluated', async () => {

@@ -76,9 +76,10 @@ export function ChartFigure({
     >
       <figcaption className="flex flex-col gap-1">
         {finding !== undefined && (
-          <span id={findingId} className="font-medium wrap-anywhere">
+          // Final mix titles each graph with its finding (E11).
+          <h3 id={findingId} className="font-sans text-base font-semibold wrap-anywhere">
             {finding}
-          </span>
+          </h3>
         )}
         <span
           id={titleId}

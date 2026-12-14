@@ -63,7 +63,7 @@ function serveResults(change: Partial<ExperimentResults>): void {
   )
 }
 
-const dots = () => screen.findByRole('figure', { name: /Accuracy of every Game/ })
+const dots = () => screen.findByRole('figure', { name: /Accuracy of every game/ })
 
 describe('the play quality tile in the overview', () => {
   it('shows each Agent’s move classes in words, best play first', async () => {
@@ -102,12 +102,12 @@ describe('the play quality tile in the overview', () => {
   })
 })
 
-describe('the Accuracy of every Game', () => {
+describe('the Accuracy of every game', () => {
   it('is plain numbers below 5 judged Games, each opening its Game', async () => {
     serveGames([...FIVE.slice(0, 4), experimentGame({ id: gameId(9) })])
     await open()
 
-    const numbers = await screen.findByRole('region', { name: 'Accuracy of every Game so far' })
+    const numbers = await screen.findByRole('region', { name: 'Accuracy of every game so far' })
     const [gpt] = within(numbers).getAllByRole('listitem', { name: 'gpt-test' })
     expect(gpt).toHaveTextContent('Accuracy 72.5')
     expect(
@@ -119,7 +119,7 @@ describe('the Accuracy of every Game', () => {
       'href',
       `/games/${gameId(2)}`,
     )
-    expect(screen.queryByRole('figure', { name: /Accuracy of every Game/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('figure', { name: /Accuracy of every game/ })).not.toBeInTheDocument()
   })
 
   it('is a graph titled with who is steadier from 5 judged Games on', async () => {
@@ -128,7 +128,7 @@ describe('the Accuracy of every Game', () => {
 
     const figure = await dots()
     expect(figure).toHaveAccessibleName(
-      'gpt-test is steadier from Game to Game Accuracy of every Game',
+      'gpt-test is steadier from Game to Game Accuracy of every game',
     )
     expect(within(figure).getAllByRole('link')).toHaveLength(10)
   })
@@ -244,7 +244,7 @@ describe('the other graphs of play quality', () => {
 
     expect(
       await screen.findByRole('figure', { name: /^gpt-test blunders more often so far/ }),
-    ).toHaveAccessibleName('gpt-test blunders more often so far Move classes per Agent')
+    ).toHaveAccessibleName('gpt-test blunders more often so far Move classes per agent')
     expect(
       screen.getByRole('figure', { name: /Illegal move attempts by move number$/ }),
     ).toHaveAccessibleName(
@@ -255,7 +255,7 @@ describe('the other graphs of play quality', () => {
   it('mark the move classes in the bars with their symbols', async () => {
     await open()
 
-    const figure = await screen.findByRole('figure', { name: /Move classes per Agent$/ })
+    const figure = await screen.findByRole('figure', { name: /Move classes per agent$/ })
     const bars = figure.querySelector('svg.recharts-surface')
     for (const symbol of ['!!', '★', '?!', '??']) expect(bars).toHaveTextContent(symbol)
   })

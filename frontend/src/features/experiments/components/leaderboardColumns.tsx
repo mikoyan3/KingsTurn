@@ -86,20 +86,20 @@ export const leaderboardColumns: DataTableColumns<LeaderboardRow> = column.colum
   ),
   numberColumn(
     'illegal',
-    'Illegal attempts / 100 Turns',
+    'Illegal attempts / 100 turns',
     (row) => row.illegal_move_attempts_per_100_turns,
     1,
     'lowest',
   ),
   numberColumn(
     'malformed',
-    'Malformed calls / 100 Turns',
+    'Malformed calls / 100 turns',
     (row) => row.malformed_tool_calls_per_100_turns,
     1,
     'lowest',
   ),
   numberColumn('forfeits', 'Forfeits', (row) => row.forfeits, 0, 'lowest'),
-  numberColumn('tool_calls', 'Tool calls / Turn', (row) => row.tool_calls_per_turn, 2, 'highest'),
+  numberColumn('tool_calls', 'Tool calls / turn', (row) => row.tool_calls_per_turn, 2, 'highest'),
   column.accessor(
     (row) => (row.cost_per_move_usd === null ? undefined : Number(row.cost_per_move_usd)),
     {
@@ -115,5 +115,5 @@ export const leaderboardColumns: DataTableColumns<LeaderboardRow> = column.colum
       meta: NUMERIC,
     },
   ),
-  numberColumn('latency', 'Latency / Turn (ms)', (row) => row.latency_per_turn_ms, 0, 'lowest'),
+  numberColumn('latency', 'Latency / turn (ms)', (row) => row.latency_per_turn_ms, 0, 'lowest'),
 ])

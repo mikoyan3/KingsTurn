@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { Experiment, ExperimentResults } from './api.ts'
 import {
+  aheadSentence,
   aheadTitle,
   blundersTitle,
+  costPace,
   costTitle,
   gamesTitle,
   illegalMovesTitle,
@@ -104,6 +106,42 @@ describe('who is ahead', () => {
     // Both are shown as 1550.
     const level = threeAgents([1550.3, 1549.8, 1400], [8, 8, 8])
     expect(aheadTitle(level.experiment, level.results)).toBe('The top ratings are level')
+  })
+
+  it('says why the leader of two is ahead, by the measures it leads, with care below 5 Games', () => {
+    // claude-test leads 2 : 1 and tries fewer illegal moves; gpt-test leads the other measures.
+    expect(aheadSentence(baseline, baselineResults)).toBe(
+      'claude-test tries fewer illegal moves. 3 games is a small sample, so this could still change.',
+    )
+    const better = resultsWith(
+      {
+        accuracy: 80,
+        move_classes: { ...nth(baselineResults.leaderboard, 0).move_classes, great: 9 },
+      },
+      {},
+      record(1, 0, 4),
+    )
+    expect(aheadSentence(baseline, better)).toBe(
+      'claude-test plays more accurately, finds best or great moves more often and tries fewer ' +
+        'illegal moves. Based on 5 games between them.',
+    )
+  })
+
+  it('says when the leader leads no measure, or the score is level', () => {
+    const none = resultsWith({ illegal_move_attempts_per_100_turns: 90 }, {}, record(1, 0, 4))
+    expect(aheadSentence(baseline, none)).toBe(
+      'claude-test wins more games, though not on these measures. Based on 5 games between them.',
+    )
+    expect(aheadSentence(baseline, resultsWith({}, {}, record(0, 1, 0)))).toBe(
+      'The score is level. 1 game is a small sample, so this could still change.',
+    )
+  })
+
+  it('has no sentence before the two have finished a Game, or for three Agents', () => {
+    expect(aheadSentence(baseline, { ...baselineResults, head_to_head: [] })).toBeNull()
+    expect(
+      aheadSentence(threeAgents([1600, 1500, 1400], [8, 4, 4]).experiment, baselineResults),
+    ).toBeNull()
   })
 
   it('is neutral without results, without a Game between the two, and for one Agent', () => {
@@ -263,5 +301,17 @@ describe('Games and cost', () => {
   it('say so when there is nothing yet', () => {
     expect(gamesTitle(fresh)).toBe('No games yet')
     expect(costTitle(fresh)).toBe('Nothing spent yet')
+  })
+
+  it('tell what the games still to play cost at the pace of those played or aborted', () => {
+    // $0.4213 over 3 finished and 1 aborted Game, for 1 queued and 1 running.
+    expect(costPace(baseline)).toBe('At this pace the remaining 2 games cost about $0.21.')
+    expect(costPace(of(4, 1, '0.4'))).toBe('At this pace the remaining game costs about $0.10.')
+  })
+
+  it('tell no pace before a game was paid for, or with none left to play', () => {
+    expect(costPace(of(0, 2, '0'))).toBeNull()
+    expect(costPace(of(4, 0, '0.4'))).toBeNull()
+    expect(costPace(of(4, 2, '0'))).toBeNull()
   })
 })

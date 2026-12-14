@@ -33,7 +33,7 @@ const LIGHT = {
 
 describe('chart export', () => {
   it('writes every theme colour as its light-theme value', () => {
-    const svg = chartSvg(rendered(), { title: 'Move classes per Agent', config, legend: [] })
+    const svg = chartSvg(rendered(), { title: 'Move classes per agent', config, legend: [] })
 
     expect(svg).toContain(`fill="${LIGHT.moveGreat}"`)
     expect(svg).toContain(`stroke="${LIGHT.background}"`)
@@ -50,7 +50,7 @@ describe('chart export', () => {
       document.documentElement.removeAttribute('style')
     })
 
-    const svg = chartSvg(rendered(), { title: 'Move classes per Agent', config, legend: [] })
+    const svg = chartSvg(rendered(), { title: 'Move classes per agent', config, legend: [] })
 
     expect(svg).toContain(`stroke="${LIGHT.moveGood}"`)
     expect(svg).not.toContain('#4a4f6a')
@@ -60,7 +60,7 @@ describe('chart export', () => {
   it('stays light when the dark theme is chosen in the app, with Model colours light too', () => {
     document.documentElement.classList.add('dark')
     const svg = chartSvg(rendered(), {
-      title: 'Move classes per Agent',
+      title: 'Move classes per agent',
       config: { ...config, great: { label: 'gpt-4.1-mini', color: 'var(--model-gpt)' } },
       legend: [],
     })
@@ -70,14 +70,14 @@ describe('chart export', () => {
   })
 
   it('writes its text in the app font', () => {
-    const svg = chartSvg(rendered(), { title: 'Move classes per Agent', config, legend: [] })
+    const svg = chartSvg(rendered(), { title: 'Move classes per agent', config, legend: [] })
 
     expect(svg).toContain("font-family=\"'Hanken Grotesk Variable'")
   })
 
   it('carries the title, the legend and a light background', () => {
     const svg = chartSvg(rendered(), {
-      title: 'Move classes per Agent',
+      title: 'Move classes per agent',
       config,
       legend: [
         { label: 'Great move !!', color: 'var(--move-great)' },
@@ -87,7 +87,7 @@ describe('chart export', () => {
     const exported = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement
     const texts = [...exported.querySelectorAll('text')].map((text) => text.textContent)
 
-    expect(texts).toEqual(['Move classes per Agent', 'Great move !!', 'Good move'])
+    expect(texts).toEqual(['Move classes per agent', 'Great move !!', 'Good move'])
     expect(exported.querySelector('rect')?.getAttribute('fill')).toBe(LIGHT.background)
     expect(exported.getAttribute('xmlns')).toBe('http://www.w3.org/2000/svg')
   })

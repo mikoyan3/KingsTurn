@@ -150,7 +150,7 @@ describe('the scoreboard of three or more Agents', () => {
     await userEvent.click(row(MINI_V1))
 
     await userEvent.click(screen.getByRole('link', { name: '$0.4213 spent so far' }))
-    await screen.findByRole('table', { name: 'Cost by Agent' })
+    await screen.findByRole('table', { name: 'Cost by agent' })
     await userEvent.keyboard('{Escape}')
 
     await screen.findByRole('region', { name: 'Scoreboard' })

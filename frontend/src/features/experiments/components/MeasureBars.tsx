@@ -1,6 +1,6 @@
 import type { ReactElement, ReactNode } from 'react'
 import type { AgentRow } from '../agentRows.ts'
-import { moveShares } from '../moveShares.ts'
+import { bestOrGreatShare } from '../moveShares.ts'
 import type { LeaderboardRow } from '../api.ts'
 import { Term } from '@/shared/components/Term.tsx'
 
@@ -35,7 +35,7 @@ const MEASURES: readonly Measure[] = [
   {
     key: 'best-or-great',
     label: 'Best or great moves',
-    value: bestOrGreat,
+    value: bestOrGreatShare,
     format: percent,
     scale: 100,
     fixed: true,
@@ -66,12 +66,6 @@ const MEASURES: readonly Measure[] = [
     format: (value) => `${value.toFixed(1)} s`,
   },
 ]
-
-/** The share of `row`'s judged Moves that were best or great; `null` before one is judged. */
-function bestOrGreat(row: LeaderboardRow): number | null {
-  const shares = moveShares(row)
-  return shares && shares.best + shares.great
-}
 
 /**
  * Final mix's measures of two Agents in the closed "who is ahead" tile (E6, research design

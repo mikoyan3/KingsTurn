@@ -4,11 +4,12 @@
  * {@link FEW_GAMES} Games a title says "so far"; where a number it needs is missing, it is neutral.
  */
 import type { Experiment, ExperimentResults, HeadToHead, LeaderboardRow } from './api.ts'
+import { bestOrGreatShare } from './moveShares.ts'
 import { couldOnlyPlay } from './offeredTools.ts'
 import { gameCount } from './status.ts'
 import type { TileSlug } from './tiles.ts'
 import { EVEN_ACCURACY_GAP } from '@/shared/lib/evenlyMatched.ts'
-import { formatNumber, formatSpend } from '@/shared/lib/format.ts'
+import { formatNumber, formatSpend, formatUsd } from '@/shared/lib/format.ts'
 import { unreachable } from '@/shared/lib/unreachable.ts'
 import { agentName, modelName, type AgentNaming } from '@/shared/lib/modelNames.ts'
 
@@ -117,6 +118,76 @@ export function aheadTitle({ agents }: Experiment, results: ExperimentResults | 
       : 'The top ratings are level',
     ratings.games,
   )
+}
+
+/** Shares of best or great Moves closer than this, in percentage points, count as even. */
+const EVEN_SHARE_GAP = 1
+
+/** The measures of §33.11 that can say why the leader of two is ahead, in the words of a sentence. */
+const REASONS: readonly {
+  readonly words: string
+  readonly value: (row: LeaderboardRow) => number | null
+  readonly evenGap: number
+  readonly lowerIsBetter?: true
+}[] = [
+  { words: 'plays more accurately', value: (row) => row.accuracy, evenGap: EVEN_ACCURACY_GAP },
+  {
+    words: 'finds best or great moves more often',
+    value: bestOrGreatShare,
+    evenGap: EVEN_SHARE_GAP,
+  },
+  {
+    words: 'tries fewer illegal moves',
+    value: (row) => row.illegal_move_attempts_per_100_turns,
+    evenGap: EVEN_RATE_GAP,
+    lowerIsBetter: true,
+  },
+]
+
+/**
+ * The sentence under the opened "who is ahead" of two Agents (E11, §33.11): which measures the leader
+ * by score leads, and how much the score rests on. `null` before the two have finished a Game, and
+ * for any other number of Agents.
+ */
+export function aheadSentence({ agents }: Experiment, results: ExperimentResults): string | null {
+  const [first, second, ...others] = agents
+  if (!first || !second || others.length > 0) return null
+  const record = recordBetween(results, first.id, second.id)
+  if (!record) return null
+  const games = record.wins + record.draws + record.losses
+  const sample =
+    games < FEW_GAMES
+      ? `${countOf(games, 'game')} is a small sample, so this could still change.`
+      : `Based on ${countOf(games, 'game')} between them.`
+  if (record.wins === record.losses) return `The score is level. ${sample}`
+  const [leader, other] = record.wins > record.losses ? [first, second] : [second, first]
+  const rowOf = (id: string) => results.leaderboard.find((row) => row.agent.id === id)
+  const leaderRow = rowOf(leader.id)
+  const otherRow = rowOf(other.id)
+  const reasons = REASONS.filter(({ value, evenGap, lowerIsBetter }) => {
+    const own = leaderRow && value(leaderRow)
+    const theirs = otherRow && value(otherRow)
+    if (own === undefined || own === null || theirs === undefined || theirs === null) return false
+    const lead = lowerIsBetter ? theirs - own : own - theirs
+    return lead > 0 && lead >= evenGap
+  }).map(({ words }) => words)
+  const name = shortName(leader, agents)
+  const why =
+    reasons.length === 0
+      ? `${name} wins more games, though not on these measures.`
+      : `${name} ${listed(reasons)}.`
+  return `${why} ${sample}`
+}
+
+/** "1 game", "3 games". */
+function countOf(count: number, noun: string): string {
+  return `${formatNumber(count)} ${noun}${count === 1 ? '' : 's'}`
+}
+
+/** "a", "a and b", "a, b and c". */
+function listed(parts: readonly string[]): string {
+  const last = parts.at(-1) ?? ''
+  return parts.length < 2 ? last : `${parts.slice(0, -1).join(', ')} and ${last}`
 }
 
 /** "Games": how many of the Experiment's Games have a result. */
@@ -262,6 +333,21 @@ export function costTitle({ games, spend_usd }: Experiment): string {
   const spend = Number(spend_usd)
   if (spend === 0) return 'Nothing spent yet'
   return withCare(`${formatSpend(spend)} spent`, games.finished)
+}
+
+/**
+ * The sentence under the opened "Cost" (E11): what the Games still queued or running will cost at the
+ * average of those paid for so far, finished or aborted. `null` with nothing to go on or to play.
+ */
+export function costPace({ games, spend_usd }: Experiment): string | null {
+  const spend = Number(spend_usd)
+  const paid = games.finished + games.aborted
+  const remaining = games.queued + games.running
+  if (spend === 0 || paid === 0 || remaining === 0) return null
+  const about = formatUsd((spend / paid) * remaining)
+  return remaining === 1
+    ? `At this pace the remaining game costs about ${about}.`
+    : `At this pace the remaining ${formatNumber(remaining)} games cost about ${about}.`
 }
 
 /** "more" of two Agents, "most" of three or more. */

@@ -17,7 +17,7 @@ type MoveNumber = LeaderboardRow['illegal_move_attempts_by_move_number'][number]
 
 const BAND_MOVES = 10
 const MAX_OWN_LINES = 4
-const OTHER = { name: 'Other Agents', colour: 'var(--chart-5)' }
+const OTHER = { name: 'Other agents', colour: 'var(--chart-5)' }
 /** Lines of one colour differ in their dashes: an Experiment can have many Agents of one Model. */
 const DASHES = ['none', '7 4', '2 4', '10 3 2 3', '4 2']
 
@@ -56,7 +56,7 @@ export function IllegalByMoveChart({
     <ChartFigure
       title="Illegal move attempts by move number"
       finding={finding}
-      note="Per 100 Turns, in bands of 10 moves."
+      note="Per 100 turns, in bands of 10 moves."
       className={className}
       config={config}
       legend={series.map(({ label, color, dash }) => ({ label, color, dash }))}
@@ -88,7 +88,7 @@ export function IllegalByMoveChart({
             tickLine={false}
             width={48}
             label={{
-              value: 'Illegal attempts / 100 Turns',
+              value: 'Illegal attempts / 100 turns',
               angle: -90,
               position: 'insideLeft',
               fill: AXIS_TITLE.fill,

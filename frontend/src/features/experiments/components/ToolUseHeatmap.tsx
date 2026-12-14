@@ -41,14 +41,14 @@ export function ToolUseHeatmap({
   size: 'tile' | 'full'
 }>): ReactElement {
   if (tools.length === 0) {
-    return <p className="text-sm text-muted-foreground">No Agent called a Tool.</p>
+    return <p className="text-sm text-muted-foreground">No agent called a tool.</p>
   }
   const largest = Math.max(
     ...rows.flatMap(({ row }) => tools.map((tool) => callRate(row, tool) ?? 0)),
   )
   const cell = size === 'tile' ? 'px-1 py-3.5' : 'px-1.5 py-2'
   const head = cn(
-    size === 'tile' ? 'px-1 py-0.5 text-sm' : 'px-1.5 py-2 text-xs',
+    size === 'tile' ? 'px-1 py-0.5 text-sm' : 'px-1.5 py-2 text-sm',
     'h-auto text-center align-bottom font-normal whitespace-normal',
   )
   return (
@@ -74,7 +74,7 @@ export function ToolUseHeatmap({
           ))}
           {size === 'full' && (
             <TableHead scope="col" className={head}>
-              All Tools
+              All tools
             </TableHead>
           )}
         </TableRow>

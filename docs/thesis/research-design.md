@@ -1751,6 +1751,14 @@ Final mix the look, and the stories and the research design keep the rest.
 **Rejected:** only what Final mix draws (drops stories 49, 51, 57 and the measures §11.11 and §20 rely on); the built
 tiles as they are (not the chosen look).
 
+**As built (#258, product design §11.25):** Final mix's two sentences come from fixed rules, like every finding.
+"Who is ahead" names the measures of §33.11 that the leader by score leads, each by at least the even gaps the tile
+titles use, and says "N games is a small sample, so this could still change" below 5 Games. "Cost" gives what the
+queued and running Games cost at the average of those paid for so far (finished and aborted), and nothing without
+both. The opened Games cards keep the board library (this section, §33.17) rather than thumbnails. Rejected: a
+model-written explanation (not reproducible); a pace from the Price table (the reader cannot check it against the
+spend shown).
+
 ### 33.16 Where Final mix meets the accessibility rules, the rules keep their effect
 
 **Decision:**

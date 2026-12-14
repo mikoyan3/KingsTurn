@@ -1,10 +1,11 @@
 import { isKnownTool, SUBMIT_MOVE, toolName } from '@/shared/lib/toolNames.ts'
 
 /**
- * One Turn's tool calls as a sentence: "Check a square, then test a move 2 times, then play". A
- * legal move ends the Turn, so a submitted move with a call after it was rejected.
+ * One Turn's tool calls as steps, each one a chip on screen joined by "then" (E11): "Check a square",
+ * "Test a move 2 times", "Play". A legal move ends the Turn, so a submitted move with a call after it
+ * was rejected. A Turn without a call is one step that says so.
  */
-export function routineText(calls: readonly string[]): string {
+export function routineSteps(calls: readonly string[]): readonly string[] {
   const steps: { text: string; times: number }[] = []
   calls.forEach((tool, index) => {
     const text = stepText(tool, index === calls.length - 1)
@@ -12,11 +13,11 @@ export function routineText(calls: readonly string[]): string {
     if (last?.text === text) last.times += 1
     else steps.push({ text, times: 1 })
   })
-  if (steps.length === 0) return 'Answer without a tool call'
-  const sentence = steps
-    .map(({ text, times }) => (times > 1 ? `${text} ${String(times)} times` : text))
-    .join(', then ')
-  return sentence.charAt(0).toUpperCase() + sentence.slice(1)
+  if (steps.length === 0) return ['Answer without a tool call']
+  return steps.map(({ text, times }) => {
+    const step = times > 1 ? `${text} ${String(times)} times` : text
+    return step.charAt(0).toUpperCase() + step.slice(1)
+  })
 }
 
 function stepText(tool: string, isLast: boolean): string {

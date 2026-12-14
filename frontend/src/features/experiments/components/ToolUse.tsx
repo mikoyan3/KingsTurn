@@ -32,9 +32,9 @@ export function ToolUse({
         </div>
       ) : (
         <div className="flex flex-col gap-3">
-          <p className="text-sm text-muted-foreground">
-            Calls of each Tool per Turn. A stronger colour means more calls. Calls skipped after the
-            Move are not counted.
+          <p className="text-muted-foreground">
+            How many times each tool is used per turn. Brighter means more. Calls skipped after the
+            move are not counted.
           </p>
           <ToolUseHeatmap
             rows={rows}

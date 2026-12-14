@@ -7,6 +7,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- The opened Experiment tiles in Final mix's look (#258, research design §33.11, §33.15): a 42px round close beside
+  the finding. "Who is ahead" between two Agents says why in a sentence, shows the score at 100px and the measure
+  bars, then the win/draw/loss bar and the full leaderboard. Mini match cards put each Agent's piece and points
+  above and below its board, then the ending. Each play-quality graph has its finding as a heading. Tool use shows
+  each Agent's usual routine as steps joined by "then", and the other routines as smaller rows. Cost says what the
+  remaining games cost at this pace, then a 16px meter and a bar per Agent before the tables. Words in sentence case.
 - The Experiment overview in Final mix's look (#257, research design §33.9, §33.11): a title row with the name,
   "Watch game N" while a Game runs, "Agents and setups" and "Play more games"; the status, Opening suite and "Download
   export bundle" in the drawer; the tiles on Final mix's twelve-column grid with finding-only titles; "who is ahead"

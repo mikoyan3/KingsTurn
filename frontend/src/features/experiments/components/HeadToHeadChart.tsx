@@ -41,7 +41,7 @@ export function HeadToHeadChart({
   return (
     <ChartFigure
       title="Head to head"
-      note="Games between each two Agents: the wins of the first on the left, draws, the wins of the second on the right."
+      note="Games between each two agents: the wins of the first on the left, draws, the wins of the second on the right."
       config={config}
       legend={[
         ...[...agents.values()].map(({ name, colour }) => ({
