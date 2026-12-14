@@ -7,6 +7,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- The Experiment overview in Final mix's look (#257, research design §33.9, §33.11): a title row with the name,
+  "Watch game N" while a Game runs, "Agents and setups" and "Play more games"; the status, Opening suite and "Download
+  export bundle" in the drawer; the tiles on Final mix's twelve-column grid with finding-only titles; "who is ahead"
+  between two Agents as measure bars growing from the centre (accuracy, best or great moves, illegal tries per 100
+  turns, thinking time per move); the two latest mini matches with their positions and endings in words; 24px
+  move-class bars keeping their symbols; the heatmap in one blue; a white cost meter; "73% accuracy" and "3 games
+  played" on the scoreboard. Words in sentence case.
 - Compare in Final mix's look (#259, research design §33.12, §33.21): the choices as Final mix's buttons ("GPT,
   native-bare-v1" with a colour dot, white when chosen) grouped under each Experiment, newest first; removing the
   second-to-last choice is refused with the toast "Keep at least 2 to compare". Two panes: "How they played" as bar

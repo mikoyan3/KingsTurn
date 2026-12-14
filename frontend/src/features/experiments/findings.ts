@@ -114,7 +114,7 @@ export function aheadTitle({ agents }: Experiment, results: ExperimentResults | 
   return withCare(
     ratings.leader
       ? `${shortName(ratings.leader.agent, agents)} is ahead`
-      : 'The top Ratings are level',
+      : 'The top ratings are level',
     ratings.games,
   )
 }
@@ -122,9 +122,9 @@ export function aheadTitle({ agents }: Experiment, results: ExperimentResults | 
 /** "Games": how many of the Experiment's Games have a result. */
 export function gamesTitle({ games }: Experiment): string {
   const total = gameCount(games)
-  if (total === 0) return 'No Games yet'
+  if (total === 0) return 'No games yet'
   return withCare(
-    `${formatNumber(games.finished)} of ${formatNumber(total)} Games played`,
+    `${formatNumber(games.finished)} of ${formatNumber(total)} games played`,
     games.finished,
   )
 }
@@ -241,7 +241,7 @@ export function attemptRate(plays: LeaderboardRow['illegal_move_attempts_by_move
 export function toolsTitle(experiment: Experiment, results: ExperimentResults | undefined): string {
   const neutral = 'Tool use'
   if (!results) return neutral
-  if (couldOnlyPlay(experiment)) return 'The Agents could only play a move'
+  if (couldOnlyPlay(experiment)) return 'The agents could only play a move'
   const { agents } = experiment
   const calls = comparison(
     results.leaderboard,
@@ -251,8 +251,8 @@ export function toolsTitle(experiment: Experiment, results: ExperimentResults | 
   if (!calls) return neutral
   return withCare(
     calls.leader
-      ? `${shortName(calls.leader.agent, agents)} makes ${more(results)} tool calls per Turn`
-      : 'Tool calls per Turn are about even',
+      ? `${shortName(calls.leader.agent, agents)} makes ${more(results)} tool calls per turn`
+      : 'Tool calls per turn are about even',
     calls.games,
   )
 }

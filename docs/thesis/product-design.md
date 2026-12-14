@@ -1237,6 +1237,57 @@ the Move it is about, and "See the match" leads to the Agents and their setups.
 - **A `Term` on "match"** in "See the match": a link cannot hold the tooltip's button (§33.6, as built in #252).
 - **A second h1** beside a hidden "Home": one h1 per page, the headline, as in Final mix.
 
+### 11.24 The Experiment overview in Final mix's look, as built (#257)
+
+Rows E1–E10 of the Final mix comparison (`docs/reviews/2026-12-13-final-mix-diff.md`) and research design §33.9,
+§33.11, §33.16, §33.17. The opened tiles are #258.
+
+**Decision:**
+
+- **Scoreboard (E1):** under each Model "73% accuracy" (the Accuracy rounded, Final mix's words), under the score
+  "3 games played". The setup is named before the accuracy only when both Agents play the same Model.
+- **Title row (E2, §33.9):** the name as the page's h1 (30px, §33.4), nothing under it; at the right "Watch game N"
+  (an outline link to the Game viewer) only while a Game of the Experiment is running, "Agents and setups", and the
+  main "Play more games", which opens the Games tile with the queue form and its estimate. The drawer starts with the
+  status (a `Term` for Experiment status) and the Opening suite, then the Agents table, and ends with "Download export
+  bundle".
+- **Grid (E3):** twelve columns, gap 20px; who is ahead in columns 1–4 down both rows, Games 5–8 and play quality 9–12
+  above, tool use 5–10 and cost 11–12 below; rows `minmax(280px, 52svh − 187px)` and `minmax(245px, 48svh − 187px)`,
+  290px and 280px in a window under 800px tall. Two columns on a tablet, one on a phone, as before.
+- **Tile heading and body (E4, E5):** the finding alone as the h2 (the topic stays the group's accessible name), the
+  open icon at 19px with a 1.8 stroke; the heading keeps the app's 20px/600 rather than Final mix's 21px/650 (§33.4); the body centred in the space the heading leaves (the Games tile spaces its
+  matches evenly).
+- **Who is ahead, two Agents (E6, §33.11):** a legend (a 10px square and the name at each side), then four measures,
+  each a centred label over two 12px bars growing outwards from the centre with the number at the outer end:
+  Accuracy (%), best or great moves (% of judged moves), illegal tries per 100 turns (a `Term` for Illegal move
+  attempt) and average thinking time per move (seconds, one decimal). Accuracy and the share are drawn out of 100;
+  the other two against the larger value, but at least 10 illegal tries per 100 turns and 1 s, so that a tiny gap
+  (0.1 against 0) does not fill a bar. The win bar and the Ratings moved to the opened tile. Three or more
+  Agents: unchanged (§11.8).
+- **Games (E7, §33.17):** the two latest started mini matches, newest first, each under "Mini match N" (or "Single
+  game") with the score at the right in Barlow 25px; then per Game the 52px picture of its position beside its ending
+  in words ("Llama 3.3 won by checkmate", the app's 14px rather than Final mix's 13px, §33.4; two lines at most), which links to the Game viewer as "Game 19: …",
+  and its 24px advantage line.
+- **Play quality (E8, §33.16):** per Agent its name (14px, §33.4) and a 24px bar of parts 2px apart with 3px corners, the
+  class symbols kept on the parts; under both a key of 10px squares in Final mix's words with the symbols ("Great !!",
+  "Inaccurate ?!", a `Term` for Inaccuracy). The Accuracy left the tile: it is on the scoreboard.
+- **Tool use (E9):** the heatmap's cells stand 3px apart with 6px corners, 14px/600, tinted in GPT's blue
+  (a token of its own, `--heatmap`, `#5f82f5` in dark and `#3a5fdc` in light, so a change of the Model colour does not
+  restyle it by accident) from 10% to 50% by their share of the largest rate, in the opened tile too (§33.15); a Tool not
+  offered and never called has no tint. "Uses per turn" under it is a `Term` for Tool calls per Turn.
+- **Cost (E10):** the 10px meter fills in the text colour (white in the dark theme) on a 12% track of it, with
+  "0.1% of the $10.00 spending cap".
+- **Words** in sentence case (§33.3): the tile findings ("3 of 6 games played", "makes more tool calls per turn"), the
+  next steps before a result ("No games yet. Play games in pairs: …", "Play games", "New experiment"), "Loading the
+  experiment…".
+
+**Why:** §33.9 and §33.11: Final mix's look, with stories 47, 55 and 56 kept in the drawer, the queue form and the
+opened tile.
+
+**Rejected:** a second queue form in a dialog behind "Play more games" (two copies of one form); the setup always on
+the scoreboard (Final mix leaves it out, and the drawer has it); a common scale for all four measures (illegal tries
+and seconds have no ceiling).
+
 ### 11.26 Compare in Final mix's look, as built (#259)
 
 Rows P of the Final mix comparison (`docs/reviews/2026-12-13-final-mix-diff.md`) and research design §33.12 and

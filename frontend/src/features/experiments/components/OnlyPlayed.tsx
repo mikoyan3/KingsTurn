@@ -4,7 +4,7 @@ import type { ReactElement } from 'react'
 export function OnlyPlayed(): ReactElement {
   return (
     <p className="text-sm text-muted-foreground">
-      No other Tool was offered, so there is no tool use to compare.
+      No other tool was offered, so there is no tool use to compare.
     </p>
   )
 }

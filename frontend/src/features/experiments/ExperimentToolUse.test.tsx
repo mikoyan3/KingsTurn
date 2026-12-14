@@ -138,7 +138,7 @@ describe('the heatmap of tool use', () => {
         .getAllByRole('columnheader')
         .map((header) => header.textContent),
     ).toEqual(['Agent', 'Play a move', 'See the board', 'Test a move'])
-    expect(within(tile).getByText('Calls per Turn, and 3 more Tools')).toBeInTheDocument()
+    expect(tile).toHaveTextContent('Uses per turn, and 3 more tools')
   })
 })
 
@@ -187,9 +187,9 @@ describe('when no Agent had a Tool besides playing a move', () => {
 
     const tile = await screen.findByRole('group', { name: 'Tool use' })
     expect(
-      await within(tile).findByRole('link', { name: 'The Agents could only play a move' }),
+      await within(tile).findByRole('link', { name: 'The agents could only play a move' }),
     ).toBeInTheDocument()
-    expect(within(tile).getByText(/No other Tool was offered/)).toBeInTheDocument()
+    expect(within(tile).getByText(/No other tool was offered/)).toBeInTheDocument()
     expect(within(tile).queryByRole('table')).not.toBeInTheDocument()
   })
 
@@ -197,7 +197,7 @@ describe('when no Agent had a Tool besides playing a move', () => {
     offer(BARE, BARE)
     open('/tools')
 
-    expect(await screen.findByText(/No other Tool was offered/)).toBeInTheDocument()
+    expect(await screen.findByText(/No other tool was offered/)).toBeInTheDocument()
     expect(screen.getByText('Called without being offered: See the board.')).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(await routineOf(BLACK.model)).toHaveTextContent('Play')

@@ -27,39 +27,59 @@ export function OverviewTiles(content: Readonly<TileContent>): ReactElement {
   return (
     <ul
       aria-label="Overview"
-      className="grid gap-5 md:grid-cols-2 lg:min-h-[calc(100svh-21rem)] lg:grid-cols-3 lg:grid-rows-2"
+      // Final mix's grid (E3): twelve columns, who is ahead down both rows at the left.
+      className="grid gap-5 md:grid-cols-2 lg:grid-cols-12 lg:grid-rows-[minmax(280px,calc(52svh-187px))_minmax(245px,calc(48svh-187px))] lg:[@media(max-height:800px)]:grid-rows-[290px_280px]"
     >
       {tiles.map(({ slug, topic, title }) => (
-        <li key={slug} className={cn('min-w-0', slug === 'ahead' && 'md:row-span-2')}>
+        <li key={slug} className={cn('min-w-0', AREAS[slug])}>
           <ViewTransition name={`experiment-${slug}`} update="none">
             <div
               role="group"
               aria-label={topic}
-              className="glass-panel panel-hover relative flex h-full flex-col gap-4 p-5.5 has-[h2_a:focus-visible]:outline-3 has-[h2_a:focus-visible]:outline-offset-2 has-[h2_a:focus-visible]:outline-focus"
+              className="glass-panel panel-hover relative flex h-full flex-col gap-3 overflow-hidden p-5.5 has-[h2_a:focus-visible]:outline-3 has-[h2_a:focus-visible]:outline-offset-2 has-[h2_a:focus-visible]:outline-focus"
             >
-              <div className="flex items-start gap-3">
-                <div className="min-w-0 flex-1">
-                  {title !== topic && <p className="text-sm text-muted-foreground">{topic}</p>}
-                  <h2 className="text-xl font-semibold wrap-anywhere">
-                    {/* Covers the whole tile, so it is one large link named by its finding. */}
-                    <OpenTileLink
-                      slug={slug}
-                      id={tileLinkId(slug)}
-                      className="outline-none after:absolute after:inset-0"
-                    >
-                      {title}
-                    </OpenTileLink>
-                  </h2>
-                </div>
-                <Maximize2 aria-hidden="true" className="mt-1 size-4 shrink-0 opacity-60" />
+              <div className="flex items-start gap-2.5">
+                {/* The finding alone (E4); the topic names the tile for assistive technology. */}
+                <h2 className="min-w-0 flex-1 text-xl font-semibold wrap-anywhere">
+                  {/* Covers the whole tile, so it is one large link named by its finding. */}
+                  <OpenTileLink
+                    slug={slug}
+                    id={tileLinkId(slug)}
+                    className="outline-none after:absolute after:inset-0"
+                  >
+                    {title}
+                  </OpenTileLink>
+                </h2>
+                <Maximize2
+                  aria-hidden="true"
+                  strokeWidth={1.8}
+                  className="mt-0.5 size-[19px] shrink-0 opacity-60"
+                />
               </div>
-              <TileBody slug={slug} {...content} />
+              {/* Final mix's `.fill`: the body centred in the space the heading leaves (E5). */}
+              <div
+                className={cn(
+                  'flex min-h-0 flex-1 flex-col',
+                  slug === 'games' ? 'justify-evenly' : 'justify-center-safe',
+                )}
+              >
+                <TileBody slug={slug} {...content} />
+              </div>
             </div>
           </ViewTransition>
         </li>
       ))}
     </ul>
   )
+}
+
+/** Where each tile sits in Final mix's twelve columns (E3); two columns on a tablet. */
+const AREAS: Readonly<Record<TileSlug, string>> = {
+  ahead: 'md:row-span-2 lg:col-span-4 lg:row-span-2',
+  games: 'lg:col-span-4',
+  quality: 'lg:col-span-4',
+  tools: 'lg:col-span-6',
+  cost: 'lg:col-span-2',
 }
 
 function TileBody({

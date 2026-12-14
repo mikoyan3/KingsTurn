@@ -18,6 +18,36 @@ Entry template:
 
 ---
 
+## 2026-12-14 — The Experiment overview in Final mix's look (#257, spec #207)
+
+**Built:** the overview's title row as Final mix's (the name, "Watch game N" while a Game runs, "Agents and setups",
+"Play more games"), with the status, Opening suite and Export bundle moved into the drawer; the tiles on Final mix's
+twelve-column grid with finding-only titles and centred bodies; "who is ahead" between two Agents as four measures in
+bars growing out from the centre; the two latest mini matches with their pictures and endings in words; the
+move-class bars at 24px with the symbols kept; the heatmap in GPT's blue; the cost meter in the text colour; the
+scoreboard saying "73% accuracy" and "3 games played". Product design §11.24 has the details.
+
+**Why this way:** research design §33.9, §33.11, §33.16, §33.17 and rows E1–E10 of the Final mix review. "Play more
+games" opens the Games tile, where the existing queue form shows the estimate before anything is queued (story 55):
+one form in one place instead of a second copy in a dialog.
+
+**Surprises / problems:**
+
+- **Final mix leaves the setup off the scoreboard.** With two Agents of the same Model the two sides would read the
+  same, so the setup is named only then ("baseline v1 · 73% accuracy"). Recorded in research design §33.9.
+- **The closed Games tile had links named "Game 1".** Final mix shows the ending in words and no link; the ending is
+  now the link, with "Game 1:" as screen-reader text before it, the same trailing-space trap as #255.
+- **The measure bars need a scale.** Accuracy and the share of best or great moves are out of 100; illegal tries and
+  thinking time have no ceiling, so their longer bar is the larger of the two values.
+- **Local data.** The dev database had no finished Games; the overview was checked at 1440×900 against the fake-Model
+  e2e stack (20 Games, no tile clipped), until that stack was torn down mid-check.
+
+**AI-assisted development notes:** `/implement` with `/tdd`: `ExperimentFinalMix.test.tsx` (12 tests) was written red
+first through the rendered app (MSW, by role and label); the older overview tests moved to the new words and places.
+Built in a git worktree off `main`, since the main checkout held the uncommitted work of #256.
+
+**Open questions:** the fake Model's thinking time rounds to "0.0 s"; real Models take seconds, so one decimal stays.
+The opened tiles (#258) still use the old words in places ("Calls per Turn", the queue form's "Queue Game pairs").
 ## 2026-12-14 — Compare in Final mix's look (#259, spec #207)
 
 **Built:** Compare's choices as Final mix's buttons grouped under each Experiment, newest first; the toast "Keep at

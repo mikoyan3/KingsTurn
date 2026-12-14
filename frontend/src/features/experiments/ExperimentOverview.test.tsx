@@ -41,9 +41,9 @@ describe('the overview of an Experiment', () => {
 
     const findings = {
       'Who is ahead': 'claude-test is ahead so far',
-      Games: '3 of 6 Games played so far',
+      Games: '3 of 6 games played so far',
       'Play quality': 'gpt-test plays more accurately so far',
-      'Tool use': 'gpt-test makes more tool calls per Turn so far',
+      'Tool use': 'gpt-test makes more tool calls per turn so far',
       Cost: '$0.4213 spent so far',
     }
     await screen.findByRole('link', { name: findings['Who is ahead'] })
@@ -59,18 +59,19 @@ describe('the overview of an Experiment', () => {
     expect(await within(scoreboard).findByText('1 : 2')).toBeInTheDocument()
     const white = within(scoreboard).getByRole('group', { name: WHITE.name })
     expect(white).toHaveTextContent(WHITE.model)
-    expect(white).toHaveTextContent('baseline v1')
-    expect(white).toHaveTextContent('72.5 Accuracy')
+    expect(white).toHaveTextContent('73% accuracy')
+    // Each plays another Model: the setup is in the drawer, not on the scoreboard (#257).
+    expect(white).not.toHaveTextContent('baseline v1')
   })
 
-  it('shows the record of the two as a bar with its numbers in words', async () => {
+  it('names each setup on the scoreboard when both Agents play the same Model', async () => {
+    serveExperiment({
+      agents: baseline.agents.map((agent) => ({ ...agent, model: WHITE.model })),
+    })
     open(OVERVIEW)
-    await screen.findByRole('link', { name: 'claude-test is ahead so far' })
 
-    const bars = within(tile('Who is ahead')).getByRole('list', { name: 'Head to head' })
-    expect(within(bars).getByRole('listitem')).toHaveTextContent(
-      'gpt-testclaude-test1 win0 draws2 wins',
-    )
+    const scoreboard = await screen.findByRole('region', { name: 'Scoreboard' })
+    expect(await within(scoreboard).findByText('baseline v1 · 73% accuracy')).toBeInTheDocument()
   })
 
   it('mentions the Games that await the Referee', async () => {
@@ -87,7 +88,7 @@ describe('the overview of an Experiment', () => {
   it('links the Games played last to the Game viewer', async () => {
     open(OVERVIEW)
 
-    const link = await screen.findByRole('link', { name: 'Game 1' })
+    const link = await screen.findByRole('link', { name: /^Game 1:/ })
 
     expect(link).toHaveAttribute('href', `/games/${nth(baselineGames, 0).id}`)
   })
@@ -133,7 +134,7 @@ describe('the overview of an Experiment', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The results could not be loaded')
     expect(within(tile('Who is ahead')).getByRole('heading')).toHaveTextContent('Who is ahead')
-    expect(await screen.findByRole('link', { name: 'Game 1' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: /^Game 1:/ })).toBeInTheDocument()
   })
 
   it('shows the Agents and their setups on request', async () => {
@@ -152,15 +153,13 @@ describe('an Experiment without finished Games', () => {
   const none = { queued: 0, running: 0, finished: 0, aborted: 0 }
   const idle = { status: 'new', spend_usd: '0' } as const
 
-  it('says to queue Game pairs, and leads to the form', async () => {
+  it('says to play games, and leads to the form', async () => {
     serveExperiment({ ...idle, games: none })
     open(OVERVIEW)
 
-    expect(await screen.findByText(/^No Games yet\. Queue Game pairs/)).toBeInTheDocument()
+    expect(await screen.findByText(/^No games yet\. Play games in pairs/)).toBeInTheDocument()
     expect(screen.getByText('No score between them yet')).toBeInTheDocument()
-    await userEvent.click(
-      within(tile('Who is ahead')).getByRole('link', { name: 'Queue Game pairs' }),
-    )
+    await userEvent.click(within(tile('Who is ahead')).getByRole('link', { name: 'Play games' }))
 
     expect(await screen.findByRole('form', { name: 'Queue Game pairs' })).toBeInTheDocument()
   })
@@ -170,7 +169,7 @@ describe('an Experiment without finished Games', () => {
     open(OVERVIEW)
 
     expect(
-      await screen.findByText('Results appear here once the first Game has finished.'),
+      await screen.findByText('Results appear here once the first game has finished.'),
     ).toBeInTheDocument()
   })
 
@@ -178,15 +177,15 @@ describe('an Experiment without finished Games', () => {
     serveExperiment({ ...idle, status: 'idle', games: { ...none, aborted: 2 } })
     open(OVERVIEW)
 
-    expect(await screen.findByText(/^Every Game was aborted/)).toBeInTheDocument()
+    expect(await screen.findByText(/^Every game was aborted/)).toBeInTheDocument()
   })
 
   it('says that a single Agent needs an opponent', async () => {
     open(`/experiments/${fresh.id}`)
 
-    expect(await screen.findByText(/needs at least two Agents/)).toBeInTheDocument()
+    expect(await screen.findByText(/needs at least two agents/)).toBeInTheDocument()
     expect(
-      within(tile('Who is ahead')).getByRole('link', { name: 'New Experiment' }),
+      within(tile('Who is ahead')).getByRole('link', { name: 'New experiment' }),
     ).toHaveAttribute('href', '/experiments/new')
   })
 })

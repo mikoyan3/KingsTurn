@@ -9,8 +9,8 @@ import { expect, test, type Page } from '@playwright/test'
 async function queueGamePair(page: Page, experiment: string): Promise<void> {
   await page.goto('/experiments')
   await page.getByRole('link', { name: experiment }).click()
-  // In the header; a new Experiment also has one in its first tile.
-  await page.getByRole('link', { name: 'Queue Game pairs' }).first().click()
+  // In the title row (#257).
+  await page.getByRole('link', { name: 'Play more games' }).click()
   await page.getByRole('button', { name: 'Queue Game pairs' }).click()
   await expect(page.getByText('Queued 2 Games.')).toBeVisible()
 }
@@ -200,9 +200,13 @@ test('an Experiment fits a laptop window, and its tiles open and close', async (
   await queueGamePair(page, 'Slice 1: native-bare-v2 baseline')
   await page.getByRole('link', { name: 'Back to overview' }).click()
   const overview = page.getByRole('list', { name: 'Overview' })
-  // Both Games judged: the tiles then show the most.
-  await expect(overview.getByRole('list', { name: 'Move classes' })).toContainText(/Accuracy \d/)
-  await expect(overview.getByRole('link', { name: /^Game \d+$/ })).not.toHaveCount(0)
+  // Both Games judged: the tiles then show the most (#257: the Accuracy is among the measures).
+  await expect(overview.getByRole('list', { name: 'Measures' })).toContainText(/Accuracy.*\d+%/)
+  await expect(
+    overview.getByRole('list', { name: 'Move classes', exact: true }).getByRole('img'),
+  ).not.toHaveCount(0)
+  // Each Game links by its ending in words, "Game 3: … won by checkmate".
+  await expect(overview.getByRole('link', { name: /^Game \d+: / })).not.toHaveCount(0)
   expect(await pageOverflow(page)).toEqual({ down: 0, sideways: 0 })
 
   const tile = overview.getByRole('group', { name: 'Play quality' }).getByRole('link')
