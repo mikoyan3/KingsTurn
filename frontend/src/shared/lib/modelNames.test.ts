@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agentName, agentSetup, modelName } from './modelNames.ts'
+import { agentName, agentSetup, modelName, modelShortName } from './modelNames.ts'
 
 const GPT = { model: 'gpt-4.1-mini', model_display_name: 'GPT-4.1 mini', model_short_name: 'GPT' }
 const RETIRED = { model: 'retired-model', model_display_name: null, model_short_name: null }
@@ -11,6 +11,10 @@ describe('Model names', () => {
 
   it('shows a Model outside the Lineup by its deployment name', () => {
     expect(modelName(RETIRED)).toBe('retired-model')
+  })
+
+  it('shows the short name where space is tight, the deployment name outside the Lineup', () => {
+    expect([modelShortName(GPT), modelShortName(RETIRED)]).toEqual(['GPT', 'retired-model'])
   })
 })
 

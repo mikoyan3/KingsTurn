@@ -93,14 +93,21 @@ function boardFen(): string {
   return /FEN: (\S+ \S+ \S+ \S+ \S+ \S+)/.exec(caption)?.[1] ?? ''
 }
 
-/** The "… is thinking…" line on screen, or `null` when there is none. */
+/** The Agent panel ("GPT baseline (White)") whose Agent is thinking, or `null` when none is. */
 function thinking(): string | null {
-  return screen.queryByText(/ is thinking…$/)?.textContent ?? null
+  const status = screen
+    .queryAllByRole('status')
+    .find((candidate) => /^Move \d+, (thinking|thought for)/.test(candidate.textContent))
+  return status?.closest('section[aria-label]')?.getAttribute('aria-label') ?? null
 }
+
+/** The thinking status in the panel named `panel`. */
+const thinkingIn = (panel: string) =>
+  within(screen.getByRole('region', { name: panel })).getByRole('status')
 
 /**
  * Lets up to `ms` pass, one due timer at a time, and returns every position the board showed, in
- * order, and the fake time at which each "… is thinking…" status first appeared after the previous
+ * order, and the fake time at which each Agent's thinking status first appeared after the previous
  * one. It stops early once no timer is left, or once `until` holds after a step.
  *
  * Jumping from timer to timer, not in fixed slices, keeps a test's cost proportional to the phases
@@ -129,8 +136,6 @@ async function watch(ms: number, until: () => boolean = () => false) {
 /** Whether playback is paused or over: the Play button is back. */
 const stopped = () => screen.queryByRole('button', { name: 'Play' }) !== null
 
-const statusName = (name: string) => screen.getByRole('status', { name })
-
 describe('Game viewer playback', () => {
   it('plays Moves that arrive in the same poll one at a time, in order', async () => {
     serveSnapshots(runningAfter(1), runningAfter(3))
@@ -152,8 +157,8 @@ describe('Game viewer playback', () => {
 
     // Black's replayed Turn starts at once; White's starts when Black's has been shown.
     const [black, white] = thinkingStarts
-    expect(black?.who).toBe('Claude baseline (Black) is thinking…')
-    expect(white?.who).toBe('GPT baseline (White) is thinking…')
+    expect(black?.who).toBe('Claude baseline (Black)')
+    expect(white?.who).toBe('GPT baseline (White)')
     expect((white?.at ?? 0) - (black?.at ?? 0)).toBeGreaterThanOrEqual(2000)
   })
 
@@ -165,8 +170,8 @@ describe('Game viewer playback', () => {
     const firstTurnLength = async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Play' }))
       const [white, black] = (await watch(30_000, stopped)).thinkingStarts
-      expect(white?.who).toBe('GPT baseline (White) is thinking…')
-      expect(black?.who).toBe('Claude baseline (Black) is thinking…')
+      expect(white?.who).toBe('GPT baseline (White)')
+      expect(black?.who).toBe('Claude baseline (Black)')
       return (black?.at ?? 0) - (white?.at ?? 0)
     }
 
@@ -208,15 +213,15 @@ describe('Game viewer playback', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Play' }))
     await elapse(1)
 
-    const status = statusName('GPT baseline (White) is thinking…')
+    const status = thinkingIn('GPT baseline (White)')
     expect(within(status).queryByRole('listitem')).not.toBeInTheDocument()
 
     await elapse(PHASE_MS.thinking)
     expect(
-      within(statusName('GPT baseline (White) is thinking…'))
+      within(thinkingIn('GPT baseline (White)'))
         .getAllByRole('listitem')
         .map((item) => item.textContent),
-    ).toEqual(['Tried Ke3: the king cannot move there.'])
+    ).toEqual(['Tried Ke3The king cannot move there.'])
   })
 
   it('shows what the Model said, above its steps, before the Move is played', async () => {
@@ -231,7 +236,7 @@ describe('Game viewer playback', () => {
     await openGame()
     fireEvent.click(screen.getByRole('button', { name: 'Play' }))
     await elapse(1)
-    const status = () => statusName('GPT baseline (White) is thinking…')
+    const status = () => thinkingIn('GPT baseline (White)')
 
     // One phase per `elapse`: each phase's timer starts once the one before has rendered.
     await elapse(PHASE_MS.thinking)
@@ -243,7 +248,7 @@ describe('Game viewer playback', () => {
       within(status())
         .getAllByRole('heading')
         .map((h) => h.textContent),
-    ).toEqual(['Reasoning', 'Steps'])
+    ).toEqual(['Reasoning'])
     expect(within(status()).getByText('e4 takes the centre.')).toBeInTheDocument()
     expect(boardFen()).toBe(START_FEN)
 
@@ -256,7 +261,7 @@ describe('Game viewer playback', () => {
     await openGame()
     await pollUntil(3)
     await elapse(1)
-    expect(thinking()).toBe('Claude baseline (Black) is thinking…')
+    expect(thinking()).toBe('Claude baseline (Black)')
 
     fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
 
@@ -319,7 +324,7 @@ describe('Game viewer playback', () => {
 
     await pollUntil(3)
     await elapse(1)
-    expect(screen.getByText('2 Turns behind the real Game')).toBeInTheDocument()
+    expect(screen.getByText('2 turns behind the real game')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Jump to live' }))
 
@@ -327,14 +332,14 @@ describe('Game viewer playback', () => {
     expect(screen.getByText('Live')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument()
     // Caught up, the viewer shows the Turn in progress.
-    expect(thinking()).toBe('Claude baseline (Black) is thinking…')
+    expect(thinking()).toBe('Claude baseline (Black)')
   })
 
   it('opens a finished Game at its end, paused, and replays it from the start', async () => {
     serveSnapshots(recordedGame)
     await openGame()
     expect(boardFen()).toBe(AFTER_NF3)
-    fireEvent.click(screen.getByRole('button', { name: 'Show every Turn' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show every turn' }))
     expect(screen.getByRole('button', { name: /^2… Forfeit:/ })).toHaveAttribute(
       'aria-current',
       'true',
@@ -351,7 +356,7 @@ describe('Game viewer playback', () => {
     serveSnapshots(runningAfter(2), recordedGame)
     await openGame()
     await pollUntil(4)
-    expect(thinking()).toBe('GPT baseline (White) is thinking…')
+    expect(thinking()).toBe('GPT baseline (White)')
     expect(screen.queryByText('The referee is reviewing the game')).not.toBeInTheDocument()
 
     await watch(30_000, stopped)
@@ -383,35 +388,30 @@ describe('Game viewer playback', () => {
     serveSnapshots(recordedGame)
     await openGame()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Show every Turn' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show every turn' }))
     fireEvent.click(screen.getByRole('button', { name: /^1\. e4:/ }))
 
     // Its two model calls took 900 ms and 1,100 ms.
-    expect(
-      screen.getByText('GPT baseline (White) played e4 after thinking for 2.0 s.'),
-    ).toBeVisible()
+    const white = within(screen.getByRole('region', { name: 'GPT baseline (White)' }))
+    expect(white.getByText('Move 1, thought for 2.0 s')).toBeVisible()
   })
 
-  it('ends a forfeited Turn in a plain statement instead of a Move', async () => {
+  it('ends a forfeited Turn in a bold last step instead of a Move', async () => {
     serveSnapshots(recordedGame)
     await openGame()
 
-    expect(
-      screen.getByText(
-        'Claude baseline (Black) forfeited the Game (illegal move limit) after thinking for 1.8 s.',
-      ),
-    ).toBeVisible()
+    const black = within(screen.getByRole('region', { name: 'Claude baseline (Black)' }))
+    expect(black.getByText('Move 2, thought for 1.8 s')).toBeVisible()
+    expect(black.getByText('Forfeited the game: illegal move limit').tagName).toBe('STRONG')
   })
 
-  it('ends an aborted Turn in a plain statement instead of a Move', async () => {
+  it('ends an aborted Turn in a bold last step instead of a Move', async () => {
     const aborted: Turn = { ...recordedTurn(0), outcome: 'aborted', move_uci: null, move_san: null }
     serveSnapshots({ ...recordedGame, status: 'aborted', result: null, turns: [aborted] })
     await openGame()
 
     expect(
-      screen.getByText(
-        'GPT baseline (White)’s Turn was aborted by an infrastructure failure, so the Game ended without a result.',
-      ),
+      screen.getByText('Aborted by an infrastructure failure, so the game ended without a result'),
     ).toBeVisible()
   })
 })

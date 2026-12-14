@@ -29,6 +29,16 @@ describe('a number that changes', () => {
     expect(await screen.findByText('Score 10')).toBeInTheDocument()
   })
 
+  it('counts up from a given start when it is first shown (#254)', async () => {
+    function FromZero({ value }: Readonly<{ value: number }>) {
+      return <p>{`Accuracy ${String(useCountedNumber(value, 0))}`}</p>
+    }
+    render(<FromZero value={42} />)
+
+    expect(screen.getByText('Accuracy 0')).toBeInTheDocument()
+    expect(await screen.findByText('Accuracy 42')).toBeInTheDocument()
+  })
+
   it('jumps to the new value when the system asks for reduced motion', () => {
     setPrefersReducedMotion(true)
     const { rerender } = render(<Shown value={0} />)

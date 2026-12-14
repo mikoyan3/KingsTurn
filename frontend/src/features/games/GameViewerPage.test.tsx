@@ -147,14 +147,14 @@ describe('Game viewer', () => {
     const parts = within(decided)
       .getAllByRole('heading')
       .map((heading) => heading.textContent)
-    expect(parts).toEqual(['Reasoning', 'Message', 'Steps'])
+    expect(parts).toEqual(['Reasoning', 'Message'])
     expect(within(decided).getByText('The king looks safe on e3.')).toBeInTheDocument()
     expect(within(decided).getByText('Then e4, taking the centre.')).toBeInTheDocument()
     expect(
       within(within(decided).getByRole('list', { name: 'Steps' }))
         .getAllByRole('listitem')
         .map((item) => item.textContent),
-    ).toEqual(['Tried Ke3: the king cannot move there.', 'Played e4'])
+    ).toEqual(['Tried Ke3The king cannot move there.', 'Played e4'])
   })
 
   it('labels the reply text "Explanation" only for an Agent whose Harness asks for one', async () => {
@@ -194,7 +194,7 @@ describe('Game viewer', () => {
         .map((heading) => heading.textContent)
 
     await user.click(await screen.findByRole('button', { name: '1. e4' }))
-    expect(headings('How GPT baseline (White) decided')).toEqual(['Explanation', 'Steps'])
+    expect(headings('How GPT baseline (White) decided')).toEqual(['Explanation'])
 
     await user.click(screen.getByRole('button', { name: '1… e5' }))
     expect(headings('How Claude baseline (Black) decided')[0]).toBe('Message')
@@ -208,11 +208,8 @@ describe('Game viewer', () => {
     await user.click(await screen.findByRole('button', { name: '1. e4' }))
 
     const decided = screen.getByRole('region', { name: 'How GPT baseline (White) decided' })
-    expect(
-      within(decided)
-        .getAllByRole('heading')
-        .map((heading) => heading.textContent),
-    ).toEqual(['Steps'])
+    expect(within(decided).queryAllByRole('heading')).toEqual([])
+    expect(within(decided).getByRole('list', { name: 'Steps' })).toBeInTheDocument()
   })
 
   it('keeps the raw trace and the statistics behind "Technical details"', async () => {
@@ -400,7 +397,7 @@ describe('Game viewer', () => {
 
     expect(
       await screen.findByText(
-        'Could not load the Game: There is no Game with this ID. Check the link.',
+        'Could not load the game: There is no Game with this ID. Check the link.',
       ),
     ).toBeInTheDocument()
   })
@@ -415,9 +412,9 @@ describe('Game viewer', () => {
 
     openGame()
 
-    const message = await screen.findByText(/^Could not load the Game: /)
+    const message = await screen.findByText(/^Could not load the game: /)
     expect(message).toHaveTextContent(
-      `Could not load the Game: The API's response to GET /api/games/${recordedGame.id} breaks the API contract (status: `,
+      `Could not load the game: The API's response to GET /api/games/${recordedGame.id} breaks the API contract (status: `,
     )
     expect(message.textContent).toMatch(/\(status: .*"queued".*\)\.$/)
     expect(screen.queryByRole('list', { name: 'Moves' })).not.toBeInTheDocument()
@@ -448,7 +445,7 @@ describe('Game viewer with the Referee Evaluations', () => {
     const user = userEvent.setup()
     openGame()
 
-    const graph = await screen.findByRole('figure', { name: /Winning chances for White/ })
+    const graph = await screen.findByRole('figure', { name: /winning chances for White/ })
     // One point per judged move, from White's view: after e5 Black stands at −0.30, White +0.30.
     expect(
       within(graph)
@@ -646,7 +643,7 @@ describe('Game viewer polling', () => {
     const main = screen.getByRole('main')
 
     expect(
-      await within(main).findByRole('status', { name: 'GPT baseline (White) is thinking…' }),
+      await within(main).findByRole('status', { name: 'Move 2, thinking' }),
     ).toBeInTheDocument()
     expect(gameRequests()).toBe(1)
 
@@ -662,7 +659,10 @@ describe('Game viewer polling', () => {
     const gameRequests = serveSnapshots(runningAfter(3), recordedGame)
     openGame()
     await openDetails()
-    await screen.findByRole('status', { name: 'Claude baseline (Black) is thinking…' })
+    await within(await screen.findByRole('region', { name: 'Claude baseline (Black)' })).findByRole(
+      'status',
+      { name: 'Move 2, thinking' },
+    )
 
     await poll()
 
@@ -697,15 +697,15 @@ describe('Game viewer polling', () => {
     })
     openGame()
 
-    const indicator = await screen.findByRole('status', {
-      name: 'GPT baseline (White) is thinking…',
-    })
+    const indicator = await within(
+      await screen.findByRole('region', { name: 'GPT baseline (White)' }),
+    ).findByRole('status', { name: 'Move 2, thinking' })
     const calls = within(indicator).getByRole('list', { name: 'Steps' })
     expect(
       within(calls)
         .getAllByRole('listitem')
         .map((item) => item.textContent),
-    ).toEqual(['Used list_legal_moves: Nf3 Nc3 d4', 'Tried Ke3: Illegal move.'])
+    ).toEqual(['Used list_legal_movesNf3 Nc3 d4', 'Tried Ke3Illegal move.'])
   })
 
   it('does not poll a Game that has already ended', async () => {
@@ -718,7 +718,7 @@ describe('Game viewer polling', () => {
     await poll(4)
 
     expect(gameRequests()).toBe(1)
-    expect(screen.queryByText(/is thinking…/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/, thinking$/)).not.toBeInTheDocument()
   })
 
   it('keeps showing the Game when one poll fails, and polls on', async () => {
@@ -743,7 +743,7 @@ describe('Game viewer polling', () => {
     )
 
     expect(screen.getByRole('button', { name: '1… e5' })).toBeInTheDocument()
-    expect(screen.queryByText(/Could not load the Game/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Could not load the game/)).not.toBeInTheDocument()
 
     await poll()
 
@@ -754,7 +754,7 @@ describe('Game viewer polling', () => {
     fakePollingClock()
     const gameRequests = serveSnapshots(404)
     openGame()
-    expect(await screen.findByText(/Could not load the Game: .*404/)).toBeInTheDocument()
+    expect(await screen.findByText(/Could not load the game: .*404/)).toBeInTheDocument()
 
     await poll(4)
 

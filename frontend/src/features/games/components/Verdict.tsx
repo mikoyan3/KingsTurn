@@ -1,14 +1,14 @@
-import { LoaderCircle } from 'lucide-react'
 import { lazy, Suspense, type ReactElement } from 'react'
-import { MOVE_CLASSES } from '@/shared/lib/moveClasses.ts'
+import { cn } from '@/shared/lib/utils.ts'
 import { unreachable } from '@/shared/lib/unreachable.ts'
+import { useCountedNumber } from '@/shared/lib/useCountedNumber.ts'
+import { modelName } from '@/shared/lib/modelNames.ts'
 import { Button } from '@/shared/ui/button.tsx'
 import type { EvaluationSet } from '../api/evaluations.ts'
 import type { Game } from '../api/game.ts'
-import { agentsBy, winningSide, type Side } from '../turnFacts.ts'
+import { agentColour, agentsBy, sideShortName, winningSide, type Side } from '../turnFacts.ts'
+import { moveNumber } from '../replay.ts'
 import { comparePlay, turningPoint, type JudgedMove } from '../verdict.ts'
-import { ClassMark } from './ClassMark.tsx'
-import { modelName } from '@/shared/lib/modelNames.ts'
 
 // The chart library loads only once a verdict has a graph to draw: Home loads this feature for its
 // board and must not download it (#225).
@@ -21,9 +21,11 @@ const WinningChancesGraph = lazy(() =>
 type FinishedGame = Extract<Game, { status: 'finished' }>
 
 /**
- * The place under the board once a Game has ended (product design §11, #213): the Referee is
- * reviewing it; then who played better, each side's Accuracy, the turning point, and the story of
- * the Game as a graph. A failed read is an error with a way to try again, never "reviewing".
+ * The place under the board once a Game has ended (product design §11, #213), in Final mix's look
+ * (#254): the referee reviewing it, with how many Moves it checks (research design §33.7); then
+ * "Referee's verdict", who played better, both Accuracies as whole numbers that count up, the
+ * turning point, and the story of the Game beside them. A failed read is an error with a way to try
+ * again, never "reviewing".
  */
 export function Verdict({
   game,
@@ -48,31 +50,25 @@ export function Verdict({
 }>): ReactElement {
   const turning = evaluationSet ? turningPoint(evaluationSet) : null
   const failed = !evaluationSet && error !== null
+  const judged = evaluationSet !== undefined && evaluationSet.moves.length > 0
   return (
     <section
       aria-label="Referee’s verdict"
-      className="flex items-center gap-x-6 gap-y-3 max-sm:flex-col max-sm:items-stretch"
+      className="grid w-full grid-cols-[minmax(230px,auto)_minmax(0,1fr)] items-center gap-x-6.5 gap-y-3 max-sm:grid-cols-1"
     >
-      <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+      <div className={cn('flex min-w-0 flex-col items-start gap-0.5', !judged && 'col-span-full')}>
         {/* Always on screen, so that a screen reader announces the verdict when it arrives. */}
         <div role="status">
           {evaluationSet ? (
             <>
-              <h2 className="text-lg leading-tight font-semibold">
+              <p className="text-sm text-muted-foreground">Referee’s verdict</p>
+              <h2 className="text-xl leading-tight font-semibold">
                 {headline(game, evaluationSet.totals)}
               </h2>
-              <p className="text-sm tabular-nums">{accuracies(evaluationSet.totals)}</p>
+              <Accuracies totals={evaluationSet.totals} />
             </>
           ) : (
-            !failed && (
-              <p className="flex items-center gap-3 text-lg font-medium">
-                <LoaderCircle
-                  aria-hidden="true"
-                  className="size-5 animate-spin motion-reduce:animate-none"
-                />
-                {loading ? 'Loading the verdict…' : 'The referee is reviewing the game'}
-              </p>
-            )
+            !failed && <Reviewing game={game} loading={loading} />
           )}
         </div>
         {failed && (
@@ -86,26 +82,24 @@ export function Verdict({
           </>
         )}
         {turning ? (
-          <TurningPoint
-            move={turning}
-            label={labels.get(turning.ply) ?? `Ply ${turning.ply}`}
-            onSelect={onSelect}
-          />
+          <TurningPoint move={turning} words={turningWords(game, turning)} onSelect={onSelect} />
         ) : (
-          evaluationSet &&
-          evaluationSet.moves.length > 0 && (
-            <p className="text-sm text-muted-foreground">This Game had no single turning point.</p>
+          judged && (
+            <p className="text-sm text-muted-foreground">This game had no single turning point.</p>
           )
         )}
       </div>
-      {evaluationSet && evaluationSet.moves.length > 0 && (
-        <div className="min-w-0 flex-[1.3]">
+      {judged && (
+        <div className="min-w-0">
           {/* The graph's height while its code loads, so the verdict does not jump. */}
           <Suspense fallback={<div className="h-24" />}>
             <WinningChancesGraph
               evaluationSet={evaluationSet}
               labels={labels}
               turningPly={turning?.ply}
+              turningColour={turning ? agentColour(game, turning.color) : undefined}
+              ahead={{ white: aheadName(game, 'white'), black: aheadName(game, 'black') }}
+              colours={{ white: agentColour(game, 'white'), black: agentColour(game, 'black') }}
               selectedPly={selectedPly}
               onSelect={onSelect}
             />
@@ -116,29 +110,97 @@ export function Verdict({
   )
 }
 
+/**
+ * Final mix's waiting state: a spinner, and how many Moves the referee checks, which the Game
+ * already says; there is no progress to count until the whole set is stored (research design §33.7).
+ */
+function Reviewing({ game, loading }: Readonly<{ game: FinishedGame; loading: boolean }>) {
+  const moves = game.turns.filter((turn) => turn.outcome === 'move').length
+  return (
+    <div className="flex items-center gap-3">
+      <span
+        aria-hidden="true"
+        className="size-6.5 shrink-0 animate-spin rounded-full border-3 border-foreground/20 border-t-foreground motion-reduce:animate-none"
+      />
+      {loading ? (
+        <p className="text-lg font-medium">Loading the verdict…</p>
+      ) : (
+        <div>
+          <h3 className="text-lg leading-tight font-semibold">The referee is reviewing the game</h3>
+          <p className="text-sm text-muted-foreground">
+            {`Checking ${String(moves)} ${moves === 1 ? 'move' : 'moves'}`}
+          </p>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * "96% accuracy against 90%": the side the headline names first, as whole numbers that count up for
+ * the eye only; a screen reader reads the final words at once (research design §33.16).
+ */
+function Accuracies({ totals }: Readonly<{ totals: EvaluationSet['totals'] }>) {
+  const play = comparePlay(totals)
+  const first: Side = play.kind === 'better' ? play.side : 'white'
+  const second: Side = first === 'white' ? 'black' : 'white'
+  const a = wholeNumber(totals[first].accuracy)
+  const b = wholeNumber(totals[second].accuracy)
+  const percent = (value: number | null) => (value === null ? '–' : `${String(value)}%`)
+  return (
+    <p className="mt-0.5 text-sm tabular-nums">
+      <span aria-hidden="true">
+        <CountedPercent value={a} /> accuracy against <CountedPercent value={b} />
+      </span>
+      <span className="sr-only">{`${percent(a)} accuracy against ${percent(b)}`}</span>
+    </p>
+  )
+}
+
+const wholeNumber = (accuracy: number | null): number | null =>
+  accuracy === null ? null : Math.round(accuracy)
+
+function CountedPercent({ value }: Readonly<{ value: number | null }>) {
+  const shown = useCountedNumber(value ?? 0, 0)
+  return <b className="font-semibold">{value === null ? '–' : `${String(shown)}%`}</b>
+}
+
 function TurningPoint({
   move,
-  label,
+  words,
   onSelect,
-}: Readonly<{ move: JudgedMove; label: string; onSelect: (ply: number) => void }>) {
+}: Readonly<{ move: JudgedMove; words: string; onSelect: (ply: number) => void }>) {
   return (
     <button
       type="button"
-      title={`${MOVE_CLASSES[move.move_class].name}: the Move that lost its own side the most Winning chances`}
       onClick={() => {
         onSelect(move.ply)
       }}
-      className="cursor-pointer rounded-sm text-left text-sm underline decoration-muted-foreground underline-offset-4 outline-none hover:decoration-foreground focus-outline"
+      className="mt-1 cursor-pointer rounded-sm text-left text-sm text-muted-foreground underline decoration-muted-foreground/60 underline-offset-4 outline-none hover:text-foreground hover:decoration-foreground focus-outline"
     >
-      Turning point: <span className="font-semibold">{label}</span>
-      <ClassMark moveClass={move.move_class} />
+      {words}
     </button>
   )
 }
 
-/** `GPT-4.1 mini (White)`: the Model as the scoreboard names it, with the side for self-play. */
+/** "Turning point: Llama plays b5 on move 9". */
+function turningWords(game: Game, move: JudgedMove): string {
+  const played = game.turns.find((turn) => turn.ply === move.ply)
+  const san = played?.outcome === 'move' ? played.move_san : move.move_uci
+  return `Turning point: ${sideShortName(game, move.color)} plays ${san} on move ${String(moveNumber(move.ply))}`
+}
+
+/** "GPT ahead": the words at the side's end of the story. */
+function aheadName(game: Game, side: Side): string {
+  return `${sideShortName(game, side)} ahead`
+}
+
+/** `GPT-4.1 mini`: the Model as the scoreboard names it, with the side when both play it. */
 function player(game: Game, side: Side): string {
-  return `${modelName(agentsBy(game, side).agent)} (${side === 'white' ? 'White' : 'Black'})`
+  const { agent, opponent } = agentsBy(game, side)
+  const name = modelName(agent)
+  if (agent.model !== opponent.model) return name
+  return `${name} (${side === 'white' ? 'White' : 'Black'})`
 }
 
 const NO_JUDGED_MOVE = {
@@ -157,21 +219,16 @@ function headline(game: FinishedGame, totals: EvaluationSet['totals']): string {
     case 'even':
       return 'The two sides were evenly matched'
     case 'unjudged':
-      return `Play cannot be compared: ${NO_JUDGED_MOVE[play.side]} judged Move`
+      return `Play cannot be compared: ${NO_JUDGED_MOVE[play.side]} judged move`
     case 'better': {
       const better = `${player(game, play.side)} played better`
       const winner = winningSide(game.result)
       if (winner === play.side) return better
       return winner === null
-        ? `${better}, but the Game was drawn`
+        ? `${better}, but the game was drawn`
         : `${better}, but ${player(game, winner)} won`
     }
     default:
       return unreachable(play)
   }
-}
-
-function accuracies({ white, black }: EvaluationSet['totals']): string {
-  const shown = (accuracy: number | null) => accuracy?.toFixed(1) ?? '–'
-  return `Accuracy: White ${shown(white.accuracy)}, Black ${shown(black.accuracy)}`
 }

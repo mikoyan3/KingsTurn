@@ -7,7 +7,7 @@ import {
   type KeyboardEvent,
   type ReactElement,
 } from 'react'
-import { CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis } from 'recharts'
+import { Area, ComposedChart, Line, ReferenceLine, XAxis, YAxis } from 'recharts'
 import type { EvaluationSet } from '../api/evaluations.ts'
 import {
   ChartContainer,
@@ -17,13 +17,16 @@ import {
 } from '@/shared/ui/chart.tsx'
 
 const config = {
-  white: { label: 'White', color: 'var(--chart-1)' },
+  white: { label: 'White', color: 'var(--foreground)' },
 } satisfies ChartConfig
 
 interface Point {
   ply: number
   /** Winning chances after the move, from White's view (−1 to +1). */
   white: number
+  /** The part above the baseline, where White is ahead, and the part below, where Black is. */
+  whiteAhead: number
+  blackAhead: number
 }
 
 /** With more Moves than this the dots would run together, so they are drawn smaller. */
@@ -32,35 +35,38 @@ const MANY_MOVES = 40
 // Recharts rebuilds every point when its data or a prop like these changes identity, and a rebuilt
 // point loses the focus. So they are constants, and what a selection changes reaches the points
 // through a context.
-const MARGIN = { top: 8, right: 12, bottom: 8, left: 0 }
+const MARGIN = { top: 8, right: 12, bottom: 8, left: 12 }
 const X_PADDING = { left: 8, right: 8 }
-/** Above +1 is room for the name of the turning point, so that it never covers the curve. */
-const Y_DOMAIN = [-1, 1.6]
-const Y_TICKS = [-1, 0, 1]
-const yTick = (value: number): string => (value > 0 ? '+1' : value < 0 ? '−1' : '0')
+const Y_DOMAIN = [-1, 1]
 
 interface PointContext {
   readonly radius: number
   readonly selectedPly: number | undefined
   /** The one point that is a Tab stop: the selected one, else the first. */
   readonly tabbablePly: number | undefined
+  readonly turningPly: number | undefined
+  readonly turningColour: string | undefined
   readonly nameOf: (point: Point) => string
   readonly onSelect: (ply: number) => void
 }
 const Points = createContext<PointContext | null>(null)
 
 /**
- * The story of the Game (#213): its Winning chances after each judged move, from White's view (one
- * series, so no legend: the title names it and its side). The turning point has a dashed
- * line with its name. Each point is a button: clicking it, or Enter / Space on it, selects that
- * move, and its label carries the value, so the graph does not depend on sight. Only the selected
- * point is a Tab stop; ← / → already step through the moves and take the focus along. It is as high
- * as the strip of Turns, whose place it takes, so the axes have no titles of their own.
+ * The story of the Game (#213) in Final mix's look (#254): its Winning chances after each judged
+ * move from White's view, as a line over a baseline, the area above it in White's colour and below
+ * it in Black's, with who is ahead written at the top and the bottom. The turning point is a white
+ * dot ringed in the colour of the side that lost it. Each point is a button: clicking it, or Enter /
+ * Space on it, selects that move, and its label carries the value, so the graph does not depend on
+ * sight. Only the selected point is a Tab stop; ← / → already step through the moves and take the
+ * focus along. It is as high as the strip of Turns, whose place it takes.
  */
 export function WinningChancesGraph({
   evaluationSet,
   labels,
   turningPly,
+  turningColour,
+  ahead,
+  colours,
   selectedPly,
   onSelect,
 }: Readonly<{
@@ -69,24 +75,30 @@ export function WinningChancesGraph({
   labels: ReadonlyMap<number, string>
   /** The ply of the turning point, if the Game had one. */
   turningPly: number | undefined
+  /** The colour of the side whose Move was the turning point. */
+  turningColour: string | undefined
+  /** The words at the top ("GPT ahead") and the bottom ("Llama ahead"). */
+  ahead: Readonly<{ white: string; black: string }>
+  colours: Readonly<{ white: string; black: string }>
   selectedPly: number | undefined
   onSelect: (ply: number) => void
 }>): ReactElement {
   const data = useMemo<Point[]>(
     () =>
-      evaluationSet.moves.map(({ ply, color, winning_chances_after: chances }) => ({
-        ply,
-        white: color === 'white' ? chances : -chances,
-      })),
+      evaluationSet.moves.map(({ ply, color, winning_chances_after: chances }) => {
+        const white = color === 'white' ? chances : -chances
+        return { ply, white, whiteAhead: Math.max(white, 0), blackAhead: Math.min(white, 0) }
+      }),
     [evaluationSet],
   )
   const labelOf = (ply: number) => labels.get(ply) ?? `Ply ${ply}`
-  const turningIndex = data.findIndex((point) => point.ply === turningPly)
 
   const points: PointContext = {
     radius: data.length > MANY_MOVES ? 2.5 : 4,
     selectedPly,
     tabbablePly: data.some(({ ply }) => ply === selectedPly) ? selectedPly : data[0]?.ply,
+    turningPly,
+    turningColour,
     nameOf: ({ ply, white }) =>
       `${labelOf(ply)}: White ${signed(white)}${ply === turningPly ? ', turning point' : ''}`,
     onSelect,
@@ -94,40 +106,40 @@ export function WinningChancesGraph({
 
   return (
     <Points value={points}>
-      <figure aria-labelledby="game-story-title" className="flex flex-col">
-        <figcaption id="game-story-title" className="text-xs text-muted-foreground">
-          <span className="font-medium text-foreground">The story of the Game</span>
-          {': Winning chances for White after each Move'}
+      <figure aria-labelledby="game-story-title" className="relative flex flex-col">
+        <figcaption id="game-story-title" className="sr-only">
+          The story of the game: winning chances for White after each move
         </figcaption>
-        <ChartContainer config={config} className="aspect-auto h-20 w-full">
+        <span className="pointer-events-none absolute top-0 left-0 text-xs text-muted-foreground">
+          {ahead.white}
+        </span>
+        <span className="pointer-events-none absolute bottom-0 left-0 text-xs text-muted-foreground">
+          {ahead.black}
+        </span>
+        <ChartContainer config={config} className="aspect-auto h-24 w-full">
           {/* Recharts' own keyboard layer would add a second Tab stop and answer ← / → too. */}
-          <LineChart data={data} accessibilityLayer={false} margin={MARGIN}>
-            <CartesianGrid vertical={false} />
+          <ComposedChart data={data} accessibilityLayer={false} margin={MARGIN}>
             <XAxis dataKey="ply" hide padding={X_PADDING} />
-            <YAxis
-              domain={Y_DOMAIN}
-              ticks={Y_TICKS}
-              interval={0}
-              tickFormatter={yTick}
-              tickLine={false}
-              axisLine={false}
-              width={24}
+            <YAxis domain={Y_DOMAIN} hide />
+            <Area
+              dataKey="whiteAhead"
+              type="linear"
+              stroke="none"
+              fill={colours.white}
+              fillOpacity={0.35}
+              isAnimationActive={false}
+              activeDot={false}
             />
-            <ReferenceLine y={0} stroke="var(--border)" />
-            {turningPly !== undefined && turningIndex >= 0 && (
-              <ReferenceLine
-                x={turningPly}
-                stroke="var(--foreground)"
-                strokeDasharray="3 3"
-                label={{
-                  value: 'Turning point',
-                  // On the side with more room, so the name is never cut off at the edge.
-                  position: turningIndex < data.length / 2 ? 'insideTopLeft' : 'insideTopRight',
-                  fill: 'var(--foreground)',
-                  offset: 3,
-                }}
-              />
-            )}
+            <Area
+              dataKey="blackAhead"
+              type="linear"
+              stroke="none"
+              fill={colours.black}
+              fillOpacity={0.35}
+              isAnimationActive={false}
+              activeDot={false}
+            />
+            <ReferenceLine y={0} stroke="var(--foreground)" strokeOpacity={0.3} />
             <ChartTooltip
               content={
                 <ChartTooltipContent
@@ -137,7 +149,7 @@ export function WinningChancesGraph({
                     const point = data.find((candidate) => candidate === hovered)
                     return point && labelOf(point.ply)
                   }}
-                  formatter={(value) => signed(Number(value))}
+                  formatter={(value, name) => (name === 'white' ? signed(Number(value)) : null)}
                 />
               }
             />
@@ -149,7 +161,7 @@ export function WinningChancesGraph({
               isAnimationActive={false}
               dot={renderPoint}
             />
-          </LineChart>
+          </ComposedChart>
         </ChartContainer>
       </figure>
     </Points>
@@ -182,6 +194,7 @@ function PointButton({ cx, cy, point }: Readonly<{ cx: number; cy: number; point
     }
   }, [selected])
   if (!points) return null
+  const turning = points.turningPly === point.ply
   return (
     <circle
       ref={circle}
@@ -191,10 +204,10 @@ function PointButton({ cx, cy, point }: Readonly<{ cx: number; cy: number; point
       aria-current={selected ? 'true' : undefined}
       cx={cx}
       cy={cy}
-      r={selected ? 6 : points.radius}
-      fill={selected ? 'var(--color-white)' : 'var(--background)'}
-      stroke="var(--color-white)"
-      strokeWidth={2}
+      r={selected || turning ? 6 : points.radius}
+      fill={selected || turning ? 'var(--move-dot)' : 'var(--background)'}
+      stroke={turning && !selected ? points.turningColour : 'var(--color-white)'}
+      strokeWidth={turning ? 3 : 2}
       className="cursor-pointer outline-none focus-visible:stroke-ring focus-visible:stroke-[3px]"
       onClick={() => {
         points.onSelect(point.ply)

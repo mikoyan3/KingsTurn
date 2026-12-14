@@ -63,9 +63,9 @@ test('a queued Game is watched live until its verdict, one Move at a time', asyn
 
   // The pair's second Game waits for the first, so the viewer is open before it starts.
   await page.getByRole('link', { name: 'Game 2', exact: true }).click()
-  await expect(page.getByText('Waiting for the Game to start…')).toBeVisible()
+  await expect(page.getByText('Waiting for the game to start…')).toBeVisible()
   await recordBoardMotion(page)
-  await expect(page.getByText('is thinking…')).toBeVisible()
+  await expect(page.getByText(/^Move \d+, thinking/)).toBeVisible()
 
   const scoreboard = page.getByRole('region', { name: 'Scoreboard' })
   await expect(scoreboard).toContainText('Black won 0-1 · Checkmate')
@@ -73,17 +73,17 @@ test('a queued Game is watched live until its verdict, one Move at a time', asyn
   // plays them one by one to the end.
   const board = page.getByRole('figure', { name: 'Board' })
   await expect(board).toContainText('Last move: d8 to h4.')
-  await expect(page.getByText('is thinking…')).toBeHidden()
+  await expect(page.getByText(/^Move \d+, thinking/)).toBeHidden()
 
   // Fool's mate has no castling, so never more than one piece slides at once.
   expect((await motionSeen(page))?.sliding).toBe(1)
 
   // The verdict takes the strip's place without a reload: 2. g4 allowed mate, so White lost it there.
   const verdict = page.getByRole('region', { name: 'Referee’s verdict' })
-  await expect(verdict.getByRole('heading', { name: /\(Black\) played better$/ })).toBeVisible()
-  await verdict.getByRole('button', { name: 'Turning point: 2. g4 Blunder' }).click()
+  await expect(verdict.getByRole('heading', { name: /played better$/ })).toBeVisible()
+  await verdict.getByRole('button', { name: /^Turning point: .* plays g4 on move 2$/ }).click()
   await expect(board).toContainText('Last move: g2 to g4.')
-  await page.getByRole('button', { name: 'Show every Turn' }).click()
+  await page.getByRole('button', { name: 'Show every turn' }).click()
   await expect(page.getByRole('list', { name: 'Turns' }).getByRole('button')).toHaveCount(4)
 })
 
@@ -115,7 +115,7 @@ test('with reduced motion, Moves appear in order without sliding or pulsing', as
   await expect(board).toContainText('Last move: d8 to h4.')
   await recordBoardMotion(page)
 
-  await page.getByRole('button', { name: 'Play' }).click()
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
 
   await expect(board).toContainText('Last move: f2 to f3.')
   await expect(board).toContainText('Last move: e7 to e5.')
@@ -131,7 +131,7 @@ test('a finished Game is replayed with its trace and the Referee’s judgement',
   const moves = page.getByRole('list', { name: 'Moves' })
   // 2. g4 allows mate in one: a Blunder whatever the Engine's depth.
   await expect(moves.getByRole('button', { name: /g4.*Blunder/ })).toBeVisible()
-  await expect(page.getByRole('figure', { name: /^The story of the Game/ })).toBeVisible()
+  await expect(page.getByRole('figure', { name: /^The story of the game/ })).toBeVisible()
 
   // The viewer shows the last move; three steps back is the first.
   const board = page.getByRole('figure', { name: 'Board' })
@@ -142,9 +142,9 @@ test('a finished Game is replayed with its trace and the Referee’s judgement',
 
   // The Turn in plain words first; the raw trace behind "Technical details".
   const decided = page.getByRole('region', { name: /^How .* \(White\) decided$/ })
-  await expect(decided.getByRole('list', { name: 'Steps' })).toContainText(
-    'Tried e2e5, but its pawn on e2 cannot move to e5.',
-  )
+  const steps = decided.getByRole('list', { name: 'Steps' })
+  await expect(steps).toContainText('Tried e2e5')
+  await expect(steps).toContainText('Its pawn on e2 cannot move to e5.')
   await page.getByRole('button', { name: /^Technical details/ }).click()
   const trace = page.getByRole('region', { name: 'Turn trace' })
   await trace.getByRole('button', { name: /^Model call 1 / }).click()
@@ -169,7 +169,7 @@ test('the Game viewer fits a laptop window without page scrolling', async ({ pag
   await page.getByRole('link', { name: 'Game 1', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Scoreboard' })).toContainText('Checkmate')
   // With the verdict, which is the tallest thing shown under the board.
-  await expect(page.getByRole('figure', { name: /^The story of the Game/ })).toBeVisible()
+  await expect(page.getByRole('figure', { name: /^The story of the game/ })).toBeVisible()
   const board = page.getByRole('figure', { name: 'Board' })
   const white = page.getByRole('region', { name: /\(White\)$/ })
   const black = page.getByRole('region', { name: /\(Black\)$/ })
@@ -250,9 +250,9 @@ test('a panel keeps its size while its Agent thinks', async ({ page }) => {
   const white = page.getByRole('region', { name: /\(White\)$/ })
   const atRest = await white.boundingBox()
 
-  await page.getByRole('button', { name: 'Play' }).click()
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
 
-  await expect(white).toContainText('is thinking…')
+  await expect(white).toContainText(/Move \d+, thinking/)
   expect(await white.boundingBox()).toEqual(atRest)
   await expect(white).toContainText('Tried e2e5')
   expect(await white.boundingBox()).toEqual(atRest)
@@ -263,10 +263,11 @@ test('a panel keeps its size while its Agent thinks', async ({ page }) => {
  * has none: the scoreboard reads each Agent's setup from its name until the Experiments arrive
  * (#252), so the test knows their answer is held by its request, and that it arrived by its response.
  */
-const LATE_ANSWERS: readonly { late: string; path: RegExp; arrived?: string }[] = [
-  { late: 'match score', path: /\/results$/, arrived: 'Match score in this Experiment' },
+const LATE_ANSWERS: readonly { late: string; path: RegExp; arrived?: string | RegExp }[] = [
+  // Exact: "Loading the match score…" holds its place until then.
+  { late: 'match score', path: /\/results$/, arrived: /^Match score$/ },
   { late: 'setup', path: /\/api\/experiments$/ },
-  { late: 'verdict', path: /\/evaluations$/, arrived: 'Accuracy: White' },
+  { late: 'verdict', path: /\/evaluations$/, arrived: 'accuracy against' },
 ]
 for (const { late, path, arrived } of LATE_ANSWERS) {
   test(`the panels stay in place when the ${late} arrives late`, async ({ page }) => {
@@ -316,11 +317,11 @@ test('the panels stay in place when the verdict and the Turns change places', as
   await page.setViewportSize({ width: 1366, height: 700 })
   await queueGamePair(page, 'Slice 1: native-bare-v1 smoke test')
   await page.getByRole('link', { name: 'Game 1', exact: true }).click()
-  await expect(page.getByRole('figure', { name: /^The story of the Game/ })).toBeVisible()
+  await expect(page.getByRole('figure', { name: /^The story of the game/ })).toBeVisible()
   const white = page.getByRole('region', { name: /\(White\)$/ })
   const withVerdict = await white.boundingBox()
 
-  await page.getByRole('button', { name: 'Show every Turn' }).click()
+  await page.getByRole('button', { name: 'Show every turn' }).click()
 
   await expect(page.getByRole('list', { name: 'Turns' })).toBeVisible()
   expect(await white.boundingBox()).toEqual(withVerdict)

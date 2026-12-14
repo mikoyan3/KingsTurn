@@ -2,12 +2,17 @@ import { formatWords } from '@/shared/lib/format.ts'
 import { agentColour as colourAmong } from '@/shared/lib/modelColours.ts'
 import { unreachable } from '@/shared/lib/unreachable.ts'
 import type { Game, ToolCall, Turn } from './api/game.ts'
-import { agentName } from '@/shared/lib/modelNames.ts'
+import { agentName, modelShortName } from '@/shared/lib/modelNames.ts'
 
 type GameAgent = Game['white_agent']
 
 /** A side of the board, as a Turn names it in `color`. */
 export type Side = 'white' | 'black'
+
+/** The side a Turn's `color` names. */
+export function sideOf(color: string): Side {
+  return color === 'white' ? 'white' : 'black'
+}
 
 /** The Agent who plays `color` in `game`, and its opponent. */
 export function agentsBy(
@@ -22,6 +27,16 @@ export function agentsBy(
 /** `GPT baseline (White)`: the Agent who plays `color` in `game`. */
 export function sideLabel(game: Game, color: string): string {
   return `${agentName(agentsBy(game, color).agent)} (${color === 'white' ? 'White' : 'Black'})`
+}
+
+/**
+ * The side's Model by its short name ("GPT") where space is tight; by its colour when both sides
+ * play the same Model, where the short name would not tell them apart.
+ */
+export function sideShortName(game: Game, color: string): string {
+  const { agent, opponent } = agentsBy(game, color)
+  if (agent.model === opponent.model) return color === 'white' ? 'White' : 'Black'
+  return modelShortName(agent)
 }
 
 /** Whether the Agent who plays `color` in `game` plays under a Harness version that asks for an
@@ -84,7 +99,7 @@ const capitalised = (value: string): string => value.charAt(0).toUpperCase() + v
 export function gameState(game: Game): string {
   switch (game.status) {
     case 'queued':
-      return 'Waiting for the Game to start…'
+      return 'Waiting for the game to start…'
     case 'running':
       return 'Game in progress'
     case 'aborted':

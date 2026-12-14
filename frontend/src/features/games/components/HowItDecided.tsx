@@ -1,61 +1,86 @@
-import { CircleAlert } from 'lucide-react'
-import { useId, type ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
+import { cn } from '@/shared/lib/utils.ts'
 import type { ToolCall } from '../api/game.ts'
-import { stepText, type Words } from '../steps.ts'
+import { describeStep, stepKind, stepsBeforeMove, type StepKind, type Words } from '../steps.ts'
 
 /**
- * How an Agent decided (product design §11, #210): what the Model said first, each part under its
- * label ("Reasoning", "Explanation" or "Message"), then its steps in plain words. A part with
- * nothing in it is not shown at all, so a Turn without words shows only its steps and there is
- * never an empty box.
+ * How an Agent decided (product design §11, #210), in Final mix's look (#254): what the Model said
+ * first, each part under a small label ("Reasoning", "Explanation" or "Message"), then its steps as
+ * a timeline: a dot in the Model's colour per step, with what the Tool answered under it, an illegal
+ * try a pink diamond, and the Move last in bold. A part with nothing in it is not shown at all, so
+ * there is never an empty box.
  */
 export function HowItDecided({
   words,
   toolCalls,
-}: Readonly<{ words: readonly Words[]; toolCalls: readonly ToolCall[] }>): ReactElement {
-  const stepsId = useId()
+  colour,
+  ending,
+}: Readonly<{
+  words: readonly Words[]
+  toolCalls: readonly ToolCall[]
+  /** The Agent's colour: its dots and the ring of its Move. */
+  colour: string
+  /** The Turn's last step, in bold: "Played e4". None while the Turn is still being decided. */
+  ending?: string
+}>): ReactElement {
+  const steps = stepsBeforeMove(toolCalls)
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-4">
       {words.map(({ label, text }) => (
         <div key={label}>
-          <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            {label}
-          </h3>
-          <p className="max-h-48 overflow-auto text-sm whitespace-pre-wrap text-foreground">
+          <h3 className="text-sm text-muted-foreground">{label}</h3>
+          <p className="max-h-48 overflow-auto font-heading text-lg leading-[1.35] font-medium whitespace-pre-wrap text-foreground">
             {text}
           </p>
         </div>
       ))}
-      {toolCalls.length > 0 && (
-        <div>
-          <h3
-            id={stepsId}
-            className="text-xs font-medium tracking-wide text-muted-foreground uppercase"
-          >
-            Steps
-          </h3>
-          {/* Not announced step by step (every 112 ms at 4×): the status says who is thinking. */}
-          <ol aria-labelledby={stepsId} aria-live="off" className="flex flex-col gap-1 text-sm">
-            {toolCalls.map((call) => (
-              <li key={call.sequence} className="flex items-start gap-2 text-foreground">
-                {call.validity === 'valid' ? (
-                  <span
-                    aria-hidden="true"
-                    className="mt-2 size-1.5 shrink-0 rounded-full bg-current opacity-60"
-                  />
-                ) : (
-                  // The words say what went wrong; the icon only marks it.
-                  <CircleAlert
-                    aria-hidden="true"
-                    className="mt-0.5 size-4 shrink-0 text-destructive"
-                  />
-                )}
-                <span>{stepText(call)}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
+      {(steps.length > 0 || ending !== undefined) && (
+        // Not announced step by step (every 112 ms at 4×): the status says who is thinking.
+        <ol aria-label="Steps" aria-live="off" className="flex flex-col text-sm">
+          {steps.map((call) => {
+            const { text, answer } = describeStep(call)
+            return (
+              <Step key={call.sequence} kind={stepKind(call)} colour={colour}>
+                {text}
+                {answer !== null && <span className="block text-muted-foreground">{answer}</span>}
+              </Step>
+            )
+          })}
+          {ending !== undefined && (
+            <Step kind="move" colour={colour}>
+              <strong className="font-bold">{ending}</strong>
+            </Step>
+          )}
+        </ol>
       )}
     </div>
+  )
+}
+
+/** One point of the timeline: its dot, and the line down to the next point unless it is the last. */
+function Step({
+  kind,
+  colour,
+  children,
+}: Readonly<{ kind: StepKind; colour: string; children: ReactNode }>) {
+  return (
+    <li className="relative pb-3 pl-6 leading-[1.35] text-foreground after:absolute after:top-[19px] after:-bottom-0.75 after:left-2 after:w-px after:bg-foreground/25 last:pb-0 last:after:hidden">
+      <span
+        aria-hidden="true"
+        className={cn(
+          'absolute top-1.5 left-1 size-[9px] rounded-full',
+          kind === 'illegal' && 'rotate-45 rounded-[2px] bg-illegal-try',
+          kind === 'move' && 'bg-move-dot',
+        )}
+        style={
+          kind === 'step'
+            ? { backgroundColor: colour }
+            : kind === 'move'
+              ? { boxShadow: `0 0 0 4px ${colour}` }
+              : undefined
+        }
+      />
+      {children}
+    </li>
   )
 }

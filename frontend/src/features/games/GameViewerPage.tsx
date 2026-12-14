@@ -2,7 +2,7 @@ import { useId, useState, type ReactElement } from 'react'
 import { useParams } from 'react-router'
 import { useExperiments } from '@/features/experiments'
 import { useEvaluationSets, type EvaluationSet } from './api/evaluations.ts'
-import { isGameLive, type Game } from './api/game.ts'
+import { isGameLive, type Game, type Turn } from './api/game.ts'
 import { gamePgnUrl, useGame } from './api/games.ts'
 import { AgentPanel } from './components/AgentPanel.tsx'
 import { DetailsDrawer } from './components/DetailsDrawer.tsx'
@@ -21,11 +21,20 @@ import { formatDateTime, formatNumber } from '@/shared/lib/format.ts'
 import { cn } from '@/shared/lib/utils.ts'
 import { PlaybackBoard } from './components/PlaybackBoard.tsx'
 import { PlaybackControls } from './components/PlaybackControls.tsx'
-import { ThinkingStatus, TurnDecision, TurnStatement } from './components/TurnStatus.tsx'
+import { PlayedTurn, ThinkingStatus } from './components/TurnStatus.tsx'
 import { turnWords } from './steps.ts'
-import { asksForExplanation, liveTurn, sideLabel, thinkingMs, type Side } from './turnFacts.ts'
+import {
+  agentColour,
+  asksForExplanation,
+  liveTurn,
+  sideOf,
+  sideShortName,
+  thinkingMs,
+  type Side,
+} from './turnFacts.ts'
+import { unreachable } from '@/shared/lib/unreachable.ts'
 import { isTurnComplete, lastShownTurn } from './playback.ts'
-import { moveLabel, replayGame, uciSquares } from './replay.ts'
+import { moveLabel, moveNumber, replayGame, uciSquares } from './replay.ts'
 import { usePlayback } from './usePlayback.ts'
 import { agentName } from '@/shared/lib/modelNames.ts'
 
@@ -36,8 +45,8 @@ export function GameViewerPage(): ReactElement {
 
   // A failed poll keeps the data it had: keep showing it, the next poll may succeed.
   if (game.data) return <GameViewer key={game.data.id} game={game.data} />
-  if (game.isError) return <Page title="Game">Could not load the Game: {game.error.message}</Page>
-  return <Page title="Game">Loading the Game…</Page>
+  if (game.isError) return <Page title="Game">Could not load the game: {game.error.message}</Page>
+  return <Page title="Game">Loading the game…</Page>
 }
 
 function GameViewer({ game }: Readonly<{ game: Game }>) {
@@ -88,6 +97,7 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
     const replayed = playing?.color === side ? playing : undefined
     const current = inProgress?.color === side ? inProgress : undefined
     const last = game.turns.slice(0, shownIndex + 1).findLast((turn) => turn.color === side)
+    const colour = agentColour(game, side)
     return (
       <AgentPanel
         game={game}
@@ -98,33 +108,40 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
       >
         {replayed ? (
           <ThinkingStatus
-            who={sideLabel(game, side)}
+            ply={replayed.ply}
+            colour={colour}
             words={
               phase.kind === 'reason'
                 ? turnWords(replayed, asksForExplanation(game, replayed.color))
                 : []
             }
             toolCalls={replayed.tool_calls.slice(0, stepsShown)}
-            realMs={thinkingMs(replayed)}
+            realMs={phase.kind === 'reason' ? thinkingMs(replayed) : undefined}
           />
         ) : current ? (
-          <ThinkingStatus who={sideLabel(game, side)} toolCalls={current.toolCalls} />
+          <ThinkingStatus
+            ply={game.turns.length + 1}
+            colour={colour}
+            toolCalls={current.toolCalls}
+          />
         ) : last ? (
-          <>
-            <TurnStatement game={game} turn={last} />
-            <TurnDecision game={game} turn={last} />
-          </>
+          <PlayedTurn game={game} turn={last} />
         ) : (
-          <p className="text-sm text-muted-foreground">Has not played yet.</p>
+          <p className="text-sm text-muted-foreground">Waiting for its first turn</p>
         )}
       </AgentPanel>
     )
   }
+  const thinker = playing?.color ?? inProgress?.color
+  const thinkingSide = thinker === undefined ? null : sideOf(thinker)
 
   return (
-    <section data-fit-screen className="flex flex-col gap-5 fit:h-full">
+    <section
+      data-fit-screen
+      className="flex flex-col gap-5 fit:h-full [@media(max-height:800px)]:gap-3"
+    >
       <h1 className="sr-only">{`${agentName(game.white_agent)} vs ${agentName(game.black_agent)}`}</h1>
-      <Scoreboard game={game} agents={agents} />
+      <Scoreboard game={game} agents={agents} thinking={thinkingSide} />
       {/* Announces the chosen move, so stepping with ← / → is heard, not only seen. Silent while
           the playback runs, so a screen reader is not flooded with every Turn. */}
       <p aria-live="polite" className="sr-only">
@@ -132,7 +149,11 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
       </p>
       {/* A narrow window stacks these in source order: board, controls and strip, Agents. A window the
           screen fits in (`fit`) puts the board between the Agents, as large as the height allows. */}
-      <div className="grid min-h-0 grid-cols-2 gap-5 max-sm:grid-cols-1 fit:flex-1 fit:grid-cols-[minmax(15rem,1fr)_min(46vw,calc(100svh_-_21.5rem))_minmax(15rem,1fr)] fit:grid-rows-[minmax(0,1fr)_auto]">
+      {/* Final mix's grid (#254): the board between the Agents, as large as the height allows, and
+          the dock across the foot. The board's column is the height left over by the bar, the
+          scoreboard, the gaps, the dock and the footer (24rem; 21rem under 800px tall, where the
+          scoreboard is 72px and the gaps 12px), so the panels get the rest of the width. */}
+      <div className="grid min-h-0 grid-cols-2 gap-5 max-sm:grid-cols-1 [@media(max-height:800px)]:gap-3 fit:flex-1 fit:grid-cols-[minmax(250px,1fr)_min(46vw,calc(100svh_-_24rem))_minmax(250px,1fr)] fit:[@media(max-height:800px)]:grid-cols-[minmax(250px,1fr)_min(46vw,calc(100svh_-_21rem))_minmax(250px,1fr)] fit:grid-rows-[minmax(0,1fr)_auto]">
         <div className="col-span-full flex items-center justify-center fit:col-span-1 fit:col-start-2 fit:row-start-1 fit:[container-type:size]">
           <div className="w-full max-w-[32rem] fit:w-[min(100cqw,100cqh)] fit:max-w-none">
             <PlaybackBoard
@@ -144,13 +165,19 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
             />
           </div>
         </div>
-        <div className="glass-panel col-span-full flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3 lg:flex-nowrap fit:row-start-2">
-          {/* A fixed width, so the strip does not move when "n Turns behind" comes and goes. */}
-          <div className="lg:w-84 lg:shrink-0">
+        {/* Final mix's dock: 144px high, so the board and the panels do not move when the strip
+            and the verdict change places (#245). */}
+        <div className="glass-panel col-span-full flex flex-wrap items-center gap-x-6 gap-y-3 rounded-3xl px-5.5 py-2.5 lg:flex-nowrap fit:row-start-2 fit:h-36">
+          {/* A fixed width, so the strip does not move when the words above the controls change. */}
+          <div className="flex flex-col gap-3 lg:w-84 lg:shrink-0">
+            <div className="leading-[1.35]">
+              <p className="text-sm font-bold">{callLine(game, shown?.turn)}</p>
+              <p className="text-xs text-muted-foreground tabular-nums">
+                {lag(live, controls.behind)}
+              </p>
+            </div>
             <PlaybackControls controls={controls} live={live} />
           </div>
-          {/* As high as the verdict from the start: the board and the panels take the height that is
-              left, so they would move whenever the strip and the verdict change places (#245). */}
           <div className="flex min-h-24 min-w-0 flex-1 basis-full flex-col justify-center lg:basis-0">
             {game.status === 'finished' && showVerdict ? (
               <Verdict
@@ -176,7 +203,7 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
                   setPlace(showVerdict ? 'turns' : 'verdict')
                 }}
               >
-                {showVerdict ? 'Show every Turn' : 'Show the verdict'}
+                {showVerdict ? 'Show every turn' : 'Show the verdict'}
               </Button>
             )}
             <DetailsDrawer>
@@ -248,9 +275,40 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
             </DetailsDrawer>
           </div>
         </div>
-        {agentPanel('white', 'fit:col-start-1 fit:row-start-1 fit:h-auto')}
-        {agentPanel('black', 'fit:col-start-3 fit:row-start-1 fit:h-auto')}
+        {agentPanel('white', `${PANEL_SIZE} fit:col-start-1`)}
+        {agentPanel('black', `${PANEL_SIZE} fit:col-start-3`)}
       </div>
     </section>
   )
+}
+
+/**
+ * Final mix's Agent panel: centred beside the board, at least the shorter of the row and 350px and
+ * at most the row; in a narrow window a fixed height, so it does not jump while steps arrive.
+ */
+const PANEL_SIZE =
+  'h-72 fit:row-start-1 fit:h-auto fit:max-h-full fit:min-h-[min(100%,350px)] fit:self-center'
+
+/** "Move 7: Llama plays Qe7": the Move on the board and who played it. */
+function callLine(game: Game, turn: Turn | undefined): string {
+  if (!turn) return 'The game begins'
+  const who = sideShortName(game, turn.color)
+  const move = `Move ${String(moveNumber(turn.ply))}`
+  switch (turn.outcome) {
+    case 'move':
+      return `${move}: ${who} plays ${turn.move_san}`
+    case 'forfeit':
+      return `${move}: ${who} forfeits`
+    case 'aborted':
+      return `${move}: ${who}’s turn was aborted`
+    default:
+      return unreachable(turn)
+  }
+}
+
+/** How far the playback is behind the real Game, or that the Game is over. */
+function lag(live: boolean, behind: number): string {
+  if (!live) return 'Game over'
+  if (behind === 0) return 'Live'
+  return `${String(behind)} ${behind === 1 ? 'turn' : 'turns'} behind the real game`
 }

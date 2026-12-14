@@ -153,6 +153,14 @@ describe('theme tokens', () => {
       '--board-piece-white',
       '--board-piece-black',
       '--board-best-arrow',
+      // The Game viewer's own colours (#254): marks on fills or white, not on the page.
+      '--illegal-try',
+      '--lane-piece',
+      '--lane-piece-text',
+      '--scoreboard-middle',
+      '--scoreboard-middle-text',
+      '--scoreboard-middle-muted',
+      '--move-dot',
     ])
     const dark = new Set(variables('.dark'))
 
