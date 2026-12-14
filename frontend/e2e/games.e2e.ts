@@ -212,9 +212,9 @@ test('an Experiment fits a laptop window, and its tiles open and close', async (
   const tile = overview.getByRole('group', { name: 'Play quality' }).getByRole('link')
   await tile.click()
   await expect(page).toHaveURL(/\/quality$/)
-  await expect(page.getByRole('figure', { name: /Move classes per Agent$/ })).toBeVisible()
+  await expect(page.getByRole('figure', { name: /Move classes per agent$/ })).toBeVisible()
   // A graph, or plain numbers below 5 judged Games.
-  await expect(page.getByText(/^Accuracy of every Game/).first()).toBeVisible()
+  await expect(page.getByText(/^Accuracy of every game/).first()).toBeVisible()
   for (const graph of await page.getByRole('figure').all()) {
     const box = await graph.boundingBox()
     expect(box && box.y + box.height).toBeLessThanOrEqual(900)
@@ -238,7 +238,7 @@ test('a Game pair is a mini match, and Back from a Game returns to the chosen vi
   await expect(match.getByRole('img', { name: /^Who was ahead/ })).toHaveCount(2)
   await expect(match.getByRole('figure', { name: /final position$/ })).toHaveCount(2)
 
-  await page.getByRole('button', { name: 'One row per Game' }).click()
+  await page.getByRole('button', { name: 'One row per game' }).click()
   const games = page.getByRole('table', { name: 'Games' })
   await games.getByRole('link', { name: 'Game 2', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Scoreboard' })).toBeVisible()

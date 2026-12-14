@@ -82,7 +82,7 @@ describe('the overview of an Experiment', () => {
     )
     open(OVERVIEW)
 
-    expect(await screen.findByText(/^2 finished Games await the Referee/)).toBeInTheDocument()
+    expect(await screen.findByText(/^2 finished games await the referee/)).toBeInTheDocument()
   })
 
   it('links the Games played last to the Game viewer', async () => {
@@ -197,7 +197,7 @@ describe('opening a tile', () => {
     await userEvent.click(await tileLink('Cost'))
 
     expect(window.location.pathname).toBe(`${OVERVIEW}/cost`)
-    expect(await screen.findByRole('table', { name: 'Cost by Agent' })).toBeInTheDocument()
+    expect(await screen.findByRole('table', { name: 'Cost by agent' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: '$0.4213 spent so far' })).toHaveFocus()
     expect(screen.queryByRole('list', { name: 'Overview' })).not.toBeInTheDocument()
   })
@@ -218,7 +218,7 @@ describe('opening a tile', () => {
   ])('closes with %s, and returns the focus to the tile', async (_name, close) => {
     open(OVERVIEW)
     await userEvent.click(await tileLink('Tool use'))
-    await screen.findByRole('heading', { name: 'Usual routines' })
+    await screen.findByRole('region', { name: 'Usual routines' })
 
     await close()
 
@@ -241,7 +241,7 @@ describe('opening a tile', () => {
 
   it('works from its address alone, where Escape shows the overview', async () => {
     open(`${OVERVIEW}/cost`)
-    await screen.findByRole('table', { name: 'Cost by Agent' })
+    await screen.findByRole('table', { name: 'Cost by agent' })
 
     await userEvent.keyboard('{Escape}')
 
@@ -251,7 +251,7 @@ describe('opening a tile', () => {
 
   it('closes the drawer first when Escape is pressed in it', async () => {
     open(`${OVERVIEW}/cost`)
-    await screen.findByRole('table', { name: 'Cost by Agent' })
+    await screen.findByRole('table', { name: 'Cost by agent' })
     await userEvent.click(screen.getByRole('button', { name: 'Agents and setups' }))
     await screen.findByRole('table', { name: 'Agents' })
 

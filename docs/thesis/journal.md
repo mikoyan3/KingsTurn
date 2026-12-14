@@ -18,6 +18,37 @@ Entry template:
 
 ---
 
+## 2026-12-15 — The opened Experiment tiles in Final mix's look (#258, spec #207)
+
+**Built:** each opened tile with Final mix's part first and every built ability after it: the round close; for two
+Agents a sentence on why one is ahead, the 100px score and the measure bars before the win bar and the leaderboard;
+mini match cards with the piece and points above and below each board; the graphs' findings as headings; the usual
+routine as chips joined by "then"; the cost's pace sentence, 16px meter and bar per Agent before the tables. Product
+design §11.25 has the details.
+
+**Why this way:** research design §33.11 and §33.15. Final mix's two sentences ("It finds the best move more often…",
+"At this pace the remaining four games cost about $0.21") were prose in a prototype; here they are fixed rules
+(`aheadSentence`, `costPace`) over the served numbers, like the tile titles, so a reader can check them and a test can
+pin them.
+
+**Surprises / problems:**
+
+- **The leader by score can lead no measure.** In the test fixture claude-test leads 2 : 1 with lower accuracy and
+  fewer best moves; only its illegal tries are better. The rule names only the measures it leads, and has words for
+  none ("wins more games, though not on these measures"): a sentence that always praised the leader would be wrong.
+- **A routine as chips is a list inside a list.** The other routines were rows of text; as chips each row holds its
+  own list of steps, so the tests query the outer rows by name ("Other routine 1") to tell them from the steps.
+- **The lazy graphs** made the first queries of the new tests miss: the title is there before the chart module, so
+  the tests wait for the content itself (`findBy…`), as the UI skill's #270 rule says.
+- **Sentence case reached chart titles and table headers** ("Move classes per agent", "Cost per move"), which the
+  older tests queried; about 50 of them failed until their words were updated.
+
+**AI-assisted development notes:** `/implement` with `/tdd`: `ExperimentOpenedTiles.test.tsx` (12 tests) and five
+finding tests were written red first, then each tile was made green in turn. Final mix's opened tiles were read from
+the minified prototype by searching for their words.
+
+**Open questions:** whether the pace sentence should leave out aborted Games, which cost less than a finished one.
+
 ## 2026-12-14 — The Experiment overview in Final mix's look (#257, spec #207)
 
 **Built:** the overview's title row as Final mix's (the name, "Watch game N" while a Game runs, "Agents and setups",

@@ -14,12 +14,12 @@ export function AccuracyNumbers({
   return (
     <section aria-labelledby={TITLE_ID} className={className}>
       <h3 id={TITLE_ID} className="font-sans text-base font-medium">
-        Accuracy of every Game so far
+        Accuracy of every game so far
       </h3>
       <p className="mt-1 text-sm text-muted-foreground">
         {judgedGames(accuracies) === 0
-          ? 'The Referee has not judged a Game yet.'
-          : `From 0 to 100. With ${String(FEW_GAMES)} judged Games this becomes a graph.`}
+          ? 'The referee has not judged a game yet.'
+          : `From 0 to 100. With ${String(FEW_GAMES)} judged games this becomes a graph.`}
       </p>
       {judgedGames(accuracies) > 0 && (
         <ul className="mt-4 flex flex-col gap-5">

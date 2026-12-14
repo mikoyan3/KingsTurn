@@ -1288,6 +1288,52 @@ opened tile.
 the scoreboard (Final mix leaves it out, and the drawer has it); a common scale for all four measures (illegal tries
 and seconds have no ceiling).
 
+### 11.25 The opened tiles in Final mix's look, as built (#258)
+
+Row E11 of the Final mix comparison (`docs/reviews/2026-12-13-final-mix-diff.md`) and research design §33.11 and
+§33.15: Final mix's part of each opened tile first, every ability of §11.7–§11.11 and §20 after it.
+
+**Decision:**
+
+- **The pane:** the finding alone as the h2 (the topic label above it is gone), and at the top right Final mix's 42px
+  round close with an X, still a link named "Back to overview" that Escape and the browser's Back also close.
+- **Who is ahead, two Agents (§33.11):** a sentence written by fixed rules (`aheadSentence`): which of three measures
+  the leader by score leads ("plays more accurately", "finds best or great moves more often", "tries fewer illegal
+  moves"), each by at least the even gap the titles use (1 point for the share of best or great moves, which no title
+  compares), or "wins more games, though not on these measures", or "The score is
+  level"; then "N games is a small sample, so this could still change." below 5 Games, else "Based on N games between
+  them.". Under it the score in Barlow 100px and the measure bars of the closed tile, both at most 820px wide; then the
+  win/draw/loss bar with its data and downloads (§11.7); then the full leaderboard. Three or more Agents: unchanged.
+- **Games (§33.15):** the switch "Mini matches" / "One row per game" as two outline buttons with `aria-pressed` (white
+  when chosen). Each mini match card: its two Agents with the score between them in Barlow 30px; per Game the Agent
+  playing Black with ♚ and its points (1, ½, 0) above the board, White's with ♔ below, the side also in screen-reader
+  words; then the ending in words, the "Game N" link, the Accuracies and the advantage line. Kept: the pages, the view
+  and page in the address, opening at the running Game, aborted Games and "Single game".
+- **Play quality:** the three graphs side by side, each finding now an h3 (as Final mix's `.q3 h3`); kept: numbers
+  instead of dots below 5 judged Games, the keyboard path and the downloads.
+- **Tool use:** "How many times each tool is used per turn. Brighter means more." over the heatmap (one blue, 14px
+  muted Tool names, "All tools"); per Agent "The usual routine of …" as chips joined by "then" (`routineSteps`) and "In
+  50.0% of its turns (3 of 6)"; the other routines as smaller chip rows with their shares; the note on "Play" under
+  both.
+- **Cost:** a sentence on what the queued and running Games cost at the pace so far (`costPace`: the spend over the
+  finished and aborted Games, times those left; none without both), the 16px meter, "$0.4213 of the $10.00 spending
+  cap (4.2%)", then a bar per Agent (`130px 1fr 64px`, in its Model colour, against the largest spend); then the moves,
+  turns and cost per move, and the tables "By agent" and "By game". A bar per Agent rather than per Model: two Agents
+  of one Model would otherwise share a bar, and with two Models, the usual case, the two are the same.
+- **Words** in sentence case (§33.3) throughout the opened tiles, their graphs, notes and table headers ("Cost per
+  move", "Tool calls / turn", "Move classes per agent"). Exact terms that stay in lower case ("illegal move attempts")
+  need no `Term`; "illegal tries" in the measure bars keeps its `Term`. The who-is-ahead sentence is plain text, like
+  the tile titles ("tries the most illegal moves"), so it holds no `Term`. Final mix's "finds the best move more often"
+  became "best or great moves", which is what it counts.
+
+**Why:** §33.15: Final mix and the built tiles show mostly the same content, Final mix less of it; its look and order
+come first and the stories keep the rest.
+
+**Rejected:** a `BoardThumbnail` instead of the board in the opened cards (§33.17 keeps the board library here, and
+the boards are large enough to read); Final mix's "$0.31 of the $10 limit" without the share (the share is what the
+closed tile shows); a pace figure from the Price table (the spend so far is what the reader can check); a model-written
+sentence for who is ahead (findings come from fixed rules, product design §11).
+
 ### 11.26 Compare in Final mix's look, as built (#259)
 
 Rows P of the Final mix comparison (`docs/reviews/2026-12-13-final-mix-diff.md`) and research design §33.12 and

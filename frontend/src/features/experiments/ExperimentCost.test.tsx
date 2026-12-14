@@ -24,23 +24,21 @@ describe('the opened Cost tile', () => {
   it("shows the Experiment's spend against its cap and its cost per Move", async () => {
     await openCost()
 
-    expect(
-      await screen.findByText('$0.4213 spent of the $10.00 Spending cap (4.2%)'),
-    ).toBeInTheDocument()
-    expect(screen.getByText('79 Moves in 81 Turns · $0.0053 per Move')).toBeInTheDocument()
+    expect(await screen.findByText('$0.4213 of the $10.00 spending cap (4.2%)')).toBeInTheDocument()
+    expect(screen.getByText('79 moves in 81 turns · $0.0053 per move')).toBeInTheDocument()
   })
 
   it('breaks the spend down by Agent, with each one’s cost per Move', async () => {
     await openCost()
 
-    expect(await tableRows('Cost by Agent')).toEqual([
+    expect(await tableRows('Cost by agent')).toEqual([
       {
         Agent: 'GPT baseline',
         Model: 'gpt-test',
         Spend: '$0.2120',
         Turns: '41',
         Moves: '40',
-        'Cost per Move': '$0.0053',
+        'Cost per move': '$0.0053',
       },
       {
         Agent: 'Claude baseline',
@@ -48,7 +46,7 @@ describe('the opened Cost tile', () => {
         Spend: '$0.2093',
         Turns: '40',
         Moves: '39',
-        'Cost per Move': '$0.0054',
+        'Cost per move': '$0.0054',
       },
     ])
   })
@@ -56,9 +54,9 @@ describe('the opened Cost tile', () => {
   it('breaks the spend down by Game in play order, a dash where nothing was played', async () => {
     await openCost()
 
-    const rows = await tableRows('Cost by Game')
+    const rows = await tableRows('Cost by game')
     expect(
-      rows.map((row) => [row.Game, row.Status, row.Spend, row.Moves, row['Cost per Move']]),
+      rows.map((row) => [row.Game, row.Status, row.Spend, row.Moves, row['Cost per move']]),
     ).toEqual([
       ['Game 1', 'Finished', '$0.4213', '79', '$0.0053'],
       ['Game 2', 'Queued', '$0.0000', '0', '—'],
@@ -82,7 +80,7 @@ describe('the opened Cost tile', () => {
     server.use(http.get('/api/experiments/:id', () => HttpResponse.json(named)))
     await openCost()
 
-    const [first] = await tableRows('Cost by Game')
+    const [first] = await tableRows('Cost by game')
     expect(first).toMatchObject({
       White: 'Plain gpt-test · baseline v1',
       Black: 'Plain claude-test · baseline v1',
@@ -92,13 +90,13 @@ describe('the opened Cost tile', () => {
   it('sorts Games with an unknown cost per Move last, cheapest first too', async () => {
     await openCost()
     const user = userEvent.setup()
-    const table = await screen.findByRole('table', { name: 'Cost by Game' })
+    const table = await screen.findByRole('table', { name: 'Cost by game' })
 
     // The first click sorts most expensive first; the second, cheapest first.
-    await user.click(within(table).getByRole('button', { name: /Cost per Move/ }))
-    await user.click(within(table).getByRole('button', { name: /Cost per Move/ }))
+    await user.click(within(table).getByRole('button', { name: /Cost per move/ }))
+    await user.click(within(table).getByRole('button', { name: /Cost per move/ }))
 
-    expect((await tableRows('Cost by Game')).map((row) => row['Cost per Move'])).toEqual([
+    expect((await tableRows('Cost by game')).map((row) => row['Cost per move'])).toEqual([
       '$0.0053',
       '—',
       '—',
@@ -116,7 +114,7 @@ describe('the opened Cost tile', () => {
     expect(
       await screen.findByText('2 model calls had no price: their cost is not counted.'),
     ).toBeInTheDocument()
-    expect(screen.getByText('79 Moves in 81 Turns · — per Move')).toBeInTheDocument()
+    expect(screen.getByText('79 moves in 81 turns · — per move')).toBeInTheDocument()
   })
 
   it('says it in the singular for one model call without a price', async () => {
@@ -135,8 +133,8 @@ describe('the opened Cost tile', () => {
   it('has its parts as headings below the title of the tile', async () => {
     await openCost()
 
-    expect(await screen.findByRole('heading', { level: 3, name: 'By Agent' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 3, name: 'By Game' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 3, name: 'By agent' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: 'By game' })).toBeInTheDocument()
   })
 
   it('says when the cost could not be loaded', async () => {
@@ -152,7 +150,7 @@ describe('the opened Cost tile', () => {
 describe('when the Experiment stops being active', () => {
   it('reads the cost once more, so the last Game’s Turns are counted', async () => {
     const queryClient = await openCost()
-    expect(await screen.findByText(/^\$0\.4213 spent/)).toBeInTheDocument()
+    expect(await screen.findByText(/^\$0\.4213 of the/)).toBeInTheDocument()
 
     // The last Game has ended: its final Turns are stored and the Experiment is idle. Only the
     // Experiment is read again here, as when its poll comes just before the cost's would have.
@@ -166,6 +164,6 @@ describe('when the Experiment stops being active', () => {
       queryClient.refetchQueries({ queryKey: ['experiments', baseline.id], exact: true }),
     )
 
-    expect(await screen.findByText(/^\$0\.5000 spent/)).toBeInTheDocument()
+    expect(await screen.findByText(/^\$0\.5000 of the/)).toBeInTheDocument()
   })
 })

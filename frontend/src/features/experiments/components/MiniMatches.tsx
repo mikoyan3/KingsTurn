@@ -6,6 +6,7 @@ import {
   agentOn,
   endingWords,
   matchScore,
+  pointsOf,
   positionLabel,
   type MatchGame,
   type MiniMatch,
@@ -42,13 +43,13 @@ function MiniMatchCard({
 }: Readonly<{ match: MiniMatch; agents: Experiment['agents'] }>): ReactElement {
   const { pair, games } = match
   const [{ top, bottom, number }] = games
-  const title = pair === null ? 'Single Game' : `Mini match ${String(pair)}`
+  const title = pair === null ? 'Single game' : `Mini match ${String(pair)}`
   const aborted = games.filter(({ game }) => game.status === 'aborted').length
   const score = matchScore(match)
   return (
     <li
-      aria-label={pair === null ? `${title}: Game ${String(number)}` : title}
-      className="flex min-w-0 flex-col gap-3 rounded-xl border bg-foreground/5 p-4"
+      aria-label={pair === null ? `${title}: game ${String(number)}` : title}
+      className="flex min-w-0 flex-col gap-3 rounded-2xl bg-foreground/5 p-4"
     >
       <h3 className="text-sm font-medium text-muted-foreground">{title}</h3>
       <p className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 text-sm font-medium">
@@ -61,14 +62,16 @@ function MiniMatchCard({
             {games.every(({ game }) => game.status === 'aborted') ? 'No score' : 'No score yet'}
           </span>
         ) : (
-          <span className="font-scoreboard text-3xl font-semibold tabular-nums">{score}</span>
+          <span className="font-scoreboard text-[30px] leading-none font-bold tabular-nums">
+            {score}
+          </span>
         )}
         <span className="flex items-center justify-end gap-2 text-right wrap-anywhere">
           {bottom.name}
           <AgentMark agent={bottom} agents={agents} />
         </span>
       </p>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-2 gap-3">
         {games.map((matchGame) => (
           <GameCell key={matchGame.game.id} matchGame={matchGame} />
         ))}
@@ -81,15 +84,18 @@ function MiniMatchCard({
       {pair !== null && aborted > 0 && (
         <p className="text-xs text-muted-foreground">
           {aborted === games.length
-            ? 'Both Games were aborted, so there is no score.'
-            : 'One Game was aborted and does not count.'}
+            ? 'Both games were aborted, so there is no score.'
+            : 'One game was aborted and does not count.'}
         </p>
       )}
     </li>
   )
 }
 
-/** One Game of a mini match: the whole cell is a link to the Game viewer. */
+/**
+ * One Game of a mini match as Final mix's card (E11): the Agent playing Black, its piece and points
+ * above the board, White's below, then how it ended. The whole cell is a link to the Game viewer.
+ */
 function GameCell({ matchGame }: Readonly<{ matchGame: MatchGame }>): ReactElement {
   const { game, number, top, bottom, topSide } = matchGame
   const name = `Game ${String(number)}`
@@ -101,20 +107,20 @@ function GameCell({ matchGame }: Readonly<{ matchGame: MatchGame }>): ReactEleme
       aria-label={name}
       className="relative flex min-w-0 flex-col gap-1.5 rounded-lg text-sm has-[a:focus-visible]:outline-3 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-focus"
     >
+      <SideLine matchGame={matchGame} side="black" />
       <div className={cn(game.status === 'queued' && 'opacity-50')}>
         <GameBoard fen={game.fen} label={positionLabel(matchGame)} />
       </div>
-      <AdvantageLine matchGame={matchGame} />
+      <SideLine matchGame={matchGame} side="white" />
+      <p className="min-h-[2.7em] leading-snug wrap-anywhere text-muted-foreground">
+        {endingWords(matchGame)}
+      </p>
       <Link
         to={`/games/${game.id}`}
-        className="font-medium underline underline-offset-4 outline-none after:absolute after:inset-0"
+        className="self-start font-medium underline underline-offset-4 outline-none after:absolute after:inset-0"
       >
         {name}
       </Link>
-      <p className="wrap-anywhere text-muted-foreground">
-        {`${agentOn(matchGame, 'white').name} plays White`}
-      </p>
-      <p className="wrap-anywhere">{endingWords(matchGame)}</p>
       {awaitsReferee(game) && (
         <p className="text-muted-foreground">The referee has not judged it yet</p>
       )}
@@ -123,6 +129,24 @@ function GameCell({ matchGame }: Readonly<{ matchGame: MatchGame }>): ReactEleme
           {`Accuracy: ${accuracy(top, topSide)}, ${accuracy(bottom, topSide === 'white' ? 'black' : 'white')}`}
         </p>
       )}
+      <AdvantageLine matchGame={matchGame} />
     </div>
+  )
+}
+
+/** The Agent on `side`: its king, its name and the points it took; the side in words for a reader. */
+function SideLine({
+  matchGame,
+  side,
+}: Readonly<{ matchGame: MatchGame; side: 'white' | 'black' }>): ReactElement {
+  return (
+    <p className="flex items-center gap-1.5">
+      <span className="sr-only">{side === 'white' ? 'White: ' : 'Black: '}</span>
+      <span aria-hidden="true" className="text-base leading-none">
+        {side === 'white' ? '\u2654' : '\u265A'}
+      </span>
+      <span className="min-w-0 truncate">{agentOn(matchGame, side).name}</span>
+      <b className="ml-auto tabular-nums">{pointsOf(matchGame, side)}</b>
+    </p>
   )
 }

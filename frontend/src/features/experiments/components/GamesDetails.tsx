@@ -19,7 +19,7 @@ type Games = UseQueryResult<readonly ExperimentGame[]>
 
 const VIEWS = [
   { view: 'matches', label: 'Mini matches' },
-  { view: 'rows', label: 'One row per Game' },
+  { view: 'rows', label: 'One row per game' },
 ] as const
 type View = (typeof VIEWS)[number]['view']
 
@@ -46,7 +46,7 @@ function GamesList({
   if (!games.data) {
     return games.isError ? (
       <p role="alert" className="text-sm text-destructive">
-        {`The Games could not be loaded: ${games.error.message}`}
+        {`The games could not be loaded: ${games.error.message}`}
       </p>
     ) : (
       <Loading />
@@ -55,7 +55,7 @@ function GamesList({
   if (games.data.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        No Games yet. Queue Game pairs above to start.
+        No games yet. Queue game pairs above to start.
       </p>
     )
   }
@@ -108,15 +108,15 @@ function PagedGames({
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-prose text-sm text-muted-foreground">
-          A mini match is two Games from the same position with the colours swapped. Choose a Game
-          to replay it.
+          Each mini match is two games from the same position with the colours swapped. Choose a
+          game to replay it.
         </p>
-        <div role="group" aria-label="Show the Games as" className="flex gap-2">
+        <div role="group" aria-label="Show the games as" className="flex gap-2">
           {VIEWS.map((option) => (
             <Button
               key={option.view}
               size="sm"
-              variant={view === option.view ? 'default' : 'ghost'}
+              variant="outline"
               aria-pressed={view === option.view}
               onClick={() => {
                 show({ view: option.view })
@@ -128,7 +128,7 @@ function PagedGames({
         </div>
       </div>
       {pages > 1 && (
-        <nav aria-label="Pages of Games" className="flex flex-wrap items-center gap-3">
+        <nav aria-label="Pages of games" className="flex flex-wrap items-center gap-3">
           <PageButton
             label="Previous"
             disabled={page === 1}
@@ -183,7 +183,7 @@ function PageButton({
 function Loading(): ReactElement {
   return (
     <p role="status" className="text-sm text-muted-foreground">
-      Loading the Games…
+      Loading the games…
     </p>
   )
 }

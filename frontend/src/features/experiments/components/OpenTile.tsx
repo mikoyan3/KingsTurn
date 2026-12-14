@@ -1,5 +1,5 @@
 import type { UseQueryResult } from '@tanstack/react-query'
-import { Minimize2 } from 'lucide-react'
+import { X } from 'lucide-react'
 import {
   lazy,
   Suspense,
@@ -19,6 +19,7 @@ import { NextStep } from './NextStep.tsx'
 import { ToolUse } from './ToolUse.tsx'
 import { ScreenErrorBoundary } from '@/shared/components/ScreenErrorBoundary.tsx'
 import { unreachable } from '@/shared/lib/unreachable.ts'
+import { cn } from '@/shared/lib/utils.ts'
 import { buttonVariants } from '@/shared/ui/button.tsx'
 
 // These bring Recharts: load them only when their tile is opened, so no other page downloads the
@@ -70,31 +71,32 @@ export function OpenTile({
     <ViewTransition name={`experiment-${tile.slug}`} update="none">
       <section
         aria-labelledby={OPEN_TILE_TITLE_ID}
-        className="glass-panel flex min-w-0 flex-col gap-6 p-5.5 lg:min-h-[calc(100svh-21rem)]"
+        className="glass-panel flex min-w-0 flex-col gap-5 p-5.5 lg:min-h-[calc(100svh-21rem)]"
       >
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            {title !== tile.topic && <p className="text-sm text-muted-foreground">{tile.topic}</p>}
-            <h2
-              id={OPEN_TILE_TITLE_ID}
-              tabIndex={-1}
-              className="scroll-mt-24 text-2xl font-semibold wrap-anywhere outline-none"
-            >
-              {title}
-            </h2>
-          </div>
+        {/* Final mix's pane (E11): the finding says what the tile is about, so no topic label above it. */}
+        <div className="flex items-start justify-between gap-3">
+          <h2
+            id={OPEN_TILE_TITLE_ID}
+            tabIndex={-1}
+            className="min-w-0 scroll-mt-24 text-2xl font-semibold wrap-anywhere outline-none"
+          >
+            {title}
+          </h2>
           <Link
             to={overview}
+            aria-label="Back to overview"
             onClick={(event) => {
               // A click with a modifier opens the overview in another tab, as any link does.
               if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
               event.preventDefault()
               close()
             }}
-            className={buttonVariants({ variant: 'outline', size: 'sm' })}
+            className={cn(
+              buttonVariants({ variant: 'outline', size: 'icon' }),
+              'size-10.5 shrink-0 rounded-full',
+            )}
           >
-            <Minimize2 aria-hidden="true" />
-            Back to overview
+            <X aria-hidden="true" />
           </Link>
         </div>
         <ScreenErrorBoundary what="this tile">

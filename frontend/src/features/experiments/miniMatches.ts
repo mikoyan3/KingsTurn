@@ -170,3 +170,11 @@ export function topChances({ game, topSide }: MatchGame): readonly number[] | nu
   if (game.winning_chances === null || topSide === 'white') return game.winning_chances
   return game.winning_chances.map((chances) => -chances)
 }
+
+/** The points the Agent on `side` took from the Game (`1`, `½`, `0`); `null` before it has a result. */
+export function pointsOf({ game }: MatchGame, side: Side): string | null {
+  if (game.result === null) return null
+  const winner = winningSide(game.result)
+  if (winner === null) return '½'
+  return winner === side ? '1' : '0'
+}

@@ -11,8 +11,8 @@ export function AwaitingReferee({
   return (
     <p role="status" className="text-sm text-muted-foreground">
       {awaiting === 1
-        ? '1 finished Game awaits the Referee; play quality will include it shortly.'
-        : `${formatNumber(awaiting)} finished Games await the Referee; play quality will include ` +
+        ? '1 finished game awaits the referee; play quality will include it shortly.'
+        : `${formatNumber(awaiting)} finished games await the referee; play quality will include ` +
           'them shortly.'}
     </p>
   )

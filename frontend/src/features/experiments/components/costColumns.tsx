@@ -66,7 +66,7 @@ export function agentCostColumns(agents: Experiment['agents']): DataTableColumns
     }),
     agent.accessor(costPerMove, {
       id: 'cost_per_move',
-      header: 'Cost per Move',
+      header: 'Cost per move',
       sortFn: 'basic',
       sortDescFirst: true,
       sortUndefined: 'last',
@@ -135,7 +135,7 @@ export function gameCostColumns(agents: Experiment['agents']): DataTableColumns<
     }),
     game.accessor(costPerMove, {
       id: 'cost_per_move',
-      header: 'Cost per Move',
+      header: 'Cost per move',
       sortFn: 'basic',
       sortDescFirst: true,
       sortUndefined: 'last',
