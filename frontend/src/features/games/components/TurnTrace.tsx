@@ -5,6 +5,7 @@ import type { InfrastructureEvent, ModelCall, ToolCall, Turn } from '../api/game
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/shared/ui/collapsible.tsx'
 import { formatNumber, formatTurnCost, formatWords } from '@/shared/lib/format.ts'
 import { toolCallSummary } from '../toolCalls.ts'
+import { Term } from '@/shared/components/Term.tsx'
 
 /**
  * Everything recorded about one Turn: the Turn message the Agent saw, a timeline of its model calls
@@ -55,24 +56,41 @@ function TurnStatistics({
   const latency = turn.model_calls.reduce((total, call) => total + call.latency_ms, 0)
   const against = (used: number, limit: number | undefined) =>
     limit === undefined ? formatNumber(used) : `${formatNumber(used)} / ${formatNumber(limit)}`
-  const rows: [string, string][] = [
-    ['Tokens in / out', `${formatNumber(turn.input_tokens)} / ${formatNumber(turn.output_tokens)}`],
-    ['Reasoning tokens', formatNumber(turn.reasoning_tokens)],
-    ['Latency', `${formatNumber(latency)} ms`],
-    ['Cost', turn.cost_usd === null ? 'Unpriced' : formatTurnCost(Number(turn.cost_usd))],
-    ['Model calls', against(turn.model_call_count, budget?.max_model_calls)],
-    [
-      'Illegal move attempts',
-      against(turn.illegal_move_attempts, budget?.max_illegal_move_attempts),
-    ],
-    ['Malformed tool calls', against(turn.malformed_tool_calls, budget?.max_malformed_tool_calls)],
+  const rows: { key: string; term: ReactNode; value: string }[] = [
+    {
+      key: 'tokens',
+      term: 'Tokens in / out',
+      value: `${formatNumber(turn.input_tokens)} / ${formatNumber(turn.output_tokens)}`,
+    },
+    { key: 'reasoning', term: 'Reasoning tokens', value: formatNumber(turn.reasoning_tokens) },
+    { key: 'latency', term: 'Latency', value: `${formatNumber(latency)} ms` },
+    {
+      key: 'cost',
+      term: 'Cost',
+      value: turn.cost_usd === null ? 'Unpriced' : formatTurnCost(Number(turn.cost_usd)),
+    },
+    {
+      key: 'calls',
+      term: 'Model calls',
+      value: against(turn.model_call_count, budget?.max_model_calls),
+    },
+    {
+      key: 'illegal',
+      term: <Term exact="Illegal move attempt">Illegal tries</Term>,
+      value: against(turn.illegal_move_attempts, budget?.max_illegal_move_attempts),
+    },
+    {
+      key: 'malformed',
+      term: 'Malformed tool calls',
+      value: against(turn.malformed_tool_calls, budget?.max_malformed_tool_calls),
+    },
   ]
   return (
     <section aria-label="Turn statistics">
       <h2 className="sr-only">Turn statistics</h2>
       <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">
-        {rows.map(([term, value]) => (
-          <div key={term} className="contents">
+        {rows.map(({ key, term, value }) => (
+          <div key={key} className="contents">
             <dt className="text-muted-foreground">{term}</dt>
             <dd className="tabular-nums">{value}</dd>
           </div>
@@ -202,7 +220,7 @@ function NoteBlock({
       {truncated && (
         <p className="text-xs text-muted-foreground">
           {limit === undefined
-            ? 'Cut to the Note length'
+            ? 'Cut to the note length'
             : `Cut to ${formatNumber(limit)} characters`}
         </p>
       )}

@@ -6,7 +6,11 @@ import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { App } from '@/app/App.tsx'
 import type { GameResponse as Game } from '@/shared/api/contract.ts'
 import { GAME_POLL_INTERVAL_MS } from './api/games.ts'
-import { latestEvaluationSet, type EvaluationSet } from '@/test/fixtures/evaluation.ts'
+import {
+  latestEvaluationSet,
+  olderEvaluationSet,
+  type EvaluationSet,
+} from '@/test/fixtures/evaluation.ts'
 import { baseline } from '@/test/fixtures/experiments.ts'
 import { AFTER_E5, BLACK, START_FEN, WHITE, recordedGame } from '@/test/fixtures/game.ts'
 import { problem } from '@/test/fixtures/problems.ts'
@@ -332,7 +336,7 @@ describe('Game viewer strip of Turns', () => {
 
 describe('Game viewer drawer', () => {
   it('holds the moves, the Referee’s details, the Turn trace and the PGN, closed at first', async () => {
-    serveGame([recordedGame], [latestEvaluationSet])
+    serveGame([recordedGame], [olderEvaluationSet, latestEvaluationSet])
     const user = userEvent.setup()
     await openGame()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -342,8 +346,8 @@ describe('Game viewer drawer', () => {
     const drawer = within(screen.getByRole('dialog', { name: 'Moves and details' }))
     expect(drawer.getByRole('list', { name: 'Moves' })).toBeInTheDocument()
     expect(await drawer.findByRole('combobox', { name: 'Evaluation set' })).toBeInTheDocument()
-    expect(drawer.getByRole('switch', { name: "Referee's best move" })).not.toBeChecked()
-    expect(drawer.getByRole('region', { name: 'Game summary' })).toBeInTheDocument()
+    expect(drawer.getByRole('switch', { name: 'Show the best move' })).not.toBeChecked()
+    expect(drawer.getByRole('button', { name: 'Game summary' })).toBeInTheDocument()
     expect(drawer.getByRole('button', { name: /^Technical details/ })).toBeInTheDocument()
     expect(drawer.getByRole('link', { name: 'Download PGN' })).toBeInTheDocument()
   })

@@ -18,6 +18,39 @@ Entry template:
 
 ---
 
+## 2026-12-14 — The Game viewer's drawer in Final mix's look (#255, spec #207)
+
+**Built:** the "Moves and details" drawer at Final mix's 440px with its own close button and a full slide-in; the
+moves in a `34px 1fr 1fr` grid, the current one on Final mix's orange, the symbol key under them; "Technical details
+of Qe7" right after the moves; a "Referee" group with "Show the best move" and, only for a Game with more than one
+set, the Evaluation set choice; the Game summary closed; "Download PGN" last. Product design §11.22 has the details.
+
+**Why this way:** research design §33.8, which keeps stories 26, 33 and 34 while taking Final mix's order. The two
+closed parts share a small `Disclosure`, composed by the page. The review (`/code-review`, standards and spec in
+parallel) moved the row grouping into `replay.ts` as `movesByNumber` with its own test, derived the symbol key from
+`MOVE_CLASSES` instead of a second copy of the symbols, put a `Term` on "inaccurate", and replaced `display: contents`
+on the rows with a subgrid, since `contents` drops the list-item role in WebKit.
+
+**Surprises / problems:**
+
+- The move buttons keep their names "1. e4" for screen readers and the tests while the grid shows the number once.
+  The number is screen-reader text inside the button, and the space after it had to sit outside that text: the
+  accessible name computation drops a trailing space inside a hidden span, which gave "1.e4".
+- The Turn statistics' label became a `Term` (a button inside a `<dt>`), so Testing Library's `getByText`, which reads
+  an element's own text nodes only, no longer found it; the test reads the `term` role's text instead.
+- Final mix's key names only the three classes of its example game; the drawer names all five symbols the app uses.
+
+**AI-assisted development notes:** `/implement` with `/tdd`: the new drawer tests in `GameViewerFinalMix.test.tsx`
+were written red first through the rendered app (MSW, by role and label); the older viewer tests moved to the new
+words (the closed summary is opened first). The drawer was checked in the browser on the fake-Model e2e stack, and
+the Game e2e tests pass against it.
+
+**Open questions:** the Referee group appears only once an Evaluation set exists, which the ticket's wording ("a
+Referee group: the best-move switch, off at first") does not say; recorded as built in research design §33.8 for the
+owner to confirm. A Turn without a Move is titled "Technical details of Forfeit". Home's preview is #256.
+
+---
+
 ## 2026-12-14 — The Game viewer in Final mix's look (#254, spec #207)
 
 **Built:** the scoreboard as Final mix's slabs (edge to edge under the top bar, solid Model fills, the display name

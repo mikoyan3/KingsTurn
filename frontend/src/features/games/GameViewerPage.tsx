@@ -6,7 +6,9 @@ import { isGameLive, type Game, type Turn } from './api/game.ts'
 import { gamePgnUrl, useGame } from './api/games.ts'
 import { AgentPanel } from './components/AgentPanel.tsx'
 import { DetailsDrawer } from './components/DetailsDrawer.tsx'
+import { Disclosure } from './components/Disclosure.tsx'
 import { GameSummary } from './components/GameSummary.tsx'
+import { MoveClassKey } from './components/MoveClassKey.tsx'
 import { MoveList } from './components/MoveList.tsx'
 import { Scoreboard } from './components/Scoreboard.tsx'
 import { TurnStrip } from './components/TurnStrip.tsx'
@@ -15,8 +17,6 @@ import { Verdict } from './components/Verdict.tsx'
 import { Page } from '@/shared/components/Page.tsx'
 import { Button, buttonVariants } from '@/shared/ui/button.tsx'
 import { Switch } from '@/shared/ui/switch.tsx'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/shared/ui/collapsible.tsx'
-import { ChevronRight } from 'lucide-react'
 import { formatDateTime, formatNumber } from '@/shared/lib/format.ts'
 import { cn } from '@/shared/lib/utils.ts'
 import { PlaybackBoard } from './components/PlaybackBoard.tsx'
@@ -34,7 +34,7 @@ import {
 } from './turnFacts.ts'
 import { unreachable } from '@/shared/lib/unreachable.ts'
 import { isTurnComplete, lastShownTurn } from './playback.ts'
-import { moveLabel, moveNumber, replayGame, uciSquares } from './replay.ts'
+import { moveLabel, moveNumber, replayGame, turnText, uciSquares } from './replay.ts'
 import { usePlayback } from './usePlayback.ts'
 import { agentName } from '@/shared/lib/modelNames.ts'
 
@@ -77,6 +77,7 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
   // Off by default: the researcher should not read the Game through the Engine (product design §4).
   const [showBestMove, setShowBestMove] = useState(false)
   const bestMoveSwitchId = useId()
+  const refereeHeadingId = useId()
   // Stays open while stepping through Turns, so the raw trace can be followed Turn by Turn.
   const [technicalOpen, setTechnicalOpen] = useState(false)
   const judged = complete
@@ -207,64 +208,80 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
               </Button>
             )}
             <DetailsDrawer>
-              <MoveList
-                moves={moves}
-                selected={playback.turn}
-                onSelect={controls.choose}
-                classes={classes}
-              />
+              <div className="flex flex-col gap-3">
+                <MoveList
+                  moves={moves}
+                  selected={playback.turn}
+                  onSelect={controls.choose}
+                  classes={classes}
+                />
+                {evaluationSet ? (
+                  <MoveClassKey />
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    The referee marks good and bad moves when the game is over.
+                  </p>
+                )}
+              </div>
+              {shown && (
+                <Disclosure
+                  title={`Technical details of ${turnText(shown.turn)}`}
+                  open={technicalOpen}
+                  onOpenChange={setTechnicalOpen}
+                >
+                  <TurnTrace
+                    turn={shown.turn}
+                    budget={
+                      agents?.find(({ id }) => id === shown.turn.agent_id)?.harness_version
+                        .turn_budget
+                    }
+                  />
+                </Disclosure>
+              )}
               {evaluationSet && (
-                <>
+                <div
+                  role="group"
+                  aria-labelledby={refereeHeadingId}
+                  className="flex flex-col gap-3"
+                >
+                  <h3 id={refereeHeadingId} className="text-sm font-medium text-muted-foreground">
+                    Referee
+                  </h3>
                   <label htmlFor={bestMoveSwitchId} className="flex items-center gap-2 text-sm">
                     <Switch
                       id={bestMoveSwitchId}
                       checked={showBestMove}
                       onCheckedChange={setShowBestMove}
                     />
-                    Referee&apos;s best move
+                    Show the best move
                   </label>
-                  <label className="flex flex-col gap-1 text-sm">
-                    <span className="text-muted-foreground">Evaluation set</span>
-                    <select
-                      value={evaluationSet.id}
-                      onChange={(event) => setChosenSet(event.target.value)}
-                      className="h-8 rounded-md border bg-background px-2 focus-outline"
-                    >
-                      {[...sets].reverse().map((set) => (
-                        <option key={set.id} value={set.id}>
-                          {formatDateTime(set.evaluated_at)} · {set.engine} ·{' '}
-                          {formatNumber(set.settings.nodes)} nodes
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </>
+                  {/* Most Games have one Evaluation set: a choice of one would be noise (§33.8). */}
+                  {sets.length > 1 && (
+                    <label className="flex flex-col gap-1 text-sm">
+                      <span className="text-muted-foreground">Evaluation set</span>
+                      <select
+                        value={evaluationSet.id}
+                        onChange={(event) => setChosenSet(event.target.value)}
+                        className="h-8 rounded-md border bg-background px-2 focus-outline"
+                      >
+                        {[...sets].reverse().map((set) => (
+                          <option key={set.id} value={set.id}>
+                            {formatDateTime(set.evaluated_at)} · {set.engine} ·{' '}
+                            {formatNumber(set.settings.nodes)} nodes
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </div>
               )}
-              <GameSummary
-                game={game}
-                evaluationSet={evaluationSet}
-                evaluationSetsError={evaluationSets.error}
-              />
-              {shown && (
-                <Collapsible open={technicalOpen} onOpenChange={setTechnicalOpen}>
-                  <CollapsibleTrigger className="group flex items-center gap-1 rounded-md text-sm text-muted-foreground outline-none hover:text-foreground focus-outline">
-                    <ChevronRight
-                      aria-hidden="true"
-                      className="size-4 transition-transform group-data-[state=open]:rotate-90 motion-reduce:transition-none"
-                    />
-                    {`Technical details of ${moveLabel(shown.turn)}`}
-                  </CollapsibleTrigger>
-                  <CollapsibleContent className="pt-3">
-                    <TurnTrace
-                      turn={shown.turn}
-                      budget={
-                        agents?.find(({ id }) => id === shown.turn.agent_id)?.harness_version
-                          .turn_budget
-                      }
-                    />
-                  </CollapsibleContent>
-                </Collapsible>
-              )}
+              <Disclosure title="Game summary">
+                <GameSummary
+                  game={game}
+                  evaluationSet={evaluationSet}
+                  evaluationSetsError={evaluationSets.error}
+                />
+              </Disclosure>
               <a
                 href={gamePgnUrl(game.id)}
                 download

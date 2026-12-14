@@ -191,12 +191,35 @@ export function moveNumber(ply: number): number {
 }
 
 export function moveLabel(turn: Turn): string {
-  const number = moveNumber(turn.ply)
-  const prefix = turn.color === 'white' ? `${number}.` : `${number}…`
-  return `${prefix} ${turnText(turn)}`
+  return `${movePrefix(turn)} ${turnText(turn)}`
 }
 
-function turnText(turn: Turn): string {
+/** The move number before a Move: "1." before White's, "1…" before Black's. */
+export function movePrefix(turn: Turn): string {
+  const number = String(moveNumber(turn.ply))
+  return turn.color === 'white' ? `${number}.` : `${number}…`
+}
+
+/** The Moves of one move number, White's then Black's, each with its index in the Game. */
+export interface MoveRow {
+  readonly number: number
+  readonly moves: readonly { readonly move: ReplayedMove; readonly index: number }[]
+}
+
+/** The Game's Moves grouped by move number, for the drawer's grid (#255). */
+export function movesByNumber(moves: readonly ReplayedMove[]): MoveRow[] {
+  const rows: { number: number; moves: MoveRow['moves'][number][] }[] = []
+  moves.forEach((move, index) => {
+    const number = moveNumber(move.turn.ply)
+    const last = rows.at(-1)
+    if (last?.number === number) last.moves.push({ move, index })
+    else rows.push({ number, moves: [{ move, index }] })
+  })
+  return rows
+}
+
+/** The Move in SAN, or what ended the Turn without one: "e4", "Forfeit". */
+export function turnText(turn: Turn): string {
   switch (turn.outcome) {
     case 'move':
       return turn.move_san

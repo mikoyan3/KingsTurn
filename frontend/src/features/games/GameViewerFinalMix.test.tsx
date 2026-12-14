@@ -5,7 +5,11 @@ import { http, HttpResponse } from 'msw/http'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { App } from '@/app/App.tsx'
 import type { GameResponse as Game } from '@/shared/api/contract.ts'
-import { latestEvaluationSet, type EvaluationSet } from '@/test/fixtures/evaluation.ts'
+import {
+  latestEvaluationSet,
+  olderEvaluationSet,
+  type EvaluationSet,
+} from '@/test/fixtures/evaluation.ts'
 import { recordedGame, recordedTurn, toolCall } from '@/test/fixtures/game.ts'
 import { nth } from '@/test/nth.ts'
 import { server } from '@/test/server.ts'
@@ -259,5 +263,132 @@ describe("Final mix's verdict", () => {
       await verdict.findByRole('heading', { name: 'The referee is reviewing the game' }),
     ).toBeInTheDocument()
     expect(verdict.getByText('Checking 3 moves')).toBeInTheDocument()
+  })
+})
+
+describe("Final mix's drawer", () => {
+  /** Opens the Game and its "Moves and details" drawer. */
+  async function openDrawer(game: Game = recordedGame, evaluations: EvaluationSet[] = []) {
+    serveGame(game, evaluations)
+    const user = userEvent.setup()
+    await openGame()
+    await user.click(screen.getByRole('button', { name: 'Moves and details' }))
+    return { user, drawer: screen.getByRole('dialog', { name: 'Moves and details' }) }
+  }
+
+  it('closes with its close button', async () => {
+    const { user, drawer } = await openDrawer()
+
+    await user.click(within(drawer).getByRole('button', { name: 'Close' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('lists the moves one move number to a row, White then Black, the current one marked', async () => {
+    const { drawer } = await openDrawer()
+
+    const rows = within(within(drawer).getByRole('list', { name: 'Moves' })).getAllByRole(
+      'listitem',
+    )
+    expect(
+      rows.map((row) =>
+        within(row)
+          .getAllByRole('button')
+          .map((b) => b.textContent),
+      ),
+    ).toEqual([
+      ['1. e4', '1… e5'],
+      ['2. Nf3', '2… Forfeit'],
+    ])
+    expect(within(drawer).getByRole('button', { name: '2… Forfeit' })).toHaveAttribute(
+      'aria-current',
+      'true',
+    )
+  })
+
+  it('explains the move-class symbols under the moves once the referee has judged the game', async () => {
+    const { user, drawer } = await openDrawer(recordedGame, [latestEvaluationSet])
+
+    const key = await within(drawer).findByText(
+      (_, element) =>
+        element?.tagName === 'P' &&
+        element.textContent === '!! great, ★ best, ?! inaccurate, ? mistake, ?? blunder',
+    )
+
+    await user.hover(within(key).getByRole('button', { name: 'inaccurate' }))
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Exact term: Inaccuracy.')
+  })
+
+  it('says the referee marks the moves later while it has not judged the game', async () => {
+    const { drawer } = await openDrawer()
+
+    expect(
+      within(drawer).getByText('The referee marks good and bad moves when the game is over.'),
+    ).toBeInTheDocument()
+  })
+
+  it('puts the moves first, then the chosen move’s details, the referee, the summary and the PGN', async () => {
+    const { drawer } = await openDrawer(recordedGame, [latestEvaluationSet])
+    const inDrawer = within(drawer)
+    await inDrawer.findByRole('group', { name: 'Referee' })
+
+    const order = [
+      inDrawer.getByRole('list', { name: 'Moves' }),
+      inDrawer.getByRole('button', { name: 'Technical details of Forfeit' }),
+      inDrawer.getByRole('group', { name: 'Referee' }),
+      inDrawer.getByRole('button', { name: 'Game summary' }),
+      inDrawer.getByRole('link', { name: 'Download PGN' }),
+    ]
+    for (const [earlier, later] of order.slice(0, -1).map((el, i) => [el, nth(order, i + 1)])) {
+      expect(earlier?.compareDocumentPosition(later as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    }
+  })
+
+  it('names the technical details after the chosen move', async () => {
+    const { user, drawer } = await openDrawer()
+
+    await user.click(within(drawer).getByRole('button', { name: '1. e4' }))
+
+    expect(within(drawer).getByRole('button', { name: 'Technical details of e4' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    )
+  })
+
+  it('calls Illegal move attempts illegal tries in the trace, with the exact term a focus away', async () => {
+    const { user, drawer } = await openDrawer()
+    await user.click(within(drawer).getByRole('button', { name: '1. e4' }))
+    await user.click(within(drawer).getByRole('button', { name: 'Technical details of e4' }))
+    const stats = within(drawer).getByRole('region', { name: 'Turn statistics' })
+
+    await user.hover(within(stats).getByRole('button', { name: 'Illegal tries' }))
+
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Exact term: Illegal move attempt.')
+  })
+
+  it('groups the best-move switch, off at first, under the referee, with no set choice for one set', async () => {
+    const { drawer } = await openDrawer(recordedGame, [latestEvaluationSet])
+
+    const referee = await within(drawer).findByRole('group', { name: 'Referee' })
+    expect(within(referee).getByRole('switch', { name: 'Show the best move' })).not.toBeChecked()
+    expect(within(referee).queryByRole('combobox')).not.toBeInTheDocument()
+  })
+
+  it('offers the evaluation set choice when the game has more than one', async () => {
+    const { drawer } = await openDrawer(recordedGame, [olderEvaluationSet, latestEvaluationSet])
+
+    const referee = await within(drawer).findByRole('group', { name: 'Referee' })
+    expect(within(referee).getByRole('combobox', { name: 'Evaluation set' })).toBeInTheDocument()
+  })
+
+  it('keeps the game summary closed until it is opened', async () => {
+    const { user, drawer } = await openDrawer(recordedGame, [latestEvaluationSet])
+    const toggle = within(drawer).getByRole('button', { name: 'Game summary' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(within(drawer).queryByRole('region', { name: 'Game summary' })).not.toBeInTheDocument()
+
+    await user.click(toggle)
+
+    expect(within(drawer).getByRole('region', { name: 'Game summary' })).toBeInTheDocument()
   })
 })

@@ -1586,6 +1586,11 @@ the drawing. Most Games have one Evaluation set, so a choice with one option wou
 Turn on the board, as built in §11.4 (Final mix ties it to the Move chosen in the list); the summary open at first
 (the verdict already says who played better).
 
+**As built (#255, product design §11.22):** the key under the moves names all five symbols ("!! great, ★ best,
+?! inaccurate, ? mistake, ?? blunder"), not only the three of Final mix's example game, since any Game may need the
+other two; the Referee group appears only once an Evaluation set exists, since a switch with no best move to show
+would be noise, for the same reason as a choice of one set.
+
 ### 33.9 The Experiment's title row: Final mix's buttons, the rest in the drawer
 
 **Decision:**
