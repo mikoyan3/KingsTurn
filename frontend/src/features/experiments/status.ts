@@ -6,12 +6,23 @@ export function gameCount(games: Experiment['games']): number {
   return games.queued + games.running + games.finished + games.aborted
 }
 
-/** How many of an Experiment's Games have a result: `3 of 6 Games played, 1 aborted`. */
-export function progressText(games: Experiment['games']): string {
+/**
+ * An Experiment's progress in one line, in sentence case (Final mix, #256): whether a Game is live,
+ * else its Experiment status, then how many Games have a result: `A game is live. 3 of 6 games
+ * played, 1 aborted`, `Idle. 4 games played`.
+ */
+export function progressText(experiment: Pick<Experiment, 'games' | 'status'>): string {
+  const { games } = experiment
+  const state = games.running > 0 ? 'A game is live' : statusLabel(experiment.status)
   const total = gameCount(games)
-  if (total === 0) return 'No Games yet'
+  if (total === 0) return `${state}. No games yet`
+  const played = games.finished + games.aborted
+  const count =
+    played === total
+      ? `${formatNumber(games.finished)} ${games.finished === 1 ? 'game' : 'games'}`
+      : `${formatNumber(games.finished)} of ${formatNumber(total)} games`
   const aborted = games.aborted === 0 ? '' : `, ${formatNumber(games.aborted)} aborted`
-  return `${formatNumber(games.finished)} of ${formatNumber(total)} Games played${aborted}`
+  return `${state}. ${count} played${aborted}`
 }
 
 const STATUS_LABELS: Record<Experiment['status'], string> = {

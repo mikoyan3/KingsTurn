@@ -1713,6 +1713,12 @@ on the AI setups page (§33.10).
 
 **Rejected:** Final mix's "New AI setup" there (it makes something the list does not show).
 
+**As built (#256, product design §11.23):** the rest of Home follows Final mix too, with two choices made in the build.
+A card says "A game is live" where Final mix says "Game 7 is live": the API counts an Experiment's Games by status, not
+by number, and a number derived from the counts would be false whenever the queue runs an Experiment's Games out of
+order. The main button is "Watch the game" for a finished Game as well, since the Game viewer replays it. Rejected:
+"See the game" for a finished Game (two words for one button); a number from the counts (can be wrong).
+
 ### 33.15 Opened tiles: Final mix first, every built ability after it
 
 **Decision:** each opened tile of the Experiment takes Final mix's look and order for what Final mix draws, and keeps

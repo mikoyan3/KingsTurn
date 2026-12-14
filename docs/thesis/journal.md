@@ -18,6 +18,39 @@ Entry template:
 
 ---
 
+## 2026-12-14 — Home in Final mix's look (#256, spec #207)
+
+**Built:** Home's result on the background with no panel (Final mix's hero grid), a pulsing "Live now" dot, the
+headline as the page's 30px h1 by the Model's display name, the quoted words under it, "Watch the game" and "See the
+match", and the board in the large frame at `min(46vh, 430px)`. "Your experiments" with a plain "New experiment"; cards
+with a badge per Agent on its Model's solid fill, the match score at the right, the name and one line of progress.
+Product design §11.23 has the details.
+
+**Why this way:** research design §33: Final mix's layout and words at the app's sizes. Final mix's headline names a
+Model ("Llama 3.3 played Qe7"), which is only unambiguous when the two sides play different Models; with one Model on
+both sides the headline falls back to "White" / "Black", as the Game viewer's short names already do. The headline
+became the page's h1, so the hidden "Home" h1 only stands in while there is no headline (loading, a load error).
+`standingText` became `standingOf`, which says whether it is a score or words, so the card shows a score in the
+scoreboard font and words in small muted text instead of guessing from the string.
+
+**Surprises / problems:**
+
+- Final mix's "Game 7 is live" needs a Game number the Experiment list does not serve; computing it from the counts
+  (finished + aborted + 1) is right only while the queue runs an Experiment's Games in order. "A game is live" was
+  chosen instead (research design §33.14, as built).
+- The App test "reaches the Home screen from the navigation" looked for an h1 "Home"; with the headline as the h1,
+  Home's h1 says "No game has been played yet" once the data is in. The test now names each screen's h1.
+- jsdom drops a `var(...)` colour from the computed style, so the badge test reads the style attribute.
+
+**AI-assisted development notes:** `/implement` with `/tdd`: the new tests in `HomeFinalMix.test.tsx` were written red
+first through the rendered app (MSW, by role and label), with Lineup-named Agents; the older Home tests and the Game
+e2e test moved to the new words. A fixture missing `explanation_sentence_version` made the Game fail to parse, which
+showed only as "heading not found": worth remembering when a whole describe block times out at once.
+
+**Open questions:** Final mix drops the Agents' line, the result line and "Last Move" from Home; the setups are now
+one click away ("See the match"). If the owner misses the setups on Home, a muted line under the quote would bring
+them back.
+
 ## 2026-12-14 — The Game viewer's drawer in Final mix's look (#255, spec #207)
 
 **Built:** the "Moves and details" drawer at Final mix's 440px with its own close button and a full slide-in; the
