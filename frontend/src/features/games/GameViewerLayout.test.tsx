@@ -17,7 +17,12 @@ import { server } from '@/test/server.ts'
 // The composition of the Game viewer (#212): the scoreboard, the two Agents face to face, the strip
 // of Turns and the drawer.
 
-beforeAll(() => import('@/features/games'))
+// Load the Game viewer and the verdict's chart up front (#270): the chart sits behind its own
+// `lazy()`, so preloading the feature alone left the first test that draws it transforming
+// Recharts inside its `findBy…` budget, which a busy full run overran.
+beforeAll(() =>
+  Promise.all([import('@/features/games'), import('./components/WinningChancesGraph.tsx')]),
+)
 
 const RESULTS_PATH = `/api/experiments/${baseline.id}/results`
 

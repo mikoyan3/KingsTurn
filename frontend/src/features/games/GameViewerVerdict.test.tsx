@@ -14,7 +14,12 @@ import { EVALUATION_POLL_INTERVAL_MS } from './api/evaluations.ts'
 
 // The place under the board once a Game has ended (#213): the Referee's verdict and the Game's story.
 
-beforeAll(() => import('@/features/games'))
+// Load the Game viewer and the verdict's chart up front (#270): the chart sits behind its own
+// `lazy()`, so preloading the feature alone left the first test that draws it transforming
+// Recharts inside its `findBy…` budget, which a busy full run overran.
+beforeAll(() =>
+  Promise.all([import('@/features/games'), import('./components/WinningChancesGraph.tsx')]),
+)
 
 /** Serves the Game, and its Evaluation sets as `answers` in turn, then the last. */
 function serveGame(game: Game, ...answers: EvaluationSet[][]) {
