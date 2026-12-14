@@ -1190,7 +1190,54 @@ page composes both. The rows of the grid come from `movesByNumber` in `replay.ts
 the list would jump while stepping); the Referee group shown with an empty switch before any Evaluation set (there is
 no best move to show).
 
-### 11.23 The Experiment overview in Final mix's look, as built (#257)
+### 11.23 Home in Final mix's look, as built (#256)
+
+Rows H of the Final mix comparison (`docs/reviews/2026-12-13-final-mix-diff.md`) and research design §33.3, §33.4 and
+§33.14. What §11.6 says about which Game is shown, how it plays and when the Experiments are read again still holds.
+
+**Decision:**
+
+- **The result stands on the background** (Final mix's `.hero`): no panel, a grid `1fr min(46vh, 430px)` with a 7vw
+  gap and Final mix's padding `3vh 4vw 5vh` on wide windows; on narrow ones the board comes first.
+- **Above the headline,** "Live now" with Final mix's 9px dot whose ring grows and fades every 1.6 s (still under
+  reduced motion), then "· 2 turns behind the real game" while the viewer is behind. A Game that is over says
+  "Latest result · 13-12-2026 13:32" instead.
+- **The headline is the page's h1** at the app's 30px (§33.4), in Final mix's words, by the Model's display name:
+  "Llama 3.3 is thinking", "GPT-4.1 mini played Qe7", "Llama 3.3 won by checkmate", "GPT-4.1 mini won by forfeit
+  (illegal move limit)", "Drawn by stalemate". The name is a `ModelName`, so the deployment name is one focus away.
+  When both sides play the same Model, the name would not tell them apart, so the headline says "White" or "Black".
+  While no headline is shown (loading, a load error) a screen-reader-only h1 "Home" holds its place; with no Game
+  yet the h1 is "No game has been played yet" or "The first game is waiting to start".
+- **Under it, the quoted words** of the Turn shown, in one muted line of at most 46 characters' width: "GPT-4.1 mini
+  on 1. e4: “I take the centre.”"; "GPT-4.1 mini, reasoning, on 1. e4: …" when only the Model's Reasoning is there.
+- **Two buttons:** "Watch the game", the main one, for a running and a finished Game alike, and "See the match", plain,
+  to the Experiment.
+- **The board** in Final mix's larger frame (`board-slab`, §11.20) at `min(46vh, 430px)`, 414px in a 900px-high window.
+- **"Your experiments"** (h2) with a plain "New experiment" at its right (§33.14), 14px above the cards.
+- **Each card** (Final mix's `.tile`): a 38px badge per Agent with the first letter of the Model's short name on its
+  solid fill (§33.5), the second Agent of one Model on the tint fill; the match score at the right in the scoreboard
+  font at 32px, or in small muted words when there is no score ("No score yet", "Claude baseline leads so far"); the
+  name as an h3 whose link covers the card; and one muted line: "A game is live. 3 of 6 games played, 1 aborted",
+  "Idle. 4 games played", "New. No games yet". The badges are hidden from screen readers; each carries the Agent's
+  name as screen-reader text. Final mix's hover (a lighter fill, a stronger edge, 4px up) is §11.18's `panel-hover`.
+- **Words** in sentence case (§33.3): "Current game", "Loading the game…", "The latest game could not be loaded",
+  "There are no experiments yet."
+
+**Why:** §33: Final mix's layout and words, at the app's sizes. The Agents' line, the result line and "Last Move: …"
+of §11.6 are gone because Final mix shows none of them: the headline names the Move or the result, the quote names
+the Move it is about, and "See the match" leads to the Agents and their setups.
+
+**Rejected:**
+
+- **"Game 7 is live"** (Final mix's words): the Experiment list of the API counts Games by status, not by number, and
+  deriving the number from the counts would be wrong whenever the queue does not run an Experiment's Games in order.
+  "A game is live" says the same without a number that could be false.
+- **"See the game" for a finished Game:** the acceptance names one main button, and the Game viewer replays a
+  finished Game, so "Watch the game" is true for both.
+- **A `Term` on "match"** in "See the match": a link cannot hold the tooltip's button (§33.6, as built in #252).
+- **A second h1** beside a hidden "Home": one h1 per page, the headline, as in Final mix.
+
+### 11.24 The Experiment overview in Final mix's look, as built (#257)
 
 Rows E1–E10 of the Final mix comparison (`docs/reviews/2026-12-13-final-mix-diff.md`) and research design §33.9,
 §33.11, §33.16, §33.17. The opened tiles are #258.

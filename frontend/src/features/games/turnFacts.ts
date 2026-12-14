@@ -34,9 +34,17 @@ export function sideLabel(game: Game, color: string): string {
  * play the same Model, where the short name would not tell them apart.
  */
 export function sideShortName(game: Game, color: string): string {
+  return colourIfOneModel(game, color) ?? modelShortName(agentsBy(game, color).agent)
+}
+
+/**
+ * "White" or "Black" when both sides play the same Model, where a Model's name would not tell them
+ * apart; `null` when their Models differ and the name can be shown.
+ */
+export function colourIfOneModel(game: Game, color: string): 'White' | 'Black' | null {
   const { agent, opponent } = agentsBy(game, color)
-  if (agent.model === opponent.model) return color === 'white' ? 'White' : 'Black'
-  return modelShortName(agent)
+  if (agent.model !== opponent.model) return null
+  return color === 'white' ? 'White' : 'Black'
 }
 
 /** Whether the Agent who plays `color` in `game` plays under a Harness version that asks for an

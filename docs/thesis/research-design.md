@@ -1609,7 +1609,7 @@ setups and the Export bundle; together in the drawer they are the Experiment's r
 **Rejected:** queueing from the button without the estimate (story 55); keeping the status line and three buttons
 (the first build; Final mix shows the name alone); the Export bundle as a fourth button in the row.
 
-**As built (#257, product design §11.23):** "Play more games" opens the Games tile, whose queue form shows the
+**As built (#257, product design §11.24):** "Play more games" opens the Games tile, whose queue form shows the
 estimate first, rather than a copy of the form in a dialog. The scoreboard says "73% accuracy" under each Model as Final
 mix does, and names the setup before it only when both Agents play the same Model, since only the setup tells them
 apart then. Rejected: a second queue form (two copies to keep alike); the setup always on the scoreboard (Final mix
@@ -1718,6 +1718,15 @@ the new-Experiment form already says when no AI setup exists and links to it. "N
 on the AI setups page (§33.10).
 
 **Rejected:** Final mix's "New AI setup" there (it makes something the list does not show).
+
+**As built (#256, product design §11.23):** the rest of Home follows Final mix too, with two choices made in the build.
+A card says "A game is live" where Final mix says "Game 7 is live": the API counts an Experiment's Games by status, not
+by number, and a number derived from the counts would be false whenever the queue runs an Experiment's Games out of
+order. The main button is "Watch the game" for a finished Game as well, since the Game viewer replays it. "See the
+match" replaces "Experiment" without a `Term` (§33.3), because a link cannot hold the tooltip's button (as for Model
+names in buttons, §33.6); the Experiment's page names the term. Rejected: "See the game" for a finished Game (two
+words for one button); a number from the counts (can be wrong); "See the experiment" to keep the term (Final mix's
+words win, §33).
 
 ### 33.15 Opened tiles: Final mix first, every built ability after it
 

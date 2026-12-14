@@ -6,9 +6,9 @@ import { buttonVariants } from '@/shared/ui/button.tsx'
 import { CurrentGame } from './components/CurrentGame.tsx'
 
 /**
- * The first screen (product design §11, #214): the running Game, or else the latest result, above the
- * Experiments. Each part reads its own data and shows its own error, so one failure leaves the rest
- * usable.
+ * The first screen (product design §11, #214), in Final mix's look (#256): the running Game, or else
+ * the latest result, on the background, above the Experiments. Each part reads its own data and
+ * shows its own error, so one failure leaves the rest usable.
  */
 export function HomePage(): ReactElement {
   const queue = useQueueStatus()
@@ -18,16 +18,15 @@ export function HomePage(): ReactElement {
   if (running !== null && running !== lastRunning) setLastRunning(running)
 
   return (
-    <div className="flex flex-col gap-8">
-      <h1 className="sr-only">Home</h1>
+    <div className="flex flex-col gap-5">
       <CurrentGame queue={queue} running={running} lastRunning={lastRunning} />
-      <section aria-labelledby="your-experiments" className="flex flex-col gap-4">
+      <section aria-labelledby="your-experiments" className="flex flex-col gap-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="your-experiments" className="text-2xl font-bold tracking-tight">
-            Your Experiments
+            Your experiments
           </h2>
           <Link to="/experiments/new" className={buttonVariants({ variant: 'outline' })}>
-            New Experiment
+            New experiment
           </Link>
         </div>
         <ExperimentTiles running={running} lastRunning={lastRunning} />
