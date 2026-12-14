@@ -97,7 +97,9 @@ export function toolsPhrase(tools: readonly string[]): string {
     .map((tool) => toolName(tool).toLowerCase())
   if (first === undefined) return 'Play a move only'
   const named = second === undefined ? first : `${first} and ${second}`
-  return `${String(offered.length)} of ${String(TOOL_COUNT)}, including ${named}`
+  // A Tool newer than this build is in the list but not in the count of all Tools.
+  const count = Math.min(offered.length, TOOL_COUNT)
+  return `${String(count)} of ${String(TOOL_COUNT)}, including ${named}`
 }
 
 /**

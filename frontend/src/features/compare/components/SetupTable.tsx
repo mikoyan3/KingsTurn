@@ -2,7 +2,7 @@ import { ChevronRight } from 'lucide-react'
 import { useId, useState, type ReactElement } from 'react'
 import { Term } from '@/shared/components/Term.tsx'
 import { Warning } from '@/shared/components/Warning.tsx'
-import { inToolOrder, toolName } from '@/shared/lib/toolNames.ts'
+import { CUSTOM_TOOL_SET, inToolOrder, toolName } from '@/shared/lib/toolNames.ts'
 import { unreachable } from '@/shared/lib/unreachable.ts'
 import { cn } from '@/shared/lib/utils.ts'
 import { choiceColour, choiceLabel, type Choice } from '../selection.ts'
@@ -65,7 +65,7 @@ export function SetupTable({
               <SettingRow key={setting.label} setting={setting} choices={choices} />
             ))}
           </tbody>
-          <tbody id={technicalId}>
+          <tbody>
             <tr className="border-t">
               <td colSpan={choices.length + 1} className="py-1.5">
                 <button
@@ -85,10 +85,13 @@ export function SetupTable({
                     )}
                   />
                   Technical details
-                  {technicalCount > 0 && `, ${String(technicalCount)} differs`}
+                  {technicalCount > 0 &&
+                    `, ${String(technicalCount)} ${technicalCount === 1 ? 'differs' : 'differ'}`}
                 </button>
               </td>
             </tr>
+          </tbody>
+          <tbody id={technicalId}>
             {open &&
               TECHNICAL.map((setting) => (
                 <SettingRow key={setting.label} setting={setting} choices={choices} />
@@ -142,7 +145,7 @@ function SettingValue({
     case 'prompt':
       return <Prompt setting={setting} choice={choice} choices={choices} />
     case 'tools':
-      return <Tools tools={choice.agent.harness_version.tools} />
+      return <Tools harness={choice.agent.harness_version} />
     case 'text':
       return <>{setting.value(choice)}</>
     default:
@@ -150,10 +153,20 @@ function SettingValue({
   }
 }
 
-/** The Tools in Final mix's phrase; every one by its plain name in a tooltip. */
-function Tools({ tools }: Readonly<{ tools: readonly string[] }>): ReactElement {
+/**
+ * The Tools in Final mix's phrase; in a tooltip every one by its plain name, and whether they are a
+ * preset or a custom choice (ADR-0036).
+ */
+function Tools({
+  harness,
+}: Readonly<{ harness: Choice['agent']['harness_version'] }>): ReactElement {
+  const { tools, tool_set } = harness
   return (
-    <Term lead="Tools" exact={inToolOrder(tools).map(toolName).join(', ')}>
+    <Term
+      lead="Tools"
+      exact={inToolOrder(tools).map(toolName).join(', ')}
+      note={tool_set === CUSTOM_TOOL_SET ? 'A custom choice.' : `The preset ${tool_set}.`}
+    >
       {toolsPhrase(tools)}
     </Term>
   )

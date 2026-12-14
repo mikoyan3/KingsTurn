@@ -1220,16 +1220,19 @@ Rows P of the Final mix comparison (`docs/reviews/2026-12-13-final-mix-diff.md`)
   prompt in full, in the text font, its changed lines marked "≠" and, for a screen reader, "Differs:"). A differing
   row's values are in weight 650, the others 400, and its header adds ", differs" for a screen reader. **Tools** is one
   phrase: "Play a move only", or "3 of 9, including see the board and test a move", naming the first two Tools after
-  "Play a move" in the Tool server's order; the full list of plain names is in its tooltip ("Tools: Play a move, See
-  the board, Test a move."), so two custom choices can still be told apart. A closed **"Technical details"** row
-  opens the other ten settings (Turn message, the reminder, Tool-call protocol, reasoning effort, the five Turn budget
-  limits, the opening suite) in the same table, and says how many of them differ ("Technical details, 1 differs").
+  "Play a move" in the Tool server's order (the count never above 9, even with a Tool newer than the frontend); the
+  full list of plain names and the preset or custom choice are in its tooltip ("Tools: Play a move, See the board,
+  Test a move. A custom choice."), so two custom choices can still be told apart. A closed **"Technical details"**
+  row opens the other ten settings (Turn message, the reminder, Tool-call protocol, reasoning effort, the five Turn
+  budget limits, the opening suite) in the same table, and says how many of them differ ("Technical details, 1
+  differs", "…, 2 differ").
   The heading counts every differing row, open or not: "4 things differ", "1 thing differs", "Nothing differs".
 - **The warning** under the table is Final mix's warning box (`Warning`) with Final mix's words: "GPT, native-bare-v1
   has played only 3 games." for each choice under 5 finished Games ("… has not finished a game yet." for none), and
   "These setups faced different opponents, so treat small gaps with care."
 - **A choice's name** outside the buttons is "short name, setup", with " in <Experiment>" only when two choices would
-  otherwise read the same (§33.21). The title keeps its own wording (§11.16, K1).
+  otherwise read the same (§33.21). The title keeps its rules (§11.16, K1) and names a choice by its Model when no
+  other choice has that Model, else by the same name ("GPT, native-bare-v1 plays more accurately so far").
 - **Words** in sentence case (§33.3): "Loading the experiments…", "The address names 1 agent that is in no experiment
   with results, so it is left out.", "No results yet … play its games …", "New experiment".
 

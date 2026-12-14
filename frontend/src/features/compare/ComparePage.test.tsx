@@ -314,8 +314,19 @@ describe('Compare', () => {
     if (!toolsCell) throw new Error('No second Tools cell')
     await user.hover(within(toolsCell).getByRole('button'))
     expect(screen.getByRole('tooltip')).toHaveTextContent(
-      'Tools: Play a move, See the board, Test a move.',
+      /^Tools: Play a move, See the board, Test a move\. A custom choice\.$/,
     )
+  })
+
+  it('names the preset of a setup whose Tools are one', async () => {
+    serveTwoExperiments()
+    const user = userEvent.setup()
+    open(TWO)
+
+    const [baselineTools] = await settingCells(/^Tools/)
+    if (!baselineTools) throw new Error('No first Tools cell')
+    await user.hover(within(baselineTools).getByRole('button'))
+    expect(screen.getByRole('tooltip')).toHaveTextContent(/The preset observe\.$/)
   })
 
   it('says "Play a move only" for a setup with no other Tool', async () => {
@@ -335,6 +346,17 @@ describe('Compare', () => {
     expect(toolsPrompt).toHaveTextContent(
       /^You are playing chess\.\s*≠ Differs: Test a move before you play it\.$/,
     )
+  })
+
+  it('says how many technical settings differ in words that agree with the number', async () => {
+    serveToolsTrialAs(
+      withGptToolsHarness({ turn_message_template: 'FEN: {fen}', reasoning_effort: 'low' }),
+    )
+    open(TWO)
+
+    expect(
+      await screen.findByRole('button', { name: 'Technical details, 2 differ' }),
+    ).toBeInTheDocument()
   })
 
   it('keeps the other settings under a closed "Technical details" and counts them', async () => {
@@ -482,7 +504,7 @@ describe('Compare', () => {
     expect(
       await screen.findByRole('heading', {
         level: 1,
-        name: 'gpt-test · tools v2 plays more accurately so far',
+        name: 'gpt-test, tools v2 plays more accurately so far',
       }),
     ).toBeInTheDocument()
   })
