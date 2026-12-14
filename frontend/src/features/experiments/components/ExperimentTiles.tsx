@@ -73,13 +73,13 @@ function ExperimentTile({ experiment }: Readonly<{ experiment: Experiment }>): R
             )
           })}
         </ul>
-        {'score' in standing ? (
+        {standing.kind === 'score' ? (
           <p className="ml-auto font-scoreboard text-[2rem] whitespace-nowrap tabular-nums">
-            {standing.score}
+            {standing.text}
           </p>
         ) : (
           <p className="ml-auto text-right text-sm wrap-anywhere text-muted-foreground">
-            {standing.words}
+            {standing.text}
           </p>
         )}
       </div>

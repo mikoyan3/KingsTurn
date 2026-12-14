@@ -11,7 +11,14 @@ import { PlaybackBoard } from './components/PlaybackBoard.tsx'
 import { isTurnComplete, lastShownTurn, type Playback } from './playback.ts'
 import { moveLabel, replayGame } from './replay.ts'
 import { turnWords } from './steps.ts'
-import { agentsBy, asksForExplanation, gameState, liveTurn, winningSide } from './turnFacts.ts'
+import {
+  agentsBy,
+  asksForExplanation,
+  colourIfOneModel,
+  gameState,
+  liveTurn,
+  winningSide,
+} from './turnFacts.ts'
 import { usePlayback } from './usePlayback.ts'
 
 /**
@@ -20,14 +27,21 @@ import { usePlayback } from './usePlayback.ts'
  * "See the match", and the board in Final mix's large frame, playing a running Game one Move at a
  * time. A finished Game shows its end and who won.
  */
-export function GamePreview({ gameId }: Readonly<{ gameId: string }>): ReactElement {
+export function GamePreview({
+  gameId,
+  standIn,
+}: Readonly<{
+  gameId: string
+  /** Shown while loading or after a failure, in place of the headline (Home's hidden h1). */
+  standIn?: ReactNode
+}>): ReactElement {
   const game = useGame(gameId)
   // A failed poll keeps the data it had: keep showing it, the next poll may succeed.
   if (game.data) return <Preview game={game.data} />
   if (game.isError) {
     return (
       <div role="alert" className="flex flex-col items-start gap-3 text-sm">
-        <h1 className="sr-only">Home</h1>
+        {standIn}
         <p>{`The game could not be loaded: ${game.error.message}`}</p>
         <Button variant="secondary" onClick={() => void game.refetch()}>
           Try again
@@ -37,7 +51,7 @@ export function GamePreview({ gameId }: Readonly<{ gameId: string }>): ReactElem
   }
   return (
     <>
-      <h1 className="sr-only">Home</h1>
+      {standIn}
       <p role="status" className="text-sm text-muted-foreground">
         Loading the game…
       </p>
@@ -110,16 +124,12 @@ function Preview({ game }: Readonly<{ game: Game }>): ReactElement {
  * same Model, where the name would not tell them apart.
  */
 function sideName(game: Game, color: string): string {
-  const { agent, opponent } = agentsBy(game, color)
-  if (agent.model === opponent.model) return color === 'white' ? 'White' : 'Black'
-  return modelName(agent)
+  return colourIfOneModel(game, color) ?? modelName(agentsBy(game, color).agent)
 }
 
 /** {@link sideName} with the deployment name in a tooltip, for the headline. */
 function Side({ game, color }: Readonly<{ game: Game; color: string }>): ReactNode {
-  const { agent, opponent } = agentsBy(game, color)
-  if (agent.model === opponent.model) return sideName(game, color)
-  return <ModelName model={agent} />
+  return colourIfOneModel(game, color) ?? <ModelName model={agentsBy(game, color).agent} />
 }
 
 /** How a Game that is over ended: "GPT-4.1 mini won by checkmate", "Drawn by stalemate". */

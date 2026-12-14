@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw/http'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { App } from '@/app/App.tsx'
 import type { GameResponse as Game, QueueStatusResponse } from '@/shared/api/contract.ts'
 import { baseline } from '@/test/fixtures/experiments.ts'
@@ -149,6 +149,30 @@ describe('Home in Final mix: the result', () => {
     expect(within(game).getByText(/^Latest result/)).toBeInTheDocument()
     expect(within(game).queryByText('Live now')).not.toBeInTheDocument()
   })
+
+  it('keeps an h1 when the game cannot be shown at all', async () => {
+    vi.resetModules()
+    vi.doMock('@/features/games', async (importOriginal) => ({
+      ...(await importOriginal<object>()),
+      GamePreview: () => {
+        throw new Error('broken')
+      },
+    }))
+    onTestFinished(() => {
+      vi.doUnmock('@/features/games')
+    })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { App: FreshApp } = await import('@/app/App.tsx')
+    serveRunning(runningAfter(1))
+    window.history.pushState({}, '', '/')
+    render(
+      <FreshApp queryClient={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />,
+    )
+
+    const game = await currentGame()
+    expect(await within(game).findByRole('alert')).toHaveTextContent('Could not load the game.')
+    expect(within(game).getByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument()
+  }, 30_000)
 
   it('says White and Black when both sides play the same Model', async () => {
     serveRunning(runningAfter(1, { ...named, black_agent: { ...GPT, id: BLACK.id } }))
