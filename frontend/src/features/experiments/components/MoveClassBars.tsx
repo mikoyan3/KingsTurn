@@ -1,63 +1,69 @@
 import type { ReactElement } from 'react'
 import type { AgentRow } from '../agentRows.ts'
-import { CLASS_ORDER, classLabel, classMark, moveShares } from '../moveShares.ts'
-import { formatDecimal } from '../resultsFormat.ts'
+import { CLASS_ORDER, classMark, moveShares } from '../moveShares.ts'
 import type { MoveClass } from '@/shared/api/contract.ts'
+import { Term } from '@/shared/components/Term.tsx'
 import { MOVE_CLASSES } from '@/shared/lib/moveClasses.ts'
 
 /** A part of the bar narrower than this, in percent, has no room for its mark. */
 const MARKED_FROM = { symbol: 5, word: 14 }
 
 /**
- * Each Agent's Moves by class as one bar, best play on the left, for the closed tile (#218). Drawn
- * without the chart library, which the overview must not download (#214).
+ * Each Agent's Moves by class as one bar, best play on the left, for the closed tile (#218), in
+ * Final mix's shape (E8, research design §33.16): the name, a 24px bar of parts 2px apart with 3px
+ * corners, and a key under them. The class symbols stay on the parts and in the key, so a class is
+ * never told by its colour alone. Drawn without the chart library, which the overview must not
+ * download (#214).
  */
 export function MoveClassBars({ rows }: Readonly<{ rows: readonly AgentRow[] }>): ReactElement {
   return (
-    <div className="flex flex-col gap-3">
-      <ul aria-label="Move classes" className="flex flex-col gap-2.5 text-sm">
-        {rows.map(({ row, name, colour }) => {
+    <div className="flex flex-col">
+      <ul aria-label="Move classes" className="flex flex-col">
+        {rows.map(({ row, name }) => {
           const shares = moveShares(row)
           return (
-            <li key={row.agent.id} className="flex flex-col gap-1">
-              <div className="flex items-baseline gap-2">
-                <span
-                  aria-hidden="true"
-                  className="size-2.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: colour }}
-                />
-                <span className="min-w-0 flex-1 wrap-anywhere">{name}</span>
-                <span className="shrink-0 text-muted-foreground">
-                  {'Accuracy '}
-                  <span className="font-semibold text-foreground tabular-nums">
-                    {formatDecimal(row.accuracy, 1)}
-                  </span>
-                </span>
-              </div>
+            <li key={row.agent.id} className="flex flex-col">
+              <span className="text-base wrap-anywhere">{name}</span>
               {shares ? (
                 <Bar shares={shares} />
               ) : (
-                <span className="text-muted-foreground">No Move judged yet</span>
+                <span className="mt-1 mb-3.5 text-sm text-muted-foreground">
+                  No move judged yet
+                </span>
               )}
             </li>
           )
         })}
       </ul>
-      <p
-        aria-hidden="true"
-        className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground"
+      <ul
+        aria-label="Move classes key"
+        // Above the link that covers the tile, so the terms can be read.
+        className="relative z-10 flex flex-wrap gap-x-3.5 gap-y-1 self-start text-sm text-muted-foreground"
       >
         {CLASS_ORDER.map((moveClass) => (
-          <span key={moveClass} className="flex items-center gap-1">
+          <li key={moveClass} className="flex items-center">
             <span
-              className="size-2 rounded-sm"
+              aria-hidden="true"
+              className="mr-1.5 size-2.5 rounded-[3px]"
               style={{ backgroundColor: `var(--move-${moveClass})` }}
             />
-            {classLabel(moveClass)}
-          </span>
+            <KeyWord moveClass={moveClass} />
+          </li>
         ))}
-      </p>
+      </ul>
     </div>
+  )
+}
+
+/** Final mix's word for a class ("Inaccurate"), a `Term` where it replaces the class's name (§33.3). */
+function KeyWord({ moveClass }: Readonly<{ moveClass: MoveClass }>): ReactElement {
+  const { symbol, name, word } = MOVE_CLASSES[moveClass]
+  const shown = word.charAt(0).toUpperCase() + word.slice(1)
+  return (
+    <>
+      {name.toLowerCase().startsWith(word) ? shown : <Term exact={name}>{shown}</Term>}
+      {symbol && ` ${symbol}`}
+    </>
   )
 }
 
@@ -69,14 +75,14 @@ function Bar({ shares }: Readonly<{ shares: Record<MoveClass, number> }>): React
       aria-label={parts
         .map((moveClass) => `${MOVE_CLASSES[moveClass].name} ${shares[moveClass].toFixed(0)}%`)
         .join(', ')}
-      className="flex h-5 origin-left animate-grow-x gap-0.5 overflow-hidden rounded-md motion-reduce:animate-none"
+      className="mt-1.25 mb-3.5 flex h-6 origin-left animate-grow-x gap-0.5 motion-reduce:animate-none"
     >
       {parts.map((moveClass) => {
         const room = MOVE_CLASSES[moveClass].symbol ? MARKED_FROM.symbol : MARKED_FROM.word
         return (
           <span
             key={moveClass}
-            className="flex min-w-0.5 items-center justify-center overflow-hidden text-xs leading-none font-bold"
+            className="flex min-w-0.5 items-center justify-center overflow-hidden rounded-[3px] text-xs leading-none font-bold"
             style={{
               flex: `${String(shares[moveClass])} 1 0`,
               backgroundColor: `var(--move-${moveClass})`,

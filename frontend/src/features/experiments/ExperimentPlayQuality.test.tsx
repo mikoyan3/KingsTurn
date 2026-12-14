@@ -71,7 +71,9 @@ describe('the play quality tile in the overview', () => {
 
     const classes = await screen.findByRole('list', { name: 'Move classes' })
     const [gpt, claude] = within(classes).getAllByRole('listitem')
-    expect(gpt).toHaveTextContent('gpt-testAccuracy 72.5')
+    // Final mix gives the name alone: the Accuracy is on the scoreboard (#257).
+    expect(gpt).toHaveTextContent(/^gpt-test/)
+    expect(gpt).not.toHaveTextContent('Accuracy')
     expect(
       within(gpt as HTMLElement).getByRole('img', {
         name: 'Great move 25%, Best move 25%, Inaccuracy 25%, Blunder 25%',
@@ -95,7 +97,7 @@ describe('the play quality tile in the overview', () => {
     await open('')
 
     const classes = await screen.findByRole('list', { name: 'Move classes' })
-    expect(within(classes).getAllByText('No Move judged yet')).toHaveLength(2)
+    expect(within(classes).getAllByText('No move judged yet')).toHaveLength(2)
     expect(within(classes).queryByRole('img')).not.toBeInTheDocument()
   })
 })

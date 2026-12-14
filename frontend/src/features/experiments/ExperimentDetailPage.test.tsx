@@ -38,13 +38,14 @@ describe('Experiment detail', () => {
     openBaseline()
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Baseline' })).toBeInTheDocument()
-    expect(screen.getByText('$0.4213 of $10.00', { exact: false })).toBeInTheDocument()
+    expect(screen.getByText('4.2% of the $10.00 spending cap')).toBeInTheDocument()
   })
 
-  it('downloads the Export bundle', async () => {
+  it('downloads the Export bundle from the "Agents and setups" drawer', async () => {
     openBaseline()
+    await userEvent.click(await screen.findByRole('button', { name: 'Agents and setups' }))
 
-    const link = await screen.findByRole('link', { name: 'Download Export bundle' })
+    const link = await screen.findByRole('link', { name: 'Download export bundle' })
 
     expect(link).toHaveAttribute('href', `/api/experiments/${baseline.id}/export`)
     expect(link).toHaveAttribute('download')

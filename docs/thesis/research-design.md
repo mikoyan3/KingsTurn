@@ -1609,6 +1609,12 @@ setups and the Export bundle; together in the drawer they are the Experiment's r
 **Rejected:** queueing from the button without the estimate (story 55); keeping the status line and three buttons
 (the first build; Final mix shows the name alone); the Export bundle as a fourth button in the row.
 
+**As built (#257, product design §11.23):** "Play more games" opens the Games tile, whose queue form shows the
+estimate first, rather than a copy of the form in a dialog. The scoreboard says "73% accuracy" under each Model as Final
+mix does, and names the setup before it only when both Agents play the same Model, since only the setup tells them
+apart then. Rejected: a second queue form (two copies to keep alike); the setup always on the scoreboard (Final mix
+leaves it out, and the drawer has it); never (two Agents of one Model would read the same).
+
 ### 33.10 AI setups: the list at one address, Final mix's form at another
 
 **Decision:**

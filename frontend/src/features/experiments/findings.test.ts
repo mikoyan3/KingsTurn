@@ -103,7 +103,7 @@ describe('who is ahead', () => {
 
     // Both are shown as 1550.
     const level = threeAgents([1550.3, 1549.8, 1400], [8, 8, 8])
-    expect(aheadTitle(level.experiment, level.results)).toBe('The top Ratings are level')
+    expect(aheadTitle(level.experiment, level.results)).toBe('The top ratings are level')
   })
 
   it('is neutral without results, without a Game between the two, and for one Agent', () => {
@@ -235,13 +235,13 @@ describe('the graphs of play quality', () => {
 describe('tool use', () => {
   it('names the Model that calls Tools more often', () => {
     expect(toolsTitle(baseline, baselineResults)).toBe(
-      'gpt-test makes more tool calls per Turn so far',
+      'gpt-test makes more tool calls per turn so far',
     )
   })
 
   it('says when they are about even, and is neutral while a rate is missing', () => {
     const results = resultsWith({ tool_calls_per_turn: 1.55, games: 9 }, { games: 9 })
-    expect(toolsTitle(baseline, results)).toBe('Tool calls per Turn are about even')
+    expect(toolsTitle(baseline, results)).toBe('Tool calls per turn are about even')
     expect(toolsTitle(baseline, resultsWith({ tool_calls_per_turn: null }, {}))).toBe('Tool use')
   })
 })
@@ -254,14 +254,14 @@ describe('Games and cost', () => {
   })
 
   it('say how far the Experiment is, "so far" below 5 finished Games', () => {
-    expect(gamesTitle(of(4, 2, '0'))).toBe('4 of 6 Games played so far')
-    expect(gamesTitle(of(6, 0, '0'))).toBe('6 of 6 Games played')
+    expect(gamesTitle(of(4, 2, '0'))).toBe('4 of 6 games played so far')
+    expect(gamesTitle(of(6, 0, '0'))).toBe('6 of 6 games played')
     expect(costTitle(of(4, 2, '0.4213'))).toBe('$0.4213 spent so far')
     expect(costTitle(of(5, 1, '3.5'))).toBe('$3.50 spent')
   })
 
   it('say so when there is nothing yet', () => {
-    expect(gamesTitle(fresh)).toBe('No Games yet')
+    expect(gamesTitle(fresh)).toBe('No games yet')
     expect(costTitle(fresh)).toBe('Nothing spent yet')
   })
 })

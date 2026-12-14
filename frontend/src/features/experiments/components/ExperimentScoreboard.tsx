@@ -3,7 +3,6 @@ import type { ReactElement } from 'react'
 import type { Experiment, ExperimentResults } from '../api.ts'
 import { recordBetween } from '../findings.ts'
 import { CountedMatchScore } from '../countedScore.tsx'
-import { formatDecimal } from '../resultsFormat.ts'
 import {
   SCOREBOARD_SCORE_CLASS,
   Scoreboard,
@@ -14,7 +13,11 @@ import { agentName, modelName } from '@/shared/lib/modelNames.ts'
 
 type Agent = Experiment['agents'][number]
 
-/** The score between an Experiment's two Agents, with each one's setup and Accuracy (#215). */
+/**
+ * The score between an Experiment's two Agents (#215), in Final mix's words (E1, #257): each one's
+ * accuracy under its name, and the games played under the score. The setup is named too when both
+ * Agents play the same Model, since only it tells them apart.
+ */
 export function ExperimentScoreboard({
   first,
   second,
@@ -33,14 +36,12 @@ export function ExperimentScoreboard({
       agentName: agentName(agent),
       model: modelName(agent),
       fill: agentFill(agent, [first, second]),
-      details: (
-        <>
-          {agent.harness_version.name}
-          {typeof accuracy === 'number' && (
-            <span className="font-semibold">{` · ${formatDecimal(accuracy, 1)} Accuracy`}</span>
-          )}
-        </>
-      ),
+      details: [
+        first.model === second.model ? agent.harness_version.name : null,
+        typeof accuracy === 'number' ? `${accuracy.toFixed(0)}% accuracy` : null,
+      ]
+        .filter((part) => part !== null)
+        .join(' · '),
     }
   }
   return (
@@ -78,7 +79,7 @@ function Score({
     <>
       <CountedMatchScore record={record} className={SCOREBOARD_SCORE_CLASS} />
       <p className="text-xs text-muted-foreground">
-        {games === 1 ? '1 Game between them' : `${String(games)} Games between them`}
+        {games === 1 ? '1 game played' : `${String(games)} games played`}
       </p>
     </>
   )

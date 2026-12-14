@@ -7,6 +7,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- The Experiment overview in Final mix's look (#257, research design §33.9, §33.11): a title row with the name,
+  "Watch game N" while a Game runs, "Agents and setups" and "Play more games"; the status, Opening suite and "Download
+  export bundle" in the drawer; the tiles on Final mix's twelve-column grid with finding-only titles; "who is ahead"
+  between two Agents as measure bars growing from the centre (accuracy, best or great moves, illegal tries per 100
+  turns, thinking time per move); the two latest mini matches with their positions and endings in words; 24px
+  move-class bars keeping their symbols; the heatmap in one blue; a white cost meter; "73% accuracy" and "3 games
+  played" on the scoreboard. Words in sentence case.
+
 - The Game viewer's drawer in Final mix's look (#255, research design §33.8): 440px with a close button; the moves in
   a grid of move numbers with the current Move on orange and the move-class key under it; "Technical details of Qe7"
   under the moves with the whole Turn trace of the chosen Move; a "Referee" group with "Show the best move" (off at

@@ -1,23 +1,15 @@
 import { useDeferredValue, useLayoutEffect, useRef, useState, type ReactElement } from 'react'
-import { Navigate, useParams } from 'react-router'
-import {
-  exportBundleUrl,
-  useExperiment,
-  useExperimentGames,
-  useExperimentResults,
-  type Experiment,
-} from './api.ts'
+import { Link, Navigate, useParams } from 'react-router'
+import { useExperiment, useExperimentGames, useExperimentResults, type Experiment } from './api.ts'
 import { AgentsDrawer } from './components/AgentsDrawer.tsx'
 import { ExperimentScoreboard } from './components/ExperimentScoreboard.tsx'
 import { OpenTile } from './components/OpenTile.tsx'
 import { OpenTileLink } from './components/OpenTileLink.tsx'
 import { OverviewTiles } from './components/OverviewTiles.tsx'
 import { RankedScoreboard, type ChosenAgents } from './components/RankedScoreboard.tsx'
-import { gameCount, statusLabel } from './status.ts'
+import { matchGames } from './miniMatches.ts'
 import { OPEN_TILE_TITLE_ID, tileLinkId, TILES, type TileSlug } from './tiles.ts'
 import { Page } from '@/shared/components/Page.tsx'
-import { formatNumber, formatSpend, formatUsd } from '@/shared/lib/format.ts'
-import { cn } from '@/shared/lib/utils.ts'
 import { buttonVariants } from '@/shared/ui/button.tsx'
 
 /**
@@ -36,11 +28,11 @@ export function ExperimentDetailPage(): ReactElement {
       <Page title="Experiment">
         {experiment.isError ? (
           <p role="alert" className="text-sm text-destructive">
-            {`The Experiment could not be loaded: ${experiment.error.message}`}
+            {`The experiment could not be loaded: ${experiment.error.message}`}
           </p>
         ) : (
           <p role="status" className="text-sm text-muted-foreground">
-            Loading the Experiment…
+            Loading the experiment…
           </p>
         )}
       </Page>
@@ -61,6 +53,10 @@ function ExperimentScreen({ experiment }: Readonly<{ experiment: Experiment }>):
   useFocusOnOpenAndClose(tile?.slug)
 
   const [first, second, ...others] = experiment.agents
+  // The Game being played now, which "Watch game N" opens (§33.9).
+  const live = matchGames(games.data ?? [], experiment.agents).find(
+    ({ game }) => game.status === 'running',
+  )
   return (
     <section className="flex flex-col gap-5">
       {first && second && others.length === 0 && (
@@ -79,27 +75,24 @@ function ExperimentScreen({ experiment }: Readonly<{ experiment: Experiment }>):
           onChoose={setChosen}
         />
       )}
+      {/* Final mix's title row (#257, research design §33.9): the name, then what to do next. */}
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight wrap-anywhere">{experiment.name}</h1>
-          <p className="text-sm text-muted-foreground tabular-nums">
-            {`${statusLabel(experiment.status)} · ${formatNumber(gameCount(experiment.games))} Games · ` +
-              `Opening suite ${experiment.opening_suite} · Spend ` +
-              `${formatSpend(Number(experiment.spend_usd))} of ${formatUsd(Number(experiment.spending_cap_usd))}`}
-          </p>
+          <h1 className="text-3xl font-bold tracking-tight wrap-anywhere">{experiment.name}</h1>
         </div>
         <div className="flex flex-wrap gap-2">
-          <a
-            href={exportBundleUrl(experiment.id)}
-            download
-            className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
-          >
-            Download Export bundle
-          </a>
-          <AgentsDrawer agents={experiment.agents} />
+          {live && (
+            <Link
+              to={`/games/${live.game.id}`}
+              className={buttonVariants({ variant: 'outline', size: 'sm' })}
+            >
+              {`Watch game ${String(live.number)}`}
+            </Link>
+          )}
+          <AgentsDrawer experiment={experiment} />
           {tile?.slug !== 'games' && second && (
             <OpenTileLink slug="games" className={buttonVariants({ size: 'sm' })}>
-              Queue Game pairs
+              Play more games
             </OpenTileLink>
           )}
         </div>

@@ -14,8 +14,11 @@ import {
   TableRow,
 } from '@/shared/ui/table.tsx'
 
-/** The strongest tint, for the most calls per Turn in the table (kingsturn-ui: matrix tables). */
-const MAX_TINT_PERCENT = 55
+/**
+ * Final mix's one blue hue (E9, research design §33.15): every offered cell at least this faint,
+ * the most calls per Turn this much stronger (`rgba(95,130,245, .1 + v × .4)`).
+ */
+const TINT_PERCENT = { least: 10, range: 40 } as const
 /** Calls per Turn below this would be rounded to 0.00, as if the Tool was never called. */
 const SMALLEST_SHOWN = 0.005
 
@@ -43,10 +46,17 @@ export function ToolUseHeatmap({
   const largest = Math.max(
     ...rows.flatMap(({ row }) => tools.map((tool) => callRate(row, tool) ?? 0)),
   )
-  const cell = size === 'tile' ? 'px-1 py-0.5' : 'px-1.5 py-2'
-  const head = cn(cell, 'h-auto text-center align-bottom text-xs whitespace-normal')
+  const cell = size === 'tile' ? 'px-1 py-3.5' : 'px-1.5 py-2'
+  const head = cn(
+    size === 'tile' ? 'px-1 py-0.5 text-sm' : 'px-1.5 py-2 text-xs',
+    'h-auto text-center align-bottom font-normal whitespace-normal',
+  )
   return (
-    <Table aria-label="Tool calls per Turn">
+    <Table
+      aria-label="Tool calls per Turn"
+      // Final mix's cells stand apart with round corners.
+      className="border-separate border-spacing-[3px] [&_tr]:border-0"
+    >
       <TableHeader>
         <TableRow>
           <TableHead scope="col">
@@ -72,10 +82,7 @@ export function ToolUseHeatmap({
       <TableBody>
         {rows.map(({ row, name, colour }) => (
           <TableRow key={row.agent.id}>
-            <th
-              scope="row"
-              className={cn('text-left font-medium', cell, 'pl-0', size === 'tile' && 'text-xs')}
-            >
+            <th scope="row" className={cn('text-left font-normal', cell, 'pl-0')}>
               <span className="flex items-baseline gap-2">
                 <span
                   aria-hidden="true"
@@ -88,13 +95,20 @@ export function ToolUseHeatmap({
             {tools.map((tool) => {
               const rate = callRate(row, tool)
               const isMissing = offered.get(row.agent.id)?.includes(tool) === false
-              const tint = rate ? Math.round((rate / largest) * MAX_TINT_PERCENT) : 0
+              const share = rate && largest ? rate / largest : 0
+              const tint = Math.round(TINT_PERCENT.least + share * TINT_PERCENT.range)
               return (
                 <TableCell
                   key={tool}
-                  className={cn(cell, 'text-center whitespace-normal tabular-nums')}
+                  className={cn(
+                    cell,
+                    'rounded-md text-center font-semibold whitespace-normal tabular-nums',
+                  )}
                   style={{
-                    backgroundColor: `color-mix(in oklab, var(--chart-1) ${String(tint)}%, transparent)`,
+                    backgroundColor:
+                      isMissing && !rate
+                        ? undefined
+                        : `color-mix(in oklab, var(--model-gpt) ${String(tint)}%, transparent)`,
                   }}
                 >
                   {(!isMissing || rate !== 0) && formatRate(rate)}

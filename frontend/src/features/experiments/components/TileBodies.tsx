@@ -1,38 +1,46 @@
 /** What each tile shows in the overview (#215): a glance at its topic, without any chart library. */
 import type { UseQueryResult } from '@tanstack/react-query'
-import type { ReactElement, ReactNode } from 'react'
+import { Fragment, type ReactElement, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { agentRows } from '../agentRows.ts'
 import type { Experiment, ExperimentGame, ExperimentResults, LeaderboardRow } from '../api.ts'
-import { matchGames, matchScore, miniMatches, positionLabel } from '../miniMatches.ts'
+import { endingWords, matchGames, matchScore, miniMatches, positionLabel } from '../miniMatches.ts'
 import { couldOnlyPlay, offeredTools } from '../offeredTools.ts'
 import { pairings } from '../pairings.ts'
 import { formatRating } from '../resultsFormat.ts'
-import { gameStatusLabel } from '../status.ts'
 import { mostUsed, toolsOf } from '../toolUse.ts'
 import { AdvantageLine } from './AdvantageLine.tsx'
 import { AgentMark } from './AgentMark.tsx'
 import { AwaitingReferee } from './AwaitingReferee.tsx'
 import { BoardThumbnail } from './BoardThumbnail.tsx'
 import { HeadToHeadBars } from './HeadToHeadBars.tsx'
+import { MeasureBars } from './MeasureBars.tsx'
 import { MoveClassBars } from './MoveClassBars.tsx'
 import { OnlyPlayed } from './OnlyPlayed.tsx'
 import { SpendMeter } from './SpendMeter.tsx'
 import { ToolUseHeatmap } from './ToolUseHeatmap.tsx'
+import { Term } from '@/shared/components/Term.tsx'
 import { formatNumber, formatShare, formatUsd } from '@/shared/lib/format.ts'
 
 /** An Experiment can have 16 Agents; a tile shows the first few and says how many it leaves out. */
 const SHOWN = 4
-/** A mini match needs two lines, so the Games tile shows fewer of them. */
-const SHOWN_MATCHES = 3
+/** A mini match needs its pictures, so the Games tile shows Final mix's two (E7). */
+const SHOWN_MATCHES = 2
 /** The columns of Tools that leave a tile room for long Agent names; there are nine Tools. */
 const SHOWN_TOOLS = 3
 
-/** The head-to-head bars, then each Agent's Rating. */
+/**
+ * Two Agents: Final mix's measure bars (§33.11), as the scoreboard above already gives the score.
+ * More: the head-to-head bars, then each Agent's Rating (§11.8).
+ */
 export function AheadBody({
   experiment,
   results,
 }: Readonly<{ experiment: Experiment; results: ExperimentResults }>): ReactElement {
+  const [left, right, ...others] = agentRows(experiment.agents, results)
+  if (left && right && others.length === 0 && experiment.agents.length === 2) {
+    return <MeasureBars left={left} right={right} />
+  }
   const played = pairings(experiment, results)
   return (
     <div className="flex flex-col gap-6">
@@ -92,11 +100,12 @@ export function ToolsBody({
         offered={offered}
         size="tile"
       />
-      <Muted>
-        {tools.length > SHOWN_TOOLS
-          ? `Calls per Turn, and ${formatNumber(tools.length - SHOWN_TOOLS)} more Tools`
-          : 'Calls per Turn'}
-      </Muted>
+      <p className="relative z-10 self-start text-sm text-muted-foreground">
+        {/* Above the link that covers the tile, so the term can be read. */}
+        <Term exact="Tool calls per Turn">Uses per turn</Term>
+        {tools.length > SHOWN_TOOLS &&
+          `, and ${formatNumber(tools.length - SHOWN_TOOLS)} more tools`}
+      </p>
       <LeftOut count={rows.length - SHOWN} what="Agents" />
     </div>
   )
@@ -126,44 +135,44 @@ export function GamesBody({
     )
   }
   return (
-    <ul aria-label="Mini matches started last" className="flex flex-col gap-3 text-sm">
+    <ul aria-label="Mini matches started last" className="flex flex-col">
       {started.slice(0, SHOWN_MATCHES).map((match) => {
-        const [{ top, bottom }] = match.games
+        const score = matchScore(match)
         return (
-          <li key={match.games[0].game.id} className="flex flex-col gap-1">
+          <li key={match.games[0].game.id} className="border-t py-1.75 first:border-t-0">
             <p className="flex items-baseline gap-3">
-              <span className="min-w-0 flex-1 truncate text-muted-foreground">
-                <AgentMark agent={top} agents={agents} /> {top.name}
-                {' – '}
-                <AgentMark agent={bottom} agents={agents} /> {bottom.name}
+              <span className="min-w-0 flex-1 truncate font-bold">
+                {match.pair === null ? 'Single game' : `Mini match ${String(match.pair)}`}
               </span>
-              <span className="shrink-0 font-medium tabular-nums">
-                {matchScore(match) ?? 'No score'}
-              </span>
+              {score !== null && (
+                <span className="shrink-0 font-scoreboard text-[25px] leading-none tabular-nums">
+                  {score}
+                </span>
+              )}
             </p>
-            <div className="grid grid-cols-2 gap-3">
+            {/* Final mix's two columns (E7): a 52px final position beside the ending and its line. */}
+            <div className="mt-1 grid grid-cols-[52px_minmax(0,1fr)_52px_minmax(0,1fr)] items-center gap-2.5">
               {match.games.map((matchGame) => (
-                <div key={matchGame.game.id} className="flex items-center gap-2">
+                <Fragment key={matchGame.game.id}>
                   <BoardThumbnail
                     fen={matchGame.game.fen}
                     label={positionLabel(matchGame)}
-                    className="size-13 shrink-0"
+                    className="size-13 rounded-[5px]"
                   />
-                  <Link
-                    to={`/games/${matchGame.game.id}`}
-                    // Above the link that covers the tile.
-                    className="relative z-10 shrink-0 rounded-sm font-medium underline underline-offset-4 outline-none focus-outline"
-                  >
-                    {`Game ${String(matchGame.number)}`}
-                  </Link>
-                  {matchGame.game.winning_chances?.length ? (
-                    <AdvantageLine matchGame={matchGame} className="h-5 min-w-0" />
-                  ) : (
-                    <span className="min-w-0 truncate text-muted-foreground">
-                      {gameStatusLabel(matchGame.game.status)}
-                    </span>
-                  )}
-                </div>
+                  <div className="min-w-0">
+                    <Link
+                      to={`/games/${matchGame.game.id}`}
+                      // Above the link that covers the tile.
+                      className="relative z-10 line-clamp-2 rounded-sm text-[13px] leading-snug text-muted-foreground outline-none hover:text-foreground focus-outline"
+                    >
+                      <span className="sr-only">{`Game ${String(matchGame.number)}:`}</span>{' '}
+                      {endingWords(matchGame)}
+                    </Link>
+                    {matchGame.game.winning_chances?.length ? (
+                      <AdvantageLine matchGame={matchGame} className="h-6 w-full" />
+                    ) : null}
+                  </div>
+                </Fragment>
               ))}
             </div>
           </li>
@@ -180,7 +189,7 @@ export function CostBody({ experiment }: Readonly<{ experiment: Experiment }>): 
     <div className="flex flex-col gap-2">
       <SpendMeter spend={spend} cap={cap} />
       <p className="text-sm text-muted-foreground tabular-nums">
-        {`${formatShare(spend, cap)} of the ${formatUsd(cap)} Spending cap`}
+        {`${formatShare(spend, cap)} of the ${formatUsd(cap)} spending cap`}
       </p>
     </div>
   )
