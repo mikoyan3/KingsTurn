@@ -1208,23 +1208,25 @@ Rows E1–E10 of the Final mix comparison (`docs/reviews/2026-12-13-final-mix-di
   above, tool use 5–10 and cost 11–12 below; rows `minmax(280px, 52svh − 187px)` and `minmax(245px, 48svh − 187px)`,
   290px and 280px in a window under 800px tall. Two columns on a tablet, one on a phone, as before.
 - **Tile heading and body (E4, E5):** the finding alone as the h2 (the topic stays the group's accessible name), the
-  open icon at 19px with a 1.8 stroke; the body centred in the space the heading leaves (the Games tile spaces its
+  open icon at 19px with a 1.8 stroke; the heading keeps the app's 20px/600 rather than Final mix's 21px/650 (§33.4); the body centred in the space the heading leaves (the Games tile spaces its
   matches evenly).
 - **Who is ahead, two Agents (E6, §33.11):** a legend (a 10px square and the name at each side), then four measures,
   each a centred label over two 12px bars growing outwards from the centre with the number at the outer end:
   Accuracy (%), best or great moves (% of judged moves), illegal tries per 100 turns (a `Term` for Illegal move
   attempt) and average thinking time per move (seconds, one decimal). Accuracy and the share are drawn out of 100;
-  the other two against the larger value. The win bar and the Ratings moved to the opened tile. Three or more
+  the other two against the larger value, but at least 10 illegal tries per 100 turns and 1 s, so that a tiny gap
+  (0.1 against 0) does not fill a bar. The win bar and the Ratings moved to the opened tile. Three or more
   Agents: unchanged (§11.8).
 - **Games (E7, §33.17):** the two latest started mini matches, newest first, each under "Mini match N" (or "Single
   game") with the score at the right in Barlow 25px; then per Game the 52px picture of its position beside its ending
-  in words ("Llama 3.3 won by checkmate", 13px, two lines at most), which links to the Game viewer as "Game 19: …",
+  in words ("Llama 3.3 won by checkmate", the app's 14px rather than Final mix's 13px, §33.4; two lines at most), which links to the Game viewer as "Game 19: …",
   and its 24px advantage line.
-- **Play quality (E8, §33.16):** per Agent its name (16px) and a 24px bar of parts 2px apart with 3px corners, the
+- **Play quality (E8, §33.16):** per Agent its name (14px, §33.4) and a 24px bar of parts 2px apart with 3px corners, the
   class symbols kept on the parts; under both a key of 10px squares in Final mix's words with the symbols ("Great !!",
   "Inaccurate ?!", a `Term` for Inaccuracy). The Accuracy left the tile: it is on the scoreboard.
 - **Tool use (E9):** the heatmap's cells stand 3px apart with 6px corners, 14px/600, tinted in GPT's blue
-  (`--model-gpt`) from 10% to 50% by their share of the largest rate, in the opened tile too (§33.15); a Tool not
+  (a token of its own, `--heatmap`, `#5f82f5` in dark and `#3a5fdc` in light, so a change of the Model colour does not
+  restyle it by accident) from 10% to 50% by their share of the largest rate, in the opened tile too (§33.15); a Tool not
   offered and never called has no tint. "Uses per turn" under it is a `Term` for Tool calls per Turn.
 - **Cost (E10):** the 10px meter fills in the text colour (white in the dark theme) on a 12% track of it, with
   "0.1% of the $10.00 spending cap".

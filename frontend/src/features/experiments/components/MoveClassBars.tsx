@@ -23,7 +23,7 @@ export function MoveClassBars({ rows }: Readonly<{ rows: readonly AgentRow[] }>)
           const shares = moveShares(row)
           return (
             <li key={row.agent.id} className="flex flex-col">
-              <span className="text-base wrap-anywhere">{name}</span>
+              <span className="text-sm wrap-anywhere">{name}</span>
               {shares ? (
                 <Bar shares={shares} />
               ) : (

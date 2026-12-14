@@ -8,32 +8,42 @@ import { Term } from '@/shared/components/Term.tsx'
 const LONGEST_PERCENT = 78
 
 interface Measure {
+  readonly key: string
   readonly label: ReactNode
   readonly value: (row: LeaderboardRow) => number | null
   readonly format: (value: number) => string
-  /** The value of a full-length bar; without one, the larger of the two values. */
-  readonly scale?: number
+  /**
+   * The value of a full-length bar. A measure without a ceiling scales to the larger of the two
+   * values, but never below `scale`, so that a tiny gap (0.1 against 0) does not fill the bar.
+   */
+  readonly scale: number
+  readonly fixed: boolean
 }
 
-/**
- * Final mix's measures of two Agents (E6, research design §33.11): the measures of play that tell
- * why one is ahead, each as two bars growing outwards from the centre with the numbers at their
- * outer ends. Each Agent keeps its side of the scoreboard above.
- */
+const percent = (value: number): string => `${value.toFixed(0)}%`
+
+/** The measures of play that tell why one Agent is ahead (§33.11), in Final mix's order. */
 const MEASURES: readonly Measure[] = [
   {
+    key: 'accuracy',
     label: 'Accuracy',
     value: (row) => row.accuracy,
-    format: (value) => `${value.toFixed(0)}%`,
+    format: percent,
     scale: 100,
+    fixed: true,
   },
   {
+    key: 'best-or-great',
     label: 'Best or great moves',
     value: bestOrGreat,
-    format: (value) => `${value.toFixed(0)}%`,
+    format: percent,
     scale: 100,
+    fixed: true,
   },
   {
+    key: 'illegal',
+    scale: 10,
+    fixed: false,
     label: (
       <>
         {/* Above the link that covers the tile, so the term can be read. */}
@@ -47,6 +57,9 @@ const MEASURES: readonly Measure[] = [
     format: (value) => value.toFixed(0),
   },
   {
+    key: 'time',
+    scale: 1,
+    fixed: false,
     // The API measures time per Turn; a Turn ends in one Move (§33.11).
     label: 'Average thinking time per move',
     value: (row) => (row.latency_per_turn_ms === null ? null : row.latency_per_turn_ms / 1000),
@@ -60,6 +73,11 @@ function bestOrGreat(row: LeaderboardRow): number | null {
   return shares && shares.best + shares.great
 }
 
+/**
+ * Final mix's measures of two Agents in the closed "who is ahead" tile (E6, research design
+ * §33.11): a legend, then per measure two bars growing outwards from the centre with the numbers
+ * at their outer ends. Each Agent keeps its side of the scoreboard above.
+ */
 export function MeasureBars({
   left,
   right,
@@ -71,11 +89,13 @@ export function MeasureBars({
         <Legend agent={right} />
       </p>
       <ul aria-label="Measures" className="flex flex-col">
-        {MEASURES.map((measure, index) => {
+        {MEASURES.map((measure) => {
           const values = [measure.value(left.row), measure.value(right.row)] as const
-          const scale = measure.scale ?? Math.max(values[0] ?? 0, values[1] ?? 0)
+          const scale = measure.fixed
+            ? measure.scale
+            : Math.max(measure.scale, values[0] ?? 0, values[1] ?? 0)
           return (
-            <li key={index} className="grid grid-cols-2 items-center gap-x-1 gap-y-0.5">
+            <li key={measure.key} className="grid grid-cols-2 items-center gap-x-1 gap-y-0.5">
               <p className="col-span-2 mt-2.5 text-center">{measure.label}</p>
               <Half
                 agent={left}

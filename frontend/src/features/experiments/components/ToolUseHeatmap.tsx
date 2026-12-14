@@ -108,7 +108,7 @@ export function ToolUseHeatmap({
                     backgroundColor:
                       isMissing && !rate
                         ? undefined
-                        : `color-mix(in oklab, var(--model-gpt) ${String(tint)}%, transparent)`,
+                        : `color-mix(in oklab, var(--heatmap) ${String(tint)}%, transparent)`,
                   }}
                 >
                   {(!isMissing || rate !== 0) && formatRate(rate)}

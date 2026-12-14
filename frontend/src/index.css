@@ -307,6 +307,9 @@
      the Agent's name next to it. */
   --model-gpt: #3a5fdc;
   --model-gpt-tint: #8aa0ee;
+  /* The tool-use heatmap's one hue (#257, research design §33.15): Final mix tints it in GPT's
+     blue. Its own name, so a change of the Model colour is a choice here, not a side effect. */
+  --heatmap: #3a5fdc;
   --model-llama: #c4540f;
   --model-llama-tint: #ef9a62;
   --model-oss: #00866c;
@@ -458,6 +461,8 @@
        background. The tints sit above the lightness band of categorical colours on purpose. */
   --model-gpt: #5f82f5;
   --model-gpt-tint: #a8b6fd;
+  /* Final mix's `rgba(95,130,245, …)` (E9). */
+  --heatmap: #5f82f5;
   --model-llama: #e8691b;
   --model-llama-tint: #fab183;
   --model-oss: #00a888;

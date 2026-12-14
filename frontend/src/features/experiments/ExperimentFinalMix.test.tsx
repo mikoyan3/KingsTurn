@@ -40,13 +40,15 @@ describe('the title row', () => {
   it('has the name, "Agents and setups" and "Play more games", and nothing under the name', async () => {
     open()
 
-    const title = await screen.findByRole('heading', { level: 1, name: 'Baseline' })
-    const row = title.parentElement?.parentElement as HTMLElement
-    expect(row).not.toHaveTextContent('Opening suite')
-    expect(row).not.toHaveTextContent('$10.00')
-    expect(within(row).queryByRole('link', { name: /export bundle/i })).not.toBeInTheDocument()
-    expect(within(row).getByRole('button', { name: 'Agents and setups' })).toBeInTheDocument()
-    expect(within(row).queryByRole('link', { name: /^Watch game/ })).not.toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Baseline' })).toBeInTheDocument()
+    // With the drawer closed, the status line's parts and the download are nowhere on the page.
+    expect(screen.queryByText(/Opening suite/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/\$0\.4213 of/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /export bundle/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Agents and setups' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Play more games' })).toBeInTheDocument()
+    // No Game of `baseline` is running.
+    expect(screen.queryByRole('link', { name: /^Watch game/ })).not.toBeInTheDocument()
   })
 
   it('opens the queue form with its estimate from "Play more games"', async () => {
@@ -167,12 +169,10 @@ describe('the Games tile', () => {
     open()
 
     const matches = await screen.findByRole('list', { name: 'Mini matches started last' })
-    const [single] = within(matches).getAllByRole('listitem')
+    const single = nth(within(matches).getAllByRole('listitem'), 0)
     expect(single).toHaveTextContent(/^Single game/)
-    expect(
-      within(single as HTMLElement).getByRole('img', { name: 'Game 1: final position' }),
-    ).toBeInTheDocument()
-    const link = within(single as HTMLElement).getByRole('link', {
+    expect(within(single).getByRole('img', { name: 'Game 1: final position' })).toBeInTheDocument()
+    const link = within(single).getByRole('link', {
       name: 'Game 1: claude-test won by checkmate',
     })
     expect(link).toHaveAttribute('href', `/games/${nth(baselineGames, 0).id}`)
@@ -203,7 +203,7 @@ describe('the tool use tile', () => {
 
     const cells = within(within(tools).getByRole('table')).getAllByRole('cell')
     for (const cell of cells) {
-      expect(cell.getAttribute('style')).toContain('var(--model-gpt)')
+      expect(cell.getAttribute('style')).toContain('var(--heatmap)')
     }
     expect(within(tools).getByRole('button', { name: 'Uses per turn' })).toBeInTheDocument()
   })

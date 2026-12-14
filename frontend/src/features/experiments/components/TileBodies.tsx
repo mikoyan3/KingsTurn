@@ -76,7 +76,7 @@ export function QualityBody({
   return (
     <div className="flex flex-col gap-3">
       <MoveClassBars rows={rows.slice(0, SHOWN)} />
-      <LeftOut count={rows.length - SHOWN} what="Agents" />
+      <LeftOut count={rows.length - SHOWN} what="agents" />
       <AwaitingReferee results={results} />
     </div>
   )
@@ -106,7 +106,7 @@ export function ToolsBody({
         {tools.length > SHOWN_TOOLS &&
           `, and ${formatNumber(tools.length - SHOWN_TOOLS)} more tools`}
       </p>
-      <LeftOut count={rows.length - SHOWN} what="Agents" />
+      <LeftOut count={rows.length - SHOWN} what="agents" />
     </div>
   )
 }
@@ -163,7 +163,7 @@ export function GamesBody({
                     <Link
                       to={`/games/${matchGame.game.id}`}
                       // Above the link that covers the tile.
-                      className="relative z-10 line-clamp-2 rounded-sm text-[13px] leading-snug text-muted-foreground outline-none hover:text-foreground focus-outline"
+                      className="relative z-10 line-clamp-2 rounded-sm text-sm leading-snug text-muted-foreground outline-none hover:text-foreground focus-outline"
                     >
                       <span className="sr-only">{`Game ${String(matchGame.number)}:`}</span>{' '}
                       {endingWords(matchGame)}
@@ -220,7 +220,7 @@ function AgentFigures({
           </li>
         ))}
       </ul>
-      <LeftOut count={rows.length - SHOWN} what="Agents" />
+      <LeftOut count={rows.length - SHOWN} what="agents" />
     </div>
   )
 }
