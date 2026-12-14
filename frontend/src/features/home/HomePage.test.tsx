@@ -59,7 +59,7 @@ const serveLatest = () =>
     ),
   )
 
-const currentGame = () => screen.findByRole('region', { name: 'Current Game' })
+const currentGame = () => screen.findByRole('region', { name: 'Current game' })
 
 describe('Home: the running Game', () => {
   it("shows its board in Final mix's larger frame", async () => {
@@ -78,14 +78,13 @@ describe('Home: the running Game', () => {
 
     const game = await currentGame()
     expect(
-      await within(game).findByRole('heading', { name: 'Claude baseline (Black) is thinking…' }),
+      await within(game).findByRole('heading', { level: 1, name: 'claude-test is thinking' }),
     ).toBeInTheDocument()
     expect(within(game).getByText('Live now')).toBeInTheDocument()
-    expect(within(game).getByText('Last Move: 1. e4 by GPT baseline (White)')).toBeInTheDocument()
     expect(within(game).getByRole('figure', { name: 'Board' })).toHaveTextContent(
       'Last move: e2 to e4.',
     )
-    expect(within(game).getByRole('link', { name: 'Watch the Game' })).toHaveAttribute(
+    expect(within(game).getByRole('link', { name: 'Watch the game' })).toHaveAttribute(
       'href',
       `/games/${recordedGame.id}`,
     )
@@ -98,10 +97,10 @@ describe('Home: the running Game', () => {
 
     const game = await currentGame()
     expect(
-      await within(game).findByRole('heading', { name: 'GPT baseline (White) is thinking…' }),
+      await within(game).findByRole('heading', { level: 1, name: 'gpt-test is thinking' }),
     ).toBeInTheDocument()
     expect(within(game).getByRole('figure', { name: 'Board' })).toHaveTextContent(START_FEN)
-    expect(within(game).queryByText(/^Last Move/)).not.toBeInTheDocument()
+    expect(within(game).queryByText(/ on 1\. /)).not.toBeInTheDocument()
   })
 
   it('quotes the words behind the last Move with the Agent they came from', async () => {
@@ -119,10 +118,9 @@ describe('Home: the running Game', () => {
     serveGame(played)
     openHome()
 
-    const quote = await within(await currentGame()).findByRole('figure', {
-      name: 'Message from GPT baseline (White) on 1. e4',
-    })
-    expect(quote).toHaveTextContent('I take the centre.')
+    expect(
+      await within(await currentGame()).findByText('gpt-test on 1. e4: “I take the centre.”'),
+    ).toBeInTheDocument()
   })
 
   it('does not take ← / → from the page', async () => {
@@ -164,7 +162,7 @@ describe('Home: the running Game, live', () => {
     game = recordedGame
     const marks: string[] = []
     const end = Date.now() + 30_000
-    while (Date.now() < end && screen.queryByText('Latest result') === null) {
+    while (Date.now() < end && screen.queryByText(/^Latest result/) === null) {
       await act(() => vi.advanceTimersByTimeAsync(100))
       const mark = /Last move: \w\d to \w\d/.exec(board.textContent)?.[0]
       if (mark !== undefined && marks.at(-1) !== mark) marks.push(mark)
@@ -172,7 +170,9 @@ describe('Home: the running Game, live', () => {
 
     expect(marks).toEqual(['Last move: e2 to e4', 'Last move: e7 to e5', 'Last move: g1 to f3'])
     expect(board).toBeInTheDocument() // the same board: the Game was never swapped out
-    expect(screen.getByRole('heading', { name: 'GPT baseline (White) won' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'gpt-test won by forfeit (illegal move limit)' }),
+    ).toBeInTheDocument()
   })
 })
 
@@ -184,17 +184,17 @@ describe('Home: no running Game', () => {
 
     const game = await currentGame()
     expect(
-      await within(game).findByRole('heading', { name: 'GPT baseline (White) won' }),
+      await within(game).findByRole('heading', {
+        name: 'gpt-test won by forfeit (illegal move limit)',
+      }),
     ).toBeInTheDocument()
-    expect(within(game).getByText('Latest result')).toBeInTheDocument()
-    expect(
-      within(game).getByText(/White won 1-0 · Forfeit: illegal move limit/),
-    ).toBeInTheDocument()
-    expect(within(game).getByRole('link', { name: 'See the Game' })).toHaveAttribute(
+    // With the time it ended (the fixture's `finished_at`).
+    expect(within(game).getByText(/^Latest result · \d/)).toBeInTheDocument()
+    expect(within(game).getByRole('link', { name: 'Watch the game' })).toHaveAttribute(
       'href',
       `/games/${recordedGame.id}`,
     )
-    expect(within(game).getByRole('link', { name: 'See the Experiment' })).toHaveAttribute(
+    expect(within(game).getByRole('link', { name: 'See the match' })).toHaveAttribute(
       'href',
       `/experiments/${EXPERIMENT_ID}`,
     )
@@ -231,9 +231,9 @@ describe('Home: no running Game', () => {
 
     const game = await currentGame()
     expect(
-      await within(game).findByRole('heading', { name: 'No Game has been played yet' }),
+      await within(game).findByRole('heading', { level: 1, name: 'No game has been played yet' }),
     ).toBeInTheDocument()
-    expect(within(game).getByRole('link', { name: 'New Experiment' })).toHaveAttribute(
+    expect(within(game).getByRole('link', { name: 'New experiment' })).toHaveAttribute(
       'href',
       '/experiments/new',
     )
@@ -245,7 +245,10 @@ describe('Home: no running Game', () => {
 
     const game = await currentGame()
     expect(
-      await within(game).findByRole('heading', { name: 'The first Game is waiting to start' }),
+      await within(game).findByRole('heading', {
+        level: 1,
+        name: 'The first game is waiting to start',
+      }),
     ).toBeInTheDocument()
     expect(within(game).getByText(/It could break the global Spending cap/)).toBeInTheDocument()
   })
@@ -253,7 +256,7 @@ describe('Home: no running Game', () => {
 
 describe('Home: Experiments', () => {
   const tile = async (name: string) => {
-    const section = await screen.findByRole('region', { name: 'Your Experiments' })
+    const section = await screen.findByRole('region', { name: 'Your experiments' })
     const link = await within(section).findByRole('link', { name })
     const item = link.closest('li')
     if (item === null) throw new Error(`No tile for ${name}`)
@@ -266,11 +269,11 @@ describe('Home: Experiments', () => {
     const shown = await tile('Baseline')
     expect(shown.getByRole('link')).toHaveAttribute('href', `/experiments/${baseline.id}`)
     const agents = shown.getAllByRole('listitem').map((item) => item.textContent)
-    expect(agents).toEqual(['GPT baseline', 'Claude baseline'])
+    // A badge's letter, then the Agent's name for screen readers.
+    expect(agents).toEqual(['GGPT baseline', 'CClaude baseline'])
     // GPT baseline won 1 and lost 2 (results.ts).
     expect(await shown.findByText('1 : 2')).toBeInTheDocument()
-    expect(shown.getByText('3 of 6 Games played, 1 aborted')).toBeInTheDocument()
-    expect(shown.getByText('Active')).toBeInTheDocument()
+    expect(shown.getByText('A game is live. 3 of 6 games played, 1 aborted')).toBeInTheDocument()
   })
 
   it('names the leader of three or more Agents, with care while there are few Games', async () => {
@@ -297,8 +300,7 @@ describe('Home: Experiments', () => {
 
     const shown = await tile(fresh.name)
     expect(shown.getByText('No score yet')).toBeInTheDocument()
-    expect(shown.getByText('No Games yet')).toBeInTheDocument()
-    expect(shown.getByText('New')).toBeInTheDocument()
+    expect(shown.getByText('New. No games yet')).toBeInTheDocument()
     expect(requests).not.toContain(`GET /api/experiments/${fresh.id}/results`)
   })
 })
@@ -329,19 +331,19 @@ describe('Home: the Experiments when a Game ends', () => {
     const soon = { interval: 1, timeout: 5000 }
     const poll = () => act(() => vi.advanceTimersByTimeAsync(3000))
     openHome()
-    await vi.waitFor(() => screen.getByText('1 of 1 Games played'), soon)
+    await vi.waitFor(() => screen.getByText('Active. 1 game played'), soon)
 
     queue = runningQueue
     finished = 2
     await poll()
-    await vi.waitFor(() => screen.getByText('2 of 2 Games played'), soon)
+    await vi.waitFor(() => screen.getByText('Active. 2 games played'), soon)
     answering = false // the read after the Game is still on its way
     queue = idleQueue
     await poll()
 
     await vi.waitFor(() => screen.getByRole('button', { name: 'Game queue: Idle' }), soon)
     await act(() => vi.advanceTimersByTimeAsync(100))
-    expect(screen.getByText('2 of 2 Games played')).toBeInTheDocument()
+    expect(screen.getByText('Active. 2 games played')).toBeInTheDocument()
   })
 })
 
@@ -365,9 +367,9 @@ describe('Home: one part fails', () => {
     openHome()
 
     expect(
-      await screen.findByRole('heading', { name: 'GPT baseline (White) won' }),
+      await screen.findByRole('heading', { name: 'gpt-test won by forfeit (illegal move limit)' }),
     ).toBeInTheDocument()
-    const section = screen.getByRole('region', { name: 'Your Experiments' })
+    const section = screen.getByRole('region', { name: 'Your experiments' })
     expect(await within(section).findByRole('alert')).toHaveTextContent(/could not be loaded/)
   })
 
@@ -379,10 +381,12 @@ describe('Home: one part fails', () => {
 
     const game = await currentGame()
     expect(
-      await within(game).findByRole('heading', { name: 'GPT baseline (White) won' }),
+      await within(game).findByRole('heading', {
+        name: 'gpt-test won by forfeit (illegal move limit)',
+      }),
     ).toBeInTheDocument()
     expect(
-      within(game).getByText(/could not be checked whether a Game is running/i),
+      within(game).getByText(/could not be checked whether a game is running/i),
     ).toBeInTheDocument()
   })
 

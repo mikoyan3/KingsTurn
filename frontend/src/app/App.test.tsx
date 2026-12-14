@@ -158,22 +158,26 @@ describe('navigation', () => {
     expect(within(nav).getByRole('link', { current: 'page' })).toHaveTextContent('Home')
   })
 
-  it.each(['Home', 'AI setups', 'Models', 'Spending', 'Experiments'])(
-    'reaches the %s screen from the navigation',
-    async (screenName) => {
-      const user = userEvent.setup()
-      renderApp()
-      const nav = screen.getByRole('navigation', { name: 'Main' })
+  // Home's h1 is its headline (#256): with no Game played yet, it says so.
+  it.each([
+    ['Home', 'No game has been played yet'],
+    ['AI setups', 'AI setups'],
+    ['Models', 'Models'],
+    ['Spending', 'Spending'],
+    ['Experiments', 'Experiments'],
+  ])('reaches the %s screen from the navigation', async (screenName, heading) => {
+    const user = userEvent.setup()
+    renderApp()
+    const nav = screen.getByRole('navigation', { name: 'Main' })
 
-      await user.click(within(nav).getByRole('link', { name: screenName }))
+    await user.click(within(nav).getByRole('link', { name: screenName }))
 
-      expect(screen.getByRole('heading', { level: 1, name: screenName })).toBeInTheDocument()
-      expect(within(nav).getByRole('link', { name: screenName })).toHaveAttribute(
-        'aria-current',
-        'page',
-      )
-    },
-  )
+    expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument()
+    expect(within(nav).getByRole('link', { name: screenName })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+  })
 
   it('shows a loading state inside the app frame while the Game viewer loads on demand', async () => {
     // The viewer's module is held back until the test lets it arrive, so the loading state is seen

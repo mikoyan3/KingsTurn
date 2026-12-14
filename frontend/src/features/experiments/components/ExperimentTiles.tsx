@@ -1,15 +1,15 @@
 import type { ReactElement } from 'react'
 import { Link } from 'react-router'
-import { agentColour } from '@/shared/lib/modelColours.ts'
+import { agentFill } from '@/shared/lib/modelColours.ts'
+import { agentName, modelShortName } from '@/shared/lib/modelNames.ts'
 import { useExperimentsAfter, useStanding, type Experiment } from '../api.ts'
-import { standingText } from '../standing.ts'
-import { progressText, statusLabel } from '../status.ts'
-import { agentName } from '@/shared/lib/modelNames.ts'
+import { standingOf } from '../standing.ts'
+import { progressText } from '../status.ts'
 
 /**
- * The Experiments on Home (#214), newest first: each with its Agents, its score or leader, how many
- * Games are played and its Experiment status. Read again when the running Game changes, which is
- * when these can change.
+ * The Experiments on Home (#214), newest first, as Final mix's cards (#256): a badge per Agent, the
+ * match score at the right, the name, and one line of progress. Read again when the running Game
+ * changes, which is when these can change.
  */
 export function ExperimentTiles({
   running,
@@ -26,19 +26,19 @@ export function ExperimentTiles({
   if (experiments.isError && !experiments.data) {
     return (
       <p role="alert" className="text-sm text-destructive">
-        {`The Experiments could not be loaded: ${experiments.error.message}`}
+        {`The experiments could not be loaded: ${experiments.error.message}`}
       </p>
     )
   }
   if (!experiments.data) {
     return (
       <p role="status" className="text-sm text-muted-foreground">
-        Loading the Experiments…
+        Loading the experiments…
       </p>
     )
   }
   if (experiments.data.length === 0) {
-    return <p className="text-sm text-muted-foreground">There are no Experiments yet.</p>
+    return <p className="text-sm text-muted-foreground">There are no experiments yet.</p>
   }
   return (
     <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -50,12 +50,41 @@ export function ExperimentTiles({
 }
 
 function ExperimentTile({ experiment }: Readonly<{ experiment: Experiment }>): ReactElement {
-  const standing = useStanding(experiment)
+  const standing = standingOf(experiment, useStanding(experiment))
   const { agents } = experiment
   return (
     <li className="glass-panel panel-hover relative flex min-w-0 flex-col gap-3 p-5.5 focus-outline-within">
+      <div className="flex items-center gap-2">
+        <ul aria-label="Agents" className="flex flex-wrap gap-2">
+          {agents.map((agent) => {
+            const fill = agentFill(agent, agents)
+            return (
+              <li key={agent.id}>
+                {/* Final mix's badge: the short name's first letter on the Model's solid fill. */}
+                <span
+                  aria-hidden="true"
+                  className="grid size-9.5 place-items-center rounded-[12px] font-heading text-base font-bold"
+                  style={{ backgroundColor: fill.fill, color: fill.text }}
+                >
+                  {modelShortName(agent).charAt(0).toUpperCase()}
+                </span>
+                <span className="sr-only">{agentName(agent)}</span>
+              </li>
+            )
+          })}
+        </ul>
+        {standing.kind === 'score' ? (
+          <p className="ml-auto font-scoreboard text-[2rem] whitespace-nowrap tabular-nums">
+            {standing.text}
+          </p>
+        ) : (
+          <p className="ml-auto text-right text-sm wrap-anywhere text-muted-foreground">
+            {standing.text}
+          </p>
+        )}
+      </div>
       <h3 className="text-lg font-semibold wrap-anywhere">
-        {/* Covers the whole tile, so it is one large link named by the Experiment. */}
+        {/* Covers the whole card, so it is one large link named by the Experiment. */}
         <Link
           to={`/experiments/${experiment.id}`}
           className="outline-none after:absolute after:inset-0"
@@ -63,25 +92,7 @@ function ExperimentTile({ experiment }: Readonly<{ experiment: Experiment }>): R
           {experiment.name}
         </Link>
       </h3>
-      <ul aria-label="Agents" className="flex flex-col gap-1 text-sm">
-        {agents.map((agent) => (
-          <li key={agent.id} className="flex items-baseline gap-2 wrap-anywhere">
-            <span
-              aria-hidden="true"
-              className="size-2.5 shrink-0 rounded-full"
-              style={{ backgroundColor: agentColour(agent, agents) }}
-            />
-            {agentName(agent)}
-          </li>
-        ))}
-      </ul>
-      <p className="mt-auto font-scoreboard text-2xl wrap-anywhere tabular-nums">
-        {standingText(experiment, standing)}
-      </p>
-      <p className="flex flex-wrap justify-between gap-x-4 text-sm text-muted-foreground tabular-nums">
-        <span>{progressText(experiment.games)}</span>
-        <span>{statusLabel(experiment.status)}</span>
-      </p>
+      <p className="text-sm text-muted-foreground tabular-nums">{progressText(experiment)}</p>
     </li>
   )
 }
