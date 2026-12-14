@@ -5,7 +5,7 @@
  */
 import type { Experiment } from '@/features/experiments'
 import { agentColour } from '@/shared/lib/modelColours.ts'
-import { agentName } from '@/shared/lib/modelNames.ts'
+import { agentName, modelShortName } from '@/shared/lib/modelNames.ts'
 
 /** The fewest and the most Agents compared at once. */
 export const MIN_CHOICES = 2
@@ -59,4 +59,19 @@ export function choiceColour(choice: Choice, choices: readonly Choice[]): string
 /** An Agent as the screens show it: its Model and its setup (product design §11). */
 export function agentLabel(agent: Agent): string {
   return agentName(agent, agent.harness_version.name)
+}
+
+/** An Agent as Final mix names a choice: "short name, setup" ("GPT, native-bare-v2", §33.6). */
+export function shortLabel(agent: Agent): string {
+  return `${modelShortName(agent)}, ${agent.harness_version.name}`
+}
+
+/**
+ * A choice as the page names it outside the buttons: its short label, with its Experiment only when
+ * another choice would read the same (research design §33.21).
+ */
+export function choiceLabel(choice: Choice, choices: readonly Choice[]): string {
+  const label = shortLabel(choice.agent)
+  const same = choices.some(({ key, agent }) => key !== choice.key && shortLabel(agent) === label)
+  return same ? `${label} in ${choice.experiment.name}` : label
 }

@@ -48,6 +48,34 @@ Built in a git worktree off `main`, since the main checkout held the uncommitted
 
 **Open questions:** the fake Model's thinking time rounds to "0.0 s"; real Models take seconds, so one decimal stays.
 The opened tiles (#258) still use the old words in places ("Calls per Turn", the queue form's "Queue Game pairs").
+## 2026-12-14 — Compare in Final mix's look (#259, spec #207)
+
+**Built:** Compare's choices as Final mix's buttons grouped under each Experiment, newest first; the toast "Keep at
+least 2 to compare" when the second-to-last choice is removed; "How they played" as bar rows and "N things differ" as
+Final mix's five-row table with "Technical details" closed under it, side by side; Final mix's warning box and words.
+Product design §11.26 has the details.
+
+**Why this way:** research design §33.12 and §33.21. Every setting, the full prompt and the address of #223 stay;
+only the look and the words follow Final mix. The settings model (`setup.ts`) now says which settings are Final mix's
+plain rows and which are technical, so the table and the heading's count read one list.
+
+**Surprises / problems:**
+
+- Final mix's examples are short ("GPT, with tools"); the real setup names ("native-bare-v1") do not fit its 130px
+  name column, which first cut them off with an ellipsis in the browser. They now wrap.
+- The panes' headings exist before the results load, so a test that looked for the warning right after finding its
+  pane failed; it now waits for the warning itself.
+- Final mix's Tools phrase ("7 of 9, including see the board and test a move") picks the two Tools its story needs.
+  A rule has to pick them for any set: the first two after "Play a move" in the Tool server's order.
+
+**AI-assisted development notes:** `/implement` with `/tdd`: `ComparePage.test.tsx` was rewritten red first through
+the rendered app (MSW, by role and label), then made green; the full frontend suite and lint pass. The page was
+checked in the browser at 1440×900 against the local API, with the results stubbed in the page, since the local
+database had no finished Game. The work was done in a separate worktree because the main checkout held #256's
+uncommitted work.
+
+**Open questions:** whether the fifth choice should also be refused with a toast rather than #223's sentence; the
+ticket decided only the removal.
 ## 2026-12-14 — Home in Final mix's look (#256, spec #207)
 
 **Built:** Home's result on the background with no panel (Final mix's hero grid), a pulsing "Live now" dot, the
