@@ -7,6 +7,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- Compare in Final mix's look (#259, research design §33.12, §33.21): the choices as Final mix's buttons ("GPT,
+  native-bare-v1" with a colour dot, white when chosen) grouped under each Experiment, newest first; removing the
+  second-to-last choice is refused with the toast "Keep at least 2 to compare". Two panes: "How they played" as bar
+  rows ending in "Cost per move", and "N things differ" with Model, Tools in one phrase, Asked to explain, Randomness
+  and the full prompt, differing rows in bold, the other settings under a closed "Technical details", and Final mix's
+  warning box under the table. Words in sentence case.
 - Home in Final mix's look (#256, research design §33.3, §33.4, §33.14): the result on the background with no panel,
   a pulsing "Live now" dot and the headline as a 30px h1 by the Model's name ("Llama 3.3 is thinking", "GPT-4.1 mini
   won by checkmate"); the quoted words under it; "Watch the game" and "See the match"; the board in Final mix's large

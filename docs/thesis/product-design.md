@@ -1236,3 +1236,58 @@ the Move it is about, and "See the match" leads to the Agents and their setups.
   finished Game, so "Watch the game" is true for both.
 - **A `Term` on "match"** in "See the match": a link cannot hold the tooltip's button (§33.6, as built in #252).
 - **A second h1** beside a hidden "Home": one h1 per page, the headline, as in Final mix.
+
+### 11.26 Compare in Final mix's look, as built (#259)
+
+Rows P of the Final mix comparison (`docs/reviews/2026-12-13-final-mix-diff.md`) and research design §33.12 and
+§33.21. It keeps every ability of §11.16 and changes its look and words.
+
+**Decision:**
+
+- **The choices** (`AgentPicker`): under the title, Final mix's subtitle "Choose 2 to 4, from any experiment.", which
+  also names the group of choices. Under it one group per Experiment with a finished Game, newest first (the API
+  lists them oldest first), each headed by the Experiment's name as a small muted label. Each Agent is Final mix's
+  button: a 10px colour dot and "short name, setup" ("GPT, native-bare-v1"), 10px apart; a chosen one is white 22%
+  (the button's `aria-pressed` look, §11.18) and its dot takes the colour it has on the rest of the page.
+- **Fewer than two:** removing the second-to-last choice is refused with the toast "Keep at least 2 to compare"
+  (the app's toast, announced as a status), and both stay. A page opened with one says "Choose at least one more to
+  compare." and with none "Nothing is chosen yet."; a fifth choice is still refused with the sentence "You can compare
+  at most 4. Remove one before you add another." (#223's criterion; the ticket asks the toast only of the removal).
+- **Two panes** side by side from `lg` (`1.15fr 1fr`, 20px apart), one above the other below it: "How they played" on
+  the left, "N things differ" on the right, each a glass panel.
+- **How they played** (`PlayBars`): per measure an h3 of 15px and, per choice, a row `130px 1fr auto`: the choice's
+  name (muted, wrapping rather than cut off, since real setup names are longer than Final mix's examples), a 12px bar
+  in the choice's colour, the value in semibold. The measures: Finished games, Accuracy, Best or great moves,
+  "Illegal moves tried, per 100 turns" (a `Term` naming Illegal move attempt), Average time per move, Cost per move.
+  Accuracy and the share of best or great moves are drawn against 100; the others against the largest value shown.
+  A missing value draws no bar and says why ("— not judged yet", "— price not known", "— not measured"). The bars are
+  only for the eye; a screen reader hears "GPT, native-bare-v1: 72.5" per row, the list named by its measure.
+- **N things differ** (`SetupTable`): Final mix's table, a column per choice headed by its dot and name. The rows
+  Model, Tools, Asked to explain (a `Term` naming Explanation), Randomness (the temperature) and Prompt (the system
+  prompt in full, in the text font, its changed lines marked "≠" and, for a screen reader, "Differs:"). A differing
+  row's values are in weight 650, the others 400, and its header adds ", differs" for a screen reader. **Tools** is one
+  phrase: "Play a move only", or "3 of 9, including see the board and test a move", naming the first two Tools after
+  "Play a move" in the Tool server's order (the count never above 9, even with a Tool newer than the frontend); the
+  full list of plain names and the preset or custom choice are in its tooltip ("Tools: Play a move, See the board,
+  Test a move. A custom choice."), so two custom choices can still be told apart. A closed **"Technical details"**
+  row opens the other ten settings (Turn message, the reminder, Tool-call protocol, reasoning effort, the five Turn
+  budget limits, the opening suite) in the same table, and says how many of them differ ("Technical details, 1
+  differs", "…, 2 differ").
+  The heading counts every differing row, open or not: "4 things differ", "1 thing differs", "Nothing differs".
+- **The warning** under the table is Final mix's warning box (`Warning`) with Final mix's words: "GPT, native-bare-v1
+  has played only 3 games." for each choice under 5 finished Games ("… has not finished a game yet." for none), and
+  "These setups faced different opponents, so treat small gaps with care."
+- **A choice's name** outside the buttons is "short name, setup", with " in <Experiment>" only when two choices would
+  otherwise read the same (§33.21). The title keeps its rules (§11.16, K1) and names a choice by its Model when no
+  other choice has that Model, else by the same name ("GPT, native-bare-v1 plays more accurately so far").
+- **Words** in sentence case (§33.3): "Loading the experiments…", "The address names 1 agent that is in no experiment
+  with results, so it is left out.", "No results yet … play its games …", "New experiment".
+
+**Why:** §33.12 and §33.21: Final mix's look and words, with every setting, the full prompt, the address and the
+cautions of #223 kept. The Tools phrase names the first two Tools in the server's order because a rule must pick them
+for any set; Final mix's example picked the two its story needed. "Finished games" stays the first measure because the
+reader needs the sample size before the rates.
+
+**Rejected:** a toast for the fifth choice too (not decided; the sentence of #223 stays); cutting long names with an
+ellipsis (the reader loses the setup that tells two choices apart); a `Term` on "Average time per move" (it measures
+the Turn that chose the move, one per move, so the plain word is exact enough).

@@ -22,6 +22,9 @@ export const CUSTOM_TOOL_SET = 'custom'
 
 const ORDER = [...PLAIN_NAMES.keys()]
 
+/** How many Tools the Tool server offers in all. */
+export const TOOL_COUNT = ORDER.length
+
 /** Whether this file has plain words for the Tool. */
 export function isKnownTool(tool: string): boolean {
   return PLAIN_NAMES.has(tool)

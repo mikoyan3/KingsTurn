@@ -1859,3 +1859,9 @@ mix's single row would show as two identical buttons. Groups also keep a long li
 
 **Rejected:** Final mix's single flat row (identical buttons, no Experiment); the Experiment in every button's label
 (long buttons for the common case of one Experiment).
+
+**As built (#259, product design §11.26):** the Tools phrase names the first two Tools after "Play a move" in the
+Tool server's order, since a rule must pick them for any set; the heading with none differing reads "Nothing
+differs"; a fifth choice is still refused with #223's sentence, as only the removal was decided; "Finished games"
+stays the first measure of "How they played", for the sample size; and the choice names in the bar rows wrap instead
+of being cut, since real setup names are longer than Final mix's.
