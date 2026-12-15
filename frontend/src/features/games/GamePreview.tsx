@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from 'react'
 import { Link } from 'react-router'
+import { useGlowLean } from '@/shared/lib/glowLean.ts'
 import { ModelName } from '@/shared/components/ModelName.tsx'
 import { formatDateTime, formatWords } from '@/shared/lib/format.ts'
 import { modelName } from '@/shared/lib/modelNames.ts'
@@ -8,7 +9,7 @@ import { Button, buttonVariants } from '@/shared/ui/button.tsx'
 import { isGameLive, type Game } from './api/game.ts'
 import { useGame } from './api/games.ts'
 import { PlaybackBoard } from './components/PlaybackBoard.tsx'
-import { isTurnComplete, lastShownTurn, type Playback } from './playback.ts'
+import { isTurnComplete, lastShownTurn, nextThinker, type Playback } from './playback.ts'
 import { moveLabel, replayGame } from './replay.ts'
 import { turnWords } from './steps.ts'
 import {
@@ -16,6 +17,7 @@ import {
   asksForExplanation,
   colourIfOneModel,
   gameState,
+  glowToward,
   liveTurn,
   winningSide,
 } from './turnFacts.ts'
@@ -69,6 +71,7 @@ function Preview({ game }: Readonly<{ game: Game }>): ReactElement {
   // Its Message says it best; a reasoning Model may have returned only its Reasoning.
   const words = shown && turnWords(shown, asksForExplanation(game, shown.color)).at(-1)
   const over = !live && behind === 0
+  useGlowLean(glowToward(over ? null : leaningColor(game, playback, behind)))
   const turnsBehind = `${behind} ${behind === 1 ? 'turn' : 'turns'} behind the real game`
 
   return (
@@ -149,12 +152,30 @@ function resultHeadline(game: Game): ReactNode {
   )
 }
 
+/** The colour whose Agent is thinking at this point of the playback, if one is. */
+function thinkingColor(game: Game, playback: Playback, behind: number): string | null {
+  const focus = game.turns[playback.turn]
+  if (focus && !isTurnComplete(playback)) return focus.color
+  const inProgress = behind === 0 && playback.phase.kind !== 'move' ? liveTurn(game) : null
+  return inProgress?.color ?? null
+}
+
+/**
+ * The colour the glows lean toward (#263): who is thinking, and while a Move is drawn already the
+ * side about to think, as in Final mix: the next stored Turn's or, caught up with a live Game, the
+ * side to move.
+ */
+function leaningColor(game: Game, playback: Playback, behind: number): string | null {
+  const thinking = thinkingColor(game, playback, behind) ?? nextThinker(playback, game.turns)
+  if (thinking !== null || behind > 0) return thinking
+  return liveTurn(game)?.color ?? null
+}
+
 /** Who is thinking at this point of the playback, or what the Turn just shown did. */
 function liveHeadline(game: Game, playback: Playback, behind: number): ReactNode {
+  const thinking = thinkingColor(game, playback, behind)
+  if (thinking !== null) return <Thinking game={game} color={thinking} />
   const focus = game.turns[playback.turn]
-  if (focus && !isTurnComplete(playback)) return <Thinking game={game} color={focus.color} />
-  const inProgress = behind === 0 && playback.phase.kind !== 'move' ? liveTurn(game) : null
-  if (inProgress) return <Thinking game={game} color={inProgress.color} />
   if (!focus) return gameState(game)
   return (
     <>

@@ -15,6 +15,8 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from '@/shared/ui/chart.tsx'
+import { useMotionClass } from '@/shared/lib/useMotionClass.ts'
+import { cn } from '@/shared/lib/utils.ts'
 
 const config = {
   white: { label: 'White', color: 'var(--foreground)' },
@@ -92,6 +94,7 @@ export function WinningChancesGraph({
     [evaluationSet],
   )
   const labelOf = (ply: number) => labels.get(ply) ?? `Ply ${ply}`
+  const drawIn = useMotionClass('draw-in')
 
   const points: PointContext = {
     radius: data.length > MANY_MOVES ? 2.5 : 4,
@@ -116,7 +119,8 @@ export function WinningChancesGraph({
         <span className="pointer-events-none absolute bottom-0 left-0 text-xs text-muted-foreground">
           {ahead.black}
         </span>
-        <ChartContainer config={config} className="aspect-auto h-24 w-full">
+        {/* The story draws itself from left to right when shown (#263). */}
+        <ChartContainer config={config} className={cn('aspect-auto h-24 w-full', drawIn)}>
           {/* Recharts' own keyboard layer would add a second Tab stop and answer ← / → too. */}
           <ComposedChart data={data} accessibilityLayer={false} margin={MARGIN}>
             <XAxis dataKey="ply" hide padding={X_PADDING} />

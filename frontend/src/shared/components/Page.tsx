@@ -1,10 +1,13 @@
 import type { ReactElement, ReactNode } from 'react'
+import { useMotionClass } from '@/shared/lib/useMotionClass.ts'
+import { cn } from '@/shared/lib/utils.ts'
 
 /**
  * Standard page frame: one h1 per screen, then the screen's blocks straight on the page's glows,
  * 20px apart. Each block that needs glass is its own `glass-panel`; nothing wraps the whole page
  * (research design §33, Final mix). `action` (the screen's main button) sits at the right of the title;
- * `subtitle` is one muted line under it saying what the page is for (§33.18).
+ * `subtitle` is one muted line under it saying what the page is for (§33.18). The title and the
+ * blocks rise in one after another (#263), unless the reader asks for reduced motion.
  */
 export function Page({
   title,
@@ -17,6 +20,7 @@ export function Page({
   action?: ReactNode
   children?: ReactNode
 }>): ReactElement {
+  const riseIn = useMotionClass('rise-in-children')
   const h1 = <h1 className="font-heading text-3xl font-bold tracking-tight">{title}</h1>
   const heading =
     subtitle === undefined ? (
@@ -28,7 +32,7 @@ export function Page({
       </div>
     )
   return (
-    <section className="flex min-w-0 flex-col gap-5">
+    <section className={cn('flex min-w-0 flex-col gap-5', riseIn)}>
       {action === undefined ? (
         heading
       ) : (

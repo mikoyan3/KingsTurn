@@ -17,9 +17,13 @@ interface TileContent {
 
 /**
  * The overview of an Experiment (#215, product design §11): one tile per question, titled with its
- * main finding. A whole tile is one link that opens it to full size.
+ * main finding. A whole tile is one link that opens it to full size. With `riseIn` the tiles rise
+ * in one after another (#263).
  */
-export function OverviewTiles(content: Readonly<TileContent>): ReactElement {
+export function OverviewTiles({
+  riseIn,
+  ...content
+}: Readonly<TileContent & { riseIn: boolean }>): ReactElement {
   const tiles = TILES.map((tile) => ({
     ...tile,
     title: tileTitle(tile.slug, content.experiment, content.results.data),
@@ -28,7 +32,10 @@ export function OverviewTiles(content: Readonly<TileContent>): ReactElement {
     <ul
       aria-label="Overview"
       // Final mix's grid (E3): twelve columns, who is ahead down both rows at the left.
-      className="grid gap-5 md:grid-cols-2 lg:grid-cols-12 lg:grid-rows-[minmax(280px,calc(52svh-187px))_minmax(245px,calc(48svh-187px))] lg:[@media(max-height:800px)]:grid-rows-[290px_280px]"
+      className={cn(
+        'grid gap-5 md:grid-cols-2 lg:grid-cols-12 lg:grid-rows-[minmax(280px,calc(52svh-187px))_minmax(245px,calc(48svh-187px))] lg:[@media(max-height:800px)]:grid-rows-[290px_280px]',
+        riseIn && 'rise-in-children',
+      )}
     >
       {tiles.map(({ slug, topic, title }) => (
         <li key={slug} className={cn('min-w-0', AREAS[slug])}>

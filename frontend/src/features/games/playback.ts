@@ -58,6 +58,16 @@ export function isTurnComplete(playback: Playback): boolean {
   return playback.phase.kind === 'move' || playback.phase.kind === 'complete'
 }
 
+/**
+ * The colour about to think while a playing replay draws a Move: that of the next stored Turn.
+ * `null` while paused, in any other phase, or after the last stored Turn. The glows lean toward it
+ * (#263), so they do not fall back to rest for the length of every Move.
+ */
+export function nextThinker(playback: Playback, turns: readonly Turn[]): string | null {
+  if (!playback.playing || playback.phase.kind !== 'move') return null
+  return turns[playback.turn + 1]?.color ?? null
+}
+
 /** How many stored Turns the viewer has not shown complete yet. */
 export function turnsBehind(playback: Playback, knownTurns: number): number {
   return knownTurns - 1 - lastShownTurn(playback)

@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
 import { QueueMenu } from '@/features/queue'
+import { GlowsProvider } from '@/shared/components/Glows.tsx'
 import { cn } from '@/shared/lib/utils.ts'
 import { ApiStatus } from './ApiStatus.tsx'
 import {
@@ -94,25 +95,27 @@ function TopBar(): ReactElement {
 }
 
 /**
- * App frame: the top bar, the current screen, and the API's health at the foot of the page. A
- * screen that marks itself `data-fit-screen` gets the window's exact height and width instead of a
- * centred page, when the window is large enough (the `fit` variant in index.css), so nothing scrolls
- * but the screen's own parts.
+ * App frame: the page's glows behind everything (#263), the top bar, the current screen, and the
+ * API's health at the foot of the page. A screen that marks itself `data-fit-screen` gets the
+ * window's exact height and width instead of a centred page, when the window is large enough (the
+ * `fit` variant in index.css), so nothing scrolls but the screen's own parts.
  */
 export function AppShell(): ReactElement {
   return (
-    <div className="group/shell flex min-h-svh flex-col overflow-x-clip fit:has-data-fit-screen:h-svh">
-      <TopBar />
-      {/* Final mix's page (research design §33): up to 1520px with 28px each side, so 1384px of
+    <GlowsProvider>
+      <div className="group/shell flex min-h-svh flex-col overflow-x-clip fit:has-data-fit-screen:h-svh">
+        <TopBar />
+        {/* Final mix's page (research design §33): up to 1520px with 28px each side, so 1384px of
           content at 1440px; 14px each side in a narrow window. A full-bleed scoreboard sits right
           under the bar, so the page has no top padding then; the shell clips its overflow, as
           `100vw` includes the scrollbar. */}
-      <main className="mx-auto w-full max-w-380 flex-1 px-7 py-6 max-lg:px-3.5 max-lg:group-has-data-fit-screen/shell:py-4 fit:group-has-data-fit-screen/shell:min-h-0 fit:group-has-data-fit-screen/shell:py-3 has-data-full-bleed:pt-0!">
-        <Outlet />
-      </main>
-      <footer className="mx-auto w-full max-w-380 px-7 pb-4 max-lg:px-3.5 fit:group-has-data-fit-screen/shell:pb-2">
-        <ApiStatus />
-      </footer>
-    </div>
+        <main className="mx-auto w-full max-w-380 flex-1 px-7 py-6 max-lg:px-3.5 max-lg:group-has-data-fit-screen/shell:py-4 fit:group-has-data-fit-screen/shell:min-h-0 fit:group-has-data-fit-screen/shell:py-3 has-data-full-bleed:pt-0!">
+          <Outlet />
+        </main>
+        <footer className="mx-auto w-full max-w-380 px-7 pb-4 max-lg:px-3.5 fit:group-has-data-fit-screen/shell:pb-2">
+          <ApiStatus />
+        </footer>
+      </div>
+    </GlowsProvider>
   )
 }

@@ -7,6 +7,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- Final mix's motion (#263, research design §33.22, product design §11.30): the background glows lean toward the side
+  whose Model is thinking (Game viewer and Home), a screen's blocks, tiles and Agent panels rise in one after another,
+  advantage lines and the story of the Game draw themselves, and none of it moves under reduced motion. The glows
+  rest at 75% of their former strength so that the leaning one never passes the strength contrast was measured at.
 - AI setups can be built from zero (#261, research design §33.20): "New AI setup" opens `/harnesses/new` filled with
   starting values the API serves (`GET /api/harness-versions/starting-values`: a neutral prompt, the standard Turn
   message template, `text`, "Move only", no Explanation, the provider's default randomness and the default Turn

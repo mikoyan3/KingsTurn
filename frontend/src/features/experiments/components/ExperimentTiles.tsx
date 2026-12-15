@@ -2,6 +2,8 @@ import type { ReactElement } from 'react'
 import { Link } from 'react-router'
 import { agentFill } from '@/shared/lib/modelColours.ts'
 import { agentName, modelShortName } from '@/shared/lib/modelNames.ts'
+import { useMotionClass } from '@/shared/lib/useMotionClass.ts'
+import { cn } from '@/shared/lib/utils.ts'
 import { useExperimentsAfter, useStanding, type Experiment } from '../api.ts'
 import { standingOf } from '../standing.ts'
 import { progressText } from '../status.ts'
@@ -21,6 +23,7 @@ export function ExperimentTiles({
   lastRunning: string | null
 }>): ReactElement {
   const experiments = useExperimentsAfter(running, lastRunning)
+  const riseIn = useMotionClass('rise-in-children')
 
   // A failed re-read keeps the list it had.
   if (experiments.isError && !experiments.data) {
@@ -41,7 +44,8 @@ export function ExperimentTiles({
     return <p className="text-sm text-muted-foreground">There are no experiments yet.</p>
   }
   return (
-    <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+    // The cards rise in one after another (#263).
+    <ul className={cn('grid gap-5 sm:grid-cols-2 lg:grid-cols-3', riseIn)}>
       {[...experiments.data].reverse().map((experiment) => (
         <ExperimentTile key={experiment.id} experiment={experiment} />
       ))}

@@ -46,7 +46,7 @@ leaves something out that a doc or a user story asks for. The owner decides thos
 | T4 | Panel ("pane") | bg `#ffffff12` (7%), border `#ffffff26` (15%), radius 24px, blur 16px, padding 22px | `glass-panel`: 7% white, border `--glass-border` **18%**, radius 24px, blur 16px; padding `p-5`/`p-6` (20/24px) |
 | T5 | Gap between panels | `--gap: 20px` | `gap-3` (12px) on the Game viewer, `gap-4` (16px) on tiles and cards |
 | T6 | Focus | `outline: 3px solid #fff; outline-offset: 2px` | `ring-3 ring-ring/50`: a 3px **orange at 50%** ring, no offset |
-| T7 | Background glow | Two blobs (`#3e5cf0a0` top left, `#f9731690` bottom right) at opacity .55. **They move:** the side whose Model is thinking goes to opacity 1 and drifts 7vw/16vh toward the middle over 2s; the other drops to .5 | Two fixed radial gradients in the same places and of about the same strength; **they never move** |
+| T7 | Background glow | Two blobs (`#3e5cf0a0` top left, `#f9731690` bottom right) at opacity .55. **They move:** the side whose Model is thinking goes to opacity 1 and drifts 7vw/16vh toward the middle over 2s; the other drops to .5 | Two fixed radial gradients in the same places and of about the same strength; **they never move** **Decided (§33.22, #263):** they move, by side, resting at 75% so the leaning one stays within the measured contrast |
 | T8 | Hover on panels/tiles | bg `#ffffff1e`, border `#ffffff50`, `translateY(-4px)` | `-translate-y-0.5` (2px) only; no colour change |
 | T9 | Page entrance | Every top-level block, tile and Agent panel fades in from 18px below, 420ms, staggered 35ms (at most 280ms) | None |
 | T10 | Lines drawing | Advantage lines and the story graph draw themselves in 1100ms (`.dr`) | Arrow on the board only; graphs appear at once |

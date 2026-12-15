@@ -583,6 +583,129 @@
   }
 }
 
+/* The page's glows (Final mix's T7, #263, research design §33.22), fixed behind everything the
+   glass shows: blue centred at the top left (12%, −5%), orange at the bottom right (88%, 105%),
+   each an ellipse of 75vw × 90vh fading out at 70%. At rest both show at 75%. `data-lean` (set by
+   `GlowsProvider`) brings one to full strength, the strength the contrast table at the top was
+   measured against, and drifts it 7vw / 16vh toward the middle over 2s; the other dims to 50%. */
+@utility glows {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  & > i {
+    position: absolute;
+    width: 150vw;
+    height: 180vh;
+    opacity: 0.75;
+    transition:
+      opacity 1.2s,
+      transform 2s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+  & > i:first-child {
+    left: -63vw;
+    top: -95vh;
+    background: radial-gradient(closest-side, var(--glow-start), transparent 70%);
+  }
+  & > i:last-child {
+    left: 13vw;
+    top: 15vh;
+    background: radial-gradient(closest-side, var(--glow-end), transparent 70%);
+  }
+  &[data-lean='start'] > i:first-child,
+  &[data-lean='end'] > i:last-child {
+    opacity: 1;
+  }
+  &[data-lean='start'] > i:last-child,
+  &[data-lean='end'] > i:first-child {
+    opacity: 0.5;
+  }
+  &[data-lean='start'] > i:first-child {
+    transform: translate(7vw, 16vh);
+  }
+  &[data-lean='end'] > i:last-child {
+    transform: translate(-7vw, -16vh);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    & > i {
+      transition: none;
+    }
+  }
+}
+
+/* The entrance (Final mix's T9, #263): a screen's top-level blocks, its tiles and the Agent panels
+   fade in from 18px below over 420ms, each 35ms after the one before and none later than 280ms.
+   `rise-in-children` staggers an element's children; `rise-in` is one element, which may set
+   `--rise-in-delay`. `translate`, not `transform`, so a panel's hover lift is left alone. Named
+   apart from tw-animate-css's own `enter` keyframes. Components leave both off under reduced
+   motion, and so does the media query here. */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    translate: 0 18px;
+  }
+}
+@utility rise-in {
+  animation: rise-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation-delay: var(--rise-in-delay, 0ms);
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+@utility rise-in-children {
+  & > * {
+    animation: rise-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  & > :nth-child(2) {
+    animation-delay: 35ms;
+  }
+  & > :nth-child(3) {
+    animation-delay: 70ms;
+  }
+  & > :nth-child(4) {
+    animation-delay: 105ms;
+  }
+  & > :nth-child(5) {
+    animation-delay: 140ms;
+  }
+  & > :nth-child(6) {
+    animation-delay: 175ms;
+  }
+  & > :nth-child(7) {
+    animation-delay: 210ms;
+  }
+  & > :nth-child(8) {
+    animation-delay: 245ms;
+  }
+  & > :nth-child(n + 9) {
+    animation-delay: 280ms;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    & > * {
+      animation: none;
+    }
+  }
+}
+
+/* A line that draws itself (Final mix's T10, #263): an advantage line or the story of a Game is
+   uncovered from left to right over 1100ms. Uncovering the drawing, rather than dashing one
+   stroke, also suits the advantage line, which is a filled area. Left off under reduced motion. */
+@keyframes draw-in {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@utility draw-in {
+  animation: draw-in 1100ms ease-out backwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
 /* The current page in the top bar: an orange outline on an orange tint (dark), the white pill
    with an orange ring (light). */
 @utility nav-current {
@@ -660,11 +783,6 @@
   }
   body {
     @apply min-h-svh bg-background text-foreground;
-    /* Glows: blue top-left, orange bottom-right, fixed behind everything the glass shows. */
-    background-image:
-      radial-gradient(ellipse 75vw 90vh at 12% -5%, var(--glow-start), transparent 70%),
-      radial-gradient(ellipse 75vw 90vh at 88% 105%, var(--glow-end), transparent 70%);
-    background-attachment: fixed;
   }
   html {
     @apply font-sans;
