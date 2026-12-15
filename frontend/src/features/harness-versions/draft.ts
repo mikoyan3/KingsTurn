@@ -5,6 +5,7 @@ import type {
   HarnessVersion,
   NewHarnessVersion,
   OfferableTool,
+  StartingValues,
   ToolSet,
   TurnBudget,
 } from './api.ts'
@@ -123,11 +124,24 @@ export const EXPLANATION_SENTENCE_VERSION = 1 satisfies NonNullable<
   HarnessDraft['explanation_sentence_version']
 >
 
+/** How many served Tools are on, counting those always offered. */
+export function onCount(chosen: readonly string[], served: readonly OfferableTool[]): number {
+  return served.filter((tool) => tool.always_offered || chosen.includes(tool.name)).length
+}
+
 /** The temperature range the API accepts, for the Randomness slider. */
 export const TEMPERATURE_RANGE = (() => {
   const temperature = fields.temperature.unwrap()
   return { min: temperature.minValue ?? 0, max: temperature.maxValue ?? 2 }
 })()
+
+/**
+ * The form's starting point for a setup built from zero (research design §33.20): the starting
+ * values the API serves, as they are.
+ */
+export function draftFromStart(start: StartingValues): HarnessDraft {
+  return { ...start, tools: [...start.tools], turn_budget: { ...start.turn_budget } }
+}
 
 /** The form's starting point for "New version from this": the version's fields, renamed. */
 export function draftFrom(version: HarnessVersion): HarnessDraft {
@@ -199,13 +213,14 @@ export type CheckedVersion =
 export function checkNewVersion(
   draft: HarnessDraft,
   budget: BudgetText,
-  basedOnId: string,
+  basedOnId: string | null,
   changeNote: string,
 ): CheckedVersion {
+  // Without a source (a setup built from zero, §33.20) the version is sent without `based_on_id`.
   const checked = zNewHarnessVersionRequest.safeParse({
     ...draft,
     turn_budget: eachLimit((key) => numberIn(budget[key])),
-    based_on_id: basedOnId,
+    ...(basedOnId === null ? {} : { based_on_id: basedOnId }),
     change_note: changeNote.trim(),
   })
   if (checked.success) return { ok: true, version: checked.data }

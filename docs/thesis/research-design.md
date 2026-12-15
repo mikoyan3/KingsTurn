@@ -1872,6 +1872,14 @@ served by the API so that the frontend does not keep a second copy of the defaul
 template's placeholders are easy to forget); starting values written into the frontend (a second copy that drifts, the
 rule of §16); no note for a version from zero (§7 requires the reasoning for every version).
 
+**As built (#261, product design §11.28):** the read is `GET /api/harness-versions/starting-values`. Three choices were
+made in the build. "The default temperature" is `null`, the provider's default: the domain has no temperature of its
+own, and `null` is the one value that chooses nothing (the slider reads "Provider's default"). The starting name is
+`new-setup-v1`, so the values pass the preview and the form as they are; the researcher renames it. The system prompt
+says what the game is and what to do, no strategy and no Tool names (under `text` the protocol and the Tools follow
+it). The values are recorded in `experiments.md`. Rejected: a temperature of 1.0 as the seeded versions have (a choice
+made for the researcher); an empty name (the starting values would fail the preview).
+
 ### 33.21 Compare's choices: Final mix's buttons, grouped by Experiment
 
 **Decision:** the choices are Final mix's buttons (a colour dot and "short name, setup"; white 22% when chosen),

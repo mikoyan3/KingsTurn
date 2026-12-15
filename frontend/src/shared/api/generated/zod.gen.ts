@@ -942,7 +942,7 @@ export const zNewHarnessVersionRequest = z.object({
   reasoning_effort: z.enum(['low', 'medium', 'high']).nullable(),
   turn_budget: zTurnBudgetRequest,
   explanation_sentence_version: z.literal(1).nullish(),
-  based_on_id: z.uuid(),
+  based_on_id: z.uuid().nullish(),
   change_note: z.string().min(1).max(2000),
 })
 
@@ -962,6 +962,26 @@ export const zTurnBudgetResponse = z.object({
 })
 
 export type TurnBudgetResponse = z.infer<typeof zTurnBudgetResponse>
+
+/**
+ * HarnessDraftResponse
+ *
+ * A Harness version's whole configuration as the form edits it, before it is stored.
+ */
+export const zHarnessDraftResponse = z.object({
+  name: z.string(),
+  system_prompt: z.string(),
+  turn_message_template: z.string(),
+  no_tool_call_reminder: z.string(),
+  tools: z.array(z.string()),
+  tool_call_protocol: z.enum(['native', 'text']),
+  temperature: z.number().nullable(),
+  reasoning_effort: z.enum(['low', 'medium', 'high']).nullable(),
+  turn_budget: zTurnBudgetResponse,
+  explanation_sentence_version: z.literal(1).nullable(),
+})
+
+export type HarnessDraftResponse = z.infer<typeof zHarnessDraftResponse>
 
 /**
  * HarnessVersionEntryResponse

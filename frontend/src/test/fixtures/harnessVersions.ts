@@ -1,4 +1,4 @@
-import type { HarnessVersion } from '@/features/harness-versions'
+import type { HarnessVersion, StartingValues } from '@/features/harness-versions'
 
 const budget = {
   max_model_calls: 15,
@@ -35,4 +35,18 @@ export const v2: HarnessVersion = {
   based_on_id: v1.id,
   change_note: 'Raised the Illegal move attempt limit from 3 to 5.',
   created_at: '2026-12-06T09:30:00Z',
+}
+
+/** The starting values of a setup built from zero (`GET /api/harness-versions/starting-values`). */
+export const startingValues: StartingValues = {
+  name: 'new-setup-v1',
+  system_prompt: 'You are playing a game of chess.\nChoose one legal move and submit it.',
+  turn_message_template: 'Position (FEN): {fen}\nYou play {side_to_move}.',
+  no_tool_call_reminder: 'You did not call a tool.',
+  tools: ['submit_move'],
+  tool_call_protocol: 'text',
+  temperature: null,
+  reasoning_effort: null,
+  turn_budget: budget,
+  explanation_sentence_version: null,
 }

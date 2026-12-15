@@ -1429,3 +1429,27 @@ base sets" rather than a fixed list of layer Tools keeps the rule right for a To
 **Rejected:** a link from "New AI setup" to the newest setup's form (it would copy that setup's choices, the opposite of
 §33.20); the slider alone (no way to choose the provider's default); a disabled "Play a move" switch (Final mix's
 "Always on" says it without a control that does nothing).
+
+### 11.28 AI setups from zero, as built (#261)
+
+Row R1 of the Final mix comparison and research design §33.20. It replaces §11.27's "which setup to start from" list.
+
+**Decision:**
+
+- **`/harnesses/new`** without `from` (where "New AI setup" leads) is the same three-pane form, named "New AI setup",
+  filled with the starting values of `GET /api/harness-versions/starting-values`: a neutral prompt, the standard Turn
+  message template, `text`, "Move only", no Explanation, the provider's default randomness and the default Turn budget.
+  While they load the page says so; if they fail, `LoadError` says "The starting values could not be loaded."
+- **The Tools pane** is as in §11.27 but without marks: there is no source to differ from.
+- **The side pane "This setup"** replaces "What you changed": h2 and a four-row summary (a `dl`, a line above each
+  row, the value at the right): "Tools" (`N of M`, counting "Play a move"), "Tool-call protocol", "Randomness" (the
+  number or "Provider's default") and "Explanation" ("Asked for" or "Not asked for"). It follows the form as it changes
+  and has no change count and no warning.
+- **The note** is "Why this setup?", required, with the same hint and `Term` as "Why this change?". "Save AI setup" is
+  off only until it is written ("Write why first."). The version is sent without `based_on_id`, stored as the root of
+  a new lineage, and the list shows it as "First version".
+
+**Why:** §33.20. One form with two side panes keeps every field, check and preview the same for both ways in.
+
+**Rejected:** a separate form for a setup from zero (two copies of the same fields); counting changes from the
+starting values (they are not a setup anyone chose, so "what you changed" from them says nothing).

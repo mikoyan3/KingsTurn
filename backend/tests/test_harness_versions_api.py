@@ -93,6 +93,64 @@ def test_a_new_version_made_from_an_existing_one_leaves_the_original_unchanged(
     assert listed[1] == v2
 
 
+def starting_values(api: TestClient) -> dict[str, Any]:
+    response = api.get("/api/harness-versions/starting-values")
+    assert response.status_code == 200
+    body: dict[str, Any] = response.json()
+    return body
+
+
+def test_a_new_setup_starts_from_neutral_values_served_by_the_api(api: TestClient) -> None:
+    start = starting_values(api)
+
+    assert start["tools"] == ["submit_move"]
+    assert start["tool_call_protocol"] == "text"
+    assert start["explanation_sentence_version"] is None
+    assert start["temperature"] is None
+    assert start["reasoning_effort"] is None
+    assert start["turn_budget"] == {
+        "max_model_calls": 15,
+        "max_output_tokens": 8000,
+        "max_illegal_move_attempts": 3,
+        "max_malformed_tool_calls": 3,
+        "max_note_chars": 500,
+    }
+    for placeholder in ["{fen}", "{side_to_move}", "{move_number}", "{opponent_last_move}"]:
+        assert placeholder in start["turn_message_template"]
+    assert start["system_prompt"]
+    assert start["name"] not in [v["name"] for v in versions(api)]
+
+
+def test_the_starting_values_pass_the_preview(api: TestClient) -> None:
+    shown = preview(api, starting_values(api))
+
+    assert shown["function_names"] == []
+    assert "submit_move" in shown["system_prompt"]
+    assert "It is move 2." in shown["turn_message"]
+
+
+def test_a_setup_from_zero_is_stored_as_the_root_of_its_lineage_with_its_note(
+    api: TestClient,
+) -> None:
+    draft = {**starting_values(api), "name": "text-bare-v1", "change_note": "A plain baseline."}
+
+    response = api.post("/api/harness-versions", json=draft)
+
+    assert response.status_code == 201
+    created = response.json()
+    assert (created["based_on_id"], created["change_note"]) == (None, "A plain baseline.")
+    assert versions(api)[-1] == created
+
+
+def test_a_setup_from_zero_needs_a_note_too(api: TestClient) -> None:
+    draft = {**starting_values(api), "name": "text-bare-v1", "change_note": "  "}
+
+    response = api.post("/api/harness-versions", json=draft)
+
+    assert refused_field(response) == ["body", "change_note"]
+    assert len(versions(api)) == 2
+
+
 @pytest.mark.parametrize("method", ["put", "patch", "delete"])
 def test_a_stored_version_cannot_be_changed_or_deleted(api: TestClient, method: str) -> None:
     v1 = versions(api)[0]
