@@ -1,32 +1,38 @@
-import { useId, type ReactElement } from 'react'
+import { useId, type ReactElement, type ReactNode } from 'react'
 import { Warning } from '@/shared/components/Warning.tsx'
 import type { Change } from '../changes.ts'
 
 /**
- * What a new Harness version changes from the one it is made from (#221, ADR-0036). With more than one
- * change it warns that a difference in play will have no single cause; it never blocks saving. Screen
- * readers hear the list when it changes, after what they are reading.
+ * Final mix's "What you changed" pane (#221, ADR-0036, research design §33.10): what a new Harness
+ * version changes from the one it is made from. With more than one change it warns that a difference
+ * in play will have no single cause; it never blocks saving. Screen readers hear the list when it
+ * changes, after what they are reading. `children` (the note, the preview and the buttons) follow.
  */
 export function ChangesPanel({
   sourceName,
   changes,
-}: Readonly<{ sourceName: string; changes: readonly Change[] }>): ReactElement {
+  children,
+}: Readonly<{
+  sourceName: string
+  changes: readonly Change[]
+  children?: ReactNode
+}>): ReactElement {
   const headingId = useId()
   return (
-    <section aria-labelledby={headingId} className="glass-panel flex flex-col gap-3 p-5.5 text-sm">
+    <section aria-labelledby={headingId} className="glass-panel flex flex-col gap-4 p-5.5 text-sm">
       <div>
-        <h3 id={headingId} className="font-heading font-medium">
+        <h2 id={headingId} className="font-heading text-2xl font-semibold">
           What you changed
-        </h3>
-        <p className="text-xs break-words text-muted-foreground">Compared with {sourceName}</p>
+        </h2>
+        <p className="break-words text-muted-foreground">Compared with &apos;{sourceName}&apos;</p>
       </div>
       <div role="status" className="flex flex-col gap-3">
         {changes.length === 0 ? (
           <p>Nothing changed yet.</p>
         ) : (
-          <ul className="flex flex-col divide-y">
+          <ul className="flex flex-col">
             {changes.map(({ key, text }) => (
-              <li key={key} className="py-1.5 break-words">
+              <li key={key} className="border-t py-2 break-words">
                 {text}
               </li>
             ))}
@@ -38,6 +44,7 @@ export function ChangesPanel({
           </Warning>
         )}
       </div>
+      {children}
     </section>
   )
 }

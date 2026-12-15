@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react'
 import { useId, useState, type ReactElement, type ReactNode } from 'react'
 import {
   type HarnessDraft,
@@ -7,15 +8,20 @@ import {
 } from '../api.ts'
 import { ApiError } from '@/shared/api/client.ts'
 import { zNewHarnessVersionRequest } from '@/shared/api/contract.ts'
+import { Range } from '@/shared/components/Range.tsx'
+import { Term } from '@/shared/components/Term.tsx'
+import { cn } from '@/shared/lib/utils.ts'
 import { Button } from '@/shared/ui/button.tsx'
 import { Input } from '@/shared/ui/input.tsx'
 import { Label } from '@/shared/ui/label.tsx'
 import { NativeSelect, NativeSelectOption } from '@/shared/ui/native-select.tsx'
+import { Switch } from '@/shared/ui/switch.tsx'
 import { Textarea } from '@/shared/ui/textarea.tsx'
 import { changesFrom } from '../changes.ts'
 import {
   BUDGET_KEYS,
   MAX_LENGTH,
+  TEMPERATURE_RANGE,
   budgetText,
   checkNewVersion,
   draftFrom,
@@ -25,10 +31,28 @@ import {
 import { FIELD_LABELS } from '../fieldLabels.ts'
 import { ChangesPanel } from './ChangesPanel.tsx'
 import { ExplanationSwitch } from './ExplanationSwitch.tsx'
+import { HarnessPreviewPanel } from './HarnessPreviewPanel.tsx'
 import { ToolSwitches } from './ToolSwitches.tsx'
 
 const { tool_call_protocol: zProtocol, reasoning_effort: zReasoningEffort } =
   zNewHarnessVersionRequest.shape
+
+/** The temperature the slider stands at while the provider's default is used. */
+const MIDDLE_TEMPERATURE = (TEMPERATURE_RANGE.min + TEMPERATURE_RANGE.max) / 2
+
+/** The fields under "Technical details": a problem with one of them opens it. */
+const TECHNICAL_FIELDS: readonly string[] = [
+  'turn_message_template',
+  'no_tool_call_reminder',
+  'tool_call_protocol',
+  'reasoning_effort',
+  'temperature',
+  'turn_budget',
+]
+
+function isTechnical(path: string): boolean {
+  return TECHNICAL_FIELDS.includes(path.split('.')[0] ?? '')
+}
 
 /** What a control needs to announce what is wrong with its field. */
 interface FieldErrorProps {
@@ -63,35 +87,48 @@ function Field({
   )
 }
 
+/** Why "Save AI setup" is off, in words; `null` when it is on. */
+function saveBlockedBy(changeCount: number, note: string): string | null {
+  const noNote = note.trim() === ''
+  if (changeCount === 0 && noNote) return 'Change something and write why first.'
+  if (changeCount === 0) return 'Change something first.'
+  if (noNote) return 'Write why first.'
+  return null
+}
+
 /**
- * "New version from this" (product design §7): the version's fields, pre-filled and editable, and
- * the required "what changed and why" note. Saving checks the fields with the API contract's schema
- * and shows what is wrong at each field; then it stores a new version. `source` never changes. A
- * panel beside the fields lists what changed so far (#221).
+ * Final mix's AI setup form in three panes (product design §7, research design §33.10, §33.19): the
+ * form, the Tools, and "What you changed" with the required Change note, the preview and the
+ * buttons. It starts from `source`, which never changes. Saving checks the fields with the API
+ * contract's schema and shows what is wrong at each field (opening "Technical details" when the
+ * field is there); then it stores a new version. Save is off until something changed and the note
+ * is written, and says why under it.
  */
 export function HarnessVersionForm({
   source,
   onSaved,
   onCancel,
-  children,
 }: Readonly<{
   source: HarnessVersion
   onSaved: (saved: HarnessVersion) => void
   onCancel: () => void
-  /** Rendered under the fields with the current draft, e.g. the preview. */
-  children?: (draft: HarnessDraft) => ReactNode
 }>): ReactElement {
   // The draft holds the last valid number of each Turn budget limit (for the preview); `budget`
   // holds what is typed, so an emptied field stays empty instead of becoming 0.
   const [draft, setDraft] = useState<HarnessDraft>(() => draftFrom(source))
   const [budget, setBudget] = useState(() => budgetText(source.turn_budget))
   const [note, setNote] = useState('')
+  const [technicalOpen, setTechnicalOpen] = useState(false)
   // Problems show from the first save on, and update as the fields change.
   const [saveTried, setSaveTried] = useState(false)
   const create = useCreateHarnessVersion()
+  const noteId = useId()
   const noteHintId = useId()
-  const title = `New version from ${source.name}`
+  const saveReasonId = useId()
+  const technicalId = useId()
   const checked = checkNewVersion(draft, budget, source.id, note)
+  const changes = changesFrom(source, draft, budget)
+  const blockedBy = saveBlockedBy(changes.length, note)
   /** What is wrong with the field at `path`: by the contract's schema, else as the API refused it. */
   const problem = (path: string): string | undefined =>
     (saveTried && !checked.ok ? checked.problems.get(path) : undefined) ??
@@ -111,19 +148,30 @@ export function HarnessVersionForm({
 
   function save(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (blockedBy !== null) return
     setSaveTried(true)
-    if (checked.ok) create.mutate(checked.version, { onSuccess: onSaved })
+    if (!checked.ok) {
+      if ([...checked.problems.keys()].some(isTechnical)) setTechnicalOpen(true)
+      return
+    }
+    create.mutate(checked.version, {
+      onSuccess: onSaved,
+      onError: (error) => {
+        if (error instanceof ApiError && [...error.fields.keys()].some(isTechnical)) {
+          setTechnicalOpen(true)
+        }
+      },
+    })
   }
 
   return (
     <form
-      aria-label={title}
+      aria-label={`New version from ${source.name}`}
       onSubmit={save}
       noValidate
-      className="grid gap-4 rounded-lg border p-4 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-x-6"
+      className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_310px]"
     >
-      <div className="flex min-w-0 flex-col gap-4">
-        <h2 className="font-heading text-lg font-medium">{title}</h2>
+      <div className="glass-panel flex min-w-0 flex-col gap-4.5 p-5.5">
         <Field label={FIELD_LABELS.name} error={problem('name')}>
           {(id, errorProps) => (
             <Input
@@ -135,103 +183,18 @@ export function HarnessVersionForm({
             />
           )}
         </Field>
-        <Field label={FIELD_LABELS.system_prompt} error={problem('system_prompt')}>
+        <Field label="Prompt" error={problem('system_prompt')}>
           {(id, errorProps) => (
             <Textarea
               id={id}
               {...errorProps}
               rows={8}
-              className="font-mono"
               maxLength={MAX_LENGTH.system_prompt}
               value={draft.system_prompt}
               onChange={(e) => set('system_prompt', e.target.value)}
             />
           )}
         </Field>
-        <Field label={FIELD_LABELS.turn_message_template} error={problem('turn_message_template')}>
-          {(id, errorProps) => (
-            <Textarea
-              id={id}
-              {...errorProps}
-              rows={5}
-              className="font-mono"
-              maxLength={MAX_LENGTH.turn_message_template}
-              value={draft.turn_message_template}
-              onChange={(e) => set('turn_message_template', e.target.value)}
-            />
-          )}
-        </Field>
-        <p className="-mt-2 text-xs text-muted-foreground">
-          Placeholders: {'{fen}'}, {'{side_to_move}'}, {'{move_number}'}, {'{opponent_last_move}'}.
-          A Note, if the Agent wrote one, follows the message.
-        </p>
-        <Field label={FIELD_LABELS.no_tool_call_reminder} error={problem('no_tool_call_reminder')}>
-          {(id, errorProps) => (
-            <Textarea
-              id={id}
-              {...errorProps}
-              rows={2}
-              className="font-mono"
-              maxLength={MAX_LENGTH.no_tool_call_reminder}
-              value={draft.no_tool_call_reminder}
-              onChange={(e) => set('no_tool_call_reminder', e.target.value)}
-            />
-          )}
-        </Field>
-        <div className="grid grid-cols-3 gap-4">
-          <Field label={FIELD_LABELS.tool_call_protocol}>
-            {(id) => (
-              <NativeSelect
-                id={id}
-                value={draft.tool_call_protocol}
-                onChange={(e) => {
-                  const protocol = zProtocol.safeParse(e.target.value)
-                  if (protocol.success) set('tool_call_protocol', protocol.data)
-                }}
-              >
-                <NativeSelectOption value="native">native</NativeSelectOption>
-                <NativeSelectOption value="text">text</NativeSelectOption>
-              </NativeSelect>
-            )}
-          </Field>
-          <Field label={FIELD_LABELS.temperature} error={problem('temperature')}>
-            {(id, errorProps) => (
-              <Input
-                id={id}
-                {...errorProps}
-                type="number"
-                min={0}
-                max={2}
-                step={0.1}
-                placeholder="Provider default"
-                value={draft.temperature ?? ''}
-                onChange={(e) => {
-                  // Empty is "Provider default" (`null`). Text that is not a number keeps the last
-                  // valid temperature, never a silent null.
-                  const value = e.target.value.trim() === '' ? null : numberIn(e.target.value)
-                  if (value !== undefined) set('temperature', value)
-                }}
-              />
-            )}
-          </Field>
-          <Field label={FIELD_LABELS.reasoning_effort}>
-            {(id) => (
-              <NativeSelect
-                id={id}
-                value={draft.reasoning_effort ?? ''}
-                onChange={(e) => {
-                  const effort = zReasoningEffort.safeParse(e.target.value || null)
-                  if (effort.success) set('reasoning_effort', effort.data)
-                }}
-              >
-                <NativeSelectOption value="">Not sent</NativeSelectOption>
-                <NativeSelectOption value="low">low</NativeSelectOption>
-                <NativeSelectOption value="medium">medium</NativeSelectOption>
-                <NativeSelectOption value="high">high</NativeSelectOption>
-              </NativeSelect>
-            )}
-          </Field>
-        </div>
         <ExplanationSwitch
           isOn={draft.explanation_sentence_version != null}
           onToggle={(isOn) => {
@@ -247,39 +210,61 @@ export function HarnessVersionForm({
             )
           }}
         />
-        <ToolSwitches chosen={draft.tools} onChange={(tools) => set('tools', tools)} />
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-sm font-medium">Turn budget (limits per Turn)</legend>
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
-            {BUDGET_KEYS.map((key) => (
-              <Field key={key} label={FIELD_LABELS[key]} error={problem(`turn_budget.${key}`)}>
-                {(id, errorProps) => (
-                  <Input
-                    id={id}
-                    {...errorProps}
-                    type="number"
-                    min={1}
-                    step={1}
-                    className="tabular-nums"
-                    value={budget[key]}
-                    onChange={(e) => {
-                      setLimit(key, e.target.value)
-                    }}
-                  />
-                )}
-              </Field>
-            ))}
+        <Range
+          label="Randomness"
+          value={draft.temperature ?? MIDDLE_TEMPERATURE}
+          valueText={draft.temperature === null ? "Provider's default" : undefined}
+          min={TEMPERATURE_RANGE.min}
+          max={TEMPERATURE_RANGE.max}
+          step={0.1}
+          low="Predictable"
+          high="Surprising"
+          onChange={(value) => set('temperature', value)}
+        />
+        <div className="flex flex-col gap-4">
+          <button
+            type="button"
+            aria-expanded={technicalOpen}
+            aria-controls={technicalId}
+            onClick={() => {
+              setTechnicalOpen((current) => !current)
+            }}
+            className="flex w-fit items-center gap-1 rounded-sm py-1 text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-outline"
+          >
+            <ChevronRight
+              aria-hidden="true"
+              className={cn(
+                'size-4 transition-transform motion-reduce:transition-none',
+                technicalOpen && 'rotate-90',
+              )}
+            />
+            Technical details
+          </button>
+          <div id={technicalId} className="flex flex-col gap-4" hidden={!technicalOpen}>
+            {technicalOpen && (
+              <TechnicalDetails
+                draft={draft}
+                budget={budget}
+                problem={problem}
+                set={set}
+                setLimit={setLimit}
+              />
+            )}
           </div>
-        </fieldset>
+        </div>
       </div>
-      <div className="min-w-0 self-start lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-        <ChangesPanel sourceName={source.name} changes={changesFrom(source, draft, budget)} />
-      </div>
-      <div className="flex min-w-0 flex-col gap-4">
-        <Field label="What changed and why">
-          {(id) => (
+      <ToolSwitches
+        chosen={draft.tools}
+        before={source.tools}
+        sourceName={source.name}
+        onChange={(tools) => set('tools', tools)}
+      />
+      <div className="min-w-0 lg:sticky lg:top-24">
+        <ChangesPanel sourceName={source.name} changes={changes}>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={noteId}>Why this change?</Label>
             <Textarea
-              id={id}
+              id={noteId}
               rows={3}
               required
               aria-invalid={noteProblem !== undefined || undefined}
@@ -290,33 +275,174 @@ export function HarnessVersionForm({
                 setNote(e.target.value)
               }}
             />
+            <p
+              id={noteHintId}
+              className={
+                noteProblem !== undefined
+                  ? 'text-xs text-destructive'
+                  : 'text-xs text-muted-foreground'
+              }
+            >
+              {noteProblem ?? (
+                <>
+                  Required. It is kept with the setup as its <Term exact="Change note">reason</Term>
+                  .
+                </>
+              )}
+            </p>
+          </div>
+          <HarnessPreviewPanel draft={draft} />
+          {create.isError && (
+            <p role="alert" className="text-destructive">
+              {create.error.message}
+            </p>
           )}
-        </Field>
-        <p
-          id={noteHintId}
-          className={
-            noteProblem !== undefined
-              ? '-mt-2 text-xs text-destructive'
-              : '-mt-2 text-xs text-muted-foreground'
-          }
-        >
-          {noteProblem ?? 'Required. It records the reasoning behind this version.'}
-        </p>
-        {children?.(draft)}
-        {create.isError && (
-          <p role="alert" className="text-sm text-destructive">
-            {create.error.message}
-          </p>
-        )}
-        <div className="flex gap-2">
-          <Button type="submit" disabled={create.isPending}>
-            Save new version
-          </Button>
-          <Button type="button" variant="outline" onClick={onCancel}>
-            Cancel
-          </Button>
-        </div>
+          <div className="flex flex-col gap-2">
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={blockedBy !== null || create.isPending}
+              aria-describedby={blockedBy === null ? undefined : saveReasonId}
+            >
+              Save AI setup
+            </Button>
+            {blockedBy !== null && (
+              <p id={saveReasonId} className="text-xs text-muted-foreground">
+                {blockedBy}
+              </p>
+            )}
+            <Button type="button" variant="outline" className="w-full" onClick={onCancel}>
+              Cancel
+            </Button>
+          </div>
+        </ChangesPanel>
       </div>
     </form>
+  )
+}
+
+/**
+ * The settings a reader rarely changes (§33.10): the Turn message template and the reminder in
+ * monospace (they hold placeholders), the Tool-call protocol, reasoning effort, the provider's
+ * default randomness and the five Turn budget limits.
+ */
+function TechnicalDetails({
+  draft,
+  budget,
+  problem,
+  set,
+  setLimit,
+}: Readonly<{
+  draft: HarnessDraft
+  budget: Readonly<Record<keyof TurnBudget, string>>
+  problem: (path: string) => string | undefined
+  set: <K extends keyof HarnessDraft>(key: K, value: HarnessDraft[K]) => void
+  setLimit: (key: keyof TurnBudget, text: string) => void
+}>) {
+  const defaultId = useId()
+  return (
+    <>
+      <Field label={FIELD_LABELS.turn_message_template} error={problem('turn_message_template')}>
+        {(id, errorProps) => (
+          <Textarea
+            id={id}
+            {...errorProps}
+            rows={5}
+            className="font-mono"
+            maxLength={MAX_LENGTH.turn_message_template}
+            value={draft.turn_message_template}
+            onChange={(e) => set('turn_message_template', e.target.value)}
+          />
+        )}
+      </Field>
+      <p className="-mt-2 text-xs text-muted-foreground">
+        Placeholders: {'{fen}'}, {'{side_to_move}'}, {'{move_number}'}, {'{opponent_last_move}'}. A
+        note, if the agent wrote one, follows the message.
+      </p>
+      <Field label={FIELD_LABELS.no_tool_call_reminder} error={problem('no_tool_call_reminder')}>
+        {(id, errorProps) => (
+          <Textarea
+            id={id}
+            {...errorProps}
+            rows={2}
+            className="font-mono"
+            maxLength={MAX_LENGTH.no_tool_call_reminder}
+            value={draft.no_tool_call_reminder}
+            onChange={(e) => set('no_tool_call_reminder', e.target.value)}
+          />
+        )}
+      </Field>
+      <div className="grid grid-cols-2 gap-4">
+        <Field label={FIELD_LABELS.tool_call_protocol}>
+          {(id) => (
+            <NativeSelect
+              id={id}
+              value={draft.tool_call_protocol}
+              onChange={(e) => {
+                const protocol = zProtocol.safeParse(e.target.value)
+                if (protocol.success) set('tool_call_protocol', protocol.data)
+              }}
+            >
+              <NativeSelectOption value="native">native</NativeSelectOption>
+              <NativeSelectOption value="text">text</NativeSelectOption>
+            </NativeSelect>
+          )}
+        </Field>
+        <Field label={FIELD_LABELS.reasoning_effort}>
+          {(id) => (
+            <NativeSelect
+              id={id}
+              value={draft.reasoning_effort ?? ''}
+              onChange={(e) => {
+                const effort = zReasoningEffort.safeParse(e.target.value || null)
+                if (effort.success) set('reasoning_effort', effort.data)
+              }}
+            >
+              <NativeSelectOption value="">Not sent</NativeSelectOption>
+              <NativeSelectOption value="low">low</NativeSelectOption>
+              <NativeSelectOption value="medium">medium</NativeSelectOption>
+              <NativeSelectOption value="high">high</NativeSelectOption>
+            </NativeSelect>
+          )}
+        </Field>
+      </div>
+      <div className="flex items-center gap-3">
+        <Label htmlFor={defaultId}>Provider&apos;s default randomness</Label>
+        <Switch
+          id={defaultId}
+          checked={draft.temperature === null}
+          onCheckedChange={(isOn) => {
+            set('temperature', isOn ? null : MIDDLE_TEMPERATURE)
+          }}
+          className="ml-auto shrink-0"
+        />
+      </div>
+      {problem('temperature') !== undefined && (
+        <p className="-mt-2 text-xs text-destructive">{problem('temperature')}</p>
+      )}
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-sm font-medium">Turn budget (limits per turn)</legend>
+        <div className="grid grid-cols-2 gap-4">
+          {BUDGET_KEYS.map((key) => (
+            <Field key={key} label={FIELD_LABELS[key]} error={problem(`turn_budget.${key}`)}>
+              {(id, errorProps) => (
+                <Input
+                  id={id}
+                  {...errorProps}
+                  type="number"
+                  min={1}
+                  step={1}
+                  className="tabular-nums"
+                  value={budget[key]}
+                  onChange={(e) => {
+                    setLimit(key, e.target.value)
+                  }}
+                />
+              )}
+            </Field>
+          ))}
+        </div>
+      </fieldset>
+    </>
   )
 }

@@ -109,6 +109,7 @@
   --color-field-border: var(--field-border);
   --color-toast: var(--toast);
   --color-toast-border: var(--toast-border);
+  --color-changed-mark: var(--changed-mark);
   /* Solid Model fills for scoreboards and badges (research design §33.5): bg-model-gpt-fill with
      text-model-gpt-fill-text, and so on; the same in both themes. */
   --color-model-gpt-fill: var(--model-gpt-fill);
@@ -296,6 +297,8 @@
   --warning-border: #b9400c;
   --toast: oklch(1 0 0 / 95%);
   --toast-border: oklch(0 0 0 / 14%);
+  /* The mark beside a changed Tool (AI setups): the switch's orange, 3:1 on light glass. */
+  --changed-mark: #b9400c;
   /* Background glows, blue top-left and orange bottom-right: as bold as in the dark theme (the
      owner's choice, #208). */
   --glow-start: oklch(0.62 0.19 265 / 40%);
@@ -454,6 +457,7 @@
   --warning-border: #f9731680;
   --toast: #2b3269;
   --toast-border: #ffffff40;
+  --changed-mark: #ffb27d;
   --glow-start: oklch(0.55 0.22 268 / 40%);
   --glow-end: oklch(0.7 0.19 45 / 32%);
   /* Model colours: all six together pass the CVD check (worst pair ΔE 9.0) and the

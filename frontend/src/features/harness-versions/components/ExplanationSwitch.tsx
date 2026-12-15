@@ -4,7 +4,8 @@ import { Switch } from '@/shared/ui/switch.tsx'
 
 /**
  * Whether a new Harness version asks for an Explanation with every Move (#222, research design §24,
- * §29). The sentence itself is fixed and versioned by the API; the preview shows it.
+ * §29), as Final mix's switch row (§33.10): the label and a line under it, the switch at the right.
+ * The sentence itself is fixed and versioned by the API; the preview shows it.
  */
 export function ExplanationSwitch({
   isOn,
@@ -14,22 +15,21 @@ export function ExplanationSwitch({
   const descriptionId = useId()
   return (
     <div className="flex items-start gap-3">
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <Label htmlFor={id}>Ask for an explanation</Label>
+        <p id={descriptionId} className="text-sm text-muted-foreground">
+          One or two sentences with every move. It uses the text protocol, under which every model
+          tried wrote one. Asking can change how a model plays, so compare it with a setup that does
+          not ask.
+        </p>
+      </div>
       <Switch
         id={id}
         checked={isOn}
         onCheckedChange={onToggle}
         aria-describedby={descriptionId}
-        className="mt-0.5"
+        className="mt-0.5 ml-auto shrink-0"
       />
-      <div className="flex flex-col gap-0.5">
-        <Label htmlFor={id}>Ask for an Explanation with every Move</Label>
-        <p id={descriptionId} className="text-xs text-muted-foreground">
-          Adds one fixed sentence to the system prompt asking for one or two sentences on why the
-          Model chose its Move. It uses the text Tool-call protocol, under which every Model tried
-          wrote one. Asking can change how a Model plays, so compare it with a version that does not
-          ask.
-        </p>
-      </div>
     </div>
   )
 }

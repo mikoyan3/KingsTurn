@@ -3,7 +3,7 @@ import { lazy, Suspense, type ReactElement } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router'
 import { ComparePage } from '@/features/compare'
 import { ExperimentDetailPage, ExperimentsPage, NewExperimentPage } from '@/features/experiments'
-import { HarnessesPage } from '@/features/harness-versions'
+import { HarnessesPage, HarnessFormPage } from '@/features/harness-versions'
 import { HomePage } from '@/features/home'
 import { ModelsPage } from '@/features/models'
 import { SpendingPage } from '@/features/spending'
@@ -44,6 +44,7 @@ export function App({ queryClient }: Readonly<{ queryClient: QueryClient }>): Re
               <Route path="experiments/new" element={<NewExperimentPage />} />
               <Route path="experiments/:experimentId/:tile?" element={<ExperimentDetailPage />} />
               <Route path="harnesses" element={<HarnessesPage />} />
+              <Route path="harnesses/new" element={<HarnessFormPage />} />
               <Route path="models" element={<ModelsPage />} />
               <Route path="spending" element={<SpendingPage />} />
               <Route path="compare" element={<ComparePage />} />

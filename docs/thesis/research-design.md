@@ -1641,6 +1641,16 @@ says the same as the first build's message, at the place the reader looks.
 Change note at the foot of the form, away from the changes; Save always enabled (§11.13's choice, which rested only on
 the issue asking to say so).
 
+**As built (#260, product design §11.27):** four choices were made in the build. Until §33.20 is built (#261),
+`/harnesses/new` without `from` asks which setup to start from, listing them newest first, so "New AI setup" never
+leads to an empty page. The slider cannot express "no temperature" (`null`, the provider's default), so a switch
+"Provider's default randomness" in "Technical details" keeps that choice; the slider then reads "Provider's default".
+The changes take Final mix's words ("Added 'Test a move'", "Edited the prompt", "Randomness is now 1.2"), each setting
+as "… is now …" without the old value, which the pane's subtitle names. The changed-Tool mark is `#ffb27d` in dark and
+the switch's `#b9400c` in light, where Final mix's light peach falls below 3:1. Rejected: a link to the newest setup
+for "New AI setup" (it would quietly copy one setup's choices, the opposite of §33.20); dropping the provider's default
+(a version could no longer be made with it).
+
 ### 33.11 "Who is ahead" with two Agents: measures first, wins and Ratings when opened
 
 **Decision:**

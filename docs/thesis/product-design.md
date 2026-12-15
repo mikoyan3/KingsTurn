@@ -1388,3 +1388,44 @@ reader needs the sample size before the rates.
 **Rejected:** a toast for the fifth choice too (not decided; the sentence of #223 stays); cutting long names with an
 ellipsis (the reader loses the setup that tells two choices apart); a `Term` on "Average time per move" (it measures
 the Turn that chose the move, one per move, so the plain word is exact enough).
+
+### 11.27 AI setups: the list page and the three-pane form, as built (#260)
+
+Rows A of the Final mix comparison (`docs/reviews/2026-12-13-final-mix-diff.md`) and research design §33.10 and
+§33.19. It keeps every ability of §7, §11.12–§11.14 and moves the form to an address of its own.
+
+**Decision:**
+
+- **`/harnesses`** ("AI setups"): the main button "New AI setup" at the right of the title (`Page`'s new `action`),
+  the sentence with the `Term` on "AI setup", the comparison of two setups and the list. "New version from this" is
+  now a link to `/harnesses/new?from=<id>`, keeping the setup's name for a screen reader.
+- **`/harnesses/new?from=<id>`** ("New AI setup", with Final mix's sentence "A setup is everything a model is given:
+  its prompt, its tools and its limits."): three panes `1fr 1.05fr 310px`, 20px apart, top-aligned, one above the
+  other below `lg`. An address naming no setup says "No AI setup has this address." with a link back. Without `from`
+  the page asks which setup to start from, newest first, until §33.20 is built (#261).
+- **The form pane:** Name; "Prompt" (the system prompt, in the text font); the switch row "Ask for an explanation"
+  with "One or two sentences with every move." and the caution of §11.14 under it, the switch at the right;
+  "Randomness", the `Range` slider over the API's temperature range (0–2) with "Predictable" and "Surprising";
+  a closed "Technical details" holding the Turn message template and the reminder (monospace), the Tool-call protocol,
+  reasoning effort, a switch "Provider's default randomness" (temperature `null`; the slider then reads "Provider's
+  default") and the five Turn budget limits. A problem with a field there, found on save or refused by the API, opens it.
+- **The Tools pane:** h2 "Tools" with "N of M on" at the right; three base-set buttons "Move only", "See the board",
+  "See and test moves" (pressed while the core Tools equal that set; pressing one keeps the Tools outside the base
+  sets as they are); the line "Equals preset calculate+memory" or "Custom choice"; one row per Tool with a line above,
+  its plain description under the name, the switch at the right; "Play a move" says "Always on". A Tool switched away
+  from the source has a 3px mark at its left (`changed-mark`: `#ffb27d` dark, `#b9400c` light) and, for a screen
+  reader, "Changed from <setup>." in its description. "What the model is told about these Tools" stays under the list.
+- **The "What you changed" pane:** h2, "Compared with '<setup>'", one row per change with a line above in Final mix's
+  words ("Added 'Leave a note'", "Removed 'See the board'", "Edited the prompt", "Now asks for an explanation", "No
+  longer asks for an explanation", "Randomness is now 1.2", "Model calls is now 150"), the warning box from two changes
+  on; "Why this change?" (the Change note, required, its hint naming the exact term in a `Term`); "Preview what the
+  model reads" with the preview under it; the full-width "Save AI setup", disabled until something changed and the note
+  is written, with the reason under it ("Change something and write why first.", "Change something first.", "Write why
+  first."); "Cancel". Save and Cancel return to the list; a save says "Saved <name>." in a toast.
+
+**Why:** §33.10 and §33.19. The base sets cover the twelve presets with the layer Tools' own switches; "outside the
+base sets" rather than a fixed list of layer Tools keeps the rule right for a Tool the frontend does not know.
+
+**Rejected:** a link from "New AI setup" to the newest setup's form (it would copy that setup's choices, the opposite of
+§33.20); the slider alone (no way to choose the provider's default); a disabled "Play a move" switch (Final mix's
+"Always on" says it without a control that does nothing).

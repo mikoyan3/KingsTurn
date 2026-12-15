@@ -18,6 +18,34 @@ Entry template:
 
 ---
 
+## 2026-12-15 — AI setups: the list page and the three-pane form (#260, spec #207)
+
+**Built:** the AI setups split over two addresses: `/harnesses` keeps the list and the comparison with "New AI setup"
+as its main button, and `/harnesses/new?from=<id>` is Final mix's form in three panes (form, Tools, "What you
+changed"). The Change note, the preview, Save and Cancel moved into the side pane; Save stays off, with its reason,
+until something changed and the note is written. Product design §11.27 has the details.
+
+**Why this way:** research design §33.10 and §33.19. The three base-set buttons replace the select of twelve presets
+because the other presets are a base set plus the two layer Tools, which already have switches; the line under them
+keeps ADR-0036's preset names visible.
+
+**Surprises / problems:**
+
+- **A slider has no "nothing".** The temperature may be `null` (the provider's default), which the first build wrote
+  as an empty number field. A slider always holds a number, so the `null` choice moved to a switch in "Technical
+  details" (§33.10's as-built note); without it no new version could use the provider's default.
+- **"New AI setup" had nowhere to go yet.** Building from zero is #261; until then the button leads to a short list of
+  setups to start from, rather than quietly copying the newest one.
+- **Fields hidden in a closed section can be wrong.** An emptied Turn budget limit or one the API refuses would sit
+  invisible under "Technical details", so a problem there opens it.
+- **"Changed" needs words too.** Final mix's mark beside a changed Tool is colour only; a screen reader hears "Changed
+  from <setup>." with the switch.
+
+**AI-assisted development notes:** `/implement` with `/tdd`: the old page test was split into a list test and a form
+test (45 red, then green); the tests drive the slider with `fireEvent.change`, as `userEvent` cannot drag a range.
+
+**Open questions:** whether the preview, now in the 310px pane, needs more width for long prompts.
+
 ## 2026-12-15 — The opened Experiment tiles in Final mix's look (#258, spec #207)
 
 **Built:** each opened tile with Final mix's part first and every built ability after it: the round close; for two

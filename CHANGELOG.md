@@ -7,6 +7,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- AI setups as a list page and Final mix's three-pane form (#260, research design §33.10, §33.19): `/harnesses` has
+  the list, the comparison and the main button "New AI setup"; "New version from this" opens
+  `/harnesses/new?from=<id>`. The form pane has Name, Prompt, "Ask for an explanation", a Randomness slider and a
+  closed "Technical details"; the Tools pane has three base-set buttons, a line naming the preset or "Custom choice",
+  a switch per optional Tool, "Always on" for "Play a move" and a mark beside a changed Tool; the "What you changed"
+  pane lists the changes in Final mix's words, asks "Why this change?", previews what the model reads and keeps
+  "Save AI setup" disabled, with its reason, until something changed and the note is written. Words in sentence case.
 - The opened Experiment tiles in Final mix's look (#258, research design §33.11, §33.15): a 42px round close beside
   the finding. "Who is ahead" between two Agents says why in a sentence, shows the score at 100px and the measure
   bars, then the win/draw/loss bar and the full leaderboard. Mini match cards put each Agent's piece and points
