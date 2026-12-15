@@ -248,12 +248,12 @@ frontend/src/
                        downloads, #32) · resultsFormat.ts (how results are written) · countedScore.tsx (a match score that
                        counts to its new value, #225) · routineText.ts
                        (Tool sequences in plain words) · offeredTools.ts (the Tools each Agent was offered) · chartExport.ts (a chart as a light-theme SVG or PNG)
-    spending/          index.ts · SpendingPage (/spending: the global spend against the global
-                       cap, by Experiment and by Model, #33) · api.ts (useSpending) · components/
-                       (spendColumns: the Experiment and Model tables' columns)
-    models/            index.ts · ModelsPage (/models) · api.ts (useModels: the lineup, re-read
-                       on window focus) · components/ (lineupColumns, the data table's column
-                       definitions; PriceCell, AccessCheckCell)
+    spending/          index.ts · SpendingPage (/spending: the global spend on a meter against the
+                       global cap, by Experiment and by Model, #33, #262) · api.ts (useSpending) ·
+                       components/ (SpendPanes: "By experiment" meters and "By model" bar rows)
+    models/            index.ts · ModelsPage (/models: one card per Model, #262) · api.ts (useModels:
+                       the lineup, re-read on window focus) · components/ (ModelCard; PriceText,
+                       AccessCheckText)
   shared/              api/client.ts (the fetch client: every response parsed by its schema) ·
                        api/contract.ts (the generated API contract's schemas and types; the files
                        themselves are in api/generated/, written by `npm run generate:api`, ADR-0030) ·

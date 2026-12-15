@@ -1453,3 +1453,37 @@ Row R1 of the Final mix comparison and research design §33.20. It replaces §11
 
 **Rejected:** a separate form for a setup from zero (two copies of the same fields); counting changes from the
 starting values (they are not a setup anyone chose, so "what you changed" from them says nothing).
+
+### 11.29 Models, Spending, Experiments and the new-Experiment form in Final mix's patterns, as built (#262)
+
+Section O of the Final mix comparison (`docs/reviews/2026-12-13-final-mix-diff.md`) and research design §33.18. The
+four pages Final mix does not draw now use the patterns it draws elsewhere, at the sizes of §33.4, in sentence case
+(§33.3).
+
+**Decision:**
+
+- **Models** (`/models`): h1 with the subtitle "The models KingsTurn can play, what they cost, and whether they answered
+  the last check." (`Page`'s new `subtitle`). One card per Model in three columns, as Home's: the 38px badge in the
+  Model's fill (`ModelBadge`, shared with Spending), the display name as h3, a muted line ("Non-reasoning · tier 1 ·
+  OpenAI"), then key–value rows with a line above each: "How it asks for tools" and "Last check" (each a `Term`),
+  "Price per 1M tokens (in / out)" with its price table and "unverified" under it; "Deployment: gpt-4.1-mini" at the
+  foot. Each card is an `article` named by the Model, so a screen reader can jump between them.
+- **Spending** (`/spending`): subtitle "Where the credit went."; a top pane with "$3.50 of the $60.00 spending cap
+  (5.8%)", the 16px meter, the price table line and the unpriced model calls in the warning box (`Warning`). Then two
+  panes side by side: "By experiment" (the name as a link, the 10px meter against its own cap, "$0.12 of $5.00
+  (2.4%)") and "By model" (badge and display name, a bar of its share of the spend in the Model's fill, "$2.25
+  (64.3%)", "1,200 model calls"). `SpendMeter` moved to `shared/components` for it. The empty state keeps its link,
+  now "Create an experiment".
+- **Experiments** (`/experiments`): "New experiment" as the main button beside the title; the table in one glass
+  panel; "Loading the experiments…"; the empty state links to "Create an experiment".
+- **New experiment** (`/experiments/new`): the form in one glass panel, 18px between fields, its words in sentence case
+  ("Model of agent 1", "Choose a model", "Add agent", "Create experiment", "Still needed: a name, a model and an AI
+  setup for every agent."). The pre-start estimate (`EstimateLine`, also on the opened Experiment) says "2 games: about
+  $1.23. Within the experiment's spending cap … and the global spending cap …".
+
+**Why:** §33.18: three Models make a short list, and cards carry each Model's colour and badge as every other screen
+does; the Spending panes reuse the cost tile's meter and Compare's bar rows, so the same numbers look the same
+everywhere. Every number that a meter or bar shows stands in text beside it (§9).
+
+**Rejected:** the sortable lineup and spending tables (a table of three rows; Tier was the only sort); the Experiments
+list as cards (Home has those; the list sorts).

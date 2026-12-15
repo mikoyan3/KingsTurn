@@ -31,15 +31,16 @@ function describe(estimate: UseQueryResult<SpendEstimate>): string {
     global_cap_usd: globalCap,
     within_caps: within,
   } = estimate.data
-  const count = `${formatNumber(games)} ${games === 1 ? 'Game' : 'Games'}`
+  // Sentence case on screen (research design §33.3): glossary terms in lower case inside a sentence.
+  const count = `${formatNumber(games)} ${games === 1 ? 'game' : 'games'}`
   if (cost === null) {
-    return `${count}: no estimate, a Model has no price in Price table ${table}. Such Games are never started.`
+    return `${count}: no estimate, a model has no price in price table ${table}. Such games are never started.`
   }
   const caps =
-    `the Experiment’s Spending cap (${formatUsd(Number(cap))}, ` +
-    `${formatSpend(Number(spent))} spent so far) and the global Spending cap ` +
+    `the experiment’s spending cap (${formatUsd(Number(cap))}, ` +
+    `${formatSpend(Number(spent))} spent so far) and the global spending cap ` +
     `(${formatUsd(Number(globalCap))}, ${formatSpend(Number(globalSpent))} spent so far)`
   return within
     ? `${count}: about ${formatUsd(Number(cost))}. Within ${caps}.`
-    : `${count}: about ${formatUsd(Number(cost))}. Over ${caps}: the queue would be held before the Game that breaks a cap.`
+    : `${count}: about ${formatUsd(Number(cost))}. Over ${caps}: the queue would be held before the game that breaks a cap.`
 }

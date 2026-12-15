@@ -76,7 +76,7 @@ describe('Experiment detail', () => {
     await user.selectOptions(screen.getByLabelText('First Agent'), WHITE.name)
     await user.selectOptions(screen.getByLabelText('Second Agent'), BLACK.name)
     expect(await screen.findByRole('status', { name: 'Pre-start estimate' })).toHaveTextContent(
-      '2 Games: about $1.23',
+      '2 games: about $1.23',
     )
     await user.click(screen.getByRole('button', { name: 'Queue Game pairs' }))
 

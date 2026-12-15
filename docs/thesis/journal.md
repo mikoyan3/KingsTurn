@@ -45,6 +45,34 @@ follows from the type.
 
 **Open questions:** whether a setup from zero should suggest a name from its choices (e.g. `text-bare-v1`) instead of
 `new-setup-v1`.
+## 2026-12-15 — Models, Spending, Experiments and the new-Experiment form in Final mix's patterns (#262, spec #207)
+
+**Built:** the four pages Final mix never drew now borrow its patterns. Models is one card per Model with its badge
+and key–value rows; Spending is a meter pane over two panes, "By experiment" (meters against each cap) and "By model"
+(bars of the share in the Model's fill); the Experiments list gets "New experiment" beside its title and its table in a
+glass panel; the new-Experiment form sits in a glass panel. All four, and the pre-start estimate, speak in sentence
+case. Product design §11.29 has the details.
+
+**Why this way:** research design §33.18. Two sortable tables of two or three rows were tables in name only: the one
+sortable column on Models was Tier. Cards and bar rows show each Model's colour as every other screen does, and reuse
+the cost tile's meter and Compare's bars, so a spend looks the same wherever it appears.
+
+**Surprises / problems:**
+
+- **A bar's share needs its number.** §33.18's example line ("$0.31 of the $10.00 spending cap") drops the share that
+  the old page printed, but the meter beside it shows exactly that share; §9 asks for it in text, so it stayed.
+- **Shared pieces surfaced.** The Model badge was drawn inline on Home's tiles and the spend meter lived in the
+  experiments feature; both now serve a second feature, so `ModelBadge` and `SpendMeter` moved to `shared/` (ARCH-6).
+- **The estimate is shared too.** Lower-casing the new-Experiment form's words reached `EstimateLine`, which the opened
+  Experiment's queue form also shows; its words there change with it.
+- **The work arrived on a branch holding another ticket's uncommitted changes** (#261), so it was built in a worktree
+  of its own branch rather than mixed into that one.
+
+**AI-assisted development notes:** `/implement` with `/tdd`: the Models and Spending tests were rewritten to read cards
+(`article` by name, `dl` rows) and bar rows (by list name, read as a screen reader hears them, without the badges),
+30 red, then green.
+
+**Open questions:** whether Home's tiles should use `ModelBadge` too (they draw the same badge inline today).
 
 ## 2026-12-15 — AI setups: the list page and the three-pane form (#260, spec #207)
 

@@ -44,25 +44,46 @@ function answerEstimates(): unknown[] {
 async function fillTwoAgents() {
   const user = userEvent.setup()
   await user.type(await screen.findByLabelText('Name'), 'Harness v1 vs v2')
-  await user.selectOptions(await screen.findByLabelText('Model of Agent 1'), 'gpt-4.1-mini')
-  await user.selectOptions(screen.getByLabelText('AI setup of Agent 1'), v1.name)
-  await user.click(screen.getByRole('button', { name: 'Add Agent' }))
-  await user.selectOptions(screen.getByLabelText('Model of Agent 2'), 'gpt-oss-120b')
-  await user.selectOptions(screen.getByLabelText('AI setup of Agent 2'), v2.name)
+  await user.selectOptions(await screen.findByLabelText('Model of agent 1'), 'gpt-4.1-mini')
+  await user.selectOptions(screen.getByLabelText('AI setup of agent 1'), v1.name)
+  await user.click(screen.getByRole('button', { name: 'Add agent' }))
+  await user.selectOptions(screen.getByLabelText('Model of agent 2'), 'gpt-oss-120b')
+  await user.selectOptions(screen.getByLabelText('AI setup of agent 2'), v2.name)
   const cap = screen.getByLabelText('Spending cap (USD)')
   await user.clear(cap)
   await user.type(cap, '5')
   return user
 }
 
-describe('New Experiment', () => {
+describe('New experiment', () => {
+  it('is titled in sentence case, with the agents picked in words of the other screens', async () => {
+    openNewExperiment()
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'New experiment' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('group', { name: 'Agents: each is a model playing with an AI setup' }),
+    ).toBeInTheDocument()
+  })
+
+  it('removes an agent it no longer needs', async () => {
+    const user = userEvent.setup()
+    openNewExperiment()
+
+    await user.click(await screen.findByRole('button', { name: 'Add agent' }))
+    await user.click(screen.getByRole('button', { name: 'Remove agent 2' }))
+
+    expect(screen.queryByLabelText('Model of agent 2')).not.toBeInTheDocument()
+  })
+
   it('creates the Experiment through the API and opens it', async () => {
     answerEstimates()
     const created = acceptCreation()
     openNewExperiment()
 
     const user = await fillTwoAgents()
-    await user.click(screen.getByRole('button', { name: 'Create Experiment' }))
+    await user.click(screen.getByRole('button', { name: 'Create experiment' }))
 
     expect(await screen.findByRole('heading', { level: 1, name: fresh.name })).toBeInTheDocument()
     expect(created).toEqual([
@@ -85,10 +106,10 @@ describe('New Experiment', () => {
     await fillTwoAgents()
 
     const shown = await screen.findByRole('status', { name: 'Pre-start estimate' })
-    expect(shown).toHaveTextContent('2 Games: about $1.23')
+    expect(shown).toHaveTextContent('2 games: about $1.23')
     expect(shown).toHaveTextContent(
-      'Within the Experiment’s Spending cap ($5.00, $0.0000 spent so far) ' +
-        'and the global Spending cap ($60.00, $3.50 spent so far)',
+      'Within the experiment’s spending cap ($5.00, $0.0000 spent so far) ' +
+        'and the global spending cap ($60.00, $3.50 spent so far)',
     )
     expect(asked.at(-1)).toMatchObject({ pairs: 1, spending_cap_usd: '5' })
   })
@@ -96,11 +117,11 @@ describe('New Experiment', () => {
   it('says what is missing while the Experiment cannot be created', async () => {
     openNewExperiment()
 
-    const create = await screen.findByRole('button', { name: 'Create Experiment' })
+    const create = await screen.findByRole('button', { name: 'Create experiment' })
 
     expect(create).toBeDisabled()
     expect(create).toHaveAccessibleDescription(
-      'Still needed: a name, a Model and an AI setup for every Agent.',
+      'Still needed: a name, a model and an AI setup for every agent.',
     )
   })
 
@@ -109,7 +130,7 @@ describe('New Experiment', () => {
     openNewExperiment()
 
     const agents = await screen.findByRole('group', { name: /^Agents/ })
-    expect(within(agents).getByLabelText('AI setup of Agent 1')).toHaveDisplayValue(
+    expect(within(agents).getByLabelText('AI setup of agent 1')).toHaveDisplayValue(
       'Choose an AI setup',
     )
     await user.click(screen.getByLabelText('Name'))
@@ -122,14 +143,14 @@ describe('New Experiment', () => {
   it('offers each Model of the Lineup by its display name', async () => {
     openNewExperiment()
 
-    const model = await screen.findByLabelText('Model of Agent 1')
+    const model = await screen.findByLabelText('Model of agent 1')
     await screen.findByRole('option', { name: 'GPT-4.1 mini' })
 
     expect(
       within(model)
         .getAllByRole('option')
         .map((option) => option.textContent),
-    ).toEqual(['Choose a Model', 'GPT-4.1 mini', 'GPT-OSS 120B'])
+    ).toEqual(['Choose a model', 'GPT-4.1 mini', 'GPT-OSS 120B'])
   })
 
   it('says what is wrong with the Spending cap and the Game pairs next to each field', async () => {
@@ -163,7 +184,7 @@ describe('New Experiment', () => {
     expect(pairs).toHaveAccessibleErrorMessage(
       'No estimate until this is a whole number from 1 to 50.',
     )
-    await user.click(screen.getByRole('button', { name: 'Create Experiment' }))
+    await user.click(screen.getByRole('button', { name: 'Create experiment' }))
     expect(await screen.findByRole('heading', { level: 1, name: fresh.name })).toBeInTheDocument()
     expect(created).toHaveLength(1)
     expect(created[0]).not.toHaveProperty('pairs')
@@ -179,7 +200,7 @@ describe('New Experiment', () => {
     openNewExperiment()
 
     const user = await fillTwoAgents()
-    await user.click(screen.getByRole('button', { name: 'Create Experiment' }))
+    await user.click(screen.getByRole('button', { name: 'Create experiment' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Another Experiment already has this name. Choose another name.',

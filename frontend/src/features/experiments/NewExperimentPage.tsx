@@ -66,10 +66,10 @@ export function NewExperimentPage(): ReactElement {
   const missing = [
     ...(name.trim() === '' ? ['a name'] : []),
     ...(rows.some((row) => row.model === '' || row.harnessVersionId === '')
-      ? ['a Model and an AI setup for every Agent']
+      ? ['a model and an AI setup for every agent']
       : []),
-    ...(openingSuite.trim() === '' ? ['an Opening suite'] : []),
-    ...(capValid ? [] : [`a Spending cap above $0 and at most $${MAX_CAP_USD}`]),
+    ...(openingSuite.trim() === '' ? ['an opening suite'] : []),
+    ...(capValid ? [] : [`a spending cap above $0 and at most $${MAX_CAP_USD}`]),
   ]
 
   function updateRow(key: number, change: Partial<AgentRow>) {
@@ -87,8 +87,12 @@ export function NewExperimentPage(): ReactElement {
   }
 
   return (
-    <Page title="New Experiment">
-      <form onSubmit={submit} className="flex max-w-2xl flex-col gap-5" noValidate>
+    <Page title="New experiment">
+      <form
+        onSubmit={submit}
+        className="glass-panel flex max-w-2xl flex-col gap-4.5 p-5.5"
+        noValidate
+      >
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="experiment-name">Name</Label>
           <Input
@@ -103,7 +107,7 @@ export function NewExperimentPage(): ReactElement {
 
         <fieldset className="flex flex-col gap-3">
           <legend className="mb-1 text-sm font-medium">
-            Agents: each is a Model playing with an{' '}
+            Agents: each is a model playing with an{' '}
             <Term exact="Harness version" note="Its prompt, its Tools and its limits.">
               AI setup
             </Term>
@@ -113,7 +117,7 @@ export function NewExperimentPage(): ReactElement {
             return (
               <div key={row.key} className="flex flex-wrap items-end gap-3">
                 <div className="flex flex-col gap-1.5">
-                  <Label htmlFor={`agent-${row.key}-model`}>{`Model of Agent ${n}`}</Label>
+                  <Label htmlFor={`agent-${row.key}-model`}>{`Model of agent ${n}`}</Label>
                   <NativeSelect
                     id={`agent-${row.key}-model`}
                     value={row.model}
@@ -121,7 +125,7 @@ export function NewExperimentPage(): ReactElement {
                       updateRow(row.key, { model: e.target.value })
                     }}
                   >
-                    <NativeSelectOption value="">Choose a Model</NativeSelectOption>
+                    <NativeSelectOption value="">Choose a model</NativeSelectOption>
                     {models.data?.map((model) => (
                       <NativeSelectOption key={model.deployment} value={model.deployment}>
                         {model.display_name}
@@ -130,7 +134,7 @@ export function NewExperimentPage(): ReactElement {
                   </NativeSelect>
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <Label htmlFor={`agent-${row.key}-harness`}>{`AI setup of Agent ${n}`}</Label>
+                  <Label htmlFor={`agent-${row.key}-harness`}>{`AI setup of agent ${n}`}</Label>
                   <NativeSelect
                     id={`agent-${row.key}-harness`}
                     value={row.harnessVersionId}
@@ -155,7 +159,7 @@ export function NewExperimentPage(): ReactElement {
                       setRows((current) => current.filter((other) => other.key !== row.key))
                     }}
                   >
-                    {`Remove Agent ${n}`}
+                    {`Remove agent ${n}`}
                   </Button>
                 )}
               </div>
@@ -177,12 +181,12 @@ export function NewExperimentPage(): ReactElement {
                 ])
               }}
             >
-              Add Agent
+              Add agent
             </Button>
           </div>
           {(models.isError || versions.isError) && (
             <p role="alert" className="text-sm text-destructive">
-              The Models or AI setups could not be loaded, so no Agent can be picked. Check that the
+              The models or AI setups could not be loaded, so no agent can be picked. Check that the
               API is running, then reload the page.
             </p>
           )}
@@ -250,7 +254,7 @@ export function NewExperimentPage(): ReactElement {
           estimate={estimate}
           hint={
             estimatePlan === null
-              ? 'Pick at least two Agents and a valid cap and number of pairs to see the pre-start estimate of a round-robin.'
+              ? 'Pick at least two agents and a valid cap and number of pairs to see the pre-start estimate of a round-robin.'
               : null
           }
         />
@@ -266,7 +270,7 @@ export function NewExperimentPage(): ReactElement {
             disabled={draft === null || create.isPending}
             aria-describedby={missing.length > 0 ? 'experiment-missing' : undefined}
           >
-            Create Experiment
+            Create experiment
           </Button>
           {missing.length > 0 && (
             <span id="experiment-missing" className="text-xs text-muted-foreground">
