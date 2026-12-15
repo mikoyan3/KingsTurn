@@ -3,7 +3,7 @@ import type { Model } from '../api.ts'
 import { formatDate } from '@/shared/lib/format.ts'
 
 /** The model-access check result in words, with the date of the run kept on one line. */
-export function AccessCheckCell({
+export function AccessCheckText({
   check,
 }: Readonly<{ check: Model['access_check'] }>): ReactElement {
   if (check === null) return <>Not checked</>

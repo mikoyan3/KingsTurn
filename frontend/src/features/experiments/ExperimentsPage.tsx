@@ -9,33 +9,45 @@ import { buttonVariants } from '@/shared/ui/button.tsx'
 
 /**
  * The Experiments (product design §2, #30), each with its Agents, Game count, spend against
- * its Spending cap and Experiment status, and the way to create a new one.
+ * its Spending cap and Experiment status. "New experiment" is the main button beside the title, as on
+ * the AI setups page; the table sits in one glass panel (research design §33, review section O).
  */
 export function ExperimentsPage(): ReactElement {
   const experiments = useExperiments()
 
   return (
-    <Page title="Experiments">
-      <div>
-        <Link to="/experiments/new" className={buttonVariants({ variant: 'default' })}>
-          New Experiment
+    <Page
+      title="Experiments"
+      action={
+        <Link to="/experiments/new" className={buttonVariants()}>
+          New experiment
         </Link>
-      </div>
+      }
+    >
       {experiments.isPending && (
         <p role="status" className="text-sm text-muted-foreground">
-          Loading the Experiments…
+          Loading the experiments…
         </p>
       )}
       {experiments.isError && (
-        <LoadError what="The Experiments" reason={experiments.error.message} />
+        <LoadError what="The experiments" reason={experiments.error.message} />
       )}
       {experiments.data?.length === 0 && (
         <p role="status" className="text-sm text-muted-foreground">
-          There are no Experiments yet. Create one to start playing Games.
+          There are no experiments yet.{' '}
+          <Link
+            to="/experiments/new"
+            className="font-medium text-foreground underline underline-offset-4 focus-outline"
+          >
+            Create an experiment
+          </Link>{' '}
+          to start playing games.
         </p>
       )}
       {experiments.data && experiments.data.length > 0 && (
-        <DataTable label="Experiments" columns={experimentColumns} data={experiments.data} />
+        <div className="glass-panel min-w-0 p-5.5">
+          <DataTable label="Experiments" columns={experimentColumns} data={experiments.data} />
+        </div>
       )}
     </Page>
   )

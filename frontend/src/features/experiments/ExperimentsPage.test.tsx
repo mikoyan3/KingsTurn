@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http } from 'msw/http'
+import { http, HttpResponse } from 'msw/http'
 import { describe, expect, it } from 'vitest'
 import { App } from '@/app/App.tsx'
 import { problem } from '@/test/fixtures/problems.ts'
@@ -57,12 +57,35 @@ describe('Experiments', () => {
     ).toEqual(['gpt-test · baseline v1', 'claude-test · baseline v1'])
   })
 
+  it('offers a new experiment as the main button beside the title', async () => {
+    openExperiments()
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Experiments' }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'New experiment' })).toHaveAttribute(
+      'href',
+      '/experiments/new',
+    )
+  })
+
+  it('says where to start when there are no experiments', async () => {
+    server.use(http.get('/api/experiments', () => HttpResponse.json([])))
+    openExperiments()
+
+    expect(await screen.findByText(/There are no experiments yet\./)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Create an experiment' })).toHaveAttribute(
+      'href',
+      '/experiments/new',
+    )
+  })
+
   it('says what to do next when the Experiments cannot be loaded', async () => {
     server.use(http.get('/api/experiments', () => problem(503, 'no_database', 'No database.')))
     openExperiments()
 
     const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('The Experiments could not be loaded')
+    expect(alert).toHaveTextContent('The experiments could not be loaded')
     expect(alert).toHaveTextContent('Check that the API is running, then reload the page.')
   })
 

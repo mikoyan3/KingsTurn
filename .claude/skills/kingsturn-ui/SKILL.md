@@ -125,7 +125,7 @@ Rules:
 - Use the shadcn data-table pattern on TanStack Table: column definitions in a separate file, sorting
   on numeric columns, tabular numbers (`tabular-nums`). Every list renders through the shared
   `DataTable` (`shared/components/DataTable.tsx`, with `label` naming the table); a feature only
-  defines its columns, as `features/models/components/lineupColumns.tsx` does, with
+  defines its columns, as `features/experiments/components/experimentColumns.tsx` does, with
   `createColumnHelper<DataTableFeatures, Row>()` and typed as `DataTableColumns<Row>`
   (`shared/components/dataTableFeatures.ts`, the one feature set: sorting). It is
   **TanStack Table v9**: features are opt-in (`tableFeatures({ rowSortingFeature, … })`), `sortFn`
@@ -255,7 +255,12 @@ differs from the docs, the docs win.
   `focus-outline-within`; a control inside a scrolling strip, where an outside outline is clipped,
   `focus-outline-inset`. Never a `focus-visible:ring-*`.
 - **Model fills** (scoreboard slabs, badges): `bg-model-<m>-fill` with `text-model-<m>-fill-text`, a
-  second Agent's `-tint-fill` / `-tint-fill-text`; the same in both themes (research design §33.5).
+  second Agent's `-tint-fill` / `-tint-fill-text`; the same in both themes (research design §33.5). A
+  Model's badge is `ModelBadge` (`shared/components`); a spent share of a cap is `SpendMeter`.
+- **A few rows don't make a table** (research design §33.18): three Models are cards with key–value
+  rows (`<dl>`, a line above each row, the key muted), and a breakdown is Compare's bar rows, each
+  with its number in text. A list that grows (Experiments) stays a `DataTable` in a glass panel.
+- `Page` takes `subtitle`: one muted line under the h1 saying what the page is for.
 - **Contrast on glass:** text must reach 4.5:1 over the lightest real background behind it, which is
   the middle of a glow, not the plain page. The measured values are in the comment at the top of
   `index.css`; re-measure when a token, a glow or a glass opacity changes.

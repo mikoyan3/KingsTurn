@@ -12,6 +12,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   message template, `text`, "Move only", no Explanation, the provider's default randomness and the default Turn
   budget). The side pane is "This setup", a summary with no change count or warning, and asks "Why this setup?".
   `based_on_id` is optional on `POST /api/harness-versions`; without it the version is the root of a new lineage.
+- Models, Spending, the Experiments list and the new-Experiment form in Final mix's patterns (#262, research design
+  §33.18): Models is one card per Model (badge, display name, "How it asks for tools", "Last check", price,
+  deployment); Spending is a meter pane over "By experiment" meters and "By model" bars, every number in text, unpriced
+  model calls in the warning box; the Experiments list has "New experiment" beside its title and its table in a glass
+  panel; the form sits in a glass panel. Words on these screens and in the pre-start estimate in sentence case.
 - AI setups as a list page and Final mix's three-pane form (#260, research design §33.10, §33.19): `/harnesses` has
   the list, the comparison and the main button "New AI setup"; "New version from this" opens
   `/harnesses/new?from=<id>`. The form pane has Name, Prompt, "Ask for an explanation", a Randomness slider and a

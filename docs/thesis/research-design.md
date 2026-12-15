@@ -1835,6 +1835,14 @@ tile's meter and Compare's bar rows, so the same numbers look the same everywher
 **Rejected:** the sortable tables restyled (the first build in a new skin; a table of three rows); a meter or bar without
 its number in text (§9, story 79).
 
+**As built (#262, product design §11.29):** three choices were made in the build. The global line keeps its share in
+text ("$3.50 of the $60.00 spending cap (5.8%)"), as do each Experiment's line and each Model's amount, because the
+meter and the bar show a share and §9 asks for every number shown in a bar to stand in text. The by-model row says "1
+model call" in the singular. The Experiments list, which grows with every Experiment, stays the sortable table, now in
+one glass panel with "New experiment" as the main button beside the title (as on the AI setups page, §33.10).
+Rejected: the Experiments list as cards (Home already shows them so; the list is where they are sorted and compared);
+dropping "Price table" from the Models card (the reader must know which table a price came from).
+
 ### 33.19 Presets as three buttons for the base sets
 
 **Decision:** the Tools pane has Final mix's three buttons, one per base set of ADR-0009: "Move only" (`bare`), "See the

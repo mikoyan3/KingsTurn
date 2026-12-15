@@ -2,7 +2,7 @@ import { useMemo, type ReactElement } from 'react'
 import { useExperimentCost, type Experiment, type ExperimentCost } from '../api.ts'
 import { costPace, shortName } from '../findings.ts'
 import { agentCostColumns, gameCostColumns } from './costColumns.tsx'
-import { SpendMeter } from './SpendMeter.tsx'
+import { SpendMeter } from '@/shared/components/SpendMeter.tsx'
 import { DataTable } from '@/shared/components/DataTable.tsx'
 import {
   formatNumber,
