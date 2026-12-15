@@ -1908,8 +1908,8 @@ of being cut, since real setup names are longer than Final mix's.
 
 ### 33.22 The glows lean by side and never pass the measured strength
 
-**Status:** decided by Claude while building #263 (Final mix's motion), where Final mix and the contrast rules met;
-open to the owner's revision when the final check (#264) looks at it.
+**Status:** proposed by Claude while building #263 (Final mix's motion), where Final mix and the contrast rules met;
+confirmed by the owner on 2026-12-15 after comparing screenshots of the glows at 75% and at their old strength.
 
 **Question:** Final mix's glows (review row T7) rest at 55% and the thinking side's glow brightens to 100%. Its blue
 glow is GPT's and its orange glow Llama's. In the app any two Models play, and the contrast table in `index.css`

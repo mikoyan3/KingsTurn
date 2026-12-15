@@ -52,8 +52,8 @@ plays no CSS.
 **AI-assisted development notes:** `/implement` with `/tdd`: fifteen rendered-app tests in
 `FinalMixMotion.test.tsx`, red first (no glows, no motion classes), then green.
 
-**Open questions:** whether the resting glows at 75% look too faint to the owner; the final check (#264) is the
-place to judge it.
+**Open questions:** none. The owner compared the glows at 75% and at their old strength in screenshots and kept
+75% (2026-12-15).
 
 ## 2026-12-15 — AI setups from zero (#261, spec #207)
 
