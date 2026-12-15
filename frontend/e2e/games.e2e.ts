@@ -1,6 +1,6 @@
 // The functions given to `page.evaluate` run in the browser, so they use the DOM's types.
 /// <reference lib="dom" />
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 // Every Game here is Fool's mate from the standard starting position, as the fake Model plays it
 // (backend/tests/e2e_app.py): 1. f3 (after the illegal e2e5) e5 2. g4 Qh4#.
@@ -30,6 +30,23 @@ declare global {
     /** Set by {@link recordBoardMotion} in the page under test. */
     boardMotion?: BoardMotion
   }
+}
+
+/**
+ * The box of `region` once the screen's entrance (#263) has run: while the blocks and panels rise in
+ * they are a few pixels lower than where they stay. A finished CSS animation leaves
+ * `document.getAnimations()`, so none named `rise-in` is left then.
+ */
+async function settledBox(page: Page, region: Locator) {
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        (animation) =>
+          !(animation instanceof CSSAnimation) || !animation.animationName.startsWith('rise-in'),
+      ),
+  )
+  return region.boundingBox()
 }
 
 async function recordBoardMotion(page: Page): Promise<void> {
@@ -252,7 +269,7 @@ test('a panel keeps its size while its Agent thinks', async ({ page }) => {
   await page.getByRole('link', { name: 'Game 1', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Scoreboard' })).toContainText('Checkmate')
   const white = page.getByRole('region', { name: /\(White\)$/ })
-  const atRest = await white.boundingBox()
+  const atRest = await settledBox(page, white)
 
   await page.getByRole('button', { name: 'Play', exact: true }).click()
 
@@ -302,7 +319,7 @@ for (const { late, path, arrived } of LATE_ANSWERS) {
       if (other.arrived) await expect(page.getByText(other.arrived).first()).toBeVisible()
     }
     if (arrived) await expect(page.getByText(arrived)).toHaveCount(0)
-    const before = await white.boundingBox()
+    const before = await settledBox(page, white)
 
     const answered = page.waitForResponse(path)
     answer()
@@ -323,7 +340,7 @@ test('the panels stay in place when the verdict and the Turns change places', as
   await page.getByRole('link', { name: 'Game 1', exact: true }).click()
   await expect(page.getByRole('figure', { name: /^The story of the game/ })).toBeVisible()
   const white = page.getByRole('region', { name: /\(White\)$/ })
-  const withVerdict = await white.boundingBox()
+  const withVerdict = await settledBox(page, white)
 
   await page.getByRole('button', { name: 'Show every turn' }).click()
 

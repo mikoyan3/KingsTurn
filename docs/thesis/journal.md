@@ -46,6 +46,9 @@ plays no CSS.
   reduced-motion check (`useMotionClass`), named panel delays and no `as` casts in the new test. It noted that the
   tiles fade inside a block that fades too, and that their stagger starts at 0ms, where Final mix counts on from the
   blocks; both were left, as the difference is under 150ms.
+- **The entrance moved the panels under the browser tests.** Five e2e tests that check the Game viewer's panels stay
+  in place measured them while they were still rising in, about 1px lower than where they stay, and failed in CI.
+  They now measure once no `rise-in` animation is left (`settledBox`).
 - **Prettier is for `frontend/` only.** Run over the docs it rewrote tables and emphasis in hundreds of untouched
   lines; the docs were restored and only the new text kept.
 
