@@ -47,7 +47,7 @@ pixel, so the differences that were left stood out (the Tool rows were 8px talle
 failing), then in the source; the contrast test was written first and failed on the one pair the hand calculation had
 predicted.
 
-**Open questions:** the owner confirms §33.23 in the PR. Llama's orange beside the main button's orange stays open
+**Open questions:** none for §33.23, which the owner confirmed in PR #281. Llama's orange beside the main button's orange stays open
 (§11.17): they share the Game viewer and Home, never side by side.
 
 ## 2026-12-15 — Final mix's motion (#263, spec #207)

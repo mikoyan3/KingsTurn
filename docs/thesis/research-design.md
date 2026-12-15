@@ -1945,7 +1945,7 @@ rise in when the screen opens, not again when a tile opens or closes, as in Fina
 ### 33.23 The final check: a red illegal try in light, the larger board kept
 
 **Status:** decided by Claude in the final check (#264), under §33.13's rule that every new colour pair is measured
-over the bold glows; to be confirmed by the owner in the PR.
+over the bold glows; confirmed by the owner in PR #281 (2026-12-15).
 
 **Question:** the final check compared every screen with Final mix and measured every colour pair added after #251.
 Two things did not match Final mix: Final mix's pink for an illegal try (`#ff8a80`, rows G7 and G10) is 1.8:1 at worst on a
