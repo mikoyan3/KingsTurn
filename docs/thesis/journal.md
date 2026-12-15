@@ -18,6 +18,46 @@ Entry template:
 
 ---
 
+## 2026-12-15 — Final mix's motion (#263, spec #207)
+
+**Built:** the glows became two layers behind the shell that a screen can lean (`useGlowLean`): the Game viewer and
+Home's live Game lean them toward the thinking side. Three CSS utilities carry the rest: `rise-in-children` and
+`rise-in` for the entrance, `draw-in` for advantage lines and the story of the Game. Components leave them off under
+reduced motion. Product design §11.30 has the details.
+
+**Why this way:** Final mix animates from a script after each render, but the app's screens fill in as their data
+arrives, so an animation that runs when a block mounts is the one that shows what arrived. Gating the classes in the
+components, not only in a media query, also makes "nothing moves under reduced motion" testable in jsdom, which
+plays no CSS.
+
+**Surprises / problems:**
+
+- **Brighter glows would have broken contrast.** The contrast table was measured with the glows at their old
+  strength, and its darkest case was already 4.5:1. A small script recomputed muted text on a hovered panel over a
+  glow at Final mix's 1/0.55: about 3.4:1. So the glows now rest lower and lean up to the old strength (§33.22).
+- **A name clash.** tw-animate-css defines `@keyframes enter`; the first name for the entrance would have replaced
+  the shadcn components' own enter animation. It is `rise-in`.
+- **Which glow is whose?** Final mix's blue glow is GPT's. With any two Models the only stable rule is the side,
+  which also matches where each panel sits.
+- **Most of T11 was already there:** the verdict's count-up and its screen-reader copy came with #254; this ticket
+  added a test of it under motion (green from the start, so not test-first) and, after the review, Final mix's
+  1000ms in place of the 0.7s that match scores keep.
+- **The review** (standards and spec, in parallel) also asked for one hook instead of five copies of the
+  reduced-motion check (`useMotionClass`), named panel delays and no `as` casts in the new test. It noted that the
+  tiles fade inside a block that fades too, and that their stagger starts at 0ms, where Final mix counts on from the
+  blocks; both were left, as the difference is under 150ms.
+- **The entrance moved the panels under the browser tests.** Five e2e tests that check the Game viewer's panels stay
+  in place measured them while they were still rising in, about 1px lower than where they stay, and failed in CI.
+  They now measure once no `rise-in` animation is left (`settledBox`).
+- **Prettier is for `frontend/` only.** Run over the docs it rewrote tables and emphasis in hundreds of untouched
+  lines; the docs were restored and only the new text kept.
+
+**AI-assisted development notes:** `/implement` with `/tdd`: fifteen rendered-app tests in
+`FinalMixMotion.test.tsx`, red first (no glows, no motion classes), then green.
+
+**Open questions:** none. The owner compared the glows at 75% and at their old strength in screenshots and kept
+75% (2026-12-15).
+
 ## 2026-12-15 — AI setups from zero (#261, spec #207)
 
 **Built:** `based_on_id` became optional on `POST /api/harness-versions`, and `GET /api/harness-versions/starting-values`

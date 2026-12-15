@@ -1905,3 +1905,39 @@ Tool server's order, since a rule must pick them for any set; the heading with n
 differs"; a fifth choice is still refused with #223's sentence, as only the removal was decided; "Finished games"
 stays the first measure of "How they played", for the sample size; and the choice names in the bar rows wrap instead
 of being cut, since real setup names are longer than Final mix's.
+
+### 33.22 The glows lean by side and never pass the measured strength
+
+**Status:** proposed by Claude while building #263 (Final mix's motion), where Final mix and the contrast rules met;
+confirmed by the owner on 2026-12-15 after comparing screenshots of the glows at 75% and at their old strength.
+
+**Question:** Final mix's glows (review row T7) rest at 55% and the thinking side's glow brightens to 100%. Its blue
+glow is GPT's and its orange glow Llama's. In the app any two Models play, and the contrast table in `index.css`
+(§33, #251) was measured with the glows at today's strength, where the darkest case (muted text on a hovered panel
+over the orange glow) is 4.5:1, right at WCAG AA. How bright may a glow get, and which one leans?
+
+**Decision:**
+
+- **Full strength is today's strength.** The glow that leans in goes to the strength the contrast table was measured
+  at; at rest both show at 75% of it, and the one that does not lean dims to 50%. Final mix's drift (7vw, 16vh toward
+  the middle over 2s) and timing (opacity 1.2s) are kept.
+- **The glow leans by side:** White's panel is at the left of the Game viewer, under the blue glow at the top left;
+  Black's at the right, under the orange one at the bottom right. Home leans the same way for its live Game. The
+  glows keep their colours whatever Models play.
+- **Under reduced motion** the glows stay at rest; they do not jump to the leaning state either.
+
+**Why:** brightening a glow past the measured strength would take muted text under 4.5:1 (computed: about 3.4:1 on a
+hovered panel over a glow at 1/0.55 of today's), so the only way to brighten without breaking §33.16's rule is to
+rest lower. 75% keeps the resting page close to the bold glows the owner asked for in §11.1, while the leaning glow
+still visibly brightens (1.33×) and the other dims. Leaning by side matches where each Agent's panel is; leaning by
+the Model's colour would need a third and fourth glow colour for gpt-oss and other Models, and would lean the blue
+glow toward the right when GPT plays Black.
+
+**Rejected:** Final mix's 55% rest (pages without a Game would look much fainter than today); brightening above the
+measured strength (fails AA); recolouring the glows to the playing Models (every pair would need its own contrast
+check); jumping between states under reduced motion (a sudden change of the whole background on every Turn).
+
+**As built (#263, product design §11.30):** the entrance and the line drawing follow Final mix's values (18px, 420ms,
+35ms apart, at most 280ms; 1100ms). An advantage line is a filled area, not a stroke, so lines are uncovered from left
+to right instead of dashed; the story of the Game is uncovered the same way, its points with it. An Experiment's tiles
+rise in when the screen opens, not again when a tile opens or closes, as in Final mix.

@@ -8,9 +8,10 @@ export const COUNT_MS = 700
  * A number as it is shown (product design §11, "numbers count"): the first time at once, and after a
  * change counting from the old value to the new one, so the reader notices what changed. It passes
  * whole numbers on the way and ends on the exact value. With reduced motion it jumps. Given `from`,
- * it counts up from there when first shown too, as Final mix's verdict Accuracies do (#254).
+ * it counts up from there when first shown too, as Final mix's verdict Accuracies do (#254), over
+ * `durationMs` (Final mix's 1000ms for those, #263).
  */
-export function useCountedNumber(value: number, from = value): number {
+export function useCountedNumber(value: number, from = value, durationMs = COUNT_MS): number {
   const reducedMotion = useReducedMotion()
   const [shown, setShown] = useState(from)
   // What is on screen now, also in the middle of a count: a new change counts on from there.
@@ -33,7 +34,7 @@ export function useCountedNumber(value: number, from = value): number {
     let start: number | undefined
     frame = requestAnimationFrame(function tick(now: number) {
       start ??= now
-      const progress = Math.min(1, Math.max(0, (now - start) / COUNT_MS))
+      const progress = Math.min(1, Math.max(0, (now - start) / durationMs))
       // Fast at first, settling at the end.
       const eased = 1 - (1 - progress) ** 3
       const next = progress === 1 ? value : Math.round(from + (value - from) * eased)
@@ -44,7 +45,7 @@ export function useCountedNumber(value: number, from = value): number {
     return () => {
       cancelAnimationFrame(frame)
     }
-  }, [value, reducedMotion])
+  }, [value, reducedMotion, durationMs])
 
   return reducedMotion ? value : shown
 }

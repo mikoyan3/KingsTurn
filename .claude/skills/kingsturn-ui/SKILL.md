@@ -274,11 +274,15 @@ differs from the docs, the docs win.
 - **Top bar:** one link per page with an icon and a name; add a new page to `SCREENS` in
   `AppShell.tsx`, with a 24-unit line icon in `app/navIcons.tsx` (Final mix's style: stroke 1.8,
   drawn at 16px). The Game queue and the theme switch stay at its right end on every page.
-- **Motion** (product design §11.17): panels glide (React `ViewTransition`), numbers count, bars grow,
-  and nothing else moves without a reason. A number that changes counts with `useCountedNumber`
+- **Motion** (product design §11.17, §11.30): panels glide (React `ViewTransition`), numbers count, bars
+  grow, blocks rise in, lines draw themselves, the glows lean toward the thinking side, and nothing else
+  moves without a reason. A number that changes counts with `useCountedNumber`
   (first render at once; whole steps; a match score through `CountedMatchScore`). A bar grows from its
-  start with `origin-left animate-grow-x`. Every animation stops under `prefers-reduced-motion`:
-  `motion-reduce:` variants in CSS, `useReducedMotion()` in code.
+  start with `origin-left animate-grow-x`. A new screen built on `Page` rises in by itself; a screen of
+  its own puts `rise-in-children` on its root, a list of tiles on the list. A small line or graph takes
+  `draw-in`. A screen that shows a thinking Agent leans the glows with `useGlowLean`
+  (`shared/lib/glowLean.ts`). Every animation stops under `prefers-reduced-motion`:
+  `motion-reduce:` variants in CSS, `useReducedMotion()` in code, or `useMotionClass(...)`, which leaves a motion class off.
 - Chart exports always render with the light theme.
 - Keep accent colours apart from move-class and chart series colours, so meaning never depends on the
   theme.

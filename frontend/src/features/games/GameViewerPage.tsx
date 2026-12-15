@@ -19,6 +19,8 @@ import { Button, buttonVariants } from '@/shared/ui/button.tsx'
 import { Switch } from '@/shared/ui/switch.tsx'
 import { formatDateTime, formatNumber } from '@/shared/lib/format.ts'
 import { cn } from '@/shared/lib/utils.ts'
+import { useGlowLean } from '@/shared/lib/glowLean.ts'
+import { useMotionClass } from '@/shared/lib/useMotionClass.ts'
 import { PlaybackBoard } from './components/PlaybackBoard.tsx'
 import { PlaybackControls } from './components/PlaybackControls.tsx'
 import { PlayedTurn, ThinkingStatus } from './components/TurnStatus.tsx'
@@ -26,6 +28,7 @@ import { turnWords } from './steps.ts'
 import {
   agentColour,
   asksForExplanation,
+  glowToward,
   liveTurn,
   sideOf,
   sideShortName,
@@ -33,7 +36,7 @@ import {
   type Side,
 } from './turnFacts.ts'
 import { unreachable } from '@/shared/lib/unreachable.ts'
-import { isTurnComplete, lastShownTurn } from './playback.ts'
+import { isTurnComplete, lastShownTurn, nextThinker } from './playback.ts'
 import { moveLabel, moveNumber, replayGame, turnText, uciSquares } from './replay.ts'
 import { usePlayback } from './usePlayback.ts'
 import { agentName } from '@/shared/lib/modelNames.ts'
@@ -84,6 +87,8 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
     ? evaluationSet?.moves.find((candidate) => candidate.ply === focus?.turn.ply)
     : undefined
   const bestMove = showBestMove && judged ? uciSquares(judged.best_move_uci) : null
+  const riseIn = useMotionClass('rise-in-children')
+  const panelRiseIn = useMotionClass('rise-in')
 
   // While a Turn is played, its tool calls appear one step at a time and all stay for its reason.
   const playing = !complete && focus ? focus.turn : undefined
@@ -135,11 +140,13 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
   }
   const thinker = playing?.color ?? inProgress?.color
   const thinkingSide = thinker === undefined ? null : sideOf(thinker)
+  // While a Move is drawn the glows already lean toward the side about to think, as in Final mix.
+  useGlowLean(glowToward(thinker ?? nextThinker(playback, game.turns)))
 
   return (
     <section
       data-fit-screen
-      className="flex flex-col gap-5 fit:h-full [@media(max-height:800px)]:gap-3"
+      className={cn('flex flex-col gap-5 fit:h-full [@media(max-height:800px)]:gap-3', riseIn)}
     >
       <h1 className="sr-only">{`${agentName(game.white_agent)} vs ${agentName(game.black_agent)}`}</h1>
       <Scoreboard game={game} agents={agents} thinking={thinkingSide} />
@@ -292,8 +299,15 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
             </DetailsDrawer>
           </div>
         </div>
-        {agentPanel('white', `${PANEL_SIZE} fit:col-start-1`)}
-        {agentPanel('black', `${PANEL_SIZE} fit:col-start-3`)}
+        {/* Final mix lets the Agent panels rise in once more, after the blocks around them. */}
+        {agentPanel(
+          'white',
+          cn(PANEL_SIZE, 'fit:col-start-1', panelRiseIn, panelRiseIn && WHITE_PANEL_DELAY),
+        )}
+        {agentPanel(
+          'black',
+          cn(PANEL_SIZE, 'fit:col-start-3', panelRiseIn, panelRiseIn && BLACK_PANEL_DELAY),
+        )}
       </div>
     </section>
   )
@@ -305,6 +319,13 @@ function GameViewer({ game }: Readonly<{ game: Game }>) {
  */
 const PANEL_SIZE =
   'h-72 fit:row-start-1 fit:h-auto fit:max-h-full fit:min-h-[min(100%,350px)] fit:self-center'
+
+/**
+ * When the Agent panels rise in (#263): the fifth and sixth steps of the entrance's 35ms stagger
+ * (`rise-in-children` in index.css), after the four blocks of the screen.
+ */
+const WHITE_PANEL_DELAY = '[--rise-in-delay:140ms]'
+const BLACK_PANEL_DELAY = '[--rise-in-delay:175ms]'
 
 /** "Move 7: Llama plays Qe7": the Move on the board and who played it. */
 function callLine(game: Game, turn: Turn | undefined): string {

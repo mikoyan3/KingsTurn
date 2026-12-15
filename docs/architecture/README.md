@@ -265,6 +265,9 @@ frontend/src/
                        lib/evenlyMatched.ts (the gap in Accuracy that counts as even) ·
                        lib/useReducedMotion.ts (the system asks for less motion) · lib/useCountedNumber.ts
                        (a number that counts to its new value when it changes, #225) ·
+                       lib/glowLean.ts (a screen leans the glows toward its thinking Agent, #263) ·
+                       lib/useMotionClass.ts (a motion utility, left off under reduced motion, #263) ·
+                       components/Glows.tsx (the page's two glows behind the shell, #263) ·
                        components/GameBoard.tsx (the only react-chessboard user; on demand only, #217) ·
                        components/Scoreboard.tsx (two Agents side by side: Game viewer, Experiment) ·
                        components/Page.tsx (the screen layout: the h1, then the content on a
@@ -319,8 +322,9 @@ frontend/src/
   paint; `theme.test.ts` runs it against `theme.ts` so the two agree. Fonts are bundled from npm
   (Fontsource): `font-heading` (Bricolage Grotesque, also h1–h3), `font-sans` (Hanken Grotesk),
   `font-scoreboard` (Barlow Condensed). Surfaces are glass: `glass` / `glass-primary` (buttons, which
-  are pills), `glass-panel` (screen panels), `glass-bar` (the top bar), over blue and orange glows on
-  `body`; `Page` puts every screen's content on a `glass-panel`. Hover states are named colours mixed
+  are pills), `glass-panel` (screen panels), `glass-bar` (the top bar), over blue and orange glows,
+  two fixed layers behind the shell that lean toward a thinking Agent (#263); `Page` puts a screen's blocks
+  straight on the glows, each block that needs glass its own `glass-panel` (research design §33). Hover states are named colours mixed
   from the tokens (`bg-glass-hover`, `bg-glass-primary-hover`, `bg-nav-hover`). Each Lineup Model has
   `--model-<gpt|llama|oss>` and a `-tint` (`--model-other` for any other Model); the first screen that
   colours Agents adds the code that maps a Model to them. `tokens.test.ts` checks that both themes

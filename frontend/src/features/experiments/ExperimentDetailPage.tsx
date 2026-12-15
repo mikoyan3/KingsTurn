@@ -10,6 +10,8 @@ import { RankedScoreboard, type ChosenAgents } from './components/RankedScoreboa
 import { matchGames } from './miniMatches.ts'
 import { OPEN_TILE_TITLE_ID, tileLinkId, TILES, type TileSlug } from './tiles.ts'
 import { Page } from '@/shared/components/Page.tsx'
+import { useMotionClass } from '@/shared/lib/useMotionClass.ts'
+import { cn } from '@/shared/lib/utils.ts'
 import { buttonVariants } from '@/shared/ui/button.tsx'
 
 /**
@@ -51,6 +53,13 @@ function ExperimentScreen({ experiment }: Readonly<{ experiment: Experiment }>):
   // Kept here, so that the choice is still there after a tile was open.
   const [chosen, setChosen] = useState<ChosenAgents>([])
   useFocusOnOpenAndClose(tile?.slug)
+  // The screen's blocks and tiles rise in when it opens (#263), not when a tile opens or closes,
+  // which the tile's own transition shows.
+  const [firstSlug] = useState(slug)
+  const [tileToggled, setTileToggled] = useState(false)
+  if (!tileToggled && slug !== firstSlug) setTileToggled(true)
+  const motion = useMotionClass('rise-in-children')
+  const riseIn = tileToggled ? undefined : motion
 
   const [first, second, ...others] = experiment.agents
   // The Game being played now, which "Watch game N" opens (§33.9).
@@ -58,7 +67,7 @@ function ExperimentScreen({ experiment }: Readonly<{ experiment: Experiment }>):
     ({ game }) => game.status === 'running',
   )
   return (
-    <section className="flex flex-col gap-5">
+    <section className={cn('flex flex-col gap-5', riseIn)}>
       {first && second && others.length === 0 && (
         <ExperimentScoreboard
           first={first}
@@ -112,7 +121,12 @@ function ExperimentScreen({ experiment }: Readonly<{ experiment: Experiment }>):
           games={games}
         />
       ) : (
-        <OverviewTiles experiment={experiment} results={results} games={games} />
+        <OverviewTiles
+          experiment={experiment}
+          results={results}
+          games={games}
+          riseIn={riseIn !== undefined}
+        />
       )}
     </section>
   )

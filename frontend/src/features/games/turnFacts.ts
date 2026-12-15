@@ -1,3 +1,4 @@
+import type { GlowLean } from '@/shared/lib/glowLean.ts'
 import { formatWords } from '@/shared/lib/format.ts'
 import { agentColour as colourAmong } from '@/shared/lib/modelColours.ts'
 import { unreachable } from '@/shared/lib/unreachable.ts'
@@ -12,6 +13,17 @@ export type Side = 'white' | 'black'
 /** The side a Turn's `color` names. */
 export function sideOf(color: string): Side {
   return color === 'white' ? 'white' : 'black'
+}
+
+/**
+ * The glow that leans in while the Agent playing `color` thinks (#263, research design §33.22):
+ * White's panel is at the left, under the glow at the top left, and Black's at the right, under the
+ * one at the bottom right. It goes by the side, not the Model's colour, as any two Models can play.
+ * Nobody thinking (`null` or `undefined`) lets both rest.
+ */
+export function glowToward(color: string | null | undefined): GlowLean {
+  if (color === null || color === undefined) return null
+  return sideOf(color) === 'white' ? 'start' : 'end'
 }
 
 /** The Agent who plays `color` in `game`, and its opponent. */

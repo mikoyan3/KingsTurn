@@ -2,6 +2,8 @@ import { useState, type ReactElement } from 'react'
 import { Link } from 'react-router'
 import { ExperimentTiles } from '@/features/experiments'
 import { useQueueStatus } from '@/features/queue'
+import { useMotionClass } from '@/shared/lib/useMotionClass.ts'
+import { cn } from '@/shared/lib/utils.ts'
 import { buttonVariants } from '@/shared/ui/button.tsx'
 import { CurrentGame } from './components/CurrentGame.tsx'
 
@@ -16,9 +18,11 @@ export function HomePage(): ReactElement {
   // Remembered once it is over: what it changed is read again, and it stays shown until then.
   const [lastRunning, setLastRunning] = useState(running)
   if (running !== null && running !== lastRunning) setLastRunning(running)
+  const riseIn = useMotionClass('rise-in-children')
 
   return (
-    <div className="flex flex-col gap-5">
+    // The game and the Experiments rise in one after the other (#263).
+    <div className={cn('flex flex-col gap-5', riseIn)}>
       <CurrentGame queue={queue} running={running} lastRunning={lastRunning} />
       <section aria-labelledby="your-experiments" className="flex flex-col gap-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">

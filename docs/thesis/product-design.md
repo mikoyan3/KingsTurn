@@ -1487,3 +1487,33 @@ everywhere. Every number that a meter or bar shows stands in text beside it (§9
 
 **Rejected:** the sortable lineup and spending tables (a table of three rows; Tier was the only sort); the Experiments
 list as cards (Home has those; the list sorts).
+
+### 11.30 Final mix's motion, as built (#263)
+
+Rows T7–T11 of the Final mix comparison and research design §33.16 and §33.22. It replaces §11.17's "nothing else
+moves"; §11.17's counting of changed numbers and growing bars stays.
+
+**Decision:**
+
+- **The glows lean** toward the side whose Model is thinking, in the Game viewer and in Home's live Game: that glow
+  brightens to full strength and drifts 7vw / 16vh toward the middle over 2s, the other dims to 50%; at rest both
+  show at 75%. White's side is the blue glow at the top left, Black's the orange one at the bottom right (§33.22).
+  While a Move is drawn they already lean toward the side about to think, as Final mix's do, so they do not fall
+  back to rest between every two Turns of a replay.
+  The glows are two fixed layers behind the shell (`GlowsProvider`, `useGlowLean`), no longer the body's background.
+- **Blocks rise in:** a screen's top-level blocks fade in from 18px below over 420ms, 35ms apart and never later
+  than 280ms (`rise-in-children`): every page built on `Page`, Home, the Experiment screen and the Game viewer. The
+  Experiment overview's tiles and Home's Experiment cards rise in the same way, and the Game viewer's two Agent
+  panels once more after the blocks around them (`rise-in`). Opening or closing a tile does not replay it.
+- **Lines draw themselves:** an advantage line (Games tile) and the story of the Game (the verdict) are uncovered
+  from left to right over 1100ms (`draw-in`).
+- **The verdict's Accuracies count up** from 0 over Final mix's 1000ms when shown (0.7s in #254): the counting text is hidden
+  from screen readers, which read the final words from the start.
+- **Reduced motion stops all of it:** the components leave the motion classes off and the glows at rest, and each
+  utility also has a `prefers-reduced-motion` rule.
+
+**Why:** §33.4 gives motion to Final mix; §33.16 and §33.22 keep the accessibility rules in effect where it meets
+them.
+
+**Rejected:** a script that animates the page after each navigation, as Final mix's does: the app's screens fill in
+as their data arrives, so CSS animations that run when a block mounts show the blocks as they come.

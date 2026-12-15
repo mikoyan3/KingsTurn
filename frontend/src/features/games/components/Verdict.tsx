@@ -157,11 +157,14 @@ function Accuracies({ totals }: Readonly<{ totals: EvaluationSet['totals'] }>) {
   )
 }
 
+/** How long the Accuracies take to count up from 0: Final mix's 1000ms (review row T11, #263). */
+const ACCURACY_COUNT_MS = 1000
+
 const wholeNumber = (accuracy: number | null): number | null =>
   accuracy === null ? null : Math.round(accuracy)
 
 function CountedPercent({ value }: Readonly<{ value: number | null }>) {
-  const shown = useCountedNumber(value ?? 0, 0)
+  const shown = useCountedNumber(value ?? 0, 0, ACCURACY_COUNT_MS)
   return <b className="font-semibold">{value === null ? '–' : `${String(shown)}%`}</b>
 }
 
