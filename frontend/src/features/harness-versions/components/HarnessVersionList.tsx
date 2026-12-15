@@ -1,17 +1,17 @@
 import type { ReactElement } from 'react'
+import { Link } from 'react-router'
 import { type HarnessVersion, harnessExportUrl } from '../api.ts'
-import { Button, buttonVariants } from '@/shared/ui/button.tsx'
+import { buttonVariants } from '@/shared/ui/button.tsx'
 import { formatDate } from '@/shared/lib/format.ts'
 import { offeredToolsText } from '@/shared/lib/toolNames.ts'
 
-/** Every Harness version, oldest first, with its change note and the version it was made from. */
+/**
+ * Every Harness version, oldest first, with its change note, the version it was made from, and a
+ * link to the form that makes a new version from it.
+ */
 export function HarnessVersionList({
   versions,
-  onNewVersion,
-}: Readonly<{
-  versions: readonly HarnessVersion[]
-  onNewVersion: (version: HarnessVersion) => void
-}>): ReactElement {
+}: Readonly<{ versions: readonly HarnessVersion[] }>): ReactElement {
   const names = new Map(versions.map((version) => [version.id, version.name]))
   return (
     <ul aria-label="AI setups" className="flex flex-col gap-3">
@@ -27,10 +27,13 @@ export function HarnessVersionList({
           </p>
           {version.change_note && <p className="mt-2 text-sm">{version.change_note}</p>}
           <div className="mt-3 flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => onNewVersion(version)}>
+            <Link
+              to={`/harnesses/new?from=${version.id}`}
+              className={buttonVariants({ variant: 'outline', size: 'sm' })}
+            >
               {/* The accessible name starts with the visible text (WCAG 2.5.3, Label in Name). */}
               New version from this <span className="sr-only">({version.name})</span>
-            </Button>
+            </Link>
             <a
               href={harnessExportUrl(version.id)}
               download

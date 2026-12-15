@@ -21,9 +21,10 @@ export function HarnessPreviewPanel({ draft }: Readonly<{ draft: HarnessDraft }>
           type="button"
           variant="outline"
           disabled={preview.isPending}
+          className="w-full"
           onClick={() => preview.mutate(draft)}
         >
-          Preview
+          Preview what the model reads
         </Button>
       </div>
       {preview.isError && preview.variables === draft && (

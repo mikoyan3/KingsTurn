@@ -13,6 +13,7 @@ export function Range({
   step,
   low,
   high,
+  valueText,
   onChange,
 }: Readonly<{
   label: string
@@ -24,6 +25,8 @@ export function Range({
   low: string
   /** The word under the highest value. */
   high: string
+  /** Words shown and announced instead of the number, e.g. when no value is set yet. */
+  valueText?: string | undefined
   onChange: (value: number) => void
 }>): ReactElement {
   const id = useId()
@@ -35,12 +38,13 @@ export function Range({
         </label>
         {/* The slider tells a screen reader its value itself. */}
         <span aria-hidden="true" className="ml-auto text-muted-foreground tabular-nums">
-          {value}
+          {valueText ?? value}
         </span>
       </div>
       <input
         id={id}
         type="range"
+        aria-valuetext={valueText}
         min={min}
         max={max}
         step={step}

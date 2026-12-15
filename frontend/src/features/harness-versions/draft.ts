@@ -40,11 +40,64 @@ export function withTool(
   served: readonly OfferableTool[],
 ): string[] {
   const chosen = isOn ? [...tools, tool] : tools.filter((name) => name !== tool)
+  return inServedOrder(chosen, served)
+}
+
+/** `chosen` in the order of `served`; a Tool that is no longer served stays at the end. */
+function inServedOrder(chosen: readonly string[], served: readonly OfferableTool[]): string[] {
   const names = served.map(({ name }) => name)
   return [
     ...names.filter((name) => chosen.includes(name)),
     ...chosen.filter((name) => !names.includes(name)),
   ]
+}
+
+/**
+ * The three base sets of ADR-0009 with Final mix's words for their buttons (research design §33.19).
+ * Every other preset is one of them with optional layers.
+ */
+export const BASE_SETS = [
+  { name: 'bare', label: 'Move only' },
+  { name: 'observe', label: 'See the board' },
+  { name: 'calculate', label: 'See and test moves' },
+] as const
+
+/** The core Tools: those in any base set the API serves. The others are optional layers. */
+function coreTools(presets: readonly ToolSet[]): Set<string> {
+  const bases: readonly string[] = BASE_SETS.map(({ name }) => name)
+  return new Set(
+    presets
+      .filter(({ name }) => bases.includes(name))
+      .flatMap(({ tools }) => tools.map(({ name }) => name)),
+  )
+}
+
+/** Whether the core Tools of `tools` are exactly those of `base`. */
+export function hasBase(
+  tools: readonly string[],
+  base: ToolSet,
+  presets: readonly ToolSet[],
+): boolean {
+  const core = coreTools(presets)
+  const chosenCore = tools.filter((name) => core.has(name))
+  return (
+    chosenCore.length === base.tools.length &&
+    base.tools.every(({ name }) => chosenCore.includes(name))
+  )
+}
+
+/** `tools` with its core Tools set to those of `base`; the optional layers stay as they are. */
+export function withBase(
+  tools: readonly string[],
+  base: ToolSet,
+  presets: readonly ToolSet[],
+  served: readonly OfferableTool[],
+): string[] {
+  const core = coreTools(presets)
+  return inServedOrder(
+    [...base.tools.map(({ name }) => name), ...tools.filter((name) => !core.has(name))],
+    served,
+  )
 }
 
 /** The preset with exactly these `tools`; `undefined` for a custom choice. */
@@ -69,6 +122,12 @@ function nextVersionName(name: string): string {
 export const EXPLANATION_SENTENCE_VERSION = 1 satisfies NonNullable<
   HarnessDraft['explanation_sentence_version']
 >
+
+/** The temperature range the API accepts, for the Randomness slider. */
+export const TEMPERATURE_RANGE = (() => {
+  const temperature = fields.temperature.unwrap()
+  return { min: temperature.minValue ?? 0, max: temperature.maxValue ?? 2 }
+})()
 
 /** The form's starting point for "New version from this": the version's fields, renamed. */
 export function draftFrom(version: HarnessVersion): HarnessDraft {

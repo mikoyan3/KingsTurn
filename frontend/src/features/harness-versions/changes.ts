@@ -1,6 +1,6 @@
 import type { HarnessDraft, HarnessVersion } from './api.ts'
 import { BUDGET_KEYS, numberIn, type BudgetText } from './draft.ts'
-import { FIELD_LABELS, explanationText } from './fieldLabels.ts'
+import { FIELD_LABELS } from './fieldLabels.ts'
 import { inToolOrder, toolName } from '@/shared/lib/toolNames.ts'
 
 /** One thing a draft does differently from the version it is made from. */
@@ -10,12 +10,17 @@ export interface Change {
   readonly text: string
 }
 
-const TEXT_FIELDS = ['system_prompt', 'turn_message_template', 'no_tool_call_reminder'] as const
+/** Each text field and Final mix's words for editing it. */
+const TEXT_FIELDS = [
+  ['system_prompt', 'Edited the prompt'],
+  ['turn_message_template', 'Edited the turn message template'],
+  ['no_tool_call_reminder', 'Edited the reminder'],
+] as const
 
 /**
- * Everything a new version changes from `source` (#221, research design §25): each Tool switched on
- * or off, each text and each setting is one change. The name is not one. `budget` is the Turn budget
- * as typed, so a limit that was emptied is listed too.
+ * Everything a new version changes from `source` (#221, research design §25), in Final mix's words
+ * (§33.10): each Tool switched on or off, each text and each setting is one change. The name is not
+ * one. `budget` is the Turn budget as typed, so a limit that was emptied is listed too.
  */
 export function changesFrom(
   source: HarnessVersion,
@@ -23,26 +28,21 @@ export function changesFrom(
   budget: BudgetText,
 ): Change[] {
   return [
-    ...TEXT_FIELDS.filter((field) => draft[field] !== source[field]).map((field) => ({
-      key: field,
-      text: `${FIELD_LABELS[field]}: edited`,
+    ...TEXT_FIELDS.filter(([field]) => draft[field] !== source[field]).map(([key, text]) => ({
+      key,
+      text,
     })),
     ...setting('tool_call_protocol', source.tool_call_protocol, draft.tool_call_protocol),
-    ...setting(
-      'explanation_sentence_version',
-      explanationText(source.explanation_sentence_version),
-      explanationText(draft.explanation_sentence_version),
-    ),
+    ...explanationChange(source, draft),
     ...setting(
       'temperature',
-      source.temperature ?? 'Provider default',
-      draft.temperature ?? 'Provider default',
+      source.temperature ?? "the provider's default",
+      draft.temperature ?? "the provider's default",
+      'Randomness',
     ),
-    ...setting(
-      'reasoning_effort',
-      source.reasoning_effort ?? 'Not sent',
-      draft.reasoning_effort ?? 'Not sent',
-    ),
+    ...(draft.reasoning_effort === null && source.reasoning_effort !== null
+      ? [{ key: 'reasoning_effort', text: 'Reasoning effort is no longer sent' }]
+      : setting('reasoning_effort', source.reasoning_effort ?? '', draft.reasoning_effort ?? '')),
     ...toolChanges(source.tools, draft.tools),
     ...BUDGET_KEYS.flatMap((key) =>
       setting(key, source.turn_budget[key], numberIn(budget[key]) ?? 'empty'),
@@ -50,13 +50,28 @@ export function changesFrom(
   ]
 }
 
+/** "<Label> is now <value>", when the value changed. */
 function setting(
   field: keyof typeof FIELD_LABELS,
   before: string | number,
   after: string | number,
+  label: string = FIELD_LABELS[field],
 ): Change[] {
   if (before === after) return []
-  return [{ key: field, text: `${FIELD_LABELS[field]}: ${String(before)} → ${String(after)}` }]
+  return [{ key: field, text: `${label} is now ${String(after)}` }]
+}
+
+function explanationChange(source: HarnessVersion, draft: HarnessDraft): Change[] {
+  const before = source.explanation_sentence_version ?? null
+  const after = draft.explanation_sentence_version ?? null
+  if (before === after) return []
+  const text =
+    after === null
+      ? 'No longer asks for an explanation'
+      : before === null
+        ? 'Now asks for an explanation'
+        : `Asks for an explanation with sentence ${String(after)}`
+  return [{ key: 'explanation_sentence_version', text }]
 }
 
 function toolChanges(before: readonly string[], after: readonly string[]): Change[] {
@@ -64,6 +79,6 @@ function toolChanges(before: readonly string[], after: readonly string[]): Chang
     .filter((tool) => before.includes(tool) !== after.includes(tool))
     .map((tool) => ({
       key: `tool:${tool}`,
-      text: `${toolName(tool)}: switched ${after.includes(tool) ? 'on' : 'off'}`,
+      text: `${after.includes(tool) ? 'Added' : 'Removed'} '${toolName(tool)}'`,
     }))
 }
