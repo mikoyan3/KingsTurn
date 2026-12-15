@@ -1517,3 +1517,40 @@ them.
 
 **Rejected:** a script that animates the page after each navigation, as Final mix's does: the app's screens fill in
 as their data arrives, so CSS animations that run when a block mounts show the blocks as they come.
+
+### 11.31 The final check against Final mix, as built (#264)
+
+The last ticket of the follow-up "match Final mix" of spec #207: every screen against Final mix in both themes, and
+each row of the comparison (`docs/reviews/2026-12-13-final-mix-diff.md`) marked with the ticket that built it.
+
+**Decision:**
+
+- **How it was checked:** the app ran in Compose with the fake Model, beside the prototype, at 1440×900 and 1366×700.
+  Instead of judging screenshots by eye, both pages' panels were measured in the browser (position, size, padding).
+  The Experiment overview's tiles, the AI setup form's three panes, Compare's two panes, the scoreboard, the dock and
+  the Agent panels match Final mix to the pixel at 1440×900. Every screen was then opened at 1366×700 in the light
+  theme: none overflows sideways; the Game viewer and the Experiment fit as the browser tests check.
+- **Fixed:** the AI setup form's Tool rows take Final mix's 8px padding with the changed-Tool mark a 3px bar just outside the row
+  (they had 12px and a 12px inset); `Page`'s subtitle sits 6px under the title and 16px over the first block; the light
+  theme's illegal try is `#d93a3a` (research design §33.23).
+- **Words:** the last glossary capitals on screen are in lower case (§33.3): the queue form ("Queue game pairs",
+  "First agent"), the closed tiles' titles ("How accuracy varies from game to game", "The agents are about equally
+  steady"), the ranking's hints, the Leaderboard's note, the games table's "White's accuracy", the AI setup pages'
+  notes and the API's error sentences, where "Harness version" became "AI setup". A sentence in an error has no
+  `Term` tooltip; the AI setup pages' titles carry it.
+- **Contrast:** every colour pair added after #251 is measured by `tokens.test.ts` from the tokens themselves, on a
+  panel over the plain page and over the middle of each glow at full strength: the scoreboard's middle (17.4:1 text,
+  8.1:1 muted), the strip's piece (5.7:1), the illegal try (dark 3.8:1, light 3.6:1), the changed-Tool mark (dark 4.9:1,
+  light 4.4:1), the busiest tool-use cell and the drawer's current Move (text above 4.5:1). The white Move dot sits in
+  a ring of its Model's colour, which carries its contrast in light.
+- **Recorded, not changed:** the Game viewer's board is larger than Final mix's (§33.23); on Compare a setup name
+  longer than Final mix's short names wraps in the 130px label column.
+
+**Why:** the ticket asks for each difference to be fixed or recorded; measuring both pages turns "looks the same" into
+numbers that a reviewer can repeat.
+
+**Rejected:** a pixel-diff of screenshots (the data on the two sides differs, so every screen would differ).
+
+**Open for the owner:** Llama's orange still equals the main button's orange (§11.17); on screen they are told apart by
+place (a slab or a dot beside a name, a button at the end of a row); they share the Game viewer and Home but never
+sit side by side.

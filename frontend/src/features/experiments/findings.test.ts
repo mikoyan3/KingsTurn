@@ -201,8 +201,8 @@ describe('the graphs of play quality', () => {
       )
     expect(title(8, 7)).toBe('claude-test blunders more often')
     expect(title(7.9, 7)).toBe('Blunders are about equally frequent')
-    expect(title(0, 0)).toBe('No Blunders')
-    expect(title(null, 7)).toBe('How good the Moves are')
+    expect(title(0, 0)).toBe('No blunders')
+    expect(title(null, 7)).toBe('How good the moves are')
   })
 
   it('words a finding about Blunders with care while few Games are judged', () => {
@@ -219,16 +219,16 @@ describe('the graphs of play quality', () => {
       ])
     // Standard deviations 1 and 10.
     expect(title([80, 82, 80, 82, 80, 82], [60, 80, 60, 80, 60, 80])).toBe(
-      'gpt-test is steadier from Game to Game',
+      'gpt-test is steadier from game to game',
     )
     expect(title([80, 82, 80, 82], [60, 80, 60, 80])).toBe(
-      'gpt-test is steadier from Game to Game so far',
+      'gpt-test is steadier from game to game so far',
     )
     // Standard deviations 1 and 2.
     expect(title([80, 82, 80, 82, 80, 82], [70, 74, 70, 74, 70, 74])).toBe(
-      'The Agents are about equally steady',
+      'The agents are about equally steady',
     )
-    expect(title([80, 82, 80, 82, 80, 82], [70])).toBe('How Accuracy varies from Game to Game')
+    expect(title([80, 82, 80, 82, 80, 82], [70])).toBe('How accuracy varies from game to game')
   })
 
   it('says who tries more illegal moves, and when, once both parts have enough Turns', () => {

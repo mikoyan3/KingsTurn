@@ -51,9 +51,9 @@ export function RankedScoreboard({
     >
       <div className="flex flex-col gap-3">
         <p className="text-sm text-muted-foreground">
-          Ranked by Rating, with its 95% interval. Before it: wins–draws–losses.
+          Ranked by rating, with its 95% interval. Before it: wins–draws–losses.
         </p>
-        <ol ref={list} aria-label="Agents by Rating" className="flex flex-col gap-1.5">
+        <ol ref={list} aria-label="Agents by rating" className="flex flex-col gap-1.5">
           {[...played, ...unplayed].map((row) => (
             <li key={row.agent.id}>
               <AgentRow
@@ -132,7 +132,7 @@ function AgentRow({
       </span>{' '}
       <span className="w-56 shrink-0 whitespace-nowrap tabular-nums">
         {rank === null ? (
-          <span className="text-sm">No Rating yet</span>
+          <span className="text-sm">No rating yet</span>
         ) : (
           <>
             <span className="sr-only">Rating: </span>
@@ -161,13 +161,13 @@ function HeadToHead({
     .filter((row) => chosen.includes(row.agent.id))
     .map((row) => shortName(row.agent, experiment.agents))
   if (first === undefined)
-    return <Hint>Choose two Agents to see their Games against each other.</Hint>
+    return <Hint>Choose two agents to see their games against each other.</Hint>
   if (second === undefined) return <Hint>{`Choose an opponent for ${first}.`}</Hint>
   const pairing = pairings(experiment, results).find(
     (played) => chosen.includes(played.first.id) && chosen.includes(played.second.id),
   )
   if (!pairing) {
-    return <Hint>{`${first} and ${second} have not finished a Game against each other.`}</Hint>
+    return <Hint>{`${first} and ${second} have not finished a game against each other.`}</Hint>
   }
   return (
     <>

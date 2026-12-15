@@ -150,7 +150,7 @@ export function HarnessComparison({
       </div>
       {(leftId === null || rightId === null) && (
         <p className="text-sm text-muted-foreground">
-          Choose two AI setups to see what differs: their prompts, Tools and settings.
+          Choose two AI setups to see what differs: their prompts, tools and settings.
         </p>
       )}
       {diff.isLoading && (

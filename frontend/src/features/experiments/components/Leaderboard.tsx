@@ -8,8 +8,8 @@ export function Leaderboard({ results }: Readonly<{ results: ExperimentResults }
   return (
     <div className="flex flex-col gap-2">
       <p className="text-sm text-muted-foreground">
-        Ratings are Bradley–Terry on the Elo scale, the Experiment’s average Agent at 1500, with a
-        95% interval; provisional below 10 Games.
+        Ratings are Bradley–Terry on the Elo scale, the experiment’s average agent at 1500, with a
+        95% interval; provisional below 10 games.
       </p>
       <DataTable label="Leaderboard" columns={leaderboardColumns} data={results.leaderboard} />
     </div>

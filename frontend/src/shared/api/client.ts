@@ -157,21 +157,20 @@ function fieldMessages(problem: AnyProblem): Map<string, string> {
  */
 const SENTENCES: Record<Problem['code'], string | null> = {
   no_database: 'The API has no database configured, so nothing can be read or saved.',
-  no_model_client: 'The API has no Model client configured, so no Game can be played.',
-  no_referee: 'The API has no Referee configured, so no Game can be evaluated.',
-  no_such_game: 'There is no Game with this ID. Check the link.',
+  no_model_client: 'The API has no model client configured, so no game can be played.',
+  no_referee: 'The API has no referee configured, so no game can be evaluated.',
+  no_such_game: 'There is no game with this ID. Check the link.',
   no_such_experiment:
-    'There is no such Experiment. Reload the page to see the current Experiments.',
-  no_such_agent: 'One of the Agents does not exist. Reload the page to see the current Agents.',
-  no_such_harness_version:
-    'There is no such Harness version. Reload the page to see the current versions.',
-  agent_not_in_experiment: 'Every Agent must belong to the Experiment. Pick Agents from its list.',
+    'There is no such experiment. Reload the page to see the current experiments.',
+  no_such_agent: 'One of the agents does not exist. Reload the page to see the current agents.',
+  no_such_harness_version: 'There is no such AI setup. Reload the page to see the current setups.',
+  agent_not_in_experiment: 'Every agent must belong to the experiment. Pick agents from its list.',
   cannot_schedule: null,
   invalid_harness_version: null,
-  game_not_finished: 'Only a finished Game can be evaluated. Wait until the Game ends.',
-  harness_version_name_taken: 'Another Harness version already has this name. Choose another name.',
+  game_not_finished: 'Only a finished game can be evaluated. Wait until the game ends.',
+  harness_version_name_taken: 'Another AI setup already has this name. Choose another name.',
   invalid_experiment: null,
-  experiment_name_taken: 'Another Experiment already has this name. Choose another name.',
+  experiment_name_taken: 'Another experiment already has this name. Choose another name.',
   idempotency_key_reused:
     'This request was already sent with different settings. Start it again from the form.',
   invalid_cursor: 'This page of the list no longer exists. Reload to start from the first page.',

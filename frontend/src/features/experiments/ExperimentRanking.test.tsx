@@ -26,7 +26,7 @@ async function openRanking(): Promise<HTMLElement> {
 
 /** The row of `agent`, a button that chooses it. */
 function row({ model_display_name, harness_version }: typeof LLAMA): HTMLElement {
-  return within(screen.getByRole('list', { name: 'Agents by Rating' })).getByRole('button', {
+  return within(screen.getByRole('list', { name: 'Agents by rating' })).getByRole('button', {
     name: new RegExp(`${String(model_display_name)}.* ${harness_version.name} `),
   })
 }
@@ -39,7 +39,7 @@ describe('the scoreboard of three or more Agents', () => {
   it('ranks them by Rating, each with its setup, record, interval and provisional mark', async () => {
     const scoreboard = await openRanking()
 
-    const rows = within(within(scoreboard).getByRole('list', { name: 'Agents by Rating' }))
+    const rows = within(within(scoreboard).getByRole('list', { name: 'Agents by rating' }))
       .getAllByRole('button')
       .map((button) => button.textContent.replace(/\s+/g, ' ').trim())
     expect(rows).toEqual([
@@ -82,12 +82,12 @@ describe('the scoreboard of three or more Agents', () => {
       .getAllByRole('button')
       .map((button) => button.textContent.replace(/\s+/g, ' ').trim())
     expect(rows.map((text) => text.charAt(0))).toEqual(['1', '2', '3', '–'])
-    expect(rows.at(-1)).toBe('– GPT-4.1 mini v2 wins, draws, losses: 0–0–0 No Rating yet')
+    expect(rows.at(-1)).toBe('– GPT-4.1 mini v2 wins, draws, losses: 0–0–0 No rating yet')
   })
 
   it('shows the record and the bar of two chosen Agents, the higher ranked first', async () => {
     await openRanking()
-    expect(headToHead()).toHaveTextContent('Choose two Agents to see their Games')
+    expect(headToHead()).toHaveTextContent('Choose two agents to see their games')
 
     await userEvent.click(row(MINI_V1))
     expect(headToHead()).toHaveTextContent('Choose an opponent for GPT-4.1 mini · v1')
@@ -108,7 +108,7 @@ describe('the scoreboard of three or more Agents', () => {
     await userEvent.click(row(MINI_V2))
 
     expect(headToHead()).toHaveTextContent(
-      'GPT-4.1 mini · v2 and GPT-OSS 120B have not finished a Game against each other.',
+      'GPT-4.1 mini · v2 and GPT-OSS 120B have not finished a game against each other.',
     )
   })
 
@@ -135,7 +135,7 @@ describe('the scoreboard of three or more Agents', () => {
     within(headToHead()).getByRole('button', { name: 'Clear' }).focus()
     await userEvent.keyboard('{Enter}')
 
-    expect(headToHead()).toHaveTextContent('Choose two Agents to see their Games')
+    expect(headToHead()).toHaveTextContent('Choose two agents to see their games')
     expect(row(LLAMA)).toHaveFocus()
 
     await userEvent.keyboard(' ')

@@ -47,7 +47,7 @@ export function AheadBody({
       {played.length > 0 ? (
         <HeadToHeadBars pairings={played.slice(0, SHOWN)} />
       ) : (
-        <Muted>No two Agents have finished a Game against each other.</Muted>
+        <Muted>No two agents have finished a game against each other.</Muted>
       )}
       <LeftOut count={played.length - SHOWN} what="pairings" />
       <AgentFigures

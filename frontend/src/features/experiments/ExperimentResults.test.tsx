@@ -65,6 +65,16 @@ describe('the opened results tiles', () => {
     expect(leader).toHaveTextContent('$0.0001')
   })
 
+  it('explains the Ratings in sentence case (§33.3)', async () => {
+    await openTile('ahead')
+
+    expect(
+      await screen.findByText(
+        'Ratings are Bradley–Terry on the Elo scale, the experiment’s average agent at 1500, with a 95% interval; provisional below 10 games.',
+      ),
+    ).toBeInTheDocument()
+  })
+
   it('labels every rate with its unit, per 100 moves or per 100 Turns', async () => {
     await openTile('ahead')
 

@@ -99,8 +99,8 @@ describe('Games as mini matches', () => {
     // White's chances in Game 2 are claude-test's, so they are turned over.
     const lines = within(match('Mini match 1')).getAllByRole('img', { name: /^Who was ahead/ })
     expect(lines.map((line) => line.getAttribute('aria-label'))).toEqual([
-      'Who was ahead, gpt-test on top: gpt-test after 0 of 4 Moves, claude-test at the end',
-      'Who was ahead, gpt-test on top: gpt-test after 1 of 3 Moves, gpt-test at the end',
+      'Who was ahead, gpt-test on top: gpt-test after 0 of 4 moves, claude-test at the end',
+      'Who was ahead, gpt-test on top: gpt-test after 1 of 3 moves, gpt-test at the end',
     ])
   })
 
@@ -186,6 +186,11 @@ describe('Games as rows', () => {
       ['Game 2', '1', 'claude-test', 'gpt-test won: claude-test tried too many illegal moves'],
     ])
     expect(window.location.search).toBe('?view=rows')
+    for (const header of ['White’s accuracy', 'Black’s accuracy']) {
+      expect(
+        screen.getByRole('columnheader', { name: new RegExp(`^${header}`) }),
+      ).toBeInTheDocument()
+    }
     expect(screen.getByRole('button', { name: 'One row per game' })).toHaveAttribute(
       'aria-pressed',
       'true',

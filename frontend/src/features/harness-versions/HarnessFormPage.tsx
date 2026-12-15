@@ -21,7 +21,7 @@ export function HarnessFormPage(): ReactElement {
     <Page title="New AI setup">
       <p className="text-sm text-muted-foreground">
         A{' '}
-        <Term exact="Harness version" note="An Agent is a Model playing with one of them.">
+        <Term exact="Harness version" note="An agent is a model playing with one of them.">
           setup
         </Term>{' '}
         is everything a model is given: its prompt, its tools and its limits.

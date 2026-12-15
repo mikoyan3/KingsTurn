@@ -53,6 +53,6 @@ export function offeredToolsText({
   tools,
 }: Readonly<{ tool_set: string; tools: readonly string[] }>): string {
   return tool_set === CUSTOM_TOOL_SET
-    ? `Custom Tools: ${tools.map(toolName).join(', ')}`
+    ? `Custom tools: ${tools.map(toolName).join(', ')}`
     : `Tool set ${tool_set}`
 }

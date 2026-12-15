@@ -27,7 +27,7 @@ export function HarnessesPage(): ReactElement {
     >
       <p className="text-sm text-muted-foreground">
         An{' '}
-        <Term exact="Harness version" note="An Agent is a Model playing with one of them.">
+        <Term exact="Harness version" note="An agent is a model playing with one of them.">
           AI setup
         </Term>{' '}
         is everything a model is given besides the position: its prompt, its tools and its limits. A

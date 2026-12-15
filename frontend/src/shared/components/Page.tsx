@@ -26,7 +26,8 @@ export function Page({
     subtitle === undefined ? (
       h1
     ) : (
-      <div className="flex min-w-0 flex-col gap-1">
+      // Final mix's subtitle: 6px under the title and 16px over the first block (#264).
+      <div className="-mb-1 flex min-w-0 flex-col gap-1.5">
         {h1}
         <p className="text-sm text-muted-foreground">{subtitle}</p>
       </div>

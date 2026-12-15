@@ -54,7 +54,7 @@ describe('Experiment detail', () => {
   it('lists the Games, each linking to the Game viewer', async () => {
     openBaseline('/games')
 
-    await screen.findByRole('form', { name: 'Queue Game pairs' })
+    await screen.findByRole('form', { name: 'Queue game pairs' })
 
     const links = await screen.findAllByRole('link', { name: /^Game \d+$/ })
     expect(links.map((link) => link.getAttribute('href'))).toEqual(
@@ -67,20 +67,20 @@ describe('Experiment detail', () => {
     const requests = recordRequests()
     openBaseline('/games')
     const user = userEvent.setup()
-    await screen.findByRole('form', { name: 'Queue Game pairs' })
+    await screen.findByRole('form', { name: 'Queue game pairs' })
 
     const pairs = screen.getByLabelText('Game pairs per pairing')
     await user.clear(pairs)
     await user.type(pairs, '3')
-    await user.selectOptions(screen.getByLabelText('Pairings'), 'Two Agents')
-    await user.selectOptions(screen.getByLabelText('First Agent'), WHITE.name)
-    await user.selectOptions(screen.getByLabelText('Second Agent'), BLACK.name)
+    await user.selectOptions(screen.getByLabelText('Pairings'), 'Two agents')
+    await user.selectOptions(screen.getByLabelText('First agent'), WHITE.name)
+    await user.selectOptions(screen.getByLabelText('Second agent'), BLACK.name)
     expect(await screen.findByRole('status', { name: 'Pre-start estimate' })).toHaveTextContent(
       '2 games: about $1.23',
     )
-    await user.click(screen.getByRole('button', { name: 'Queue Game pairs' }))
+    await user.click(screen.getByRole('button', { name: 'Queue game pairs' }))
 
-    expect(await screen.findByText('Queued 2 Games.')).toBeInTheDocument()
+    expect(await screen.findByText('Queued 2 games.')).toBeInTheDocument()
     expect(queued).toEqual([{ pairs: 3, agent_ids: [WHITE.id, BLACK.id] }])
     expect(
       requests.filter((r) => r === `GET /api/experiments/${baseline.id}/games`).length,
@@ -91,11 +91,11 @@ describe('Experiment detail', () => {
     const queued = acceptQueueing()
     openBaseline('/games')
     const user = userEvent.setup()
-    await screen.findByRole('form', { name: 'Queue Game pairs' })
+    await screen.findByRole('form', { name: 'Queue game pairs' })
 
-    await user.click(screen.getByRole('button', { name: 'Queue Game pairs' }))
+    await user.click(screen.getByRole('button', { name: 'Queue game pairs' }))
 
-    await screen.findByText('Queued 2 Games.')
+    await screen.findByText('Queued 2 games.')
     expect(queued).toEqual([{ pairs: 1 }])
   })
 
@@ -105,7 +105,7 @@ describe('Experiment detail', () => {
       vi.useRealTimers()
     })
     openBaseline('/games')
-    await screen.findByRole('form', { name: 'Queue Game pairs' })
+    await screen.findByRole('form', { name: 'Queue game pairs' })
     await screen.findByRole('list', { name: 'Mini matches' })
     const requests = recordRequests()
 
@@ -120,11 +120,11 @@ describe('Experiment detail', () => {
   it('does not offer to queue Game pairs in an Experiment of one Agent', async () => {
     window.history.pushState({}, '', `/experiments/${fresh.id}/games`)
     render(<App queryClient={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
-    await screen.findByRole('form', { name: 'Queue Game pairs' })
+    await screen.findByRole('form', { name: 'Queue game pairs' })
 
-    expect(screen.getByRole('button', { name: 'Queue Game pairs' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Queue game pairs' })).toBeDisabled()
     expect(screen.getByRole('status', { name: 'Pre-start estimate' })).toHaveTextContent(
-      'Game pairs need two different Agents',
+      'Game pairs need two different agents',
     )
   })
 })

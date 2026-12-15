@@ -58,7 +58,7 @@ export function HarnessPreviewPanel({ draft }: Readonly<{ draft: HarnessDraft }>
           <p className="text-xs text-muted-foreground">
             {shown.function_names.length > 0
               ? `Function definitions sent: ${shown.function_names.join(', ')}.`
-              : 'No function definitions are sent under text: the Tools are described in the system prompt.'}
+              : 'No function definitions are sent under text: the tools are described in the system prompt.'}
           </p>
         </section>
       )}

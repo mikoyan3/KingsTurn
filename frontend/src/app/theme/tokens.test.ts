@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import themeCss from '@/index.css?raw'
+import { STRONGEST_TINT_PERCENT } from '@/features/experiments'
 
 /** The variables a theme block of `index.css` defines (`:root` is light, `.dark` dark). */
 function variables(selector: ':root' | '.dark'): string[] {
@@ -30,6 +31,73 @@ function luminance(hex: string): number {
 function contrast(a: string, b: string): number {
   const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x)
   return ((light ?? 0) + 0.05) / ((dark ?? 0) + 0.05)
+}
+
+/** An sRGB colour, each channel 0–1, with its alpha. */
+type Rgba = readonly [r: number, g: number, b: number, a: number]
+
+/** `#rrggbb`, `#rrggbbaa` or `oklch(l c h / a%)` as sRGB, the two forms `index.css` writes. */
+function parseColour(value: string): Rgba {
+  if (value.startsWith('#')) {
+    const [r = 0, g = 0, b = 0, a = 255] = [1, 3, 5, 7].map((start) =>
+      start < value.length ? Number.parseInt(value.slice(start, start + 2), 16) : 255,
+    )
+    return [r / 255, g / 255, b / 255, a / 255]
+  }
+  const match = /oklch\(\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*(?:\/\s*([\d.]+)%)?\s*\)/.exec(value)
+  if (!match) throw new Error(`not a colour this test reads: ${value}`)
+  // Without `/ a%` the alpha group is empty: an opaque colour.
+  const [l, c, h, alpha] = match.slice(1).map((part) => (part ? Number(part) : 100))
+  const hue = ((h ?? 0) * Math.PI) / 180
+  const [a, b] = [(c ?? 0) * Math.cos(hue), (c ?? 0) * Math.sin(hue)]
+  const lightness = l ?? 0
+  const lms = [
+    lightness + 0.396_337_777_4 * a + 0.215_803_757_3 * b,
+    lightness - 0.105_561_345_8 * a - 0.063_854_172_8 * b,
+    lightness - 0.089_484_177_5 * a - 1.291_485_548 * b,
+  ].map((v) => v ** 3)
+  const [L = 0, M = 0, S = 0] = lms
+  const linear = [
+    4.076_741_662_1 * L - 3.307_711_591_3 * M + 0.230_969_929_2 * S,
+    -1.268_438_004_6 * L + 2.609_757_401_1 * M - 0.341_319_396_5 * S,
+    -0.004_196_086_3 * L - 0.703_418_614_7 * M + 1.707_614_701 * S,
+  ]
+  const [r = 0, g = 0, bl = 0] = linear.map((v) => {
+    const clamped = Math.min(1, Math.max(0, v))
+    return clamped <= 0.003_130_8 ? 12.92 * clamped : 1.055 * clamped ** (1 / 2.4) - 0.055
+  })
+  return [r, g, bl, (alpha ?? 100) / 100]
+}
+
+/** `top` laid over the opaque `bottom`, as the browser composites (in sRGB). */
+function over(top: Rgba, bottom: string): string {
+  const [r, g, b] = [0, 1, 2].map((i) => {
+    const under = parseColour(bottom)[i] ?? 0
+    return Math.round(((top[i] ?? 0) * top[3] + under * (1 - top[3])) * 255)
+  })
+  return `#${[r, g, b].map((v) => (v ?? 0).toString(16).padStart(2, '0')).join('')}`
+}
+
+/** A token's value in a theme: the dark block's own, else the light block's (written once). */
+function token(theme: ':root' | '.dark', name: string): string {
+  const value = values(theme).get(name) ?? values(':root').get(name)
+  if (value === undefined) throw new Error(`no ${name}`)
+  return value
+}
+
+/**
+ * What a glass panel shows behind its content, at the three places that matter for contrast: the
+ * plain page and the middle of each glow at full strength (a leaning glow, #263), as `index.css`'s
+ * contrast notes measure it.
+ */
+function panelBackgrounds(theme: ':root' | '.dark'): string[] {
+  const page = token(theme, '--background')
+  const panel = parseColour(token(theme, '--glass-panel'))
+  return [
+    page,
+    over(parseColour(token(theme, '--glow-start')), page),
+    over(parseColour(token(theme, '--glow-end')), page),
+  ].map((behind) => over(panel, behind))
 }
 
 /** The Model fills of research design §33.5: a fill and its text, then a second Agent's. */
@@ -67,6 +135,50 @@ describe('Model fills (research design §33.5)', () => {
       expect(contrast(tintFill, tintText)).toBeGreaterThanOrEqual(4.5)
     },
   )
+})
+
+// The final check (#264): every colour pair added for Final mix after #251, in both themes, at 4.5:1
+// for text and 3:1 for marks (research design §33.13), against the worst place behind it.
+describe('contrast of the colours added for Final mix (#264)', () => {
+  const THEMES = [':root', '.dark'] as const
+
+  it('keeps the Game viewer’s own text at 4.5:1 on its fills', () => {
+    const middle = token(':root', '--scoreboard-middle')
+    expect(contrast(token(':root', '--scoreboard-middle-text'), middle)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(token(':root', '--scoreboard-middle-muted'), middle)).toBeGreaterThanOrEqual(
+      4.5,
+    )
+    expect(
+      contrast(token(':root', '--lane-piece-text'), token(':root', '--lane-piece')),
+    ).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it.each(THEMES)('%s: an illegal try (steps and strip) is a 3:1 mark on a panel', (theme) => {
+    for (const behind of panelBackgrounds(theme)) {
+      expect(contrast(token(theme, '--illegal-try'), behind), behind).toBeGreaterThanOrEqual(3)
+    }
+  })
+
+  it.each(THEMES)('%s: a changed Tool’s mark is 3:1 on a panel', (theme) => {
+    for (const behind of panelBackgrounds(theme)) {
+      expect(contrast(token(theme, '--changed-mark'), behind), behind).toBeGreaterThanOrEqual(3)
+    }
+  })
+
+  it.each(THEMES)('%s: the busiest tool-use cell keeps its number at 4.5:1', (theme) => {
+    // The busiest cell is the strongest tint ToolUseHeatmap draws.
+    const heatmap = parseColour(token(theme, '--heatmap'))
+    for (const behind of panelBackgrounds(theme)) {
+      const cell = over([heatmap[0], heatmap[1], heatmap[2], STRONGEST_TINT_PERCENT / 100], behind)
+      expect(contrast(token(theme, '--foreground'), cell), cell).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  it.each(THEMES)('%s: the current Move in the drawer keeps the text at 4.5:1', (theme) => {
+    const drawer = over(parseColour(token(theme, '--drawer')), token(theme, '--background'))
+    const current = over(parseColour(token(theme, '--move-current')), drawer)
+    expect(contrast(token(theme, '--foreground'), current)).toBeGreaterThanOrEqual(4.5)
+  })
 })
 
 describe('Final mix controls (research design §33.4, §33.13)', () => {
@@ -154,7 +266,6 @@ describe('theme tokens', () => {
       '--board-piece-black',
       '--board-best-arrow',
       // The Game viewer's own colours (#254): marks on fills or white, not on the page.
-      '--illegal-try',
       '--lane-piece',
       '--lane-piece-text',
       '--scoreboard-middle',

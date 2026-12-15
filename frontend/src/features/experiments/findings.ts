@@ -222,11 +222,11 @@ export function qualityTitle(
 export function blundersTitle({ agents }: Experiment, results: ExperimentResults): string {
   const { leaderboard, games_awaiting_evaluation: awaiting } = results
   const blunders = comparison(leaderboard, (row) => row.blunders_per_100_moves, EVEN_RATE_GAP)
-  if (!blunders) return 'How good the Moves are'
+  if (!blunders) return 'How good the moves are'
   // As in `qualityTitle`: all waiting Games may be these two's.
   const judged = blunders.games - awaiting
   if (leaderboard.every((row) => row.blunders_per_100_moves === 0)) {
-    return withCare('No Blunders', judged)
+    return withCare('No blunders', judged)
   }
   return withCare(
     blunders.leader
@@ -246,12 +246,12 @@ export function steadinessTitle(
     EVEN_SPREAD_GAP,
     ({ accuracies }) => accuracies.length,
   )
-  if (!steadiness) return 'How Accuracy varies from Game to Game'
+  if (!steadiness) return 'How accuracy varies from game to game'
   if (!steadiness.leader) {
-    return withCare('The Agents are about equally steady', steadiness.games)
+    return withCare('The agents are about equally steady', steadiness.games)
   }
   const steadier = agents.length > 2 ? 'the steadiest' : 'steadier'
-  return withCare(`${steadiness.leader.name} is ${steadier} from Game to Game`, steadiness.games)
+  return withCare(`${steadiness.leader.name} is ${steadier} from game to game`, steadiness.games)
 }
 
 function standardDeviation(values: readonly number[]): number {

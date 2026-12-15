@@ -411,7 +411,7 @@ describe('Game viewer', () => {
 
     expect(
       await screen.findByText(
-        'Could not load the game: There is no Game with this ID. Check the link.',
+        'Could not load the game: There is no game with this ID. Check the link.',
       ),
     ).toBeInTheDocument()
   })

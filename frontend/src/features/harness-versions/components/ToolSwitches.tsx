@@ -50,7 +50,7 @@ export function ToolSwitches({
       </div>
       {error ? (
         <p role="alert" className="text-sm text-destructive">
-          {`The Tools could not be loaded: ${error.message} This setup keeps its Tools: ${chosen.map(toolName).join(', ')}.`}
+          {`The tools could not be loaded: ${error.message} This setup keeps its tools: ${chosen.map(toolName).join(', ')}.`}
         </p>
       ) : tools.data && presets.data ? (
         <>
@@ -152,7 +152,7 @@ function ToolList({
       </ul>
       <details className="text-sm">
         <summary className="w-fit cursor-pointer text-muted-foreground">
-          What the model is told about these Tools
+          What the model is told about these tools
         </summary>
         <ul className="mt-2 flex flex-col gap-1 text-xs text-muted-foreground">
           {served
@@ -168,7 +168,11 @@ function ToolList({
   )
 }
 
-/** A row with a 1px line above it, and a 3px mark at its left when the Tool was changed. */
+/**
+ * A row with a 1px line above it, 8px above and below its words, and a 3px bar just outside its
+ * left edge (in the pane's padding, 7px short of its top and bottom) when the Tool was changed:
+ * Final mix's `.tool` and `.tool.chg`, the same shadow (#264).
+ */
 function ToolRow({
   isChanged,
   children,
@@ -176,8 +180,8 @@ function ToolRow({
   return (
     <li
       className={cn(
-        'flex items-start gap-3 border-t py-3 pl-3',
-        isChanged && 'border-l-3 border-l-changed-mark',
+        'flex items-center gap-3.5 border-t py-2',
+        isChanged && 'shadow-[-10px_0_0_-7px_var(--color-changed-mark)]',
       )}
     >
       {children}
@@ -233,7 +237,7 @@ function ToolSwitch({
         checked={isOn}
         onCheckedChange={onToggle}
         aria-describedby={changedFrom === null ? descriptionId : `${descriptionId} ${changedId}`}
-        className="mt-0.5 ml-auto shrink-0"
+        className="ml-auto shrink-0"
       />
     </ToolRow>
   )
