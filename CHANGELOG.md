@@ -7,6 +7,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- AI setups can be built from zero (#261, research design §33.20): "New AI setup" opens `/harnesses/new` filled with
+  starting values the API serves (`GET /api/harness-versions/starting-values`: a neutral prompt, the standard Turn
+  message template, `text`, "Move only", no Explanation, the provider's default randomness and the default Turn
+  budget). The side pane is "This setup", a summary with no change count or warning, and asks "Why this setup?".
+  `based_on_id` is optional on `POST /api/harness-versions`; without it the version is the root of a new lineage.
 - AI setups as a list page and Final mix's three-pane form (#260, research design §33.10, §33.19): `/harnesses` has
   the list, the comparison and the main button "New AI setup"; "New version from this" opens
   `/harnesses/new?from=<id>`. The form pane has Name, Prompt, "Ask for an explanation", a Randomness slider and a

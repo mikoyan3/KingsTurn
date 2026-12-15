@@ -1,7 +1,9 @@
-"""Harness versions: list, read, make a new version from an existing one, preview, diff, export.
+"""Harness versions: list, read, make a new version from an existing one or from zero, preview,
+diff, export.
 
 A stored Harness version never changes (ADR-0006): there is no update or delete. A change is a new
-version made from an existing one, with a required "what changed and why" note (#28).
+version made from an existing one, with a required "what changed and why" note (#28). A version
+built from zero starts from served starting values and is the root of a new lineage (#261).
 """
 
 import re
@@ -15,13 +17,14 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from kingsturn.adapters.http import problems
 from kingsturn.adapters.http.dependencies import ClockDep, HarnessVersionsDep, ToolServerDep
-from kingsturn.adapters.http.game_responses import HarnessVersionResponse
+from kingsturn.adapters.http.game_responses import HarnessVersionResponse, TurnBudgetResponse
 from kingsturn.adapters.http.pages import CursorQuery, LimitQuery, fetch_size, page
 from kingsturn.adapters.http.problems import problem_responses
 from kingsturn.application.harness_versions import (
     UnknownHarnessVersion,
     create_harness_version,
     preview_harness_version,
+    starting_values,
     tools_of_draft,
 )
 from kingsturn.application.ports.harness_versions import (
@@ -101,6 +104,46 @@ def list_harness_versions(
         response=response,
     )
     return [HarnessVersionEntryResponse.of_entry(entry) for entry in entries]
+
+
+class HarnessDraftResponse(BaseModel):
+    """A Harness version's whole configuration as the form edits it, before it is stored."""
+
+    name: str
+    system_prompt: str
+    turn_message_template: str
+    no_tool_call_reminder: str
+    tools: list[str]
+    tool_call_protocol: Literal["native", "text"]
+    temperature: float | None
+    reasoning_effort: Literal["low", "medium", "high"] | None
+    turn_budget: TurnBudgetResponse
+    explanation_sentence_version: Literal[1] | None
+
+
+# Declared before ``/harness-versions/{version_id}``, which would otherwise take its path.
+@router.get("/harness-versions/starting-values")
+def get_starting_values() -> HarnessDraftResponse:
+    """What a setup built from zero starts with (research design §33.20).
+
+    A short neutral system prompt, the standard Turn message template with its four placeholders,
+    the `text` protocol, the "Move only" Tools (`bare`), no Explanation, the provider's default
+    temperature (`null`) and the default Turn budget. They pass the preview as they are; send them,
+    changed, with a note and no `based_on_id` to store a new version.
+    """
+    start = starting_values()
+    return HarnessDraftResponse(
+        name=start.name,
+        system_prompt=start.system_prompt,
+        turn_message_template=start.turn_message_template,
+        no_tool_call_reminder=start.no_tool_call_reminder,
+        tools=list(start.tools),
+        tool_call_protocol=start.tool_call_protocol.value,
+        temperature=start.temperature,
+        reasoning_effort=start.reasoning_effort,
+        turn_budget=TurnBudgetResponse.of(start.turn_budget),
+        explanation_sentence_version=None,
+    )
 
 
 def _entry(versions: HarnessVersionRepository, version_id: UUID) -> HarnessVersionEntry:
@@ -270,11 +313,18 @@ class HarnessDraftRequest(BaseModel):
 class NewHarnessVersionRequest(HarnessDraftRequest):
     """A new version made from an existing one: its configuration and why it changed."""
 
-    based_on_id: UUID = Field(description="The version this one was made from.")
+    based_on_id: UUID | None = Field(
+        default=None,
+        description="The version this one was made from; `null` or left out for a setup built "
+        "from zero, the root of a new lineage (research design §33.20).",
+    )
     change_note: Annotated[
         str,
         StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_CHANGE_NOTE_CHARS),
-    ] = Field(description="What changed and why. Required, not blank; stored stripped.")
+    ] = Field(
+        description="What changed and why, or for a setup from zero why it is built this way. "
+        "Required, not blank; stored stripped."
+    )
 
 
 class HarnessPreviewResponse(BaseModel):
@@ -327,6 +377,10 @@ async def new_harness_version(
     now: ClockDep,
 ) -> HarnessVersionEntryResponse:
     """Store a new Harness version made from an existing one; the existing one never changes.
+
+    Without ``based_on_id`` the version is built from zero (start from
+    ``GET /api/harness-versions/starting-values``): it is the root of a new lineage, and its note
+    says why it is built this way.
 
     422 without a change note or for a draft that preview refuses, 404 if ``based_on_id`` names
     no version, 409 if the name is taken.

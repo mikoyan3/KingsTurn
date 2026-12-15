@@ -17,14 +17,13 @@ import { Label } from '@/shared/ui/label.tsx'
 import { NativeSelect, NativeSelectOption } from '@/shared/ui/native-select.tsx'
 import { Switch } from '@/shared/ui/switch.tsx'
 import { Textarea } from '@/shared/ui/textarea.tsx'
-import { changesFrom } from '../changes.ts'
+import { type Change, changesFrom } from '../changes.ts'
 import {
   BUDGET_KEYS,
   MAX_LENGTH,
   TEMPERATURE_RANGE,
   budgetText,
   checkNewVersion,
-  draftFrom,
   EXPLANATION_SENTENCE_VERSION,
   numberIn,
 } from '../draft.ts'
@@ -32,6 +31,7 @@ import { FIELD_LABELS } from '../fieldLabels.ts'
 import { ChangesPanel } from './ChangesPanel.tsx'
 import { ExplanationSwitch } from './ExplanationSwitch.tsx'
 import { HarnessPreviewPanel } from './HarnessPreviewPanel.tsx'
+import { SetupSummaryPanel } from './SetupSummaryPanel.tsx'
 import { ToolSwitches } from './ToolSwitches.tsx'
 
 const { tool_call_protocol: zProtocol, reasoning_effort: zReasoningEffort } =
@@ -87,9 +87,13 @@ function Field({
   )
 }
 
-/** Why "Save AI setup" is off, in words; `null` when it is on. */
-function saveBlockedBy(changeCount: number, note: string): string | null {
+/**
+ * Why "Save AI setup" is off, in words; `null` when it is on. A setup built from zero has no source
+ * (`changeCount` is `null`): only its note is needed.
+ */
+function saveBlockedBy(changeCount: number | null, note: string): string | null {
   const noNote = note.trim() === ''
+  if (changeCount === null) return noNote ? 'Write why first.' : null
   if (changeCount === 0 && noNote) return 'Change something and write why first.'
   if (changeCount === 0) return 'Change something first.'
   if (noNote) return 'Write why first.'
@@ -97,26 +101,29 @@ function saveBlockedBy(changeCount: number, note: string): string | null {
 }
 
 /**
- * Final mix's AI setup form in three panes (product design §7, research design §33.10, §33.19): the
- * form, the Tools, and "What you changed" with the required Change note, the preview and the
- * buttons. It starts from `source`, which never changes. Saving checks the fields with the API
- * contract's schema and shows what is wrong at each field (opening "Technical details" when the
- * field is there); then it stores a new version. Save is off until something changed and the note
- * is written, and says why under it.
+ * Final mix's AI setup form in three panes (product design §7, research design §33.10, §33.19,
+ * §33.20): the form, the Tools, and a side pane with the required Change note, the preview and the
+ * buttons. Made from `source` (which never changes), the side pane is "What you changed" and Save is
+ * off until something changed; built from zero (`source` is `null`, the form starts from `start`)
+ * it is "This setup", a summary, and the note is "Why this setup?". Saving checks the fields with
+ * the API contract's schema and shows what is wrong at each field (opening "Technical details" when
+ * the field is there); then it stores a new version. Save says under it why it is off.
  */
 export function HarnessVersionForm({
+  start,
   source,
   onSaved,
   onCancel,
 }: Readonly<{
-  source: HarnessVersion
+  start: HarnessDraft
+  source: HarnessVersion | null
   onSaved: (saved: HarnessVersion) => void
   onCancel: () => void
 }>): ReactElement {
   // The draft holds the last valid number of each Turn budget limit (for the preview); `budget`
   // holds what is typed, so an emptied field stays empty instead of becoming 0.
-  const [draft, setDraft] = useState<HarnessDraft>(() => draftFrom(source))
-  const [budget, setBudget] = useState(() => budgetText(source.turn_budget))
+  const [draft, setDraft] = useState<HarnessDraft>(start)
+  const [budget, setBudget] = useState(() => budgetText(start.turn_budget))
   const [note, setNote] = useState('')
   const [technicalOpen, setTechnicalOpen] = useState(false)
   // Problems show from the first save on, and update as the fields change.
@@ -126,9 +133,9 @@ export function HarnessVersionForm({
   const noteHintId = useId()
   const saveReasonId = useId()
   const technicalId = useId()
-  const checked = checkNewVersion(draft, budget, source.id, note)
-  const changes = changesFrom(source, draft, budget)
-  const blockedBy = saveBlockedBy(changes.length, note)
+  const checked = checkNewVersion(draft, budget, source?.id ?? null, note)
+  const changes = source === null ? null : changesFrom(source, draft, budget)
+  const blockedBy = saveBlockedBy(changes?.length ?? null, note)
   /** What is wrong with the field at `path`: by the contract's schema, else as the API refused it. */
   const problem = (path: string): string | undefined =>
     (saveTried && !checked.ok ? checked.problems.get(path) : undefined) ??
@@ -166,7 +173,7 @@ export function HarnessVersionForm({
 
   return (
     <form
-      aria-label={`New version from ${source.name}`}
+      aria-label={source === null ? 'New AI setup' : `New version from ${source.name}`}
       onSubmit={save}
       noValidate
       className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)_310px]"
@@ -255,14 +262,15 @@ export function HarnessVersionForm({
       </div>
       <ToolSwitches
         chosen={draft.tools}
-        before={source.tools}
-        sourceName={source.name}
+        source={source}
         onChange={(tools) => set('tools', tools)}
       />
       <div className="min-w-0 lg:sticky lg:top-24">
-        <ChangesPanel sourceName={source.name} changes={changes}>
+        <SidePane source={source} changes={changes} draft={draft}>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor={noteId}>Why this change?</Label>
+            <Label htmlFor={noteId}>
+              {source === null ? 'Why this setup?' : 'Why this change?'}
+            </Label>
             <Textarea
               id={noteId}
               rows={3}
@@ -315,9 +323,30 @@ export function HarnessVersionForm({
               Cancel
             </Button>
           </div>
-        </ChangesPanel>
+        </SidePane>
       </div>
     </form>
+  )
+}
+
+/** "What you changed" for a version made from `source`, else "This setup" (§33.20). */
+function SidePane({
+  source,
+  changes,
+  draft,
+  children,
+}: Readonly<{
+  source: HarnessVersion | null
+  changes: readonly Change[] | null
+  draft: HarnessDraft
+  children: ReactNode
+}>) {
+  return source === null || changes === null ? (
+    <SetupSummaryPanel draft={draft}>{children}</SetupSummaryPanel>
+  ) : (
+    <ChangesPanel sourceName={source.name} changes={changes}>
+      {children}
+    </ChangesPanel>
   )
 }
 

@@ -10,12 +10,14 @@ import { z } from 'zod'
 import { getJson, sendJson } from '@/shared/api/client.ts'
 import {
   zHarnessDiffResponse,
+  zHarnessDraftResponse,
   zHarnessPreviewResponse,
   zHarnessVersionEntryResponse,
   zOfferableToolResponse,
   zToolSetResponse,
   type DiffRowResponse,
   type HarnessDiffResponse,
+  type HarnessDraftResponse,
   type HarnessDraftRequest,
   type HarnessPreviewResponse,
   type HarnessVersionEntryResponse,
@@ -36,8 +38,13 @@ export type HarnessDraft = HarnessDraftRequest
  * the version it was made from (`null` for a first version), `change_note` what changed and why.
  */
 export type HarnessVersion = HarnessVersionEntryResponse
-/** A new version made from an existing one (`POST /api/harness-versions`). */
+/**
+ * A new version (`POST /api/harness-versions`): made from an existing one, or from zero without
+ * `based_on_id`.
+ */
 export type NewHarnessVersion = NewHarnessVersionRequest
+/** What a setup built from zero starts with (`GET /api/harness-versions/starting-values`). */
+export type StartingValues = HarnessDraftResponse
 /**
  * What a Model would receive in the sample position (`POST /api/harness-versions/preview`);
  * `function_names` is empty under the `text` protocol.
@@ -60,6 +67,16 @@ export function useHarnessVersions(): UseQueryResult<readonly HarnessVersion[]> 
   return useQuery({
     queryKey: VERSIONS_KEY,
     queryFn: ({ signal }) => getJson('/api/harness-versions', zHarnessVersions, signal),
+  })
+}
+
+/** The starting values of a setup built from zero (research design §33.20). */
+export function useStartingValues(): UseQueryResult<StartingValues> {
+  return useQuery({
+    // Not under VERSIONS_KEY: saving a version does not change them.
+    queryKey: ['harness-starting-values'],
+    queryFn: ({ signal }) =>
+      getJson('/api/harness-versions/starting-values', zHarnessDraftResponse, signal),
   })
 }
 
@@ -96,7 +113,7 @@ export function usePreviewHarness(): UseMutationResult<HarnessPreview, Error, Ha
   })
 }
 
-/** Store a new version made from an existing one, then re-read the list. */
+/** Store a new version, made from an existing one or from zero, then re-read the list. */
 export function useCreateHarnessVersion(): UseMutationResult<
   HarnessVersion,
   Error,

@@ -18,6 +18,34 @@ Entry template:
 
 ---
 
+## 2026-12-15 — AI setups from zero (#261, spec #207)
+
+**Built:** `based_on_id` became optional on `POST /api/harness-versions`, and `GET /api/harness-versions/starting-values`
+serves what a new setup starts with. "New AI setup" now opens the three-pane form filled with those values, with
+"This setup" (a four-row summary) where "What you changed" was and the note "Why this setup?". Product design §11.28
+and research design §33.20's as-built note have the details; the values are in `experiments.md`.
+
+**Why this way:** storage already allowed a root version (the seeded `native-bare-v1`), so only the request and the
+form needed to change. The starting values come from the API so the frontend keeps no second copy of the defaults,
+and one form with two side panes keeps every check and the preview the same for both ways in.
+
+**Surprises / problems:**
+
+- **"The default temperature" was not defined anywhere.** The Turn budget has domain defaults; the temperature does
+  not. `null`, the provider's default, is the only value that makes no choice for the researcher, so it was used and
+  written down (§33.20's as-built note).
+- **The starting values need a name.** The preview and the form both refuse an empty one, so the values carry
+  `new-setup-v1` and the researcher renames it.
+- **Route order matters.** `/harness-versions/starting-values` is declared before `/harness-versions/{version_id}`,
+  which would otherwise take the path and refuse it as a bad id.
+
+**AI-assisted development notes:** `/implement` with `/tdd`: four HTTP API tests and six rendered-app tests were red
+first, then green. The Tools pane's `before`/`sourceName` became one optional `source`, so "no source, no marks"
+follows from the type.
+
+**Open questions:** whether a setup from zero should suggest a name from its choices (e.g. `text-bare-v1`) instead of
+`new-setup-v1`.
+
 ## 2026-12-15 — AI setups: the list page and the three-pane form (#260, spec #207)
 
 **Built:** the AI setups split over two addresses: `/harnesses` keeps the list and the comparison with "New AI setup"

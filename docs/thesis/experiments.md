@@ -561,6 +561,25 @@ explained, and the entry for it here should quote it.
 | `native-bare-v2` | `native-bare-v1` | Raised the Illegal move attempt limit from 3 to 5, and the system prompt with it, for the baseline. |
 
 The two seeded notes were written after the fact by migration `0013`, from the seed's own description.
+
+**Built from zero (2026-12-15, #261, research design §33.20).** A version can also be built without a source: it is
+the root of a new lineage ("(first)" in the table above) and its Change note says why it is built this way. The form
+starts from `GET /api/harness-versions/starting-values` (`starting_values()` in
+`backend/src/kingsturn/application/harness_versions.py`); a version made from them records only what was saved, never
+that it started there, so a change to these values changes no stored version.
+
+| Field | Starting value |
+| --- | --- |
+| Name | `new-setup-v1` |
+| System prompt | `You are playing a game of chess.` / `On each turn you are told the position. Choose one legal move and submit it.` (two lines) |
+| Turn message template | `Position (FEN): {fen}` / `You play {side_to_move}. It is move {move_number}.` / `Your opponent's last move: {opponent_last_move}.` (three lines) |
+| No-tool-call reminder | `You did not call a tool. Submit your move with the submit_move tool.` |
+| Tools | `bare` (`submit_move`) |
+| Tool-call protocol | `text` |
+| Temperature | `null` (the provider's default) |
+| Reasoning effort | `null` (not sent) |
+| Turn budget | the defaults (below) |
+| Explanation | none |
 A version can be downloaded as JSON (`GET /api/harness-versions/{id}/export`) for the reproducibility
 appendix; the file's `format` field is `kingsturn.harness-version/3`, and any change to its shape bumps it. Format 2
 (2026-12-12, #220) added `tools`, the list of Tools in the order they are offered. In format 1 the Tools are

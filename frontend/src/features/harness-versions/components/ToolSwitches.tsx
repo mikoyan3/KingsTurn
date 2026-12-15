@@ -1,12 +1,18 @@
 import { useId, type ReactElement } from 'react'
 import { type OfferableTool, type ToolSet, useToolSets, useTools } from '../api.ts'
-import { BASE_SETS, hasBase, presetOf, withBase, withTool } from '../draft.ts'
+import { BASE_SETS, hasBase, onCount, presetOf, withBase, withTool } from '../draft.ts'
 import { toolDescription } from '../toolDescriptions.ts'
 import { toolName } from '@/shared/lib/toolNames.ts'
 import { cn } from '@/shared/lib/utils.ts'
 import { Button } from '@/shared/ui/button.tsx'
 import { Label } from '@/shared/ui/label.tsx'
 import { Switch } from '@/shared/ui/switch.tsx'
+
+/** The setup a new one is made from: its name and the Tools it offers. */
+interface Source {
+  readonly name: string
+  readonly tools: readonly string[]
+}
 
 interface Choice {
   /** The names of the Tools that are switched on. */
@@ -17,15 +23,15 @@ interface Choice {
 /**
  * Final mix's Tools pane (#220, ADR-0036, research design §33.10, §33.19): how many Tools are on,
  * three buttons for the base sets, a line naming the preset the choice equals, and a switch at the
- * right of each optional Tool. "Play a move" is always on. A Tool switched away from `before` (the
- * setup this one starts from) has a mark. While the lists load, or when they fail, the choice stays.
+ * right of each optional Tool. "Play a move" is always on. A Tool switched away from `source` (the
+ * setup this one starts from) has a mark; a setup built from zero (`null`) has none. While the
+ * lists load, or when they fail, the choice stays.
  */
 export function ToolSwitches({
   chosen,
-  before,
-  sourceName,
+  source,
   onChange,
-}: Readonly<Choice & { before: readonly string[]; sourceName: string }>): ReactElement {
+}: Readonly<Choice & { source: Source | null }>): ReactElement {
   const tools = useTools()
   const presets = useToolSets()
   const headingId = useId()
@@ -54,13 +60,7 @@ export function ToolSwitches({
             chosen={chosen}
             onChange={onChange}
           />
-          <ToolList
-            served={tools.data}
-            chosen={chosen}
-            before={before}
-            sourceName={sourceName}
-            onChange={onChange}
-          />
+          <ToolList served={tools.data} chosen={chosen} source={source} onChange={onChange} />
         </>
       ) : (
         <p role="status" className="text-sm text-muted-foreground">
@@ -69,11 +69,6 @@ export function ToolSwitches({
       )}
     </section>
   )
-}
-
-/** How many served Tools are on, counting those always offered. */
-function onCount(chosen: readonly string[], served: readonly OfferableTool[]): number {
-  return served.filter((tool) => tool.always_offered || chosen.includes(tool.name)).length
 }
 
 /** The base-set buttons, and the preset the whole choice equals or "Custom choice". */
@@ -116,17 +111,15 @@ function BaseSets({
 function ToolList({
   served,
   chosen,
-  before,
-  sourceName,
+  source,
   onChange,
-}: Readonly<
-  Choice & { served: readonly OfferableTool[]; before: readonly string[]; sourceName: string }
->) {
+}: Readonly<Choice & { served: readonly OfferableTool[]; source: Source | null }>) {
   const names = served.map(({ name }) => name)
   const toggle = (tool: string) => (isOn: boolean) => {
     onChange(withTool(chosen, tool, isOn, served))
   }
-  const changed = (tool: string) => chosen.includes(tool) !== before.includes(tool)
+  const changedFrom = (tool: string) =>
+    source !== null && chosen.includes(tool) !== source.tools.includes(tool) ? source.name : null
   return (
     <>
       <ul aria-label="Tools" className="flex flex-col">
@@ -139,7 +132,7 @@ function ToolList({
               name={tool.name}
               description={toolDescription(tool)}
               isOn={chosen.includes(tool.name)}
-              changedFrom={changed(tool.name) ? sourceName : null}
+              changedFrom={changedFrom(tool.name)}
               onToggle={toggle(tool.name)}
             />
           ),

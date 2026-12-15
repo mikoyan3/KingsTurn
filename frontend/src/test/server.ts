@@ -4,7 +4,7 @@ import { onTestFinished } from 'vitest'
 import { baseline, baselineGames, estimate, experiments } from './fixtures/experiments.ts'
 import { baselineResults } from './fixtures/results.ts'
 import { problem } from './fixtures/problems.ts'
-import { v1, v2 } from './fixtures/harnessVersions.ts'
+import { startingValues, v1, v2 } from './fixtures/harnessVersions.ts'
 import { healthy } from './fixtures/health.ts'
 import { lineup } from './fixtures/models.ts'
 import { idleQueue } from './fixtures/queue.ts'
@@ -47,6 +47,7 @@ export const defaultHandlers = [
   http.post('/api/experiments/estimate', () => HttpResponse.json(estimate)),
   http.post('/api/experiments/:id/game-pairs/estimate', () => HttpResponse.json(estimate)),
   http.get('/api/harness-versions', () => HttpResponse.json([v1, v2])),
+  http.get('/api/harness-versions/starting-values', () => HttpResponse.json(startingValues)),
   http.get('/api/models', () => HttpResponse.json(lineup)),
   http.get('/api/tool-sets', () => HttpResponse.json(toolSets)),
   http.get('/api/tools', () => HttpResponse.json(tools)),

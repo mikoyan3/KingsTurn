@@ -1524,7 +1524,7 @@
           "harness versions"
         ],
         "summary": "New Harness Version",
-        "description": "Store a new Harness version made from an existing one; the existing one never changes.\n\n422 without a change note or for a draft that preview refuses, 404 if ``based_on_id`` names\nno version, 409 if the name is taken.",
+        "description": "Store a new Harness version made from an existing one; the existing one never changes.\n\nWithout ``based_on_id`` the version is built from zero (start from\n``GET /api/harness-versions/starting-values``): it is the root of a new lineage, and its note\nsays why it is built this way.\n\n422 without a change note or for a draft that preview refuses, 404 if ``based_on_id`` names\nno version, 409 if the name is taken.",
         "operationId": "new_harness_version_api_harness_versions_post",
         "requestBody": {
           "required": true,
@@ -1590,6 +1590,28 @@
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/harness-versions/starting-values": {
+      "get": {
+        "tags": [
+          "harness versions"
+        ],
+        "summary": "Get Starting Values",
+        "description": "What a setup built from zero starts with (research design §33.20).\n\nA short neutral system prompt, the standard Turn message template with its four placeholders,\nthe `text` protocol, the \"Move only\" Tools (`bare`), no Explanation, the provider's default\ntemperature (`null`) and the default Turn budget. They pass the preview as they are; send them,\nchanged, with a note and no `based_on_id` to store a new version.",
+        "operationId": "get_starting_values_api_harness_versions_starting_values_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HarnessDraftResponse"
                 }
               }
             }
@@ -3331,6 +3353,98 @@
         "title": "HarnessDraftRequest",
         "description": "A Harness version's whole configuration, as the form sends it (for preview or saving)."
       },
+      "HarnessDraftResponse": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "system_prompt": {
+            "type": "string",
+            "title": "System Prompt"
+          },
+          "turn_message_template": {
+            "type": "string",
+            "title": "Turn Message Template"
+          },
+          "no_tool_call_reminder": {
+            "type": "string",
+            "title": "No Tool Call Reminder"
+          },
+          "tools": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tools"
+          },
+          "tool_call_protocol": {
+            "type": "string",
+            "enum": [
+              "native",
+              "text"
+            ],
+            "title": "Tool Call Protocol"
+          },
+          "temperature": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Temperature"
+          },
+          "reasoning_effort": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "low",
+                  "medium",
+                  "high"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reasoning Effort"
+          },
+          "turn_budget": {
+            "$ref": "#/components/schemas/TurnBudgetResponse"
+          },
+          "explanation_sentence_version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "const": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explanation Sentence Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "system_prompt",
+          "turn_message_template",
+          "no_tool_call_reminder",
+          "tools",
+          "tool_call_protocol",
+          "temperature",
+          "reasoning_effort",
+          "turn_budget",
+          "explanation_sentence_version"
+        ],
+        "title": "HarnessDraftResponse",
+        "description": "A Harness version's whole configuration as the form edits it, before it is stored."
+      },
       "HarnessPreviewResponse": {
         "properties": {
           "fen": {
@@ -4660,17 +4774,24 @@
             "description": "Ask for an Explanation with every Move by adding this Explanation sentence on its own line after the system prompt (#222, research design §29); `null` or left out: ask for none. Version 1 is `With each move, write one or two sentences explaining why you chose it.`"
           },
           "based_on_id": {
-            "type": "string",
-            "format": "uuid",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Based On Id",
-            "description": "The version this one was made from."
+            "description": "The version this one was made from; `null` or left out for a setup built from zero, the root of a new lineage (research design §33.20)."
           },
           "change_note": {
             "type": "string",
             "maxLength": 2000,
             "minLength": 1,
             "title": "Change Note",
-            "description": "What changed and why. Required, not blank; stored stripped."
+            "description": "What changed and why, or for a setup from zero why it is built this way. Required, not blank; stored stripped."
           }
         },
         "type": "object",
@@ -4684,7 +4805,6 @@
           "temperature",
           "reasoning_effort",
           "turn_budget",
-          "based_on_id",
           "change_note"
         ],
         "title": "NewHarnessVersionRequest",
