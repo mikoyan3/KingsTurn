@@ -12,7 +12,7 @@ import { tableRows } from '@/test/tableRows.ts'
 
 type Row = ExperimentResults['leaderboard'][number]
 
-const HEATMAP = 'Tool calls per Turn'
+const HEATMAP = 'Tool calls per turn'
 
 // The default handlers (`@/test/server.ts`) serve `baselineResults` for `baseline`, whose Agents
 // have these Tools: play a move, see the board, list legal moves.

@@ -51,13 +51,13 @@ export const gameColumns: DataTableColumns<MatchGame> = column.columns([
   column.accessor(endingWords, { id: 'ending', header: 'How it ended', enableSorting: false }),
   column.accessor((row) => formatDecimal(accuracyOf(row, 'white'), 1), {
     id: 'whiteAccuracy',
-    header: 'White’s Accuracy',
+    header: 'White’s accuracy',
     enableSorting: false,
     meta: NUMBER,
   }),
   column.accessor((row) => formatDecimal(accuracyOf(row, 'black'), 1), {
     id: 'blackAccuracy',
-    header: 'Black’s Accuracy',
+    header: 'Black’s accuracy',
     enableSorting: false,
     meta: NUMBER,
   }),

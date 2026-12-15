@@ -19,6 +19,10 @@ import {
  * the most calls per Turn this much stronger (`rgba(95,130,245, .1 + v × .4)`).
  */
 const TINT_PERCENT = { least: 10, range: 40 } as const
+
+/** The tint of the busiest cell, whose number must still read at 4.5:1 (tokens.test.ts, #264). */
+export const STRONGEST_TINT_PERCENT = TINT_PERCENT.least + TINT_PERCENT.range
+
 /** Calls per Turn below this would be rounded to 0.00, as if the Tool was never called. */
 const SMALLEST_SHOWN = 0.005
 
@@ -53,7 +57,7 @@ export function ToolUseHeatmap({
   )
   return (
     <Table
-      aria-label="Tool calls per Turn"
+      aria-label="Tool calls per turn"
       // Final mix's cells stand apart with round corners.
       className="border-separate border-spacing-[3px] [&_tr]:border-0"
     >

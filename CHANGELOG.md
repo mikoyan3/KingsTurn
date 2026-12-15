@@ -7,6 +7,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- The final check against Final mix (#264, research design §33.23, product design §11.31): every screen compared with
+  the prototype at 1440×900 and 1366×700 by measuring both, each row of the comparison marked done. Fixed: the AI setup
+  form's Tool rows (Final mix's 8px padding, the changed-Tool mark outside the row), the subtitle's spacing, the light
+  theme's illegal try (`#d93a3a`; Final mix's pink is 1.8:1 there at worst) and the last glossary capitals on screen, the API's
+  error sentences included. `tokens.test.ts` now measures every colour pair added for Final mix in both themes.
+
 - Final mix's motion (#263, research design §33.22, product design §11.30): the background glows lean toward the side
   whose Model is thinking (Game viewer and Home), a screen's blocks, tiles and Agent panels rise in one after another,
   advantage lines and the story of the Game draw themselves, and none of it moves under reduced motion. The glows

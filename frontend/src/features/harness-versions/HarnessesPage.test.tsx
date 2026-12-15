@@ -102,7 +102,7 @@ describe('AI setups list', () => {
     const list = await screen.findByRole('list', { name: 'AI setups' })
     const [first, second] = within(list).getAllByRole('listitem')
     expect(first).toHaveTextContent('Tool set bare')
-    expect(second).toHaveTextContent('Custom Tools: Play a move, Test a move')
+    expect(second).toHaveTextContent('Custom tools: Play a move, Test a move')
   })
 
   it('offers each version as a JSON download', async () => {

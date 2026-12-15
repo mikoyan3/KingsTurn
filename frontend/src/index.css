@@ -37,6 +37,13 @@
  *          white 19%: the knob carries the contrast)
  *   light  focus outline (#141833) 10.4:1; switch on and current-page ring (#b9400c) 3.3:1;
  *          switch off (black 50%) above 3:1
+ *
+ * Added after #251 (the final check, #264; tokens.test.ts recomputes these from the tokens, on a
+ * panel over the plain page and the middle of each glow at full strength):
+ *   both   scoreboard middle: text 17.4:1, muted 8.1:1; strip piece on its chip 5.7:1
+ *   dark   illegal try (#ff8a80) 3.8:1; changed-Tool mark 4.9:1
+ *   light  illegal try (#d93a3a) 3.6:1 (Final mix's pink was 1.8:1); changed-Tool mark 4.4:1
+ *   both   the busiest tool-use cell and the drawer's current Move keep the foreground above 4.5:1
  */
 
 @custom-variant dark (&:where(.dark, .dark *));
@@ -349,10 +356,12 @@
      Black's dark, as react-chessboard's pieces are. */
   --board-piece-white: #ffffff;
   --board-piece-black: #141833;
-  /* The Game viewer in Final mix's look (#254), the same in both themes: an illegal try in the steps
-     and the strip; the piece of a strip lane; the scoreboard's white middle and its text; the white
-     dot of a Move on the timeline and of the turning point on the story. */
-  --illegal-try: #ff8a80;
+  /* The Game viewer in Final mix's look (#254), the same in both themes: the piece of a strip lane;
+     the scoreboard's white middle and its text; the white dot of a Move on the timeline and of the
+     turning point on the story (ringed in the Model's colour, which carries its contrast in light).
+     An illegal try in the steps and the strip is the exception: Final mix's pink in dark, a deeper
+     red here, as the pink is 1.8:1 on a light panel and this is 3.6:1 (#264). */
+  --illegal-try: #d93a3a;
   --lane-piece: #8590d0;
   --lane-piece-text: #141833;
   --scoreboard-middle: #ffffff;
@@ -458,6 +467,8 @@
   --toast: #2b3269;
   --toast-border: #ffffff40;
   --changed-mark: #ffb27d;
+  /* Final mix's pink for an illegal try (G7, G10): 3.8:1 on a panel over the orange glow. */
+  --illegal-try: #ff8a80;
   --glow-start: oklch(0.55 0.22 268 / 40%);
   --glow-end: oklch(0.7 0.19 45 / 32%);
   /* Model colours: all six together pass the CVD check (worst pair ΔE 9.0) and the

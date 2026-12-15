@@ -49,7 +49,7 @@ export function ModelCard({ model }: Readonly<{ model: Model }>): ReactElement {
           name={
             <Term
               exact="Model-access check"
-              note="A by-hand run that checks the Model answers, calls a Tool and reads a text Turn."
+              note="A by-hand run that checks the model answers, calls a tool and reads a text turn."
             >
               Last check
             </Term>

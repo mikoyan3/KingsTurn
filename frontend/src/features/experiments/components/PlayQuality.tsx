@@ -44,7 +44,7 @@ export function PlayQuality({
         />
         {!accuracies ? (
           <p className="text-sm text-muted-foreground xl:row-span-4">
-            {games.isError ? 'The Games could not be loaded.' : 'Loading the Games…'}
+            {games.isError ? 'The games could not be loaded.' : 'Loading the games…'}
           </p>
         ) : judgedGames(accuracies) < FEW_GAMES ? (
           <AccuracyNumbers accuracies={accuracies} className="min-w-0 xl:row-span-4" />

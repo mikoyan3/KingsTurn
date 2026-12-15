@@ -36,7 +36,7 @@ export function QueuePairsForm({ experiment }: Readonly<{ experiment: Experiment
 
   return (
     <form
-      aria-label="Queue Game pairs"
+      aria-label="Queue game pairs"
       className="flex flex-col gap-3 rounded-lg border p-4"
       noValidate
       onSubmit={(event) => {
@@ -67,21 +67,21 @@ export function QueuePairsForm({ experiment }: Readonly<{ experiment: Experiment
             }}
           >
             <NativeSelectOption value="round-robin">Round-robin (every pairing)</NativeSelectOption>
-            <NativeSelectOption value="two">Two Agents</NativeSelectOption>
+            <NativeSelectOption value="two">Two agents</NativeSelectOption>
           </NativeSelect>
         </div>
         {mode === 'two' && (
           <>
             <AgentSelect
               id="queue-first"
-              label="First Agent"
+              label="First agent"
               agents={agents}
               value={first}
               onChange={setFirst}
             />
             <AgentSelect
               id="queue-second"
-              label="Second Agent"
+              label="Second agent"
               agents={agents}
               value={second}
               onChange={setSecond}
@@ -89,19 +89,19 @@ export function QueuePairsForm({ experiment }: Readonly<{ experiment: Experiment
           </>
         )}
         <Button type="submit" disabled={plan === null || queue.isPending}>
-          Queue Game pairs
+          Queue game pairs
         </Button>
       </div>
       <EstimateLine
         estimate={estimate}
         hint={
           plan === null
-            ? 'Game pairs need two different Agents and 1 to 50 pairs per pairing.'
+            ? 'Game pairs need two different agents and 1 to 50 pairs per pairing.'
             : null
         }
       />
       {queue.isSuccess && (
-        <p role="status" className="text-sm">{`Queued ${queue.data.games.length} Games.`}</p>
+        <p role="status" className="text-sm">{`Queued ${queue.data.games.length} games.`}</p>
       )}
       {queue.isError && (
         <p role="alert" className="text-sm text-destructive">

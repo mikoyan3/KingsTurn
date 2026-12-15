@@ -11,8 +11,8 @@ async function queueGamePair(page: Page, experiment: string): Promise<void> {
   await page.getByRole('link', { name: experiment }).click()
   // In the title row (#257).
   await page.getByRole('link', { name: 'Play more games' }).click()
-  await page.getByRole('button', { name: 'Queue Game pairs' }).click()
-  await expect(page.getByText('Queued 2 Games.')).toBeVisible()
+  await page.getByRole('button', { name: 'Queue game pairs' }).click()
+  await expect(page.getByText('Queued 2 games.')).toBeVisible()
 }
 
 /**

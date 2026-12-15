@@ -1941,3 +1941,33 @@ check); jumping between states under reduced motion (a sudden change of the whol
 35ms apart, at most 280ms; 1100ms). An advantage line is a filled area, not a stroke, so lines are uncovered from left
 to right instead of dashed; the story of the Game is uncovered the same way, its points with it. An Experiment's tiles
 rise in when the screen opens, not again when a tile opens or closes, as in Final mix.
+
+### 33.23 The final check: a red illegal try in light, the larger board kept
+
+**Status:** decided by Claude in the final check (#264), under §33.13's rule that every new colour pair is measured
+over the bold glows; confirmed by the owner in PR #281 (2026-12-15).
+
+**Question:** the final check compared every screen with Final mix and measured every colour pair added after #251.
+Two things did not match Final mix: Final mix's pink for an illegal try (`#ff8a80`, rows G7 and G10) is 1.8:1 at worst on a
+light panel, under the 3:1 a mark needs, and the Game viewer's board is 516px at 1440×900 where Final mix's is 462px
+(row G1). What wins?
+
+**Decision:**
+
+- **The light theme's illegal try is `#d93a3a`**, a deeper red, 3.6:1 at worst on a panel over the blue glow. The dark
+  theme keeps Final mix's pink (3.8:1). The diamond in the steps and the hollow block in the strip both take it.
+- **The board keeps its size.** Final mix leaves 92px under the dock for the switcher between its variants, which the
+  app does not have; the app gives that height to the board, so it grows with the window. Every other measure of the
+  Game viewer matches (the dock, the Agent panels, the gaps).
+- **Error sentences use the plain word without a `Term`.** The API's errors are shown as one sentence
+  (`shared/api/client.ts`), which cannot hold a tooltip; "Harness version" there becomes "AI setup", the word every
+  AI setup screen uses, and those screens' titles carry the `Term` that names the exact term. An exception to §33.3's
+  third bullet, as §33.14 makes one for links.
+
+**Why:** §33.13 maps Final mix's parts onto the light theme by keeping their shapes and changing a colour that does not
+pass; the pink is the only colour added after #251 that failed. The 92px is prototype chrome, not design: copying it
+would leave an empty band under every Game viewer.
+
+**Rejected:** the pink in both themes (fails 3:1 in light); a `Term` inside an error sentence (a string has no place
+for one); the board's orange-red `#ff5d50` (a line on the board, also under 3:1 on a light panel); shrinking the board
+to Final mix's 462px.

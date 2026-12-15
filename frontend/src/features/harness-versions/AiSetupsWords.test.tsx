@@ -39,7 +39,7 @@ describe('AI setups words', () => {
     expect(within(compare).getByLabelText('Compare')).toHaveDisplayValue('Choose an AI setup')
     expect(within(compare).getByLabelText('with')).toHaveDisplayValue('Choose an AI setup')
     expect(compare).toHaveTextContent(
-      'Choose two AI setups to see what differs: their prompts, Tools and settings.',
+      'Choose two AI setups to see what differs: their prompts, tools and settings.',
     )
   })
 

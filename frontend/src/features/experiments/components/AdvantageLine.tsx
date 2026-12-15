@@ -35,7 +35,7 @@ export function AdvantageLine({
   return (
     <svg
       role="img"
-      aria-label={`Who was ahead, ${top.name} on top: ${top.name} after ${String(ahead)} of ${String(width)} Moves, ${end} at the end`}
+      aria-label={`Who was ahead, ${top.name} on top: ${top.name} after ${String(ahead)} of ${String(width)} moves, ${end} at the end`}
       viewBox={`0 0 ${String(width)} ${String(2 * HALF)}`}
       preserveAspectRatio="none"
       className={cn('block h-10 w-full rounded-sm bg-muted/50', drawIn, className)}

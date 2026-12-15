@@ -128,7 +128,7 @@ describe('the Accuracy of every game', () => {
 
     const figure = await dots()
     expect(figure).toHaveAccessibleName(
-      'gpt-test is steadier from Game to Game Accuracy of every game',
+      'gpt-test is steadier from game to game Accuracy of every game',
     )
     expect(within(figure).getAllByRole('link')).toHaveLength(10)
   })
@@ -233,7 +233,7 @@ describe('the Accuracy of every game', () => {
       'Game 381.060.0',
       'Game 479.595.0',
       'Game 580.070.0',
-      'All judged Moves72.561.3',
+      'All judged moves72.561.3',
     ])
   })
 })

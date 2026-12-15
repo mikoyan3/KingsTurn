@@ -125,7 +125,7 @@ export function accuracyTable(accuracies: readonly AgentAccuracies[]): {
           ),
         })),
       {
-        header: 'All judged Moves',
+        header: 'All judged moves',
         cells: accuracies.map(({ row }) => formatDecimal(row.accuracy, 1)),
       },
     ],

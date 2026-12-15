@@ -56,7 +56,7 @@ describe('the title row', () => {
 
     await userEvent.click(await screen.findByRole('link', { name: 'Play more games' }))
 
-    expect(await screen.findByRole('form', { name: 'Queue Game pairs' })).toBeInTheDocument()
+    expect(await screen.findByRole('form', { name: 'Queue game pairs' })).toBeInTheDocument()
     expect(window.location.pathname).toBe(`${OVERVIEW}/games`)
   })
 

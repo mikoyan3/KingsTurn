@@ -109,7 +109,7 @@ function NoGameYet({ queue }: Readonly<{ queue: QueueStatus | undefined }>): Rea
       <h1 className="text-3xl font-bold tracking-tight">No game has been played yet</h1>
       <p className="max-w-prose text-muted-foreground">
         Create an experiment and choose the agents that play in it, or open one below. Then choose
-        “Queue Game pairs” there, and the game being played appears here.
+        “Queue game pairs” there, and the game being played appears here.
       </p>
       <Link to="/experiments/new" className={buttonVariants({ className: 'self-start' })}>
         New experiment

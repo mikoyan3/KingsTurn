@@ -18,6 +18,38 @@ Entry template:
 
 ---
 
+## 2026-12-15 — The final check against Final mix (#264, spec #207)
+
+**Built:** little code, mostly checking. The app ran in Compose with the fake Model beside the prototype, and both
+pages' panels were measured in the browser at 1440×900 and 1366×700. Three things were fixed (the Tool rows, the
+subtitle spacing, the light theme's illegal try), the last glossary capitals on screen were lowered, and
+`tokens.test.ts` learned to composite a token over the page and the glows, so the contrast of every pair added after
+#251 is a test now, not a note. Every row of the review is marked with the ticket that built it. Product design §11.31.
+
+**Why this way:** "compare every screen" by eye is a judgement nobody can repeat. Measuring the panels of both pages
+(position, size, padding) gave numbers: the Experiment tiles, the AI setup panes and Compare's panes matched to the
+pixel, so the differences that were left stood out (the Tool rows were 8px taller each, the board 54px wider).
+
+**Surprises / problems:**
+
+- **The pink failed in light, and only there.** #254 made Final mix's illegal-try pink a token "the same in both
+  themes", reasoning that it sits on fills; it sits on panels, and on a light panel it is 1.8:1 at worst. The new contrast test
+  went red on exactly that pair, and §33.13's rule (keep the shape, change a colour that does not pass) settled it.
+- **The board's extra size is not a bug.** Final mix's 92px under the dock exist for its variant switcher; the app gives
+  them to the board. Recorded rather than copied (§33.23).
+- **Words hide in strings the screens rarely show:** error sentences, a closed tile's title for an even match, a hint
+  shown before two Agents are chosen. A text scan of every rendered page found most; a grep of the source for a
+  lower-case word followed by a glossary term found the rest.
+- **The prototype in the browser pane** rendered as a static snapshot after a viewport change, so its screenshots were
+  useless; reading its layout with JavaScript worked.
+
+**AI-assisted development notes:** `/implement` with `/tdd`: the new words were changed in the tests first (37
+failing), then in the source; the contrast test was written first and failed on the one pair the hand calculation had
+predicted.
+
+**Open questions:** none for §33.23, which the owner confirmed in PR #281. Llama's orange beside the main button's orange stays open
+(§11.17): they share the Game viewer and Home, never side by side.
+
 ## 2026-12-15 — Final mix's motion (#263, spec #207)
 
 **Built:** the glows became two layers behind the shell that a screen can lean (`useGlowLean`): the Game viewer and

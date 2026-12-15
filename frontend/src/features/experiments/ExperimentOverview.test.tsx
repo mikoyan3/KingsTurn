@@ -161,7 +161,7 @@ describe('an Experiment without finished Games', () => {
     expect(screen.getByText('No score between them yet')).toBeInTheDocument()
     await userEvent.click(within(tile('Who is ahead')).getByRole('link', { name: 'Play games' }))
 
-    expect(await screen.findByRole('form', { name: 'Queue Game pairs' })).toBeInTheDocument()
+    expect(await screen.findByRole('form', { name: 'Queue game pairs' })).toBeInTheDocument()
   })
 
   it('says to wait while Games are queued or running', async () => {

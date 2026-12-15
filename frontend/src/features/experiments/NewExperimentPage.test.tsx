@@ -203,7 +203,7 @@ describe('New experiment', () => {
     await user.click(screen.getByRole('button', { name: 'Create experiment' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Another Experiment already has this name. Choose another name.',
+      'Another experiment already has this name. Choose another name.',
     )
   })
 })

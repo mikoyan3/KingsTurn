@@ -389,9 +389,9 @@ describe('AI setup form', () => {
 
         const alert = await screen.findByRole('alert')
         expect(alert).toHaveTextContent(
-          'The Tools could not be loaded: Something went wrong on the server.',
+          'The tools could not be loaded: Something went wrong on the server.',
         )
-        expect(alert).toHaveTextContent('This setup keeps its Tools: Play a move.')
+        expect(alert).toHaveTextContent('This setup keeps its tools: Play a move.')
       },
     )
 
@@ -727,7 +727,7 @@ describe('AI setup form', () => {
       await user.click(save())
 
       expect(await within(changesPane()).findByRole('alert')).toHaveTextContent(
-        'Another Harness version already has this name. Choose another name.',
+        'Another AI setup already has this name. Choose another name.',
       )
     })
 

@@ -108,7 +108,7 @@ export function NewExperimentPage(): ReactElement {
         <fieldset className="flex flex-col gap-3">
           <legend className="mb-1 text-sm font-medium">
             Agents: each is a model playing with an{' '}
-            <Term exact="Harness version" note="Its prompt, its Tools and its limits.">
+            <Term exact="Harness version" note="Its prompt, its tools and its limits.">
               AI setup
             </Term>
           </legend>

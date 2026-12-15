@@ -118,7 +118,7 @@ function winningSide(result: string): Side | null {
 const FORFEITS: Readonly<Record<string, string>> = {
   illegal_move_limit: 'tried too many illegal moves',
   malformed_tool_call_limit: 'made too many tool calls that could not be read',
-  model_call_limit: 'used all its model calls without making a Move',
+  model_call_limit: 'used all its model calls without making a move',
 }
 
 const DRAWS: Readonly<Record<string, string>> = {
