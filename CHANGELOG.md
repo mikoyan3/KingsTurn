@@ -553,6 +553,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- Dependencies (#284): chess (python-chess) 2.0, now the minimum version; FastAPI 0.168, SQLAlchemy 2.1.10, Vite
+  8.4.3, jsdom 31.3 and smaller npm updates. The annotated PGN reads as before, and so does every screen. Recharts is
+  held at 3.8, because 3.11 changes how the charts look. With python-chess 2.0 a draw by the fifty-move rule can also
+  be claimed ahead of a move that would itself mate or stalemate (FIDE 9.3).
 - CD releases only what CI verified (#45, ADR-0035). It starts when a CI run on `main` has succeeded,
   publishes the images that run built and smoke-tested, and deploys them by digest; nothing is built
   twice. `latest` moves only after a successful deploy. CD's *Run workflow* button is gone: re-run a CD

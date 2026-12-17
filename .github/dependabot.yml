@@ -16,6 +16,9 @@ updates:
       # Remove this once typescript-eslint declares support for TypeScript 7.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+      # Recharts 3.11 changes how the charts look (dim axis text, an outline on hovered bars; #284).
+      # Remove this to upgrade it as a ticket of its own that compares the charts before and after.
+      - dependency-name: recharts
 
   - package-ecosystem: docker
     directories: ["/backend", "/frontend"]

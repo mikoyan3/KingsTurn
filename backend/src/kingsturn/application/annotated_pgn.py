@@ -65,7 +65,7 @@ def _annotate(node: chess.pgn.ChildNode, move: EvaluatedMove) -> None:
         best = node.parent.board().san(chess.Move.from_uci(move.best_move_uci))
         sentences.append(f"Best was {best}.")
     evaluation_tag = _evaluation_tag(move.evaluation_after, side_to_move=node.turn())
-    node.comment = " ".join([*evaluation_tag, *sentences])
+    node.comments = [" ".join([*evaluation_tag, *sentences])]
 
 
 def _evaluation_tag(evaluation: Evaluation, *, side_to_move: chess.Color) -> list[str]:

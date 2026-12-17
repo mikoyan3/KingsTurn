@@ -49,11 +49,11 @@ def test_the_pgn_carries_each_evaluation_and_move_class(api: AppClient) -> None:
     assert [node.move.uci() for node in nodes] == FOOLS_MATE_UCI
     # The scripted Referee after each Move, from White's view as PGN has it: f3 leaves Black at
     # +60, e5 leaves White at -50, g4 lets Black mate in 1. A mated position has no Evaluation tag.
-    assert [node.comment for node in nodes] == [
-        "[%eval -0.60] Inaccuracy. Best was e4.",
-        "[%eval -0.50] Best.",
-        "[%eval #-1] Blunder. Best was e4.",
-        "Great.",
+    assert [node.comments for node in nodes] == [
+        ["[%eval -0.60] Inaccuracy. Best was e4."],
+        ["[%eval -0.50] Best."],
+        ["[%eval #-1] Blunder. Best was e4."],
+        ["Great."],
     ]
     assert [node.nags for node in nodes] == [
         {chess.pgn.NAG_DUBIOUS_MOVE},
@@ -112,7 +112,7 @@ def test_a_game_from_the_opening_suite_keeps_its_start_and_annotations(database:
         game = download_pgn(api, game_id)
 
     assert game.board().fen() == italian
-    assert [node.comment for node in game.mainline()] == ["[%eval 0.15] Good. Best was c3."]
+    assert [node.comments for node in game.mainline()] == [["[%eval 0.15] Good. Best was c3."]]
 
 
 def test_a_game_without_an_evaluation_set_has_no_annotations(database: Database) -> None:
@@ -120,8 +120,8 @@ def test_a_game_without_an_evaluation_set_has_no_annotations(database: Database)
     with app_client(database, FakeModelClient(submit_move(m) for m in FOOLS_MATE)) as no_referee:
         game = download_pgn(no_referee, play_unevaluated(no_referee, G, L))
 
-    assert [(node.move.uci(), node.comment) for node in game.mainline()] == [
-        (move, "") for move in FOOLS_MATE_UCI
+    assert [(node.move.uci(), node.comments) for node in game.mainline()] == [
+        (move, []) for move in FOOLS_MATE_UCI
     ]
 
 

@@ -18,6 +18,29 @@ Entry template:
 
 ---
 
+## 2026-12-17 — Dependency updates: python-chess 2.0, Recharts held at 3.8 (#284)
+
+**Built:** Dependabot's two grouped updates (#282, #283) as one PR with the code they needed. python-chess 2.0 keeps a
+list of `comments` on each PGN node instead of one `comment`; the annotated PGN writes one comment per Move, as before.
+
+**Why this way:** neither PR could merge by itself, since both failed CI. The code now uses an API that only
+python-chess 2 has, so its minimum version went up too, not just the lockfile. The owner's condition was that the app
+must not look different, so `main` and the branch were both built and every screen compared pixel by pixel (the test
+fixtures as data, both themes, 1440 px wide, the charts also hovered). With Recharts 3.11 the charts differed; with 3.8
+every screen is the same. Holding it is safer than patching each difference, and Dependabot now skips it.
+
+**Surprises / problems:** Recharts 3.11 passed every test once its types were satisfied, yet turned the axis text dark
+grey and outlined hovered bars: no test looks at the colours of a chart's axis. python-chess 2.0 lists changes a type
+checker cannot find, so each was checked against our use:
+
+- **One rule changed.** KingsTurn ends a Game as soon as a draw can be claimed. At 99 halfmoves without a capture or
+  pawn move, the claim used to need a quiet move after which the opponent could still move; now any quiet legal move is
+  enough, also one that mates or stalemates (FIDE 9.3). It differs only when every quiet move left mates or stalemates.
+- **No effect here:** the new default WDL model (the Referee uses centipawns and mates, not WDL), stricter time-control
+  parsing (no Game has one), and `Hash` set after `Threads` (the Referee adapter already passes them in that order).
+
+**Open questions:** upgrade Recharts later, as a ticket of its own with the same comparison.
+
 ## 2026-12-15 — The final check against Final mix (#264, spec #207)
 
 **Built:** little code, mostly checking. The app ran in Compose with the fake Model beside the prototype, and both

@@ -688,6 +688,10 @@ Applied by `kingsturn.domain.chess_rules` since #44 (python-chess underneath).
   complete it, so the Game ends one ply before the third occurrence or the hundredth halfmove when such a
   move exists. A forfeited Turn loses the Game (ADR-0010). The Tools (Tool set version 2) and the
   Referee's search use the same rule, `game_outcome` (#147).
+- **Changed on 2026-12-17 (#284, python-chess 2.0).** At 99 halfmoves any legal move that is not a capture or a pawn
+  move makes the fifty-move draw claimable, also one that mates or stalemates (FIDE 9.3). Before, a move after which
+  the opponent had no legal move did not count. Only a Game in which *every* such move mates or stalemates ends
+  differently: it is now drawn at that point, where before the move was played and could win the Game.
 
 ## Provider retry policy
 
