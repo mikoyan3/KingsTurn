@@ -1971,3 +1971,155 @@ would leave an empty band under every Game viewer.
 **Rejected:** the pink in both themes (fails 3:1 in light); a `Term` inside an error sentence (a string has no place
 for one); the board's orange-red `#ff5d50` (a line on the board, also under 3:1 on a light panel); shrinking the board
 to Final mix's 462px.
+
+## 34. The page that explains KingsTurn
+
+**Status:** in design. The decisions below were made by the owner on 2026-12-17, in the first round of a grilling. The
+first prototype was judged the same day: **§34.2 replaces the picture (stars with orbits) and the chapters**, and
+where it differs from this section or §34.1, §34.2 wins. The next prototype starts from scratch; no ticket is written yet.
+
+**Question:** The thesis must explain what Models, Harnesses, Tools, a Turn and the scoring of Moves are, and how the
+software fits together. How does the app itself show this to someone who has not read the thesis?
+
+**Decision:**
+
+- **An interactive page of its own in the app,** an ordinary tab behind the same sign-in as the rest (ADR-0013). It
+  reads no database and calls no API.
+- **Its reader is a person alone** with basic chess and basic AI knowledge, the reader of product design §11. It must
+  explain itself, and also work on a projector at the defence: large text, and → / ← to step.
+- **One scene, two ways through it.** The **tour** moves the camera from step to step, with next, back and autoplay, and
+  is how the page opens. **Explore** lets the reader leave the tour at any step to pan, zoom and click, and return to
+  the same step.
+- **The picture is stars with orbits, not neurons.** A Model is a star. Its Harness is what orbits it: system prompt,
+  Tools, Turn budget, settings. A Game is two such systems with the board between them, and light pulses carry the
+  messages. The Referee is a separate, distant body that wakes only after the Game. Bodies drift a little but keep
+  their places.
+- **Eight chapters:** the research question; Agent = Model + Harness; one Turn; when it goes wrong (Illegal move
+  attempts, Malformed tool calls, Forfeit, and a Provider failure that is not charged to the Agent); a whole Game and
+  its colour-swapped pair; the Referee; from Games to a Rating; the software underneath.
+- **"Scoring" is shown as three separate things:** the Evaluation of a position, the quality of a Move, the Rating of
+  an Agent.
+- **The example Game is illustrative,** in the prototype and in the final page, and labelled so on screen.
+- **English,** like the rest of the app, with all of the page's text in one file so that a Serbian version can be added
+  without touching the animation.
+
+**Why:**
+
+- **The picture is the definition.** `CONTEXT.md` defines a Harness as everything *around* a Model. An orbit shows that
+  literally, and changing an orbit while the star stays the same is RQ2 in one image.
+- **Neurons would mislead.** A glowing neural network suggests the page shows the inside of a Model. KingsTurn never
+  looks inside one: it sees only what goes in and what comes out.
+- **A tour, because a free map has no first step;** exploring, because a fixed sequence of slides is not what makes
+  someone curious. Fixed places let the reader learn the map.
+- **The software comes last** because it makes sense only once the reader knows what it is for.
+- **An illustrative Game can show everything in a few Turns:** each Tool, each kind of failure and a clear blunder. No
+  single real Game does. The only real Game recorded so far (#69) used `submit_move` alone.
+
+**Rejected:** a force-directed cloud of floating points (nothing keeps its place, so nothing can be learned); slides
+alone; a replay of a real Game; a page outside the sign-in for now (it needs no data, so it can be published
+separately later).
+
+**Limit:** the page is an explanation, not evidence. No number from its example Game may be cited in the thesis.
+
+### 34.1 How it is shown, and the two prototypes
+
+**Status:** decided by the owner on 2026-12-17, second round, and built. The owner used both and chose **3D**, but
+rejected the picture itself (§34.2).
+
+**Question:** Is the scene flat or truly 3D, what can the reader do in it, and how true is what it shows?
+
+**Decision:**
+
+- **Two prototypes decide flat or 3D,** each in light and dark: one flat with depth (tilted orbits, a slower star field
+  behind, a camera that pans and zooms), one in true 3D (a camera that also turns). Both had the same chapters, words
+  and toys, so only the scene differed. Their code is not in the repository: the owner dropped it with the picture.
+- **Seven toys, one per chapter after the first:** change the AI setup and see what the Model is sent; play one Turn
+  seeing only what the Model sees; cause each kind of failure; swap the colours; drag a position's Evaluation before
+  and after a Move; add Games and watch the Rating's interval shrink; stop the Game runner during a Game.
+- **Three depths of text:** a caption of one or two sentences per step; a card for each body (what it is, why it exists,
+  why it is built this way); "Technical details" with the real prompt, message or formula, closed at first.
+- **Only the Moves and the Model's words are invented.** Prompts, Tool answers, limits, formulas and Evaluations are
+  the true ones, produced by KingsTurn's own code and Referee. In the final page a test fails when the code changes
+  and the page does not.
+- **Both themes.** Dark is a night sky: light on purple-blue. Light is a **printed star chart**: saturated ink on
+  off-white, with rays and outlines where dark has glow.
+- **"AI setup" on screen,** introduced once as "called the *harness* in the thesis".
+- **The tab is "How it works",** last in the top bar, at `/how-it-works`. Each step has its own address. No sound. Reduced
+  motion stops the flying and drifting. Laptop size and up.
+
+**Why:**
+
+- **Both scenes are built because the trade-off is about feel.** 3D is more impressive; flat keeps labels upright and
+  apart, and needs no large library. Reading about it does not settle that.
+- **A toy makes the point a caption can only state:** choosing a Move from a line of text shows why Illegal move
+  attempts happen.
+- **Light cannot be the dark scene with its colours swapped.** Glow adds light, and on white there is none to add.
+  Ink takes light away, so the same stars become strong colour on paper, as astronomers' printed charts show them.
+
+**Rejected:** a scene that is always dark (proposed by Claude; the owner wants both themes); toys in every step; facts
+written by hand.
+
+### 34.2 One decision followed from start to finish
+
+**Status:** the direction was decided by the owner on 2026-12-17, after using the first prototype. The picture that
+carries it (the chess pieces) is Claude's proposal and is **open** until the owner has seen the second prototype.
+
+**Question:** The first prototype showed two Models as stars, their Harness in orbit, a chessboard and a Referee. The
+owner found it cluttered, not professional, and about the wrong thing. What should the page show?
+
+**Decision (the owner's):**
+
+- **The subject is how a Model decides, not the Game:** what it is given, what a prompt does, which Tools it uses and
+  where they get their information, then how a decision becomes a Move and how the Referee is triggered.
+- **One shiny point is followed through the whole flow.** It moves through a visible channel from one architectural whole
+  to the next, and inside each whole the reader sees, step by step, how the data is worked on.
+- **The reader moves it:** next and previous move the point; clicking a part opens its explanation; panning out shows all
+  wholes and lets the reader enter another one. The point does not stay where it stopped: in the newly chosen whole it
+  stands at the **entry gate**. Reset puts it back at the beginning.
+- **3D only, cinematic, and polished,** with any library that helps. Both themes stay (§34.1).
+- **No stars and no orbits.** The objects must fit the theme of the thesis.
+
+**Proposal (Claude's, to be judged):**
+
+- **Six wholes, six chess pieces** floating in space. Closed, each is a polished piece with light in its seams; entered, its
+  slices move apart like an exploded product view, and the work is visible in the gaps.
+
+  | Piece | Whole | Why this piece |
+  | --- | --- | --- |
+  | Pawn | the position becomes text (Turn message) | every Turn starts small |
+  | Bishop | the Harness puts the prompt together | the adviser |
+  | Queen | the Model | the strongest piece |
+  | Knight | the Tools | it jumps out and comes back, as a Tool call does |
+  | Rook | the rules, the board and the record | a castle gate: only legal Moves pass |
+  | King | the Referee | a fallen king ends a Game, and the Referee starts only after the end |
+
+- **The point passes through the Queen more than once,** because the Agent loop does: a Tool call goes to the Knight and
+  its result comes back, until a Move is submitted.
+- **Two colours for data:** blue is text on its way to the Model, orange is text the Model wrote. Green is the Referee.
+- **Dark uses the black set, light the white set.**
+
+**Why:**
+
+- **The first prototype was arranged around things:** two players, a board, a Referee. How a Move comes about was one
+  chapter of eight. Following one point makes the order of events the structure of the page.
+- **An exploded view shows the inside without clutter:** one part is in focus at a time, and the closed pieces are calm.
+- **The Agent loop becomes visible** as a path the reader travels, which a list of components cannot show.
+
+**Rejected by the owner:** the stars and orbits; the flat version; the Game as the subject. With them go the toys of
+§34.1 and the chapters about Game pairs, Ratings and the software: the wholes name the program they run in instead.
+
+**The example Turn,** checked on 2026-12-17 with KingsTurn's own Tools and Referee (Stockfish 15.1, Referee settings v1),
+so that the page can show true numbers for an invented Game:
+
+- After 1. e4 e5 2. Nf3 d6 3. Bc4 Bg4 4. Nc3 g6 it is White's fifth Move, with 35 legal Moves. The Agent lists them, tries
+  Nxe5 and submits it.
+- Nxe5 is the Referee's top Move (+1.65; the next best is d4, +1.03), so its class is Best. The Referee expects
+  5... dxe5 6. Qxg4.
+- The Game ends 5... Bxd1 (a Blunder) 6. Bxf7+ Ke7 7. Nd5#. Accuracy: White 96.7, Black 76.8. On the way Black can try
+  Kxf7, which is refused: "Kxf7 is not a legal move: it would leave your king in check."
+
+**What the data already shows:** GPT-4.1 mini does not read the position piece by piece. Its tokenizer (`o200k_base`,
+read with the `gpt-tokenizer` package) splits the example FEN, `rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R`,
+into `rn`, `1`, `q`, `k`, `bn`, `r`, … and fuses others (`BQ`, `/R`, `PPP`), so single pieces are not separate units of
+its input. This is worth a paragraph in the thesis where Illegal move attempts are discussed; it is a property of the
+tokenizer, not evidence of a cause.
