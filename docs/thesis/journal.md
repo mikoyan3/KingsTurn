@@ -18,6 +18,37 @@ Entry template:
 
 ---
 
+## 2026-12-17 — The "How it works" page: a prototype rejected, a new direction (research design §34)
+
+**Built:** nothing that stays. Two grilling rounds agreed a page that explains KingsTurn to someone who has not read the
+thesis. A throwaway prototype followed the same day: 25 steps, seven toys, flat and 3D, both themes. The owner used it
+and rejected the picture (Models as stars, their Harness in orbit). Its code was dropped; the decisions are in research
+design §34.
+
+**Why this way:** the page now follows one decision from start to finish, as a point of light that moves through the
+places which make it: the position, the Harness, the Model, the Tools, the rules, the Referee. The first prototype was
+arranged around things, and how a Move comes about was one chapter of eight.
+
+**Surprises / problems:**
+
+- **A correct prototype can be the wrong page.** Every toy worked and its facts came from KingsTurn's own code, yet the
+  grilling had settled fifteen questions about how to show the system and never the first one: what should the reader
+  be able to say afterwards?
+- **A picture agreed in words was rejected on sight.** "Stars with orbits" read well as a definition of a Harness. Seen,
+  it was clutter.
+- **GPT-4.1 mini does not read the position piece by piece:** its tokenizer fuses neighbours, such as `bn` and `PPP`
+  (§34.2).
+- **The docs and the code disagree.** `experiments.md` gives 5 as the default limit of Illegal move attempts per Turn;
+  `TurnBudget()` and the Starting values give 3. Not changed here.
+
+**AI-assisted development notes:** `/grill-with-docs`, then `/prototype`. What needed correction: all 25 steps were built
+before the owner had seen one picture of the look. The next prototype starts with pictures of one piece in its space.
+
+**Open questions:** do six chess pieces, one per whole, carry the idea? On which machine is the page shown at the
+defence? On integrated graphics the full-screen effects cost more than the shapes, so it needs a lighter mode there.
+
+---
+
 ## 2026-12-17 — Dependency updates: python-chess 2.0, Recharts held at 3.8 (#284)
 
 **Built:** Dependabot's two grouped updates (#282, #283) as one PR with the code they needed. python-chess 2.0 keeps a
