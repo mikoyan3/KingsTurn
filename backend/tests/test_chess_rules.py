@@ -501,6 +501,13 @@ def test_an_ongoing_game_has_no_outcome() -> None:
     assert game_outcome(chess.Board()) is None
 
 
+def test_a_fifty_move_draw_is_claimed_ahead_of_a_stalemating_move() -> None:
+    # At 99 halfmoves White's one quiet move, Kb1, stalemates Black. The claim comes first (#284).
+    board = chess.Board("7k/7P/5PP1/8/8/p7/P7/K7 w - - 99 80")
+
+    assert game_outcome(board) == GameOutcome(GameResult("1/2-1/2"), Termination.FIFTY_MOVES, None)
+
+
 def test_a_forfeit_loses_the_game_for_the_side_that_forfeited() -> None:
     assert forfeit_outcome(chess.WHITE) == GameOutcome(
         GameResult("0-1"), Termination.FORFEIT, chess.BLACK

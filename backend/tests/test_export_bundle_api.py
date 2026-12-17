@@ -261,7 +261,7 @@ def test_games_pgn_holds_every_game_with_its_annotations(api: AppClient) -> None
     assert [game.errors for game in games] == [[], [], []]
     last = games[2].next()
     assert last is not None
-    assert last.comment == "[%eval -0.60] Inaccuracy. Best was e4."
+    assert last.comments == ["[%eval -0.60] Inaccuracy. Best was e4."]
 
 
 def test_moves_csv_has_one_judged_row_per_move(api: AppClient) -> None:

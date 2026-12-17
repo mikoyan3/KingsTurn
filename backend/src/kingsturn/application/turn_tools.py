@@ -126,7 +126,9 @@ class BoardTurnTools:
         """The moves played so far in this Game, in SAN with move numbers."""
         if not self._board.move_stack:
             return ValidToolCall("No moves have been played yet.")
-        return ValidToolCall(self._board.root().variation_san(self._board.move_stack))
+        history = self._board.root().variation_san(self._board.move_stack)
+        # python-chess 2.0 writes "1... e5"; what the Agent reads stays "1...e5" (#284).
+        return ValidToolCall(history.replace("... ", "...", 1))
 
     def get_game_state(self) -> ToolCallOutcome:
         """Side to move, check, castling rights, en passant, repetitions, clock and material.
