@@ -36,6 +36,9 @@ checker cannot find, so each was checked against our use:
 - **One rule changed.** KingsTurn ends a Game as soon as a draw can be claimed. At 99 halfmoves without a capture or
   pawn move, the claim used to need a quiet move after which the opponent could still move; now any quiet legal move is
   enough, also one that mates or stalemates (FIDE 9.3). It differs only when every quiet move left mates or stalemates.
+- **One Tool text would have changed.** From a start with Black to move, `get_move_history` would read `1... e5` and not
+  `1...e5`, so Agents would see another text under the same Tool set version. The Tool keeps the old text, now pinned by
+  a test. Every other SAN, FEN, EPD and PGN text was the same in both versions over 300 random Games.
 - **No effect here:** the new default WDL model (the Referee uses centipawns and mates, not WDL), stricter time-control
   parsing (no Game has one), and `Hash` set after `Threads` (the Referee adapter already passes them in that order).
 

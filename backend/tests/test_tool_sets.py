@@ -66,6 +66,13 @@ def test_get_move_history_lists_the_moves_played_with_move_numbers() -> None:
     assert call_tool("observe", "get_move_history", {}).result == "No moves have been played yet."
 
 
+def test_get_move_history_from_a_start_with_black_to_move_keeps_its_recorded_text() -> None:
+    # python-chess 2.0 would write "1... e5": another text under the same Tool set version (#284).
+    board = position("rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1", "e5", "Nf3")
+
+    assert call_tool("observe", "get_move_history", {}, board).result == "1...e5 2. Nf3"
+
+
 def test_get_game_state_counts_a_repeated_position_and_reports_castling_rights_and_material() -> (
     None
 ):
