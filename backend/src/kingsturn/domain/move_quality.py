@@ -29,8 +29,9 @@ class MoveClass(StrEnum):
     GREAT = "great"
 
 
-# Lowest loss in Winning chances of each class (Lichess), from the worst down.
-_LOSS_THRESHOLDS = (
+# Lowest loss in Winning chances of each class (Lichess), from the worst down. Public so that a
+# page explaining the classes reads them here instead of copying them (#292).
+LOSS_THRESHOLDS: tuple[tuple[float, MoveClass], ...] = (
     (0.30, MoveClass.BLUNDER),
     (0.20, MoveClass.MISTAKE),
     (0.10, MoveClass.INACCURACY),
@@ -62,7 +63,7 @@ def winning_chances(evaluation: Evaluation) -> float:
 
 def class_for_loss(loss: float) -> MoveClass:
     """The class of a Move that is not the Referee's top move, from the Winning chances it lost."""
-    for threshold, move_class in _LOSS_THRESHOLDS:
+    for threshold, move_class in LOSS_THRESHOLDS:
         if loss >= threshold:
             return move_class
     return MoveClass.GOOD

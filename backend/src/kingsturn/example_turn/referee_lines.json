@@ -1,0 +1,231 @@
+{
+  "recorded": "2026-12-17",
+  "engine": "Stockfish 15.1",
+  "settings": {
+    "nodes": 1000000,
+    "hashMb": 64,
+    "threads": 1,
+    "lines": 2
+  },
+  "positions": [
+    {
+      "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+      "lines": [
+        {
+          "move": "e4",
+          "evaluation": {
+            "centipawns": 36
+          }
+        },
+        {
+          "move": "d4",
+          "evaluation": {
+            "centipawns": 31
+          }
+        }
+      ]
+    },
+    {
+      "fen": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+      "lines": [
+        {
+          "move": "c6",
+          "evaluation": {
+            "centipawns": -28
+          }
+        },
+        {
+          "move": "c5",
+          "evaluation": {
+            "centipawns": -38
+          }
+        }
+      ]
+    },
+    {
+      "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2",
+      "lines": [
+        {
+          "move": "Nf3",
+          "evaluation": {
+            "centipawns": 27
+          }
+        },
+        {
+          "move": "Nc3",
+          "evaluation": {
+            "centipawns": 12
+          }
+        }
+      ]
+    },
+    {
+      "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2",
+      "lines": [
+        {
+          "move": "Nc6",
+          "evaluation": {
+            "centipawns": -39
+          }
+        },
+        {
+          "move": "d6",
+          "evaluation": {
+            "centipawns": -46
+          }
+        }
+      ]
+    },
+    {
+      "fen": "rnbqkbnr/ppp2ppp/3p4/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 3",
+      "lines": [
+        {
+          "move": "d4",
+          "evaluation": {
+            "centipawns": 63
+          }
+        },
+        {
+          "move": "Bc4",
+          "evaluation": {
+            "centipawns": 35
+          }
+        }
+      ]
+    },
+    {
+      "fen": "rnbqkbnr/ppp2ppp/3p4/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 1 3",
+      "lines": [
+        {
+          "move": "Be7",
+          "evaluation": {
+            "centipawns": -43
+          }
+        },
+        {
+          "move": "Nf6",
+          "evaluation": {
+            "centipawns": -44
+          }
+        }
+      ]
+    },
+    {
+      "fen": "rn1qkbnr/ppp2ppp/3p4/4p3/2B1P1b1/5N2/PPPP1PPP/RNBQK2R w KQkq - 2 4",
+      "lines": [
+        {
+          "move": "d4",
+          "evaluation": {
+            "centipawns": 82
+          }
+        },
+        {
+          "move": "h3",
+          "evaluation": {
+            "centipawns": 68
+          }
+        }
+      ]
+    },
+    {
+      "fen": "rn1qkbnr/ppp2ppp/3p4/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R b KQkq - 3 4",
+      "lines": [
+        {
+          "move": "Nc6",
+          "evaluation": {
+            "centipawns": -42
+          }
+        },
+        {
+          "move": "Nf6",
+          "evaluation": {
+            "centipawns": -48
+          }
+        }
+      ]
+    },
+    {
+      "fen": "rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5",
+      "lines": [
+        {
+          "move": "Nxe5",
+          "evaluation": {
+            "centipawns": 165
+          }
+        },
+        {
+          "move": "d4",
+          "evaluation": {
+            "centipawns": 103
+          }
+        }
+      ]
+    },
+    {
+      "fen": "rn1qkbnr/ppp2p1p/3p2p1/4N3/2B1P1b1/2N5/PPPP1PPP/R1BQK2R b KQkq - 0 5",
+      "lines": [
+        {
+          "move": "dxe5",
+          "evaluation": {
+            "centipawns": -173
+          }
+        },
+        {
+          "move": "Be6",
+          "evaluation": {
+            "centipawns": -192
+          }
+        }
+      ]
+    },
+    {
+      "fen": "rn1qkbnr/ppp2p1p/3p2p1/4N3/2B1P3/2N5/PPPP1PPP/R1BbK2R w KQkq - 0 6",
+      "lines": [
+        {
+          "move": "Bxf7+",
+          "evaluation": {
+            "mate": 2
+          }
+        },
+        {
+          "move": "Nxf7",
+          "evaluation": {
+            "centipawns": -267
+          }
+        }
+      ]
+    },
+    {
+      "fen": "rn1qkbnr/ppp2B1p/3p2p1/4N3/4P3/2N5/PPPP1PPP/R1BbK2R b KQkq - 0 6",
+      "lines": [
+        {
+          "move": "Ke7",
+          "evaluation": {
+            "mate": -1
+          }
+        }
+      ]
+    },
+    {
+      "fen": "rn1q1bnr/ppp1kB1p/3p2p1/4N3/4P3/2N5/PPPP1PPP/R1BbK2R w KQ - 1 7",
+      "lines": [
+        {
+          "move": "Nd5#",
+          "evaluation": {
+            "mate": 1
+          }
+        },
+        {
+          "move": "d4",
+          "evaluation": {
+            "centipawns": -448
+          }
+        }
+      ]
+    },
+    {
+      "fen": "rn1q1bnr/ppp1kB1p/3p2p1/3NN3/4P3/8/PPPP1PPP/R1BbK2R b KQ - 2 7",
+      "lines": []
+    }
+  ]
+}

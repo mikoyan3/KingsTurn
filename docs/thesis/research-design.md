@@ -2280,3 +2280,42 @@ react-three-fiber (one scene with its own clock gains nothing from React's); tes
 - **The limit of Illegal move attempts.** The page shows the code's 3. The 5 in the documents is not a slip: §7 records the
   owner's decision of 2026-12-06 to raise the default, but only `native-bare-v2` got it; `TurnBudget` and the starting
   values still say 3. The owner decides which of the two is corrected.
+
+### 34.6 How the example's facts are made
+
+**Status:** decided on 2026-12-18 while building them (#292). This section adds how they are built to design 16 of
+[`how-it-works-page.md`](how-it-works-page.md), which says what they hold.
+
+**Question:** The page's numbers and texts must come from KingsTurn's code (§34.5). Where does the generator live, and how
+does it stay honest with the two things that are invented: the Model's answers and nothing else?
+
+**Decision:**
+
+- **The generator is a module of the backend package, `kingsturn.example_turn`,** run with
+  `python -m kingsturn.example_turn <file>`, not a script in `scripts/` like the API contract's. The local `api` container
+  sees only `backend/`, and its test must pass there. Like `composition.py` it sits outside the three layers, because it
+  wires the in-process MCP Tool server to the Agent loop.
+- **The Turn is played by `play_turn` itself** with a scripted `ModelClient` that returns the three answers: the requests
+  on the page are the requests the Agent loop built, message for message.
+- **The broken request and the call to `best_move` are derived from the third answer** (a brace removed; the Tool's name
+  replaced) and each is played as the first reply of a Turn. Their answers are the Agent loop's, so the only scripted texts
+  stay the three answers.
+- **The Referee's lines are an input file in the package** (`referee_lines.json`): for each of the Game's 14 positions its
+  FEN and the recorded moves by name with their Evaluations, plus the engine and settings. The generator replays the Game,
+  refuses a position that differs, a move that is not legal there, or settings other than Referee settings v1, and judges
+  every Move with `judge_move` and `totals`. The final position (mate) has no lines; it is judged as `GameEvaluator` judges
+  a finished position, mate 0.
+- **The class limits are read from the move quality code:** its loss thresholds became a public constant,
+  `LOSS_THRESHOLDS`, unchanged in value.
+- **Numbers are rounded** (Winning chances and loss to 4 decimals, a Move's Accuracy to 2, a side's totals to 1), so the
+  file is the same bytes on every machine and CI can compare it.
+- **The token script is TypeScript** (`frontend/scripts/example-tokens.ts`), run by Node's type stripping, and shares the
+  page's types; a frontend test checks that both files have exactly those shapes, so the typed import is true.
+
+**Why:** a generator that the container cannot run would leave the backend test green on the host only. Playing the Turn
+through `play_turn` instead of calling the parser and the Tools one by one, as the draft did, means a change in how the
+loop builds its messages reaches the page too.
+
+**Rejected:** a script in `scripts/` (the container does not see it); the test suite's `FakeReferee` (it lives in the tests
+and knows nothing of recorded positions); typing the class limits into the page's data; unrounded floats (a last digit
+can differ between platforms' maths libraries).
