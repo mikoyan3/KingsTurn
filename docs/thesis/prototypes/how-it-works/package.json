@@ -1,0 +1,14 @@
+{
+  "name": "how-it-works-prototype",
+  "private": true,
+  "description": "PROTOTYPE (throwaway): the How it works page, research design 34.2. Builds one self-contained HTML file.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "gpt-tokenizer": "^4.1.2",
+    "three": "^0.187.0"
+  }
+}

@@ -1974,9 +1974,11 @@ to Final mix's 462px.
 
 ## 34. The page that explains KingsTurn
 
-**Status:** in design. The decisions below were made by the owner on 2026-12-17, in the first round of a grilling. The
-first prototype was judged the same day: **§34.2 replaces the picture (stars with orbits) and the chapters**, and
-where it differs from this section or §34.1, §34.2 wins. The next prototype starts from scratch; no ticket is written yet.
+**Status:** decided; the page is specified in [`how-it-works-page.md`](how-it-works-page.md) (§34.5) and not built yet. The
+decisions below were made by the owner on 2026-12-17, in the first round of a grilling. The first prototype was judged
+the same day: **§34.2 replaces the picture (stars with orbits) and the chapters**, and where it differs from this section
+or §34.1, §34.2 wins. The second prototype is the Queen (§34.3), where the owner also made the pieces matte and black in
+both themes; §34.4 makes the opened Queen clearer. The owner accepted it on 2026-12-18.
 
 **Question:** The thesis must explain what Models, Harnesses, Tools, a Turn and the scoring of Moves are, and how the
 software fits together. How does the app itself show this to someone who has not read the thesis?
@@ -2062,7 +2064,7 @@ written by hand.
 ### 34.2 One decision followed from start to finish
 
 **Status:** the direction was decided by the owner on 2026-12-17, after using the first prototype. The picture that
-carries it (the chess pieces) is Claude's proposal and is **open** until the owner has seen the second prototype.
+carries it (the chess pieces) was Claude's proposal; the owner accepted it on 2026-12-18, after seeing the Queen (§34.3).
 
 **Question:** The first prototype showed two Models as stars, their Harness in orbit, a chessboard and a Referee. The
 owner found it cluttered, not professional, and about the wrong thing. What should the page show?
@@ -2123,3 +2125,158 @@ read with the `gpt-tokenizer` package) splits the example FEN, `rn1qkbnr/ppp2p1p
 into `rn`, `1`, `q`, `k`, `bn`, `r`, … and fuses others (`BQ`, `/R`, `PPP`), so single pieces are not separate units of
 its input. This is worth a paragraph in the thesis where Illegal move attempts are discussed; it is a property of the
 tokenizer, not evidence of a cause.
+
+### 34.3 The second prototype: one whole first, the Queen
+
+**Status:** built on 2026-12-17, accepted by the owner on 2026-12-18 (with the changes of §34.4). The owner asked to see
+one piece, closed and opened, in its space and in both themes, before the other five are built. The prototype is
+`docs/thesis/prototypes/2026-12-how-it-works-prototype.html` (one file, opened with a double-click); its sources and the
+scripts that produce its real texts are in `docs/thesis/prototypes/how-it-works/`.
+
+**Decision (the owner's):**
+
+- **Matte pieces, not shiny.** No polish and no reflections; the light in the seams stays. This replaces "polished" in
+  §34.2.
+- **The black set in both themes.** The light theme also uses black pieces. This replaces "dark uses the black set, light
+  the white set" in §34.2.
+- **What a whole shows, in order:** the position becomes a FEN and a short Turn message (Pawn); instructions, how to ask
+  for a Tool, the Tools on offer and the Turn message become one prompt (Bishop); the text is cut into tokens, weighed in
+  layers and written piece by piece, with the note that KingsTurn cannot see inside and that this is how such Models work
+  in general (Queen); the request is checked, the Tool chosen, its facts come only from the rules of chess and this Game,
+  and the answer goes back, then one more quick round trip and the decision (Knight); the move is still text, is checked,
+  a refusal goes back and too many lose the Game, then the piece moves and everything is recorded (Rook); the Referee
+  sleeps until the Game is over, then checks every position, the cost of each Move, its class and the Accuracy, and the
+  Players never hear it (King). **Each whole names the real program it runs in.**
+- **How the reader uses it:** next and previous (and the arrow keys) move the point; clicking a part explains it (what it
+  is, why it exists, why it is built this way, "Technical details" closed at first); the reader can pan out at any time
+  and enter another whole, where the point waits at the entry gate; reset; the panel always shows what the point carries,
+  as real text, and what the step changed.
+- **Look and limits:** a full cinematic experience (opening sequence, film-like camera, light, atmosphere); offline, no
+  database, no API; laptop size and up, keyboard, reduced motion; full quality on a strong graphics card and an automatic
+  lighter mode on integrated graphics; real prompts, Tool answers, limits and Evaluations, and no paid model calls.
+- **The Illegal move attempt limit is the code's, 3** (`TurnBudget.max_illegal_move_attempts`, also in the starting
+  values). §7 here, `experiments.md` and the first-real-game guide give 5; §34.5 says why, and what the owner has to
+  decide.
+
+**Proposal (Claude's, built, to be judged):**
+
+- **The Queen first.** The Model is the hardest whole to show honestly; if its inside reads, the other wholes follow the
+  same pattern (a lathe profile, cuts, stations in the gaps).
+- **The Queen's inside is three stations in three gaps:** cut into tokens (the Turn message's 83 real `o200k_base` tokens,
+  711 with the system prompt), weighed in layers (no numbers, labelled "in general"), written piece by piece (the real token
+  boundaries of an invented reply, ending where generation stops, at `</tool_call>`).
+- **The cuts follow the piece's own joints** (foot, collar, neck), so the closed piece looks whole and each seam sits where
+  a turned piece would be joined.
+- **The example AI setup is real:** the starting values (neutral prompt, `text` protocol) with the `calculate` Tools, the
+  ones the example Turn uses. Its system prompt as sent is 2,469 characters, 628 tokens.
+- **A studio light that turns with the camera** (a key light above, two rims behind), so a matte black piece keeps its form
+  from every side. The light theme has no glow at all (bloom off): seams, chips and channels are ink.
+- **One file, no network:** three.js r187 bundled with esbuild, the app's fonts embedded. The real texts come from
+  `real_turn.py`, run in the `api` container with KingsTurn's own Tools, parser and `StockfishReferee`, and from
+  `tokens.mjs` (`gpt-tokenizer`).
+- **The lighter mode** is chosen from the graphics adapter's name (Intel, AMD's integrated "Radeon Graphics", software
+  renderers), and elsewhere after two 3-second windows below 40 frames per second: pixel ratio 1, no multisampling, no
+  shadows, half-resolution bloom, a plain material, less dust and no glass blur. Measured on the owner's GTX 1650 SUPER at
+  1440×900: full quality 1.4–2.6 ms of rendering per frame and a steady 60 frames per second, the lighter mode 0.9–2.2 ms.
+It has not yet been run on integrated graphics.
+
+**Why:** the brief asked for one piece to be judged before five more are built on it; the stations make "what a prompt
+does" visible without showing anything KingsTurn cannot see.
+
+**Rejected while building:** a light shaft (it read as a laser line across the scene); a real shadow on the floor (it fell
+beside a floating piece; a soft contact shadow stays); bright dust (it read as stars); bars of probabilities for the next
+token (they would be invented numbers, which §34.1 forbids); one draw call per token chip (3 ms per frame, now one per
+ribbon).
+
+**Checked against the code on 2026-12-17** (Stockfish 15.1, Referee settings v1): every number of §34.2's example Turn
+holds. `get_legal_moves` lists 35 moves; Nxe5 is Best (+1.65, d4 +1.03); Bxd1 is a Blunder; Bxf7+ and Nd5# are Great;
+Accuracy White 96.7, Black 76.8; Kxf7 is answered "Illegal move: Kxf7 is not a legal move: it would leave your king in
+check."
+
+### 34.4 The opened Queen, made clearer
+
+**Status:** decided by the owner on 2026-12-17 after seeing the pictures of §34.3, and built the same day. The closed
+piece was accepted as it is; the changes are inside the opened piece.
+
+**Decision (the owner's):**
+
+- **Nothing glows over the text.** The point of light hid the tokens behind it, so it is not shown while a station shows
+  its work: at a station the point *is* that work, and it comes back when it moves on to the next. The thin beam of light
+  that ran through the middle of the gaps is gone as well.
+- **Tokens are plain text on a solid chip, like the app's badge** ("Prototype · the Queen only"): a solid pill, a thin
+  edge in the data's colour (blue to the Model, orange from it), white text in dark and near-black text in light. Nothing
+  on a chip glows; only light sources do (the seams, the point, the sockets, the channels).
+- **"Weighed in layers" must show what a weight is,** not a stack of discs that reads as a cylinder.
+
+**Proposal (Claude's, built, to be judged):**
+
+- **The weights station is a sum on three plates:** *Token numbers* (the last 6 tokens of the Turn message, 8 numbers
+  each) × *Weights · layer 1* ("learned in training, never changed") = *New numbers* ("numbers × weights, added up").
+  The new numbers are written one at a time; for each, the token's row and the weights' column it comes from are
+  outlined, which is the multiplication itself. Then the new numbers become the next layer's input and the count goes
+  on (layer 2, 3, …), with two blank plates behind the weights for the layers to come. A caption says the values are
+  shades, not real values: KingsTurn cannot see GPT-4.1 mini's weights. No digits are shown, so no number is invented
+  (§34.1).
+- **The card of the station says it in words:** a layer holds a table of weights fixed in training; each new number is
+  a token's numbers times one column of weights, added up; in each layer every token also takes in the tokens before it
+  (attention).
+- **The ribbons stand in front of the piece on a flatter arc,** so every chip faces the reader, and **in a close-up only
+  the station being explained is shown**; "Look inside" shows all three.
+
+**Why:** a weight is easiest to grasp as a number in a table that multiplies another number; showing the multiplication
+cell by cell makes "weighed" literal. Showing the operation without values keeps the page within what KingsTurn knows.
+
+**Rejected:** the stack of glowing discs with dots and lines (it said "something happens" but not what); digits in the
+cells (they would be invented); keeping the point at the station but dimmer (anything bright behind text costs
+legibility).
+
+**Measured** on the owner's GTX 1650 SUPER at 1440×900, full quality: 2.0–3.0 ms of rendering per frame in every step and
+in "Look inside", 59–60 frames per second through the whole sequence.
+
+### 34.5 The whole page, specified
+
+**Status:** decided on 2026-12-18. The owner accepted the prototype with the Queen alone and does not need to see the other
+five pieces before they are built. The page is specified in [`how-it-works-page.md`](how-it-works-page.md), the source for
+its spec and tickets. The choices marked **[C]** there are Claude's and open to the owner's veto (its section 21).
+
+**Question:** One piece of six is proven. How is the rest of the page written down so that a spec, its tickets and the
+agents that build them have nothing left to guess?
+
+**Decision:**
+
+- **One design document with stable section numbers,** which issues cite. It holds the 31 steps with their final words, what
+  the point carries in each, the 29 explanation cards, the shapes and places of the six pieces, the channels, the camera,
+  the 17 plates, both themes, timing, quality modes, data, code structure, tests and suggested tickets.
+- **Reference files instead of a second prototype** (`docs/thesis/prototypes/how-it-works/reference/`): the words, the
+  geometry, the drawing code of the plates, the example Turn's data, and pictures of all of it.
+- **The page tells the whole story in words first.** Without WebGL 2, or in a window under 1024×640, it has no picture and
+  loses no content. The first tickets build exactly that, so the page is useful before the second piece is drawn.
+- **The example's facts are generated from KingsTurn's own code into committed files,** and CI fails when they are stale, as
+  with the API contract (ADR-0030). One more test compares every number typed in the page's words with them.
+- **The Referee's lines are recorded input:** CI has another Stockfish version, so classes, costs and Accuracy are
+  recomputed from the recorded lines of Stockfish 15.1.
+- **Only the current piece is drawn in the tour,** two on the way between them. During the round trip the Queen and the
+  Knight stand side by side, closed, and light runs through their seams.
+- **The camera frames a box, not a distance,** so every step fits the space the panels leave free at any window size.
+- **Plain three.js in a chunk of its own,** behind one interface that the page's tests replace.
+
+**Why:**
+
+- **Issues cannot carry this.** They should hold no file paths or code, because those go stale, and no issue has room for 31
+  steps and six shapes. A document in the repository can be cited by section and changed in a reviewed PR.
+- **Numbers that nobody has seen drawn are guesses.** The five pieces and all plates were therefore drawn in a scratch page,
+  in both themes and at four window sizes. It corrected the plan: at the planned 11 units apart the six pieces were tiny, so
+  they stand 5.4 apart; fixed camera distances cut plates off on small windows; two plates overflowed; a dithered fade
+  looked like television noise on a black piece.
+- **Words before pictures** gives a page that can be judged early, works on every machine, and can be tested without a
+  graphics card.
+
+**Rejected:** building the other five pieces in the prototype (the owner: not needed); putting the details into the issues;
+react-three-fiber (one scene with its own clock gains nothing from React's); tests that compare pictures pixel by pixel.
+
+**Open:**
+
+- The movement between pieces, the opening sequence with six pieces and any run on integrated graphics have not been tried.
+- **The limit of Illegal move attempts.** The page shows the code's 3. The 5 in the documents is not a slip: §7 records the
+  owner's decision of 2026-12-06 to raise the default, but only `native-bare-v2` got it; `TurnBudget` and the starting
+  values still say 3. The owner decides which of the two is corrected.
