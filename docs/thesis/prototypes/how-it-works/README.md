@@ -40,4 +40,4 @@ The pictures were made with the prototype's scene code. The bar, the panel and t
 ## Licences
 
 three.js (MIT, © 2010-2026 three.js authors) is bundled in the prototype, and so are the fonts Bricolage Grotesque, Hanken
-Grotesk and Barlow Condensed (SIL Open Font License 1.1).
+Grotesk and Barlow Condensed (SIL Open Font License 1.1). Their full licence texts are in `licences/`.

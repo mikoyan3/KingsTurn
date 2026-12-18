@@ -2265,7 +2265,7 @@ agents that build them have nothing left to guess?
 - **Issues cannot carry this.** They should hold no file paths or code, because those go stale, and no issue has room for 31
   steps and six shapes. A document in the repository can be cited by section and changed in a reviewed PR.
 - **Numbers that nobody has seen drawn are guesses.** The five pieces and all plates were therefore drawn in a scratch page,
-  in both themes and at four window sizes. It corrected the plan: at the planned 11 units apart the six pieces were tiny, so
+  the plates and the view of all six in both themes, with samples at three other window sizes. It corrected the plan: at the planned 11 units apart the six pieces were tiny, so
   they stand 5.4 apart; fixed camera distances cut plates off on small windows; two plates overflowed; a dithered fade
   looked like television noise on a black piece.
 - **Words before pictures** gives a page that can be judged early, works on every machine, and can be tested without a

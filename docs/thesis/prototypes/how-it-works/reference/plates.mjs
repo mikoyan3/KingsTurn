@@ -5,6 +5,7 @@
 // loads JSON (esbuild, Vite) and the app's fonts.
 import { PLATES, TOOL_WORDS } from './content.mjs'
 import D from './data/real-turn.json'
+import T from './data/tokens.json'
 
 export const W = 1400,
   H = 644
@@ -264,19 +265,22 @@ export const DRAW = {
     text(g, fenNow, 84, 565, `600 29px ${MONO}`, c.fg)
   },
   message(g, c, p) {
-    const s = D.pawn.situation,
-      f = `600 34px ${MONO}`,
-      bl = [c.blue, c.blueFill, c.fg]
-    text(g, 'Position (FEN):', 56, 218, f, c.fg)
-    pill(g, 56, 240, s.fen, ...bl, `600 27px ${MONO}`, 56)
-    let x = 56 + text(g, 'You play ', 56, 372, f, c.fg)
-    x += pill(g, x, 334, s.side_to_move, ...bl, f, 56) + 4
-    x += text(g, '. It is move ', x, 372, f, c.fg)
-    x += pill(g, x, 334, String(s.move_number), ...bl, f, 56) + 4
-    text(g, '.', x, 372, f, c.fg)
-    x = 56 + text(g, 'Your opponent’s last move: ', 56, 462, f, c.fg)
-    x += pill(g, x, 424, s.opponent_last_move, ...bl, f, 56) + 4
-    text(g, '.', x, 462, f, c.fg)
+    const f = `600 34px ${MONO}`,
+      bl = [c.blue, c.blueFill, c.fg],
+      rows = [218, 372, 462]
+    // The words between the blanks are the template's own; the long FEN gets a line of its own.
+    D.pawn.template.split('\n').forEach((line, i) => {
+      let x = 56
+      for (const part of line.split(/(\{\w+\})/).filter(Boolean)) {
+        const blank = part.match(/^\{(\w+)\}$/)?.[1]
+        if (!blank) x += text(g, part, x, rows[i], f, c.fg)
+        else {
+          const value = String(D.pawn.situation[blank])
+          if (blank === 'fen') pill(g, 56, rows[i] + 22, value, ...bl, `600 27px ${MONO}`, 56)
+          else x += pill(g, x, rows[i] - 38, value, ...bl, f, 56) + 4
+        }
+      }
+    })
     foot(g, c, p.foot)
   },
   instructions(g, c, p) {
@@ -343,12 +347,12 @@ export const DRAW = {
         text(g, String(k), x + w - 28, 286 + i * 68, `600 32px ${SANS}`, c.muted, 'right')
       })
     }
-    box(56, 700, p.system, 628, [
-      [p.parts[0], 25],
-      [p.parts[1], 114],
-      [p.parts[2], 489],
+    box(56, 700, p.system, T.systemPromptCount, [
+      [p.parts[0], T.instructionsCount],
+      [p.parts[1], T.protocolCount],
+      [p.parts[2], T.toolsCount],
     ])
-    box(800, 544, p.user, 83, [[p.turn, 83]])
+    box(800, 544, p.user, T.turnMessageCount, [[p.turn, T.turnMessageCount]])
     text(g, p.total, 56, 540, `700 42px ${SANS}`, c.fg)
     foot(g, c, p.foot)
   },
@@ -433,7 +437,8 @@ export const DRAW = {
     tick(g, 80, 300, '#d93a3a', false)
     para(g, D.harness.illegal.result, 124, 312, `600 35px ${MONO}`, c.fg, 1210, 50)
     text(g, p.counter, 56, 478, `600 36px ${SANS}`, c.fg)
-    for (let i = 0; i < 3; i++) {
+    const limit = D.harness.budget.max_illegal_move_attempts
+    for (let i = 0; i < limit; i++) {
       g.beginPath()
       g.arc(540 + i * 74, 466, 26, 0, 7)
       g.lineWidth = 5
@@ -444,7 +449,7 @@ export const DRAW = {
       }
       g.stroke()
     }
-    text(g, '1 of 3', 760, 478, `600 36px ${SANS}`, c.fg)
+    text(g, `1 of ${limit}`, 538 + limit * 74, 478, `600 36px ${SANS}`, c.fg)
     foot(g, c, p.limit)
   },
   moves(g, c, p) {

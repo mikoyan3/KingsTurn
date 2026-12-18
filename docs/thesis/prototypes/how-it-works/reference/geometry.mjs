@@ -2,6 +2,29 @@
 // where they stand, and the channels between them. Scene units; y is up; heights from the floor of
 // the piece. A profile is drawn from bottom to top with: foot(radius, height), line to (r, y), curve (cubic
 // Bezier, four points) and arc (centre r, centre y, radius, from angle, to angle in degrees).
+
+/**
+ * The foot every piece stands on, drawn for radius 1.6 and height 0.9 with the same line and arc as a
+ * profile. foot(radius, height) in a profile is this one with every point scaled: r by radius / 1.6, y
+ * by height / 0.9 (so the arcs become slightly elliptical).
+ */
+export const FOOT = {
+  radius: 1.6,
+  height: 0.9,
+  profile: [
+    ['line', 0, 0],
+    ['line', 1.5, 0],
+    ['arc', 1.5, 0.1, 0.1, -90, 0],
+    ['line', 1.6, 0.2],
+    ['arc', 1.5, 0.2, 0.1, 0, 90],
+    ['line', 1.38, 0.3],
+    ['arc', 1.38, 0.4, 0.1, 270, 90],
+    ['arc', 1.38, 0.6, 0.1, -90, 90],
+    ['line', 1.2, 0.71],
+    ['arc', 1.12, 0.79, 0.08, -90, 90],
+  ],
+}
+
 export const PIECES = {
   position: {
     name: 'Pawn',
@@ -134,12 +157,15 @@ export const PIECES = {
 }
 
 // The Knight's head: a closed outline in the piece's x-y plane (it looks toward the Queen, -x),
-// y counted from the top of the collar.
+// y counted from the top of the collar. `depth` is extruded evenly to both sides of the x-y plane; the
+// bevel starts inside the outline (bevelOffset), so the finished head is no wider than the outline.
 export const KNIGHT_HEAD = {
   base: 1.5,
   depth: 0.5,
   bevel: 0.24,
   bevelSize: 0.14,
+  bevelOffset: -0.14,
+  bevelSegments: 8,
   path: [
     ['M', 0.78, 0],
     ['L', -0.7, 0],
@@ -208,7 +234,7 @@ export const CHANNELS = [
 // Parts that are not turned on the lathe. They ride on the piece's top slice.
 /** The Queen's crown: balls on the rim. */
 export const CROWN = { count: 8, ball: 0.105, radius: 0.97, y: 5.36, firstAngle: 22.5 }
-/** The Rook's battlements: ring sectors standing on the rim, bevelled by 0.03. */
+/** The Rook's battlements: ring sectors standing on the rim, bevelled by 0.03 with an offset of -0.03. */
 export const MERLONS = {
   count: 6,
   inner: 0.8,
@@ -218,7 +244,7 @@ export const MERLONS = {
   y: 4.07,
   height: 0.4,
 }
-/** The King's cross: an outline in the x-y plane, y counted from the crown, bevelled. */
+/** The King's cross: an outline in the x-y plane, y counted from the crown, bevelled outward. */
 export const CROSS = {
   y: 5.74,
   depth: 0.12,

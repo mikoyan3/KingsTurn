@@ -28,9 +28,11 @@ research design §34 to §34.5. This document says exactly what to build.
   | `reference/pictures/` | Pictures of all of this, made from the files above |
 
   They are reference, not product code: copy the words, the numbers and the drawing, and write the rest in the app's own
-  way. All shapes, plates and framings were drawn and looked at in both themes, at 1024×640, 1366×768, 1440×900 and
-  1920×1080. What was **not** tried: the movement between pieces, the opening sequence with six pieces, and any run on
-  integrated graphics. Their numbers are starting values.
+  way. **What was drawn and looked at:** at 1440×900 all 17 plates and the view of all six in both themes, each of the five
+  new pieces closed and opened in one theme at least, and the pair; at 1024×640, 1366×768 and 1920×1080 a sample of these
+  framings. **What was not tried:** the boxes of the Queen's framings for steps 3.1 to 3.4 (converted from the prototype's
+  distances), the movement between pieces, the opening sequence with six pieces, and any run on integrated graphics. Those
+  numbers are starting values.
 
 ## 1. What the page is for
 
@@ -105,7 +107,9 @@ for its chat format, so the page says "tokens" and not "billed tokens".
 
 ### 3.1 Address
 
-- `/how-it-works` is step 1.0. It plays the opening sequence (section 15) the first time it is opened after a page load. [C]
+- `/how-it-works` is step 1.0. The opening sequence (section 15) plays only when the page is **entered** at
+  this address, and only the first time after a page load. Coming back to step 1.0 from inside the page (Previous, the map,
+  Reset, the view of all six) never plays it, also when the reader entered at another step. [C]
 - `/how-it-works/<step id>` opens that step in its final state, without the opening sequence and without travel. The step
   ids are in section 6. [O: each step has its own address]
 - `/how-it-works/position-start` becomes `/how-it-works`.
@@ -937,7 +941,7 @@ The row is bent a little toward the reader (`z`), so the end pieces do not look 
 ### 8.2 Shape
 
 - A piece is a lathe of a profile (radius against height), cut into slices at its cuts. The profiles are in the reference
-  geometry: `foot(radius, height)` is the Queen's foot scaled; `line`, `curve` (cubic Bézier) and `arc` follow.
+  geometry: `foot(radius, height)` is the shared foot (`FOOT`) scaled; `line`, `curve` (cubic Bézier) and `arc` follow.
   Lathe segments: 180 in full quality, 72 in the lighter mode.
 - The cuts follow the joints a turned piece would have. The Bishop's top cut is the slit of the mitre.
 - **Not turned:** the Queen's eight balls, the Knight's head (an extruded outline with a deep round bevel), the Rook's six
@@ -1308,7 +1312,7 @@ owner does it (section 20).
 
 ## 15. The opening sequence
 
-Eight and a half seconds, once per page load, only at `/how-it-works`, not with reduced motion and not in text-only mode.
+Eight and a half seconds, once per page load, only when the page is entered at `/how-it-works` (3.1), not with reduced motion and not in text-only mode.
 Any key, click or tap skips it and shows step 1.0 at once. [O: cinematic; C: the timeline for six pieces, not yet tried]
 
 | Seconds | What happens |
@@ -1378,11 +1382,12 @@ interface ExampleTurn {
   referee: {
     engine: string
     settings: { nodes: number; hashMb: number; threads: number; lines: number }
+    classLimits: { inaccuracy: number; mistake: number; blunder: number } // read from KingsTurn's move-quality code
     moves: {
       best: string
       bestEvaluation: Evaluation // from the mover's side
-      second: string
-      secondEvaluation: Evaluation
+      second: string | null // null when there is only one legal move (6... Ke7)
+      secondEvaluation: Evaluation | null // null together with `second`
       class: string
       chancesBefore: number
       chancesAfter: number
@@ -1518,7 +1523,9 @@ A step whose piece is not built yet shows the empty space, so the page can grow 
 - The canvas is hidden from assistive technology. Everything it shows is said in the panel: caption, carried text, what
   changed, card.
 - A polite live region says the number and title of the new step.
-- Focus stays on Next while the reader steps. Tab order: top bar, panel, transport, card, settings.
+- Focus stays on Next while the reader steps. Tab order: top bar, panel, labels, transport, card, settings.
+- The labels are buttons. In the view of all six they are the way to enter a piece, so they can be reached in the order of
+  the pieces, from the Pawn to the King.
 - Every button has a visible focus outline (the app's) and a target of at least 28×28 px.
 - Text contrast is at least 4.5:1 in both themes, also on glass over a moving picture. The note and the muted lines too.
 - Nothing flashes more than three times per second.
