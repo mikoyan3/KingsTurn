@@ -193,6 +193,30 @@ async def test_lines_recorded_for_another_position_are_refused() -> None:
         await example_turn(recorded)
 
 
+@pytest.mark.parametrize(
+    ("number", "lines", "reason"),
+    [
+        (5, [], "no lines"),
+        (14, [{"move": "Kd7", "evaluation": {"centipawns": 0}}], "the Game is over"),
+        (2, [{"move": "c6", "evaluation": {"cp": -28}}], "evaluation"),
+    ],
+)
+async def test_recorded_lines_that_do_not_fit_their_position_are_refused(
+    number: int, lines: list[dict[str, Any]], reason: str
+) -> None:
+    recorded = copy.deepcopy(read_recorded_lines())
+    recorded["positions"][number - 1]["lines"] = lines
+    with pytest.raises(RecordedLinesMismatch, match=f"position {number}.*{reason}"):
+        await example_turn(recorded)
+
+
+async def test_lines_recorded_with_other_settings_are_refused() -> None:
+    recorded = copy.deepcopy(read_recorded_lines())
+    del recorded["settings"]["hashMb"]
+    with pytest.raises(RecordedLinesMismatch, match="settings"):
+        await example_turn(recorded)
+
+
 async def test_a_recorded_move_that_is_not_legal_there_is_refused() -> None:
     recorded = copy.deepcopy(read_recorded_lines())
     recorded["positions"][0]["lines"][0]["move"] = "Nxe5"

@@ -259,7 +259,10 @@ async def _first_answer(
     record: TurnRecord = await play_turn(
         _agent(harness), board, turn_message, ScriptedModel([answer, ANSWERS[2]]), McpToolServer()
     )
-    return record.tool_calls[0].result
+    first = record.tool_calls[0] if record.tool_calls else None
+    if first is None or first.validity != ToolCallValidity.MALFORMED:
+        raise RuntimeError(f"KingsTurn did not refuse {answer!r} as malformed: {first}")
+    return first.result
 
 
 def _refused() -> Facts:
@@ -299,12 +302,12 @@ def _game() -> Facts:
 def _referee(recorded: Mapping[str, Any]) -> Facts:
     settings = recorded["settings"]
     expected = REFEREE_SETTINGS_V1
-    if (settings["nodes"], settings["hashMb"], settings["threads"], settings["lines"]) != (
-        expected.nodes,
-        expected.hash_mb,
-        expected.threads,
-        expected.multipv,
-    ):
+    if settings != {
+        "nodes": expected.nodes,
+        "hashMb": expected.hash_mb,
+        "threads": expected.threads,
+        "lines": expected.multipv,
+    }:
         raise RecordedLinesMismatch(f"The lines were recorded with other settings: {settings}")
     lines = _lines_of_game(recorded["positions"])
     board = chess.Board()
@@ -362,11 +365,18 @@ def _lines_of_game(positions: Sequence[Mapping[str, Any]]) -> list[tuple[EngineL
                 f"Recorded position {number} is {position['fen']}, the Game reaches {board.fen()}"
             )
         outcome = game_outcome(board)
+        recorded = position["lines"]
         if outcome is not None:
+            if recorded:
+                raise RecordedLinesMismatch(
+                    f"Recorded position {number} has lines, but the Game is over there"
+                )
             over = Evaluation(mate=0) if outcome.winner is not None else Evaluation(centipawns=0)
             lines.append((EngineLine("", over),))
+        elif not recorded:
+            raise RecordedLinesMismatch(f"Recorded position {number} has no lines")
         else:
-            lines.append(tuple(_line(board, line, number) for line in position["lines"]))
+            lines.append(tuple(_line(board, line, number) for line in recorded))
         if san is not None:
             board.push_san(san)
     return lines
@@ -379,7 +389,13 @@ def _line(board: chess.Board, line: Mapping[str, Any], number: int) -> EngineLin
         raise RecordedLinesMismatch(
             f"Recorded position {number}: {line['move']} is not a legal move there"
         ) from error
-    return EngineLine(move.uci(), Evaluation(**line["evaluation"]))
+    try:
+        evaluation = Evaluation(**line["evaluation"])
+    except (TypeError, ValueError) as error:
+        raise RecordedLinesMismatch(
+            f"Recorded position {number}: {line['evaluation']} is not an evaluation"
+        ) from error
+    return EngineLine(move.uci(), evaluation)
 
 
 def _evaluation(evaluation: Evaluation) -> Facts:
