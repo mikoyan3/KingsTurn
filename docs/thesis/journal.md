@@ -18,6 +18,37 @@ Entry template:
 
 ---
 
+## 2026-12-18 — The "How it works" page: the Queen accepted, the whole page specified (research design §34.3–§34.5)
+
+**Built:** the second prototype, one chess piece of six: the Queen (the Model), closed and opened, both themes, in one HTML
+file. The owner accepted it and asked for a specification of the whole page instead of the other five pieces. That is
+`docs/thesis/how-it-works-page.md`: 31 steps with their final words, 29 cards, six shapes, 17 plates, camera, timing, data,
+tests and 18 suggested tickets, with reference files ready to copy.
+
+**Why this way:** the first prototype was built whole before anyone had looked at it. This time one piece was shown in
+pictures first, corrected twice, and only then extended, on paper. The page is also planned words first: it tells the whole
+story without the 3D picture, so the first tickets already give a page that can be judged and tested.
+
+**Surprises / problems:**
+
+- **Every correction came from a picture.** Shiny pieces, white pieces in the light theme, a point of light that hid the
+  text it was pointing at, glowing letters, weights that looked like a cylinder: none of it was visible in the plan.
+- **Numbers written without drawing them were wrong.** The plan for the other five pieces was test-drawn before it was
+  written down. The distances made the six pieces tiny, two plates overflowed and one fade looked like television noise.
+- **A weight can be shown without inventing a number:** one table times another, cell by cell, in shades.
+- **The documents are not behind the code; the code is behind a decision.** The default limit of Illegal move attempts was
+  raised from 3 to 5 on 2026-12-06 (research design §7). `native-bare-v2` got it, `TurnBudget` and the starting values did
+  not, so every AI setup made from zero starts with 3.
+
+**AI-assisted development notes:** `/prototype`, then the design document from the repository's own facts. Work on the other
+five pieces had begun and was reverted when the owner decided that the Queen was proof enough. Writing the words as data and
+printing the document from them kept 31 steps, 29 cards and 17 plates consistent; a script compared the two.
+
+**Open questions:** is the default limit 3 or 5? Does the lighter mode hold 30 frames per second on integrated graphics?
+Do the journeys between pieces feel as good as the Queen does standing still?
+
+---
+
 ## 2026-12-17 — The "How it works" page: a prototype rejected, a new direction (research design §34)
 
 **Built:** nothing that stays. Two grilling rounds agreed a page that explains KingsTurn to someone who has not read the
