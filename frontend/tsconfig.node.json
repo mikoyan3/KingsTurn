@@ -24,6 +24,7 @@
     "eslint.config.test.ts",
     "openapi-ts.config.ts",
     "playwright.config.ts",
-    "e2e"
+    "e2e",
+    "scripts"
   ]
 }

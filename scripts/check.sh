@@ -62,6 +62,9 @@ fi
 step "frontend: generated API contract is current"
 scripts/check_api_contract.sh
 
+step "frontend: How it works facts are current"
+scripts/check_how_it_works_facts.sh
+
 step "frontend: lint, format, types"
 (
   cd frontend

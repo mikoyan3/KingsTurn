@@ -710,6 +710,15 @@ flowchart LR
   schema and return what it parsed; a response that breaks the contract throws a `ContractError` that
   the screen's error state shows. A response model's enum fields use the domain enums, not `str`, so
   the contract carries them.
+- **The "How it works" page's facts (#292, research design §34.6).** The page's example Turn is
+  generated, not typed: `kingsturn.example_turn` (outside the layers, like `composition.py`) plays it
+  through `play_turn` with a scripted `ModelClient`, the in-process MCP Tools and the `text` parser,
+  and judges the example Game with the move quality code from the Referee lines recorded in
+  `referee_lines.json` (no Stockfish, no model call). `npm run generate:facts` writes
+  `frontend/src/features/how-it-works/facts/example-turn.json` and counts its tokens into
+  `example-tokens.json` (`scripts/example-tokens.ts`, `gpt-tokenizer`, `o200k_base`). Both are
+  committed; `scripts/check_how_it_works_facts.sh` (CI's frontend job and `scripts/check.sh`)
+  regenerates them and fails on a difference.
 - **Harness versions (#28).** `HarnessVersionRepository` (`application/ports/harness_versions.py`) lists,
   reads and adds `HarnessVersionEntry` values: a domain `HarnessVersion` with its lineage (`based_on_id`,
   Change note, `created_at`). It has no update: a stored version never changes (ADR-0006).

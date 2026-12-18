@@ -18,6 +18,38 @@ Entry template:
 
 ---
 
+## 2026-12-18 — The "How it works" page's facts, generated from KingsTurn's code (#292)
+
+**Built:** `kingsturn.example_turn`, which plays the page's example Turn through `play_turn` with a scripted Model and the
+real MCP Tools, and judges the example Game from the recorded Stockfish 15.1 lines with `judge_move`; a TypeScript script
+that splits the texts into GPT-4.1 mini's tokens; `npm run generate:facts` for both; and a CI check, beside the API
+contract's, that fails when the committed files are stale. No screen yet: the next tickets read these files.
+
+**Why this way:** design 16 forbids typing any number of the page by hand. The generator had to live in the backend
+package, not in `scripts/`, because the local `api` container sees only `backend/` and the test has to pass there too.
+Playing the Turn with `play_turn` instead of calling the parser and the Tools one by one, as the prototype's draft did,
+means the requests on the page are the ones the Agent loop really builds. Research design §34.6 has the reasons and what
+was rejected.
+
+**Surprises / problems:**
+
+- **Every number came out as design 2 says** on the first run: 628 = 25 + 114 + 489 tokens, 711 / 867 / 1,121 per call,
+  Accuracy 96.7 and 76.8. The draft and the product code agree.
+- **What the Model wrote is not what it is shown again.** An answer stops before `</tool_call>` (26 tokens), but the Agent
+  loop sends it back with the closing tag (30 tokens). The page counts both, in their own places.
+- **The class limits were private** (`_LOSS_THRESHOLDS`). Reading them for the page meant making them a public constant.
+- **The broken request and the unknown Tool are not scripted texts of their own:** they are the third answer with a brace
+  removed or the Tool's name replaced, and the loop gives the answers.
+
+**AI-assisted development notes:** `/implement` with `/tdd` at seam 4. The first backend test was wrong, not the code: it
+looked for the `try_move` result in the message that answered `get_legal_moves`. The check was proven by changing a Tool's
+argument description locally: it failed and named `npm run generate:facts`.
+
+**Open questions:** the limit of Illegal move attempts (3 in the code, 5 in research design §7) is still the owner's call;
+if it changes, these files change by themselves and design 16.5 lists the three texts to edit.
+
+---
+
 ## 2026-12-18 — The "How it works" page: the Queen accepted, the whole page specified (research design §34.3–§34.5)
 
 **Built:** the second prototype, one chess piece of six: the Queen (the Model), closed and opened, both themes, in one HTML

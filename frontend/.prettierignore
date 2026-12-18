@@ -6,3 +6,5 @@ openapi.json
 # Written by `npm run test:e2e`.
 playwright-report
 test-results
+# Written by `npm run generate:facts` (the backend's generator and scripts/example-tokens.ts).
+src/features/how-it-works/facts/*.json

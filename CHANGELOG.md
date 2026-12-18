@@ -7,6 +7,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- The "How it works" page's facts, generated from KingsTurn's own code (#292, design 16, research design §34.6):
+  `npm run generate:facts` plays the example Turn through the Agent loop, the Tools and the `text` parser with the
+  Model's three answers scripted, judges the example Game from the recorded Stockfish 15.1 lines with the move quality
+  code, and counts the tokens (`o200k_base`). The two files are committed and typed; CI's frontend job and
+  `scripts/check.sh` fail when they are stale and name the command that fixes them. No screen changes yet.
+
 - The final check against Final mix (#264, research design §33.23, product design §11.31): every screen compared with
   the prototype at 1440×900 and 1366×700 by measuring both, each row of the comparison marked done. Fixed: the AI setup
   form's Tool rows (Final mix's 8px padding, the changed-Tool mark outside the row), the subtitle's spacing, the light

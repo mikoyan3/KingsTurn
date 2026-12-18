@@ -43,6 +43,7 @@ this deletes all local data).
 | Backend coverage | `uv run pytest --cov` fails below the floor `fail_under` in `pyproject.toml` (93%, #163); CI and `scripts/check.sh` run it this way |
 | Frontend | `cd frontend; npm run lint; npm run format:check; npm run typecheck; npm test; npm run build` (`npm run format` applies Prettier) |
 | API contract (after a backend API change) | `cd frontend; npm run generate:api`, then commit `frontend/openapi.json` and `frontend/src/shared/api/generated/` (ADR-0030; `bash scripts/check_api_contract.sh` checks they are current, as CI does) |
+| How it works facts (after changing a prompt, a Tool, a limit, the parser or move quality) | `cd frontend; npm run generate:facts`, then commit `frontend/src/features/how-it-works/facts/*.json` (#292; `bash scripts/check_how_it_works_facts.sh` checks they are current, as CI does; no Stockfish needed) |
 | Analysis notebooks | `cd analysis; uv run pytest` (runs each notebook on `sample-bundle.zip`; see `analysis/README.md`) |
 | Production images | `docker build --target runtime -t kingsturn-api backend` (same for `frontend`) |
 | Browser end-to-end tests | `bash scripts/e2e.sh` (once before: `cd frontend; npm ci; npx playwright install chromium`). Starts its own Compose stack with a fake Model (`compose.e2e.yaml`, web on port 15173), runs Playwright and removes the stack; it spends no tokens and leaves the development stack and its data alone. A failed test keeps its trace: `cd frontend; npx playwright show-report`. Not part of `check.sh` |
