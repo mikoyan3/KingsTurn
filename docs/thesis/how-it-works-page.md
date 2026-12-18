@@ -122,10 +122,11 @@ for its chat format, so the page says "tokens" and not "billed tokens".
 - The link "How it works" comes last, after "Spending" [O]. It is current for `/how-it-works` and everything under it.
 - Its icon is a pawn cut into slices, drawn like the others (24 units, 1.8 stroke): one path,
   `M12 3a3.2 3.2 0 1 1 0 6.4a3.2 3.2 0 0 1 0-6.4M8.5 12.4h7M10.4 15.2h3.2l1.2 2.6H9.2zM6.5 21h11`. [C]
-- With seven links the bar needs 1,157 px, and a page that scrolls takes 15 px more for its scroll bar. The page names now
-  hide below **1184 px** instead of 1024 px, so the bar never scrolls sideways in a window that shows names. [C; corrected
-  on 2026-12-18 in #293: the first count, 1,145 px for a border of 1152 px, missed 12 px of the bar and the scroll bar,
-  research design §34.7]
+- With seven links the bar needs 1,157 px while the Game queue is idle and 1,255 px with the queue's widest status
+  ("Stopped · 12 queued"), and a page that scrolls takes 15 px more for its scroll bar. The page names now hide below
+  **1280 px** instead of 1024 px, so the bar never scrolls sideways in a window that shows names. [C; corrected on
+  2026-12-18 in #293: the first count, 1,145 px for a border of 1152 px, missed 12 px of the bar, the queue's longer
+  statuses and the scroll bar, research design §34.7]
 
 ### 3.3 A full-window screen
 

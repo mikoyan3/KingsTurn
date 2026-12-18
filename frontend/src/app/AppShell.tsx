@@ -85,10 +85,11 @@ function TopBar(): ReactElement {
                     )}
                   >
                     <Icon aria-hidden="true" className="size-4 shrink-0" />
-                    {/* Seven links with names need 1,157px, and a scrolling page's bar 15px more,
-                      so the names hide below 1184px (How it works, design 3.2): the bar never
-                      scrolls sideways in a window that shows them. */}
-                    <span className="max-[74rem]:sr-only">{label}</span>
+                    {/* Seven links with names need up to 1,255px (with the queue's widest status),
+                      and a scrolling page's bar 15px more, so the names hide below 1280px (How it
+                      works, design 3.2): the bar never scrolls sideways in a window that shows
+                      them. */}
+                    <span className="max-[80rem]:sr-only">{label}</span>
                   </Link>
                 </li>
               )

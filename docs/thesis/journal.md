@@ -35,14 +35,16 @@ typed there with the facts and names the text to edit.
 
 **Surprises / problems:**
 
-- **The design's top-bar border was 32 px too small.** Measured in the browser, seven links need 1,157 px, not 1,145 px,
-  and this page scrolls, so its scroll bar takes 15 px more. At 1152 px the bar scrolled sideways. The border is now
-  1184 px (research design §34.7, design 3.2 corrected). The number came from counting, not from a browser; looking was
-  what found it, as design 22 warns.
+- **The design's top-bar border was too small, twice.** Measured in the browser, seven links need 1,157 px, not 1,145 px,
+  and this page scrolls, so its scroll bar takes 15 px more; at 1152 px the bar scrolled sideways. The first fix, 1184 px,
+  then failed in CI: the games' browser tests had left the Game queue busy, and "Stopped · 12 queued" widens the bar to
+  1,255 px. The border is now 1280 px, and the browser test serves that widest status itself instead of depending on the
+  tests before it (research design §34.7, design 3.2 corrected). Both numbers came from measuring one state of the bar;
+  the CI run, with another state, was what found the second.
 - **The card covered the words.** In the text-only layout a card at the right edge lay over the centred panel at 1440 px;
   the column now centres in the space left of an open card.
 - **Playwright's Chromium was not installed** on this machine, so the two browser tests of the bar's border were checked
-  by hand in the app's browser pane at 1184 px and 1183 px; CI runs them.
+  by hand in the app's browser pane at both sides of the border; CI runs them.
 - **A screen-reader-only name counts as visible to Playwright** (a 1 × 1 px box), so the browser test measures the names'
   width instead of asking whether they are visible.
 

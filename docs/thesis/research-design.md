@@ -2329,10 +2329,14 @@ can differ between platforms' maths libraries).
 
 **Decision:**
 
-- **The top bar's page names hide below 1184 px, not 1152 px.** Measured in the browser at 1152 px, the bar's row needs
-  1,157 px (the design's count of 1,145 px left out 12 px), and the page in words is taller than the window, so its scroll
-  bar takes 15 px. At 1152 px the bar scrolled sideways by 20 px. At 1184 px it fits with 12 px to spare; at 1183 px the
-  names hide and stay the links' names for screen readers. The browser test checks both widths.
+- **The top bar's page names hide below 1280 px, not 1152 px.** Measured in the browser at 1152 px, the bar's row needs
+  1,157 px while the Game queue is idle (the design's count of 1,145 px left out 12 px), and the page in words is taller
+  than the window, so its scroll bar takes 15 px: the bar scrolled sideways by 20 px. A first fix to 1184 px failed in CI,
+  where earlier browser tests had left the queue busy: its status in the bar ("Stopped · 12 queued", the widest) makes the
+  row 1,255 px. With the scroll bar that is 1,270 px, so the border is 1280 px (80rem), and the names show on a 1280 px
+  window with 10 px to spare. At 1279 px they hide and stay the links' names for screen readers. The browser test serves the
+  widest queue status itself and checks both widths, adding a scroll bar to the bar's measured width because headless
+  Chromium hides scroll bars.
 - **An open card does not cover the words.** In the text-only layout from 1024 px up, the card stands at the right edge as
   designed, and the panel and the transport are centred in the space left of it. Below 1024 px the card takes the place and
   shape of the app's sheet (the Game viewer's drawer: under the top bar, at the right edge, rounded on the left, at most
@@ -2348,10 +2352,13 @@ can differ between platforms' maths libraries).
   card; the words file holds what the reader reads. The words file types its keys by the tour's ids, so a step without
   words, or words without a step, does not compile.
 
-**Why:** the bar's border is a number a reader notices at once on a common 1152 px or 1180 px laptop window; tightening the
-bar's spacing instead would change the look the owner accepted with Final mix (§33). A card over the words would hide what
+**Why:** a bar that scrolls sideways is noticed at once; tightening the bar's spacing instead would change the look the
+owner accepted with Final mix (§33), and the queue's status changes width while the reader looks. Between 1024 and
+1279 px the bar shows icons only, as it did below 1024 px before, with every name kept for screen readers and as a tooltip. A card over the words would hide what
 it explains, which design 7.1 forbids for the picture.
 
 **Rejected:** narrower gaps in the bar to keep 1152 px (a tight fit that a longer queue status or another font breaks
-again); keeping 1152 px and letting the bar scroll (design 3.2's own promise); laying the card over the panel in the
+again); a border that only fits an idle queue (1184 px; it broke as soon as the queue was busy); shortening the queue's
+status in the bar (its words were settled with Final mix); keeping 1152 px and letting the bar scroll (design 3.2's own
+promise); laying the card over the panel in the
 text-only layout.

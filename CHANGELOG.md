@@ -11,7 +11,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   its pawn icon, last in the top bar; steps 3.0 to 3.4 with their numbers, captions, what the point carries (the real
   prompt and tokens from the facts) and what each step changed; Next, Previous, ← and →, a map, Reset, and the
   explanation cards with "Technical details". Every step has its own address, which is replaced, not pushed. The page is
-  loaded on demand. The top bar's page names now hide below 1184 px instead of 1024 px, so seven links never make it
+  loaded on demand. The top bar's page names now hide below 1280 px instead of 1024 px, so seven links never make it
   scroll sideways.
 
 - The "How it works" page's facts, generated from KingsTurn's own code (#292, design 16, research design §34.6):
