@@ -18,6 +18,46 @@ Entry template:
 
 ---
 
+## 2026-12-18 — The "How it works" page in words: the model's steps (#293)
+
+**Built:** the first screen of the page. A pawn-icon link last in the top bar; steps 3.0 to 3.4 of the Queen with their
+words, the real prompt and its tokens from the generated facts, and what each step changed; Next and Previous, ← and →,
+a map of the pieces, Reset; the four explanation cards of the Queen with "Technical details" built from the facts (the
+request as the Foundry adapter sends it, the tokenizer's counts, the first answer as it came back). Every step has an
+address that is replaced, not pushed. The page is its own chunk, loaded on demand. No picture yet: the page is in its
+text-only layout, which tells the whole story by itself (design 3.5).
+
+**Why this way:** design 20 puts the words before the picture, so the page works before any three.js exists. The tour is a
+pure function (state and action to state), the words one file typed by the tour's step ids, and the facts the generated
+files of #292: the three parts of design 17.1 that the scene will later read without owning any words or numbers. Every
+real text on screen is read from the facts; only the sentences around them are typed, and a test compares each number
+typed there with the facts and names the text to edit.
+
+**Surprises / problems:**
+
+- **The design's top-bar border was too small, twice.** Measured in the browser, seven links need 1,157 px, not 1,145 px,
+  and this page scrolls, so its scroll bar takes 15 px more; at 1152 px the bar scrolled sideways. The first fix, 1184 px,
+  then failed in CI: the games' browser tests had left the Game queue busy, and "Stopped · 12 queued" widens the bar to
+  1,255 px. The border is now 1280 px, and the browser test serves that widest status itself instead of depending on the
+  tests before it (research design §34.7, design 3.2 corrected). Both numbers came from measuring one state of the bar;
+  the CI run, with another state, was what found the second.
+- **The card covered the words.** In the text-only layout a card at the right edge lay over the centred panel at 1440 px;
+  the column now centres in the space left of an open card.
+- **Playwright's Chromium was not installed** on this machine, so the two browser tests of the bar's border were checked
+  by hand in the app's browser pane at both sides of the border; CI runs them.
+- **A screen-reader-only name counts as visible to Playwright** (a 1 × 1 px box), so the browser test measures the names'
+  width instead of asking whether they are visible.
+
+**AI-assisted development notes:** `/implement` with `/tdd` at seam 1 (the whole App at an address) and seam 2 (the
+browser test of the bar). The words-agree-with-the-facts check was proven by typing 712 for 711: it failed and named
+`STEPS["model-tokens"].changed`. The local dev container served files of another checkout, so the page was checked on a
+Vite server started from this branch.
+
+**Open questions:** the arrows' "not in a menu" rule is tested with a stand-in menu item, because the page itself has no
+menu yet.
+
+---
+
 ## 2026-12-18 — The "How it works" page's facts, generated from KingsTurn's code (#292)
 
 **Built:** `kingsturn.example_turn`, which plays the page's example Turn through `play_turn` with a scripted Model and the

@@ -117,6 +117,12 @@
   --color-toast: var(--toast);
   --color-toast-border: var(--toast-border);
   --color-changed-mark: var(--changed-mark);
+  --color-data-to: var(--data-to);
+  --color-data-by: var(--data-by);
+  --color-chip-to-edge: var(--chip-to-edge);
+  --color-chip-to-fill: var(--chip-to-fill);
+  --color-chip-by-edge: var(--chip-by-edge);
+  --color-chip-by-fill: var(--chip-by-fill);
   /* Solid Model fills for scoreboards and badges (research design §33.5): bg-model-gpt-fill with
      text-model-gpt-fill-text, and so on; the same in both themes. */
   --color-model-gpt-fill: var(--model-gpt-fill);
@@ -306,6 +312,14 @@
   --toast-border: oklch(0 0 0 / 14%);
   /* The mark beside a changed Tool (AI setups): the switch's orange, 3:1 on light glass. */
   --changed-mark: #b9400c;
+  /* How it works (design 6, 13): blue is text on its way to the model, orange is text the model
+     wrote. The text colours are the prototype's panel ones; the chips' edges and fills design 13's. */
+  --data-to: #2f55d4;
+  --data-by: #a8460c;
+  --chip-to-edge: #3a5fdc;
+  --chip-to-fill: #ffffff;
+  --chip-by-edge: #c4540f;
+  --chip-by-fill: #ffffff;
   /* Background glows, blue top-left and orange bottom-right: as bold as in the dark theme (the
      owner's choice, #208). */
   --glow-start: oklch(0.62 0.19 265 / 40%);
@@ -467,6 +481,12 @@
   --toast: #2b3269;
   --toast-border: #ffffff40;
   --changed-mark: #ffb27d;
+  --data-to: #a8b6fd;
+  --data-by: #fab183;
+  --chip-to-edge: #6f8cff;
+  --chip-to-fill: #1b2350;
+  --chip-by-edge: #f97316;
+  --chip-by-fill: #3a1d1f;
   /* Final mix's pink for an illegal try (G7, G10): 3.8:1 on a panel over the orange glow. */
   --illegal-try: #ff8a80;
   --glow-start: oklch(0.55 0.22 268 / 40%);
@@ -484,6 +504,12 @@
   --model-oss-tint: #7ee0c8;
   --model-other: #8a8fb0;
   --model-other-tint: #c3c6dc;
+}
+
+/* Sizes shared by both themes, kept apart from the colour blocks above. */
+:root {
+  /* How it works: the explanation card's width (design 4); the page leaves that room beside it. */
+  --how-card-width: min(440px, 33vw);
 }
 
 /* Glass surface: translucent fill, ~12px background blur, 1px border. */
@@ -660,6 +686,32 @@
 @utility rise-in {
   animation: rise-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
   animation-delay: var(--rise-in-delay, 0ms);
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+/* How it works: a new step's number, title and caption rise 10px and fade in over 600ms (design 4.1). */
+@keyframes step-in {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+@utility step-in {
+  animation: step-in 600ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+/* How it works: an explanation card slides in from the right over 520ms (design 4.3). */
+@keyframes card-in {
+  from {
+    opacity: 0;
+    translate: 40px 0;
+  }
+}
+@utility card-in {
+  animation: card-in 520ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
   @media (prefers-reduced-motion: reduce) {
     animation: none;
   }

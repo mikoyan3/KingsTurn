@@ -8,6 +8,7 @@ import {
   CompareIcon,
   ExperimentsIcon,
   HomeIcon,
+  HowItWorksIcon,
   ModelsIcon,
   SetupsIcon,
   SpendingIcon,
@@ -37,6 +38,12 @@ const SCREENS: readonly Screen[] = [
   { to: '/harnesses', label: 'AI setups', Icon: SetupsIcon, current: under('/harnesses') },
   { to: '/models', label: 'Models', Icon: ModelsIcon, current: under('/models') },
   { to: '/spending', label: 'Spending', Icon: SpendingIcon, current: under('/spending') },
+  {
+    to: '/how-it-works',
+    label: 'How it works',
+    Icon: HowItWorksIcon,
+    current: under('/how-it-works'),
+  },
 ]
 
 function under(prefix: string): (path: string) => boolean {
@@ -78,7 +85,11 @@ function TopBar(): ReactElement {
                     )}
                   >
                     <Icon aria-hidden="true" className="size-4 shrink-0" />
-                    <span className="max-lg:sr-only">{label}</span>
+                    {/* Seven links with names need up to 1,255px (with the queue's widest status),
+                      and a scrolling page's bar 15px more, so the names hide below 1280px (How it
+                      works, design 3.2): the bar never scrolls sideways in a window that shows
+                      them. */}
+                    <span className="max-[80rem]:sr-only">{label}</span>
                   </Link>
                 </li>
               )

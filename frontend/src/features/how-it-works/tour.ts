@@ -1,0 +1,120 @@
+// The tour (design 17.1): the steps in order, and one pure function from the tour's state and an
+// action to its next state. It knows nothing about React, addresses or the keyboard.
+
+/** The six pieces, in the order of the story (design 4.5). */
+export const WHOLE_IDS = ['position', 'setup', 'model', 'tools', 'rules', 'referee'] as const
+export type WholeId = (typeof WHOLE_IDS)[number]
+
+/**
+ * blue: text on its way to the model; orange: text the model wrote (design 6). Green, the referee,
+ * comes with the referee's steps.
+ */
+export type Colour = 'blue' | 'orange'
+
+/** The steps built so far, in order (design 6). Their id is their address (design 3.1). */
+const STEP_LIST = [
+  { id: 'model-arrive', n: '3.0', whole: 'model', colour: 'blue', card: 'model' },
+  { id: 'model-tokens', n: '3.1', whole: 'model', colour: 'blue', card: 'tokens' },
+  { id: 'model-weights', n: '3.2', whole: 'model', colour: 'blue', card: 'weights' },
+  { id: 'model-writing', n: '3.3', whole: 'model', colour: 'orange', card: 'writing' },
+  { id: 'model-request', n: '3.4', whole: 'model', colour: 'orange', card: 'writing' },
+] as const satisfies readonly {
+  id: string
+  n: string
+  whole: WholeId
+  colour: Colour
+  card: string
+}[]
+
+export type Step = (typeof STEP_LIST)[number]
+export type StepId = Step['id']
+export type CardId = Step['card']
+
+export const STEPS: readonly Step[] = STEP_LIST
+
+/** The step at `index`, which the tour keeps inside {@link STEPS}. */
+export function stepAt(index: number): Step {
+  const step = STEPS[index]
+  if (step === undefined)
+    throw new RangeError(`No step ${String(index)} of ${String(STEPS.length)}`)
+  return step
+}
+
+/** The index of the step with this id, or `undefined` for an unknown one. */
+export function stepIndex(id: string): number | undefined {
+  const index = STEPS.findIndex((step) => step.id === id)
+  return index === -1 ? undefined : index
+}
+
+/** A piece that has steps, with the indexes of its first and last step: one bar of the map (design 4.2). */
+export interface WholeSpan {
+  whole: WholeId
+  first: number
+  last: number
+}
+
+export const WHOLE_SPANS: readonly WholeSpan[] = WHOLE_IDS.flatMap((whole) => {
+  const first = STEPS.findIndex((step) => step.whole === whole)
+  if (first === -1) return []
+  const last = STEPS.findLastIndex((step) => step.whole === whole)
+  return [{ whole, first, last }]
+})
+
+/**
+ * How the picture should reach the step (design 17.1, 17.2): `travel` for Next, `settle` for
+ * Previous and the map, `jump` for an address. Part of the tour's state by design 17.1; the scene,
+ * which comes with a later ticket, is its reader.
+ */
+export type How = 'travel' | 'settle' | 'jump'
+
+export interface TourState {
+  /** The current step's index in {@link STEPS}. */
+  step: number
+  /** The open explanation card, if any. */
+  card: CardId | null
+  how: How
+}
+
+export type TourAction =
+  | { type: 'next' }
+  | { type: 'previous' }
+  /** The first step of a piece, from the map. */
+  | { type: 'whole'; whole: WholeId }
+  | { type: 'reset' }
+  /** The address names this step. */
+  | { type: 'address'; step: number }
+  | { type: 'open'; card: CardId }
+  | { type: 'close' }
+
+export function startAt(step: number): TourState {
+  return { step, card: null, how: 'jump' }
+}
+
+/** The tour's next state. A step change closes the card (design 5). */
+export function tour(state: TourState, action: TourAction): TourState {
+  switch (action.type) {
+    case 'next':
+      return go(state, Math.min(state.step + 1, STEPS.length - 1), 'travel')
+    case 'previous':
+      return go(state, Math.max(state.step - 1, 0), 'settle')
+    case 'whole': {
+      const span = WHOLE_SPANS.find((candidate) => candidate.whole === action.whole)
+      return span === undefined ? state : go(state, span.first, 'settle')
+    }
+    case 'reset':
+      // Step 1.0 with the card closed, also when the reader is already there (design 5).
+      return { ...go(state, 0, 'jump'), card: null }
+    case 'address':
+      return go(state, action.step, 'jump')
+    case 'open':
+      return { ...state, card: action.card }
+    case 'close':
+      return state.card === null ? state : { ...state, card: null }
+  }
+}
+
+/** Goes to `step`. Only a change of step closes the card: an arrow at an end changes nothing. */
+function go(state: TourState, step: number, how: How): TourState {
+  if (step === state.step) return state
+  return { step, card: null, how }
+}

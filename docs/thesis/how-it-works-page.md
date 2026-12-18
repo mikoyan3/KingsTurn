@@ -122,8 +122,11 @@ for its chat format, so the page says "tokens" and not "billed tokens".
 - The link "How it works" comes last, after "Spending" [O]. It is current for `/how-it-works` and everything under it.
 - Its icon is a pawn cut into slices, drawn like the others (24 units, 1.8 stroke): one path,
   `M12 3a3.2 3.2 0 1 1 0 6.4a3.2 3.2 0 0 1 0-6.4M8.5 12.4h7M10.4 15.2h3.2l1.2 2.6H9.2zM6.5 21h11`. [C]
-- With seven links the bar needs 1,145 px. The page names now hide below **1152 px** instead of 1024 px, so the bar never
-  scrolls sideways in a window that shows names. [C]
+- With seven links the bar needs 1,157 px while the Game queue is idle and 1,255 px with the queue's widest status
+  ("Stopped · 12 queued"), and a page that scrolls takes 15 px more for its scroll bar. The page names now hide below
+  **1280 px** instead of 1024 px, so the bar never scrolls sideways in a window that shows names. [C; corrected on
+  2026-12-18 in #293: the first count, 1,145 px for a border of 1152 px, missed 12 px of the bar, the queue's longer
+  statuses and the scroll bar, research design §34.7]
 
 ### 3.3 A full-window screen
 
@@ -155,6 +158,8 @@ The page must tell the whole story without the picture. [C]
 - When a small window becomes large enough, the picture comes and shows the current step in its final state. When it
   becomes too small, the text-only mode comes back. The step is kept both ways.
 - Below 1024 px wide the card opens as the app's sheet instead of at the right edge.
+- From 1024 px up an open card stands at the right edge, and the panel and transport are centred in the space left of it,
+  so the card never covers the words. [C, #293, research design §34.7]
 
 ## 4. What is on the screen
 
@@ -192,7 +197,8 @@ A new step's number, title and caption rise 10 px and fade in over 600 ms. The p
 From left to right: **← Previous**, the map, **Next →** (the primary button), a thin divider, **Look inside**, **All six
 pieces**, **Reset**. Under the pill, in 12 px muted text: "← → move the point · Esc closes".
 
-- Previous is disabled on 1.0, Next on 6.3.
+- Previous is disabled on 1.0, Next on 6.3. They are marked disabled (`aria-disabled`) and keep the focus, so the focus
+  stays on Next at the last step (section 18). [C, #293, research design §34.7]
 - **The map [C]:** six bars, one per piece, 28×8 px with 6 px between them. A bar fills from the left in equal parts, one per
   step of its piece; finished pieces are full and muted, the current one is in the primary colour. Each bar is a button with
   a 28×28 px target. Its name is the piece, the whole and its steps, for example "Pawn: the position, steps 1.0 to 1.3".

@@ -34,3 +34,7 @@ export const CompareIcon = lineIcon('M5 20V11M12 20V4M19 20v-6M3 20h18')
 export const SetupsIcon = lineIcon('M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5')
 export const ModelsIcon = lineIcon('M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5')
 export const SpendingIcon = lineIcon('M3 6h18v13H3zM3 10h18M16 15h2')
+/** A pawn cut into slices (How it works, design 3.2). */
+export const HowItWorksIcon = lineIcon(
+  'M12 3a3.2 3.2 0 1 1 0 6.4a3.2 3.2 0 0 1 0-6.4M8.5 12.4h7M10.4 15.2h3.2l1.2 2.6H9.2zM6.5 21h11',
+)

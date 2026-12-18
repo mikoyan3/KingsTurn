@@ -127,9 +127,10 @@ jobs:
       - run: npm run format:check
       - run: npm test
       - run: npm run build
-      - name: No page downloads the board or chart libraries up front
+      # How it works is loaded on demand too (design 3.4, #293); its scene chunk joins it later.
+      - name: No page downloads the board, the chart libraries or How it works up front
         run: |
-          ! grep -E 'assets/(charts|games|GameBoard)-' dist/index.html
+          ! grep -E 'assets/(charts|games|GameBoard|how-it-works)-' dist/index.html
 
   docker:
     name: Docker image (${{ matrix.component }})

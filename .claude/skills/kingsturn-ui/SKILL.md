@@ -42,7 +42,7 @@ The reader has basic chess and AI knowledge. Plain words come first; the exact t
 - `features/<feature>/`: everything one feature owns: its screen (`<Name>Page.tsx`), its API hooks
   (`api.ts`, or `api/` when there are several), `components/`, helpers, and the tests next to the code
   they test. Today: `home`, `games`, `harness-versions`, `queue`, `experiments`, `models`,
-  `spending`, `compare`.
+  `spending`, `compare`, `how-it-works`.
 - `shared/`: the fetch client (`api/client.ts`), the generated API contract (`api/contract.ts`),
   `lib/format.ts`, `lib/utils.ts`, the `Page` layout (`components/Page.tsx`) and the shadcn
   primitives (`ui/`).
