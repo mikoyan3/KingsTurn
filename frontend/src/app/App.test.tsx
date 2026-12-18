@@ -91,6 +91,7 @@ describe('top bar', () => {
       'AI setups',
       'Models',
       'Spending',
+      'How it works',
     ])
     for (const link of links) {
       expect(link.querySelector('svg[aria-hidden="true"]')).not.toBeNull()

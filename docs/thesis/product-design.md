@@ -434,7 +434,8 @@ showpiece animation at the end of a Game.
   edge and icon in the bar, so it is seen without opening it; it does not borrow the "current page" look.
 - **API status:** moves from the header to the foot of the page.
 - **Narrow window:** below laptop width the page names hide visually (they stay the links' names for screen
-  readers) and the bar scrolls sideways, as in the prototype.
+  readers) and the bar scrolls sideways, as in the prototype. Since "How it works" made seven links (#293), "laptop
+  width" for the bar is 1184 px (research design §34.7).
 - **Model colours:** dark gpt-4.1-mini `#5f82f5`, Llama `#e8691b`, gpt-oss `#00a888`, as in the prototype;
   light `#3a5fdc`, `#c4540f`, `#00866c`. Each has a lighter tint. All six pass the colour-blindness check of
   the `dataviz` validator in both themes. In the light theme the tints are below 3:1, so a tint always comes

@@ -19,6 +19,11 @@ const GameViewerPage = lazy(() =>
   import('@/features/games').then((module) => ({ default: module.GameViewerPage })),
 )
 
+// "How it works" is loaded on demand too (design 3.4), so no other screen downloads it.
+const HowItWorksPage = lazy(() =>
+  import('@/features/how-it-works').then((module) => ({ default: module.HowItWorksPage })),
+)
+
 /** Shown in the app frame while a screen loaded on demand is still downloading. */
 function ScreenLoading() {
   return (
@@ -54,6 +59,17 @@ export function App({ queryClient }: Readonly<{ queryClient: QueryClient }>): Re
                   <ScreenErrorBoundary>
                     <Suspense fallback={<ScreenLoading />}>
                       <GameViewerPage />
+                    </Suspense>
+                  </ScreenErrorBoundary>
+                }
+              />
+              {/* One route for the page and its steps' addresses (design 3.1). */}
+              <Route
+                path="how-it-works/:step?"
+                element={
+                  <ScreenErrorBoundary>
+                    <Suspense fallback={<ScreenLoading />}>
+                      <HowItWorksPage />
                     </Suspense>
                   </ScreenErrorBoundary>
                 }

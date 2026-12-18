@@ -1,0 +1,63 @@
+import { useId, type ReactElement, type Ref } from 'react'
+import { useMotionClass } from '@/shared/lib/useMotionClass.ts'
+import { cn } from '@/shared/lib/utils.ts'
+import { Button } from '@/shared/ui/button.tsx'
+import type { Step } from '../tour.ts'
+import { STEP_WORDS, UI } from '../words.ts'
+import { Carried } from './Carried.tsx'
+import { COLOUR } from './colours.ts'
+
+/**
+ * The step panel (design 4.1): number and title, caption, what the point carries, what the step
+ * changed, "About this part", and the illustrative note, which is always visible.
+ */
+export function StepPanel({
+  step,
+  onAbout,
+  aboutRef,
+}: Readonly<{ step: Step; onAbout: () => void; aboutRef: Ref<HTMLButtonElement> }>): ReactElement {
+  const titleId = useId()
+  const carriesId = useId()
+  const words = STEP_WORDS[step.id]
+  const stepIn = useMotionClass('step-in')
+  return (
+    <section aria-labelledby={titleId} className="glass-panel flex flex-col gap-4 p-5.5">
+      {/* The key restarts the rise-in for each new step (design 4.1). */}
+      <div key={step.id} className={cn('flex flex-col gap-3', stepIn)}>
+        <h2 id={titleId} className="flex items-baseline gap-3 font-heading text-[27px] font-bold">
+          <span className={cn('font-scoreboard text-[34px] font-bold', COLOUR[step.colour].text)}>
+            {step.n}
+          </span>{' '}
+          {words.title}
+        </h2>
+        <p className="text-[15.5px] leading-normal">{words.caption}</p>
+      </div>
+      <div className="flex flex-col gap-2">
+        <h3
+          id={carriesId}
+          className="flex items-center gap-2 text-[11.5px] font-bold tracking-wide text-muted-foreground uppercase"
+        >
+          <span aria-hidden="true" className={cn('size-2 rounded-full', COLOUR[step.colour].dot)} />
+          {UI.panel.carries}
+        </h3>
+        <div role="group" aria-labelledby={carriesId} className="flex flex-col gap-2">
+          <Carried step={step.id} />
+        </div>
+      </div>
+      <div className="flex flex-col gap-1">
+        <h3 className="text-[11.5px] font-bold tracking-wide text-muted-foreground uppercase">
+          {UI.panel.changed}
+        </h3>
+        <p className="text-[14.5px]">{words.changed}</p>
+      </div>
+      <div>
+        <Button ref={aboutRef} variant="outline" size="sm" onClick={onAbout}>
+          {UI.panel.about}
+        </Button>
+      </div>
+      <p className="border-t border-glass-border pt-3 text-[11.5px] text-muted-foreground">
+        {UI.note}
+      </p>
+    </section>
+  )
+}

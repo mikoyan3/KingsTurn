@@ -298,6 +298,13 @@ frontend/src/
   `queue`, and `compare` → `experiments` (the Experiments, and the "so far" rule of their findings). `games` is loaded only by a dynamic `import('@/features/games')`, in `App.tsx` and on Home
   (code splitting below); other code may take its types (`import type`) but not its values. Code moves to `shared/` only once two
   features need it (ARCH-6). New screens become features of their own (spending, #33; compare, #223).
+- **How it works (#293, design 17.1 of `docs/thesis/how-it-works-page.md`):** the feature
+  `how-it-works` depends on no other feature and calls no API. It is loaded only by a dynamic import
+  in `App.tsx` (CI checks that `index.html` does not name its chunk). Inside it: `tour.ts` (the steps
+  in order and one pure function from state and action to the next state), `words.ts` (every word on
+  screen), `facts/` (the generated example Turn), the reading components (panel, transport with its
+  map, card, carried text) and the page, which reads the address (`/how-it-works/:step?`, replaced,
+  never pushed), owns the tour's state and handles the keys. The 3D scene comes with later tickets.
 - **Models screen (#29):** reads `GET /api/models` (`adapters/http/models.py`). The lineup is the
   domain constant `LINEUP` (`domain/lineup.py`): each Model's family, reasoning mode (its Tier
   follows from it), Tool-call protocols, the most Tools it may be offered under `native` when the

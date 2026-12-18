@@ -2319,3 +2319,39 @@ loop builds its messages reaches the page too.
 **Rejected:** a script in `scripts/` (the container does not see it); the test suite's `FakeReferee` (it lives in the tests
 and knows nothing of recorded positions); typing the class limits into the page's data; unrounded floats (a last digit
 can differ between platforms' maths libraries).
+
+### 34.7 The page in words: what building it corrected
+
+**Status:** decided on 2026-12-18 while building the Queen's steps in words (#293). Design 3.2 and 3.5 of
+[`how-it-works-page.md`](how-it-works-page.md) are corrected to match.
+
+**Question:** Some of Claude's settled values ([C]) did not hold on screen or left a gap. What replaces them?
+
+**Decision:**
+
+- **The top bar's page names hide below 1184 px, not 1152 px.** Measured in the browser at 1152 px, the bar's row needs
+  1,157 px (the design's count of 1,145 px left out 12 px), and the page in words is taller than the window, so its scroll
+  bar takes 15 px. At 1152 px the bar scrolled sideways by 20 px. At 1184 px it fits with 12 px to spare; at 1183 px the
+  names hide and stay the links' names for screen readers. The browser test checks both widths.
+- **An open card does not cover the words.** In the text-only layout from 1024 px up, the card stands at the right edge as
+  designed, and the panel and the transport are centred in the space left of it. Below 1024 px the card takes the place and
+  shape of the app's sheet (the Game viewer's drawer: under the top bar, at the right edge, rounded on the left, at most
+  94% of the window) and lies over the page. It stays the page's own card rather than the sheet component, so that the
+  focus and Esc behave the same at every width (design 5, 7.1).
+- **Previous and Next say they are disabled at the ends (`aria-disabled`) instead of being disabled.** A disabled button
+  drops the keyboard focus to the page, so the reader who pressed Next onto the last step would lose it; design 18 keeps
+  the focus on Next while the reader steps. They look disabled and do nothing.
+- **The data's colours are theme tokens of the app** (`--data-to`, `--data-by`, and the chips' edges and fills), with the
+  prototype's panel colours for text and design 13's for the chips, so the React parts keep the rule "tokens only, no raw
+  colours" (design 17.3).
+- **The tour's steps live in code, their words in the words file.** The tour holds each step's id, number, piece, colour and
+  card; the words file holds what the reader reads. The words file types its keys by the tour's ids, so a step without
+  words, or words without a step, does not compile.
+
+**Why:** the bar's border is a number a reader notices at once on a common 1152 px or 1180 px laptop window; tightening the
+bar's spacing instead would change the look the owner accepted with Final mix (§33). A card over the words would hide what
+it explains, which design 7.1 forbids for the picture.
+
+**Rejected:** narrower gaps in the bar to keep 1152 px (a tight fit that a longer queue status or another font breaks
+again); keeping 1152 px and letting the bar scroll (design 3.2's own promise); laying the card over the panel in the
+text-only layout.
