@@ -1,6 +1,6 @@
 import { type QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { lazy, Suspense, type ReactElement } from 'react'
-import { BrowserRouter, Route, Routes } from 'react-router'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { ComparePage } from '@/features/compare'
 import { ExperimentDetailPage, ExperimentsPage, NewExperimentPage } from '@/features/experiments'
 import { HarnessesPage, HarnessFormPage } from '@/features/harness-versions'
@@ -74,6 +74,8 @@ export function App({ queryClient }: Readonly<{ queryClient: QueryClient }>): Re
                   </ScreenErrorBoundary>
                 }
               />
+              {/* Any deeper address under the page opens its first step (design 3.1). */}
+              <Route path="how-it-works/*" element={<Navigate to="/how-it-works" replace />} />
             </Route>
           </Routes>
         </BrowserRouter>

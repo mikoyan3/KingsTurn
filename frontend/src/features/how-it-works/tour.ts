@@ -102,7 +102,8 @@ export function tour(state: TourState, action: TourAction): TourState {
       return span === undefined ? state : go(state, span.first, 'settle')
     }
     case 'reset':
-      return go(state, 0, 'jump')
+      // Step 1.0 with the card closed, also when the reader is already there (design 5).
+      return { ...go(state, 0, 'jump'), card: null }
     case 'address':
       return go(state, action.step, 'jump')
     case 'open':
@@ -112,7 +113,8 @@ export function tour(state: TourState, action: TourAction): TourState {
   }
 }
 
+/** Goes to `step`. Only a change of step closes the card: an arrow at an end changes nothing. */
 function go(state: TourState, step: number, how: How): TourState {
-  if (step === state.step) return state.card === null ? state : { ...state, card: null }
+  if (step === state.step) return state
   return { step, card: null, how }
 }

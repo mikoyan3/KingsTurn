@@ -169,18 +169,19 @@ describe('addresses', () => {
     expect(shownStep()).toBe('3.3 Written piece by piece')
   })
 
-  it.each(['/how-it-works/no-such-step', '/how-it-works/model-arrive'])(
-    'opens the first step at %s, under the page’s own address',
-    async (path) => {
-      renderAt(path)
+  it.each([
+    '/how-it-works/no-such-step',
+    '/how-it-works/model-arrive',
+    '/how-it-works/model-tokens/extra',
+  ])('opens the first step at %s, under the page’s own address', async (path) => {
+    renderAt(path)
 
-      await screen.findByRole('heading', { level: 1, name: 'How it works' })
-      expect(shownStep()).toBe('3.0 The prompt arrives')
-      await vi.waitFor(() => {
-        expect(window.location.pathname).toBe('/how-it-works')
-      })
-    },
-  )
+    await screen.findByRole('heading', { level: 1, name: 'How it works' })
+    expect(shownStep()).toBe('3.0 The prompt arrives')
+    await vi.waitFor(() => {
+      expect(window.location.pathname).toBe('/how-it-works')
+    })
+  })
 
   it('goes to the first step when the top bar’s link is followed from inside the page', async () => {
     const user = userEvent.setup()
@@ -328,6 +329,43 @@ describe('the explanation card', () => {
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(about).toHaveFocus()
+  })
+
+  it('stays open when an arrow key cannot step any further', async () => {
+    const user = userEvent.setup()
+    renderAt('/how-it-works/model-request')
+    await user.click(await screen.findByRole('button', { name: 'About this part' }))
+
+    await user.keyboard('{ArrowRight}')
+
+    expect(screen.getByRole('dialog', { name: 'Written piece by piece' })).toBeInTheDocument()
+  })
+
+  it('stays open when Esc closes the top bar’s queue first', async () => {
+    const user = userEvent.setup()
+    renderAt('/how-it-works/model-tokens')
+    await user.click(await screen.findByRole('button', { name: 'About this part' }))
+    await user.click(screen.getByRole('button', { name: 'Game queue: Idle' }))
+    await screen.findByRole('region', { name: 'Game queue' })
+
+    await user.keyboard('{Escape}')
+
+    expect(screen.queryByRole('region', { name: 'Game queue' })).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Cut into tokens' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('names the turn message’s tokens in its technical details apart from the panel’s', async () => {
+    const user = userEvent.setup()
+    renderAt('/how-it-works/model-tokens')
+    await user.click(await screen.findByRole('button', { name: 'About this part' }))
+    const card = screen.getByRole('dialog', { name: 'Cut into tokens' })
+
+    await user.click(within(card).getByText('Technical details'))
+
+    expect(screen.getAllByRole('list', { name: '83 tokens' })).toHaveLength(1)
+    expect(within(card).getAllByRole('listitem')).toHaveLength(83)
   })
 
   it('closes when the step changes', async () => {

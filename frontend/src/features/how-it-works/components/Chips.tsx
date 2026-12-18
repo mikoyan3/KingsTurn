@@ -5,21 +5,24 @@ import { UI } from '../words.ts'
 import { COLOUR } from './colours.ts'
 
 /**
- * Tokens as pills, named by their count for screen readers: a space is shown as `·`, a line break
- * as `↵` (design 6.1). Blue or orange edge, plain text, no glow.
+ * Tokens as pills: a space is shown as `·`, a line break as `↵` (design 6.1). Blue or orange edge,
+ * plain text, no glow. What the point carries names its list by the count for screen readers; a
+ * card's copy of the same tokens stays unnamed (`named={false}`), so the two are not confused.
  */
 export function Chips({
   tokens,
   colour,
   dim = false,
+  named = true,
 }: Readonly<{
   tokens: readonly string[]
   colour: Colour
   dim?: boolean
+  named?: boolean
 }>): ReactElement {
   return (
     <ol
-      aria-label={UI.carries.tokens(tokens.length)}
+      aria-label={named ? UI.carries.tokens(tokens.length) : undefined}
       className={cn('flex flex-wrap gap-1', dim && 'opacity-45')}
     >
       {tokens.map((token, index) => (

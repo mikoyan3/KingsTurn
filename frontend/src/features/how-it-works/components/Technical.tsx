@@ -45,7 +45,7 @@ export function Technical({ card }: Readonly<{ card: CardId }>): ReactElement {
               grouped.format(exampleTokens.counts.turnMessage),
             )}
           </p>
-          <Chips tokens={exampleTokens.turnMessage} colour="blue" />
+          <Chips tokens={exampleTokens.turnMessage} colour="blue" named={false} />
         </>
       )
     case 'weights':
