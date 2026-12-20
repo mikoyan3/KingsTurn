@@ -165,6 +165,60 @@ export const STEP_WORDS: Readonly<Record<StepId, StepWords>> = {
       'The model reads everything once more and decides. It asks for submit_move with Nxe5: the tool that plays a move.',
     changed: 'The model read 6 messages, 1,121 tokens, and wrote its move.',
   },
+  'rules-arrive': {
+    title: 'Still only text',
+    caption:
+      'Nxe5 is four characters the model wrote. No piece has moved. Submitting a move is a tool too, and that tool hands the text to the rules.',
+    changed: 'Nothing: the text arrives as the model wrote it.',
+  },
+  'rules-legal': {
+    title: 'Is it legal?',
+    caption:
+      'The rules read the text as a move and look for it among the legal ones. A knight takes on e5: that is one of White’s 35 legal moves, so it is accepted.',
+    changed: 'The text became a move: from f3 to e5.',
+  },
+  'rules-refused': {
+    title: 'If it is not legal',
+    caption:
+      'An illegal try is refused, and the reason goes back to the model, which may try again. The third illegal try in one turn loses the game.',
+    changed: 'Nothing here: Nxe5 was legal. The example is Black’s, later in the same game.',
+  },
+  'rules-moves': {
+    title: 'The piece moves',
+    caption:
+      'Only now does the board change: the knight lands on e5 and the pawn there is gone. The game runner checks whether the game is over. It is not.',
+    changed: 'The board. It is now Black’s move.',
+  },
+  'rules-recorded': {
+    title: 'Everything is recorded',
+    caption:
+      'The whole turn is stored: every message, every request and answer, and the move. This record is what the thesis studies. Then Black’s turn begins, at the Pawn again.',
+    changed: 'One turn is stored: 3 model calls, 3 tool calls, 1 move.',
+  },
+  'referee-asleep': {
+    title: 'Asleep until the game is over',
+    caption:
+      'While the game is played, the referee does nothing. Turn after turn goes by until the game ends, here by checkmate on move 7. Only then does it wake.',
+    changed: 'The game is over: White won. The referee wakes.',
+  },
+  'referee-positions': {
+    title: 'Every position is checked',
+    caption:
+      'Stockfish, a chess engine far stronger than any model here, looks at each position of the game. It says who stands better, by how much, and which move is best.',
+    changed: 'Every position has an evaluation.',
+  },
+  'referee-costs': {
+    title: 'What each move cost',
+    caption:
+      'A move’s cost is how much of its side’s winning chances it gave away. From that comes its class, from great to blunder: Nxe5 was the best move, Bxd1 a blunder.',
+    changed: 'Every move has a cost and a class.',
+  },
+  'referee-accuracy': {
+    title: 'Accuracy, which no player hears',
+    caption:
+      'Each side’s accuracy is the average over its moves. It is stored for the thesis. The players are never told, so it cannot change how they play.',
+    changed: 'The evaluation is stored. This is where the journey of one decision ends.',
+  },
 }
 
 /** The explanation of a part (design 4.3, 7.3). `tech` is said in `TECHNICAL` and built from the facts. */
@@ -322,6 +376,78 @@ export const CARDS: Readonly<Record<CardId, CardWords>> = {
     why: 'One question is rarely enough. This round is also what the word “agent” means here: a model that can act and see what came of it.',
     how: 'The model remembers nothing between two answers, so the whole conversation is sent every time and grows with every round. A turn may use at most 15 model calls.',
   },
+  rules: {
+    eyebrow: 'Rook · a castle gate',
+    title: 'The rules and the record',
+    runs: 'The game runner, with python-chess. The record is stored in PostgreSQL.',
+    what: 'Where a written move is checked, played on the board and stored with everything that led to it.',
+    why: 'Only legal moves may pass, and what is not recorded cannot be studied.',
+    how: 'The same rules answer the tools and guard the board, so a move that a tool calls legal is always accepted.',
+  },
+  legal: {
+    eyebrow: 'Inside the Rook · 5.1',
+    title: 'Is it legal?',
+    runs: 'The rules, inside the game runner.',
+    what: 'The text is read as a chess move, in either of the two usual ways to write one: Nxe5 or f3e5. It must name a legal move in this position.',
+    why: 'This is where text becomes a move. Up to here the model has only written.',
+    how: 'A move with a wrong capture or check sign is still played, because it is clear which move is meant, but the slip is recorded: it shows that the model misread the board.',
+  },
+  refused: {
+    eyebrow: 'Inside the Rook · 5.2',
+    title: 'If it is not legal',
+    runs: 'The rules, and the limits of the AI setup.',
+    what: 'The model is told why its move is not possible, and may try again.',
+    why: 'How often a model tries something illegal shows how well it understands the position. The thesis counts every try.',
+    how: 'The reason says what is wrong and never what would be right. The limit is part of the AI setup: three in this one. At the limit the turn ends without a move and the game is lost.',
+  },
+  moves: {
+    eyebrow: 'Inside the Rook · 5.3',
+    title: 'The piece moves',
+    runs: 'The game runner.',
+    what: 'The accepted move is played on the board, and the program checks whether the game has ended.',
+    why: 'The next turn has to start from the new position.',
+    how: 'A game ends by the rules: checkmate, stalemate, too few pieces to win, the same position three times, or fifty moves without a capture or a pawn move.',
+  },
+  recorded: {
+    eyebrow: 'Inside the Rook · 5.4',
+    title: 'Everything is recorded',
+    runs: 'The game runner, writing to PostgreSQL.',
+    what: 'One record per turn: every text sent to the model, every answer, every tool call with its result, the time it took, what it cost, and the move.',
+    why: 'It is the data of the thesis. Every number in the app is worked out from these records.',
+    how: 'A turn is stored as soon as it ends, so a game can be followed while it is still being played.',
+  },
+  referee: {
+    eyebrow: 'King · it wakes when the game is over',
+    title: 'The referee',
+    runs: 'Stockfish 15.1, started by KingsTurn when a game has ended.',
+    what: 'A chess engine that judges every move of a finished game.',
+    why: 'Who won says little: a game can be won by playing badly against someone worse. The referee says how well each side played.',
+    how: 'It is never a player and never a tool, and it starts only after the last move, so nothing it finds can reach the players.',
+  },
+  positions: {
+    eyebrow: 'Inside the King · 6.1',
+    title: 'Every position is checked',
+    runs: 'Stockfish 15.1.',
+    what: 'For each position the engine says who stands better and by how much, and names its two best moves.',
+    why: 'A move can only be judged against what was possible.',
+    how: 'It always looks at one million positions and starts fresh each time, so the same game gets the same judgement on any computer.',
+  },
+  costs: {
+    eyebrow: 'Inside the King · 6.2',
+    title: 'What each move cost',
+    runs: 'KingsTurn, from the engine’s evaluations.',
+    what: 'The evaluation before and after a move is turned into winning chances. What the move lost is its cost, and the cost gives its class.',
+    why: 'Losing a pawn matters in an equal game and hardly at all in one that is already won. Winning chances take that into account.',
+    how: 'The limits are those of Lichess: an inaccuracy from 0.10, a mistake from 0.20, a blunder from 0.30. The engine’s own first choice is always best, and great when every other move was clearly worse.',
+  },
+  accuracy: {
+    eyebrow: 'Inside the King · 6.3',
+    title: 'Accuracy, which no player hears',
+    runs: 'KingsTurn. The result is stored in PostgreSQL.',
+    what: 'One number per side, from 0 to 100: the average accuracy of its moves.',
+    why: 'It makes games, models and AI setups comparable.',
+    how: 'A judgement is stored with the engine’s name and settings and is never changed. Judging a game again adds a second one.',
+  },
 }
 
 /** The words around the real texts in "Technical details" (design 7.3). */
@@ -403,6 +529,68 @@ export const TECHNICAL = {
   writing: {
     note: 'The words are invented for this page; the format and the token boundaries are real. Writing stops at </tool_call>, which the provider leaves out. KingsTurn adds it back, because the answer stopped there.',
   },
+  legal: {
+    written: 'Written as',
+    coordinates: 'As coordinates',
+    capture: 'Capture sign',
+    check: 'Check sign',
+    right: 'right',
+    wrong: 'wrong',
+    notNeeded: 'none needed',
+  },
+  refused: {
+    request: 'The request',
+    answered: 'What it is answered',
+    kind: 'Its kind',
+    only: (move: string) => `The only legal move there is ${move}.`,
+    legalMoves: (moves: string) => `The legal moves there are ${moves}.`,
+  },
+  moves: {
+    over: (over: boolean) => `Game over: ${over ? 'yes' : 'no'}`,
+  },
+  recorded: {
+    ply: 'Ply',
+    side: 'Side',
+    outcome: 'Outcome',
+    move: 'move',
+    moveName: 'Move',
+    modelCalls: 'Model calls',
+    toolCalls: 'Tool calls',
+    allReadable: (count: string) => `${count}, all readable`,
+    someUnreadable: (count: string, unreadable: string) => `${count}, ${unreadable} unreadable`,
+    illegalTries: 'Illegal tries',
+  },
+  referee: {
+    engine: 'Engine',
+    nodes: 'Positions searched',
+    memory: 'Memory',
+    megabytes: (size: string) => `${size} MB`,
+    threads: 'Threads',
+    lines: 'Best lines',
+  },
+  /** The columns of the referee's tables (design 6.7, 7.3). */
+  columns: {
+    move: 'Move',
+    evaluation: 'Evaluation before',
+    best: 'Best move',
+    second: 'Second best',
+    cost: 'Cost',
+    class: 'Class',
+    chancesBefore: 'Chances before',
+    chancesAfter: 'Chances after',
+    accuracy: 'Accuracy',
+  },
+  costs: {
+    limits: 'Inaccuracy from 0.10, mistake from 0.20, blunder from 0.30.',
+  },
+  accuracy: {
+    loss: 'Average centipawn loss',
+    lossOf: (white: string, black: string) => `${white} and ${black}`,
+    engine: 'Engine',
+    settings: 'Settings',
+    settingsOf: (nodes: string, memory: string, threads: string, lines: string) =>
+      `${nodes} positions, ${memory} MB, ${threads} thread${threads === '1' ? '' : 's'}, ${lines} best lines`,
+  },
 } as const
 
 /** Words of the page itself: controls, headings, notes and messages. */
@@ -455,5 +643,21 @@ export const UI = {
     stopped: 'stopped here',
     /** The name of a row of token chips, for screen readers. */
     tokens: (count: number) => `${String(count)} tokens`,
+    notSent: 'The turn ends here, so the model never reads this.',
+    example: 'An example from Black’s 6th move',
+    move: 'Move',
+    result: '1-0, checkmate',
+    judged: 'Judged by Stockfish 15.1, one million positions each',
+    /** The record of the turn (design 6.6, step 5.4; the plate `recorded`'s rows). */
+    record: {
+      modelCalls: 'Model calls',
+      toolCalls: 'Tool calls',
+      illegalTries: 'Illegal tries',
+      unreadable: 'Unreadable requests',
+    },
+    white: 'White',
+    black: 'Black',
+    /** An Evaluation that ends in mate, from White's side (design 6.7): "mate in 2". */
+    mateIn: (moves: number) => `mate in ${String(moves)}`,
   },
 } as const

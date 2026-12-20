@@ -2400,3 +2400,44 @@ and a reader can follow what a step added. None changes what the design shows.
 **Rejected:** folding a message to its first line (the system message's first line is a whole sentence and the turn
 message's first line the whole FEN, too wide for the panel); naming the parts differently in the panel and on the plate;
 adding `</tool_call>` back to the answers in the panel (it would show text that the model did not write).
+
+### 34.9 The page in words: rules and referee
+
+**Status:** decided on 2026-12-21 while building steps 5.0 to 6.3 in words (#295). Design 6.1 and 6.7 of
+[`how-it-works-page.md`](how-it-works-page.md) point here.
+
+**Question:** Design 6.6, 6.7 and 7.3 say what the Rook's and the King's steps carry and what their cards hold, and that a
+class is shown "as the app's badge". The app has no such badge, and some formats and words are not fixed. What fills
+those gaps?
+
+**Decision:**
+
+- **The class badge is new and the page's own:** a pill on the class's colour (`--move-*`) with its text colour
+  (`--on-move-*`), holding the shared symbol and word ("★ best", "?? blunder"; Good has no symbol, so "good"). It is built
+  from `shared/lib/moveClasses.ts`; the Game viewer's `ClassMark` is not imported, because it would pull the board and
+  chart libraries into the page's chunk.
+- **Every Evaluation is written from White's side**, also in the cards' "second best" column: "+0.36", "mate in 2", with
+  the minus sign "−" (not the hyphen) when Black stands better, and "−mate in 2" if Black mates. A move is written with its
+  number, "5. Nxe5" or "5... Bxd1".
+- **Numbers:** costs with two decimals and never below 0.00 (the facts hold −0.0018 for 1... e5); winning chances, which
+  design 7.3 gives from the mover's side, signed with two decimals ("+0.07", "−1.00"); a move's and a side's accuracy and
+  the average centipawn loss with one decimal ("97.8", "96.7", "168.8").
+- **Green text** for the referee's steps: design 13's green for the point, darkened in the light theme to 5.3:1 on white
+  (`#1a7a50`) and lightened in the dark one (`#8ee3b9`), as the blue and orange text colours were.
+- **Step 6.0 builds up only after Next:** the moves after Nxe5 appear 700 ms apart and then "1-0, checkmate", when the
+  reader pressed Next and the system allows motion. An address, Previous, the map and reduced motion show it whole, as
+  every other step's final state (design 3.1, 11.3, 11.4).
+- **The record's counts are worked out from the tool calls**: illegal tries are the `submit_move` calls that were not
+  accepted, unreadable requests the calls marked not valid. The facts have no separate counters, and adding them would only
+  repeat what the calls say.
+- **The words-agree-with-the-facts test is a function of the facts** (design 16.4, 16.5): it builds its list of texts and
+  the phrases each must contain from whatever facts it is given. A test gives it facts with the limit of illegal tries
+  raised to 5 and checks that it names exactly the two texts of design 16.5 that exist so far: the caption of step 5.2 and
+  the card `refused`. The plate's foot line comes with the King's and Rook's plates.
+
+**Why:** each choice keeps a rule the design already has: real numbers from the facts, the app's class colours and
+symbols (design 13), the final state wherever there is no travel, and one comparison that names what to edit.
+
+**Rejected:** importing the Game viewer's mark (the chunk rule of design 3.4); showing the Evaluation from the mover's
+side in the tables (the signs would flip from row to row); a separate counter of illegal tries in the facts; animating step
+6.0 also when it is reached by an address (design 3.1 opens every address in its final state).

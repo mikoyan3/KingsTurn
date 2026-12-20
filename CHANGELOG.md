@@ -7,6 +7,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- The "How it works" page now tells the whole story in words (#295, design 6.6, 6.7, 7.3, research design §34.9): steps
+  5.0 to 5.4 (the rules accept Nxe5, a refused try of Black's, the board changes, the Turn is recorded) and 6.0 to 6.3
+  (the game ends and the referee judges it: each position's evaluation, each move's cost and class as a badge, each
+  side's accuracy), with their cards and "Technical details" from the facts. Step 6.0's moves appear one after another,
+  all at once with reduced motion. The map shows all six pieces; Next stops at 6.3.
+
 - The "How it works" page now starts where a Turn starts (#294, design 6.2, 6.3, 6.5, 7.3, research design §34.8):
   steps 1.0 to 2.4 (the position and the AI setup) and 4.0 to 4.7 (the tools and the round trip between the model and
   them), in words, with what the point carries built from the facts (moves, the FEN, the turn message with its filled

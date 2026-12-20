@@ -1,20 +1,27 @@
-import type { ReactElement, ReactNode } from 'react'
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
 import { exampleTokens, exampleTurn } from '../facts'
 import type { Colour, StepId } from '../tour.ts'
 import { toolName } from '@/shared/lib/toolNames.ts'
-import { UI } from '../words.ts'
-import { Folded, Message, Moves, New, Pairs, Text } from './blocks.tsx'
+import { TECHNICAL, UI } from '../words.ts'
+import { FactsTable, Folded, Message, Moves, New, NoWrap, Pairs, Text } from './blocks.tsx'
 import { Chips } from './Chips.tsx'
+import { ClassBadge } from './ClassBadge.tsx'
+import { cost, fromWhite, JUDGED } from './judgement.ts'
 import { nth } from './nth.ts'
+import { illegalTries, unreadableRequests } from './record.ts'
 
 const grouped = new Intl.NumberFormat('en')
 
 /**
- * What the point carries at a step (design 4.1, 6.1 to 6.5), built from the blocks of design 6.1.
- * Every real text comes from the facts, never from the words.
+ * What the point carries at a step (design 4.1, 6.1 to 6.7), built from the blocks of design 6.1.
+ * Every real text comes from the facts, never from the words. `animate` lets a step that builds up
+ * over time do so (step 6.0); without it the step is in its final state.
  */
-export function Carried({ step }: Readonly<{ step: StepId }>): ReactElement {
-  const { position, setup, model, calls, toolCalls } = exampleTurn
+export function Carried({
+  step,
+  animate = false,
+}: Readonly<{ step: StepId; animate?: boolean }>): ReactElement {
+  const { position, setup, model, calls, toolCalls, move, refused, referee } = exampleTurn
   const { counts } = exampleTokens
   const [firstAnswer] = exampleTokens.answers
   switch (step) {
@@ -224,7 +231,146 @@ export function Carried({ step }: Readonly<{ step: StepId }>): ReactElement {
           </Message>
         </>
       )
+    case 'rules-arrive': {
+      const { name } = nth(toolCalls, toolCalls.length - 1)
+      return (
+        <New colour="orange">
+          <Pairs
+            rows={[
+              [
+                UI.carries.toolName,
+                <>
+                  {name}
+                  <span className="text-muted-foreground"> {toolName(name)}</span>
+                </>,
+              ],
+              [UI.carries.move, move.san],
+            ]}
+          />
+        </New>
+      )
+    }
+    case 'rules-legal':
+      return (
+        <>
+          <Message role={UI.carries.tool} colour="orange" isNew>
+            <Text>{move.result}</Text>
+          </Message>
+          <Muted>{UI.carries.notSent}</Muted>
+        </>
+      )
+    case 'rules-refused':
+      return (
+        <>
+          <Muted>{UI.carries.example}</Muted>
+          <Pairs
+            rows={[
+              [UI.carries.toolName, nth(toolCalls, toolCalls.length - 1).name],
+              [UI.carries.move, refused.move],
+            ]}
+          />
+          <Message role={UI.carries.tool} colour="orange">
+            <Text>{refused.result}</Text>
+          </Message>
+        </>
+      )
+    case 'rules-moves':
+      return (
+        <>
+          <Moves moves={[...position.movesSoFar, move.san]} newFrom={position.movesSoFar.length} />
+          <Message role={UI.carries.fen} colour="orange">
+            <Text>{move.fenAfter}</Text>
+          </Message>
+        </>
+      )
+    case 'rules-recorded':
+      return (
+        <New colour="orange">
+          <Pairs
+            rows={[
+              [UI.carries.move, `${String(position.moveNumber)}. ${move.san} (${move.uci})`],
+              [UI.carries.record.modelCalls, String(calls.length)],
+              [UI.carries.record.toolCalls, toolCalls.map(({ name }) => name).join(', ')],
+              [UI.carries.record.illegalTries, String(illegalTries())],
+              [UI.carries.record.unreadable, String(unreadableRequests())],
+            ]}
+          />
+        </New>
+      )
+    case 'referee-asleep':
+      return <GameEnd animate={animate} />
+    case 'referee-positions':
+      return (
+        <FactsTable
+          head={[TECHNICAL.columns.move, TECHNICAL.columns.evaluation, TECHNICAL.columns.best]}
+          rows={JUDGED.map((judged) => [
+            <NoWrap key="move">{judged.label}</NoWrap>,
+            fromWhite(judged.judgement.bestEvaluation, judged.side),
+            judged.judgement.best,
+          ])}
+        />
+      )
+    case 'referee-costs':
+      return (
+        <FactsTable
+          head={[TECHNICAL.columns.move, TECHNICAL.columns.cost, TECHNICAL.columns.class]}
+          rows={JUDGED.map((judged) => [
+            <NoWrap key="move">{judged.label}</NoWrap>,
+            cost(judged.judgement.loss),
+            <ClassBadge key="class" moveClass={judged.judgement.class} />,
+          ])}
+        />
+      )
+    case 'referee-accuracy':
+      return (
+        <>
+          <New colour="green">
+            <Pairs
+              rows={[
+                [UI.carries.white, referee.white.accuracy.toFixed(1)],
+                [UI.carries.black, referee.black.accuracy.toFixed(1)],
+              ]}
+            />
+          </New>
+          <Muted>{UI.carries.judged}</Muted>
+        </>
+      )
   }
+}
+
+/** A muted line beside the real texts. */
+function Muted({ children }: Readonly<{ children: ReactNode }>): ReactElement {
+  return <p className="text-xs text-muted-foreground">{children}</p>
+}
+
+/** How long each move of the end of the game takes to appear (design 6.7, step 6.0). */
+const REVEAL_MS = 700
+
+/**
+ * The end of the game, from the example's move on (design 6.7, step 6.0). With `animate` the moves
+ * after it appear one after another, then the result; otherwise all are there at once (design 11.4).
+ */
+function GameEnd({ animate }: Readonly<{ animate: boolean }>): ReactElement {
+  const { game, move, position } = exampleTurn
+  const from = game.moves.findIndex(({ uci }) => uci === move.uci)
+  const sans = game.moves.slice(from).map(({ san }) => san)
+  // The moves shown, and then the result as one more.
+  const [shown, setShown] = useState(animate ? 1 : sans.length + 1)
+  useEffect(() => {
+    if (shown > sans.length) return
+    const timer = setTimeout(() => {
+      setShown((count) => count + 1)
+    }, REVEAL_MS)
+    return () => {
+      clearTimeout(timer)
+    }
+  }, [shown, sans.length])
+  return (
+    <>
+      <Moves moves={sans.slice(0, shown)} from={position.moveNumber} />
+      {shown > sans.length && <p className="font-mono text-[12.5px]">{UI.carries.result}</p>}
+    </>
+  )
 }
 
 /** The turn message as the template made it: the four filled blanks in bold (design 6.2). */

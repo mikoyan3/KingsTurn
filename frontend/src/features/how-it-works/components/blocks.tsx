@@ -97,17 +97,40 @@ export function Folded({
   )
 }
 
-/** Numbered moves, one full move per line. */
-export function Moves({ moves }: Readonly<{ moves: readonly string[] }>): ReactElement {
+/**
+ * Numbered moves, one full move per line. `moves` starts with a White move numbered `from` (1 by
+ * default). Lines from `newFrom` on are the ones the step added, in the data's colour.
+ */
+export function Moves({
+  moves,
+  from = 1,
+  newFrom,
+  colour = 'orange',
+}: Readonly<{
+  moves: readonly string[]
+  from?: number
+  newFrom?: number
+  colour?: Colour
+}>): ReactElement {
   const lines: string[] = []
   for (let index = 0; index < moves.length; index += 2) {
-    lines.push(`${String(index / 2 + 1)}. ${moves.slice(index, index + 2).join(' ')}`)
+    lines.push(`${String(from + index / 2)}. ${moves.slice(index, index + 2).join(' ')}`)
   }
   return (
     <ol className="font-mono text-[12.5px] leading-relaxed">
-      {lines.map((line) => (
-        <li key={line}>{line}</li>
-      ))}
+      {lines.map((line, index) => {
+        const isNew = newFrom !== undefined && index * 2 >= newFrom
+        return (
+          <li
+            // A line's move number is its key: a line grows when its Black move appears.
+            key={from + index}
+            data-new={isNew || undefined}
+            className={cn(isNew && ['border-l-3 pl-2', COLOUR[colour].line, COLOUR[colour].text])}
+          >
+            {line}
+          </li>
+        )
+      })}
     </ol>
   )
 }
@@ -159,6 +182,11 @@ export function FactsTable({
       </TableBody>
     </AppTable>
   )
+}
+
+/** A short value that must not break inside a narrow table cell: "1... e5". */
+export function NoWrap({ children }: Readonly<{ children: ReactNode }>): ReactElement {
+  return <span className="whitespace-nowrap">{children}</span>
 }
 
 /** A real text in a card's technical details. */

@@ -5,13 +5,10 @@
 export const WHOLE_IDS = ['position', 'setup', 'model', 'tools', 'rules', 'referee'] as const
 export type WholeId = (typeof WHOLE_IDS)[number]
 
-/**
- * blue: text on its way to the model; orange: text the model wrote (design 6). Green, the referee,
- * comes with the referee's steps.
- */
-export type Colour = 'blue' | 'orange'
+/** blue: text on its way to the model; orange: text the model wrote; green: the referee (design 6). */
+export type Colour = 'blue' | 'orange' | 'green'
 
-/** The steps built so far, in order (design 6). Their id is their address (design 3.1). */
+/** The 31 steps, in order (design 6). Their id is their address (design 3.1). */
 const STEP_LIST = [
   { id: 'position-start', n: '1.0', whole: 'position', colour: 'blue', card: 'position' },
   { id: 'position-board', n: '1.1', whole: 'position', colour: 'blue', card: 'board' },
@@ -35,6 +32,15 @@ const STEP_LIST = [
   { id: 'tools-again', n: '4.5', whole: 'tools', colour: 'orange', card: 'loop' },
   { id: 'tools-try', n: '4.6', whole: 'tools', colour: 'blue', card: 'loop' },
   { id: 'tools-decision', n: '4.7', whole: 'tools', colour: 'orange', card: 'loop' },
+  { id: 'rules-arrive', n: '5.0', whole: 'rules', colour: 'orange', card: 'rules' },
+  { id: 'rules-legal', n: '5.1', whole: 'rules', colour: 'orange', card: 'legal' },
+  { id: 'rules-refused', n: '5.2', whole: 'rules', colour: 'orange', card: 'refused' },
+  { id: 'rules-moves', n: '5.3', whole: 'rules', colour: 'orange', card: 'moves' },
+  { id: 'rules-recorded', n: '5.4', whole: 'rules', colour: 'orange', card: 'recorded' },
+  { id: 'referee-asleep', n: '6.0', whole: 'referee', colour: 'green', card: 'referee' },
+  { id: 'referee-positions', n: '6.1', whole: 'referee', colour: 'green', card: 'positions' },
+  { id: 'referee-costs', n: '6.2', whole: 'referee', colour: 'green', card: 'costs' },
+  { id: 'referee-accuracy', n: '6.3', whole: 'referee', colour: 'green', card: 'accuracy' },
 ] as const satisfies readonly {
   id: string
   n: string

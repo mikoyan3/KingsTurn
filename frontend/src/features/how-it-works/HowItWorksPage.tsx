@@ -112,6 +112,7 @@ export function HowItWorksPage(): ReactElement {
         <h1 className="sr-only">{UI.page}</h1>
         <StepPanel
           step={step}
+          how={state.how}
           aboutRef={about}
           onAbout={() => {
             opener.current = about.current

@@ -2,12 +2,13 @@
 // App at an address. jsdom draws no WebGL, so the page is in its text-only layout: these tests read
 // the words.
 import { QueryClient } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { App } from '@/app/App.tsx'
+import { setPrefersReducedMotion } from '@/test/matchMedia.ts'
 import { nth } from '@/test/nth.ts'
-import { exampleTokens, exampleTurn } from './facts'
+import { exampleTokens, exampleTurn, type ExampleTokens, type ExampleTurn } from './facts'
 import { CARDS, STEP_WORDS, TECHNICAL, UI } from './words.ts'
 
 // The App loads the page on demand: load it once up front, so no test spends its `findBy…` budget
@@ -184,6 +185,69 @@ const STEPS = [
     caption: /It asks for submit_move with Nxe5: the tool that plays a move\./,
     changed: 'The model read 6 messages, 1,121 tokens, and wrote its move.',
     carries: '"name": "submit_move"',
+  },
+  {
+    number: '5.0',
+    title: 'Still only text',
+    caption: /Nxe5 is four characters the model wrote\. No piece has moved\./,
+    changed: 'Nothing: the text arrives as the model wrote it.',
+    carries: 'submit_move',
+  },
+  {
+    number: '5.1',
+    title: 'Is it legal?',
+    caption: /that is one of White’s 35 legal moves, so it is accepted\./,
+    changed: 'The text became a move: from f3 to e5.',
+    carries: 'Move accepted: Nxe5.',
+  },
+  {
+    number: '5.2',
+    title: 'If it is not legal',
+    caption: /The third illegal try in one turn loses the game\./,
+    changed: 'Nothing here: Nxe5 was legal. The example is Black’s, later in the same game.',
+    carries: 'Illegal move: Kxf7 is not a legal move',
+  },
+  {
+    number: '5.3',
+    title: 'The piece moves',
+    caption: /the knight lands on e5 and the pawn there is gone\./,
+    changed: 'The board. It is now Black’s move.',
+    carries: 'rn1qkbnr/ppp2p1p/3p2p1/4N3/2B1P1b1/2N5/PPPP1PPP/R1BQK2R b KQkq - 0 5',
+  },
+  {
+    number: '5.4',
+    title: 'Everything is recorded',
+    caption: /This record is what the thesis studies\./,
+    changed: 'One turn is stored: 3 model calls, 3 tool calls, 1 move.',
+    carries: '5. Nxe5 (f3e5)',
+  },
+  {
+    number: '6.0',
+    title: 'Asleep until the game is over',
+    caption: /here by checkmate on move 7\. Only then does it wake\./,
+    changed: 'The game is over: White won. The referee wakes.',
+    carries: '7. Nd5#',
+  },
+  {
+    number: '6.1',
+    title: 'Every position is checked',
+    caption: /It says who stands better, by how much, and which move is best\./,
+    changed: 'Every position has an evaluation.',
+    carries: 'mate in 2',
+  },
+  {
+    number: '6.2',
+    title: 'What each move cost',
+    caption: /Nxe5 was the best move, Bxd1 a blunder\./,
+    changed: 'Every move has a cost and a class.',
+    carries: '?? blunder',
+  },
+  {
+    number: '6.3',
+    title: 'Accuracy, which no player hears',
+    caption: /The players are never told, so it cannot change how they play\./,
+    changed: 'The evaluation is stored. This is where the journey of one decision ends.',
+    carries: '96.7',
   },
 ]
 
@@ -365,6 +429,171 @@ describe('stepping', () => {
     expect(within(carried()).getByText('1,121 tokens')).toBeInTheDocument()
   })
 
+  it('hands the move to the rules, which accept it, play it and record the turn', async () => {
+    const user = userEvent.setup()
+    renderAt('/how-it-works/rules-arrive')
+    await screen.findByRole('heading', { level: 1, name: 'How it works' })
+    expect(pairs(carried())).toEqual(['Tool submit_move Play a move', 'Move Nxe5'])
+    expect(added()).toHaveLength(1)
+
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(added()).toHaveLength(1)
+    expect(nth(added(), 0)).toMatch(/^the tool’s answer\s?Move accepted: Nxe5\.$/)
+    expect(
+      within(carried()).getByText('The turn ends here, so the model never reads this.'),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(within(carried()).getByText('An example from Black’s 6th move')).toBeInTheDocument()
+    expect(pairs(carried())).toEqual(['Tool submit_move', 'Move Kxf7'])
+    expect(
+      within(carried()).getByText(
+        'Illegal move: Kxf7 is not a legal move: it would leave your king in check.',
+      ),
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(
+      within(carried())
+        .getAllByRole('listitem')
+        .map((line) => line.textContent),
+    ).toEqual(['1. e4 e5', '2. Nf3 d6', '3. Bc4 Bg4', '4. Nc3 g6', '5. Nxe5'])
+    expect(added()).toEqual(['5. Nxe5'])
+
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(pairs(carried())).toEqual([
+      'Move 5. Nxe5 (f3e5)',
+      'Model calls 3',
+      'Tool calls get_legal_moves, try_move, submit_move',
+      'Illegal tries 0',
+      'Unreadable requests 0',
+    ])
+    expect(added()).toHaveLength(1)
+  })
+
+  /** The lines of moves the point carries. */
+  function moveLines() {
+    return within(carried())
+      .getAllByRole('listitem')
+      .map((line) => line.textContent)
+  }
+
+  it('shows the end of the game at once with reduced motion', async () => {
+    const user = userEvent.setup()
+    renderAt('/how-it-works/rules-recorded')
+    await user.click(await screen.findByRole('button', { name: 'Next' }))
+
+    expect(moveLines()).toEqual(['5. Nxe5 Bxd1', '6. Bxf7+ Ke7', '7. Nd5#'])
+    expect(within(carried()).getByText('1-0, checkmate')).toBeInTheDocument()
+  })
+
+  it('lets the moves after Nxe5 appear one after another when the system allows motion', async () => {
+    setPrefersReducedMotion(false)
+    renderAt('/how-it-works/rules-recorded')
+    const next = await screen.findByRole('button', { name: 'Next' })
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+    const elapse = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+
+    // fireEvent, not userEvent: userEvent waits on timers that only pass when the test says so.
+    fireEvent.click(next)
+    expect(moveLines()).toEqual(['5. Nxe5'])
+
+    await elapse(700)
+    expect(moveLines()).toEqual(['5. Nxe5 Bxd1'])
+    await elapse(700)
+    expect(moveLines()).toEqual(['5. Nxe5 Bxd1', '6. Bxf7+'])
+    await elapse(700)
+    expect(moveLines()).toEqual(['5. Nxe5 Bxd1', '6. Bxf7+ Ke7'])
+    await elapse(700)
+    expect(moveLines()).toEqual(['5. Nxe5 Bxd1', '6. Bxf7+ Ke7', '7. Nd5#'])
+    expect(within(carried()).queryByText('1-0, checkmate')).not.toBeInTheDocument()
+    await elapse(700)
+    expect(within(carried()).getByText('1-0, checkmate')).toBeInTheDocument()
+  })
+
+  /** The rows of the table the point carries, cell by cell. */
+  function tableRows() {
+    return within(carried())
+      .getAllByRole('row')
+      .map((row) =>
+        within(row)
+          .queryAllByRole('cell')
+          .map((cell) => cell.textContent),
+      )
+      .filter((cells) => cells.length > 0)
+  }
+
+  it('shows the referee’s evaluation of every position from White’s side', async () => {
+    renderAt('/how-it-works/referee-positions')
+    await screen.findByRole('heading', { level: 1, name: 'How it works' })
+
+    expect(
+      within(carried())
+        .getAllByRole('columnheader')
+        .map((cell) => cell.textContent),
+    ).toEqual(['Move', 'Evaluation before', 'Best move'])
+    expect(tableRows()).toEqual([
+      ['1. e4', '+0.36', 'e4'],
+      ['1... e5', '+0.28', 'c6'],
+      ['2. Nf3', '+0.27', 'Nf3'],
+      ['2... d6', '+0.39', 'Nc6'],
+      ['3. Bc4', '+0.63', 'd4'],
+      ['3... Bg4', '+0.43', 'Be7'],
+      ['4. Nc3', '+0.82', 'd4'],
+      ['4... g6', '+0.42', 'Nc6'],
+      ['5. Nxe5', '+1.65', 'Nxe5'],
+      ['5... Bxd1', '+1.73', 'dxe5'],
+      ['6. Bxf7+', 'mate in 2', 'Bxf7+'],
+      ['6... Ke7', 'mate in 1', 'Ke7'],
+      ['7. Nd5#', 'mate in 1', 'Nd5#'],
+    ])
+  })
+
+  it('shows what each move cost, and its class by symbol, word and colour', async () => {
+    renderAt('/how-it-works/referee-costs')
+    await screen.findByRole('heading', { level: 1, name: 'How it works' })
+
+    expect(
+      within(carried())
+        .getAllByRole('columnheader')
+        .map((cell) => cell.textContent),
+    ).toEqual(['Move', 'Cost', 'Class'])
+    expect(tableRows()).toEqual([
+      ['1. e4', '0.01', '★ best'],
+      ['1... e5', '0.00', 'good'],
+      ['2. Nf3', '0.00', '★ best'],
+      ['2... d6', '0.04', 'good'],
+      ['3. Bc4', '0.04', 'good'],
+      ['3... Bg4', '0.07', 'good'],
+      ['4. Nc3', '0.07', 'good'],
+      ['4... g6', '0.22', '? mistake'],
+      ['5. Nxe5', '0.00', '★ best'],
+      ['5... Bxd1', '0.69', '?? blunder'],
+      ['6. Bxf7+', '0.00', '!! great'],
+      ['6... Ke7', '0.00', '★ best'],
+      ['7. Nd5#', '0.00', '!! great'],
+    ])
+    // jsdom computes no custom property, so the badge's own style names the class's colours.
+    expect(within(carried()).getByText('?? blunder')).toHaveAttribute(
+      'style',
+      'background-color: var(--move-blunder); color: var(--on-move-blunder);',
+    )
+  })
+
+  it('ends with each side’s accuracy and who judged it', async () => {
+    renderAt('/how-it-works/referee-accuracy')
+    await screen.findByRole('heading', { level: 1, name: 'How it works' })
+
+    expect(pairs(carried())).toEqual(['White 96.7', 'Black 76.8'])
+    expect(added()).toHaveLength(1)
+    expect(
+      within(carried()).getByText('Judged by Stockfish 15.1, one million positions each'),
+    ).toBeInTheDocument()
+  })
+
   // A disabled button would drop the focus to the page at the ends; the buttons say they are
   // disabled and keep it, so the focus stays on Next while the reader steps (design 18).
   it('goes back with Previous, and disables the buttons at the ends without losing the focus', async () => {
@@ -383,7 +612,7 @@ describe('stepping', () => {
     expect(shownStep()).toBe('1.0 A turn begins')
 
     for (let step = 0; step < STEPS.length; step++) await user.click(next)
-    expect(shownStep()).toBe('4.7 The decision')
+    expect(shownStep()).toBe('6.3 Accuracy, which no player hears')
     expect(next).toHaveAttribute('aria-disabled', 'true')
     expect(next).toHaveFocus()
   })
@@ -605,6 +834,25 @@ describe('the explanation card', () => {
       /^No tool ever reports what a chess engine thinks \(decision record 0009\)\.$/,
     ],
     ['tools-answer', 'Ask, answer, ask again', 'Between the Queen and the Knight', /^1,121$/],
+    ['rules-arrive', 'The rules and the record', 'Rook · a castle gate', /"name": "submit_move"/],
+    ['rules-legal', 'Is it legal?', 'Inside the Rook · 5.1', /^f3e5$/],
+    ['rules-refused', 'If it is not legal', 'Inside the Rook · 5.2', /^leaves_king_in_check$/],
+    ['rules-moves', 'The piece moves', 'Inside the Rook · 5.3', /^Game over: no$/],
+    ['rules-recorded', 'Everything is recorded', 'Inside the Rook · 5.4', /^3, all readable$/],
+    ['referee-asleep', 'The referee', 'King · it wakes when the game is over', /^1,000,000$/],
+    ['referee-positions', 'Every position is checked', 'Inside the King · 6.1', /^d4 \(\+0\.31\)$/],
+    [
+      'referee-costs',
+      'What each move cost',
+      'Inside the King · 6.2',
+      /^Inaccuracy from 0\.10, mistake from 0\.20, blunder from 0\.30\.$/,
+    ],
+    [
+      'referee-accuracy',
+      'Accuracy, which no player hears',
+      'Inside the King · 6.3',
+      /^9\.7 and 168\.8$/,
+    ],
   ])(
     'opens the card of %s with its four parts and its technical details',
     async (id, title, eyebrow, detail) => {
@@ -665,6 +913,132 @@ describe('the explanation card', () => {
     ])
   })
 
+  /** Opens the technical details of the card of the step at `id`, and returns the card. */
+  async function technicalAt(id: string) {
+    const user = userEvent.setup()
+    renderAt(`/how-it-works/${id}`)
+    await user.click(await screen.findByRole('button', { name: 'About this part' }))
+    await user.click(screen.getByText('Technical details'))
+    return screen.getByRole('dialog')
+  }
+
+  /** The rows of the card's table, cell by cell. */
+  function cardRows(card: HTMLElement) {
+    return within(card)
+      .getAllByRole('row')
+      .map((row) =>
+        within(row)
+          .queryAllByRole('cell')
+          .map((cell) => cell.textContent),
+      )
+      .filter((cells) => cells.length > 0)
+  }
+
+  /** The rows of the card's pairs, as "name value". */
+  function cardPairs(card: HTMLElement) {
+    const values = within(card).getAllByRole('definition')
+    return within(card)
+      .getAllByRole('term')
+      .map((name, index) => `${name.textContent} ${nth(values, index).textContent}`)
+  }
+
+  it('says how the rules read the move, and what a refused one is answered', async () => {
+    const legal = await technicalAt('rules-legal')
+    expect(cardPairs(legal)).toEqual([
+      'Written as Nxe5',
+      'As coordinates f3e5',
+      'Capture sign right',
+      'Check sign none needed',
+    ])
+    cleanup()
+
+    const refused = await technicalAt('rules-refused')
+    expect(
+      within(refused).getByText('rn1qkbnr/ppp2B1p/3p2p1/4N3/4P3/2N5/PPPP1PPP/R1BbK2R b KQkq - 0 6'),
+    ).toBeInTheDocument()
+    expect(within(refused).getByText(/"move": "Kxf7"/)).toBeInTheDocument()
+    expect(within(refused).getByText('The only legal move there is Ke7.')).toBeInTheDocument()
+  })
+
+  it('shows the record of the turn, and the board after the move', async () => {
+    const recorded = await technicalAt('rules-recorded')
+    expect(cardPairs(recorded)).toEqual([
+      'Ply 9',
+      'Side White',
+      'Outcome move',
+      'Move Nxe5, f3e5',
+      'Model calls 3',
+      'Tool calls 3, all readable',
+      'Illegal tries 0',
+    ])
+    cleanup()
+
+    const moves = await technicalAt('rules-moves')
+    expect(within(moves).getByText('5. Nxe5')).toBeInTheDocument()
+    expect(
+      within(moves).getByText(
+        'rn1qkbnr/ppp2p1p/3p2p1/4N3/2B1P1b1/2N5/PPPP1PPP/R1BQK2R b KQkq - 0 5',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('shows the referee’s settings and every judgement in the King’s technical details', async () => {
+    const referee = await technicalAt('referee-asleep')
+    expect(cardPairs(referee)).toEqual([
+      'Engine Stockfish 15.1',
+      'Positions searched 1,000,000',
+      'Memory 64 MB',
+      'Threads 1',
+      'Best lines 2',
+    ])
+    expect(
+      within(referee)
+        .getAllByRole('columnheader')
+        .map((cell) => cell.textContent),
+    ).toEqual(['Move', 'Evaluation before', 'Best move', 'Second best', 'Cost', 'Class'])
+    expect(nth(cardRows(referee), 9)).toEqual([
+      '5... Bxd1',
+      '+1.73',
+      'dxe5',
+      'Be6 (+1.92)',
+      '0.69',
+      '?? blunder',
+    ])
+    expect(cardRows(referee)).toHaveLength(13)
+    cleanup()
+
+    const positions = await technicalAt('referee-positions')
+    expect(nth(cardRows(positions), 10)).toEqual(['6. Bxf7+', 'mate in 2', 'Bxf7+', 'Nxf7 (−2.67)'])
+    expect(nth(cardRows(positions), 11)).toEqual(['6... Ke7', 'mate in 1', 'Ke7', 'none'])
+    cleanup()
+
+    const costs = await technicalAt('referee-costs')
+    expect(
+      within(costs)
+        .getAllByRole('columnheader')
+        .map((cell) => cell.textContent),
+    ).toEqual(['Move', 'Chances before', 'Chances after', 'Cost', 'Class', 'Accuracy'])
+    expect(nth(cardRows(costs), 0)).toEqual(['1. e4', '+0.07', '+0.05', '0.01', '★ best', '97.8'])
+    expect(nth(cardRows(costs), 9)).toEqual([
+      '5... Bxd1',
+      '−0.31',
+      '−1.00',
+      '0.69',
+      '?? blunder',
+      '20.7',
+    ])
+    cleanup()
+
+    const accuracy = await technicalAt('referee-accuracy')
+    expect(cardPairs(accuracy)).toEqual([
+      'White 96.7',
+      'Black 76.8',
+      'Average centipawn loss 9.7 and 168.8',
+      'Engine Stockfish 15.1',
+      'Settings 1,000,000 positions, 64 MB, 1 thread, 2 best lines',
+    ])
+  })
+
   it.each([
     ['Esc', (user: ReturnType<typeof userEvent.setup>) => user.keyboard('{Escape}')],
     [
@@ -686,12 +1060,14 @@ describe('the explanation card', () => {
 
   it('stays open when an arrow key cannot step any further', async () => {
     const user = userEvent.setup()
-    renderAt('/how-it-works/tools-decision')
+    renderAt('/how-it-works/referee-accuracy')
     await user.click(await screen.findByRole('button', { name: 'About this part' }))
 
     await user.keyboard('{ArrowRight}')
 
-    expect(screen.getByRole('dialog', { name: 'Ask, answer, ask again' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('dialog', { name: 'Accuracy, which no player hears' }),
+    ).toBeInTheDocument()
   })
 
   it('stays open when Esc closes the top bar’s queue first', async () => {
@@ -745,17 +1121,36 @@ describe('the map and Reset', () => {
       'Bishop: the AI setup, steps 2.0 to 2.4',
       'Queen: the model, steps 3.0 to 3.4',
       'Knight: the tools, steps 4.0 to 4.7',
+      'Rook: the rules and the record, steps 5.0 to 5.4',
+      'King: the referee, steps 6.0 to 6.3',
     ])
-    // The Pawn and the Bishop are done, three of the Queen's five steps are reached, the Knight
+    // The Pawn and the Bishop are done, three of the Queen's five steps are reached, the others
     // not yet.
     expect(bars.map((bar) => bar.querySelector('[data-done]')?.getAttribute('style'))).toEqual([
       'width: 100%;',
       'width: 100%;',
       'width: 60%;',
       'width: 0%;',
+      'width: 0%;',
+      'width: 0%;',
     ])
-    expect(bars.map((bar) => bar.getAttribute('aria-current'))).toEqual([null, null, 'step', null])
+    expect(bars.map((bar) => bar.getAttribute('aria-current'))).toEqual([
+      null,
+      null,
+      'step',
+      null,
+      null,
+      null,
+    ])
 
+    await user.click(
+      within(map).getByRole('button', { name: 'King: the referee, steps 6.0 to 6.3' }),
+    )
+    expect(shownStep()).toBe('6.0 Asleep until the game is over')
+    await user.click(
+      within(map).getByRole('button', { name: 'Rook: the rules and the record, steps 5.0 to 5.4' }),
+    )
+    expect(shownStep()).toBe('5.0 Still only text')
     await user.click(
       within(map).getByRole('button', { name: 'Knight: the tools, steps 4.0 to 4.7' }),
     )
@@ -815,6 +1210,37 @@ describe('accessibility', () => {
 // Design 16.4: every number typed in the words is compared with the facts. When the facts change,
 // the failure names the text to edit and what it should say.
 describe('the words agree with the facts', () => {
+  it.each(checks(exampleTurn, exampleTokens))('%s', (where, text, says) => {
+    for (const fact of says) {
+      expect(text, `Edit ${where}: it should say "${fact}"`).toContain(fact)
+    }
+  })
+
+  // Design 16.5: the owner may raise the limit of illegal tries. The facts then change by
+  // themselves, and the comparison names every text that says the limit.
+  it('names the texts that say the limit of illegal tries when the limit changes', () => {
+    const raised = structuredClone(exampleTurn)
+    raised.setup.limits.illegalTries = 5
+
+    expect(disagreements(raised, exampleTokens)).toEqual([
+      'words.ts STEP_WORDS["rules-refused"].caption',
+      'words.ts CARDS.refused.how',
+    ])
+  })
+})
+
+/** The texts that do not say what the facts hold: where each one is. */
+function disagreements(turn: ExampleTurn, tokens: ExampleTokens): string[] {
+  return checks(turn, tokens)
+    .filter(([, text, says]) => says.some((fact) => !text.includes(fact)))
+    .map(([where]) => where)
+}
+
+/**
+ * Every text of the words that types a number, with what it should say according to these facts:
+ * where it is, the text, and the phrases it must contain.
+ */
+function checks(turn: ExampleTurn, tokens: ExampleTokens): [string, string, string[]][] {
   const grouped = new Intl.NumberFormat('en')
   const NUMBER_WORDS = [
     'zero',
@@ -830,8 +1256,8 @@ describe('the words agree with the facts', () => {
   ]
   const ORDINALS = ['zeroth', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh']
   const capital = (word: string) => `${word.charAt(0).toUpperCase()}${word.slice(1)}`
-  const { counts } = exampleTokens
-  const { position, setup, calls, toolCalls, tried } = exampleTurn
+  const { counts } = tokens
+  const { position, setup, calls, toolCalls, tried } = turn
   const tools = setup.tools.length
   const looking = setup.tools.filter(({ name }) => name !== 'submit_move').length
   const blanks = position.template.match(/\{\w+\}/g)?.length ?? 0
@@ -842,8 +1268,26 @@ describe('the words agree with the facts', () => {
   const tested = nth(toolCalls, 1)
   const testedMove = String(Object.values(tested.arguments)[0])
   const decided = nth(toolCalls, 2)
+  const { move, refused, game, referee } = turn
+  /** The index of the example's move in the game. */
+  const ply = game.moves.findIndex(({ uci }) => uci === move.uci)
+  /** The class the referee gave to the move written `san`, as its word. */
+  const classOf = (san: string) =>
+    nth(
+      referee.moves,
+      game.moves.findIndex((played) => played.san === san),
+    ).class
+  const lastMove = Math.ceil(game.moves.length / 2)
+  const [, toMove, , , , refusedMove] = refused.fen.split(' ')
+  const refusedSide = toMove === 'b' ? 'Black' : 'White'
+  const millions = (count: number) => (count === 1_000_000 ? 'one million' : grouped.format(count))
+  const limits = [
+    referee.classLimits.inaccuracy,
+    referee.classLimits.mistake,
+    referee.classLimits.blunder,
+  ].map((limit) => `from ${limit.toFixed(2)}`)
 
-  it.each([
+  return [
     [
       'words.ts STEP_WORDS["position-start"].caption',
       STEP_WORDS['position-start'].caption,
@@ -981,15 +1425,12 @@ describe('the words agree with the facts', () => {
     [
       'words.ts STEP_WORDS["model-writing"].changed',
       STEP_WORDS['model-writing'].changed,
-      [`${String(exampleTokens.answers[0].length)} tokens`],
+      [`${String(tokens.answers[0].length)} tokens`],
     ],
     [
       'words.ts STEP_WORDS["model-request"].caption',
       STEP_WORDS['model-request'].caption,
-      [
-        `asks for a tool: ${nth(exampleTurn.toolCalls, 0).name}.`,
-        `stops at ${exampleTurn.setup.stop}`,
-      ],
+      [`asks for a tool: ${nth(turn.toolCalls, 0).name}.`, `stops at ${turn.setup.stop}`],
     ],
     [
       'words.ts STEP_WORDS["model-tokens"].caption',
@@ -997,8 +1438,8 @@ describe('the words agree with the facts', () => {
       [
         // Five tokens of the FEN in a row, as the tokenizer cut them.
         (() => {
-          const start = exampleTokens.turnMessage.indexOf(' rn')
-          return exampleTokens.turnMessage
+          const start = tokens.turnMessage.indexOf(' rn')
+          return tokens.turnMessage
             .slice(start, start + 5)
             .map((token) => token.trim())
             .join(' · ')
@@ -1009,7 +1450,7 @@ describe('the words agree with the facts', () => {
       'words.ts UI.carries.systemRest',
       UI.carries.systemRest,
       [
-        `the ${nth(NUMBER_WORDS, exampleTurn.setup.tools.length)} tools on offer`,
+        `the ${nth(NUMBER_WORDS, turn.setup.tools.length)} tools on offer`,
         `${grouped.format(counts.systemMessage)} tokens in all`,
       ],
     ],
@@ -1018,12 +1459,91 @@ describe('the words agree with the facts', () => {
       UI.carries.tokensBefore,
       [`+ ${grouped.format(counts.systemMessage)} tokens`],
     ],
-  ])('%s', (where, text, says) => {
-    for (const fact of says) {
-      expect(text, `Edit ${where}: it should say "${fact}"`).toContain(fact)
-    }
-  })
-})
+    [
+      'words.ts STEP_WORDS["rules-arrive"].caption',
+      STEP_WORDS['rules-arrive'].caption,
+      [`${move.san} is ${nth(NUMBER_WORDS, move.san.length)} characters`],
+    ],
+    [
+      'words.ts STEP_WORDS["rules-legal"].caption',
+      STEP_WORDS['rules-legal'].caption,
+      [`takes on ${move.uci.slice(2, 4)}`, `${position.sideToMove}’s ${String(legal)} legal moves`],
+    ],
+    [
+      'words.ts STEP_WORDS["rules-legal"].changed',
+      STEP_WORDS['rules-legal'].changed,
+      [`from ${move.uci.slice(0, 2)} to ${move.uci.slice(2, 4)}`],
+    ],
+    ['words.ts CARDS.legal.what', CARDS.legal.what, [`${move.san} or ${move.uci}`]],
+    [
+      'words.ts STEP_WORDS["rules-refused"].caption',
+      STEP_WORDS['rules-refused'].caption,
+      [`The ${nth(ORDINALS, setup.limits.illegalTries)} illegal try in one turn`],
+    ],
+    [
+      'words.ts CARDS.refused.how',
+      CARDS.refused.how,
+      [`${nth(NUMBER_WORDS, setup.limits.illegalTries)} in this one`],
+    ],
+    [
+      'words.ts UI.carries.example',
+      UI.carries.example,
+      [`${refusedSide}’s ${String(refusedMove)}th move`],
+    ],
+    [
+      'words.ts STEP_WORDS["rules-refused"].changed',
+      STEP_WORDS['rules-refused'].changed,
+      [`${move.san} was legal`, `The example is ${refusedSide}’s`],
+    ],
+    [
+      'words.ts STEP_WORDS["rules-moves"].changed',
+      STEP_WORDS['rules-moves'].changed,
+      [`It is now ${move.fenAfter.split(' ')[1] === 'b' ? 'Black' : 'White'}’s move`],
+    ],
+    [
+      'words.ts STEP_WORDS["rules-recorded"].changed',
+      STEP_WORDS['rules-recorded'].changed,
+      [`${String(calls.length)} model calls, ${String(toolCalls.length)} tool calls, 1 move`],
+    ],
+    [
+      'words.ts STEP_WORDS["referee-asleep"].caption',
+      STEP_WORDS['referee-asleep'].caption,
+      [`by ${game.ending} on move ${String(lastMove)}`],
+    ],
+    [
+      'words.ts STEP_WORDS["referee-asleep"].changed',
+      STEP_WORDS['referee-asleep'].changed,
+      [`${game.winner} won`],
+    ],
+    [
+      'words.ts UI.carries.result',
+      UI.carries.result,
+      [`${game.winner === 'White' ? '1-0' : '0-1'}, ${game.ending}`],
+    ],
+    [
+      'words.ts STEP_WORDS["referee-costs"].caption',
+      STEP_WORDS['referee-costs'].caption,
+      [
+        `${move.san} was the ${classOf(move.san)} move`,
+        `${nth(game.moves, ply + 1).san} a ${classOf(nth(game.moves, ply + 1).san)}`,
+      ],
+    ],
+    [
+      'words.ts UI.carries.judged',
+      UI.carries.judged,
+      [referee.engine, `${millions(referee.settings.nodes)} positions each`],
+    ],
+    ['words.ts CARDS.referee.runs', CARDS.referee.runs, [referee.engine]],
+    ['words.ts CARDS.positions.runs', CARDS.positions.runs, [referee.engine]],
+    [
+      'words.ts CARDS.positions.how',
+      CARDS.positions.how,
+      [`${millions(referee.settings.nodes)} positions`],
+    ],
+    ['words.ts CARDS.costs.how', CARDS.costs.how, limits],
+    ['words.ts TECHNICAL.costs.limits', TECHNICAL.costs.limits, limits],
+  ]
+}
 
 describe('loading', () => {
   it('is not downloaded with the other pages, only on demand', async () => {
