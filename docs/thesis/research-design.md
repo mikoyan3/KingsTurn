@@ -2378,6 +2378,8 @@ every word around them or every small form. What fills those gaps?
 - **The system message's parts are named as on the plate `prompt`:** "Instructions", "How to ask", "Seven tools". The
   same names stand on the folded parts of steps 2.2 and 2.3 and the rows of step 2.4, so the reader meets one name per
   part.
+- **A tool's plain name comes from the app's one list** (`shared/lib/toolNames.ts`, "List legal moves"), the same words
+  as the reference's, so the page and the rest of the app cannot drift apart.
 - **The model's answers are shown as they came back** (steps 4.0, 4.5, 4.7): without `</tool_call>`, which the provider
   leaves out (the card `writing` says so). The tool's answer of step 4.4 is shown as the conversation holds it, between
   its `<tool_result>` tags, as design 6.5 asks.

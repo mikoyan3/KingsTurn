@@ -893,7 +893,10 @@ describe('the words agree with the facts', () => {
     [
       'words.ts STEP_WORDS["setup-prompt"].changed',
       STEP_WORDS['setup-prompt'].changed,
-      [`${grouped.format(nth(counts.calls, 0).total)} tokens`],
+      [
+        `${capital(nth(NUMBER_WORDS, nth(calls, 0).messages.length))} messages`,
+        `${grouped.format(nth(counts.calls, 0).total)} tokens`,
+      ],
     ],
     [
       'words.ts STEP_WORDS["tools-readable"].changed',

@@ -2,7 +2,8 @@ import type { ReactElement, ReactNode } from 'react'
 import { exampleTokens, exampleTurn } from '../facts'
 import type { CardId } from '../tour.ts'
 import { TECHNICAL, UI } from '../words.ts'
-import { Code, Moves, Pairs, Table } from './blocks.tsx'
+import { Code, FactsTable, Moves, Pairs } from './blocks.tsx'
+import { nth } from './nth.ts'
 import { Chips } from './Chips.tsx'
 
 const grouped = new Intl.NumberFormat('en')
@@ -29,7 +30,7 @@ export function Technical({ card }: Readonly<{ card: CardId }>): ReactElement {
       )
     case 'fen':
       return (
-        <Table
+        <FactsTable
           head={[TECHNICAL.fen.value, TECHNICAL.fen.meaning]}
           rows={position.fen.split(' ').map((value, index) => [
             <code key="value" className="font-mono break-all">
@@ -139,7 +140,7 @@ export function Technical({ card }: Readonly<{ card: CardId }>): ReactElement {
       )
     case 'tools':
       return (
-        <Table
+        <FactsTable
           head={[
             TECHNICAL.tools.modelCall,
             TECHNICAL.tools.tool,
@@ -165,15 +166,11 @@ export function Technical({ card }: Readonly<{ card: CardId }>): ReactElement {
         </>
       )
     case 'which': {
-      const [first] = toolCalls
+      const first = nth(toolCalls, 0)
       return (
         <>
           <Label>{TECHNICAL.which.request}</Label>
-          {first !== undefined && (
-            <Code
-              text={JSON.stringify({ name: first.name, arguments: first.arguments }, null, 2)}
-            />
-          )}
+          <Code text={JSON.stringify({ name: first.name, arguments: first.arguments }, null, 2)} />
           <Label>{TECHNICAL.which.offered}</Label>
           <p className="font-mono text-xs">{setup.tools.map(({ name }) => name).join(', ')}</p>
           <Label>{TECHNICAL.which.unknown(exampleTurn.unknownTool.name)}</Label>
@@ -184,13 +181,13 @@ export function Technical({ card }: Readonly<{ card: CardId }>): ReactElement {
     case 'facts':
       return (
         <>
-          <Code text={toolCalls[0]?.result ?? ''} />
+          <Code text={nth(toolCalls, 0).result} />
           <p>{TECHNICAL.facts.note}</p>
         </>
       )
     case 'loop':
       return (
-        <Table
+        <FactsTable
           head={[
             TECHNICAL.loop.modelCall,
             TECHNICAL.loop.messages,
@@ -199,14 +196,15 @@ export function Technical({ card }: Readonly<{ card: CardId }>): ReactElement {
             TECHNICAL.loop.asked,
           ]}
           rows={calls.map((call, index) => {
-            const asked = toolCalls[index]
+            // Each model call asked for one tool: the tool calls carry their model call's number.
+            const asked = toolCalls.find(({ modelCall }) => modelCall === index + 1)
             return [
               String(index + 1),
               String(call.messages.length),
-              grouped.format(exampleTokens.counts.calls[index]?.total ?? 0),
-              String(exampleTokens.answers[index]?.length ?? 0),
+              grouped.format(nth(exampleTokens.counts.calls, index).total),
+              String(nth(exampleTokens.answers, index).length),
               asked === undefined
-                ? ''
+                ? '—'
                 : [asked.name, ...Object.values(asked.arguments).map(String)].join(' '),
             ]
           })}

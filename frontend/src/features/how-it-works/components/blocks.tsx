@@ -128,8 +128,8 @@ export function Pairs({
   )
 }
 
-/** The app's plain table, 12.5px. */
-export function Table({
+/** A table of facts in the app's plain table look, 12.5px. */
+export function FactsTable({
   head,
   rows,
 }: Readonly<{

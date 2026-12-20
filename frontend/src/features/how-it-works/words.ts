@@ -324,17 +324,6 @@ export const CARDS: Readonly<Record<CardId, CardWords>> = {
   },
 }
 
-/** The plain name of each tool, as the page shows it beside the tool's own name (design 6.3, 6.5). */
-export const TOOL_WORDS: Readonly<Record<string, string>> = {
-  submit_move: 'Play a move',
-  get_board: 'See the board',
-  get_legal_moves: 'List legal moves',
-  get_move_history: 'See past moves',
-  get_game_state: 'Read the game state',
-  try_move: 'Test a move',
-  get_square_info: 'Check a square',
-}
-
 /** The words around the real texts in "Technical details" (design 7.3). */
 export const TECHNICAL = {
   board: {

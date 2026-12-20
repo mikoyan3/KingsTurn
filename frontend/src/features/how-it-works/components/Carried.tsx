@@ -1,9 +1,11 @@
 import type { ReactElement, ReactNode } from 'react'
 import { exampleTokens, exampleTurn } from '../facts'
 import type { Colour, StepId } from '../tour.ts'
-import { TOOL_WORDS, UI } from '../words.ts'
+import { toolName } from '@/shared/lib/toolNames.ts'
+import { UI } from '../words.ts'
 import { Folded, Message, Moves, New, Pairs, Text } from './blocks.tsx'
 import { Chips } from './Chips.tsx'
+import { nth } from './nth.ts'
 
 const grouped = new Intl.NumberFormat('en')
 
@@ -81,7 +83,7 @@ export function Carried({ step }: Readonly<{ step: StepId }>): ReactElement {
                 <ul>
                   {setup.tools.map(({ name }) => (
                     <li key={name}>
-                      {name} <span className="text-muted-foreground">{TOOL_WORDS[name]}</span>
+                      {name} <span className="text-muted-foreground">{toolName(name)}</span>
                     </li>
                   ))}
                 </ul>
@@ -182,7 +184,7 @@ export function Carried({ step }: Readonly<{ step: StepId }>): ReactElement {
         </New>
       )
     case 'tools-which':
-      return <ToolRequest call={0} named />
+      return <ToolRequest call={0} isNamed />
     case 'tools-facts':
       return (
         <Message role={UI.carries.tool} colour="blue" isNew>
@@ -201,7 +203,7 @@ export function Carried({ step }: Readonly<{ step: StepId }>): ReactElement {
     case 'tools-again':
       return (
         <>
-          <Conversation call={1} total />
+          <Conversation call={1} showsTotal />
           <Message role={UI.carries.model} colour="orange" isNew>
             <Text>{model.answers[1]}</Text>
           </Message>
@@ -216,20 +218,13 @@ export function Carried({ step }: Readonly<{ step: StepId }>): ReactElement {
     case 'tools-decision':
       return (
         <>
-          <Conversation call={2} total />
+          <Conversation call={2} showsTotal />
           <Message role={UI.carries.model} colour="orange" isNew>
             <Text>{model.answers[2]}</Text>
           </Message>
         </>
       )
   }
-}
-
-/** Item `index` of a list from the facts, which the facts' checks guarantee is there. */
-function nth<T>(list: readonly T[], index: number): T {
-  const item = list[index]
-  if (item === undefined) throw new RangeError(`The facts have no item ${String(index)}`)
-  return item
 }
 
 /** The turn message as the template made it: the four filled blanks in bold (design 6.2). */
@@ -274,8 +269,11 @@ function FoldedPart({ part }: Readonly<{ part: 'instructions' | 'asking' }>): Re
   )
 }
 
-/** A request as KingsTurn read it: the tool, with its plain name when `named`, and the arguments. */
-function ToolRequest({ call, named = false }: Readonly<{ call: number; named?: boolean }>) {
+/**
+ * A request as KingsTurn read it: the tool, with its plain name when `isNamed`, and the
+ * arguments.
+ */
+function ToolRequest({ call, isNamed = false }: Readonly<{ call: number; isNamed?: boolean }>) {
   const { name, arguments: args } = nth(exampleTurn.toolCalls, call)
   return (
     <Pairs
@@ -284,7 +282,7 @@ function ToolRequest({ call, named = false }: Readonly<{ call: number; named?: b
           UI.carries.toolName,
           <>
             {name}
-            {named && <span className="text-muted-foreground"> {TOOL_WORDS[name]}</span>}
+            {isNamed && <span className="text-muted-foreground"> {toolName(name)}</span>}
           </>,
         ],
         [
@@ -296,31 +294,37 @@ function ToolRequest({ call, named = false }: Readonly<{ call: number; named?: b
   )
 }
 
-/** Who wrote each message of a model call, by its place: the colour says who (design 6). */
-function speaker(index: number): { role: string; colour: Colour } {
-  if (index === 0) return { role: UI.carries.system, colour: 'blue' }
-  if (index === 1) return { role: UI.carries.user, colour: 'blue' }
-  return index % 2 === 0
-    ? { role: UI.carries.model, colour: 'orange' }
+/**
+ * Who wrote a message of a model call, by its role: the colour says who (design 6). The first
+ * user message is the turn message; every later one brings a tool's answer.
+ */
+function speaker(
+  role: 'system' | 'user' | 'assistant',
+  index: number,
+): { role: string; colour: Colour } {
+  if (role === 'system') return { role: UI.carries.system, colour: 'blue' }
+  if (role === 'assistant') return { role: UI.carries.model, colour: 'orange' }
+  return index === 1
+    ? { role: UI.carries.user, colour: 'blue' }
     : { role: UI.carries.tool, colour: 'blue' }
 }
 
 /**
  * The messages a model call sends, folded, each with its tokens (design 6.5). Those from `newFrom`
- * on are the ones the step added; `total` adds what they come to.
+ * on are the ones the step added; `showsTotal` adds what they come to.
  */
 function Conversation({
   call,
   newFrom,
-  total = false,
-}: Readonly<{ call: number; newFrom?: number; total?: boolean }>): ReactElement {
+  showsTotal = false,
+}: Readonly<{ call: number; newFrom?: number; showsTotal?: boolean }>): ReactElement {
   const { messages } = nth(exampleTurn.calls, call)
   const sizes = nth(exampleTokens.counts.calls, call)
   return (
     <div className="flex flex-col gap-1.5">
       <ol aria-label={UI.carries.messages(messages.length)} className="flex flex-col gap-1.5">
         {messages.map((message, index) => {
-          const { role, colour } = speaker(index)
+          const { role, colour } = speaker(message.role, index)
           return (
             <Folded
               as="li"
@@ -335,7 +339,7 @@ function Conversation({
           )
         })}
       </ol>
-      {total && (
+      {showsTotal && (
         <p className="text-right font-mono text-xs text-muted-foreground">
           {UI.carries.total(grouped.format(sizes.total))}
         </p>
