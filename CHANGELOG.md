@@ -7,6 +7,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- The "How it works" page now starts where a Turn starts (#294, design 6.2, 6.3, 6.5, 7.3, research design §34.8):
+  steps 1.0 to 2.4 (the position and the AI setup) and 4.0 to 4.7 (the tools and the round trip between the model and
+  them), in words, with what the point carries built from the facts (moves, the FEN, the turn message with its filled
+  blanks, the system message part by part, folded messages with their tokens, the growing conversation) and their
+  explanation cards with "Technical details". `/how-it-works` is now step 1.0; the map has a bar for each of the four
+  pieces told so far.
+
 - The "How it works" page, in words, with the model's steps (#293, design 3 to 7, research design §34.7): a link with
   its pawn icon, last in the top bar; steps 3.0 to 3.4 with their numbers, captions, what the point carries (the real
   prompt and tokens from the facts) and what each step changed; Next, Previous, ← and →, a map, Reset, and the

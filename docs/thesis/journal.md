@@ -18,6 +18,41 @@ Entry template:
 
 ---
 
+## 2026-12-20 — The "How it works" page in words: position, AI setup and tools (#294)
+
+**Built:** the story now starts where a Turn starts. Steps 1.0 to 2.4 (the Pawn and the Bishop) and 4.0 to 4.7 (the
+Knight and the round trip) join the Queen's, with their words, what the point carries and their cards. `/how-it-works` is
+now step 1.0, and `/how-it-works/position-start` becomes it. The blocks of design 6.1 became one small file of
+components (message, folded message, moves, pairs, table, the "new" mark), and every carried text and technical detail
+is built from them and the generated facts: the turn message with its four filled blanks in bold, the system message part
+by part with the earlier parts folded, the conversation growing from 2 to 4 to 6 messages, each folded with its tokens.
+
+**Why this way:** design 20's ticket 3, the second slice of the page in words. The three parts of design 17.1 held: the
+tour gained 17 steps by adding lines, the words file gained their words, and the page itself did not change. The
+words file is typed by the tour's ids, so the new cards could not be forgotten; the compiler asked for all 14 at once.
+
+**Surprises / problems:**
+
+- **Design 6 and 7.3 leave small words open**: how much of a folded message shows, what the system message's parts are
+  called in the panel, column names in the cards. Each was settled in the plain way and recorded (research design
+  §34.8). The plate `prompt` in the reference words already named the parts, so the panel took its names.
+- **A message's role and its text run together in `textContent`** ("the model’s answerNxe5 …"): a test that reads a
+  block's text has to read its parts, not the whole.
+- **The model's answers exist twice in the facts**: as received (`model.answers`, without `</tool_call>`) and as sent back
+  in the next call (with it). The panel shows the first, because that is what the model wrote.
+
+**AI-assisted development notes:** `/implement` with `/tdd` at seam 1 (the whole App at an address). The steps test was
+red first for all 23 steps; the cards and their technical details had to be written together with the steps, because the
+words file's types demand a card for every step, so their tests went green on the first run. To make sure those tests
+could fail, the words-agree-with-the-facts check was proven by typing 36 for 35 in step 4.3: it failed and named
+`STEP_WORDS["tools-facts"].changed`. The page was looked at in the browser pane on a Vite server from this branch at
+1440 × 900.
+
+**Open questions:** none new. Steps 5.0 to 6.3 (#295) add to the same lists; whoever lands second keeps design 6's
+order.
+
+---
+
 ## 2026-12-18 — The "How it works" page in words: the model's steps (#293)
 
 **Built:** the first screen of the page. A pawn-icon link last in the top bar; steps 3.0 to 3.4 of the Queen with their
