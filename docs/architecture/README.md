@@ -304,7 +304,10 @@ frontend/src/
   in order and one pure function from state and action to the next state), `words.ts` (every word on
   screen), `facts/` (the generated example Turn), the reading components (panel, transport with its
   map, card, carried text) and the page, which reads the address (`/how-it-works/:step?`, replaced,
-  never pushed), owns the tour's state and handles the keys. The 3D scene comes with later tickets.
+  never pushed), owns the tour's state and handles the keys. `components/blocks.tsx` holds the blocks
+  of design 6.1 (message, folded message, moves, pairs, table, and the "new" mark, which carries
+  `data-new`); what each step carries and each card's technical details are built from them
+  (#294: steps 1.0 to 4.7). The 3D scene comes with later tickets.
 - **Models screen (#29):** reads `GET /api/models` (`adapters/http/models.py`). The lineup is the
   domain constant `LINEUP` (`domain/lineup.py`): each Model's family, reasoning mode (its Tier
   follows from it), Tool-call protocols, the most Tools it may be offered under `native` when the

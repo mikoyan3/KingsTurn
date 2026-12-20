@@ -31,6 +31,60 @@ export interface StepWords {
 }
 
 export const STEP_WORDS: Readonly<Record<StepId, StepWords>> = {
+  'position-start': {
+    title: 'A turn begins',
+    caption:
+      'It is White’s fifth move. KingsTurn’s game runner, the program that plays the games, asks White’s player for a move: GPT-4.1 mini with one AI setup.',
+    changed: 'Nothing is written yet. The point starts here.',
+  },
+  'position-board': {
+    title: 'The board',
+    caption:
+      'The game is a board in the program’s memory, with every move played so far. The model never sees this board: KingsTurn gives it text only.',
+    changed: 'Nothing: this is the position as the game runner holds it.',
+  },
+  'position-fen': {
+    title: 'One line of text',
+    caption:
+      'So the board becomes one line, called a FEN: the eight ranks from Black’s side down, then whose move it is, castling, en passant and two counters.',
+    changed: 'The board is now one line of 70 characters.',
+  },
+  'position-message': {
+    title: 'The turn message',
+    caption:
+      'The AI setup has a template with four blanks: the FEN, the side, the move number and the opponent’s last move. Filled in, it is all the model is told about the position before it asks for anything.',
+    changed: 'Four blanks are filled. The turn message is ready.',
+  },
+  'setup-arrive': {
+    title: 'The message reaches the AI setup',
+    caption:
+      'An AI setup is everything around the model that shapes how it plays: what it is told, which tools it may use, and its limits. The thesis calls it the harness.',
+    changed: 'Nothing: the turn message has only moved.',
+  },
+  'setup-instructions': {
+    title: 'Instructions',
+    caption:
+      'First come the instructions: what the game is and what to do. This setup uses KingsTurn’s neutral starting text, with no chess advice in it.',
+    changed: 'The prompt now begins with three sentences of instructions.',
+  },
+  'setup-asking': {
+    title: 'How to ask for a tool',
+    caption:
+      'A model can only write. To act, it writes a request in a fixed form, between <tool_call> tags, and KingsTurn reads it. These words teach it that form.',
+    changed: 'The prompt now says how to ask.',
+  },
+  'setup-tools': {
+    title: 'The tools on offer',
+    caption:
+      'Then the tools this setup offers, each with what it does and what it needs. This one offers seven: six to look and to test, and one that plays a move.',
+    changed: 'Seven tools are described. The system message is complete.',
+  },
+  'setup-prompt': {
+    title: 'One prompt',
+    caption:
+      'Instructions, the way to ask, the tools and the turn message go out together as one prompt. A prompt is everything a model gets: what is not in it does not exist for the model.',
+    changed: 'Two messages became one prompt of 711 tokens, the pieces a model reads (step 3.1).',
+  },
   'model-arrive': {
     title: 'The prompt arrives',
     caption:
@@ -63,6 +117,54 @@ export const STEP_WORDS: Readonly<Record<StepId, StepWords>> = {
       'Its first answer asks for a tool: get_legal_moves. Writing stops at </tool_call>, because KingsTurn asked the provider to stop there.',
     changed: 'The answer is complete. It ends where the stop sequence </tool_call> begins.',
   },
+  'tools-arrive': {
+    title: 'The answer reaches the tools',
+    caption:
+      'The model’s answer comes back to KingsTurn as text. It asks for something, so before anything happens the request has to be read.',
+    changed: 'Nothing: the answer arrives exactly as the model wrote it.',
+  },
+  'tools-readable': {
+    title: 'Is it readable?',
+    caption:
+      'KingsTurn looks for one request between the tags and reads it strictly: a name and its arguments, nothing else. It never guesses what the model may have meant.',
+    changed: 'The text became a request: get_legal_moves, with no arguments.',
+  },
+  'tools-which': {
+    title: 'Which tool?',
+    caption:
+      'The name must be one of the tools this setup offers. It is, so that tool runs. Any other name is refused, with the list of tools on offer.',
+    changed: 'The request is now in the hands of one tool.',
+  },
+  'tools-facts': {
+    title: 'Where the facts come from',
+    caption:
+      'The tool answers from two things only: the rules of chess and the board of this game. It never asks a chess engine, so it can say which moves are legal but not which one is good.',
+    changed: 'A new text, written by KingsTurn: the 35 legal moves, sorted by name.',
+  },
+  'tools-answer': {
+    title: 'The answer goes back',
+    caption:
+      'The tool’s answer is added to the conversation, and the whole conversation goes to the model again. It is blue once more: text on its way to the model.',
+    changed: 'The conversation grew from 2 messages to 4.',
+  },
+  'tools-again': {
+    title: 'The model again',
+    caption:
+      'The model keeps nothing between two answers. It reads everything from the start, the 35 moves included, and writes its next request: to test one move, Nxe5.',
+    changed: 'The model read 4 messages, 867 tokens, and wrote a second request.',
+  },
+  'tools-try': {
+    title: 'Testing a move',
+    caption:
+      'try_move plays Nxe5 on a copy of the board and says what follows: the new position, that Black is not in check, and Black’s 38 legal replies. Facts again, no opinion.',
+    changed: 'Facts about the position after Nxe5. The game’s own board has not changed.',
+  },
+  'tools-decision': {
+    title: 'The decision',
+    caption:
+      'The model reads everything once more and decides. It asks for submit_move with Nxe5: the tool that plays a move.',
+    changed: 'The model read 6 messages, 1,121 tokens, and wrote its move.',
+  },
 }
 
 /** The explanation of a part (design 4.3, 7.3). `tech` is said in `TECHNICAL` and built from the facts. */
@@ -76,6 +178,78 @@ export interface CardWords {
 }
 
 export const CARDS: Readonly<Record<CardId, CardWords>> = {
+  position: {
+    eyebrow: 'Pawn · every turn starts small',
+    title: 'The position',
+    runs: 'The game runner, with python-chess (a library that knows the rules of chess).',
+    what: 'The start of every turn: the program takes the board, turns it into one line of text and puts that line into the turn message.',
+    why: 'KingsTurn speaks to its models in text only. Whatever a model should know about the game has to be written down for it.',
+    how: 'The message is short on purpose. If it already held the legal moves and the whole history, there would be no reason to use a tool, and no tool use to study.',
+  },
+  board: {
+    eyebrow: 'Inside the Pawn · 1.1',
+    title: 'The board',
+    runs: 'The game runner, with python-chess.',
+    what: 'The game as KingsTurn holds it: the position and every move that led to it.',
+    why: 'The tools, the rules and the game runner all work on this one board, so they can never disagree.',
+    how: 'KingsTurn builds it by playing the stored moves in order, so any game can be replayed exactly.',
+  },
+  fen: {
+    eyebrow: 'Inside the Pawn · 1.2',
+    title: 'One line of text',
+    runs: 'The game runner, with python-chess.',
+    what: 'A FEN, the usual way to write a chess position as text. Capital letters are White’s pieces, small letters Black’s, and a digit counts empty squares.',
+    why: 'It says everything about the position in 70 characters.',
+    how: 'Every chess program reads it, and models have seen it in their training texts. For a model it is still only characters, as step 3.1 shows.',
+  },
+  message: {
+    eyebrow: 'Inside the Pawn · 1.3',
+    title: 'The turn message',
+    runs: 'The game runner, with the template of the AI setup.',
+    what: 'The message that opens a turn. It gives the position, the side to play, the move number and the opponent’s last move.',
+    why: 'Every turn starts a new conversation, so the model has to be told where the game stands.',
+    how: 'The template belongs to the AI setup, so two setups can describe the same position in different words and the difference can be measured.',
+  },
+  setup: {
+    eyebrow: 'Bishop · the adviser',
+    title: 'The AI setup',
+    runs: 'The agent loop, inside the game runner. The setup itself is stored in PostgreSQL.',
+    what: 'Everything around a model that shapes how it plays: its instructions, the way it asks for tools, the tools, its settings and its limits. The thesis calls it the harness.',
+    why: 'The same model plays differently with a different setup. That difference is one of the questions of the thesis.',
+    how: 'A setup never changes once a game has used it. A change makes a new version, so every result can be traced to the exact words the model was given.',
+  },
+  instructions: {
+    eyebrow: 'Inside the Bishop · 2.1',
+    title: 'Instructions',
+    runs: 'The agent loop, from the stored AI setup.',
+    what: 'The first text the model reads in every call. It says what the game is and what to do.',
+    why: 'Without it the model would see a position and not know what is wanted.',
+    how: 'This is KingsTurn’s neutral starting text. It holds no strategy, so the model’s own chess is measured and not the advice.',
+  },
+  asking: {
+    eyebrow: 'Inside the Bishop · 2.2',
+    title: 'How to ask for a tool',
+    runs: 'The agent loop, which adds it after the instructions.',
+    what: 'The rule for asking: one request per answer, written between <tool_call> tags, with nothing after it.',
+    why: 'A model can only write text. The form turns some of that text into a request a program can act on.',
+    how: 'Providers have their own ways to call tools, and not every model offers them equally. One written rule treats all models alike.',
+  },
+  toolsOffered: {
+    eyebrow: 'Inside the Bishop · 2.3',
+    title: 'The tools on offer',
+    runs: 'The agent loop; the descriptions come from KingsTurn’s MCP server.',
+    what: 'A list of the tools this setup offers. Each has a name, a description and the arguments it needs.',
+    why: 'A model can only ask for what it knows about.',
+    how: 'The list is read from the same server that runs the tools, so what the model is told is always what will happen.',
+  },
+  prompt: {
+    eyebrow: 'Inside the Bishop · 2.4',
+    title: 'One prompt',
+    runs: 'The agent loop.',
+    what: 'All the text a model gets: here a system message with the instructions, the way to ask and the tools, and the turn message.',
+    why: 'It is the only thing that tells a model what to do. A model has no other memory of this game.',
+    how: 'Every turn starts from a fresh prompt. That keeps long games from costing more and more, and any turn can be repeated on its own.',
+  },
   model: {
     eyebrow: 'Queen · the strongest piece',
     title: 'The model',
@@ -108,10 +282,109 @@ export const CARDS: Readonly<Record<CardId, CardWords>> = {
     why: 'That is how such a model produces text. Nothing else comes out that KingsTurn could read.',
     how: 'KingsTurn asks the provider to stop at </tool_call>, so the answer ends with the request and the model cannot invent what the tool would say.',
   },
+  tools: {
+    eyebrow: 'Knight · it jumps out and comes back',
+    title: 'The tools',
+    runs: 'KingsTurn’s MCP server, started for each turn inside the game runner.',
+    what: 'What a model can ask for during its turn: see the board, list legal moves, test a move, and at the end play one.',
+    why: 'A model cannot check anything by itself. Tools let it ask, and the thesis studies whether and how it does.',
+    how: 'One rule holds for all of them: a tool may say only what follows from the rules of chess and this game. If a tool could say which move is good, the thesis would measure the chess engine and not the model.',
+  },
+  readable: {
+    eyebrow: 'Inside the Knight · 4.1',
+    title: 'Is it readable?',
+    runs: 'The agent loop, inside the game runner.',
+    what: 'The check that the answer holds one request in exactly the right form.',
+    why: 'A program can only act on a request it can read without doubt.',
+    how: 'It is strict on purpose. Repairing a broken request would quietly help weaker models. A request that cannot be read is answered with the reason, and the third one in a turn loses the game.',
+  },
+  which: {
+    eyebrow: 'Inside the Knight · 4.2',
+    title: 'Which tool?',
+    runs: 'KingsTurn’s MCP server, inside the game runner.',
+    what: 'The name in the request is looked up among the tools this setup offers, and that tool is run.',
+    why: 'A player may use only the tools of its own setup. Otherwise two setups could not be compared.',
+    how: 'MCP is a common way to offer tools to models. KingsTurn runs it inside its own program, so the description a model reads and the code that answers it come from one place.',
+  },
+  facts: {
+    eyebrow: 'Inside the Knight · 4.3',
+    title: 'Where the facts come from',
+    runs: 'KingsTurn’s MCP server, with python-chess.',
+    what: 'The tool works its answer out from the board of this game and the rules of chess.',
+    why: 'The model should get facts and do the thinking itself.',
+    how: 'The moves are sorted by name, so their order gives nothing away. Stockfish is kept for the referee and is never a tool.',
+  },
+  loop: {
+    eyebrow: 'Between the Queen and the Knight',
+    title: 'Ask, answer, ask again',
+    runs: 'The agent loop, inside the game runner.',
+    what: 'The round that makes up a turn: the model answers, the tool it asked for runs, the result goes back, and the model answers again, until it submits a legal move.',
+    why: 'One question is rarely enough. This round is also what the word “agent” means here: a model that can act and see what came of it.',
+    how: 'The model remembers nothing between two answers, so the whole conversation is sent every time and grows with every round. A turn may use at most 15 model calls.',
+  },
 }
 
 /** The words around the real texts in "Technical details" (design 7.3). */
 export const TECHNICAL = {
+  board: {
+    ply: (ply: number, side: string) => `Ply ${String(ply)}, ${side} to move`,
+  },
+  fen: {
+    /** The table's two columns, and the meaning of each of the six fields, in order. */
+    value: 'Value',
+    meaning: 'Meaning',
+    fields: [
+      'pieces',
+      'side to move',
+      'castling',
+      'en passant',
+      'half-moves since a capture or pawn move',
+      'move number',
+    ],
+  },
+  setup: {
+    protocol: 'Tool-call protocol',
+    tools: 'Tools',
+    modelCalls: 'Model calls per turn',
+    outputTokens: 'Output tokens per call',
+    illegalTries: 'Illegal tries',
+    malformedCalls: 'Unreadable requests',
+    temperature: 'Temperature',
+    stop: 'Stop sequence',
+    atMost: (limit: string) => `at most ${limit}`,
+    noTemperature: 'none sent (the provider’s default)',
+    thesis:
+      'In the thesis: Harness version, Turn budget, Illegal move attempt, Malformed tool call.',
+  },
+  prompt: {
+    characters: (characters: string) => `${characters} characters`,
+  },
+  tools: {
+    modelCall: 'Model call',
+    tool: 'Tool',
+    arguments: 'Arguments',
+    answer: 'First line of the answer',
+  },
+  readable: {
+    broken: 'A broken request',
+    answered: 'What it is answered',
+    limit: 'Three unreadable requests in one turn lose the game.',
+  },
+  which: {
+    request: 'The request',
+    offered: 'The tools on offer',
+    unknown: (name: string) => `A name that is not on offer, ${name}`,
+  },
+  facts: {
+    note: 'No tool ever reports what a chess engine thinks (decision record 0009).',
+  },
+  loop: {
+    modelCall: 'Model call',
+    messages: 'Messages sent',
+    sent: 'Tokens sent',
+    written: 'Tokens written',
+    asked: 'What it asked for',
+  },
   model: {
     /** What stands in the request for the system message, which the card does not repeat. */
     systemShortened: (characters: string, tokens: string) =>
@@ -163,6 +436,20 @@ export const UI = {
     system: 'system message',
     user: 'turn message',
     model: 'the model’s answer',
+    tool: 'the tool’s answer',
+    fen: 'FEN',
+    toMove: 'White to move, move 5',
+    toolName: 'Tool',
+    arguments: 'Arguments',
+    none: 'none',
+    /** The three parts of the system message (design 6.3; the plate `prompt`'s words). */
+    parts: { instructions: 'Instructions', asking: 'How to ask', tools: 'Seven tools' },
+    /** A message's role with its size: "system message · 628 tokens". */
+    sized: (role: string, tokens: string) => `${role} · ${tokens} tokens`,
+    /** The name of a conversation's list of folded messages, for screen readers: "4 messages". */
+    messages: (count: number) => `${String(count)} messages`,
+    /** What the messages of a model call add up to: "867 tokens". */
+    total: (tokens: string) => `${tokens} tokens`,
     systemRest: '… then how to ask for a tool and the seven tools on offer: 628 tokens in all.',
     tokensBefore: '+ 628 tokens of instructions and tools before these',
     stopped: 'stopped here',

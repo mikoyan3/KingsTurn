@@ -13,11 +13,28 @@ export type Colour = 'blue' | 'orange'
 
 /** The steps built so far, in order (design 6). Their id is their address (design 3.1). */
 const STEP_LIST = [
+  { id: 'position-start', n: '1.0', whole: 'position', colour: 'blue', card: 'position' },
+  { id: 'position-board', n: '1.1', whole: 'position', colour: 'blue', card: 'board' },
+  { id: 'position-fen', n: '1.2', whole: 'position', colour: 'blue', card: 'fen' },
+  { id: 'position-message', n: '1.3', whole: 'position', colour: 'blue', card: 'message' },
+  { id: 'setup-arrive', n: '2.0', whole: 'setup', colour: 'blue', card: 'setup' },
+  { id: 'setup-instructions', n: '2.1', whole: 'setup', colour: 'blue', card: 'instructions' },
+  { id: 'setup-asking', n: '2.2', whole: 'setup', colour: 'blue', card: 'asking' },
+  { id: 'setup-tools', n: '2.3', whole: 'setup', colour: 'blue', card: 'toolsOffered' },
+  { id: 'setup-prompt', n: '2.4', whole: 'setup', colour: 'blue', card: 'prompt' },
   { id: 'model-arrive', n: '3.0', whole: 'model', colour: 'blue', card: 'model' },
   { id: 'model-tokens', n: '3.1', whole: 'model', colour: 'blue', card: 'tokens' },
   { id: 'model-weights', n: '3.2', whole: 'model', colour: 'blue', card: 'weights' },
   { id: 'model-writing', n: '3.3', whole: 'model', colour: 'orange', card: 'writing' },
   { id: 'model-request', n: '3.4', whole: 'model', colour: 'orange', card: 'writing' },
+  { id: 'tools-arrive', n: '4.0', whole: 'tools', colour: 'orange', card: 'tools' },
+  { id: 'tools-readable', n: '4.1', whole: 'tools', colour: 'orange', card: 'readable' },
+  { id: 'tools-which', n: '4.2', whole: 'tools', colour: 'orange', card: 'which' },
+  { id: 'tools-facts', n: '4.3', whole: 'tools', colour: 'blue', card: 'facts' },
+  { id: 'tools-answer', n: '4.4', whole: 'tools', colour: 'blue', card: 'loop' },
+  { id: 'tools-again', n: '4.5', whole: 'tools', colour: 'orange', card: 'loop' },
+  { id: 'tools-try', n: '4.6', whole: 'tools', colour: 'blue', card: 'loop' },
+  { id: 'tools-decision', n: '4.7', whole: 'tools', colour: 'orange', card: 'loop' },
 ] as const satisfies readonly {
   id: string
   n: string

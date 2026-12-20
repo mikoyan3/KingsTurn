@@ -2362,3 +2362,41 @@ again); a border that only fits an idle queue (1184 px; it broke as soon as the 
 status in the bar (its words were settled with Final mix); keeping 1152 px and letting the bar scroll (design 3.2's own
 promise); laying the card over the panel in the
 text-only layout.
+
+### 34.8 The page in words: position, setup and tools
+
+**Status:** decided on 2026-12-20 while building steps 1.0 to 2.4 and 4.0 to 4.7 in words (#294). Design 6.1 of
+[`how-it-works-page.md`](how-it-works-page.md) points here.
+
+**Question:** Design 6 and 7.3 name the blocks each step carries and what each card's "Technical details" hold, but not
+every word around them or every small form. What fills those gaps?
+
+**Decision:**
+
+- **A folded message shows its first five words**, then "…", and its tokens at the right ("628 tokens"). Five words name
+  the message without wrapping in the panel's width.
+- **The system message's parts are named as on the plate `prompt`:** "Instructions", "How to ask", "Seven tools". The
+  same names stand on the folded parts of steps 2.2 and 2.3 and the rows of step 2.4, so the reader meets one name per
+  part.
+- **A tool's plain name comes from the app's one list** (`shared/lib/toolNames.ts`, "List legal moves"), the same words
+  as the reference's, so the page and the rest of the app cannot drift apart.
+- **The model's answers are shown as they came back** (steps 4.0, 4.5, 4.7): without `</tool_call>`, which the provider
+  leaves out (the card `writing` says so). The tool's answer of step 4.4 is shown as the conversation holds it, between
+  its `<tool_result>` tags, as design 6.5 asks.
+- **A conversation is a list named by its size** ("4 messages", "6 messages") for screen readers, and steps 4.5 and 4.7
+  give the tokens it adds up to under it ("867 tokens", "1,121 tokens").
+- **The words around the real texts of the cards** (column names such as "Model call", "Tokens sent", "Value" and
+  "Meaning"; small headings such as "A broken request" and "What it is answered") are written in the words file beside the
+  others. The tool calls' arguments are shown as compact JSON (`{}`, `{"move":"Nxe5"}`), and the card `tools` shows the
+  first line of each answer.
+- **The words-agree-with-the-facts test covers every number of the new words** (design 16.4): the move number as "fifth",
+  the 70 characters, the four blanks, the three sentences, the seven tools and six that look, 711, 867 and 1,121 tokens,
+  35 legal moves and 38 replies, 2, 4 and 6 messages, the third unreadable request and 15 model calls. Counts that the
+  words write as words ("four", "third") are compared through a list of number words.
+
+**Why:** each choice keeps one rule of design 6: real texts come from the facts, the words file holds every other word,
+and a reader can follow what a step added. None changes what the design shows.
+
+**Rejected:** folding a message to its first line (the system message's first line is a whole sentence and the turn
+message's first line the whole FEN, too wide for the panel); naming the parts differently in the panel and on the plate;
+adding `</tool_call>` back to the answers in the panel (it would show text that the model did not write).
