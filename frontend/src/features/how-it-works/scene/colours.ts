@@ -1,8 +1,8 @@
 // The scene's colours and light (design 13): the accepted look of the prototype. Both themes are
 // designed on their own: dark is light on deep purple-blue, light is ink on off-white without any
 // glow. The app's rule "tokens only, no raw colours" holds for the React parts; the scene keeps its
-// colours here, in one file (design 17.3). The pieces, seams, chips and plates add theirs with the
-// tickets that draw them.
+// colours here, in one file (design 17.3). The chips and plates add theirs with the tickets that
+// draw them.
 import type { Theme } from '../sceneContract.ts'
 
 export interface Look {
@@ -25,7 +25,26 @@ export interface Look {
   /** Light from all sides: the environment, and the sky/ground light. */
   environment: number
   hemisphere: { sky: string; ground: string; intensity: number }
-  ground: { colour: string; opacity: number }
+  /** The ground, its pool of light under a piece (in the seams' colour) and the contact shadow. */
+  ground: { colour: string; opacity: number; pool: number; shadow: number }
+  /** Matte black in both themes, no polish (design 8.2). */
+  piece: {
+    colour: string
+    roughness: number
+    sheen: number
+    sheenColour: string
+    sheenRoughness: number
+  }
+  /** The faces of the cuts, dark with fine, weakly lit rings. */
+  cut: { colour: string; roughness: number }
+  /** The thin ring of light in every cut: its colour, times its intensity. */
+  seam: { colour: string; intensity: number }
+  /** The data's colours, for the point, the channels and the gates (design 6). */
+  data: { blue: string; orange: string }
+  /** How much brighter than its colour a gate glows: bloom catches it in the dark theme only. */
+  gateGlow: number
+  /** The dark plug inside an entry gate. */
+  gatePlug: string
   dust: { colour: string; opacity: number; additive: boolean }
   film: { grain: number; vignette: number; vignetteColour: string; fringe: number }
 }
@@ -48,7 +67,19 @@ export const LOOKS: Readonly<Record<Theme, Look>> = {
     rimRight: { colour: '#ff9450', intensity: 2.6 },
     environment: 0.12,
     hemisphere: { sky: '#232a52', ground: '#07080d', intensity: 0.18 },
-    ground: { colour: '#161a3a', opacity: 0.5 },
+    ground: { colour: '#161a3a', opacity: 0.5, pool: 0.35, shadow: 0.6 },
+    piece: {
+      colour: '#1d1e24',
+      roughness: 0.9,
+      sheen: 0.3,
+      sheenColour: '#5d6273',
+      sheenRoughness: 0.75,
+    },
+    cut: { colour: '#0b0c11', roughness: 0.5 },
+    seam: { colour: '#d7e0ff', intensity: 2.3 },
+    data: { blue: '#6f8cff', orange: '#ff7a1f' },
+    gateGlow: 4,
+    gatePlug: '#0b0c12',
     dust: { colour: '#cfd8ff', opacity: 0.22, additive: true },
     film: { grain: 0.045, vignette: 0.62, vignetteColour: '#04050d', fringe: 0.0035 },
   },
@@ -69,7 +100,19 @@ export const LOOKS: Readonly<Record<Theme, Look>> = {
     rimRight: { colour: '#ffe2cc', intensity: 1.8 },
     environment: 0.3,
     hemisphere: { sky: '#ffffff', ground: '#b9b4aa', intensity: 0.4 },
-    ground: { colour: '#e7e5df', opacity: 0.75 },
+    ground: { colour: '#e7e5df', opacity: 0.75, pool: 0, shadow: 0.55 },
+    piece: {
+      colour: '#121317',
+      roughness: 0.9,
+      sheen: 0.32,
+      sheenColour: '#6c7080',
+      sheenRoughness: 0.7,
+    },
+    cut: { colour: '#0e0f13', roughness: 0.48 },
+    seam: { colour: '#4a74ff', intensity: 1.15 },
+    data: { blue: '#2f55d4', orange: '#c4540f' },
+    gateGlow: 1,
+    gatePlug: '#0b0c12',
     dust: { colour: '#3b3d4a', opacity: 0.22, additive: false },
     film: { grain: 0.028, vignette: 0.28, vignetteColour: '#c9c6bd', fringe: 0.0018 },
   },

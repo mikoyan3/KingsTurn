@@ -7,6 +7,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- The "How it works" picture has its first piece (#297, design 4.5, 8, 10, 13, research design §34.11): the matte black
+  Queen stands in the space at the model's steps, closed, with light in her seams, her entry gate and exit, a pool of
+  light and a contact shadow. The camera frames her by the fit rule of design 10.1 in any window and moves her over when
+  a card opens. Her label beside her says where she runs and opens her card; it is a button in the tab order between
+  the panel and the transport. Steps of other pieces still show the empty space.
+
 - The "How it works" page has a place for its picture (#296, design 3.3 to 3.5, 13, 17, research design §34.10,
   ADR-0038): in a window of at least 1024 × 640 it fills the window, and a 3D scene in its own chunk (plain three.js,
   loaded after the words) draws the dark or light space behind the panel, with fog, dust, light and a film look. Without

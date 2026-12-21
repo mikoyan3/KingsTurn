@@ -1,0 +1,89 @@
+// The camera's fit rule (design 10.1, 19.3, seam 3): for every framing of the table and every window
+// of design 19.3, with and without a card, the box lies inside the free area and fills it in width
+// or in height. A later ticket adds its framings to the table, and this test checks them too.
+import { describe, expect, it } from 'vitest'
+import { fit, freeArea, type Size } from '../fit.ts'
+import { WHOLE_IDS } from '../tour.ts'
+import { FRAMINGS } from './framings.ts'
+
+const WINDOWS: readonly Size[] = [
+  { width: 1024, height: 640 },
+  { width: 1366, height: 768 },
+  { width: 1440, height: 900 },
+  { width: 1920, height: 1080 },
+  { width: 2560, height: 1440 },
+]
+
+/** Half a pixel: the box's edges are compared in CSS pixels. */
+const PIXEL = 0.5
+
+describe('the fit rule', () => {
+  for (const [name, framing] of Object.entries(FRAMINGS)) {
+    for (const whole of WHOLE_IDS) {
+      for (const window of WINDOWS) {
+        for (const cardOpen of [false, true]) {
+          const where = `${name} of ${whole} at ${String(window.width)}×${String(window.height)}${cardOpen ? ' with a card' : ''}`
+
+          it(`puts the box of ${where} inside the free area and fills it`, () => {
+            const insets = freeArea(window, cardOpen)
+            const box = framing(whole).box
+            const { scale, centre, distance } = fit(window, insets, box)
+
+            const drawn = { width: box.width * scale, height: box.height * scale }
+            expect(centre.x - drawn.width / 2).toBeGreaterThanOrEqual(insets.left - PIXEL)
+            expect(centre.x + drawn.width / 2).toBeLessThanOrEqual(
+              window.width - insets.right + PIXEL,
+            )
+            expect(centre.y - drawn.height / 2).toBeGreaterThanOrEqual(insets.top - PIXEL)
+            expect(centre.y + drawn.height / 2).toBeLessThanOrEqual(
+              window.height - insets.bottom + PIXEL,
+            )
+            const free = {
+              width: window.width - insets.left - insets.right,
+              height: window.height - insets.top - insets.bottom,
+            }
+            const fills =
+              Math.abs(drawn.width - free.width) < PIXEL ||
+              Math.abs(drawn.height - free.height) < PIXEL
+            expect(fills).toBe(true)
+            // Field of view 30°: the window's height shows 2 × tan(15°) × distance units.
+            expect(window.height / (2 * Math.tan(Math.PI / 12) * distance)).toBeCloseTo(scale, 6)
+          })
+        }
+      }
+    }
+  }
+})
+
+describe('the free area', () => {
+  it('is the window minus the panel, the top bar and the transport (design 10.1)', () => {
+    // At 1440 wide the panel is min(420, 31vw) = 420px.
+    expect(freeArea({ width: 1440, height: 900 }, false)).toEqual({
+      left: 476,
+      right: 28,
+      top: 72,
+      bottom: 118,
+    })
+  })
+
+  it('leaves room for an open card: min(440, 33vw) and its margins', () => {
+    expect(freeArea({ width: 1440, height: 900 }, true)).toEqual({
+      left: 476,
+      right: 496,
+      top: 72,
+      bottom: 118,
+    })
+  })
+
+  it('stays as without a card when the card would leave less than 360px (design 7.1)', () => {
+    // At 1024 wide the panel and the card leave 1024 − 373.44 − 393.92 ≈ 257px.
+    const window = { width: 1024, height: 640 }
+    expect(freeArea(window, true)).toEqual(freeArea(window, false))
+  })
+
+  it('makes room for the card when 360px are left', () => {
+    // At 1366 wide: 1366 − 476 − 496 = 394px.
+    const window = { width: 1366, height: 768 }
+    expect(freeArea(window, true).right).toBe(496)
+  })
+})

@@ -217,6 +217,94 @@ describe('the picture', () => {
       top: 72,
       bottom: 118,
     })
+
+    await user.click(screen.getByRole('button', { name: UI.card.close }))
+    expect(scene.setInsets).toHaveBeenLastCalledWith({
+      left: 476,
+      right: 28,
+      top: 72,
+      bottom: 118,
+    })
+  })
+
+  it('keeps the free area when a card would leave less than 360px (design 7.1)', async () => {
+    setWindowSize(1024, 640)
+    const fake = fakeFactory()
+    const user = userEvent.setup()
+    renderAt('/how-it-works')
+
+    await waitFor(() => {
+      expect(fake.create).toHaveBeenCalledTimes(1)
+    })
+    const { options, scene } = fake.latest()
+    await user.click(screen.getByRole('button', { name: UI.panel.about }))
+
+    expect(scene.setInsets).toHaveBeenLastCalledWith(options.insets)
+  })
+})
+
+describe('the label beside a closed piece', () => {
+  /** The Queen's label: the words of design 4.5, in order. */
+  const QUEEN = 'Queen The model Runs in Microsoft Foundry, deployment gpt-4.1-mini'
+
+  it('is a button with the words of design 4.5 that opens the piece’s card', async () => {
+    setWindowSize(LARGE.width, LARGE.height)
+    const fake = fakeFactory()
+    const user = userEvent.setup()
+    renderAt('/how-it-works/model-arrive')
+
+    await waitFor(() => {
+      expect(fake.create).toHaveBeenCalledTimes(1)
+    })
+    const label = screen.getByRole('button', { name: QUEEN })
+    // The scene places it: it lies in the layer the scene was given (design 17.2).
+    expect(fake.latest().options.labels).toContainElement(label)
+
+    await user.click(label)
+    const card = screen.getByRole('dialog')
+    expect(within(card).getByRole('heading', { name: 'The model' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(label).toHaveFocus()
+  })
+
+  it('comes after the panel and before the transport in the tab order (design 18)', async () => {
+    setWindowSize(LARGE.width, LARGE.height)
+    const fake = fakeFactory()
+    const user = userEvent.setup()
+    renderAt('/how-it-works/model-arrive')
+
+    await waitFor(() => {
+      expect(fake.create).toHaveBeenCalledTimes(1)
+    })
+    screen.getByRole('button', { name: UI.panel.about }).focus()
+    await user.tab()
+    expect(screen.getByRole('button', { name: QUEEN })).toHaveFocus()
+    await user.tab()
+    expect(screen.getByRole('button', { name: /^Previous/ })).toHaveFocus()
+  })
+
+  it('names the piece of the current step', async () => {
+    setWindowSize(LARGE.width, LARGE.height)
+    const fake = fakeFactory()
+    renderAt('/how-it-works/rules-arrive')
+
+    await waitFor(() => {
+      expect(fake.create).toHaveBeenCalledTimes(1)
+    })
+    expect(
+      screen.getByRole('button', {
+        name: 'Rook The rules and the record Runs in the game runner, stored in PostgreSQL',
+      }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: QUEEN })).toBeNull()
+  })
+
+  it('is not there in the text-only layout', async () => {
+    setWindowSize(1023, 900)
+    renderAt('/how-it-works/model-arrive')
+
+    expect(await screen.findByText(UI.textOnly.small)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: QUEEN })).toBeNull()
   })
 })
 

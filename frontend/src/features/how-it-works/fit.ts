@@ -1,0 +1,55 @@
+// The camera's fit rule (design 10.1): a framing names the box the reader must see, and the distance
+// follows from the window, so the same table of framings works on every screen. Pure numbers, no
+// three.js: the page computes the free area with it and the scene the camera's distance.
+import type { Insets } from './sceneContract.ts'
+
+/** A width and a height: of a window in CSS pixels, or of a framing's box in scene units. */
+export interface Size {
+  width: number
+  height: number
+}
+
+/** The camera's vertical field of view: 30° (design 10). */
+export const FIELD_OF_VIEW = 30
+
+/** What a card must leave between the panel and itself, or the picture stays put (design 7.1). */
+export const LEAST_ROOM = 360
+
+/**
+ * The free area (design 10.1): the window minus the panel and its margins on the left, the top bar
+ * and the transport, and on the right the card and its margins while one is open. A card that would
+ * leave less than {@link LEAST_ROOM} lies over the picture, which stays where it is (design 7.1).
+ */
+export function freeArea(window: Size, cardOpen: boolean): Insets {
+  const panel = Math.min(420, 0.31 * window.width)
+  const without: Insets = { left: 28 + panel + 28, right: 28, top: 72, bottom: 118 }
+  if (!cardOpen) return without
+  const card = Math.min(440, 0.33 * window.width)
+  const withCard: Insets = { ...without, right: card + 56 }
+  const room = window.width - withCard.left - withCard.right
+  return room < LEAST_ROOM ? without : withCard
+}
+
+export interface Fit {
+  /** CSS pixels per scene unit at the target. */
+  scale: number
+  /** How far the camera stands from its target. */
+  distance: number
+  /** Where the target is drawn: the middle of the free area, in CSS pixels. */
+  centre: { x: number; y: number }
+}
+
+/** The fit rule (design 10.1): the box as large as the free area allows, in its middle. */
+export function fit(window: Size, insets: Insets, box: Size): Fit {
+  const free = {
+    width: Math.max(1, window.width - insets.left - insets.right),
+    height: Math.max(1, window.height - insets.top - insets.bottom),
+  }
+  const scale = Math.min(free.width / box.width, free.height / box.height)
+  const halfAngle = ((FIELD_OF_VIEW / 2) * Math.PI) / 180
+  return {
+    scale,
+    distance: window.height / (2 * Math.tan(halfAngle) * scale),
+    centre: { x: insets.left + free.width / 2, y: insets.top + free.height / 2 },
+  }
+}

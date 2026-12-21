@@ -150,6 +150,106 @@ for (const theme of ['dark', 'light'] as const) {
   })
 }
 
+// The closed Queen (design 4.5, 8, 10.1, 13, #297).
+
+const QUEEN_LABEL = 'Queen The model Runs in Microsoft Foundry, deployment gpt-4.1-mini'
+
+/** The page's root, which marks the picture's state. */
+function pictureOf(page: Page) {
+  return page.locator('[data-how-it-works]')
+}
+
+/**
+ * The window's pixels around the middle of the free area (design 10.1), as luminances: where the
+ * fit rule draws a closed piece. At 1440 × 900 the free area runs from 476 to 1412 across and from
+ * 72 to 782 down.
+ */
+async function middleOfFreeArea(page: Page): Promise<number[]> {
+  const clip = { x: 884, y: 307, width: 120, height: 240 }
+  const png = (await page.screenshot({ clip })).toString('base64')
+  return page.evaluate(async (data) => {
+    const image = new Image()
+    image.src = `data:image/png;base64,${data}`
+    await image.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = image.width
+    canvas.height = image.height
+    const context = canvas.getContext('2d')
+    if (context === null) throw new Error('No 2D context')
+    context.drawImage(image, 0, 0)
+    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data
+    const luminances: number[] = []
+    for (let i = 0; i < pixels.length; i += 4) {
+      luminances.push(
+        0.2126 * (pixels[i] ?? 0) + 0.7152 * (pixels[i + 1] ?? 0) + 0.0722 * (pixels[i + 2] ?? 0),
+      )
+    }
+    return luminances
+  }, png)
+}
+
+for (const theme of ['dark', 'light'] as const) {
+  test(`the Queen is drawn at step 3.0 in the ${theme} theme and comes to rest`, async ({
+    page,
+  }) => {
+    const errors = errorsOf(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.addInitScript((choice) => {
+      localStorage.setItem('kingsturn-theme', choice)
+    }, theme)
+    await page.goto('/how-it-works/model-arrive')
+    await expect(pictureOf(page)).toHaveAttribute('data-picture', 'still')
+    const withQueen = await middleOfFreeArea(page)
+
+    // Step 2.4 is the Bishop's, which is not built yet: the empty space, framed where it will stand.
+    await page.getByRole('button', { name: /^Previous/ }).click()
+    await expect(page.getByRole('heading', { level: 2, name: /^2\.4 / })).toBeVisible()
+    await expect(pictureOf(page)).toHaveAttribute('data-picture', 'still')
+    const without = await middleOfFreeArea(page)
+
+    // The middle of the free area is the piece: on average far from the sky behind it, which grain
+    // and dust do not change. Measured with software WebGL at 1440 × 900: the mean luminance goes
+    // from 12 to 30 in the dark theme (a lit black piece on a darker sky) and from 227 to 62 in the
+    // light one.
+    const mean = (luminances: number[]) =>
+      luminances.reduce((sum, luminance) => sum + luminance, 0) / luminances.length
+    expect(Math.abs(mean(withQueen) - mean(without))).toBeGreaterThan(8)
+    expect(errors).toEqual([])
+  })
+}
+
+test('the Queen’s label stands beside her inside the window and opens her card', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/how-it-works/model-arrive')
+  await expect(pictureOf(page)).toHaveAttribute('data-picture', 'still')
+
+  const label = page.getByRole('button', { name: QUEEN_LABEL })
+  await expect(label).toBeVisible()
+  const box = await label.boundingBox()
+  if (box === null) throw new Error('The label has no box')
+  // Right of the Queen in the free area, never closer than 18px to the window's edge (design 4.5).
+  expect(box.x).toBeGreaterThan(944)
+  expect(box.x + box.width).toBeLessThanOrEqual(1440 - 18 + 1)
+  expect(box.y).toBeGreaterThan(72)
+  expect(box.y + box.height).toBeLessThan(782)
+
+  await label.click()
+  await expect(page.getByRole('dialog').getByRole('heading', { name: 'The model' })).toBeVisible()
+})
+
+test('steps of other pieces show the empty space, without a label', async ({ page }) => {
+  const errors = errorsOf(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/how-it-works/rules-arrive')
+  await expect(pictureOf(page)).toHaveAttribute('data-picture', 'still')
+
+  await expect(page.getByRole('button', { name: /^Rook The rules and the record/ })).toBeHidden()
+  await expect(page.getByRole('button', { name: QUEEN_LABEL })).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
 test('one pixel narrower than 1024 the page is text only', async ({ page }) => {
   await page.setViewportSize({ width: 1023, height: 900 })
   await page.goto('/how-it-works')
