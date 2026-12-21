@@ -1,8 +1,9 @@
 import { useId, type ReactElement, type Ref } from 'react'
 import { useMotionClass } from '@/shared/lib/useMotionClass.ts'
+import { useReducedMotion } from '@/shared/lib/useReducedMotion.ts'
 import { cn } from '@/shared/lib/utils.ts'
 import { Button } from '@/shared/ui/button.tsx'
-import type { Step } from '../tour.ts'
+import type { How, Step } from '../tour.ts'
 import { STEP_WORDS, UI } from '../words.ts'
 import { Carried } from './Carried.tsx'
 import { COLOUR } from './colours.ts'
@@ -13,13 +14,23 @@ import { COLOUR } from './colours.ts'
  */
 export function StepPanel({
   step,
+  how,
   onAbout,
   aboutRef,
-}: Readonly<{ step: Step; onAbout: () => void; aboutRef: Ref<HTMLButtonElement> }>): ReactElement {
+}: Readonly<{
+  step: Step
+  /** How the reader reached the step: only Next lets it build up over time (design 11.3). */
+  how: How
+  onAbout: () => void
+  aboutRef: Ref<HTMLButtonElement>
+}>): ReactElement {
   const titleId = useId()
   const carriesId = useId()
   const words = STEP_WORDS[step.id]
   const stepIn = useMotionClass('step-in')
+  // Reduced motion shows every step at once in its final state (design 11.4).
+  const reduced = useReducedMotion()
+  const animate = how === 'travel' && !reduced
   return (
     <section aria-labelledby={titleId} className="glass-panel flex flex-col gap-4 p-5.5">
       {/* The key restarts the rise-in for each new step (design 4.1). */}
@@ -41,7 +52,7 @@ export function StepPanel({
           {UI.panel.carries}
         </h3>
         <div role="group" aria-labelledby={carriesId} className="flex flex-col gap-2">
-          <Carried step={step.id} />
+          <Carried step={step.id} animate={animate} />
         </div>
       </div>
       <div className="flex flex-col gap-1">

@@ -119,6 +119,7 @@
   --color-changed-mark: var(--changed-mark);
   --color-data-to: var(--data-to);
   --color-data-by: var(--data-by);
+  --color-data-ref: var(--data-ref);
   --color-chip-to-edge: var(--chip-to-edge);
   --color-chip-to-fill: var(--chip-to-fill);
   --color-chip-by-edge: var(--chip-by-edge);
@@ -313,9 +314,12 @@
   /* The mark beside a changed Tool (AI setups): the switch's orange, 3:1 on light glass. */
   --changed-mark: #b9400c;
   /* How it works (design 6, 13): blue is text on its way to the model, orange is text the model
-     wrote. The text colours are the prototype's panel ones; the chips' edges and fills design 13's. */
+     wrote, green is the referee. The text colours are the prototype's panel ones; the chips' edges
+     and fills design 13's. The green is design 13's point darkened to 5.3:1 on white, as the
+     orange is (#295). */
   --data-to: #2f55d4;
   --data-by: #a8460c;
+  --data-ref: #1a7a50;
   --chip-to-edge: #3a5fdc;
   --chip-to-fill: #ffffff;
   --chip-by-edge: #c4540f;
@@ -483,6 +487,7 @@
   --changed-mark: #ffb27d;
   --data-to: #a8b6fd;
   --data-by: #fab183;
+  --data-ref: #8ee3b9;
   --chip-to-edge: #6f8cff;
   --chip-to-fill: #1b2350;
   --chip-by-edge: #f97316;

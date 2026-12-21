@@ -19,4 +19,11 @@ export const COLOUR: Readonly<
     dot: 'bg-data-by',
     chip: 'border-chip-by-edge bg-chip-by-fill',
   },
+  // The referee writes no tokens, so its chip is only its edge.
+  green: {
+    text: 'text-data-ref',
+    line: 'border-l-data-ref',
+    dot: 'bg-data-ref',
+    chip: 'border-data-ref',
+  },
 }

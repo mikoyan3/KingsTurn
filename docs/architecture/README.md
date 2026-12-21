@@ -307,7 +307,10 @@ frontend/src/
   never pushed), owns the tour's state and handles the keys. `components/blocks.tsx` holds the blocks
   of design 6.1 (message, folded message, moves, pairs, table, and the "new" mark, which carries
   `data-new`); what each step carries and each card's technical details are built from them
-  (#294: steps 1.0 to 4.7). The 3D scene comes with later tickets.
+  (#294: steps 1.0 to 4.7). `components/judgement.ts` writes the Referee's judgements of the example
+  game (move numbers, Evaluations from White's side, costs), `components/ClassBadge.tsx` shows a move
+  class from the shared symbols and class colours, and `components/record.ts` counts the Turn's record
+  (#295: steps 5.0 to 6.3, all 31 steps). The 3D scene comes with later tickets.
 - **Models screen (#29):** reads `GET /api/models` (`adapters/http/models.py`). The lineup is the
   domain constant `LINEUP` (`domain/lineup.py`): each Model's family, reasoning mode (its Tier
   follows from it), Tool-call protocols, the most Tools it may be offered under `native` when the

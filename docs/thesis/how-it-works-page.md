@@ -291,6 +291,10 @@ All real texts come from the facts (section 16), never from the words file.
 A folded message shows its first five words; the system message's parts are named "Instructions", "How to ask" and
 "Seven tools"; the model's answers are shown as they came back. [C, #294, research design §34.8]
 
+The class badge is the page's own pill on the class's colour with its symbol and word ("★ best"); Evaluations are
+written from White's side with "−" for Black; costs and chances have two decimals, accuracies one; step 6.0 builds up
+only after Next. [C, #295, research design §34.9]
+
 ### 6.2 Pawn: the position
 
 **1.0 A turn begins** · `position-start` · blue · card `position`

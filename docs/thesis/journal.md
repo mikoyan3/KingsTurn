@@ -18,6 +18,41 @@ Entry template:
 
 ---
 
+## 2026-12-21 — The "How it works" page in words: rules and referee (#295)
+
+**Built:** the last two pieces in words, so all 31 steps can be read. The Rook's steps 5.0 to 5.4 show the submitted
+text, the rules' answer "Move accepted: Nxe5." with the note that the model never reads it, Black's refused Kxf7 from
+later in the game, the moves with 5. Nxe5 marked, and the record of the Turn. The King's steps 6.0 to 6.3 show the end of
+the game, a table of every position's evaluation from White's side, a table of every move's cost and class as a badge,
+and each side's accuracy. Their nine cards hold the technical details of design 7.3 from the facts.
+
+**Why this way:** design 20's ticket 4. The tour, the words and the carried texts grew by lines again, as in #294. The
+referee's formats (move numbers, signs, decimals) went into one small module, so the panel's tables and the cards' tables
+write a move the same way. The badge is the page's own, from the shared symbols and colours, because the Game viewer's
+mark would bring the board and the charts into the page's chunk. Small choices are recorded in research design §34.9.
+
+**Surprises / problems:**
+
+- **The facts give winning chances from the mover's side**, so 1... e5 "lost" −0.0018: a negative cost. Design 6.7's
+  "never below 0.00" exists for exactly this; the evaluation tables, in contrast, turn every value to White's side, and
+  that has to be done for the second best move too ("Nxf7 (−2.67)").
+- **Testing a reveal with fake timers** needed two adjustments: userEvent waits on timers that a fake clock never runs,
+  so the click is a plain event; and each next timer is set in an effect after React renders, so the test advances 700 ms
+  at a time instead of 1,400 at once.
+- **jsdom keeps a `var(--move-blunder)` in an inline style but computes no custom property**, so the badge's colour is
+  checked through its style attribute.
+
+**AI-assisted development notes:** `/implement` with `/tdd` at seam 1. The tests for the new steps, tables, reveal,
+cards, map and the changed limit were written first and failed (the page threw on the missing words). The comparison of
+words and facts became a function of the facts, which is what made design 16.5 testable: the same list, given facts with
+the limit raised to 5, names exactly the caption of step 5.2 and the card `refused`. Work on this ticket waited until
+#294 was merged, because a session for #294 was editing the same files in the same folder.
+
+**Open questions:** none new. The plate `refused`'s foot line (design 16.5's third text) is added with the plates, and
+the comparison must then name it too.
+
+---
+
 ## 2026-12-20 — The "How it works" page in words: position, AI setup and tools (#294)
 
 **Built:** the story now starts where a Turn starts. Steps 1.0 to 2.4 (the Pawn and the Bishop) and 4.0 to 4.7 (the
