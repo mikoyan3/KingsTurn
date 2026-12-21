@@ -6,21 +6,46 @@
 import type { CardId, StepId, WholeId } from './tour.ts'
 
 /**
- * One of the six pieces (design 4.5): its piece and the whole's name, as the map names it. The lines
- * that say where it runs come with the labels in the picture.
+ * One of the six pieces (design 4.5): its piece and the whole's name, as the map names it, and the
+ * two lines of its label in the picture that say where it runs.
  */
 export interface WholeWords {
   piece: string
   name: string
+  runs: readonly [string, string]
 }
 
 export const WHOLES: Readonly<Record<WholeId, WholeWords>> = {
-  position: { piece: 'Pawn', name: 'The position' },
-  setup: { piece: 'Bishop', name: 'The AI setup' },
-  model: { piece: 'Queen', name: 'The model' },
-  tools: { piece: 'Knight', name: 'The tools' },
-  rules: { piece: 'Rook', name: 'The rules and the record' },
-  referee: { piece: 'King', name: 'The referee' },
+  position: {
+    piece: 'Pawn',
+    name: 'The position',
+    runs: ['Runs in the game runner,', 'with python-chess'],
+  },
+  setup: {
+    piece: 'Bishop',
+    name: 'The AI setup',
+    runs: ['Runs in the agent loop,', 'inside the game runner'],
+  },
+  model: {
+    piece: 'Queen',
+    name: 'The model',
+    runs: ['Runs in Microsoft Foundry,', 'deployment gpt-4.1-mini'],
+  },
+  tools: {
+    piece: 'Knight',
+    name: 'The tools',
+    runs: ['Runs in KingsTurn’s MCP server,', 'inside the game runner'],
+  },
+  rules: {
+    piece: 'Rook',
+    name: 'The rules and the record',
+    runs: ['Runs in the game runner,', 'stored in PostgreSQL'],
+  },
+  referee: {
+    piece: 'King',
+    name: 'The referee',
+    runs: ['Runs in Stockfish 15.1,', 'started after the game'],
+  },
 }
 
 /** A step's words (design 6). */

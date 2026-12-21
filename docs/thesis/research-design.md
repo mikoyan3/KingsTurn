@@ -2482,3 +2482,49 @@ with the least machinery; a media query is what the CSS already uses for the sam
 **Rejected:** checking WebGL 2 in the page (a fake could never draw in jsdom); measuring the canvas with a
 `ResizeObserver` (jsdom lacks it, and the window is the canvas's size by design 3.3); retrying the scene after a
 failure (a broken driver would fail again and again); a pool of light under a piece that is not there.
+
+### 34.11 The closed Queen
+
+**Status:** decided on 2026-12-21 while drawing the first piece (#297). Design 4.5, 7.1, 8, 9, 10 and 13 of
+[`how-it-works-page.md`](how-it-works-page.md) point here.
+
+**Question:** the design fixes the Queen's shape, light, label and the fit rule. Building them raised smaller questions:
+where the fit rule and the 360 px rule of design 7.1 live, who writes the label and who decides that it shows, how fast
+the picture makes room for a card, when a piece fades in or out on a step that is not a travel, and how a browser test
+can tell that the Queen is drawn without looking inside the scene.
+
+**Decision:**
+
+- **The fit rule is one pure module beside the scene's interface** (`fit.ts`): `freeArea` (design 10.1 with the 360 px
+  rule of 7.1) and `fit` (scale, distance, the middle of the free area). The page sends the scene the free area it
+  computes, so the scene never knows about cards; the scene turns each framing's box into a distance. The framings are a
+  table (`scene/framings.ts`, so far "Closed"), and the test runs over every row, piece and window of design 19.3.
+- **The label is the page's, its place the scene's.** The page writes the label of the current step's piece into the
+  layer the scene was given, after the panel and before the transport, so the tab order is that of design 18. It starts
+  hidden. The scene shows it only for a piece it has built, places it and fades it with the piece; a hidden label has
+  `visibility: hidden`, so it is out of the tab order and the accessibility tree.
+- **The label's words are design 4.5's table**, with the comma at the end of the first line, as in the prototype's
+  pictures 01 and 06; the reference words had none.
+- **The picture makes room in 0.52 s** with the film ease, as long as the card takes to slide in (design 4.3); a new
+  window size is framed at once (design 14.3), and so is everything under reduced motion.
+- **Pieces fade by the times of design 11.3** on Next (appear 1.0 to 1.6, go 3.4 to 4.0). On Previous and the map, which
+  must reach the final state in 1.4, a piece appears from 0.8 to 1.4 and goes from 0 to 0.6. An address shows it at once.
+- **The gates glow in the data's colours**, as in the prototype: the left entry gate blue (text on its way to the model),
+  the exit orange (text the model wrote), four times as bright in the dark theme so the bloom catches them, plain in
+  the light theme. The Queen's right gate comes with the round trip (design 20, ticket 11).
+- **Steps 3.1 to 3.4 show her closed** with the "Closed" framing, and her label stays, until the next ticket opens her.
+- **The browser test sees the Queen by difference:** the mean luminance of the middle of the free area at step 3.0
+  against the same pixels at step 2.4, the Bishop's step, which is still the empty space. It must differ by more than 8
+  of 255; with software WebGL it goes from 12 to 30 in the dark theme and from 227 to 62 in the light one. A mean
+  ignores grain and dust; a share of changed pixels did not, because a lit black piece on a dark sky differs from it by
+  little per pixel. It needs no picture to compare against and no look inside the scene (design 19).
+- **Shadows between slices** come from the key light with a 2048 px map (design 14.1, full quality); the ground gets only
+  the contact shadow and the pool of light under the visible piece.
+
+**Why:** each keeps a rule of the design (the scene knows no React, cards or keyboard; tests replace only the factory and
+look at no three.js object) with the least machinery.
+
+**Rejected:** giving the scene both free areas so it applies the 360 px rule itself (it would have to know about cards);
+the scene creating its own label elements (design 17.2 gives the words to the page); writing all six labels on every
+step (five would always be hidden until the view of all six); comparing screenshots with stored pictures (they differ
+by driver and design 19 forbids it).

@@ -6,7 +6,8 @@ import { ExplanationCard } from './components/ExplanationCard.tsx'
 import { Settings } from './components/Settings.tsx'
 import { StepPanel } from './components/StepPanel.tsx'
 import { Transport } from './components/Transport.tsx'
-import { startAt, stepAt, stepIndex, tour } from './tour.ts'
+import { WholeLabel } from './components/WholeLabel.tsx'
+import { startAt, stepAt, stepIndex, tour, WHOLE_SPANS, type CardId, type WholeId } from './tour.ts'
 import { usePicture } from './usePicture.ts'
 import { STEP_WORDS, UI } from './words.ts'
 
@@ -15,6 +16,12 @@ const BASE = '/how-it-works'
 /** The address of a step (design 3.1): the first step is the page's own address. */
 function addressOf(step: number): string {
   return step === 0 ? BASE : `${BASE}/${stepAt(step).id}`
+}
+
+/** A piece's own card: the card of its first step (design 7.2). */
+function cardOf(whole: WholeId): CardId {
+  const span = WHOLE_SPANS.find((candidate) => candidate.whole === whole)
+  return stepAt(span?.first ?? 0).card
 }
 
 /** The step an address names; an unknown id, or none, is the first step (design 3.1). */
@@ -147,7 +154,6 @@ export function HowItWorksPage(): ReactElement {
             said in the panel, so assistive technology skips it (design 3.3, 18). While the scene
             loads, the area shows the theme's background colour (design 3.4). */}
           <div ref={host} aria-hidden="true" className="fixed inset-0 z-0 bg-background" />
-          <div ref={labels} className="pointer-events-none fixed inset-0 z-10" />
         </>
       )}
       <div
@@ -169,6 +175,20 @@ export function HowItWorksPage(): ReactElement {
             dispatch({ type: 'open', card: step.card })
           }}
         />
+        {/* The labels the scene places beside its pieces: after the panel and before the transport
+            in the tab order (design 4.5, 18). */}
+        {drawn && (
+          <div ref={labels} className="pointer-events-none fixed inset-0 z-10 overflow-hidden">
+            <WholeLabel
+              key={step.whole}
+              whole={step.whole}
+              onOpen={(button) => {
+                opener.current = button
+                dispatch({ type: 'open', card: cardOf(step.whole) })
+              }}
+            />
+          </div>
+        )}
         <p role="status" aria-live="polite" className="sr-only">
           {announced}
         </p>

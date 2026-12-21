@@ -1,6 +1,6 @@
 // The space the pieces float in (design 8.5, 13): sky, fog, the light rig, the ground and the dust.
 // As in the prototype; no light shaft, no stars, no real shadow on the ground (all three were tried
-// and rejected). The pool of light and the contact shadow under each piece come with the pieces.
+// and rejected). A pool of light and a contact shadow lie under the visible piece.
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import type { Look } from './colours.ts'
@@ -43,10 +43,17 @@ void main() {
 
 const GROUND_FRAGMENT = /* glsl */ `
 uniform vec3 uColour; uniform float uOpacity; uniform vec2 uCentre;
+uniform vec3 uPool; uniform float uPoolStrength; uniform vec2 uPiece;
+uniform float uShadow; uniform float uShadowSize;
 varying vec2 vPlace;
 void main() {
   float fade = 1.0 - smoothstep(6.0, 46.0, length(vPlace - uCentre));
-  gl_FragColor = vec4(uColour, fade * uOpacity);
+  float pool = exp(-pow(length(vPlace - uPiece) / 7.0, 2.0));
+  float contact = exp(-pow(length(vPlace - uPiece - vec2(0.1, -0.15)) / uShadowSize, 2.0));
+  vec3 colour = uColour + uPool * pool * uPoolStrength;
+  colour = mix(colour, colour * 0.25, contact * uShadow);
+  float alpha = max(fade * uOpacity, contact * uShadow * 0.9);
+  gl_FragColor = vec4(colour, alpha);
 }`
 
 const DUST_VERTEX = /* glsl */ `
@@ -92,6 +99,7 @@ export class Space {
   private readonly hemisphere = new THREE.HemisphereLight()
   private readonly environment: THREE.WebGLRenderTarget
   private look: Look | null = null
+  private piece = { x: 0, z: 0, strength: 0 }
   private readonly scene: THREE.Scene
 
   constructor(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
@@ -135,6 +143,11 @@ export class Space {
           uColour: { value: new THREE.Color() },
           uOpacity: { value: 0 },
           uCentre: { value: new THREE.Vector2() },
+          uPool: { value: new THREE.Color() },
+          uPoolStrength: { value: 0 },
+          uPiece: { value: new THREE.Vector2() },
+          uShadow: { value: 0 },
+          uShadowSize: { value: 2 },
         },
         vertexShader: GROUND_VERTEX,
         fragmentShader: GROUND_FRAGMENT,
@@ -201,6 +214,8 @@ export class Space {
     const ground = this.ground.material.uniforms
     setColour(ground.uColour, look.ground.colour)
     setNumber(ground.uOpacity, look.ground.opacity)
+    setColour(ground.uPool, look.seam.colour)
+    this.setPiece(this.piece.x, this.piece.z, this.piece.strength)
 
     const dust = this.dust.material
     setColour(dust.uniforms.uColour, look.dust.colour)
@@ -221,6 +236,41 @@ export class Space {
     const ground = this.ground.material.uniforms.uCentre
     if (ground !== undefined) (ground.value as THREE.Vector2).set(target.x, target.z)
     if (this.look !== null) this.fog.density = this.look.fog.density * Math.min(1, 24 / distance)
+  }
+
+  /**
+   * The pool of light and the contact shadow under the visible piece (design 8.5), as strong as the
+   * piece is visible.
+   */
+  setPiece(x: number, z: number, strength: number): void {
+    this.piece = { x, z, strength }
+    const ground = this.ground.material.uniforms
+    const place = ground.uPiece
+    if (place !== undefined) (place.value as THREE.Vector2).set(x, z)
+    if (this.look === null) return
+    setNumber(ground.uPoolStrength, this.look.ground.pool * strength)
+    setNumber(ground.uShadow, this.look.ground.shadow * strength)
+  }
+
+  /**
+   * Real shadows fall between the slices of a piece, from the key light (full quality: a 2048 px
+   * map, design 14.1); the ground gets only the soft contact shadow.
+   */
+  castShadows(renderer: THREE.WebGLRenderer, size: number): void {
+    renderer.shadowMap.enabled = true
+    renderer.shadowMap.type = THREE.PCFShadowMap
+    this.key.castShadow = true
+    this.key.shadow.mapSize.set(size, size)
+    const camera = this.key.shadow.camera
+    camera.left = -10
+    camera.right = 10
+    camera.top = 16
+    camera.bottom = -8
+    camera.near = 2
+    camera.far = 50
+    this.key.shadow.radius = 5
+    this.key.shadow.bias = -0.0004
+    this.key.shadow.normalBias = 0.02
   }
 
   /** The dust's own clock; it stands still under reduced motion (design 11.4). */

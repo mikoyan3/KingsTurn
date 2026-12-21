@@ -318,6 +318,11 @@ frontend/src/
   gives each scene a fresh canvas, tells it the step, theme, motion and free area, and marks the
   page `data-picture` (`loading`, `moving`, `still`) for the browser tests. A page that marks itself
   `data-full-window` gets the whole window from the shell: no width limit, padding, footer or glows.
+  `fit.ts` is the fit rule of design 10.1 as pure functions (the free area the page sends, and the
+  camera's distance for a framing's box); `scene/framings.ts` holds where the pieces stand and the
+  framings, `scene/profiles.ts` their shapes, and `scene/piece.ts` turns a shape into a closed piece
+  with seams and gates (#297: the Queen). The page writes the label of the current piece
+  (`components/WholeLabel.tsx`) into the scene's label layer; the scene places, fades and hides it.
 - **Models screen (#29):** reads `GET /api/models` (`adapters/http/models.py`). The lineup is the
   domain constant `LINEUP` (`domain/lineup.py`): each Model's family, reasoning mode (its Tier
   follows from it), Tool-call protocols, the most Tools it may be offered under `native` when the

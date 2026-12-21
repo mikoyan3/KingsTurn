@@ -594,7 +594,8 @@ this way, technical details closed at first]
   "About this part" if it was opened by a click in the scene.
 - The card does not block the page: Next still works, and closes it.
 - The scene makes room: the picture is centred between the panel and the card. If less than 360 px is left between them,
-  the picture stays where it is and the card lies over it.
+  the picture stays where it is and the card lies over it. It moves over in 0.52 s with the film ease, as the card slides
+  in. [C, #297, research design §34.11]
 
 ### 7.2 What opens which card
 

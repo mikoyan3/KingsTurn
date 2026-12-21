@@ -1,0 +1,184 @@
+// The shapes of the pieces (design 8.1 to 8.3), copied from the reference geometry
+// (docs/thesis/prototypes/how-it-works/reference/geometry.mjs). A profile is radius against height,
+// drawn from the floor to the top; the lathe turns it into a piece. Plain numbers, no three.js. Each
+// piece's ticket adds its profile.
+import type { WholeId } from '../tour.ts'
+
+/** One step of a profile: `foot(radius, height)`, a line to (r, y), a cubic Bézier, or an arc. */
+export type ProfileStep =
+  | readonly ['foot', number, number]
+  | readonly ['line', number, number]
+  | readonly [
+      'curve',
+      readonly [number, number],
+      readonly [number, number],
+      readonly [number, number],
+      readonly [number, number],
+    ]
+  /** Centre r, centre y, radius, from and to angle in degrees. */
+  | readonly ['arc', number, number, number, number, number]
+
+/**
+ * The foot every piece stands on, drawn for radius 1.6 and height 0.9. `foot(radius, height)` is this
+ * one with every point scaled, so its arcs become slightly elliptical.
+ */
+const FOOT = {
+  radius: 1.6,
+  height: 0.9,
+  profile: [
+    ['line', 0, 0],
+    ['line', 1.5, 0],
+    ['arc', 1.5, 0.1, 0.1, -90, 0],
+    ['line', 1.6, 0.2],
+    ['arc', 1.5, 0.2, 0.1, 0, 90],
+    ['line', 1.38, 0.3],
+    ['arc', 1.38, 0.4, 0.1, 270, 90],
+    ['arc', 1.38, 0.6, 0.1, -90, 90],
+    ['line', 1.2, 0.71],
+    ['arc', 1.12, 0.79, 0.08, -90, 90],
+  ],
+} as const satisfies { radius: number; height: number; profile: readonly ProfileStep[] }
+
+/** Balls on the rim of the top slice, the first at `firstAngle` degrees. */
+export interface Crown {
+  count: number
+  ball: number
+  radius: number
+  y: number
+  firstAngle: number
+}
+
+export interface PieceShape {
+  profile: readonly ProfileStep[]
+  /** Heights of the cuts, from the bottom up. */
+  cuts: readonly number[]
+  /** Where the outgoing channel starts, or `null` for the King. */
+  exit: number | null
+  /** The radius of the foot. */
+  foot: number
+  /** The pieces whose channels arrive at this one: one entry gate on its foot faces each. */
+  entriesFrom: readonly WholeId[]
+  /** The Queen's crown, which is not turned (design 8.2). */
+  crown?: Crown
+}
+
+/** The pieces that are built so far (design 8.1). */
+export const SHAPES: Partial<Readonly<Record<WholeId, PieceShape>>> = {
+  model: {
+    foot: 1.6,
+    cuts: [0.92, 3.5, 4.12],
+    exit: 5.825,
+    // Her left gate, for the AI setup's channel (design 8.3); the right one comes with the round trip.
+    entriesFrom: ['setup'],
+    crown: { count: 8, ball: 0.105, radius: 0.97, y: 5.36, firstAngle: 22.5 },
+    profile: [
+      ['foot', 1.6, 0.9],
+      ['curve', [1.06, 0.89], [0.78, 1.05], [0.52, 1.8], [0.46, 3.28]],
+      ['line', 0.47, 3.42],
+      ['curve', [0.47, 3.42], [0.5, 3.58], [0.7, 3.64], [0.86, 3.68]],
+      ['arc', 0.86, 3.74, 0.06, -90, 90],
+      ['line', 0.68, 3.83],
+      ['arc', 0.64, 3.9, 0.07, -90, 90],
+      ['line', 0.54, 4.02],
+      ['line', 0.5, 4.1],
+      ['curve', [0.5, 4.12], [0.5, 4.42], [0.8, 4.82], [1.02, 5.16]],
+      ['line', 1.05, 5.21],
+      ['line', 1.05, 5.26],
+      ['line', 1.01, 5.3],
+      ['line', 0.8, 5.29],
+      ['line', 0.52, 5.255],
+      ['line', 0.3, 5.245],
+      ['line', 0.19, 5.26],
+      ['line', 0.14, 5.31],
+      ['line', 0.13, 5.34],
+      ['arc', 0, 5.58, 0.245, -62, 90],
+    ],
+  },
+}
+
+/** A point of a profile: radius and height. */
+export type ProfilePoint = readonly [number, number]
+
+/** How many points a Bézier curve becomes. */
+const CURVE_POINTS = 24
+
+/** The points of a profile, bottom to top, without repeats and never inside the axis. */
+export function profilePoints(profile: readonly ProfileStep[]): ProfilePoint[] {
+  const points: ProfilePoint[] = []
+  for (const step of profile) {
+    switch (step[0]) {
+      case 'foot': {
+        const [, radius, height] = step
+        for (const [r, y] of profilePoints(FOOT.profile))
+          points.push([(r * radius) / FOOT.radius, (y * height) / FOOT.height])
+        break
+      }
+      case 'line':
+        points.push([step[1], step[2]])
+        break
+      case 'curve': {
+        const [, p0, p1, p2, p3] = step
+        for (let i = 0; i <= CURVE_POINTS; i++) {
+          const t = i / CURVE_POINTS
+          const u = 1 - t
+          const a = u * u * u
+          const b = 3 * u * u * t
+          const c = 3 * u * t * t
+          const d = t * t * t
+          points.push([
+            a * p0[0] + b * p1[0] + c * p2[0] + d * p3[0],
+            a * p0[1] + b * p1[1] + c * p2[1] + d * p3[1],
+          ])
+        }
+        break
+      }
+      case 'arc': {
+        const [, cr, cy, radius, from, to] = step
+        const count = Math.max(6, Math.ceil(Math.abs(to - from) / 10))
+        for (let i = 0; i <= count; i++) {
+          const angle = ((from + ((to - from) * i) / count) * Math.PI) / 180
+          points.push([cr + radius * Math.cos(angle), cy + radius * Math.sin(angle)])
+        }
+        break
+      }
+    }
+  }
+  const out: ProfilePoint[] = []
+  for (const [r, y] of points) {
+    const last = out.at(-1)
+    if (last === undefined || Math.hypot(r - last[0], y - last[1]) > 1e-4)
+      out.push([Math.max(0, r), y])
+  }
+  return out
+}
+
+/** The radius where the profile first reaches height `y`. */
+export function radiusAt(points: readonly ProfilePoint[], y: number): number {
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1]
+    const b = points[i]
+    if (a === undefined || b === undefined || a[1] === b[1]) continue
+    if ((a[1] - y) * (b[1] - y) <= 0) return a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1])
+  }
+  return 0
+}
+
+/** The part of the profile between two heights, with the points where it crosses them. */
+export function clip(points: readonly ProfilePoint[], low: number, high: number): ProfilePoint[] {
+  const out: ProfilePoint[] = []
+  for (let i = 0; i < points.length; i++) {
+    const point = points[i]
+    if (point === undefined) continue
+    const before = points[i - 1]
+    if (before !== undefined) {
+      for (const cut of [low, high]) {
+        if ((before[1] - cut) * (point[1] - cut) < 0) {
+          const t = (cut - before[1]) / (point[1] - before[1])
+          out.push([before[0] + (point[0] - before[0]) * t, cut])
+        }
+      }
+    }
+    if (point[1] >= low - 1e-6 && point[1] <= high + 1e-6) out.push(point)
+  }
+  return out
+}

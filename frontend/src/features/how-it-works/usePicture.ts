@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
 import { exampleTokens, exampleTurn } from './facts'
+import { freeArea } from './fit.ts'
 import { loadScene } from './loadScene.ts'
 import {
   SceneUnsupportedError,
@@ -180,20 +181,9 @@ export function usePicture({ step, how, cardOpen, reducedMotion }: Wanted): Pict
   return { reason, state, host, labels }
 }
 
-/**
- * The free area of design 10.1: the window minus the panel and its margins on the left, the card and
- * its margins on the right when one is open, the top bar and the transport.
- */
-export function insetsFor(cardOpen: boolean): Insets {
-  const width = window.innerWidth
-  const panel = Math.min(420, 0.31 * width)
-  const card = Math.min(440, 0.33 * width)
-  return {
-    left: 28 + panel + 28,
-    right: cardOpen ? card + 56 : 28,
-    top: 72,
-    bottom: 118,
-  }
+/** The free area of design 10.1 and 7.1 in the window as it is now. */
+function insetsFor(cardOpen: boolean): Insets {
+  return freeArea({ width: window.innerWidth, height: window.innerHeight }, cardOpen)
 }
 
 function useMediaQuery(query: string): boolean {

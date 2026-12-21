@@ -18,6 +18,42 @@ Entry template:
 
 ---
 
+## 2026-12-21 — The "How it works" page: the closed Queen (#297)
+
+**Built:** the first piece in the picture. At the model's steps the matte black Queen stands in the space, closed, with
+light in her three seams, the blue entry gate on her foot where the AI setup's channel will arrive, the orange exit on
+her crown, and a pool of light and a contact shadow on the ground. The camera frames her by the fit rule of design 10.1,
+now a pure function (`fit.ts`) tested over every framing, piece and window of design 19.3, with and without a card; the
+picture moves over in 0.52 s when a card opens, unless the card would leave less than 360 px. Her label beside her
+(the words of design 4.5) is a button between the panel and the transport in the tab order and opens her card. Other
+pieces' steps still show the empty space, and she fades in and out at the times of design 11.3.
+
+**Why this way:** the page writes the label and the scene only places it, so the words stay in `words.ts` and the scene
+knows no React (design 17.1, 17.2); the page sends the free area with the 360 px rule already applied, so the scene never
+knows about cards. The profile interpreter reads the reference geometry's own notation (`foot`, `line`, `curve`, `arc`),
+so the other five pieces only add their rows. The smaller choices are research design §34.11.
+
+**Surprises / problems:**
+
+- **Black on dark is hard to see for a test too.** The first browser test counted pixels that changed by more than 24
+  of 255 between step 3.0 and the empty step 2.4: 81% in the light theme, but only 18% in the dark one, where a lit
+  black piece stands on a slightly darker sky. The mean luminance of the same region tells them apart in both themes
+  (12 to 30 in dark, 227 to 62 in light) and is not moved by grain or dust. Prototype lesson 22 ("black on dark needs
+  rims") holds for the tests as much as for the eye.
+- The pictures matched the prototype's 01 and 06 at the first try; the fit rule's box of 5 × 1.4 H, converted from the
+  prototype's fixed distance, frames her almost exactly where the prototype did.
+
+**AI-assisted development notes:** `/implement` with `/tdd` at the three seams the ticket names: the fit rule (pure,
+64 cases), the rendered app with a fake scene (free area on opening and closing a card, the label's words, tab order and
+card), and the browser with software WebGL (drawn in both themes, label inside the window, the empty space elsewhere).
+Screenshots of step 3.0 in both themes were taken with a throwaway Playwright file and looked at before the test's
+threshold was set.
+
+**Open questions:** none for this ticket. Whether the label's muted lines keep 4.5:1 over the moving picture is checked
+by hand in the final check (design 18, 20 ticket 17).
+
+---
+
 ## 2026-12-21 — The "How it works" page: a place for the picture (#296)
 
 **Built:** the first piece of the 3D picture, without any chess piece yet. In a window of at least 1024 × 640 the page
