@@ -2441,3 +2441,44 @@ symbols (design 13), the final state wherever there is no travel, and one compar
 **Rejected:** importing the Game viewer's mark (the chunk rule of design 3.4); showing the Evaluation from the mover's
 side in the tables (the signs would flip from row to row); a separate counter of illegal tries in the facts; animating step
 6.0 also when it is reached by an address (design 3.1 opens every address in its final state).
+
+### 34.10 A place for the picture
+
+**Status:** decided on 2026-12-21 while building the empty space behind the panel (#296). Design 3.3 to 3.5, 17 and 19
+of [`how-it-works-page.md`](how-it-works-page.md) point here; the choice of plain three.js is
+[ADR-0038](../adr/0038-the-how-it-works-scene-is-plain-three-js-in-its-own-chunk.md).
+
+**Question:** design 17.2 fixes the scene's interface, and design 3.5 when the page is text only. Building them raised
+smaller questions the design leaves open: where the check for WebGL 2 sits, how a test sees a window size, how the page
+knows the picture is at rest, what an empty step frames, and how the scene's chunk stays out of the page's chunk.
+
+**Decision:**
+
+- **The check for WebGL 2 is the factory's.** `createScene` throws `SceneUnsupportedError` without it, and any other
+  failure is "stopped working". jsdom has no WebGL 2, so the real factory gives text only there, and a fake factory
+  draws "a picture" in a test (design 19.1).
+- **The window's size is a media query** (`(width >= 64rem) and (height >= 40rem)`, the app's `fit` variant), not a
+  resize listener on `innerWidth`. The tests' stand-in for `matchMedia` gained `setWindowSize`; until a test calls it,
+  no size query matches, so every older test stays in the text-only layout.
+- **A failure is final until the page is left.** A window that grows after a failure stays text only; one that was
+  only too small gets the picture when it grows, on a new canvas, and shows the current step at once.
+- **The page marks its picture** with `data-picture` on its root: `loading` until a scene exists, `moving` after each
+  `show`, `still` once the scene calls `rest` for the current step. The browser tests wait on `still`.
+- **An empty step frames the place of its piece.** The camera looks at where the step's piece will stand (design 8.1)
+  with the "Closed" framing's angles and a fixed distance; the dust and the light rig follow it. The distance gives way
+  to the fit rule with the Queen (#297). The ground has no pool of light and no contact shadow, which belong to a visible
+  piece (design 8.5).
+- **The reduced-motion pill starts from the system's setting** and, once pressed, keeps the reader's choice until the
+  page is left. It also decides how the panel reaches a step.
+- **The scene's chunk takes only its own modules.** Its Rolldown group does not pull in its dependencies, or the
+  page's `tour.ts` and `sceneContract.ts`, which the scene imports, would land in the scene chunk and the page would
+  import it up front.
+- **A failure is logged** with `console.error` before the page says "stopped working": the reader gets the line, a
+  developer the cause.
+
+**Why:** each keeps a rule of the design (words never wait, text only loses nothing, tests replace only the factory)
+with the least machinery; a media query is what the CSS already uses for the same size.
+
+**Rejected:** checking WebGL 2 in the page (a fake could never draw in jsdom); measuring the canvas with a
+`ResizeObserver` (jsdom lacks it, and the window is the canvas's size by design 3.3); retrying the scene after a
+failure (a broken driver would fail again and again); a pool of light under a piece that is not there.

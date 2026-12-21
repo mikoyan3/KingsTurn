@@ -26,24 +26,44 @@ const intoAnyFeature = [
   { regex: '^(\\.\\./)+features/', message: entryPointMessage },
 ]
 
+// three.js lives only in the How it works scene, its own chunk (How it works design 17.1, ADR-0038):
+// the page knows the scene through one interface and never sees a three.js object. Every block
+// below carries this pattern, and the scene's own block states the feature's patterns without it.
+const SCENE = 'src/features/how-it-works/scene'
+const noThree = [
+  {
+    regex: '^three($|/)',
+    message: `three.js belongs to the How it works scene alone (${SCENE}/); the page knows it through sceneContract.ts.`,
+  },
+]
+
+/** The patterns of a feature's block: the entry points, and no climbing into another feature. */
+function featurePatterns(feature) {
+  const others = features.filter((name) => name !== feature)
+  const intoOtherFeature =
+    others.length === 0
+      ? []
+      : [{ regex: `^(\\.\\./)+(${others.join('|')})(/|$)`, message: entryPointMessage }]
+  return [...intoAnyFeature, ...intoOtherFeature]
+}
+
 const featureBoundaries = [
   {
     files: ['src/**/*.{ts,tsx}'],
-    rules: { 'no-restricted-imports': ['error', { patterns: intoAnyFeature }] },
+    rules: { 'no-restricted-imports': ['error', { patterns: [...intoAnyFeature, ...noThree] }] },
   },
-  ...features.map((feature) => {
-    const others = features.filter((name) => name !== feature)
-    const intoOtherFeature =
-      others.length === 0
-        ? []
-        : [{ regex: `^(\\.\\./)+(${others.join('|')})(/|$)`, message: entryPointMessage }]
-    return {
-      files: [`src/features/${feature}/**/*.{ts,tsx}`],
-      rules: {
-        'no-restricted-imports': ['error', { patterns: [...intoAnyFeature, ...intoOtherFeature] }],
-      },
-    }
-  }),
+  ...features.map((feature) => ({
+    files: [`src/features/${feature}/**/*.{ts,tsx}`],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [...featurePatterns(feature), ...noThree] }],
+    },
+  })),
+  {
+    files: [`${SCENE}/**/*.{ts,tsx}`],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: featurePatterns('how-it-works') }],
+    },
+  },
 ]
 
 export default tseslint.config(

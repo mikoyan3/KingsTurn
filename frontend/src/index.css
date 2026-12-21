@@ -674,6 +674,10 @@
       transition: none;
     }
   }
+  /* A full-window screen draws its own background (How it works, design 3.3). */
+  :root:has([data-full-window]) & {
+    display: none;
+  }
 }
 
 /* The entrance (Final mix's T9, #263): a screen's top-level blocks, its tiles and the Agent panels

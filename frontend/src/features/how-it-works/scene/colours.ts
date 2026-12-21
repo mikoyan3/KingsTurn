@@ -1,0 +1,76 @@
+// The scene's colours and light (design 13): the accepted look of the prototype. Both themes are
+// designed on their own: dark is light on deep purple-blue, light is ink on off-white without any
+// glow. The app's rule "tokens only, no raw colours" holds for the React parts; the scene keeps its
+// colours here, in one file (design 17.3). The pieces, seams, chips and plates add theirs with the
+// tickets that draw them.
+import type { Theme } from '../sceneContract.ts'
+
+export interface Look {
+  sky: {
+    top: string
+    middle: string
+    bottom: string
+    /** The blue glow at the top left and the warm glow at the bottom right, with their strengths. */
+    glowStart: string
+    glowStartStrength: number
+    glowEnd: string
+    glowEndStrength: number
+  }
+  fog: { colour: string; density: number }
+  /** Only light sources bloom; the threshold of 1.1 keeps text and plates out of it. */
+  bloom: { on: boolean; strength: number; radius: number; threshold: number }
+  key: { colour: string; intensity: number }
+  rimLeft: { colour: string; intensity: number }
+  rimRight: { colour: string; intensity: number }
+  /** Light from all sides: the environment, and the sky/ground light. */
+  environment: number
+  hemisphere: { sky: string; ground: string; intensity: number }
+  ground: { colour: string; opacity: number }
+  dust: { colour: string; opacity: number; additive: boolean }
+  film: { grain: number; vignette: number; vignetteColour: string; fringe: number }
+}
+
+export const LOOKS: Readonly<Record<Theme, Look>> = {
+  dark: {
+    sky: {
+      top: '#090b1e',
+      middle: '#11142c',
+      bottom: '#0a0c20',
+      glowStart: '#27307c',
+      glowStartStrength: 0.45,
+      glowEnd: '#7a3c17',
+      glowEndStrength: 0.2,
+    },
+    fog: { colour: '#10132a', density: 0.012 },
+    bloom: { on: true, strength: 0.6, radius: 0.42, threshold: 1.1 },
+    key: { colour: '#fff3e6', intensity: 2.8 },
+    rimLeft: { colour: '#7d95ff', intensity: 3.4 },
+    rimRight: { colour: '#ff9450', intensity: 2.6 },
+    environment: 0.12,
+    hemisphere: { sky: '#232a52', ground: '#07080d', intensity: 0.18 },
+    ground: { colour: '#161a3a', opacity: 0.5 },
+    dust: { colour: '#cfd8ff', opacity: 0.22, additive: true },
+    film: { grain: 0.045, vignette: 0.62, vignetteColour: '#04050d', fringe: 0.0035 },
+  },
+  light: {
+    sky: {
+      top: '#eef0f7',
+      middle: '#f6f5f1',
+      bottom: '#efe9e1',
+      glowStart: '#9fb3f5',
+      glowStartStrength: 0.42,
+      glowEnd: '#f6c39a',
+      glowEndStrength: 0.38,
+    },
+    fog: { colour: '#efeee9', density: 0.006 },
+    bloom: { on: false, strength: 0, radius: 0.4, threshold: 2 },
+    key: { colour: '#ffffff', intensity: 2.5 },
+    rimLeft: { colour: '#dfe5ff', intensity: 2.2 },
+    rimRight: { colour: '#ffe2cc', intensity: 1.8 },
+    environment: 0.3,
+    hemisphere: { sky: '#ffffff', ground: '#b9b4aa', intensity: 0.4 },
+    ground: { colour: '#e7e5df', opacity: 0.75 },
+    dust: { colour: '#3b3d4a', opacity: 0.22, additive: false },
+    film: { grain: 0.028, vignette: 0.28, vignetteColour: '#c9c6bd', fringe: 0.0018 },
+  },
+}

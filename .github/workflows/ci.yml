@@ -127,10 +127,20 @@ jobs:
       - run: npm run format:check
       - run: npm test
       - run: npm run build
-      # How it works is loaded on demand too (design 3.4, #293); its scene chunk joins it later.
+      # How it works is loaded on demand too, and its scene (three.js) is a second chunk the page
+      # loads after its words (design 3.4, #293, #296).
       - name: No page downloads the board, the chart libraries or How it works up front
         run: |
-          ! grep -E 'assets/(charts|games|GameBoard|how-it-works)-' dist/index.html
+          ! grep -E 'assets/(charts|games|GameBoard|how-it-works|how-it-works-scene)-' dist/index.html
+      # Design 3.4: the scene chunk is at most 220 KB gzipped (the prototype's was 169 KB).
+      - name: The How it works scene chunk is within its budget
+        run: |
+          shopt -s nullglob
+          chunks=(dist/assets/how-it-works-scene-*.js)
+          [ "${#chunks[@]}" -eq 1 ] || { echo "expected one scene chunk, found ${#chunks[@]}"; exit 1; }
+          size=$(gzip -9 -c "${chunks[0]}" | wc -c)
+          echo "${chunks[0]}: $size bytes gzipped (budget $((220 * 1024)))"
+          [ "$size" -le $((220 * 1024)) ]
 
   docker:
     name: Docker image (${{ matrix.component }})

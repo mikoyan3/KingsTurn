@@ -109,21 +109,23 @@ function TopBar(): ReactElement {
  * App frame: the page's glows behind everything (#263), the top bar, the current screen, and the
  * API's health at the foot of the page. A screen that marks itself `data-fit-screen` gets the
  * window's exact height and width instead of a centred page, when the window is large enough (the
- * `fit` variant in index.css), so nothing scrolls but the screen's own parts.
+ * `fit` variant in index.css), so nothing scrolls but the screen's own parts. A screen that marks
+ * itself `data-full-window` gets the whole window under the top bar: no width limit, no padding, no
+ * footer, no glows, and nothing scrolls (How it works, design 3.3).
  */
 export function AppShell(): ReactElement {
   return (
     <GlowsProvider>
-      <div className="group/shell flex min-h-svh flex-col overflow-x-clip fit:has-data-fit-screen:h-svh">
+      <div className="group/shell flex min-h-svh flex-col overflow-x-clip fit:has-data-fit-screen:h-svh has-data-full-window:h-svh has-data-full-window:overflow-hidden">
         <TopBar />
         {/* Final mix's page (research design §33): up to 1520px with 28px each side, so 1384px of
           content at 1440px; 14px each side in a narrow window. A full-bleed scoreboard sits right
           under the bar, so the page has no top padding then; the shell clips its overflow, as
           `100vw` includes the scrollbar. */}
-        <main className="mx-auto w-full max-w-380 flex-1 px-7 py-6 max-lg:px-3.5 max-lg:group-has-data-fit-screen/shell:py-4 fit:group-has-data-fit-screen/shell:min-h-0 fit:group-has-data-fit-screen/shell:py-3 has-data-full-bleed:pt-0!">
+        <main className="mx-auto w-full max-w-380 flex-1 px-7 py-6 max-lg:px-3.5 max-lg:group-has-data-fit-screen/shell:py-4 fit:group-has-data-fit-screen/shell:min-h-0 fit:group-has-data-fit-screen/shell:py-3 has-data-full-bleed:pt-0! has-data-full-window:max-w-none has-data-full-window:p-0!">
           <Outlet />
         </main>
-        <footer className="mx-auto w-full max-w-380 px-7 pb-4 max-lg:px-3.5 fit:group-has-data-fit-screen/shell:pb-2">
+        <footer className="mx-auto w-full max-w-380 px-7 pb-4 max-lg:px-3.5 fit:group-has-data-fit-screen/shell:pb-2 group-has-data-full-window/shell:hidden">
           <ApiStatus />
         </footer>
       </div>
