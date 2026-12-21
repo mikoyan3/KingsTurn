@@ -1,0 +1,431 @@
+// The "How it works" page with its picture (design 3.3 to 3.5, 4.4, 11.4, 14.3, 17.2 and 19.1,
+// #296), rendered through the whole App at an address. Only the scene's factory is replaced, by a
+// fake that records what the page asks of it. jsdom has no WebGL 2, so without the fake the real
+// factory refuses and the page tells the story in words.
+import { QueryClient } from '@tanstack/react-query'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeAll, describe, expect, it, vi, type Mock } from 'vitest'
+import { App } from '@/app/App.tsx'
+import { setPrefersReducedMotion, setWindowSize } from '@/test/matchMedia.ts'
+import { loadScene } from './loadScene.ts'
+import {
+  SceneUnsupportedError,
+  type CreateScene,
+  type HowItWorksScene,
+  type SceneOptions,
+} from './sceneContract.ts'
+import { UI } from './words.ts'
+
+vi.mock('./loadScene.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./loadScene.ts')>()
+  return { loadScene: vi.fn(actual.loadScene) }
+})
+
+beforeAll(() => import('.'))
+
+function renderAt(path: string) {
+  window.history.pushState({}, '', path)
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(<App queryClient={queryClient} />)
+}
+
+/** A scene whose every method records its calls. */
+type FakeScene = { [Method in keyof HowItWorksScene]: Mock<HowItWorksScene[Method]> }
+
+/** A fake scene factory: every scene it makes, and the options each was made with. */
+function fakeFactory() {
+  const scenes: { options: SceneOptions; scene: FakeScene }[] = []
+  const create = vi.fn<CreateScene>((options) => {
+    const scene: FakeScene = {
+      show: vi.fn(),
+      open: vi.fn(() => () => {}),
+      setTheme: vi.fn(),
+      setQuality: vi.fn(),
+      setReducedMotion: vi.fn(),
+      setInsets: vi.fn(),
+      dispose: vi.fn(),
+    }
+    scenes.push({ options, scene })
+    return scene
+  })
+  vi.mocked(loadScene).mockResolvedValue(create)
+  /** The latest scene, once the page has made it. */
+  const latest = () => {
+    const last = scenes.at(-1)
+    if (last === undefined) throw new Error('No scene was made')
+    return last
+  }
+  return { create, scenes, latest }
+}
+
+/** What the latest scene was asked to show, in order: `[step id, how]`. */
+function shown(scene: FakeScene) {
+  return scene.show.mock.calls.map(([view, how]) => [view.step, how])
+}
+
+/** The page's root, which carries the picture's state for the browser tests (design 19.2). */
+function page() {
+  const root = document.querySelector('[data-how-it-works]')
+  if (!(root instanceof HTMLElement)) throw new Error('No How it works page')
+  return root
+}
+
+const LARGE = { width: 1440, height: 900 }
+
+describe('the picture', () => {
+  it('fills the window behind the panel, hidden from assistive technology', async () => {
+    setWindowSize(LARGE.width, LARGE.height)
+    const fake = fakeFactory()
+    renderAt('/how-it-works')
+
+    await waitFor(() => {
+      expect(fake.create).toHaveBeenCalledTimes(1)
+    })
+    const { canvas, theme, reducedMotion } = fake.latest().options
+    expect(canvas.isConnected).toBe(true)
+    expect(canvas.closest('[aria-hidden="true"]')).not.toBeNull()
+    // The app opens dark (product design §11).
+    expect(theme).toBe('dark')
+    expect(reducedMotion).toBe(true)
+    expect(page()).toHaveAttribute('data-full-window')
+    for (const line of Object.values(UI.textOnly)) expect(screen.queryByText(line)).toBeNull()
+    expect(screen.getByRole('heading', { level: 1, name: 'How it works' })).toBeInTheDocument()
+  })
+
+  it('is loaded only once the words are on screen', async () => {
+    setWindowSize(LARGE.width, LARGE.height)
+    let resolve: (create: CreateScene) => void = () => {}
+    vi.mocked(loadScene).mockReturnValue(
+      new Promise((done) => {
+        resolve = done
+      }),
+    )
+    renderAt('/how-it-works')
+
+    expect(await screen.findByRole('heading', { level: 2, name: /^1\.0 / })).toBeInTheDocument()
+    expect(page()).toHaveAttribute('data-picture', 'loading')
+    const fake = fakeFactory()
+    await act(async () => {
+      resolve(fake.create)
+      await Promise.resolve()
+    })
+    expect(fake.create).toHaveBeenCalledTimes(1)
+  })
+
+  it('is marked moving while the scene moves and still once it rests', async () => {
+    setWindowSize(LARGE.width, LARGE.height)
+    const fake = fakeFactory()
+    renderAt('/how-it-works/model-tokens')
+
+    await waitFor(() => {
+      expect(page()).toHaveAttribute('data-picture', 'moving')
+    })
+    act(() => {
+      fake.latest().options.on.rest({ step: 'model-tokens', mode: 'step' })
+    })
+    expect(page()).toHaveAttribute('data-picture', 'still')
+  })
+
+  it('is not still on returning to a step it rested at before, until the scene rests again', async () => {
+    setPrefersReducedMotion(false)
+    setWindowSize(LARGE.width, LARGE.height)
+    const fake = fakeFactory()
+    const user = userEvent.setup()
+    renderAt('/how-it-works/model-request')
+
+    await waitFor(() => {
+      expect(fake.create).toHaveBeenCalledTimes(1)
+    })
+    act(() => {
+      fake.latest().options.on.rest({ step: 'model-request', mode: 'step' })
+    })
+    expect(page()).toHaveAttribute('data-picture', 'still')
+
+    await user.click(screen.getByRole('button', { name: /^Next/ }))
+    await user.click(screen.getByRole('button', { name: /^Previous/ }))
+    expect(page()).toHaveAttribute('data-picture', 'moving')
+    act(() => {
+      fake.latest().options.on.rest({ step: 'model-request', mode: 'step' })
+    })
+    expect(page()).toHaveAttribute('data-picture', 'still')
+  })
+
+  it('asks for travel on Next, settle on Previous and the map, and jump for an address', async () => {
+    setPrefersReducedMotion(false)
+    setWindowSize(LARGE.width, LARGE.height)
+    const fake = fakeFactory()
+    const user = userEvent.setup()
+    renderAt('/how-it-works/model-tokens')
+
+    await waitFor(() => {
+      expect(fake.create).toHaveBeenCalledTimes(1)
+    })
+    const { scene } = fake.latest()
+    expect(shown(scene)).toEqual([['model-tokens', 'jump']])
+
+    await user.click(screen.getByRole('button', { name: /^Next/ }))
+    await user.click(screen.getByRole('button', { name: /^Previous/ }))
+    await user.click(screen.getByRole('button', { name: /^Pawn: the position/ }))
+    expect(shown(scene)).toEqual([
+      ['model-tokens', 'jump'],
+      ['model-weights', 'travel'],
+      ['model-tokens', 'settle'],
+      ['position-start', 'settle'],
+    ])
+    expect(scene.show.mock.calls.every(([view]) => view.mode === 'step')).toBe(true)
+  })
+
+  it('asks for jump on every step with reduced motion', async () => {
+    setWindowSize(LARGE.width, LARGE.height)
+    const fake = fakeFactory()
+    const user = userEvent.setup()
+    renderAt('/how-it-works')
+
+    await waitFor(() => {
+      expect(fake.create).toHaveBeenCalledTimes(1)
+    })
+    await user.click(screen.getByRole('button', { name: /^Next/ }))
+    await user.click(screen.getByRole('button', { name: /^Next/ }))
+    await user.click(screen.getByRole('button', { name: /^Previous/ }))
+    expect(shown(fake.latest().scene)).toEqual([
+      ['position-start', 'jump'],
+      ['position-board', 'jump'],
+      ['position-fen', 'jump'],
+      ['position-board', 'jump'],
+    ])
+  })
+
+  it('gives the scene the free area the panel and an open card leave', async () => {
+    setWindowSize(LARGE.width, LARGE.height)
+    const fake = fakeFactory()
+    const user = userEvent.setup()
+    renderAt('/how-it-works')
+
+    await waitFor(() => {
+      expect(fake.create).toHaveBeenCalledTimes(1)
+    })
+    const { options, scene } = fake.latest()
+    // Design 10.1 at 1440 × 900: the panel is min(420, 31vw) = 420px wide.
+    expect(options.insets).toEqual({ left: 476, right: 28, top: 72, bottom: 118 })
+
+    await user.click(screen.getByRole('button', { name: UI.panel.about }))
+    // The card is min(440, 33vw) = 440px wide.
+    expect(scene.setInsets).toHaveBeenLastCalledWith({
+      left: 476,
+      right: 496,
+      top: 72,
+      bottom: 118,
+    })
+  })
+})
+
+describe('the reduced-motion pill', () => {
+  it('starts from the system’s setting, switches it, and tells the scene', async () => {
+    setPrefersReducedMotion(false)
+    setWindowSize(LARGE.width, LARGE.height)
+    const fake = fakeFactory()
+    const user = userEvent.setup()
+    renderAt('/how-it-works')
+
+    const pill = await screen.findByRole('button', { name: UI.settings.motionOff })
+    expect(pill).toHaveAttribute('aria-pressed', 'false')
+    await waitFor(() => {
+      expect(fake.create).toHaveBeenCalledTimes(1)
+    })
+    const { options, scene } = fake.latest()
+    expect(options.reducedMotion).toBe(false)
+
+    await user.click(pill)
+    expect(pill).toHaveAccessibleName(UI.settings.motionOn)
+    expect(pill).toHaveAttribute('aria-pressed', 'true')
+    expect(scene.setReducedMotion).toHaveBeenLastCalledWith(true)
+    await user.click(screen.getByRole('button', { name: /^Next/ }))
+    expect(shown(scene).at(-1)).toEqual(['position-board', 'jump'])
+
+    await user.click(pill)
+    expect(pill).toHaveAccessibleName(UI.settings.motionOff)
+    expect(scene.setReducedMotion).toHaveBeenLastCalledWith(false)
+    await user.click(screen.getByRole('button', { name: /^Next/ }))
+    expect(shown(scene).at(-1)).toEqual(['position-fen', 'travel'])
+  })
+
+  it('starts on when the system asks for reduced motion', async () => {
+    setWindowSize(LARGE.width, LARGE.height)
+    fakeFactory()
+    renderAt('/how-it-works')
+
+    expect(await screen.findByRole('button', { name: UI.settings.motionOn })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+  })
+})
+
+describe('the theme', () => {
+  it('reaches the scene without losing the step or an open card', async () => {
+    setWindowSize(LARGE.width, LARGE.height)
+    const fake = fakeFactory()
+    const user = userEvent.setup()
+    renderAt('/how-it-works/model-weights')
+
+    await waitFor(() => {
+      expect(fake.create).toHaveBeenCalledTimes(1)
+    })
+    await user.click(screen.getByRole('button', { name: UI.panel.about }))
+    const { scene } = fake.latest()
+
+    // The app's own switch in the top bar (design 4.4).
+    const themes = screen.getByRole('group', { name: 'Theme' })
+    await user.click(within(themes).getByRole('button', { name: 'Light' }))
+    await waitFor(() => {
+      expect(scene.setTheme).toHaveBeenLastCalledWith('light')
+    })
+    await user.click(within(themes).getByRole('button', { name: 'Dark' }))
+    await waitFor(() => {
+      expect(scene.setTheme).toHaveBeenLastCalledWith('dark')
+    })
+
+    expect(screen.getByRole('heading', { level: 2, name: /^3\.2 / })).toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(fake.create).toHaveBeenCalledTimes(1)
+    expect(shown(scene)).toEqual([['model-weights', 'jump']])
+  })
+})
+
+describe('the text-only layout', () => {
+  /** The line above the panel that says why there is no picture (design 3.5). */
+  async function why(line: string) {
+    expect(await screen.findByText(line)).toBeInTheDocument()
+    expect(page()).not.toHaveAttribute('data-full-window')
+    expect(page()).not.toHaveAttribute('data-picture')
+    expect(document.querySelector('canvas')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Reduced motion/ })).toBeNull()
+  }
+
+  it('comes when the factory fails, and says the picture stopped working', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    setWindowSize(LARGE.width, LARGE.height)
+    const cause = new Error('The shader did not compile')
+    vi.mocked(loadScene).mockResolvedValue(() => {
+      throw cause
+    })
+    renderAt('/how-it-works')
+
+    await why(UI.textOnly.lost)
+    // The reader gets the line; a developer gets the cause.
+    expect(logged).toHaveBeenCalledWith(expect.any(String), cause)
+  })
+
+  it('comes when the chunk does not load', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    setWindowSize(LARGE.width, LARGE.height)
+    const cause = new TypeError('Failed to fetch')
+    vi.mocked(loadScene).mockRejectedValue(cause)
+    renderAt('/how-it-works')
+
+    await why(UI.textOnly.lost)
+    expect(logged).toHaveBeenCalledWith(expect.any(String), cause)
+  })
+
+  it('comes when the browser has no WebGL 2', async () => {
+    setWindowSize(LARGE.width, LARGE.height)
+    vi.mocked(loadScene).mockResolvedValue(() => {
+      throw new SceneUnsupportedError()
+    })
+    renderAt('/how-it-works')
+
+    await why(UI.textOnly.noWebgl)
+  })
+
+  it('comes from the real factory in a test environment without WebGL 2', async () => {
+    setWindowSize(LARGE.width, LARGE.height)
+    renderAt('/how-it-works')
+
+    await why(UI.textOnly.noWebgl)
+  })
+
+  it('comes when the scene loses its graphics context', async () => {
+    setWindowSize(LARGE.width, LARGE.height)
+    const fake = fakeFactory()
+    renderAt('/how-it-works/model-tokens')
+
+    await waitFor(() => {
+      expect(fake.create).toHaveBeenCalledTimes(1)
+    })
+    act(() => {
+      fake.latest().options.on.lost()
+    })
+    await why(UI.textOnly.lost)
+    expect(fake.latest().scene.dispose).toHaveBeenCalled()
+    expect(screen.getByRole('heading', { level: 2, name: /^3\.1 / })).toBeInTheDocument()
+  })
+
+  it('comes in a window smaller than 1024 × 640, without loading the scene', async () => {
+    setWindowSize(1023, 900)
+    const fake = fakeFactory()
+    renderAt('/how-it-works')
+
+    await why(UI.textOnly.small)
+    expect(loadScene).not.toHaveBeenCalled()
+    expect(fake.create).not.toHaveBeenCalled()
+  })
+
+  it('switches both ways as the window grows and shrinks, and keeps the step', async () => {
+    setWindowSize(1366, 600)
+    const fake = fakeFactory()
+    const user = userEvent.setup()
+    renderAt('/how-it-works/model-weights')
+    await why(UI.textOnly.small)
+
+    act(() => {
+      setWindowSize(1366, 768)
+    })
+    await waitFor(() => {
+      expect(fake.create).toHaveBeenCalledTimes(1)
+    })
+    const first = fake.latest()
+    expect(shown(first.scene)).toEqual([['model-weights', 'jump']])
+    expect(screen.queryByText(UI.textOnly.small)).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: /^Next/ }))
+    act(() => {
+      setWindowSize(1000, 768)
+    })
+    await why(UI.textOnly.small)
+    expect(first.scene.dispose).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('heading', { level: 2, name: /^3\.3 / })).toBeInTheDocument()
+
+    act(() => {
+      setWindowSize(1366, 768)
+    })
+    await waitFor(() => {
+      expect(fake.create).toHaveBeenCalledTimes(2)
+    })
+    const second = fake.latest()
+    // A canvas whose context was freed cannot draw again: each scene gets its own (#296).
+    expect(second.options.canvas).not.toBe(first.options.canvas)
+    expect(first.options.canvas.isConnected).toBe(false)
+    expect(shown(second.scene)).toEqual([['model-writing', 'jump']])
+  })
+})
+
+describe('leaving the page', () => {
+  it('disposes of the scene', async () => {
+    setWindowSize(LARGE.width, LARGE.height)
+    const fake = fakeFactory()
+    const user = userEvent.setup()
+    renderAt('/how-it-works')
+
+    await waitFor(() => {
+      expect(fake.create).toHaveBeenCalledTimes(1)
+    })
+    const { scene, options } = fake.latest()
+    await user.click(
+      within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Home' }),
+    )
+
+    expect(scene.dispose).toHaveBeenCalledTimes(1)
+    expect(options.canvas.isConnected).toBe(false)
+  })
+})

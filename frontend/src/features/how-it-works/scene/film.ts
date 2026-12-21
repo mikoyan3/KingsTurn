@@ -1,0 +1,169 @@
+// The film look (design 13): the scene drawn with multisampling, bloom on light sources in the dark
+// theme, then a little colour fringe at the edges, a vignette and grain. As in the prototype.
+import * as THREE from 'three'
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
+import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js'
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
+import { CopyShader } from 'three/addons/shaders/CopyShader.js'
+import type { Look } from './colours.ts'
+
+/**
+ * Draws the scene into its own multisampled target and copies it into the composer's buffer. The
+ * composer's own targets stay single-sampled: three.js throws a multisampled buffer away after
+ * resolving it, and the bloom pass, which adds onto the read buffer, would add onto nothing
+ * (design 22).
+ */
+class MultisampledScenePass extends Pass {
+  private readonly target: THREE.WebGLRenderTarget
+  private readonly copy: FullScreenQuad
+  private readonly copyMaterial: THREE.ShaderMaterial
+  private readonly scene: THREE.Scene
+  private readonly camera: THREE.Camera
+
+  constructor(scene: THREE.Scene, camera: THREE.Camera, samples: number) {
+    super()
+    this.scene = scene
+    this.camera = camera
+    this.needsSwap = false
+    this.target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples })
+    this.copyMaterial = new THREE.ShaderMaterial({
+      uniforms: THREE.UniformsUtils.clone(CopyShader.uniforms),
+      vertexShader: CopyShader.vertexShader,
+      fragmentShader: CopyShader.fragmentShader,
+      blending: THREE.NoBlending,
+      depthTest: false,
+      depthWrite: false,
+    })
+    this.copy = new FullScreenQuad(this.copyMaterial)
+  }
+
+  override setSize(width: number, height: number): void {
+    this.target.setSize(width, height)
+  }
+
+  override render(
+    renderer: THREE.WebGLRenderer,
+    _writeBuffer: THREE.WebGLRenderTarget,
+    readBuffer: THREE.WebGLRenderTarget,
+  ): void {
+    renderer.setRenderTarget(this.target)
+    renderer.clear()
+    renderer.render(this.scene, this.camera)
+    const diffuse = this.copyMaterial.uniforms.tDiffuse
+    if (diffuse !== undefined) diffuse.value = this.target.texture
+    renderer.setRenderTarget(this.renderToScreen ? null : readBuffer)
+    this.copy.render(renderer)
+  }
+
+  override dispose(): void {
+    this.target.dispose()
+    this.copyMaterial.dispose()
+    this.copy.dispose()
+  }
+}
+
+const FILM_FRAGMENT = /* glsl */ `
+uniform sampler2D tDiffuse; uniform float uTime; uniform float uGrain; uniform float uVignette;
+uniform vec3 uVignetteColour; uniform float uFringe; uniform vec2 uResolution;
+varying vec2 vUv;
+float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+void main() {
+  vec2 centred = vUv - 0.5;
+  vec2 shift = centred * dot(centred, centred) * uFringe * 4.0;
+  vec3 colour = vec3(
+    texture2D(tDiffuse, vUv + shift).r,
+    texture2D(tDiffuse, vUv).g,
+    texture2D(tDiffuse, vUv - shift).b
+  );
+  float vignette = 1.0 - smoothstep(0.28, 0.92, length(centred * vec2(1.0, 1.12)));
+  colour = mix(uVignetteColour, colour, mix(1.0, vignette, uVignette));
+  colour += (hash(vUv * uResolution + floor(uTime * 24.0) * 7.13) - 0.5) * uGrain;
+  gl_FragColor = vec4(colour, 1.0);
+}`
+
+const FILM_VERTEX = /* glsl */ `
+varying vec2 vUv;
+void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`
+
+/** Multisampling of the full quality (design 14.1); the lighter mode comes with its own ticket. */
+const SAMPLES = 4
+
+export class Film {
+  private readonly composer: EffectComposer
+  private readonly scenePass: MultisampledScenePass
+  private readonly bloom: UnrealBloomPass
+  private readonly output = new OutputPass()
+  private readonly film: ShaderPass
+  private readonly renderer: THREE.WebGLRenderer
+
+  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
+    this.renderer = renderer
+    const size = renderer.getDrawingBufferSize(new THREE.Vector2())
+    this.composer = new EffectComposer(
+      renderer,
+      new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType }),
+    )
+    this.scenePass = new MultisampledScenePass(scene, camera, SAMPLES)
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0, 0, 1)
+    this.film = new ShaderPass({
+      uniforms: {
+        tDiffuse: { value: null },
+        uTime: { value: 0 },
+        uGrain: { value: 0 },
+        uVignette: { value: 0 },
+        uVignetteColour: { value: new THREE.Color() },
+        uFringe: { value: 0 },
+        uResolution: { value: new THREE.Vector2(size.x, size.y) },
+      },
+      vertexShader: FILM_VERTEX,
+      fragmentShader: FILM_FRAGMENT,
+    })
+    this.composer.addPass(this.scenePass)
+    this.composer.addPass(this.bloom)
+    this.composer.addPass(this.output)
+    this.composer.addPass(this.film)
+  }
+
+  setLook(look: Look): void {
+    this.bloom.enabled = look.bloom.on
+    this.bloom.strength = look.bloom.strength
+    this.bloom.radius = look.bloom.radius
+    this.bloom.threshold = look.bloom.threshold
+    const film = this.film.uniforms
+    set(film.uGrain, look.film.grain)
+    set(film.uVignette, look.film.vignette)
+    set(film.uFringe, look.film.fringe)
+    const colour = film.uVignetteColour
+    if (colour !== undefined) (colour.value as THREE.Color).set(look.film.vignetteColour)
+  }
+
+  /** Sizes every buffer to the window, in CSS pixels times the renderer's pixel ratio. */
+  setSize(width: number, height: number): void {
+    this.composer.setPixelRatio(this.renderer.getPixelRatio())
+    this.composer.setSize(width, height)
+    const size = this.renderer.getDrawingBufferSize(new THREE.Vector2())
+    this.scenePass.setSize(size.x, size.y)
+    this.bloom.setSize(size.x, size.y)
+    const resolution = this.film.uniforms.uResolution
+    if (resolution !== undefined) (resolution.value as THREE.Vector2).set(size.x, size.y)
+  }
+
+  render(seconds: number): void {
+    set(this.film.uniforms.uTime, seconds)
+    this.composer.render()
+  }
+
+  dispose(): void {
+    this.scenePass.dispose()
+    this.bloom.dispose()
+    this.output.dispose()
+    this.film.dispose()
+    this.composer.dispose()
+  }
+}
+
+function set(uniform: THREE.IUniform | undefined, value: number): void {
+  if (uniform !== undefined) uniform.value = value
+}

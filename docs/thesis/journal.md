@@ -18,6 +18,44 @@ Entry template:
 
 ---
 
+## 2026-12-21 — The "How it works" page: a place for the picture (#296)
+
+**Built:** the first piece of the 3D picture, without any chess piece yet. In a window of at least 1024 × 640 the page
+fills the window (a new full-window mode of the shell: no width limit, padding, footer or glows, nothing scrolls) and a
+scene draws the dark or light space behind the panel: sky with its two glows, fog, ground, dust, the light rig and the
+film look (grain, vignette, colour fringe, bloom in the dark theme), with the colours of design 13. The scene is plain
+three.js in a chunk of its own, loaded after the words; the page knows it through the interface of design 17.2. Without
+WebGL 2, in a smaller window, or when the scene or its chunk fails, the page is text only and one line says why; growing
+and shrinking the window switches both ways and keeps the step. A "Reduced motion" pill starts from the system's setting.
+A lint rule keeps three.js inside the scene; CI holds its chunk to 220 KB gzipped (it is 140 KB). The ADR is 0038.
+
+**Why this way:** design 20's ticket 5, split so that the space comes before the Queen (#297): the page can grow piece
+by piece, and every later ticket only adds to a scene that already loads, fails, resizes and disposes correctly. The
+smaller choices are research design §34.10.
+
+**Surprises / problems:**
+
+- **The bundler pulled the page into the scene.** The Rolldown group for the scene took the scene's dependencies with it,
+  including the page's own `tour.ts` and `sceneContract.ts`, so the page chunk imported the scene chunk statically and
+  every visit would have downloaded three.js. The group's `includeDependenciesRecursively: false` fixed it; the built
+  page now names the scene only in its `import()`.
+- **The media-query stand-in had to learn window sizes.** It never matched a size, which kept all older tests in the
+  text-only layout. `setWindowSize` makes size queries match only once a test sets a size, so those tests did not change.
+- **The app opens dark,** which the first test assumed was light; the theme test now uses the app's own switch.
+- **React's `refs` lint rule** flagged every read of the hook's result, because the object carried two refs; reading
+  it destructured is fine.
+- **This machine had no Playwright browser.** The e2e script's prerequisite (`npx playwright install chromium`) was
+  missing; after installing it the seven browser tests passed with SwiftShader.
+
+**AI-assisted development notes:** `/implement` with `/tdd`. The seam-1 tests (fake factory: travel, settle, jump,
+reduced motion, the pill, the theme, the free area, every text-only reason, growing and shrinking, leaving) were written
+first and failed on the missing scene module; the browser tests (seam 2) were written once the scene drew. Only the
+loader module is replaced in the tests, as design 19.1 asks.
+
+**Open questions:** the camera's distance is a fixed placeholder until the fit rule comes with the Queen (#297). The
+build warns that the scene chunk is above 500 kB before compression; the gzipped budget is the check that counts. The
+quality pill, the lighter mode and a lost context's 3-second wait are #308's.
+
 ## 2026-12-21 — The "How it works" page in words: rules and referee (#295)
 
 **Built:** the last two pieces in words, so all 31 steps can be read. The Rook's steps 5.0 to 5.4 show the submitted

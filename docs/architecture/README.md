@@ -310,7 +310,14 @@ frontend/src/
   (#294: steps 1.0 to 4.7). `components/judgement.ts` writes the Referee's judgements of the example
   game (move numbers, Evaluations from White's side, costs), `components/ClassBadge.tsx` shows a move
   class from the shared symbols and class colours, and `components/record.ts` counts the Turn's record
-  (#295: steps 5.0 to 6.3, all 31 steps). The 3D scene comes with later tickets.
+  (#295: steps 5.0 to 6.3, all 31 steps). The 3D picture (#296, ADR-0038) is `scene/`, a second
+  chunk (`how-it-works-scene`, at most 220 KB gzipped, checked in CI) and the only place that may
+  import `three` (a lint rule). The page knows it through `sceneContract.ts` (design 17.2, no
+  three.js types) and loads it with `loadScene.ts`, which tests replace with a fake factory.
+  `usePicture.ts` decides picture or text only (window of at least 1024 × 640, WebGL 2, no failure),
+  gives each scene a fresh canvas, tells it the step, theme, motion and free area, and marks the
+  page `data-picture` (`loading`, `moving`, `still`) for the browser tests. A page that marks itself
+  `data-full-window` gets the whole window from the shell: no width limit, padding, footer or glows.
 - **Models screen (#29):** reads `GET /api/models` (`adapters/http/models.py`). The lineup is the
   domain constant `LINEUP` (`domain/lineup.py`): each Model's family, reasoning mode (its Tier
   follows from it), Tool-call protocols, the most Tools it may be offered under `native` when the

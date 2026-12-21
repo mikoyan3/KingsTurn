@@ -1,10 +1,13 @@
 import { useEffect, useReducer, useRef, useState, type ReactElement } from 'react'
 import { useNavigate, useParams } from 'react-router'
+import { useReducedMotion } from '@/shared/lib/useReducedMotion.ts'
 import { cn } from '@/shared/lib/utils.ts'
 import { ExplanationCard } from './components/ExplanationCard.tsx'
+import { Settings } from './components/Settings.tsx'
 import { StepPanel } from './components/StepPanel.tsx'
 import { Transport } from './components/Transport.tsx'
 import { startAt, stepAt, stepIndex, tour } from './tour.ts'
+import { usePicture } from './usePicture.ts'
 import { STEP_WORDS, UI } from './words.ts'
 
 const BASE = '/how-it-works'
@@ -35,9 +38,11 @@ function keepsArrows(target: EventTarget | null): boolean {
 }
 
 /**
- * The "How it works" page (design 3 to 5, 17.1): reads the address, owns the tour's state, and shows
- * the story in words. The picture comes with later tickets; until then the page is always in its
- * text-only layout (design 3.5): the panel centred, the transport stuck to the bottom of the window.
+ * The "How it works" page (design 3 to 5, 17.1): reads the address, owns the tour's state, and tells
+ * the story in words. In a large enough window it fills the window and shows the picture behind
+ * the panel (design 3.3); otherwise, or when the picture cannot be drawn, it is an ordinary page in
+ * its text-only layout (design 3.5): the panel centred, the transport stuck to the bottom of the
+ * window, and one line that says why.
  */
 export function HowItWorksPage(): ReactElement {
   const { step: id } = useParams()
@@ -48,6 +53,24 @@ export function HowItWorksPage(): ReactElement {
   /** What had the focus when the card opened: it gets the focus back when the card closes (design 7.1). */
   const opener = useRef<HTMLElement | null>(null)
   const step = stepAt(state.step)
+  // Reduced motion starts from the system's setting; the pill switches it until the page is left
+  // (design 4.4, 11.4).
+  const systemMotion = useReducedMotion()
+  const [chosenMotion, setChosenMotion] = useState<boolean | null>(null)
+  const reducedMotion = chosenMotion ?? systemMotion
+  const how = reducedMotion ? 'jump' : state.how
+  const {
+    reason,
+    state: pictureState,
+    host,
+    labels,
+  } = usePicture({
+    step: step.id,
+    how: state.how,
+    cardOpen: state.card !== null,
+    reducedMotion,
+  })
+  const drawn = reason === null
 
   // The address follows the step and is replaced, not pushed, so Back leaves the page (design 3.1).
   const address = addressOf(state.step)
@@ -106,14 +129,41 @@ export function HowItWorksPage(): ReactElement {
   }, [])
 
   return (
-    // An open card stands at the right edge; the column is centred in the space left of it.
-    <section className={cn('w-full', card !== null && 'lg:pr-[calc(var(--how-card-width)+28px)]')}>
-      <div className="mx-auto flex w-full max-w-170 flex-col gap-5 pb-4">
+    <section
+      data-how-it-works=""
+      // The shell gives the whole window to a page that marks itself so (design 3.3).
+      data-full-window={drawn ? '' : undefined}
+      data-picture={drawn ? pictureState : undefined}
+      className={cn(
+        'w-full',
+        // In words, an open card stands at the right edge; the column is centred in the space left
+        // of it.
+        !drawn && card !== null && 'lg:pr-[calc(var(--how-card-width)+28px)]',
+      )}
+    >
+      {drawn && (
+        <>
+          {/* The picture fills the window, also behind the glass top bar; everything it shows is
+            said in the panel, so assistive technology skips it (design 3.3, 18). While the scene
+            loads, the area shows the theme's background colour (design 3.4). */}
+          <div ref={host} aria-hidden="true" className="fixed inset-0 z-0 bg-background" />
+          <div ref={labels} className="pointer-events-none fixed inset-0 z-10" />
+        </>
+      )}
+      <div
+        className={cn('flex w-full flex-col gap-5', drawn ? 'contents' : 'mx-auto max-w-170 pb-4')}
+      >
         <h1 className="sr-only">{UI.page}</h1>
+        {reason !== null && <p className="text-sm text-muted-foreground">{UI.textOnly[reason]}</p>}
         <StepPanel
           step={step}
-          how={state.how}
+          how={how}
           aboutRef={about}
+          className={
+            drawn
+              ? 'fixed top-19 left-7 z-20 max-h-[calc(100vh-188px)] w-[min(420px,31vw)]'
+              : undefined
+          }
           onAbout={() => {
             opener.current = about.current
             dispatch({ type: 'open', card: step.card })
@@ -122,7 +172,12 @@ export function HowItWorksPage(): ReactElement {
         <p role="status" aria-live="polite" className="sr-only">
           {announced}
         </p>
-        <div className="sticky bottom-5.5 z-20 flex justify-center">
+        <div
+          className={cn(
+            'z-20 flex justify-center',
+            drawn ? 'fixed bottom-5.5 left-1/2 -translate-x-1/2' : 'sticky bottom-5.5',
+          )}
+        >
           <Transport
             step={state.step}
             onPrevious={() => {
@@ -144,6 +199,15 @@ export function HowItWorksPage(): ReactElement {
             card={card}
             onClose={() => {
               dispatch({ type: 'close' })
+            }}
+          />
+        )}
+        {/* Last in the tab order (design 18); text only has no settings (design 3.5). */}
+        {drawn && (
+          <Settings
+            reducedMotion={reducedMotion}
+            onReducedMotion={() => {
+              setChosenMotion(!reducedMotion)
             }}
           />
         )}

@@ -1,0 +1,267 @@
+// The space the pieces float in (design 8.5, 13): sky, fog, the light rig, the ground and the dust.
+// As in the prototype; no light shaft, no stars, no real shadow on the ground (all three were tried
+// and rejected). The pool of light and the contact shadow under each piece come with the pieces.
+import * as THREE from 'three'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import type { Look } from './colours.ts'
+
+// Windows runs these shaders through Direct3D: `smoothstep` with reversed edges gives 0 there, and
+// `pow` of a negative number NaN, so every edge is in order and every base clamped (design 22).
+const SKY_VERTEX = /* glsl */ `
+varying vec3 vDirection;
+void main() {
+  vDirection = normalize(position);
+  vec4 projected = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projected.xyww;
+}`
+
+const SKY_FRAGMENT = /* glsl */ `
+uniform vec3 uTop; uniform vec3 uMiddle; uniform vec3 uBottom;
+uniform vec3 uGlowStart; uniform vec3 uGlowEnd; uniform vec3 uStartAt; uniform vec3 uEndAt;
+uniform float uGlowStartStrength; uniform float uGlowEndStrength;
+varying vec3 vDirection;
+void main() {
+  vec3 direction = normalize(vDirection);
+  float up = direction.y;
+  vec3 colour = up > 0.0
+    ? mix(uMiddle, uTop, smoothstep(0.0, 0.85, up))
+    : mix(uMiddle, uBottom, smoothstep(0.0, 0.55, -up));
+  float start = max(dot(direction, normalize(uStartAt)), 0.0);
+  float end = max(dot(direction, normalize(uEndAt)), 0.0);
+  colour = mix(colour, uGlowStart, clamp(pow(start, 2.6) * uGlowStartStrength, 0.0, 1.0));
+  colour = mix(colour, uGlowEnd, clamp(pow(end, 2.6) * uGlowEndStrength, 0.0, 1.0));
+  gl_FragColor = vec4(colour, 1.0);
+}`
+
+const GROUND_VERTEX = /* glsl */ `
+varying vec2 vPlace;
+void main() {
+  vec4 world = modelMatrix * vec4(position, 1.0);
+  vPlace = world.xz;
+  gl_Position = projectionMatrix * viewMatrix * world;
+}`
+
+const GROUND_FRAGMENT = /* glsl */ `
+uniform vec3 uColour; uniform float uOpacity; uniform vec2 uCentre;
+varying vec2 vPlace;
+void main() {
+  float fade = 1.0 - smoothstep(6.0, 46.0, length(vPlace - uCentre));
+  gl_FragColor = vec4(uColour, fade * uOpacity);
+}`
+
+const DUST_VERTEX = /* glsl */ `
+attribute float aSize; attribute float aSeed;
+uniform float uTime; uniform float uPixelRatio;
+varying float vAlpha;
+void main() {
+  vec3 place = position;
+  place.y += mod(uTime * (0.05 + aSeed * 0.08) + aSeed * 30.0, 22.0) - 11.0;
+  place.x += sin(uTime * 0.13 + aSeed * 40.0) * 0.6;
+  place.z += cos(uTime * 0.11 + aSeed * 17.0) * 0.6;
+  vec4 view = modelViewMatrix * vec4(place, 1.0);
+  gl_Position = projectionMatrix * view;
+  float distance = -view.z;
+  gl_PointSize = aSize * uPixelRatio * (34.0 / max(distance, 0.1));
+  vAlpha = (1.0 - smoothstep(12.0, 60.0, distance)) * smoothstep(1.5, 4.0, distance);
+}`
+
+const DUST_FRAGMENT = /* glsl */ `
+uniform vec3 uColour; uniform float uOpacity;
+varying float vAlpha;
+void main() {
+  float fall = 1.0 - smoothstep(0.0, 0.5, length(gl_PointCoord - 0.5));
+  gl_FragColor = vec4(uColour, fall * fall * vAlpha * uOpacity);
+}`
+
+/** Dust motes: small, dim and slow, or they read as stars (design 22). */
+export const DUST_FULL = 360
+
+/** The ground lies below the pieces' floors, so they float (design 8.1). */
+const GROUND_Y = -0.75
+
+export class Space {
+  private readonly sky: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>
+  private readonly ground: THREE.Mesh<THREE.CircleGeometry, THREE.ShaderMaterial>
+  private readonly dust: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>
+  private readonly fog = new THREE.FogExp2(0x000000, 0.012)
+  /** The key light and the two rims turn with the camera and stand at its target (design 10.3). */
+  private readonly rig = new THREE.Group()
+  private readonly key = new THREE.DirectionalLight()
+  private readonly rimLeft = new THREE.DirectionalLight()
+  private readonly rimRight = new THREE.DirectionalLight()
+  private readonly hemisphere = new THREE.HemisphereLight()
+  private readonly environment: THREE.WebGLRenderTarget
+  private look: Look | null = null
+  private readonly scene: THREE.Scene
+
+  constructor(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
+    this.scene = scene
+    const pmrem = new THREE.PMREMGenerator(renderer)
+    const room = new RoomEnvironment()
+    this.environment = pmrem.fromScene(room, 0.04)
+    room.dispose()
+    pmrem.dispose()
+    scene.environment = this.environment.texture
+    scene.fog = this.fog
+
+    this.sky = new THREE.Mesh(
+      new THREE.SphereGeometry(300, 48, 24),
+      new THREE.ShaderMaterial({
+        uniforms: {
+          uTop: { value: new THREE.Color() },
+          uMiddle: { value: new THREE.Color() },
+          uBottom: { value: new THREE.Color() },
+          uGlowStart: { value: new THREE.Color() },
+          uGlowEnd: { value: new THREE.Color() },
+          uStartAt: { value: new THREE.Vector3(-0.75, 0.45, -0.5) },
+          uEndAt: { value: new THREE.Vector3(0.8, -0.25, -0.45) },
+          uGlowStartStrength: { value: 0 },
+          uGlowEndStrength: { value: 0 },
+        },
+        vertexShader: SKY_VERTEX,
+        fragmentShader: SKY_FRAGMENT,
+        side: THREE.BackSide,
+        depthWrite: false,
+        fog: false,
+      }),
+    )
+    this.sky.renderOrder = -10
+    this.sky.frustumCulled = false
+
+    this.ground = new THREE.Mesh(
+      new THREE.CircleGeometry(48, 96),
+      new THREE.ShaderMaterial({
+        uniforms: {
+          uColour: { value: new THREE.Color() },
+          uOpacity: { value: 0 },
+          uCentre: { value: new THREE.Vector2() },
+        },
+        vertexShader: GROUND_VERTEX,
+        fragmentShader: GROUND_FRAGMENT,
+        transparent: true,
+        depthWrite: false,
+      }),
+    )
+    this.ground.rotation.x = -Math.PI / 2
+    this.ground.position.y = GROUND_Y
+    this.ground.renderOrder = -5
+
+    this.dust = new THREE.Points(
+      dustGeometry(),
+      new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: { value: 0 },
+          uPixelRatio: { value: renderer.getPixelRatio() },
+          uColour: { value: new THREE.Color() },
+          uOpacity: { value: 0 },
+        },
+        vertexShader: DUST_VERTEX,
+        fragmentShader: DUST_FRAGMENT,
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+      }),
+    )
+    this.dust.frustumCulled = false
+    this.dust.renderOrder = 6
+
+    this.key.position.set(-5.5, 17, 7.5)
+    this.key.target.position.set(0, 3, 0)
+    this.rimLeft.position.set(-11, 5, -9)
+    this.rimRight.position.set(11, 7, -8)
+    this.rig.add(this.key, this.key.target, this.rimLeft, this.rimRight)
+
+    scene.add(this.sky, this.ground, this.dust, this.rig, this.hemisphere)
+  }
+
+  setLook(look: Look): void {
+    this.look = look
+    const sky = this.sky.material.uniforms
+    setColour(sky.uTop, look.sky.top)
+    setColour(sky.uMiddle, look.sky.middle)
+    setColour(sky.uBottom, look.sky.bottom)
+    setColour(sky.uGlowStart, look.sky.glowStart)
+    setColour(sky.uGlowEnd, look.sky.glowEnd)
+    setNumber(sky.uGlowStartStrength, look.sky.glowStartStrength)
+    setNumber(sky.uGlowEndStrength, look.sky.glowEndStrength)
+
+    this.fog.color.set(look.fog.colour)
+    this.fog.density = look.fog.density
+    this.scene.environmentIntensity = look.environment
+    this.key.color.set(look.key.colour)
+    this.key.intensity = look.key.intensity
+    this.rimLeft.color.set(look.rimLeft.colour)
+    this.rimLeft.intensity = look.rimLeft.intensity
+    this.rimRight.color.set(look.rimRight.colour)
+    this.rimRight.intensity = look.rimRight.intensity
+    this.hemisphere.color.set(look.hemisphere.sky)
+    this.hemisphere.groundColor.set(look.hemisphere.ground)
+    this.hemisphere.intensity = look.hemisphere.intensity
+
+    const ground = this.ground.material.uniforms
+    setColour(ground.uColour, look.ground.colour)
+    setNumber(ground.uOpacity, look.ground.opacity)
+
+    const dust = this.dust.material
+    setColour(dust.uniforms.uColour, look.dust.colour)
+    setNumber(dust.uniforms.uOpacity, look.dust.opacity)
+    dust.blending = look.dust.additive ? THREE.AdditiveBlending : THREE.NormalBlending
+    dust.needsUpdate = true
+  }
+
+  /**
+   * Turns the light rig with the camera and stands it at the camera's target, so a black piece is
+   * lit the same way from every side; thins the fog with distance, so a far view stays clear.
+   */
+  follow(target: THREE.Vector3, azimuth: number, distance: number): void {
+    this.rig.position.copy(target)
+    this.rig.rotation.y = azimuth
+    // The dust drifts around the piece the camera looks at.
+    this.dust.position.set(target.x, 0, target.z)
+    const ground = this.ground.material.uniforms.uCentre
+    if (ground !== undefined) (ground.value as THREE.Vector2).set(target.x, target.z)
+    if (this.look !== null) this.fog.density = this.look.fog.density * Math.min(1, 24 / distance)
+  }
+
+  /** The dust's own clock; it stands still under reduced motion (design 11.4). */
+  setTime(seconds: number): void {
+    setNumber(this.dust.material.uniforms.uTime, seconds)
+  }
+
+  setPixelRatio(ratio: number): void {
+    setNumber(this.dust.material.uniforms.uPixelRatio, ratio)
+  }
+
+  dispose(): void {
+    this.environment.dispose()
+    this.scene.environment = null
+  }
+}
+
+function dustGeometry(): THREE.BufferGeometry {
+  const places = new Float32Array(DUST_FULL * 3)
+  const sizes = new Float32Array(DUST_FULL)
+  const seeds = new Float32Array(DUST_FULL)
+  for (let i = 0; i < DUST_FULL; i++) {
+    const radius = 2.5 + Math.pow(Math.random(), 1.6) * 13
+    const angle = Math.random() * Math.PI * 2
+    places[i * 3] = Math.cos(angle) * radius
+    places[i * 3 + 1] = Math.random() * 22 - 4
+    places[i * 3 + 2] = Math.sin(angle) * radius - 1
+    sizes[i] = Math.random() < 0.04 ? 5 + Math.random() * 5 : 1.2 + Math.random() * 1.8
+    seeds[i] = Math.random()
+  }
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.BufferAttribute(places, 3))
+  geometry.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1))
+  geometry.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 1))
+  return geometry
+}
+
+function setColour(uniform: THREE.IUniform | undefined, hex: string): void {
+  if (uniform !== undefined) (uniform.value as THREE.Color).set(hex)
+}
+
+function setNumber(uniform: THREE.IUniform | undefined, value: number): void {
+  if (uniform !== undefined) uniform.value = value
+}

@@ -7,6 +7,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- The "How it works" page has a place for its picture (#296, design 3.3 to 3.5, 13, 17, research design §34.10,
+  ADR-0038): in a window of at least 1024 × 640 it fills the window, and a 3D scene in its own chunk (plain three.js,
+  loaded after the words) draws the dark or light space behind the panel, with fog, dust, light and a film look. Without
+  WebGL 2, in a smaller window, or when the scene fails, the page is text only and one line says why; it switches both
+  ways as the window is resized and keeps the step. A "Reduced motion" pill starts from the system's setting. A lint rule
+  keeps three.js inside the scene, and CI holds its chunk to 220 KB gzipped.
+
 - The "How it works" page now tells the whole story in words (#295, design 6.6, 6.7, 7.3, research design §34.9): steps
   5.0 to 5.4 (the rules accept Nxe5, a refused try of Black's, the board changes, the Turn is recorded) and 6.0 to 6.3
   (the game ends and the referee judges it: each position's evaluation, each move's cost and class as a badge, each

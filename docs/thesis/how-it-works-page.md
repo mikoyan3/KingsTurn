@@ -1574,7 +1574,8 @@ asked and can call back. Behaviours:
 ### 19.2 A real browser (Playwright)
 
 In the existing browser-test suite, Chromium with software WebGL (`--use-angle=swiftshader`, `--enable-unsafe-swiftshader`;
-tried on 2026-12-18 with Edge, it draws the whole scene). The page marks its picture as ready, moving or still.
+tried on 2026-12-18 with Edge, it draws the whole scene). The page marks its picture as ready, moving or still
+(`data-picture` on its root: `loading`, `moving`, `still`; #296, research design §34.10).
 
 - The picture is drawn (its pixels are not one colour) for the first step in each theme, and no error is logged.
 - Next through all steps: each comes to rest, no error is logged.

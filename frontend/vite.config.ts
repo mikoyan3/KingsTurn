@@ -31,6 +31,17 @@ export default defineConfig({
               test: /node_modules[\\/](recharts|victory-vendor|d3-[^\\/]+|internmap|@reduxjs|redux|react-redux|redux-thunk|reselect|immer|decimal\.js-light|es-toolkit|eventemitter3)[\\/]/,
               priority: 1,
             },
+            // The How it works scene: three.js and everything that uses it, a second chunk the page
+            // loads after its words are on screen (How it works design 3.4). CI holds it to its
+            // budget of 220 KB gzipped and checks that the start page does not name it.
+            {
+              name: 'how-it-works-scene',
+              test: /node_modules[\\/]three[\\/]|src[\\/]features[\\/]how-it-works[\\/]scene[\\/]/,
+              priority: 1,
+              // The scene imports the page's tour and its interface; pulled in here, they would make
+              // the page import the whole scene up front.
+              includeDependenciesRecursively: false,
+            },
           ],
         },
       },

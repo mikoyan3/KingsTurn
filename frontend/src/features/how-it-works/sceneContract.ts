@@ -1,0 +1,78 @@
+// The scene's interface (design 17.2): what the page knows of the picture. Everything three.js lives
+// behind it, in the scene's own chunk (`scene/`), which the page loads through `loadScene.ts`. This
+// file holds no three.js object, so the page can import it up front.
+import type { ExampleTokens, ExampleTurn } from './facts'
+import type { CardId, How, StepId, WholeId } from './tour.ts'
+
+/** The free area of design 10.1: what the panel, the card and the transport leave of the window. */
+export interface Insets {
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+
+export interface SceneView {
+  step: StepId
+  mode: 'step' | 'inside' | 'all'
+}
+
+export type Theme = 'dark' | 'light'
+export type Quality = 'full' | 'light'
+
+/** The words on plates and stations; none yet, the pieces bring theirs (design 17.1). */
+export type SceneWords = Readonly<Record<string, never>>
+
+export interface SceneOptions {
+  canvas: HTMLCanvasElement
+  /** Holds one element per label; the page writes them, the scene only places and fades them. */
+  labels: HTMLElement
+  facts: ExampleTurn
+  tokens: ExampleTokens
+  words: SceneWords
+  theme: Theme
+  quality: Quality
+  reducedMotion: boolean
+  insets: Insets
+  on: {
+    /** A click on a part, or on nothing. */
+    pick(card: CardId | null): void
+    /** A click on a piece in the view of all six. */
+    enter(whole: WholeId): void
+    hover(card: CardId | null, x: number, y: number): void
+    /** Step 3.3: how many tokens are on the ribbon now. */
+    written(tokens: number): void
+    /** The picture has come to rest. */
+    rest(view: SceneView): void
+    /** Full quality is too slow on this machine. */
+    slow(): void
+    /** The graphics context went away and did not come back. */
+    lost(): void
+  }
+}
+
+export interface HowItWorksScene {
+  /** travel: the point goes there (Next). settle: ease to the final state (Previous, map, views). jump: at once (address). */
+  show(view: SceneView, how: How): void
+  /** Plays the opening sequence, then shows the first step. Returns a function that skips it. */
+  open(done: () => void): () => void
+  setTheme(theme: Theme): void
+  setQuality(quality: Quality): void
+  setReducedMotion(on: boolean): void
+  setInsets(insets: Insets): void
+  dispose(): void
+}
+
+export type CreateScene = (options: SceneOptions) => HowItWorksScene
+
+/**
+ * What the factory throws when the browser cannot draw the picture at all (no WebGL 2): the page
+ * then says so, instead of "stopped working" (design 3.5). The check lives behind the factory, so
+ * a fake factory in a test draws a picture where jsdom could not (#296).
+ */
+export class SceneUnsupportedError extends Error {
+  constructor() {
+    super('This browser has no WebGL 2.')
+    this.name = 'SceneUnsupportedError'
+  }
+}

@@ -612,6 +612,19 @@ export const UI = {
     bar: (piece: string, name: string, first: string, last: string) =>
       `${piece}: ${name.charAt(0).toLowerCase()}${name.slice(1)}, steps ${first} to ${last}`,
   },
+  /** The settings' pills (design 4.4); the quality pill comes with the lighter mode. */
+  settings: {
+    name: 'Settings',
+    motionOff: 'Reduced motion: off',
+    motionOn: 'Reduced motion: on',
+  },
+  /** The line above the panel in the text-only layout, one per reason (design 3.5). */
+  textOnly: {
+    noWebgl: 'This browser cannot draw the 3D picture, so the page shows the text only.',
+    small:
+      'The 3D picture needs a window of at least 1024 × 640 pixels. The text tells the same story.',
+    lost: 'The 3D picture stopped working. Reload the page to try again.',
+  },
   card: {
     runs: 'Runs in',
     what: 'What it is',

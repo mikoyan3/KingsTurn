@@ -17,12 +17,15 @@ export function StepPanel({
   how,
   onAbout,
   aboutRef,
+  className,
 }: Readonly<{
   step: Step
   /** How the reader reached the step: only Next lets it build up over time (design 11.3). */
   how: How
   onAbout: () => void
   aboutRef: Ref<HTMLButtonElement>
+  /** Where the page puts the panel: over the picture it stands at the left (design 4). */
+  className?: string | undefined
 }>): ReactElement {
   const titleId = useId()
   const carriesId = useId()
@@ -32,7 +35,10 @@ export function StepPanel({
   const reduced = useReducedMotion()
   const animate = how === 'travel' && !reduced
   return (
-    <section aria-labelledby={titleId} className="glass-panel flex flex-col gap-4 p-5.5">
+    <section
+      aria-labelledby={titleId}
+      className={cn('glass-panel flex flex-col gap-4 p-5.5', className)}
+    >
       {/* The key restarts the rise-in for each new step (design 4.1). */}
       <div key={step.id} className={cn('flex flex-col gap-3', stepIn)}>
         <h2 id={titleId} className="flex items-baseline gap-3 font-heading text-[27px] font-bold">
@@ -43,7 +49,9 @@ export function StepPanel({
         </h2>
         <p className="text-[15.5px] leading-normal">{words.caption}</p>
       </div>
-      <div className="flex flex-col gap-2">
+      {/* When the panel is full, only what the point carries scrolls, and never below 60px
+        (design 4.1). */}
+      <div className="flex min-h-0 flex-col gap-2">
         <h3
           id={carriesId}
           className="flex items-center gap-2 text-[11.5px] font-bold tracking-wide text-muted-foreground uppercase"
@@ -51,7 +59,11 @@ export function StepPanel({
           <span aria-hidden="true" className={cn('size-2 rounded-full', COLOUR[step.colour].dot)} />
           {UI.panel.carries}
         </h3>
-        <div role="group" aria-labelledby={carriesId} className="flex flex-col gap-2">
+        <div
+          role="group"
+          aria-labelledby={carriesId}
+          className="flex min-h-15 flex-col gap-2 overflow-y-auto"
+        >
           <Carried step={step.id} animate={animate} />
         </div>
       </div>
