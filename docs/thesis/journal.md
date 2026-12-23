@@ -40,6 +40,26 @@ its exit code, so both have to be true.
 found MUST rules broken that the author had missed: ERR-1 in the notebook and in a hook, GEN-2 in the graph script.
 
 **Open questions:** shell scripts have no tests. The fixes in them were checked by hand with a failing `npm`.
+## 2026-12-23 — More of the frontend's standards are checked by a tool (#324)
+
+**Built:** ESLint now refuses a type assertion, an exported function without a return type and a block more than three
+levels deep, and knip refuses an unused file, export or dependency. `npm run lint` runs both, so CI, `check.sh` and the
+pre-commit hook do too. 21 assertions, 23 exports, 3 missing return types and 2 deep nests are gone.
+
+**Why this way:** TS-3 and GEN-6 were the rules the standards reviews found broken most often (research design §36), and
+both can be found by a tool. TS-10 went from SHOULD to MUST, since only three places broke it.
+
+**Surprises / problems:**
+
+- **An annotation can hide a cast.** three.js types a shader value as `any`, so `const colour: IUniform<Color> = …`
+  satisfies the linter and checks nothing. Both reviewers objected. The scene now sets these values through three helpers
+  that look at what they find (`scene/uniforms.ts`), and TS-3 names the case for a reader to watch.
+- **Two assertions stay,** each on one line with its reason: a JSON import widens the types, and a test checks the files.
+
+**AI-assisted development notes:** built by Claude Sonnet 5.6, led and reviewed by Opus 5.6. The standards review found one
+MUST rule broken, TS-3, in five places. Screens were compared with `main` pixel by pixel, in both themes.
+
+**Open questions:** none.
 
 ---
 
