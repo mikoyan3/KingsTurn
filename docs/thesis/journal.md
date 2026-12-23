@@ -81,6 +81,7 @@ MUST rule broken, TS-3, in five places. Screens were compared with `main` pixel 
 
 **Open questions:** none.
 ## 2026-12-24 — The domain read against the standards (#325)
+## 2026-12-23 — The domain read against the standards (#325)
 
 **Built:** the domain and its tests, 41 files, 4,901 lines, each read in full for the codebase review (#322). The two long
 functions that read a move now only read it, and two others say why it was refused. Lists that had to match by hand are
