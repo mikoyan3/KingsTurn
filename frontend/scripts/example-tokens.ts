@@ -7,11 +7,26 @@
 // generate:facts` runs both. The tokenizer is `o200k_base`, the encoding of GPT-4.1 mini.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { decode, encode } from 'gpt-tokenizer/encoding/o200k_base'
+import { z } from 'zod'
 
-import type { ExampleTokens, ExampleTurn } from '../src/features/how-it-works/facts/types.ts'
+import type { ExampleTokens } from '../src/features/how-it-works/facts/types.ts'
 
 const folder = new URL('../src/features/how-it-works/facts/', import.meta.url)
-const turn = JSON.parse(readFileSync(new URL('example-turn.json', folder), 'utf8')) as ExampleTurn
+// Only what is counted here; facts.test.ts holds the whole file to its shape.
+const turnSchema = z.object({
+  position: z.object({ turnMessage: z.string() }),
+  setup: z.object({
+    instructions: z.string(),
+    asking: z.string(),
+    toolsText: z.string(),
+    systemMessage: z.string(),
+  }),
+  model: z.object({ answers: z.tuple([z.string(), z.string(), z.string()]) }),
+  calls: z.array(z.object({ messages: z.array(z.object({ content: z.string() })) })),
+})
+const turn = turnSchema.parse(
+  JSON.parse(readFileSync(new URL('example-turn.json', folder), 'utf8')),
+)
 
 const count = (text: string): number => encode(text).length
 const pieces = (text: string): string[] => encode(text).map((token) => decode([token]))

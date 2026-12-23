@@ -39,7 +39,7 @@ export function compareTitle(played: readonly PlayedChoice[]): string {
  * A choice in few words: its Model when no other choice has it, else its name as the rest of the
  * page gives it ("GPT, native-bare-v1", with its Experiment where two would read the same).
  */
-export function shortName(choice: Choice, choices: readonly Choice[]): string {
+function shortName(choice: Choice, choices: readonly Choice[]): string {
   const { model } = choice.agent
   const shared = choices.some(({ key, agent }) => key !== choice.key && agent.model === model)
   return shared ? choiceLabel(choice, choices) : modelName(choice.agent)

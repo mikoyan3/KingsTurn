@@ -5,7 +5,7 @@
  */
 import type { Experiment } from '@/features/experiments'
 import { agentColour } from '@/shared/lib/modelColours.ts'
-import { agentName, modelShortName } from '@/shared/lib/modelNames.ts'
+import { modelShortName } from '@/shared/lib/modelNames.ts'
 
 /** The fewest and the most Agents compared at once. */
 export const MIN_CHOICES = 2
@@ -54,11 +54,6 @@ function findChoice(key: string, experiments: readonly Experiment[]): Choice | u
 export function choiceColour(choice: Choice, choices: readonly Choice[]): string {
   const asAgent = ({ key, agent }: Choice) => ({ id: key, model: agent.model })
   return agentColour(asAgent(choice), choices.map(asAgent))
-}
-
-/** An Agent as the screens show it: its Model and its setup (product design §11). */
-export function agentLabel(agent: Agent): string {
-  return agentName(agent, agent.harness_version.name)
 }
 
 /** An Agent as Final mix names a choice: "short name, setup" ("GPT, native-bare-v2", §33.6). */

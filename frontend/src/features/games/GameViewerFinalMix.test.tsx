@@ -164,11 +164,9 @@ describe("Final mix's Agent panels", () => {
     await user.click(within(strip()).getByRole('button', { name: /^2\. Nf3/ }))
 
     const steps = within(panel(/\(White\)$/)).getByRole('list', { name: 'Steps' })
-    const [first] = within(steps).getAllByRole('listitem')
-    expect(within(first as HTMLElement).getByText('Tested Nf3')).toBeInTheDocument()
-    expect(
-      within(first as HTMLElement).getByText('The opponent has 27 replies'),
-    ).toBeInTheDocument()
+    const first = nth(within(steps).getAllByRole('listitem'), 0)
+    expect(within(first).getByText('Tested Nf3')).toBeInTheDocument()
+    expect(within(first).getByText('The opponent has 27 replies')).toBeInTheDocument()
   })
 
   it('heads the thinking Agent "Move n, thinking"', async () => {
@@ -344,8 +342,10 @@ describe("Final mix's drawer", () => {
       inDrawer.getByRole('button', { name: 'Game summary' }),
       inDrawer.getByRole('link', { name: 'Download PGN' }),
     ]
-    for (const [earlier, later] of order.slice(0, -1).map((el, i) => [el, nth(order, i + 1)])) {
-      expect(earlier?.compareDocumentPosition(later as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    for (const [i, earlier] of order.slice(0, -1).entries()) {
+      expect(earlier.compareDocumentPosition(nth(order, i + 1))).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
     }
   })
 

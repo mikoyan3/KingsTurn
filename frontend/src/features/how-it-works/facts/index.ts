@@ -8,5 +8,7 @@ import type { ExampleTokens, ExampleTurn } from './types'
 
 export type { Evaluation, ExampleTokens, ExampleTurn } from './types'
 
+// eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- a JSON import widens the roles to `string`; facts.test.ts checks the shape
 export const exampleTurn = turnFile as ExampleTurn
+// eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- a JSON import widens the three answers to an array; facts.test.ts checks the shape
 export const exampleTokens = tokensFile as ExampleTokens

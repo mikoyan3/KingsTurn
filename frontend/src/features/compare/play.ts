@@ -8,7 +8,7 @@ import type { ExperimentResults } from '@/features/experiments'
 import { formatNumber, formatTurnCost } from '@/shared/lib/format.ts'
 import type { Choice } from './selection.ts'
 
-export type LeaderboardRow = ExperimentResults['leaderboard'][number]
+type LeaderboardRow = ExperimentResults['leaderboard'][number]
 
 /**
  * A choice with its leaderboard row (`undefined` while its Experiment has no row for it) and the
@@ -76,7 +76,7 @@ const oneDecimal = (value: number) =>
   value.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
 /** The share of judged Moves that were best or great; `null` before a Move is judged. */
-export function bestOrGreatShare({ move_classes }: LeaderboardRow): number | null {
+function bestOrGreatShare({ move_classes }: LeaderboardRow): number | null {
   const judged = Object.values(move_classes).reduce((sum, count) => sum + count, 0)
   if (judged === 0) return null
   return (100 * ((move_classes.best ?? 0) + (move_classes.great ?? 0))) / judged
@@ -113,7 +113,7 @@ export const MEASURES: readonly Measure[] = [
   { label: 'Average time per move', show: ({ row }) => number(row?.latency_per_turn_ms, duration) },
   {
     label: 'Cost per move',
-    show: ({ row }) => {
+    show: ({ row }: PlayedChoice): Shown => {
       if (!row || row.turns === 0) return NOT_MEASURED
       // The API sends `null` when a model call has no price: an incomplete sum is not a cost.
       if (row.cost_per_move_usd === null) return { missing: 'price not known' }

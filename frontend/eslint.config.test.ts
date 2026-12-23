@@ -145,3 +145,55 @@ describe('rules the standards leave to the linter', { timeout: 30_000 }, () => {
     expect(rules).toContain('no-console')
   })
 })
+
+describe('type assertions (TS-3)', { timeout: 30_000 }, () => {
+  it('rejects an `as` that overrides the type of a value', async () => {
+    const rules = await lintAt(
+      'src/features/games/Example.ts',
+      'export const name = (value: unknown): string => value as string\n',
+    )
+
+    expect(rules).toContain('@typescript-eslint/consistent-type-assertions')
+  })
+
+  it('accepts `as const`', async () => {
+    const rules = await lintAt(
+      'src/features/games/Example.ts',
+      "export const SIDES = ['white', 'black'] as const\n",
+    )
+
+    expect(rules).not.toContain('@typescript-eslint/consistent-type-assertions')
+  })
+})
+
+describe('return types of exports (TS-10)', { timeout: 30_000 }, () => {
+  it('rejects an exported function that leaves its return type to inference', async () => {
+    const rules = await lintAt(
+      'src/features/games/Example.ts',
+      'export function double(count: number) {\n  return count * 2\n}\n',
+    )
+
+    expect(rules).toContain('@typescript-eslint/explicit-module-boundary-types')
+  })
+})
+
+describe('nesting (GEN-4)', { timeout: 30_000 }, () => {
+  it('rejects a block more than 3 levels deep inside its function', async () => {
+    const rules = await lintAt(
+      'src/features/games/Example.ts',
+      'export function check(open: boolean): void {\n' +
+        '  if (open) {\n' +
+        '    if (open) {\n' +
+        '      if (open) {\n' +
+        '        if (open) {\n' +
+        '          check(false)\n' +
+        '        }\n' +
+        '      }\n' +
+        '    }\n' +
+        '  }\n' +
+        '}\n',
+    )
+
+    expect(rules).toContain('max-depth')
+  })
+})

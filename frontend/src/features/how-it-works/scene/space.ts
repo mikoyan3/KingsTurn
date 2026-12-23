@@ -4,6 +4,7 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import type { Look } from './colours.ts'
+import { setColour, setNumber, setVector } from './uniforms.ts'
 
 // Windows runs these shaders through Direct3D: `smoothstep` with reversed edges gives 0 there, and
 // `pow` of a negative number NaN, so every edge is in order and every base clamped (design 22).
@@ -81,7 +82,7 @@ void main() {
 }`
 
 /** Dust motes: small, dim and slow, or they read as stars (design 22). */
-export const DUST_FULL = 360
+const DUST_FULL = 360
 
 /** The ground lies below the pieces' floors, so they float (design 8.1). */
 const GROUND_Y = -0.75
@@ -233,8 +234,7 @@ export class Space {
     this.rig.rotation.y = azimuth
     // The dust drifts around the piece the camera looks at.
     this.dust.position.set(target.x, 0, target.z)
-    const ground = this.ground.material.uniforms.uCentre
-    if (ground !== undefined) (ground.value as THREE.Vector2).set(target.x, target.z)
+    setVector(this.ground.material.uniforms.uCentre, target.x, target.z)
     if (this.look !== null) this.fog.density = this.look.fog.density * Math.min(1, 24 / distance)
   }
 
@@ -245,8 +245,7 @@ export class Space {
   setPiece(x: number, z: number, strength: number): void {
     this.piece = { x, z, strength }
     const ground = this.ground.material.uniforms
-    const place = ground.uPiece
-    if (place !== undefined) (place.value as THREE.Vector2).set(x, z)
+    setVector(ground.uPiece, x, z)
     if (this.look === null) return
     setNumber(ground.uPoolStrength, this.look.ground.pool * strength)
     setNumber(ground.uShadow, this.look.ground.shadow * strength)
@@ -306,12 +305,4 @@ function dustGeometry(): THREE.BufferGeometry {
   geometry.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1))
   geometry.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 1))
   return geometry
-}
-
-function setColour(uniform: THREE.IUniform | undefined, hex: string): void {
-  if (uniform !== undefined) (uniform.value as THREE.Color).set(hex)
-}
-
-function setNumber(uniform: THREE.IUniform | undefined, value: number): void {
-  if (uniform !== undefined) uniform.value = value
 }

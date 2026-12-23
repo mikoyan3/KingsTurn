@@ -163,6 +163,16 @@ export function radiusAt(points: readonly ProfilePoint[], y: number): number {
   return 0
 }
 
+/** Where the segment from `a` to `b` crosses each of the heights `cuts`, in their order. */
+function crossings(a: ProfilePoint, b: ProfilePoint, cuts: readonly number[]): ProfilePoint[] {
+  return cuts
+    .filter((cut) => (a[1] - cut) * (b[1] - cut) < 0)
+    .map((cut) => {
+      const t = (cut - a[1]) / (b[1] - a[1])
+      return [a[0] + (b[0] - a[0]) * t, cut]
+    })
+}
+
 /** The part of the profile between two heights, with the points where it crosses them. */
 export function clip(points: readonly ProfilePoint[], low: number, high: number): ProfilePoint[] {
   const out: ProfilePoint[] = []
@@ -170,14 +180,7 @@ export function clip(points: readonly ProfilePoint[], low: number, high: number)
     const point = points[i]
     if (point === undefined) continue
     const before = points[i - 1]
-    if (before !== undefined) {
-      for (const cut of [low, high]) {
-        if ((before[1] - cut) * (point[1] - cut) < 0) {
-          const t = (cut - before[1]) / (point[1] - before[1])
-          out.push([before[0] + (point[0] - before[0]) * t, cut])
-        }
-      }
-    }
+    if (before !== undefined) out.push(...crossings(before, point, [low, high]))
     if (point[1] >= low - 1e-6 && point[1] <= high + 1e-6) out.push(point)
   }
   return out

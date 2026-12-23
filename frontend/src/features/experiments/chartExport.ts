@@ -56,7 +56,7 @@ const PNG_SCALE = 2
 const REVOKE_AFTER_MS = 40_000
 
 /** The light theme's variables, from the first top-level `:root` block of `index.css`. */
-export const LIGHT_THEME: Readonly<Record<string, string>> = lightTheme(themeCss)
+const LIGHT_THEME: Readonly<Record<string, string>> = lightTheme(themeCss)
 
 /**
  * The chart's SVG, drawn inside `svg` by Recharts, as a standalone light-theme SVG document with
@@ -77,7 +77,7 @@ export function chartSvg(
   const chartTop = TITLE_HEIGHT_PX + (titleLines.length + subjectLines.length - 1) * TITLE_LINE_PX
   const totalHeight = chartTop + height + legendHeight
 
-  const chart = svg.cloneNode(true) as SVGSVGElement
+  const chart = document.importNode(svg, true)
   for (const element of [chart, ...chart.querySelectorAll('*')]) {
     for (const attribute of COLOUR_ATTRIBUTES) {
       const value = element.getAttribute(attribute)

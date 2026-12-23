@@ -18,10 +18,10 @@ export interface SceneView {
 }
 
 export type Theme = 'dark' | 'light'
-export type Quality = 'full' | 'light'
+type Quality = 'full' | 'light'
 
 /** The words on plates and stations; none yet, the pieces bring theirs (design 17.1). */
-export type SceneWords = Readonly<Record<string, never>>
+type SceneWords = Readonly<Record<string, never>>
 
 export interface SceneOptions {
   canvas: HTMLCanvasElement

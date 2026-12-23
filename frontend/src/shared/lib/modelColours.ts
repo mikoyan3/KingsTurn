@@ -3,10 +3,10 @@
  * within a Game pair (product design §11). The colours are theme tokens in `src/index.css`; this
  * is the one place that maps a Model to its token.
  */
-export type ModelColourKey = 'gpt' | 'llama' | 'oss' | 'other'
+type ModelColourKey = 'gpt' | 'llama' | 'oss' | 'other'
 
 /** The token key of `model`, matched on the Lineup's model ids (backend `domain/lineup.py`). */
-export function modelColourKey(model: string): ModelColourKey {
+function modelColourKey(model: string): ModelColourKey {
   if (model.startsWith('gpt-oss')) return 'oss'
   if (model.startsWith('gpt-4.1-mini')) return 'gpt'
   if (model.toLowerCase().startsWith('llama')) return 'llama'

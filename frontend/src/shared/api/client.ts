@@ -55,7 +55,7 @@ const ISSUES_SHOWN = 3
  * A successful response whose body breaks the API contract: the backend and this build disagree
  * (ADR-0030). The message names the request and each field that is wrong, so it can be shown as is.
  */
-export class ContractError extends Error {
+class ContractError extends Error {
   /** The request, as `METHOD /path`. */
   readonly request: string
   /** One `field.path: what is wrong` entry per problem the schema found. */

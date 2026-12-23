@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useReducedMotion } from './useReducedMotion.ts'
 
 /** How long a changed number takes to count to its new value. */
-export const COUNT_MS = 700
+const COUNT_MS = 700
 
 /**
  * A number as it is shown (product design §11, "numbers count"): the first time at once, and after a

@@ -533,8 +533,10 @@ function build(
       for (const { piece } of pieces.values()) piece.dispose()
       scene.traverse((object) => {
         if (object instanceof THREE.Mesh || object instanceof THREE.Points) {
-          ;(object.geometry as THREE.BufferGeometry).dispose()
-          const materials: THREE.Material[] = [object.material as THREE.Material].flat()
+          // `instanceof` leaves the type arguments `any`; the annotation gives three.js's defaults.
+          const drawn: THREE.Mesh | THREE.Points = object
+          drawn.geometry.dispose()
+          const materials = [drawn.material].flat()
           for (const material of materials) material.dispose()
         }
       })
