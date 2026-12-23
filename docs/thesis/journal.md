@@ -19,6 +19,30 @@ rules the standards review found broken.
 
 ---
 
+## 2026-12-23 — The scripts, hooks and the notebook read against the standards (#340)
+
+**Built:** the first area of the codebase review (#322): 28 files, 1,653 lines, each read in full. A check that did not run
+no longer looks like one that passed: `check_text_hygiene.py` refuses a named path that is not a file, the two staleness
+checks stop when the generator or `git diff` fails, and `check.sh --fast` says that the test suites did not run. The
+scripts for the issue graph have types for what GitHub returns, and target Python 3.13 like the backend.
+
+**Why this way:** most of it is ERR-1, no error swallowed silently, applied to scripts. A script is read by its last line and
+its exit code, so both have to be true.
+
+**Surprises / problems:**
+
+- **The notebook dropped a move class it did not know,** without a word, and the shares of the others grew. No bundle has
+  such a class today. The notebook now stops and says where to add it, and a test compares its classes with the app's.
+- **The setup script would stop on a new machine before the first sign-in,** because of how Windows PowerShell 5.1 treats
+  stderr. That is a bug, so it is fixed on its own (#344).
+
+**AI-assisted development notes:** Claude Sonnet 5.6 read and fixed the area, Opus 5.6 reviewed it. The standards review
+found MUST rules broken that the author had missed: ERR-1 in the notebook and in a hook, GEN-2 in the graph script.
+
+**Open questions:** shell scripts have no tests. The fixes in them were checked by hand with a failing `npm`.
+
+---
+
 ## 2026-12-23 — More of the backend's standards are checked by a tool (#323)
 
 **Built:** Ruff and mypy now refuse a broad `except`, an unused argument, an unnamed number in a comparison, `Any` in a
