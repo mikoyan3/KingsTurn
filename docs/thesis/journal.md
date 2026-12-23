@@ -19,6 +19,25 @@ rules the standards review found broken.
 
 ---
 
+## 2026-12-24 — The setup script reaches the sign-ins (#344)
+
+**Built:** `bootstrap-dev.ps1` no longer stops on a machine that is not signed in to GitHub, Azure or azd, which is every
+new machine. It also stops at the first step that fails and names it, instead of ending with "Done".
+
+**Why this way:** with `$ErrorActionPreference = 'Stop'`, Windows PowerShell 5.1 turns a program's error text into a
+terminating error as soon as that text is redirected, also to `$null`. `gh auth status 2>$null` writes error text exactly
+when nobody is signed in. One helper, `Test-Command`, now asks these questions with that behaviour switched off.
+
+**Surprises / problems:** nobody had noticed, because on a machine that is already set up the script works.
+
+**AI-assisted development notes:** found by Claude Sonnet 5.6 while reading the script for the codebase review (#322),
+fixed by Opus 5.6. The helpers were run in PowerShell 5.1 with programs that succeed, fail and only warn; the whole script
+was not run, since it installs programs. No MUST rule was found broken.
+
+**Open questions:** none.
+
+---
+
 ## 2026-12-23 — The scripts, hooks and the notebook read against the standards (#340)
 
 **Built:** the first area of the codebase review (#322): 28 files, 1,653 lines, each read in full. A check that did not run

@@ -866,6 +866,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Fixed
 
+- The setup script (`scripts/bootstrap-dev.ps1`) reaches the GitHub, Azure and azd sign-ins on a new machine (#344).
+  Before, Windows PowerShell 5.1 ended it there. A step that fails now stops the script and is named.
 - Home no longer downloads the chart library with its live board; it loads 256 kB of JavaScript instead of
   364 kB (#225). The Game viewer loads it with the verdict's graph.
 
