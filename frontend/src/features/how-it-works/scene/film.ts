@@ -8,6 +8,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { CopyShader } from 'three/addons/shaders/CopyShader.js'
 import type { Look } from './colours.ts'
+import { setColour, setNumber, setVector } from './uniforms.ts'
 
 /**
  * Draws the scene into its own multisampled target and copies it into the composer's buffer. The
@@ -132,11 +133,10 @@ export class Film {
     this.bloom.radius = look.bloom.radius
     this.bloom.threshold = look.bloom.threshold
     const film = this.film.uniforms
-    set(film.uGrain, look.film.grain)
-    set(film.uVignette, look.film.vignette)
-    set(film.uFringe, look.film.fringe)
-    const colour: THREE.IUniform<THREE.Color> | undefined = film.uVignetteColour
-    if (colour !== undefined) colour.value.set(look.film.vignetteColour)
+    setNumber(film.uGrain, look.film.grain)
+    setNumber(film.uVignette, look.film.vignette)
+    setNumber(film.uFringe, look.film.fringe)
+    setColour(film.uVignetteColour, look.film.vignetteColour)
   }
 
   /** Sizes every buffer to the window, in CSS pixels times the renderer's pixel ratio. */
@@ -146,12 +146,11 @@ export class Film {
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2())
     this.scenePass.setSize(size.x, size.y)
     this.bloom.setSize(size.x, size.y)
-    const resolution: THREE.IUniform<THREE.Vector2> | undefined = this.film.uniforms.uResolution
-    if (resolution !== undefined) resolution.value.set(size.x, size.y)
+    setVector(this.film.uniforms.uResolution, size.x, size.y)
   }
 
   render(seconds: number): void {
-    set(this.film.uniforms.uTime, seconds)
+    setNumber(this.film.uniforms.uTime, seconds)
     this.composer.render()
   }
 
@@ -162,8 +161,4 @@ export class Film {
     this.film.dispose()
     this.composer.dispose()
   }
-}
-
-function set(uniform: THREE.IUniform | undefined, value: number): void {
-  if (uniform !== undefined) uniform.value = value
 }
