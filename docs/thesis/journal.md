@@ -19,6 +19,27 @@ rules the standards review found broken.
 
 ---
 
+## 2026-12-23 — More of the backend's standards are checked by a tool (#323)
+
+**Built:** Ruff and mypy now refuse a broad `except`, an unused argument, an unnamed number in a comparison, `Any` in a
+signature, a positional boolean, an import inside a function and a `match` that misses a case. The 25 or so places in the
+source that broke one of them are fixed. It is the first step of the review of the whole codebase (#322).
+
+**Why this way:** the lint rules come before the areas are read, so that nobody spends reading time on what a tool finds.
+PY-13 changed: it asked for everything variable in a log line to go into `extra`, while the code passes `%s` arguments
+throughout, which Python's `logging` is made for. The rule now allows both and forbids what neither allows, an f-string.
+
+**Surprises / problems:** the `noqa` for the Game worker's log line gave as its reason that the traceback is already
+logged. The author and both reviewers noticed that this is not always so: a Game whose start position can't be read
+fails before the runner's `try`. That bug is older than this change and gets a fix of its own.
+
+**AI-assisted development notes:** built by Claude Sonnet 5.6, led and reviewed by Opus 5.6. Texts that a Model reads were
+compared by their syntax trees, before and after. No MUST rule was found broken in the new lines.
+
+**Open questions:** none.
+
+---
+
 ## 2026-12-23 — Coding standards an agent can follow and a tool can check (#321)
 
 **Built:** a new version of `CODING_STANDARDS.md` and the lint rules that go with it. Each rule was read with two

@@ -146,13 +146,18 @@ class BoardTurnTools:
                     f"Side to move: {side_name(board.turn)}",
                     f"Move number: {board.fullmove_number}",
                     f"In check: {'yes' if board.is_check() else 'no'}",
-                    f"Castling rights: White {_castling(board, chess.WHITE)}; "
-                    f"Black {_castling(board, chess.BLACK)}",
+                    (
+                        f"Castling rights: White {_castling(board, chess.WHITE)}; "
+                        f"Black {_castling(board, chess.BLACK)}"
+                    ),
                     f"En passant square: {en_passant or 'none'}",
                     f"Times this position has occurred: {occurrences(board)}",
                     f"Halfmove clock (50-move rule): {board.halfmove_clock}",
-                    "Material (P=1, N=3, B=3, R=5, Q=9): "
-                    f"White {material(board, chess.WHITE)}, Black {material(board, chess.BLACK)}",
+                    (
+                        "Material (P=1, N=3, B=3, R=5, Q=9): "
+                        f"White {material(board, chess.WHITE)}, "
+                        f"Black {material(board, chess.BLACK)}"
+                    ),
                     *([ending] if ending is not None else []),
                 ]
             )

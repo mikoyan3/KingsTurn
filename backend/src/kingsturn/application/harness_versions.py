@@ -89,11 +89,11 @@ def starting_values() -> HarnessVersion:
     )
 
 
-class InvalidHarnessVersion(Exception):  # noqa: N818 - domain wording
+class InvalidHarnessVersion(Exception):
     """The draft cannot be stored as a Harness version; the message says why."""
 
 
-class UnknownHarnessVersion(Exception):  # noqa: N818 - domain wording
+class UnknownHarnessVersion(Exception):
     """There is no Harness version with this id."""
 
 

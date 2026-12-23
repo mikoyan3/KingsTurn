@@ -1,3 +1,5 @@
+"""The health endpoints: the app answers, and says whether it reaches its database."""
+
 from collections.abc import Iterator
 
 import pytest

@@ -23,7 +23,7 @@ class HarnessVersionEntry:
     created_at: datetime
 
 
-class HarnessVersionNameTaken(Exception):  # noqa: N818 - domain wording
+class HarnessVersionNameTaken(Exception):
     """Another Harness version already has this name."""
 
     def __init__(self, name: str) -> None:

@@ -7,7 +7,7 @@ that changes a result updates both.
 """
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 
 from kingsturn.domain.harness import ToolCallProtocol
@@ -36,7 +36,7 @@ class LineupModel:
     short_name: str
     """The Model's name where space is tight, e.g. "GPT"; a badge shows its first letter."""
     family: str
-    reasoning: bool
+    reasoning: bool = field(kw_only=True)
     protocols: tuple[ToolCallProtocol, ...]
     """The Tool-call protocols the Model can play on, as the Models screen reports them. Not
     enforced: an Agent is not checked against them when it is made or queued."""
@@ -62,9 +62,9 @@ LINEUP: tuple[LineupModel, ...] = (
         "GPT-4.1 mini",
         "GPT",
         "OpenAI",
-        False,
         _BOTH_PROTOCOLS,
         _CHECK_OF_2026_12_12,
+        reasoning=False,
     ),
     # Foundry refuses more than one native Tool for Llama: HTTP 400 ``UnsupportedToolUse``, found by
     # the Explanation trial (#211) and confirmed by the check's two-Tool probe on 2026-12-12 (#232).
@@ -73,9 +73,9 @@ LINEUP: tuple[LineupModel, ...] = (
         "Llama 3.3",
         "Llama",
         "Meta",
-        False,
         _BOTH_PROTOCOLS,
         _CHECK_OF_2026_12_12,
+        reasoning=False,
         max_native_tools=1,
     ),
     LineupModel(
@@ -83,9 +83,9 @@ LINEUP: tuple[LineupModel, ...] = (
         "GPT-OSS 120B",
         "GPT-OSS",
         "OpenAI",
-        True,
         _BOTH_PROTOCOLS,
         _CHECK_OF_2026_12_12,
+        reasoning=True,
     ),
 )
 

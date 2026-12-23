@@ -38,9 +38,9 @@ def test_a_game_within_both_caps_may_start() -> None:
     refusal = check_spending_caps(
         estimate=Decimal("4.00"),
         experiment_spend=Decimal("5.00"),
-        experiment_cap=Decimal("10"),
+        experiment_cap=Decimal(10),
         global_spend=Decimal("20.00"),
-        global_cap=Decimal("60"),
+        global_cap=Decimal(60),
     )
 
     assert refusal is None
@@ -50,9 +50,9 @@ def test_a_game_that_would_exceed_the_experiment_cap_is_refused_with_a_readable_
     refusal = check_spending_caps(
         estimate=Decimal("4.5252"),
         experiment_spend=Decimal("6.00"),
-        experiment_cap=Decimal("10"),
+        experiment_cap=Decimal(10),
         global_spend=Decimal("6.00"),
-        global_cap=Decimal("60"),
+        global_cap=Decimal(60),
     )
 
     assert refusal == (
@@ -64,10 +64,10 @@ def test_a_game_that_would_exceed_the_experiment_cap_is_refused_with_a_readable_
 def test_a_reached_global_cap_refuses_every_game() -> None:
     refusal = check_spending_caps(
         estimate=Decimal("0.01"),
-        experiment_spend=Decimal("0"),
-        experiment_cap=Decimal("10"),
+        experiment_spend=Decimal(0),
+        experiment_cap=Decimal(10),
         global_spend=Decimal("60.02"),
-        global_cap=Decimal("60"),
+        global_cap=Decimal(60),
     )
 
     assert refusal == (
@@ -83,10 +83,10 @@ def test_a_game_whose_cost_cannot_be_estimated_is_refused() -> None:
     estimate = estimate_game_cost(unpriced, seats.black, measured_cost_per_turn={})
     refusal = check_spending_caps(
         estimate=estimate,
-        experiment_spend=Decimal("0"),
-        experiment_cap=Decimal("10"),
-        global_spend=Decimal("0"),
-        global_cap=Decimal("60"),
+        experiment_spend=Decimal(0),
+        experiment_cap=Decimal(10),
+        global_spend=Decimal(0),
+        global_cap=Decimal(60),
     )
 
     assert estimate is None

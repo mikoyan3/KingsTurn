@@ -167,8 +167,10 @@ def test_a_turn_message_template_that_cannot_be_rendered_aborts_the_game_with_pr
     [event] = turn.infrastructure_events
     assert (event.kind, event.message) == (
         "internal_error",
-        "TurnMessageTemplateError: The Turn message template cannot be rendered: "
-        "string indices must be integers, not 'str'",
+        (
+            "TurnMessageTemplateError: The Turn message template cannot be rendered: "
+            "string indices must be integers, not 'str'"
+        ),
     )
     assert model.requests == []
 

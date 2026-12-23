@@ -592,6 +592,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- The backend's lint covers more of the coding standards (#323): broad `except`, unused arguments, unnamed numbers in
+  comparisons, `Any` in signatures, positional booleans, imports inside functions and a `match` that misses a case.
 - The coding standards (#321, research design §36). Six new rules are about finding and reading code with little context
   (GEN-13, GEN-14, PY-16, PY-17, ERR-6, TEST-8), a table names the one way to do each common thing, and TS-8 and SEC-4
   are retired. More rules are checked by ESLint and Ruff instead of by a reader: a forgotten case of a union, a default

@@ -73,7 +73,7 @@ class GameDetails:
     """``None`` until the Game has an Evaluation set."""
 
 
-class ExperimentNameTaken(Exception):  # noqa: N818 - domain wording
+class ExperimentNameTaken(Exception):
     """Another Experiment already has this name."""
 
     def __init__(self, name: str) -> None:

@@ -71,7 +71,7 @@ class ReadMove:
     notation_mismatch: bool
 
 
-class MoveRejected(Exception):  # noqa: N818 - domain wording: an Illegal move attempt
+class MoveRejected(Exception):
     """An Illegal move attempt: not a legal move here.
 
     ``reason`` is what the Agent is told; ``kind`` is the Illegal move kind that is stored.
@@ -94,12 +94,15 @@ _SAN_PIECES = {
     "N": chess.KNIGHT,
 }
 
+_SQUARE_NAME_CHARS = len("d8")
+
 
 def _san_target(candidate: str) -> str | None:
     """The destination square a SAN move names (``"d8"`` in ``"Qxd8+"``), if it names one."""
     body = candidate.rstrip("+#!?")
-    if len(body) >= 3 and body[-2] in "abcdefgh" and body[-1] in "12345678":
-        return body[-2:]
+    # Something stands before the square: a bare one is a pawn push (``_san_pawn_push``).
+    if len(body) > _SQUARE_NAME_CHARS and body[-2] in "abcdefgh" and body[-1] in "12345678":
+        return body[-_SQUARE_NAME_CHARS:]
     return None
 
 
@@ -303,12 +306,14 @@ def _slide_blocker(board: chess.Board, origin: chess.Square, target: chess.Squar
 def _san_pawn_push(board: chess.Board, candidate: str) -> tuple[chess.Square, chess.Square] | None:
     """The pawn a SAN push like ``a5`` means and the piece that blocks it, if one does."""
     target_name = candidate.rstrip("+#!?")
-    if len(target_name) != 2:
+    if len(target_name) != _SQUARE_NAME_CHARS:
         return None
     target = chess.parse_square(target_name)
     step = -8 if board.turn == chess.WHITE else 8
     for origin in (target + step, target + 2 * step):
-        if 0 <= origin < 64 and board.piece_at(origin) == chess.Piece(chess.PAWN, board.turn):
+        if origin in chess.SQUARES and board.piece_at(origin) == chess.Piece(
+            chess.PAWN, board.turn
+        ):
             blocker = _first_occupied(board, origin, target)
             return (origin, blocker) if blocker is not None else None
     return None

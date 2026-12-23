@@ -12,6 +12,7 @@ import random
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
+from http import HTTPStatus
 from typing import Annotated, Any
 
 import anyio
@@ -68,7 +69,8 @@ Jitter = Callable[[], float]
 
 def entra_token_provider() -> TokenProvider:
     """Bearer tokens from ``DefaultAzureCredential`` (cached and refreshed by azure-identity)."""
-    from azure.identity import DefaultAzureCredential, get_bearer_token_provider
+    # Importing it takes over a second, which only a client without an API key has to pay.
+    from azure.identity import DefaultAzureCredential, get_bearer_token_provider  # noqa: PLC0415
 
     provider: TokenProvider = get_bearer_token_provider(
         DefaultAzureCredential(), COGNITIVE_SERVICES_SCOPE
@@ -214,7 +216,7 @@ class FoundryModelClient:
                 status_code=response.status_code,
                 raw_response=response.text,
             )
-        if response.status_code >= 400:
+        if response.status_code >= HTTPStatus.BAD_REQUEST:
             raise ModelRequestRejected(
                 f"HTTP {response.status_code}: {excerpt}",
                 status_code=response.status_code,

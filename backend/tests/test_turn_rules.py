@@ -395,7 +395,7 @@ def test_a_second_submit_move_in_the_same_reply_is_skipped_and_plays_no_second_m
 
 @pytest.mark.parametrize(("move", "mismatch"), [("Qxh4#", True), ("Qh4#", False)])
 def test_an_accepted_move_records_whether_its_san_signs_contradict_the_board(
-    move: str, mismatch: bool
+    move: str, *, mismatch: bool
 ) -> None:
     board = position_after("f3", "e5", "g4")  # black to move: Qh4 is a mate, h4 is empty
 
@@ -514,7 +514,7 @@ def test_a_model_the_price_table_does_not_price_is_recorded_with_neither_cost_no
     table = PriceTable(
         version="test-v2",
         verified=False,
-        prices=MappingProxyType({"some-other-model": ModelPrice(Decimal("1"), Decimal("1"))}),
+        prices=MappingProxyType({"some-other-model": ModelPrice(Decimal(1), Decimal(1))}),
     )
     model = FakeModelClient([submit_move("e4")])
 

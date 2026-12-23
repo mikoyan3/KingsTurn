@@ -292,6 +292,7 @@ class _Turn:
         result: str,
         validity: ToolCallValidity,
         illegal_move_kind: IllegalMoveKind | None = None,
+        *,
         notation_mismatch: bool | None = None,
     ) -> None:
         self._record.tool_calls.append(

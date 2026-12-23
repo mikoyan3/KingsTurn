@@ -29,7 +29,13 @@ from kingsturn.domain.lineup import LineupModel
 from kingsturn.domain.turns import TurnOutcome
 
 MODEL = LineupModel(
-    "gpt-4.1-mini", "GPT-4.1 mini", "GPT", "OpenAI", False, (ToolCallProtocol.NATIVE,), None
+    "gpt-4.1-mini",
+    "GPT-4.1 mini",
+    "GPT",
+    "OpenAI",
+    (ToolCallProtocol.NATIVE,),
+    None,
+    reasoning=False,
 )
 START, ITALIAN = POSITIONS[0], POSITIONS[1]
 SENTENCE = "Explain your move in one sentence."
@@ -198,9 +204,11 @@ def test_the_table_counts_text_with_the_move_per_model_tool_set_and_variant() ->
     )
 
     assert results_table(run).splitlines() == [
-        "| Model | Tool set | Variant | Turns | Moves | Text with the Move "
-        "| Median / max chars | Reasoning with the Move | Turns with text on other calls "
-        "| ~ Cost USD |",
+        (
+            "| Model | Tool set | Variant | Turns | Moves | Text with the Move "
+            "| Median / max chars | Reasoning with the Move | Turns with text on other calls "
+            "| ~ Cost USD |"
+        ),
         "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
         "| gpt-4.1-mini | bare | none | 2 | 2 | 2 of 2 | 9 / 11 | 1 of 2 | 0 | 0.0080 |",
         "| gpt-4.1-mini | bare | S | 2 | 1 | 0 of 1 | - | 0 of 1 | 1 | 0.0240 |",

@@ -31,7 +31,7 @@ from kingsturn.domain.move_quality import (
 from kingsturn.domain.referee import REFEREE_SETTINGS_V1, RefereeSettings
 
 
-class GameNotEvaluable(Exception):  # noqa: N818 - domain wording
+class GameNotEvaluable(Exception):
     """The Game does not exist or is not finished, so it has no Moves to judge yet."""
 
 

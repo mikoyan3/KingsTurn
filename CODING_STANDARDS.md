@@ -9,7 +9,7 @@ The aim is code that a person or an agent can find by searching, understand from
 - **MUST**: a violation blocks merge.
 - **SHOULD**: fix it, or explain in the PR why not.
 
-**[tool]** marks a rule that ESLint, `tsc`, Ruff, mypy or a test enforces in CI. Reviewers skip it, and check by hand only what the tool can't see, which the rule then says. `scripts/` and `analysis/` have a smaller set (`scripts/ruff.toml`, no mypy), so check their type hints by hand.
+**[tool]** marks a rule that ESLint, `tsc`, Ruff, mypy or a test enforces in CI. Reviewers skip it, and check by hand only what the tool can't see, which the rule then says. `scripts/` and `analysis/` have a smaller set (`scripts/ruff.toml`, no mypy), so check their type hints, and the rules that file doesn't select, by hand.
 
 **Scope:** review only the changed code and what it directly touches. An older pattern in the file is no excuse for breaking a MUST in new lines; for a SHOULD, consistency with the file wins and the reviewer notes it.
 
@@ -28,9 +28,9 @@ The aim is code that a person or an agent can find by searching, understand from
 - **GEN-3 (SHOULD)** A function does one thing at one level of abstraction. If it needs "and" to describe it, split it.
 - **GEN-4 (SHOULD)** Return early and guard at the top. No block sits deeper than 3 levels inside its function.
 - **GEN-5 (SHOULD)** Duplication: tolerate it twice, extract on the third copy, or on the second when the copies already differ. Don't build an abstraction for one caller. A list or value that has to match another one is derived from it, or a test compares the two.
-- **GEN-6 (MUST)** No speculative code (YAGNI): no unused parameters, exports, flags or config options, and no "future" hooks. What only a test uses counts as unused, except the pure function or constant that the test is about.
+- **GEN-6 (MUST) [tool]** No speculative code (YAGNI): no unused parameters, exports, flags or config options, and no "future" hooks. What only a test uses counts as unused, except the pure function or constant that the test is about. By hand: all but unused Python arguments, and test code.
 - **GEN-7 (MUST) [tool]** No dead code, commented-out code, or leftover debug output (`console.log`, `print`, `debugger`, `breakpoint()`). By hand: code that nothing calls, and commented-out TypeScript.
-- **GEN-8 (MUST)** A number or string whose meaning the line itself doesn't show gets a name. `0`, `1`, an index, a Tailwind class and the example values of a test need none.
+- **GEN-8 (MUST) [tool]** A number or string whose meaning the line itself doesn't show gets a name. `0`, `1`, an index, a Tailwind class and the example values of a test need none. By hand: strings, numbers that aren't compared, and TypeScript.
 - **GEN-9 (SHOULD)** Prefer pure functions and immutable data. Push side effects (I/O, time, randomness, network) to the edges.
 - **GEN-10 (MUST)** No secrets, tokens, or credentials in code, tests, fixtures or logs. Use environment variables or a secret manager.
 - **GEN-11 (SHOULD)** A source file over ~300 lines (a test file: ~500) or a function over ~40 (a React component with its markup: ~80) is split, or says at its top why it belongs together.
@@ -110,20 +110,20 @@ The aim is code that a person or an agent can find by searching, understand from
 - **PY-1 (MUST) [tool]** Target Python 3.13. Use modern syntax: `list[str]`, `X | None`, `match` where it reads better, `type` aliases.
 - **PY-2 (MUST) [tool]** Full type hints on all functions, methods and class attributes. mypy `--strict` passes; a `# type: ignore` or `# noqa` names its code and its reason.
 - **PY-3 (MUST) [tool]** `ruff check` and `ruff format` pass.
-- **PY-4 (MUST)** No `Any` in public signatures. Use `Protocol`, generics, `TypedDict` or a Pydantic model.
+- **PY-4 (MUST) [tool]** No `Any` in public signatures. Use `Protocol`, generics, `TypedDict` or a Pydantic model. By hand: `Any` as a field or inside a type (`dict[str, Any]`), and in tests.
 - **PY-5 (MUST)** In an adapter, Pydantic v2 models for data crossing the boundary (API request/response, a Provider's reply, config via `pydantic-settings`). The domain and the application import no Pydantic: what a Model wrote is parsed there into typed values. Plain `@dataclass(frozen=True)` for internal value objects; a mutable dataclass (a record filled in step by step) also sets `slots=True`, so a misspelt field is an error. `slots=True` is optional on frozen ones (ADR-0033).
 - **PY-6 (MUST) [tool]** Never use mutable default arguments (`def f(x=[])`).
-- **PY-7 (MUST)** Catch specific exceptions. `except Exception` stands only at a fault boundary (one Game, one request, one worker poll) that logs it with its traceback. A new exception keeps its cause (`raise ... from err`); `from None` only when the cause would tell the reader nothing.
+- **PY-7 (MUST) [tool]** Catch specific exceptions. `except Exception` stands only at a fault boundary (one Game, one request, one worker poll) that logs it with its traceback. A new exception keeps its cause (`raise ... from err`); `from None` only when the cause would tell the reader nothing. By hand: how narrow the caught type is, whether a broad one stands at a fault boundary, and `from None`.
 - **PY-8 (SHOULD)** Define domain exceptions named in domain words (`class NoSuchGame(LookupError)`, no `Error` suffix needed) and map them to HTTP errors in one place, not inside business logic.
 - **PY-9 (MUST)** Async correctness: no blocking calls (`requests`, `time.sleep`, sync DB drivers, heavy CPU work) inside `async def`. Use async clients (`httpx.AsyncClient`) or `anyio.to_thread.run_sync`. A route that only calls the synchronous repositories is a plain `def`: FastAPI runs it in a thread.
 - **PY-10 (SHOULD)** Write async code against anyio (ADR-0015): an anyio task group for concurrent tasks, not a bare `gather` with unhandled failures. Set timeouts on every network call. Never swallow a cancellation.
 - **PY-11 (SHOULD)** Use dependency injection (FastAPI `Depends` or constructor arguments), not module-level globals or singletons, for DB sessions, clients and settings.
 - **PY-12 (SHOULD)** Route handlers are thin: validate input, call a service function, return the response. Business logic lives in a service/domain layer with no framework imports.
-- **PY-13 (MUST) [tool]** Use `logging` (`observability.py` writes it as JSON) with a module logger (`logger = logging.getLogger(__name__)`), never `print`, except in a command that is run by hand. By hand: the message is a fixed sentence, and what varies goes in `extra={...}`.
+- **PY-13 (MUST) [tool]** Use `logging` (`observability.py` writes it as JSON) with a module logger (`logger = logging.getLogger(__name__)`), never `print`, except in a command that is run by hand. The message is a fixed sentence; what varies goes in `extra={...}` or in a `%s` argument. By hand: a message that is itself a variable.
 - **PY-14 (SHOULD) [tool]** Use `pathlib` over `os.path` and f-strings over `%`/`.format`. By hand: a context manager for anything that must be closed.
 - **PY-15 (MUST)** Dependencies are pinned through the lock file (`uv.lock`, `package-lock.json`). New dependencies need a reason in the PR.
-- **PY-16 (SHOULD)** The type says what is allowed: a closed set of values is a `StrEnum` or a `Literal`, not `str`; a value with several shapes is a union of frozen dataclasses, not one class with optional fields. A `match` over either names every case or ends in `assert_never`.
-- **PY-17 (SHOULD)** A `bool` parameter is keyword-only, so that the call says what `True` means.
+- **PY-16 (SHOULD) [tool]** The type says what is allowed: a closed set of values is a `StrEnum` or a `Literal`, not `str`; a value with several shapes is a union of frozen dataclasses, not one class with optional fields. A `match` over either names every case or ends in `assert_never`. By hand: the choice of type, and a `case _` that hides a missing case.
+- **PY-17 (SHOULD) [tool]** A `bool` parameter is keyword-only, so that the call says what `True` means. By hand: a dataclass field, and a `bool` behind an alias (`chess.Color`).
 
 ## 6. API & data
 
@@ -169,7 +169,7 @@ The aim is code that a person or an agent can find by searching, understand from
 - **TOOL-1 (MUST) [tool]** CI is green: lint (ESLint + `typescript-eslint` `strictTypeChecked`, Ruff), format (Prettier, Ruff format), type check (`tsc`, mypy), tests.
 - **TOOL-2 (MUST)** Don't disable a lint rule for a whole file. A disable for one line names the rule and gives the reason.
 - **TOOL-3 (SHOULD)** Commits follow Conventional Commits (`feat:`, `fix:`, `refactor:`...). A PR does one thing; refactors are separate from behaviour changes.
-- **TOOL-4 (SHOULD)** A Python module starts with a docstring that says what it is for. A public function, class or constant has one when its name and types don't tell a caller everything: units, `None`, side effects, what it raises. Architectural decisions go into ADRs.
+- **TOOL-4 (SHOULD) [tool]** A Python module starts with a docstring that says what it is for. A public function, class or constant has one when its name and types don't tell a caller everything: units, `None`, side effects, what it raises. Architectural decisions go into ADRs. By hand: all but a module's docstring, and that of a package's `__init__.py`.
 
 ---
 

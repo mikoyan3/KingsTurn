@@ -47,7 +47,12 @@ from kingsturn.domain.harness import TurnSituation, render_turn_message
 from kingsturn.domain.lineup import LINEUP, LineupModel
 from kingsturn.domain.pricing import CURRENT_PRICE_TABLE
 from kingsturn.domain.sides import side_name
-from kingsturn.domain.text_tool_calls import MalformedBlock, TextToolCall, parse_reply
+from kingsturn.domain.text_tool_calls import (
+    MalformedBlock,
+    NoToolCall,
+    TextToolCall,
+    parse_reply,
+)
 from kingsturn.domain.tools import SUBMIT_MOVE as SUBMIT_MOVE_TOOL_NAME
 
 SUBMIT_MOVE = FunctionDefinition(
@@ -180,8 +185,19 @@ async def check_model(client: ModelClient, model: LineupModel, record: Path | No
         # E.g. the sign-in expired mid-run: the results so far are still printed.
         result.native_tool_call = f"no access ({error})"[:MAX_CELL_CHARS]
 
+    result.text_protocol = await _text_probe_outcome(client, model, budget, result, record)
+
+    if native_works:
+        result.native_two_tools = await _two_tools_outcome(client, model, budget, result, record)
+    return result
+
+
+async def _text_probe_outcome(
+    client: ModelClient, model: LineupModel, budget: int, result: CheckResult, record: Path | None
+) -> str:
+    """Whether the deployment can ask for a Tool under the ``text`` protocol."""
     try:
-        texted = await client.complete(
+        response = await client.complete(
             ModelRequest(
                 model=model.deployment,
                 messages=(
@@ -192,24 +208,20 @@ async def check_model(client: ModelClient, model: LineupModel, record: Path | No
                 stop=STOP_SEQUENCES,
             )
         )
-        _count(result, model, texted)
-        _record(record, f"{model.deployment}-text", texted.raw_response)
-        result.text_protocol = _text_outcome(texted)[:MAX_TEXT_CELL_CHARS]
+        _count(result, model, response)
+        _record(record, f"{model.deployment}-text", response.raw_response)
+        return _text_outcome(response)[:MAX_TEXT_CELL_CHARS]
     except MalformedResponse as error:
         # A kind of ``ModelRequestRejected``, but the Provider answered 200: nothing was refused.
         _record(record, f"{model.deployment}-text-unreadable", error.raw_response)
-        result.text_protocol = f"unreadable reply ({error})"[:MAX_TEXT_CELL_CHARS]
+        return f"unreadable reply ({error})"[:MAX_TEXT_CELL_CHARS]
     except ModelRequestRejected as error:
         _record(record, f"{model.deployment}-text-rejected", error.raw_response)
-        result.text_protocol = f"rejected ({error})"[:MAX_TEXT_CELL_CHARS]
+        return f"rejected ({error})"[:MAX_TEXT_CELL_CHARS]
     except ProviderUnavailable as error:
-        result.text_protocol = f"provider unavailable ({error})"[:MAX_TEXT_CELL_CHARS]
+        return f"provider unavailable ({error})"[:MAX_TEXT_CELL_CHARS]
     except ModelClientNotConfigured as error:
-        result.text_protocol = f"no access ({error})"[:MAX_TEXT_CELL_CHARS]
-
-    if native_works:
-        result.native_two_tools = await _two_tools_outcome(client, model, budget, result, record)
-    return result
+        return f"no access ({error})"[:MAX_TEXT_CELL_CHARS]
 
 
 async def _two_tools_outcome(
@@ -250,7 +262,8 @@ def _text_outcome(response: ModelResponse) -> str:
             return f"accepted, well-formed block: {name}({arguments})"
         case MalformedBlock(reason=reason):
             return f"accepted, malformed block: {reason}"
-    return f"accepted, no block (finish reason: {response.finish_reason})"
+        case NoToolCall():
+            return f"accepted, no block (finish reason: {response.finish_reason})"
 
 
 def _start_position_turn_message() -> str:

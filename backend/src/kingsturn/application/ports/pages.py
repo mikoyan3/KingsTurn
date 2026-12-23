@@ -6,5 +6,5 @@ order, so the pages read one after another serve every item exactly once.
 """
 
 
-class UnknownCursor(LookupError):  # noqa: N818 - domain wording
+class UnknownCursor(LookupError):
     """The ``after`` id names no item of the list, so where the page starts is unknown."""

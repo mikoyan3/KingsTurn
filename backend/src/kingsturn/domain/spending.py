@@ -108,7 +108,7 @@ def cost_per_move(spend_usd: Decimal, moves: int, unpriced_model_calls: int) -> 
         return None
     per_move = (spend_usd / moves).quantize(COST_PRECISION, rounding=ROUND_HALF_UP)
     # A zero at that scale prints as "0E-10": served as a JSON string, it must read "0".
-    return per_move if per_move else Decimal(0)
+    return per_move or Decimal(0)
 
 
 def _usd(amount: Decimal) -> str:

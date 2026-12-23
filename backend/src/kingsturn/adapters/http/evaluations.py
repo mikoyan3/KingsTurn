@@ -3,6 +3,7 @@
 from datetime import datetime
 from uuid import UUID
 
+import chess
 from anyio import to_thread
 from fastapi import APIRouter, Request, Response, status
 from pydantic import BaseModel, Field
@@ -155,8 +156,8 @@ class EvaluationSetResponse(BaseModel):
             metric_definitions_version=evaluation.metric_definitions_version,
             evaluated_at=evaluation.evaluated_at,
             totals=EvaluationTotalsResponse(
-                white=TotalsResponse.of(evaluation.totals(True)),
-                black=TotalsResponse.of(evaluation.totals(False)),
+                white=TotalsResponse.of(evaluation.totals(chess.WHITE)),
+                black=TotalsResponse.of(evaluation.totals(chess.BLACK)),
                 game=TotalsResponse.of(evaluation.totals()),
             ),
             moves=[EvaluatedMoveResponse.of(move) for move in evaluation.moves],

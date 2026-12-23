@@ -79,11 +79,12 @@ def schedule_round_robin(
 
     Every pairing starts from the same positions, so pairings are compared on equal terms.
     """
-    if len(agents) < 2:
+    pairings = list(combinations(agents, 2))
+    if not pairings:
         raise ValueError("A round-robin needs at least two Agents.")
     return [
         seats
-        for first, second in combinations(agents, 2)
+        for first, second in pairings
         for seats in schedule_game_pairs(experiment_id, first, second, suite, pairs=pairs)
     ]
 

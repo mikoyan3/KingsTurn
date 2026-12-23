@@ -31,6 +31,7 @@ from kingsturn.application.ports.model_client import (
     ModelResponse,
     SystemMessage,
     TokenUsage,
+    ToolResultMessage,
     UserMessage,
 )
 from kingsturn.application.text_protocol import INSTRUCTIONS, STOP_SEQUENCES
@@ -76,10 +77,14 @@ TOOL_SET = "calculate"
 ANSWERS = (
     # As a Provider returns them under the ``text`` protocol: generation stopped at the stop
     # sequence, which is not part of the content.
-    "Let me see every legal move first.\n"
-    '<tool_call>\n{"name": "get_legal_moves", "arguments": {}}\n',
-    "Nxe5 looks strong. Let me check it.\n"
-    '<tool_call>\n{"name": "try_move", "arguments": {"move": "Nxe5"}}\n',
+    (
+        "Let me see every legal move first.\n"
+        '<tool_call>\n{"name": "get_legal_moves", "arguments": {}}\n'
+    ),
+    (
+        "Nxe5 looks strong. Let me check it.\n"
+        '<tool_call>\n{"name": "try_move", "arguments": {"move": "Nxe5"}}\n'
+    ),
     '<tool_call>\n{"name": "submit_move", "arguments": {"move": "Nxe5"}}\n',
 )
 """The Model's three answers: the only scripted texts (research design §34.1)."""
@@ -95,7 +100,7 @@ _TOTAL_DECIMALS = 1
 Facts = dict[str, Any]
 
 
-class RecordedLinesMismatch(Exception):  # noqa: N818 - says what is wrong, like the domain's
+class RecordedLinesMismatch(Exception):
     """The recorded lines do not fit the Game: another position, an illegal move, other settings."""
 
 
@@ -244,7 +249,8 @@ def _content(message: Message) -> str:
             return content
         case AssistantMessage(content=content):
             return content or ""
-    raise ValueError(f"Not a message of the text protocol: {message!r}")
+        case ToolResultMessage():
+            raise ValueError(f"Not a message of the text protocol: {message!r}")
 
 
 def _message(message: Message) -> Facts:

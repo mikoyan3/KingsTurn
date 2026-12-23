@@ -95,7 +95,13 @@ def test_the_lineup_is_served_with_its_check_results_and_verified_prices() -> No
 
 def test_a_model_without_a_price_or_a_check_result_is_served_with_nulls() -> None:
     unchecked = LineupModel(
-        "new-model", "Mistral Large", "Mistral", "Mistral", True, (ToolCallProtocol.TEXT,), None
+        "new-model",
+        "Mistral Large",
+        "Mistral",
+        "Mistral",
+        (ToolCallProtocol.TEXT,),
+        None,
+        reasoning=True,
     )
     verified = PriceTable(version="v9", verified=True, prices={})
 
@@ -117,7 +123,13 @@ def test_a_model_without_a_price_or_a_check_result_is_served_with_nulls() -> Non
 
 def test_a_verified_price_with_its_own_reasoning_price_is_served_as_verified() -> None:
     model = LineupModel(
-        "priced", "Priced", "Priced", "OpenAI", True, (ToolCallProtocol.NATIVE,), None
+        "priced",
+        "Priced",
+        "Priced",
+        "OpenAI",
+        (ToolCallProtocol.NATIVE,),
+        None,
+        reasoning=True,
     )
     table = PriceTable(
         version="v2",
