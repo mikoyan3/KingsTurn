@@ -28,7 +28,8 @@ owner approved. `CODING_STANDARDS.md` now loads in every session. `CLAUDE.md` sa
 when Claude merges. The standards name only tools the project uses and agree with the ADRs and the code. ADR-0004 and
 ADR-0030 got amendments, because there it was the ADR that had fallen behind. The superpowers and design plugins are off.
 Small facts are right again: a bachelor's thesis, machines with `winget`, no Games against engines, and no milestones or
-releases, since none was ever made.
+releases, since none was ever made. `APPLIED.md` and `PROMPT.md` in the repository root hand the state over to the
+owner's second machine, where the same audit, work on the standards and a review of the whole codebase come next.
 
 **Why this way:** the decisions are research design §35. Every change was first written as a copy outside the repository,
 with its reason and its evidence, and nothing was applied until the owner had answered nine questions about them. The
