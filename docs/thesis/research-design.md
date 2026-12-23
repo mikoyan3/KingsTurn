@@ -2588,3 +2588,37 @@ one line says they are the same).
 **What to watch:** the times come from two tickets, both built on Opus 5.5. If loading the standards works, the standards
 review should have less to report. In #293 it found three MUST rules broken, in six places. Each ticket's journal entry
 now notes its number, so the next ones can be compared with that.
+
+## 36. Coding standards that an agent can follow and a tool can check
+
+**Status:** decided on 2026-12-23 (#321). The rules are in [`CODING_STANDARDS.md`](../../CODING_STANDARDS.md); this section
+says why they changed.
+
+**Question:** since §35 the standards load in every session, so each line costs context every time, and a rule that only a
+reader can check is checked only when somebody looks. Which rules earn their place, and what makes code easy to change for
+an agent that sees a few files at a time?
+
+**Decision:**
+
+- **A rule that a tool can check goes to the tool,** and the text says `[tool]`. ESLint now refuses a forgotten case of a
+  union, a default export, a `fetch` outside the API client, raw HTML and debug output. Ruff now refuses naive datetimes,
+  commented-out code, private access, an f-string as a log message and a `TODO` without an issue. Today's code obeyed all
+  of them. Rules that older code still breaks are switched on in the review of the whole codebase.
+- **Six new rules, each about finding or reading code with little context:** names that a text search finds (GEN-13), one
+  way to do each thing, with a table that names it (GEN-14), Python types that say what is allowed (PY-16), a boolean that
+  is named at the call (PY-17), errors that say what to do next (ERR-6), and expected values that are not computed by the
+  code under test (TEST-8).
+- **Rules became checkable.** GEN-8 says which numbers need no name, GEN-11 gives a size for tests and for components,
+  PY-7 says where a broad `except` may stand, and R-3 says what an effect is for instead of what it is not for.
+- **Two rules retired:** TS-8 is part of TS-3, and SEC-4 covered tokens in the browser, which KingsTurn does not have.
+
+**Why:** in the eight standards reviews saved on the owner's second machine, the hard findings were mostly the same three:
+an unsafe cast (TS-3) and an unnamed value (GEN-8) in four reviews each, unused code (GEN-6) in three. All three can be
+found by a tool, at least in part. ARCH-2 asked for folders by feature everywhere, although the backend is organised by
+layer on purpose (ADR-0002), so a MUST was broken by design.
+
+**Rejected:** a lint limit on the length of files and functions (36 components and functions are over 60 lines, mostly
+markup, so the limit would teach people to write disables); a docstring on every public function (54 would get one that
+repeats the name); forbidding unnamed numbers in the frontend by lint (261 places, nearly all of them drawing coordinates).
+
+**What to watch:** the number of MUST rules the standards review finds per ticket (§35).

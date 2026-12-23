@@ -19,6 +19,31 @@ rules the standards review found broken.
 
 ---
 
+## 2026-12-23 — Coding standards an agent can follow and a tool can check (#321)
+
+**Built:** a new version of `CODING_STANDARDS.md` and the lint rules that go with it. Each rule was read with two
+questions: can a reviewer point at a line that breaks it, and could a tool do that instead? Six rules are new, two are
+retired, and a table names the one way to do each common thing.
+
+**Why this way:** research design §36. Before a rule was written, the candidate lint rule ran over the whole codebase and
+the hits were counted, so the text follows what the code does and what a tool finds. Rules the code already obeyed are
+switched on here; the others follow in the review of the whole codebase, so that `main` stays green.
+
+**Surprises / problems:**
+
+- **The code is cleaner than expected.** Fourteen groups of Ruff rules found nothing at all in 226 files, and the
+  strictest rule against casts finds 27 places in the whole frontend.
+- **A MUST was broken by design.** ARCH-2 asked for folders by feature everywhere, while the backend is organised by layer
+  because ADR-0002 says so.
+- **One test has to break a rule.** `turn.test.ts` leaves out a case on purpose, to prove that the compiler notices.
+
+**AI-assisted development notes:** Claude Opus 5.6, against the current documentation of typescript-eslint, React,
+FastAPI, Pydantic, Ruff and anyio. The five lint tests failed first, each because its rule was off.
+
+**Open questions:** none.
+
+---
+
 ## 2026-12-23 — The same audit on the second machine (#319)
 
 **Built:** the audit of #317 repeated where the first one could not look: the second machine's settings and plugins, and
