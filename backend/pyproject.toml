@@ -41,7 +41,18 @@ target-version = "py313"
 src = ["src", "tests"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "SIM", "N", "RUF", "ASYNC", "S", "PT", "C4", "RET", "T20"]
+select = [
+    "E", "F", "W", "I", "B", "UP", "SIM", "N", "RUF", "ASYNC", "S", "PT", "C4", "RET", "PIE", "RSE",
+    "PLE", "PLW",
+    "T10", "T20", "ERA",  # no debug output or commented-out code (GEN-7)
+    "TD003",              # a TODO links to its issue (GEN-12)
+    "SLF",                # nobody reaches into another object's private members (ARCH-1)
+    "PGH",                # a suppression names its code (PY-2)
+    "FAST",               # dependencies are typed with Annotated (PY-11)
+    "LOG", "G",           # a log message is a fixed sentence, the rest goes in `extra` (PY-13)
+    "PTH",                # pathlib (PY-14)
+    "DTZ",                # every datetime is aware (API-7)
+]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "T20"]

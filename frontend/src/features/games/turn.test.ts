@@ -8,6 +8,7 @@ import type { Turn } from './api/game.ts'
 describe('Turn (TS-5, TS-6)', () => {
   it('makes a switch that leaves out a Turn outcome a compile error', () => {
     function label(turn: Turn): string {
+      // eslint-disable-next-line @typescript-eslint/switch-exhaustiveness-check -- the missing case is the test
       switch (turn.outcome) {
         case 'move':
           return turn.move_san

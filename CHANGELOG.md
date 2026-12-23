@@ -592,6 +592,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- The coding standards (#321, research design §36). Six new rules are about finding and reading code with little context
+  (GEN-13, GEN-14, PY-16, PY-17, ERR-6, TEST-8), a table names the one way to do each common thing, and TS-8 and SEC-4
+  are retired. More rules are checked by ESLint and Ruff instead of by a reader: a forgotten case of a union, a default
+  export, a `fetch` outside the API client, raw HTML, debug output, naive datetimes, commented-out code, private access
+  and log messages built from pieces.
 - The superpowers and design plugins are now off for this project also when they come with the claude.ai account
   (#319). The setup guide explains where a plugin can come from, and the note on reading issues names the right cause.
 - How Claude Code works in this repository (#317, research design §35). `CLAUDE.md` now loads `CODING_STANDARDS.md` in

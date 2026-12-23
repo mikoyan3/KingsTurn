@@ -87,3 +87,61 @@ describe('type-aware lint (TS-13)', { timeout: 30_000 }, () => {
     expect(rules).toContain('@typescript-eslint/no-floating-promises')
   })
 })
+
+describe('rules the standards leave to the linter', { timeout: 30_000 }, () => {
+  it('rejects a switch that forgets a member of its union (TS-6)', async () => {
+    const rules = await lintAt(
+      'src/features/games/Example.ts',
+      "export function isOver(status: 'running' | 'finished'): boolean | undefined {\n" +
+        '  switch (status) {\n' +
+        "    case 'finished':\n" +
+        '      return true\n' +
+        '  }\n' +
+        '  return undefined\n' +
+        '}\n',
+    )
+
+    expect(rules).toContain('@typescript-eslint/switch-exhaustiveness-check')
+  })
+
+  it('rejects a default export (TS-12)', async () => {
+    const rules = await lintAt('src/features/games/Example.ts', 'export default 1\n')
+
+    expect(rules).toContain('no-restricted-exports')
+  })
+
+  it('rejects a fetch outside the API client (R-4)', async () => {
+    const rules = await lintAt(
+      'src/features/games/Example.ts',
+      "export const games = (): Promise<Response> => fetch('/api/games')\n",
+    )
+
+    expect(rules).toContain('no-restricted-globals')
+  })
+
+  it('rejects a fetch through the global object (R-4)', async () => {
+    const rules = await lintAt(
+      'src/features/games/Example.ts',
+      "export const games = (): Promise<Response> => window.fetch('/api/games')\n",
+    )
+
+    expect(rules).toContain('no-restricted-globals')
+  })
+
+  it('rejects dangerouslySetInnerHTML (R-15)', async () => {
+    const rules = await lintAt(
+      'src/features/games/components/Example.tsx',
+      'export function Example({ html }: { html: string }) {\n' +
+        '  return <p dangerouslySetInnerHTML={{ __html: html }} />\n' +
+        '}\n',
+    )
+
+    expect(rules).toContain('no-restricted-syntax')
+  })
+
+  it('rejects debug output left behind (GEN-7)', async () => {
+    const rules = await lintAt('src/features/games/Example.ts', "console.log('here')\n")
+
+    expect(rules).toContain('no-console')
+  })
+})
