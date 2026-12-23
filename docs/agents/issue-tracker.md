@@ -14,11 +14,10 @@ Use the `gh` CLI for all operations. Helper scripts live in `scripts/gh/` (run w
 - **Create an issue**: `gh issue create --title "..." --body-file <file> --label "..."`.
 - **Read an issue**: `gh issue view <number> --json title,body,state,labels,comments`. Plain
   `gh issue view` has printed nothing in agent sessions; `--json` output is reliable.
-- **List issues**: `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` with `--label` / `--state` / `--milestone` filters.
+- **List issues**: `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` with `--label` / `--state` filters.
 - **Comment**: `gh issue comment <number> --body "..."`
 - **Labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`. Label set: `.github/labels.json` (sync with `uv run scripts/gh/sync_labels.py`).
 - **Close**: `gh issue close <number> --comment "..."` — normally done by merging a PR containing `Closes #<number>`.
-- **Milestones** = development phases. `gh issue edit <n> --milestone "<phase name>"`.
 
 Infer the repo from `git remote -v`; `gh` does this automatically inside the clone.
 
@@ -46,7 +45,7 @@ Create a GitHub issue.
 
 ## When a skill says "fetch the relevant ticket"
 
-Run `gh issue view <number> --comments`.
+Read it as in **Read an issue** above.
 
 ## Task graph operations (used by `/to-tickets`, `/wayfinder`, orchestration)
 
@@ -67,7 +66,9 @@ Run `gh issue view <number> --comments`.
   (`gh workflow run issue-graph.yml`, or locally `uv run scripts/gh/graph.py <n> --update`). Colours:
   green done (closed), blue in progress (assigned — so **claim a ticket by assigning it**), orange ready
   (unblocked and `ready-for-agent`), grey dashed blocked, white todo. Arrows run from blocker to blocked.
-  A parent that is split into sub-issues loses `ready-for-agent`, so no worker takes the whole parent.
+  **Right after `/to-tickets` publishes the tickets**, add `task-graph` to the parent and remove its
+  `ready-for-agent`, so no worker takes the whole parent. These two labels are the exception to that
+  skill's "do not modify any parent issue".
 - **Claim**: `gh issue edit <n> --add-assignee @me` — the worker's first write, so two agents never take the same ticket.
 - **Resolve**: merge the PR (`Closes #n`). For decision tickets: `gh issue comment <n> --body "<answer>"`, then `gh issue close <n>`.
 

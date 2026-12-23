@@ -34,3 +34,8 @@ goal. The workflow should be visible in GitHub and leave a traceable history for
 
 - Requires the `gh` CLI authenticated with `repo` and `project` scopes.
 - Ticket quality determines agent output quality: tickets need acceptance criteria and blocking edges.
+
+## Amendment (2026-12-23, #317): a phase is a spec, not a milestone
+
+In 317 issues and pull requests no milestone was ever created. A phase is a spec issue with its tickets, and
+the live graph in the spec shows how far it is. The workflow guide no longer mentions milestones.

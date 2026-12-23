@@ -7,23 +7,29 @@ description: Conventions for building KingsTurn frontend UI with shadcn/ui, Tail
 
 Stack (ADR-0014): **shadcn/ui** (Radix primitives + Tailwind CSS), **TanStack Query** for server state,
 **TanStack Table** for tables, **Recharts** via shadcn's chart components, **react-chessboard** (MIT).
-Product decisions: `docs/thesis/product-design.md`. Vocabulary: `CONTEXT.md` (use its terms in code,
-API and docs: Experiment, Agent, Harness version, Turn, Strike…; on screen see "Words on screen").
+Product decisions: `docs/thesis/product-design.md`, and research design §33 for look and words, which is newer
+and wins over it. Where this file differs from them, they win; correct this file in the same PR.
+Vocabulary: `CONTEXT.md` (use its terms in code, API and docs: Experiment, Agent, Harness version, Turn,
+Strike…; on screen see "Words on screen").
 
-**Redesign agreed on 2026-12-10:** where this file differs from product design §11 (words on screen, theme,
-fonts, board arrows, Results views), §11 wins. Update the rule here in the PR that builds the change.
-
-## Words on screen (product design §11, §11.15)
+## Words on screen (product design §11, §11.15; research design §33.3)
 
 The reader has basic chess and AI knowledge. Plain words come first; the exact term is one focus or tap away.
 
 - **A Harness version is an "AI setup" on screen** (page name, headings, labels, options, messages). Code,
   routes (`/harnesses`), the API and the thesis keep "Harness version".
 - **An Agent is shown as its Model and setup** ("gpt-4.1-mini · baseline v1"), not by its stored name alone.
+- **Sentence case:** a capital only at the start of a heading, label, button or sentence. Glossary terms are
+  lower case inside a sentence on screen: "6 of 10 games played", "3 turns behind the real game", "Your
+  experiments", "Stop after the current game". Names keep their spelling: Model names, AI setup names,
+  "KingsTurn".
+- Use Final mix's words where it has them: "Watch the game", "See the match", "illegal try", "The referee is
+  reviewing the game".
 - Other `CONTEXT.md` terms stay where a reader can follow them (Experiment, Game pair, Spending cap, Opening
   suite, Price table, Tier). Where a plain word replaces one, wrap it in `Term`
-  (`shared/components/Term.tsx`): `<Term exact="Tool-call protocol" note="…">How it asks for Tools</Term>`.
-  Its tooltip opens on keyboard focus, mouse hover and tap; never use a hover-only tooltip or a `title` for a
+  (`shared/components/Term.tsx`): `<Term exact="Tool-call protocol" note="…">How it asks for tools</Term>`;
+  "illegal try" opens "Exact term: Illegal move attempt". A lower-cased term ("game" for Game) needs none.
+  The tooltip opens on keyboard focus, mouse hover and tap; never use a hover-only tooltip or a `title` for a
   term. A sorting column heading is a button already, so it cannot hold a `Term`.
 - **States say what to do next.** Loading: `role="status"`, "Loading the …". Error: `LoadError`
   (`shared/components/LoadError.tsx`): "… could not be loaded[: reason]. Check that the API is running, then
@@ -33,6 +39,8 @@ The reader has basic chess and AI knowledge. Plain words come first; the exact t
 - **Money before spending:** any form that creates or queues Games shows the estimate against both Spending
   caps and what each has spent (`EstimateLine`) before its button is pressed.
 - Raw data and real names (Tools, deployments, JSON) sit behind "Technical details" or in a `Term`.
+- Code, the API, tests' fixtures, the docs and the thesis keep the capitals and terms of `CONTEXT.md`. Tests
+  query the words the screen shows.
 
 ## Layout: feature folders
 
@@ -115,8 +123,8 @@ Rules:
   (`omit` / `extend` / `unwrap`, as `features/games/api/game.ts` does for Game and Turn), and switch
   over it with `unreachable()` (`@/shared/lib/unreachable.ts`) in the `default` branch. Fixtures stay
   typed by the generated response types: they are what the API sends.
-- Forms validate with the generated request schema (`zNewHarnessVersionRequest.safeParse`) before
-  sending, and keep a number field's text so that an empty field is an error, never `0`.
+- Forms validate before sending, as R-11 of the coding standards says; `features/harness-versions/draft.ts` is an
+  example.
 - In-progress Games are polled: `refetchInterval` 2000–3000 ms while the Game is running, off when it
   has ended (product design §3).
 
@@ -190,20 +198,15 @@ Rules:
 - Keyboard: ← / → step through moves in the Game viewer. Every interactive element is reachable by
   keyboard and has a visible focus ring.
 - Meet WCAG 2.1 AA contrast. Never rely on colour alone: move classes always show their symbol.
-- Run `design:accessibility-review` on new screens.
 
-## Words on screen
+## Look at it before you show it
 
-- **Sentence case** (research design §33.3): a capital only at the start of a heading, label, button or
-  sentence. Glossary terms are lower case inside a sentence on screen: "6 of 10 games played", "3 turns behind
-  the real game", "Your experiments", "Stop after the current game". Names keep their spelling: Model names,
-  AI setup names, "KingsTurn".
-- Use Final mix's words where it has them: "Watch the game", "See the match", "illegal try", "The referee is
-  reviewing the game".
-- Where a plain word replaces a glossary term, wrap it in `Term` with the exact term ("illegal try" opens
-  "Exact term: Illegal move attempt"). A lower-cased term ("game" for Game) needs no `Term`.
-- Code, the API, tests' fixtures, the docs and the thesis keep the capitals and terms of `CONTEXT.md`. Tests
-  query the words the screen shows.
+1. Open the changed screen in the browser in both themes, at a laptop size and at the smallest window it
+   supports, beside its reference picture when it has one. Use it the way a reader would: click, step, drag,
+   Tab. Fix what you see.
+2. For a new screen, or a new picture in the How it works scene, give the screenshots and the reference to
+   one fresh subagent and ask it to criticise them like a picky designer. Fix what you agree with.
+3. Two rounds at most. Then show the owner, and say what still differs from the reference.
 
 ## Formats
 
@@ -214,13 +217,13 @@ Rules:
 ## Other skills
 
 - `frontend-design` or `ui-ux-pro-max`: visual direction for a new screen.
-- `design:ux-copy`: button labels, empty states, error messages.
 - `dataviz`: before any new chart.
 
 ## Theme (product design §9 and §11)
 
-The reference look is "Final mix" in `docs/thesis/prototypes/2026-12-ui-redesign.html`. Where it
-differs from the docs, the docs win.
+The reference look is "Final mix" in `docs/thesis/prototypes/2026-12-ui-redesign.html`. It wins on look and
+words, except for what research design §33 keeps, such as the app's own text and control sizes (§33.4).
+Behaviour follows the docs.
 
 - **Switching:** the app opens dark; the reader chooses light, dark or system with the switch in the
   top bar (`src/app/theme/`). Dark tokens apply under the `dark` class on `<html>`, so write `dark:`

@@ -12,9 +12,57 @@ Entry template:
 **Built:** …
 **Why this way:** …
 **Surprises / problems:** …
-**AI-assisted development notes:** which skills/agents were used, what worked, what needed correction.
+**AI-assisted development notes:** which skills/agents were used, what worked, what needed correction, how many MUST
+rules the standards review found broken.
 **Open questions:** …
 ```
+
+---
+
+## 2026-12-23 — The instructions Claude Code reads, checked for Opus 5.6 (#317)
+
+**Built:** an audit of everything that steers Claude Code in this repository (`CLAUDE.md`, the coding standards,
+`docs/agents/`, the guides, the `kingsturn-ui` skill, the plugins and the Matt Pocock skills in use), with
+[the guide for Opus 5.6](https://claude.dev/blog/getting-the-most-out-of-opus-5-6/) as the yardstick, and the changes the
+owner approved. `CODING_STANDARDS.md` now loads in every session. `CLAUDE.md` says how much to check, in what order, and
+when Claude merges. The standards name only tools the project uses and agree with the ADRs and the code. ADR-0004 and
+ADR-0030 got amendments, because there it was the ADR that had fallen behind. The superpowers and design plugins are off.
+Small facts are right again: a bachelor's thesis, machines with `winget`, no Games against engines, and no milestones or
+releases, since none was ever made. `APPLIED.md` and `PROMPT.md` in the repository root hand the state over to the
+owner's second machine, where the same audit, work on the standards and a review of the whole codebase come next.
+
+**Why this way:** the decisions are research design §35. Every change was first written as a copy outside the repository,
+with its reason and its evidence, and nothing was applied until the owner had answered nine questions about them. The
+saved sessions were the best evidence. They show when the full check ran, what each review found and how long finished
+work waited, which no document says.
+
+**Surprises / problems:**
+
+- **Nobody had told the author to read the standards.** A broken MUST blocks the merge and the review cites the rules by
+  ID, but no instruction said to open the file before writing code. The retrospective of 2026-12-08 had found that prose
+  in a loaded file is weaker than a check that runs by itself. Prose in a file that is not loaded is weaker still.
+- **The written rule was ahead of the skill.** Rule 9 already said that Claude merges on green, but `/implement` ends at
+  a commit, so finished work waited for a message all the same.
+- **Drift is quick.** Within three weeks one guide recommended a plugin another guide advised against, SEC-1 asked for
+  something ADR-0013 had decided against, and a line the roast of 2026-12-04 had marked as wrong was still there. The
+  `kingsturn-ui` skill still said that the docs win over Final mix, ten days after research design §33 had decided the
+  opposite.
+- **The reviews were worth it on a change without code.** The audit had missed that last contradiction and even repeated
+  half of it. The reviews found it, a stale ADR, and a subagent brief that ended somewhere else than `CLAUDE.md`.
+- **A running session keeps the instructions it started with, and so do its subagents.** A subagent asked to quote a rule
+  still had the old `CLAUDE.md`. Only a new session could show that the import works: `/context all` lists both files.
+- **This machine had fallen behind the repository.** The pre-commit hook had never been turned on in this clone. The first
+  commit with it failed, because three.js, which #296 had brought in on the other machine, was not installed here. The
+  browser tests could not run either: Playwright 1.66 wants Chromium build 1259 and only an older one was here. In #293
+  they were skipped for lack of a browser, and one then failed in CI.
+
+**AI-assisted development notes:** Claude Opus 5.6, with the `writing-for-agents` skill and Claude Code's own prompt audit
+as the method. Two claims in the draft were wrong and were caught by measuring again before the owner read them: that
+every ticket pays for two full checks (only #293 did), and that several similar tickets could share one session (#293
+alone filled 396,000 tokens). No MUST rule was found broken, but there is no code in this change.
+
+**Open questions:** does loading the standards lower the number of MUST rules a review finds broken? #293, without it, had
+three, in six places.
 
 ---
 

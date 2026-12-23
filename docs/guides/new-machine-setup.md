@@ -8,9 +8,9 @@ MCP servers. Plan on about 30–45 minutes. Most of that is installers and sign-
 
 | Part of the setup | Where it lives | How the new machine gets it |
 | --- | --- | --- |
-| Project rules, domain language, working context | `CLAUDE.md`, `CONTEXT.md`, `docs/` | `git clone` |
+| Project rules, coding standards, domain language, working context | `CLAUDE.md`, `CODING_STANDARDS.md`, `CONTEXT.md`, `docs/` | `git clone` |
 | Permissions (no reading `.env` or key files; `gh pr create/checks/view` and the CI monitor allowed without a prompt) and "no AI attribution" in commits/PRs | `.claude/settings.json` | `git clone` |
-| Plugins (superpowers, Matt Pocock skills, grill, design, Docker, Azure, UI/UX, Playwright, LSPs…) and their marketplaces | `.claude/settings.json` (`enabledPlugins`, `extraKnownMarketplaces`) | bootstrap script, or the trust prompt |
+| Plugins (Matt Pocock skills, grill, Docker, Azure, UI/UX, Playwright, LSPs…) and their marketplaces | `.claude/settings.json` (`enabledPlugins`, `extraKnownMarketplaces`) | bootstrap script, or the trust prompt |
 | Project skill `kingsturn-ui` | `.claude/skills/` | `git clone` |
 | Hooks: ruff on every edited backend file, a warning on inline-script file edits | `.claude/settings.json` (`hooks`), `.claude/hooks/` | `git clone` (they run through `uv`, so no system Python is needed) |
 | Preview launch configurations for the browser pane | `.claude/launch.json` | `git clone` |
@@ -24,16 +24,17 @@ MCP servers. Plan on about 30–45 minutes. Most of that is installers and sign-
 
 ## 1. Install the base tools (by hand)
 
-The project's Windows machines have no `winget`, so use the official installers:
+With `winget install --exact --id <id>`, or from the official page:
 
-1. **Git for Windows**: <https://git-scm.com/download/win> (defaults are fine; it brings Git Bash).
-2. **Docker Desktop**: <https://www.docker.com/products/docker-desktop/>. Start it once and let it finish
-   setting up WSL 2.
-3. **Node.js LTS**: <https://nodejs.org/>. Needed for the frontend checks, the shadcn MCP server and the
-   language servers behind the LSP plugins.
-4. **Azure CLI**: <https://aka.ms/installazurecliwindows>.
-5. **Claude desktop app**: <https://claude.ai/download>. Sign in with the account you will use on this
-   machine.
+1. **Git for Windows**: `Git.Git`, or <https://git-scm.com/download/win> (defaults are fine; it brings Git
+   Bash).
+2. **Docker Desktop**: `Docker.DockerDesktop`, or <https://www.docker.com/products/docker-desktop/>. Start
+   it once and let it finish setting up WSL 2.
+3. **Node.js LTS**: `OpenJS.NodeJS.LTS`, or <https://nodejs.org/>. Needed for the frontend checks, the
+   shadcn MCP server and the language servers behind the LSP plugins.
+4. **Azure CLI**: `Microsoft.AzureCLI`, or <https://aka.ms/installazurecliwindows>.
+5. **Claude desktop app**: `Anthropic.Claude`, or <https://claude.ai/download>. Sign in with the account
+   you will use on this machine.
 
 ## 2. Clone the repository
 
@@ -80,7 +81,7 @@ Then **open a new terminal** so the PATH changes apply.
 3. Approve the **`shadcn`** MCP server when asked. You can check it later with `/mcp`.
 4. If the plugins do not show up yet, run `/reload-plugins` or start a new session.
 
-Check: typing `/` should list `grill:roast`, `commit-commands:commit`, `tdd` and the `superpowers:*` skills.
+Check: typing `/` should list `grill:roast`, `commit-commands:commit` and `tdd`.
 
 ## 5. Turn on the account-level pieces
 
@@ -93,11 +94,11 @@ the new account's settings, under **Connectors** and **Skills** in claude.ai or 
 | **Microsoft Learn** | Official Azure documentation |
 | Azure MCP (comes with the `azure` plugin; needs `az login`) | Reading and managing Azure resources |
 | Figma, Vercel (optional) | Design work; Vercel is not used for deployment here |
-| Anthropic skills: `docs`, `pdf`, `docx`, `pptx`, `xlsx`, `deep-research`, `doc-coauthoring`, `skill-creator` | Thesis export, the defense deck, literature review |
+| Anthropic skills: `docs`, `pdf`, `docx`, `pptx`, `xlsx`, `deep-research`, `skill-creator` | Thesis export, the defense deck, literature review |
 
 **Do not add from the plugin directory** the plugins that `.claude/settings.json` already installs
-(superpowers, mattpocock-skills, grill, design, docker-skills, ui-ux-pro-max, frontend-design,
-commit-commands, playwright, azure). A second copy loads every skill twice.
+(mattpocock-skills, grill, docker-skills, ui-ux-pro-max, frontend-design, commit-commands, playwright,
+azure). A second copy loads every skill twice.
 
 ## 6. Check that everything works
 

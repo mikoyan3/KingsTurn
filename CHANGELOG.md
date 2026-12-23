@@ -592,6 +592,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- How Claude Code works in this repository (#317, research design §35). `CLAUDE.md` now loads `CODING_STANDARDS.md` in
+  every session, and the standards' checklist is part of the Definition of Done, the pull request template and the
+  subagent brief. `CLAUDE.md` also says how much to check and in what order (both reviews, one round of fixes, one full
+  check, then the push), and that Claude merges on green, except when a change to a screen waits for the owner. A
+  subagent leaves the reviews and the merge to the session that leads it, and lists its failing tests in one line each.
+  The `kingsturn-ui` skill follows research design §33: Final mix wins on look and words. In the standards, SEC-1 now
+  follows ADR-0013, PY-9 and PY-10 follow ADR-0015, and R-11 says what the forms have done since #159 (ADR-0030 is
+  amended); rules for tools the project does not use are gone, and R-13 is retired. A phase is a spec issue, not a
+  milestone (ADR-0004 is amended). The superpowers and design plugins are off for this project.
 - Dependencies (#284): chess (python-chess) 2.0, now the minimum version; FastAPI 0.168, SQLAlchemy 2.1.10, Vite
   8.4.3, jsdom 31.3 and smaller npm updates. The annotated PGN reads as before, and so does every screen. Recharts is
   held at 3.8, because 3.11 changes how the charts look. With python-chess 2.0 a draw by the fifty-move rule can also

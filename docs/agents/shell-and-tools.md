@@ -17,19 +17,27 @@ environment does not tell you by itself.
 
 ## Running checks
 
-- `scripts/check.sh` runs what CI runs, on the host (`--fast` skips the test suites). Run it before a
-  commit; never pipe a check into `tail`/`head` before `&&`, as the pipe hides its exit code.
+- `scripts/check.sh` runs what CI runs, on the host. `CLAUDE.md`, "How much to check", says when. The
+  pre-commit hook runs its `--fast` part (no test suites) at every commit. Never pipe a check into
+  `tail`/`head` before `&&`, as the pipe hides its exit code.
+- Run `npm ci` in `frontend/` after a pull that changed `package-lock.json`, and in every new worktree. With some
+  packages missing, the lint step fails on types it "could not resolve", and so does every commit. With no
+  `node_modules` at all, `check.sh` skips the frontend and still exits 0: a run that says SKIPPED is not the
+  full check.
 - In a linked worktree Git runs hooks with `GIT_DIR` set, and then takes the current directory as the top of the
   work tree. `check.sh` unsets it (#248); a new hook that changes directory must do the same.
 - Backend tests on the host: `docker compose up -d db`, then `cd backend; uv run pytest`. No database
   URL is needed: the tests default to the Compose `db` on `127.0.0.1:${POSTGRES_HOST_PORT:-5432}`.
-  The Stockfish tests (seven today) skip on the host (no `stockfish` binary); CI and the `api` container run them.
+  The Stockfish tests skip on the host (no `stockfish` binary); CI and the `api` container run them.
 - Full parity run: `docker compose run --rm api uv run pytest`. The `api` service already mounts
   `backend/src` and `backend/tests`; add no `-v`.
 - In a worktree, give Compose its own project and port so parallel sessions don't collide, and stop
   it when done:
   `docker compose -p kt<issue> up -d db` with `POSTGRES_HOST_PORT=5<issue>` set for both Compose and
   pytest, then `docker compose -p kt<issue> down -v`.
+- `scripts/e2e.sh` needs the Chromium build of the installed Playwright version. When it is missing (a new
+  machine, or after a Playwright update), run `npx playwright install chromium` in `frontend/` instead of
+  skipping the browser tests.
 - The frontend has Prettier (`npm run format`, checked in CI with `format:check`). Use it rather than
   passing Prettier flags by hand.
 

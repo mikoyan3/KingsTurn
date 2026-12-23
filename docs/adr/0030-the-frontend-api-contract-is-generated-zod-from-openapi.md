@@ -80,3 +80,10 @@ and `date-time`, and the `Problem` / `ValidationProblem` schemas of ADR-0029 wit
   shows up as a diff in `zod.gen.ts` that the staleness check makes us commit deliberately.
 - Request bodies are typed by the generated request types (`HarnessDraftRequest`); they are not
   validated before sending, since the API validates them and answers `validation_failed`.
+
+## Amendment (2026-12-23, #317): forms validate before sending
+
+The last consequence no longer holds for forms. Since #159 a form checks its request with the generated
+request schema before it sends it (`zNewExperimentRequest.safeParse` and its siblings), so that an error
+stands at its field and an emptied number field is an error instead of a silent 0. The API still validates
+every request. `CODING_STANDARDS.md` R-11 states the rule.
