@@ -40,6 +40,7 @@ function Update-SessionPath {
 
 function Write-Step([string]$Text) { Write-Host "`n==> $Text" -ForegroundColor Cyan }
 
+# Long on purpose: the one thing -ClaudeOnly runs, and each block below is one step of it.
 function Install-ClaudeSetup {
     # --- Claude Code CLI (the desktop app does not put `claude` on PATH by itself) ------------
     Write-Step 'Claude Code CLI'
@@ -61,8 +62,8 @@ function Install-ClaudeSetup {
     try {
         $known = (claude plugin marketplace list 2>&1) -join "`n"
         $marketplaces = @{ 'claude-plugins-official' = 'anthropics/claude-plugins-official' }
-        foreach ($p in $project.extraKnownMarketplaces.PSObject.Properties) {
-            $marketplaces[$p.Name] = $p.Value.source.repo
+        foreach ($marketplace in $project.extraKnownMarketplaces.PSObject.Properties) {
+            $marketplaces[$marketplace.Name] = $marketplace.Value.source.repo
         }
         foreach ($name in $marketplaces.Keys) {
             if ($known -match [regex]::Escape($name)) {
@@ -72,11 +73,11 @@ function Install-ClaudeSetup {
                 if ($LASTEXITCODE -ne 0) { Write-Warning "could not add marketplace $name" }
             }
         }
-        foreach ($p in $project.enabledPlugins.PSObject.Properties) {
-            if (-not $p.Value) { continue }
-            Write-Host "installing $($p.Name) ..."
-            claude plugin install $p.Name --scope project
-            if ($LASTEXITCODE -ne 0) { Write-Warning "could not install $($p.Name)" }
+        foreach ($plugin in $project.enabledPlugins.PSObject.Properties) {
+            if (-not $plugin.Value) { continue }
+            Write-Host "installing $($plugin.Name) ..."
+            claude plugin install $plugin.Name --scope project
+            if ($LASTEXITCODE -ne 0) { Write-Warning "could not install $($plugin.Name)" }
         }
     } finally {
         Pop-Location
@@ -101,10 +102,10 @@ function Install-ClaudeSetup {
     $user = if (Test-Path $userFile) { Get-Content $userFile -Raw | ConvertFrom-Json } else { New-Object PSObject }
     $wanted = Get-Content (Join-Path $PSScriptRoot 'claude\user-settings.json') -Raw | ConvertFrom-Json
     $added = @()
-    foreach ($p in $wanted.PSObject.Properties) {
-        if (-not ($user.PSObject.Properties.Name -contains $p.Name)) {
-            $user | Add-Member -NotePropertyName $p.Name -NotePropertyValue $p.Value
-            $added += $p.Name
+    foreach ($setting in $wanted.PSObject.Properties) {
+        if (-not ($user.PSObject.Properties.Name -contains $setting.Name)) {
+            $user | Add-Member -NotePropertyName $setting.Name -NotePropertyValue $setting.Value
+            $added += $setting.Name
         }
     }
     if ($added.Count -gt 0) {

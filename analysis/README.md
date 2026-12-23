@@ -7,7 +7,7 @@ the database or the API, so a figure can be traced to one notebook and one bundl
 | --- | --- |
 | `move_class_distribution.ipynb` | The share of each move class among each Agent's judged Moves |
 | `sample-bundle.zip` | A bundle of three scripted test Games (fake Model, fake Referee). **Not research data** |
-| `test_notebooks.py` | Runs each notebook on the sample bundle and checks its numbers (CI runs it) |
+| `test_notebooks.py` | Runs each notebook on the sample bundle and checks its numbers, and that the move classes are named and coloured as in the app (CI runs it) |
 
 ## Regenerate a figure
 

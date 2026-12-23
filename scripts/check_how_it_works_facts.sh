@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fail when the "How it works" page's generated facts are stale (design 16.4 check 1, #292).
+# Fail when the "How it works" page's generated facts are stale (how-it-works-page.md §16.4 check 1, #292).
 #
 #   scripts/check_how_it_works_facts.sh
 #
@@ -15,11 +15,15 @@ cd "$root/frontend"
 
 facts=(src/features/how-it-works/facts/example-turn.json src/features/how-it-works/facts/example-tokens.json)
 
-npm run --silent generate:facts >/dev/null
+if ! npm run --silent generate:facts >/dev/null; then
+  echo "\`npm run generate:facts\` failed, so the How it works facts were not checked. It needs uv and" \
+    "frontend/node_modules: run \`cd frontend && npm ci\`, then \`npm run generate:facts\`." >&2
+  exit 1
+fi
 
 # Compared with the index, not HEAD, as in check_api_contract.sh: facts regenerated and staged in
 # the commit being made are current. In CI nothing is staged, so this is the same as HEAD.
-stale="$(git diff --name-status -- "${facts[@]}"; git ls-files --others --exclude-standard -- "${facts[@]}")"
+stale="$(git diff --name-status -- "${facts[@]}" && git ls-files --others --exclude-standard -- "${facts[@]}")"
 if [[ -n "$stale" ]]; then
   echo "The How it works facts are stale. Run \`cd frontend && npm run generate:facts\` and commit:" >&2
   echo "$stale" >&2

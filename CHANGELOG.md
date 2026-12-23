@@ -592,6 +592,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- The scripts no longer report a check that did not run as passed (#340): a named path that is not a file, a failing
+  generator, `check.sh --fast`. The notebook stops at a move class it does not know instead of leaving it out.
 - The backend's lint covers more of the coding standards (#323): broad `except`, unused arguments, unnamed numbers in
   comparisons, `Any` in signatures, positional booleans, imports inside functions and a `match` that misses a case.
 - The coding standards (#321, research design §36). Six new rules are about finding and reading code with little context

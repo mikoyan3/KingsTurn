@@ -16,12 +16,12 @@ status_of() {
     --user-agent "Mozilla/5.0 (KingsTurn CD)" "$base_url$1" || true
 }
 
-failed=0
+has_failed=0
 status="$(status_of /)"
 echo "  / -> $status"
 if [[ "$status" != "302" ]]; then
   echo "::error::$base_url/ answered $status to an anonymous visitor, not a redirect to sign-in."
-  failed=1
+  has_failed=1
 fi
 
 for path in \
@@ -34,11 +34,11 @@ for path in \
   # 000 is no answer at all, which proves nothing.
   if [[ "$status" == 2* || "$status" == 5* || "$status" == "000" ]]; then
     echo "::error::$base_url$path answered $status to an anonymous visitor, not a refusal."
-    failed=1
+    has_failed=1
   fi
 done
 
-if ((failed)); then
+if ((has_failed)); then
   exit 1
 fi
 echo "Anonymous visitors are refused."

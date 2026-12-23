@@ -14,11 +14,15 @@ cd "$root/frontend"
 
 contract=(openapi.json src/shared/api/generated)
 
-npm run --silent generate:api >/dev/null
+if ! npm run --silent generate:api >/dev/null; then
+  echo "\`npm run generate:api\` failed, so the API contract was not checked. It needs uv and" \
+    "frontend/node_modules: run \`cd frontend && npm ci\`, then \`npm run generate:api\`." >&2
+  exit 1
+fi
 
 # Compared with the index, not HEAD: as the pre-commit hook, a contract regenerated and staged in
 # the commit being made is current. In CI nothing is staged, so this is the same as HEAD.
-stale="$(git diff --name-status -- "${contract[@]}"; git ls-files --others --exclude-standard -- "${contract[@]}")"
+stale="$(git diff --name-status -- "${contract[@]}" && git ls-files --others --exclude-standard -- "${contract[@]}")"
 if [[ -n "$stale" ]]; then
   echo "The generated API contract is stale. Run \`cd frontend && npm run generate:api\` and commit:" >&2
   echo "$stale" >&2

@@ -22,6 +22,7 @@ body=""
 while ((SECONDS < deadline)); do
   body="$(curl --silent --max-time 30 "$base_url/api/health/database" || true)"
   echo "  $(date -u +%H:%M:%S) ${body:-<no answer>}"
+  # stderr hidden: while the app starts the answer is empty or not JSON, and the line above shows it.
   if "$python" -c "$is_healthy" <<<"$body" 2>/dev/null; then
     echo "Database reachable and schema up to date."
     exit 0

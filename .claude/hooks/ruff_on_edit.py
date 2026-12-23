@@ -28,10 +28,10 @@ def checkout_root(path: Path) -> Path | None:
 
 def main() -> None:
     payload = json.load(sys.stdin)
-    raw = payload.get("tool_input", {}).get("file_path") or ""
-    if not raw.endswith(".py"):
+    file_path = payload.get("tool_input", {}).get("file_path") or ""
+    if not file_path.endswith(".py"):
         return
-    path = Path(raw).resolve()
+    path = Path(file_path).resolve()
     root = checkout_root(path) if path.exists() else None
     if root is None or not path.is_relative_to(root / "backend"):
         return
@@ -46,19 +46,22 @@ def main() -> None:
             check=False,
         )
 
-    ruff("format")
+    formatting = ruff("format")
     left = ruff("check", "--fix", "--unfixable", KEEP_UNUSED, "--output-format", "concise")
+    if formatting.returncode == 0 and left.returncode == 0:
+        return
+    report = (
+        "ruff formatted the file"
+        if formatting.returncode == 0
+        else f"ruff could not format the file: {formatting.stderr.strip()}"
+    )
     if left.returncode != 0:
-        json.dump(
-            {
-                "hookSpecificOutput": {
-                    "hookEventName": "PostToolUse",
-                    "additionalContext": "ruff formatted the file; these findings are left:\n"
-                    + left.stdout.strip(),
-                },
-            },
-            sys.stdout,
-        )
+        findings = left.stdout.strip() or left.stderr.strip()
+        report += f"\nThese findings are left:\n{findings}"
+    json.dump(
+        {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": report}},
+        sys.stdout,
+    )
 
 
 if __name__ == "__main__":
