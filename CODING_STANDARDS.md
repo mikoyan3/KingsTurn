@@ -9,7 +9,7 @@ The aim is code that a person or an agent can find by searching, understand from
 - **MUST**: a violation blocks merge.
 - **SHOULD**: fix it, or explain in the PR why not.
 
-**[tool]** marks a rule that ESLint, `tsc`, Ruff, mypy or a test enforces in CI. Reviewers skip it, and check by hand only what the tool can't see, which the rule then says. `scripts/` and `analysis/` have a smaller set (`scripts/ruff.toml`, no mypy), so check their type hints, and the rules that file doesn't select, by hand.
+**[tool]** marks a rule that ESLint, knip, `tsc`, Ruff, mypy or a test enforces in CI. Reviewers skip it, and check by hand only what the tool can't see, which the rule then says. `scripts/` and `analysis/` have a smaller set (`scripts/ruff.toml`, no mypy), so check their type hints, and the rules that file doesn't select, by hand.
 
 **Scope:** review only the changed code and what it directly touches. An older pattern in the file is no excuse for breaking a MUST in new lines; for a SHOULD, consistency with the file wins and the reviewer notes it.
 
@@ -26,9 +26,9 @@ The aim is code that a person or an agent can find by searching, understand from
 - **GEN-1 (MUST)** Code reads top to bottom without comments that explain *what* it does. A comment gives the *why*: a constraint, a trade-off, a link to an issue. A reference names its document (`research design §33.15`, `ADR-0009`), not a bare number.
 - **GEN-2 (MUST)** Names say what a thing is or does in domain language. No `data`, `info`, `temp`, `handleStuff`, `utils2`. Booleans read as questions: `isLoading`, `has_access`, `canEdit`.
 - **GEN-3 (SHOULD)** A function does one thing at one level of abstraction. If it needs "and" to describe it, split it.
-- **GEN-4 (SHOULD)** Return early and guard at the top. No block sits deeper than 3 levels inside its function.
+- **GEN-4 (SHOULD) [tool]** Return early and guard at the top. No block sits deeper than 3 levels inside its function. By hand: the early returns, and the depth outside TypeScript.
 - **GEN-5 (SHOULD)** Duplication: tolerate it twice, extract on the third copy, or on the second when the copies already differ. Don't build an abstraction for one caller. A list or value that has to match another one is derived from it, or a test compares the two.
-- **GEN-6 (MUST) [tool]** No speculative code (YAGNI): no unused parameters, exports, flags or config options, and no "future" hooks. What only a test uses counts as unused, except the pure function or constant that the test is about. By hand: all but unused Python arguments, and test code.
+- **GEN-6 (MUST) [tool]** No speculative code (YAGNI): no unused parameters, exports, flags or config options, and no "future" hooks. What only a test uses counts as unused, except the pure function or constant that the test is about. By hand: in Python, all but unused arguments; in TypeScript, an unused flag, option or field, and what only a test uses.
 - **GEN-7 (MUST) [tool]** No dead code, commented-out code, or leftover debug output (`console.log`, `print`, `debugger`, `breakpoint()`). By hand: code that nothing calls, and commented-out TypeScript.
 - **GEN-8 (MUST) [tool]** A number or string whose meaning the line itself doesn't show gets a name. `0`, `1`, an index, a Tailwind class and the example values of a test need none. By hand: strings, numbers that aren't compared, and TypeScript.
 - **GEN-9 (SHOULD)** Prefer pure functions and immutable data. Push side effects (I/O, time, randomness, network) to the edges.
@@ -64,7 +64,7 @@ The aim is code that a person or an agent can find by searching, understand from
 
 - **TS-1 (MUST) [tool]** `strict: true`, plus `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes` in `tsconfig`. Don't loosen them.
 - **TS-2 (MUST) [tool]** No `any`. Use `unknown` and narrow it. Exception: a typed wrapper around an untyped library, with a comment.
-- **TS-3 (MUST)** No `as` type assertions and no non-null `!`. Narrow with a type guard, validate, or annotate the value; `satisfies` checks a literal without widening it. `as const` is fine. In tests, `nth(list, i)` (`src/test/nth.ts`) and `instanceof` replace a cast.
+- **TS-3 (MUST) [tool]** No `as` type assertions and no non-null `!`. Narrow with a type guard, validate, or annotate the value; `satisfies` checks a literal without widening it. `as const` is fine. In tests, `nth(list, i)` (`src/test/nth.ts`) and `instanceof` replace a cast. Where a library's or a JSON import's types leave no honest way, one line is disabled with its reason. By hand: a library's `any` given a type by an annotation, and a type predicate that doesn't check what it claims.
 - **TS-4 (MUST) [tool]** No `@ts-ignore`. `@ts-expect-error` only with a comment explaining why.
 - **TS-5 (SHOULD)** Model states with **discriminated unions**, not a bag of optional fields. Make impossible states unrepresentable.
 
@@ -81,7 +81,7 @@ The aim is code that a person or an agent can find by searching, understand from
 - **TS-7 (MUST)** Parse untrusted data with a Zod schema and derive the type from it (`z.infer`); for the API, use the generated schemas (ADR-0030). Don't hand-write a type and hope the JSON matches.
 - **TS-8** Retired: `satisfies` is part of TS-3.
 - **TS-9 (MUST) [tool]** String-literal unions or `as const` objects, never `enum`.
-- **TS-10 (SHOULD)** Exported functions have explicit return types. Local ones can rely on inference.
+- **TS-10 (MUST) [tool]** Exported functions have explicit return types. Local ones can rely on inference. By hand: what a test file exports.
 - **TS-11 (SHOULD)** Use `readonly` and `ReadonlyArray` for the arrays, maps and sets in props, parameters, shared types and module-level constants.
 - **TS-12 (MUST) [tool]** Named exports only, so that a name is the same everywhere it is used. Config files that a tool loads are the exception.
 - **TS-13 (MUST) [tool]** Handle every promise: `await` it, return it, or mark it deliberately with `void`. No floating promises.
