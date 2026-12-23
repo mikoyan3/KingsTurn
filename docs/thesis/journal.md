@@ -19,6 +19,37 @@ rules the standards review found broken.
 
 ---
 
+## 2026-12-23 — The same audit on the second machine (#319)
+
+**Built:** the audit of #317 repeated where the first one could not look: the second machine's settings and plugins, and
+its 14 saved ticket sessions (#251 to #255, #258, #260 to #263, #294 to #297, all on Opus 5.5). The superpowers and
+design plugins are now off here too, and the note on reading an issue gives the real cause of an empty answer.
+
+**Why this way:** the saved sessions were read by script, not from memory: which skill text reached the author and when,
+what each review reported, and how often each check ran. A number went into this entry only after it was measured twice.
+
+**Surprises / problems:**
+
+- **A decision in the project's settings did not reach this machine.** #317 had turned superpowers and design off, and
+  both still loaded, 22 skills and the start-up text included. A plugin turned on for the claude.ai account arrives as
+  `superpowers@synced`, which is a different ID from the `superpowers@claude-plugins-official` in the settings.
+- **`gh issue view <n> --comments` prints the comments only.** On an issue without comments it prints nothing. The note
+  for agents blamed plain `gh issue view`, which works.
+- **The coding standards reached the author in none of the 14 sessions.** Only the reviewing subagent read them. Eight
+  sessions had a standards review, and each of those reports names at least one hard violation. Unsafe casts (TS-3) and
+  unnamed values (GEN-8) are in four of them each, unused code (GEN-6) in three.
+- **The `kingsturn-ui` skill never loaded in 7 of the 14 sessions,** and in one more only long after the first edit,
+  although all 14 changed frontend files. A skill, like a file, works only if the agent decides to open it.
+- **No session ran both reviews.** Eight ran the Matt Pocock one and six the built-in one, because the two share a name.
+
+**AI-assisted development notes:** Claude Opus 5.6 with scripts over the session files. No code changed, so there is no
+standards number. No ticket has been built since #318, so whether the new rules work is still open.
+
+**Open questions:** should the UI skill load by itself, as the standards now do? The warning about inline-script edits
+appeared 59 times, in 11 of the 14 sessions, and changed little: is it worth keeping?
+
+---
+
 ## 2026-12-23 — The instructions Claude Code reads, checked for Opus 5.6 (#317)
 
 **Built:** an audit of everything that steers Claude Code in this repository (`CLAUDE.md`, the coding standards,

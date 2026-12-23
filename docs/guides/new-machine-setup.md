@@ -17,7 +17,7 @@ MCP servers. Plan on about 30–45 minutes. Most of that is installers and sign-
 | Project MCP server `shadcn` | `.mcp.json` | `git clone` + approve once |
 | Recommended user preferences (theme, update channel, auto-compact window) | `scripts/claude/user-settings.json` | bootstrap script (adds only keys you have not set) |
 | **Your Claude login** | `~/.claude/.credentials.json` | sign in again — **never copy this file** |
-| **Account-level connectors** (Context7, Microsoft Learn, Figma, Vercel…) and Anthropic skills (docs, pdf, docx…) | your claude.ai account | turn them on in the new account (step 5) |
+| **Account-level connectors** (Context7, Microsoft Learn, Figma, Vercel…), Anthropic skills (docs, pdf, docx…) and any plugin turned on for the account | your claude.ai account | turn them on in the new account (step 5) |
 | **Secrets** | `.env` (git-ignored) | bootstrap creates it from `.env.example`; you fill in keys |
 | Claude's per-machine memory notes | `~/.claude/projects/…/memory/` | not needed: the standing rules were moved into `CLAUDE.md` |
 | Session history | `~/.claude/projects/…` | does not transfer (and need not) |
@@ -96,9 +96,15 @@ the new account's settings, under **Connectors** and **Skills** in claude.ai or 
 | Figma, Vercel (optional) | Design work; Vercel is not used for deployment here |
 | Anthropic skills: `docs`, `pdf`, `docx`, `pptx`, `xlsx`, `deep-research`, `skill-creator` | Thesis export, the defense deck, literature review |
 
-**Do not add from the plugin directory** the plugins that `.claude/settings.json` already installs
-(mattpocock-skills, grill, docker-skills, ui-ux-pro-max, frontend-design, commit-commands, playwright,
-azure). A second copy loads every skill twice.
+**A plugin turned on for the claude.ai account also loads in this project**, on every machine signed in to that
+account, as `<name>@synced`. In a terminal session an installed marketplace copy wins over it, so nothing
+loads twice; for the desktop app the Claude Code documentation doesn't say. `claude plugin list` shows where each one
+comes from. Two consequences:
+
+- Switching a plugin off for the project takes `"<name>@synced": false` in `.claude/settings.json` as well as the
+  marketplace entry.
+- When `claude` says that a plugin "is enabled in project settings but isn't installed", the account's copy may
+  already be doing the job. The bootstrap script with `-ClaudeOnly` installs the project's own.
 
 ## 6. Check that everything works
 
