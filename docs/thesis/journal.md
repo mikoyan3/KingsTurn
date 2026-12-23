@@ -104,6 +104,32 @@ compared by their syntax trees, before and after. No MUST rule was found broken 
 
 ---
 
+## 2026-12-23 — The application layer read against the standards (#326)
+
+**Built:** the Agent loop, the Game queue, the results, the Export bundle and their ports, 36 files, 4,536 lines, each read in
+full for the codebase review (#322). Long functions are split where a name helps (one Turn of a Game, one Game of an export),
+fields nobody read are gone, and a new test fails when a field of a queueing request is left out of its idempotency
+fingerprint, which was a list kept by hand.
+
+**Why this way:** a mistake here spoils research data, so the strings of every changed module were compared before and after,
+and the stored fingerprints stay as they were. Three rules say more exactly what they mean, because the code showed cases they
+had not named: where a broad `except` may stand (PY-7), that the Game worker's short database calls block its event loop on
+purpose (PY-9, ADR-0015), and that a parsed JSON body in a test may be `Any` (PY-4).
+
+**Surprises / problems:**
+
+- **A decided Forfeit can get lost.** If closing the tool session fails after the Forfeit was decided, the Turn is stored as
+  aborted. An accepted move is protected against that (#58), a Forfeit is not. It gets a fix of its own.
+- **A review can be wrong too.** Two reviewers reported that a failed abort loses its traceback; `abort_after_failure` logs it.
+  Reading the code took less time than the fix would have.
+
+**AI-assisted development notes:** Claude Sonnet 5.6 read and fixed the area, Opus 5.6 reviewed it. The standards review found
+GEN-6 broken in three places that the author had missed.
+
+**Open questions:** the PGN stored with a Game has no date, although the Game knows when it started. The downloaded PGN has one.
+
+---
+
 ## 2026-12-23 — Coding standards an agent can follow and a tool can check (#321)
 
 **Built:** a new version of `CODING_STANDARDS.md` and the lint rules that go with it. Each rule was read with two
