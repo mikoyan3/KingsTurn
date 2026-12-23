@@ -21,7 +21,7 @@ from dataclasses import dataclass
 import chess
 from sqlalchemy import create_engine, text
 
-from kingsturn.domain.chess_rules import MoveRejected, game_outcome, read_move
+from kingsturn.domain.chess_rules import MoveRejected, Termination, game_outcome, read_move
 
 GAMES = text("SELECT id, start_fen FROM games ORDER BY queue_number")
 TURNS = text("SELECT id, ply, move_uci FROM turns WHERE game_id = :game_id ORDER BY ply")
@@ -50,20 +50,20 @@ class Finding:
     game_id: str
     ply: int
     call: StoredCall
-    termination: str
+    termination: Termination
 
 
 def unannounced(
-    start_fen: str, moves_by_ply: dict[str, tuple[int, str | None]], calls: Iterable[StoredCall]
-) -> tuple[list[tuple[int, StoredCall, str]], list[StoredCall]]:
+    start_fen: str, moves_by_turn: dict[str, tuple[int, str | None]], calls: Iterable[StoredCall]
+) -> tuple[list[tuple[int, StoredCall, Termination]], list[StoredCall]]:
     """The calls whose position the Game ends in, while their text did not say so, and the calls
     that could not be re-judged (their stored move no longer reads), which are not checked.
 
-    ``moves_by_ply`` maps each Turn id to its ply and the Move it played (``None`` for none).
+    ``moves_by_turn`` maps each Turn id to its ply and the Move it played (``None`` for none).
     """
     boards: dict[str, chess.Board] = {}
     board = chess.Board(start_fen)
-    for turn_id, (_, move_uci) in sorted(moves_by_ply.items(), key=lambda item: item[1][0]):
+    for turn_id, (_, move_uci) in sorted(moves_by_turn.items(), key=lambda item: item[1][0]):
         boards[turn_id] = board.copy()
         if move_uci is not None:
             board.push_uci(move_uci)
@@ -79,7 +79,7 @@ def unannounced(
                 continue
         outcome = game_outcome(position)
         if outcome is not None and not any(sign in call.result for sign in ANNOUNCED):
-            found.append((moves_by_ply[call.turn_id][0], call, outcome.termination.value))
+            found.append((moves_by_turn[call.turn_id][0], call, outcome.termination))
     return found, unchecked
 
 
@@ -91,12 +91,12 @@ def main(database_url: str) -> int:
         games = connection.execute(GAMES).all()
         for game_id, start_fen in games:
             turns = connection.execute(TURNS, {"game_id": game_id}).all()
-            moves = {str(turn_id): (ply, move_uci) for turn_id, ply, move_uci in turns}
+            moves_by_turn = {str(turn_id): (ply, move_uci) for turn_id, ply, move_uci in turns}
             calls = [
                 StoredCall(str(row[0]), row[1], row[2], row[3], row[4])
                 for row in connection.execute(TOOL_CALLS, {"game_id": game_id}).all()
             ]
-            missed, skipped = unannounced(start_fen, moves, calls)
+            missed, skipped = unannounced(start_fen, moves_by_turn, calls)
             findings += [
                 Finding(str(game_id), ply, call, termination) for ply, call, termination in missed
             ]

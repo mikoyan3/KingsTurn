@@ -28,10 +28,10 @@ def checkout_root(path: Path) -> Path | None:
 
 def main() -> None:
     payload = json.load(sys.stdin)
-    raw = payload.get("tool_input", {}).get("file_path") or ""
-    if not raw.endswith(".py"):
+    file_path = payload.get("tool_input", {}).get("file_path") or ""
+    if not file_path.endswith(".py"):
         return
-    path = Path(raw).resolve()
+    path = Path(file_path).resolve()
     root = checkout_root(path) if path.exists() else None
     if root is None or not path.is_relative_to(root / "backend"):
         return
@@ -54,7 +54,7 @@ def main() -> None:
                 "hookSpecificOutput": {
                     "hookEventName": "PostToolUse",
                     "additionalContext": "ruff formatted the file; these findings are left:\n"
-                    + left.stdout.strip(),
+                    + (left.stdout.strip() or left.stderr.strip()),
                 },
             },
             sys.stdout,

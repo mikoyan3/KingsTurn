@@ -77,4 +77,8 @@ step "frontend: lint, format, types"
   fi
 )
 
-step "all checks passed"
+if $fast; then
+  step "all checks passed (--fast: the test suites did not run)"
+else
+  step "all checks passed"
+fi

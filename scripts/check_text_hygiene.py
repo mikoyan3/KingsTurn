@@ -35,14 +35,19 @@ def tracked_files() -> list[str]:
 
 
 def main(argv: list[str]) -> int:
-    offenders = []
+    # A tracked file may be deleted and not yet staged, so only a path named by hand must exist.
+    offenders = [
+        f"{name}: not checked, there is no such file; name existing files"
+        for name in argv
+        if not Path(name).is_file()
+    ]
     for name in argv or tracked_files():
         path = Path(name)
         if path.suffix.lower() in BINARY_SUFFIXES or not path.is_file():
             continue
-        data = path.read_bytes()
-        if b"\0" in data:
-            line = data[: data.index(b"\0")].count(b"\n") + 1
+        content = path.read_bytes()
+        if b"\0" in content:
+            line = content[: content.index(b"\0")].count(b"\n") + 1
             offenders.append(f"{name}:{line}: NUL byte (an escape expanded by a shell edit?)")
     for offender in offenders:
         print(offender)

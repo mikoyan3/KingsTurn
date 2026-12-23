@@ -15,36 +15,40 @@ from __future__ import annotations
 
 import argparse
 import json
-from typing import Any
+from typing import TypedDict
 
-from _gh import READY_LABEL, gh_json, issue, open_blocker_count, sub_issues
+from _gh import (
+    READY_LABEL,
+    Issue,
+    issue,
+    open_blocker_count,
+    open_issue_numbers,
+    sub_issues,
+)
 
 
-def candidates(parent: int | None) -> list[dict[str, Any]]:
+class Row(TypedDict):
+    """One ticket of the frontier, as `--json` prints it."""
+
+    number: int
+    title: str
+    labels: list[str]
+    url: str
+
+
+def candidates(parent: int | None) -> list[Issue]:
     if parent is not None:
-        return [i for i in sub_issues(parent) if i["state"] == "open"]
-    listed: list[dict[str, Any]] = gh_json(
-        "issue",
-        "list",
-        "--state",
-        "open",
-        "--label",
-        READY_LABEL,
-        "--limit",
-        "500",
-        "--json",
-        "number",
-    )
-    return [issue(i["number"]) for i in listed]
+        return [ticket for ticket in sub_issues(parent) if ticket["state"] == "open"]
+    return [issue(number) for number in open_issue_numbers(READY_LABEL, limit=500)]
 
 
-def is_frontier(data: dict[str, Any]) -> bool:
-    labels = {label["name"] for label in data.get("labels", [])}
+def is_frontier(ticket: Issue) -> bool:
+    labels = {label["name"] for label in ticket["labels"]}
     return (
-        data["state"] == "open"
+        ticket["state"] == "open"
         and READY_LABEL in labels
-        and not data.get("assignees")
-        and open_blocker_count(data) == 0
+        and not ticket["assignees"]
+        and open_blocker_count(ticket) == 0
     )
 
 
@@ -57,16 +61,17 @@ def main() -> None:
     args = parser.parse_args()
 
     frontier = sorted(
-        (i for i in candidates(args.parent) if is_frontier(i)), key=lambda i: i["number"]
+        (ticket for ticket in candidates(args.parent) if is_frontier(ticket)),
+        key=lambda ticket: ticket["number"],
     )
-    rows = [
+    rows: list[Row] = [
         {
-            "number": i["number"],
-            "title": i["title"],
-            "labels": sorted(label["name"] for label in i["labels"]),
-            "url": i["html_url"],
+            "number": ticket["number"],
+            "title": ticket["title"],
+            "labels": sorted(label["name"] for label in ticket["labels"]),
+            "url": ticket["html_url"],
         }
-        for i in frontier
+        for ticket in frontier
     ]
     if args.json:
         print(json.dumps(rows, indent=2))
@@ -75,7 +80,7 @@ def main() -> None:
         print("Frontier is empty: nothing is ready, unblocked and unclaimed.")
         return
     for row in rows:
-        areas = ",".join(lbl for lbl in row["labels"] if lbl.startswith("area:"))
+        areas = ",".join(name for name in row["labels"] if name.startswith("area:"))
         print(f"#{row['number']:<5} {row['title']}  [{areas}]")
 
 

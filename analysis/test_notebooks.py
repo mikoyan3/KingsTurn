@@ -7,6 +7,7 @@ judged f3 Inaccuracy, e5 Best, g4 Blunder, Qh4# Great. Each Agent played all fou
 
 import csv
 import json
+import re
 import zipfile
 from pathlib import Path
 
@@ -15,9 +16,8 @@ import pytest
 from nbclient import NotebookClient
 
 ANALYSIS = Path(__file__).parent
+APP = ANALYSIS.parent / "frontend" / "src"
 FIGURE = "move-class-distribution"
-
-
 SAMPLE = ANALYSIS / "sample-bundle.zip"
 
 
@@ -80,3 +80,23 @@ def test_a_bundle_exported_before_the_list_of_tools_still_gives_the_figure(
     run_notebook("move_class_distribution.ipynb", tmp_path, monkeypatch, old)
 
     assert (tmp_path / f"{FIGURE}.svg").exists()
+
+
+def test_the_figure_names_and_colours_the_move_classes_as_the_apps_light_theme_does() -> None:
+    notebook = nbformat.read(ANALYSIS / "move_class_distribution.ipynb", as_version=4)
+    setup = next(cell for cell in notebook.cells if cell.id == "setup")
+    printout = nbformat.v4.new_code_cell("print(json.dumps(MOVE_CLASSES))")
+    notebook.cells = [setup, printout]
+    NotebookClient(notebook, timeout=120, kernel_name="python3").execute()
+    move_classes = json.loads(printout.outputs[0]["text"])
+
+    light_theme = (APP / "index.css").read_text(encoding="utf-8").split("\n.dark {")[0]
+    app_classes = (APP / "shared" / "lib" / "moveClasses.ts").read_text(encoding="utf-8")
+    for move_class, (label, colour) in move_classes.items():
+        assert f"--move-{move_class}: {colour};" in light_theme
+        found = re.search(
+            rf"{move_class}: \{{ symbol: (?:'(.+?)'|null), name: '(.+?)'", app_classes
+        )
+        assert found, f"moveClasses.ts has no {move_class}"
+        symbol, name = found.groups()
+        assert label == " ".join(filter(None, [name.removesuffix(" move"), symbol]))

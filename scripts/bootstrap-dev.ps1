@@ -40,6 +40,14 @@ function Update-SessionPath {
 
 function Write-Step([string]$Text) { Write-Host "`n==> $Text" -ForegroundColor Cyan }
 
+function Assert-Succeeded([string]$What) {
+    # $ErrorActionPreference does not cover a program's exit code.
+    if ($LASTEXITCODE -ne 0) {
+        throw "$What failed with exit code $LASTEXITCODE. Fix the error above, then run this script again."
+    }
+}
+
+# Long on purpose: the one thing -ClaudeOnly runs, and each block below is one step of it.
 function Install-ClaudeSetup {
     # --- Claude Code CLI (the desktop app does not put `claude` on PATH by itself) ------------
     Write-Step 'Claude Code CLI'
@@ -47,6 +55,7 @@ function Install-ClaudeSetup {
         Write-Host "already installed: $(claude --version)"
     } else {
         powershell -NoProfile -ExecutionPolicy Bypass -Command 'irm https://claude.ai/install.ps1 | iex'
+        Assert-Succeeded 'Installing the Claude Code CLI'
         Update-SessionPath
         $local = Join-Path $env:USERPROFILE '.local\bin'
         if ($env:Path -notlike "*$local*") { $env:Path += ";$local" }
@@ -61,8 +70,8 @@ function Install-ClaudeSetup {
     try {
         $known = (claude plugin marketplace list 2>&1) -join "`n"
         $marketplaces = @{ 'claude-plugins-official' = 'anthropics/claude-plugins-official' }
-        foreach ($p in $project.extraKnownMarketplaces.PSObject.Properties) {
-            $marketplaces[$p.Name] = $p.Value.source.repo
+        foreach ($marketplace in $project.extraKnownMarketplaces.PSObject.Properties) {
+            $marketplaces[$marketplace.Name] = $marketplace.Value.source.repo
         }
         foreach ($name in $marketplaces.Keys) {
             if ($known -match [regex]::Escape($name)) {
@@ -72,11 +81,11 @@ function Install-ClaudeSetup {
                 if ($LASTEXITCODE -ne 0) { Write-Warning "could not add marketplace $name" }
             }
         }
-        foreach ($p in $project.enabledPlugins.PSObject.Properties) {
-            if (-not $p.Value) { continue }
-            Write-Host "installing $($p.Name) ..."
-            claude plugin install $p.Name --scope project
-            if ($LASTEXITCODE -ne 0) { Write-Warning "could not install $($p.Name)" }
+        foreach ($plugin in $project.enabledPlugins.PSObject.Properties) {
+            if (-not $plugin.Value) { continue }
+            Write-Host "installing $($plugin.Name) ..."
+            claude plugin install $plugin.Name --scope project
+            if ($LASTEXITCODE -ne 0) { Write-Warning "could not install $($plugin.Name)" }
         }
     } finally {
         Pop-Location
@@ -87,7 +96,10 @@ function Install-ClaudeSetup {
     if (Test-Tool npm) {
         foreach ($tool in @('pyright', 'typescript-language-server')) {
             if (Test-Tool $tool) { Write-Host "already installed: $tool" }
-            else { npm install -g $tool typescript }
+            else {
+                npm install -g $tool typescript
+                Assert-Succeeded "Installing $tool"
+            }
         }
     } else {
         Write-Warning 'npm not found: install Node.js LTS from nodejs.org, then re-run with -ClaudeOnly'
@@ -101,10 +113,10 @@ function Install-ClaudeSetup {
     $user = if (Test-Path $userFile) { Get-Content $userFile -Raw | ConvertFrom-Json } else { New-Object PSObject }
     $wanted = Get-Content (Join-Path $PSScriptRoot 'claude\user-settings.json') -Raw | ConvertFrom-Json
     $added = @()
-    foreach ($p in $wanted.PSObject.Properties) {
-        if (-not ($user.PSObject.Properties.Name -contains $p.Name)) {
-            $user | Add-Member -NotePropertyName $p.Name -NotePropertyValue $p.Value
-            $added += $p.Name
+    foreach ($setting in $wanted.PSObject.Properties) {
+        if (-not ($user.PSObject.Properties.Name -contains $setting.Name)) {
+            $user | Add-Member -NotePropertyName $setting.Name -NotePropertyValue $setting.Value
+            $added += $setting.Name
         }
     }
     if ($added.Count -gt 0) {
@@ -142,7 +154,11 @@ if (Test-Tool gh) {
     $msi = Join-Path $env:TEMP $asset.name
     Write-Host "downloading $($asset.name) from github.com/cli/cli ..."
     Invoke-WebRequest $asset.browser_download_url -OutFile $msi
-    Start-Process msiexec.exe -ArgumentList '/i', "`"$msi`"", '/passive', '/norestart' -Wait
+    $installer = Start-Process msiexec.exe -ArgumentList '/i', "`"$msi`"", '/passive', '/norestart' -Wait -PassThru
+    # 3010: installed, and Windows wants a restart.
+    if ($installer.ExitCode -notin 0, 3010) {
+        throw "Installing gh failed with msiexec exit code $($installer.ExitCode). Run $msi by hand, then this script again."
+    }
     Update-SessionPath
 }
 
@@ -152,9 +168,11 @@ if (Test-Tool uv) {
     Write-Host "already installed: $(uv --version)"
 } else {
     powershell -NoProfile -ExecutionPolicy Bypass -Command 'irm https://astral.sh/uv/install.ps1 | iex'
+    Assert-Succeeded 'Installing uv'
     Update-SessionPath
 }
 uv python install 3.13
+Assert-Succeeded 'Installing Python 3.13'
 
 # --- Azure Developer CLI -----------------------------------------------------------------------
 Write-Step 'Azure Developer CLI (azd)'
@@ -162,23 +180,27 @@ if (Test-Tool azd) {
     Write-Host "already installed: $(azd version)"
 } else {
     powershell -NoProfile -ExecutionPolicy Bypass -Command "Invoke-RestMethod 'https://aka.ms/install-azd.ps1' | Invoke-Expression"
+    Assert-Succeeded 'Installing azd'
     Update-SessionPath
 }
 
 # --- Bicep -------------------------------------------------------------------------------------
 Write-Step 'Bicep (via Azure CLI)'
 az bicep install
+Assert-Succeeded 'Installing Bicep'
 az bicep version
 
 # Extensions the Azure commands in docs/guides use; installed up front so az never stops to prompt.
 Write-Step 'Azure CLI extensions'
 foreach ($extension in 'containerapp', 'log-analytics', 'resource-graph') {
     az extension add --name $extension --upgrade --only-show-errors
+    Assert-Succeeded "Adding the Azure CLI extension $extension"
 }
 
 # --- Git hooks ---------------------------------------------------------------------------------
 Write-Step 'Git pre-commit hook (scripts/check.sh --fast)'
 git -C $RepoRoot config core.hooksPath .githooks
+Assert-Succeeded 'Enabling the Git hooks'
 
 # --- Sign-ins (interactive: only you can do these) --------------------------------------------
 Write-Step 'GitHub sign-in'
@@ -186,14 +208,22 @@ gh auth status 2>$null
 if ($LASTEXITCODE -ne 0) {
     # repo: issues/PRs; project: GitHub Projects board; workflow: edit Actions workflows; read:packages: GHCR
     gh auth login --hostname github.com --git-protocol https --web --scopes 'repo,project,workflow,read:packages'
+    Assert-Succeeded 'The GitHub sign-in'
 }
 gh auth setup-git   # lets plain `git push` use the gh credentials
+Assert-Succeeded 'Setting up git to use the gh credentials'
 
 Write-Step 'Azure sign-in'
 az account show --query '{subscription:name, user:user.name}' -o table 2>$null
-if ($LASTEXITCODE -ne 0) { az login }
+if ($LASTEXITCODE -ne 0) {
+    az login
+    Assert-Succeeded 'The Azure sign-in'
+}
 azd auth login --check-status 2>$null
-if ($LASTEXITCODE -ne 0) { azd auth login }
+if ($LASTEXITCODE -ne 0) {
+    azd auth login
+    Assert-Succeeded 'The azd sign-in'
+}
 
 Install-ClaudeSetup
 

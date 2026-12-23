@@ -7,9 +7,32 @@ import shutil
 import subprocess
 import sys
 from functools import cache
-from typing import Any
+from typing import Any, Literal, NotRequired, TypedDict
 
 READY_LABEL = "ready-for-agent"
+
+
+class Label(TypedDict):
+    name: str
+
+
+class DependencySummary(TypedDict, total=False):
+    blocked_by: int
+    """Open blockers only."""
+
+
+class Issue(TypedDict):
+    """The fields these scripts read of GitHub's REST issue."""
+
+    number: int
+    id: int
+    title: str
+    state: Literal["open", "closed"]
+    html_url: str
+    body: str | None
+    labels: list[Label]
+    assignees: list[object]
+    issue_dependencies_summary: NotRequired[DependencySummary | None]
 
 
 def gh(*args: str, input_text: str | None = None) -> str:
@@ -29,7 +52,7 @@ def gh(*args: str, input_text: str | None = None) -> str:
     return result.stdout
 
 
-def gh_json(*args: str) -> Any:
+def _gh_json(*args: str) -> Any:
     out = gh(*args)
     return json.loads(out) if out.strip() else None
 
@@ -40,32 +63,48 @@ def repo() -> str:
     return gh("repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner").strip()
 
 
-def issue(number: int) -> dict[str, Any]:
-    data: dict[str, Any] = gh_json("api", f"repos/{repo()}/issues/{number}")
-    return data
+def issue(number: int) -> Issue:
+    found: Issue = _gh_json("api", f"repos/{repo()}/issues/{number}")
+    return found
 
 
 def database_id(number: int) -> int:
     """REST APIs for sub-issues and dependencies take the numeric database id, not `#number`."""
-    return int(issue(number)["id"])
+    return issue(number)["id"]
 
 
-def sub_issues(parent: int) -> list[dict[str, Any]]:
-    items: list[dict[str, Any]] = gh_json(
-        "api", "--paginate", "--slurp", f"repos/{repo()}/issues/{parent}/sub_issues"
+def _all_pages(path: str) -> list[Issue]:
+    # --slurp wraps the pages in an outer list
+    pages: list[list[Issue]] = _gh_json("api", "--paginate", "--slurp", path)
+    return [found for page in pages for found in page]
+
+
+def sub_issues(parent: int) -> list[Issue]:
+    return _all_pages(f"repos/{repo()}/issues/{parent}/sub_issues")
+
+
+def blocked_by(number: int) -> list[Issue]:
+    return _all_pages(f"repos/{repo()}/issues/{number}/dependencies/blocked_by")
+
+
+def open_issue_numbers(label: str, *, limit: int) -> list[int]:
+    """The numbers of the open issues with ``label``, at most ``limit`` of them."""
+    listed: list[dict[Literal["number"], int]] | None = _gh_json(
+        "issue",
+        "list",
+        "--state",
+        "open",
+        "--label",
+        label,
+        "--limit",
+        str(limit),
+        "--json",
+        "number",
     )
-    # --slurp wraps pages in an outer list
-    return [i for page in items for i in page]
+    return [found["number"] for found in listed or []]
 
 
-def blocked_by(number: int) -> list[dict[str, Any]]:
-    items: list[dict[str, Any]] = gh_json(
-        "api", "--paginate", "--slurp", f"repos/{repo()}/issues/{number}/dependencies/blocked_by"
-    )
-    return [i for page in items for i in page]
-
-
-def open_blocker_count(data: dict[str, Any]) -> int:
-    """Open blockers of an issue payload, via GitHub's dependency summary."""
-    summary = data.get("issue_dependencies_summary") or {}
-    return int(summary.get("blocked_by", 0))
+def open_blocker_count(ticket: Issue) -> int:
+    """Open blockers of an issue, from GitHub's dependency summary."""
+    summary = ticket.get("issue_dependencies_summary") or {}
+    return summary.get("blocked_by", 0)

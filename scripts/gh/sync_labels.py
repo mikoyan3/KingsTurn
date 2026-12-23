@@ -18,18 +18,18 @@ LABELS_FILE = Path(__file__).resolve().parents[2] / ".github" / "labels.json"
 
 def main() -> None:
     labels = json.loads(LABELS_FILE.read_text(encoding="utf-8"))
-    for item in labels:
+    for label in labels:
         gh(
             "label",
             "create",
-            item["name"],
+            label["name"],
             "--color",
-            item["color"],
+            label["color"],
             "--description",
-            item["description"],
+            label["description"],
             "--force",
         )
-        print(f"ok  {item['name']}")
+        print(f"ok  {label['name']}")
     print(f"{len(labels)} labels synced.")
 
 
