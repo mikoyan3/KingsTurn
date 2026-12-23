@@ -592,6 +592,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- The superpowers and design plugins are now off for this project also when they come with the claude.ai account
+  (#319). The setup guide explains where a plugin can come from, and the note on reading issues names the right cause.
 - How Claude Code works in this repository (#317, research design §35). `CLAUDE.md` now loads `CODING_STANDARDS.md` in
   every session, and the standards' checklist is part of the Definition of Done, the pull request template and the
   subagent brief. `CLAUDE.md` also says how much to check and in what order (both reviews, one round of fixes, one full
