@@ -2617,8 +2617,9 @@ an unsafe cast (TS-3) and an unnamed value (GEN-8) in four reviews each, unused 
 found by a tool, at least in part. ARCH-2 asked for folders by feature everywhere, although the backend is organised by
 layer on purpose (ADR-0002), so a MUST was broken by design.
 
-**Rejected:** a lint limit on the length of files and functions (36 components and functions are over 60 lines, mostly
-markup, so the limit would teach people to write disables); a docstring on every public function (54 would get one that
-repeats the name); forbidding unnamed numbers in the frontend by lint (261 places, nearly all of them drawing coordinates).
+**Rejected:** a lint limit on the length of files and functions (about 35 components and functions are over 60
+lines, so the limit would teach people to write disables); a docstring on every public function (54 would get one that
+repeats the name); forbidding unnamed numbers in the frontend by lint (about 260 places, four fifths of them shapes and light in
+the How it works scene).
 
 **What to watch:** the number of MUST rules the standards review finds per ticket (§35).

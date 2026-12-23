@@ -119,6 +119,15 @@ describe('rules the standards leave to the linter', { timeout: 30_000 }, () => {
     expect(rules).toContain('no-restricted-globals')
   })
 
+  it('rejects a fetch through the global object (R-4)', async () => {
+    const rules = await lintAt(
+      'src/features/games/Example.ts',
+      "export const games = (): Promise<Response> => window.fetch('/api/games')\n",
+    )
+
+    expect(rules).toContain('no-restricted-globals')
+  })
+
   it('rejects dangerouslySetInnerHTML (R-15)', async () => {
     const rules = await lintAt(
       'src/features/games/components/Example.tsx',

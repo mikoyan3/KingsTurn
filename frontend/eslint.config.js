@@ -107,6 +107,7 @@ export default tseslint.config(
       ],
       '@typescript-eslint/no-confusing-void-expression': ['error', { ignoreArrowShorthand: true }],
       'react-hooks/exhaustive-deps': 'error',
+      'no-eval': 'error',
       // TS-6: every member of the union has its own case, also when a `default` calls unreachable().
       '@typescript-eslint/switch-exhaustiveness-check': 'error',
       // GEN-7. An error that is caught and shown to the reader is still reported to the console.
@@ -146,9 +147,14 @@ export default tseslint.config(
       'no-restricted-globals': [
         'error',
         {
-          name: 'fetch',
-          message:
-            'Call getJson, postJson or sendJson (shared/api/client.ts): they check the response (R-4, TS-7).',
+          globals: [
+            {
+              name: 'fetch',
+              message:
+                'Call getJson, postJson or sendJson (shared/api/client.ts): they check the response (R-4, TS-7).',
+            },
+          ],
+          checkGlobalObject: true, // also `window.fetch`
         },
       ],
     },
