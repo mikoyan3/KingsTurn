@@ -20,8 +20,10 @@ environment does not tell you by itself.
 - `scripts/check.sh` runs what CI runs, on the host. `CLAUDE.md`, "How much to check", says when. The
   pre-commit hook runs its `--fast` part (no test suites) at every commit. Never pipe a check into
   `tail`/`head` before `&&`, as the pipe hides its exit code.
-- After a pull that changed `frontend/package-lock.json`, run `npm ci` in `frontend/`. With packages missing,
-  the lint step fails on types it "could not resolve", and so does every commit.
+- Run `npm ci` in `frontend/` after a pull that changed `package-lock.json`, and in every new worktree. With some
+  packages missing, the lint step fails on types it "could not resolve", and so does every commit. With no
+  `node_modules` at all, `check.sh` skips the frontend and still exits 0: a run that says SKIPPED is not the
+  full check.
 - In a linked worktree Git runs hooks with `GIT_DIR` set, and then takes the current directory as the top of the
   work tree. `check.sh` unsets it (#248); a new hook that changes directory must do the same.
 - Backend tests on the host: `docker compose up -d db`, then `cd backend; uv run pytest`. No database

@@ -7,9 +7,10 @@ description: Conventions for building KingsTurn frontend UI with shadcn/ui, Tail
 
 Stack (ADR-0014): **shadcn/ui** (Radix primitives + Tailwind CSS), **TanStack Query** for server state,
 **TanStack Table** for tables, **Recharts** via shadcn's chart components, **react-chessboard** (MIT).
-Product decisions: `docs/thesis/product-design.md`. Where this file and its §11 differ, §11 wins; correct
-this file in the same PR. Vocabulary: `CONTEXT.md` (use its terms in code, API and docs: Experiment,
-Agent, Harness version, Turn, Strike…; on screen see "Words on screen").
+Product decisions: `docs/thesis/product-design.md`, and research design §33 for look and words, which is newer
+and wins over it. Where this file differs from them, they win; correct this file in the same PR.
+Vocabulary: `CONTEXT.md` (use its terms in code, API and docs: Experiment, Agent, Harness version, Turn,
+Strike…; on screen see "Words on screen").
 
 ## Words on screen (product design §11, §11.15; research design §33.3)
 
@@ -26,7 +27,7 @@ The reader has basic chess and AI knowledge. Plain words come first; the exact t
   reviewing the game".
 - Other `CONTEXT.md` terms stay where a reader can follow them (Experiment, Game pair, Spending cap, Opening
   suite, Price table, Tier). Where a plain word replaces one, wrap it in `Term`
-  (`shared/components/Term.tsx`): `<Term exact="Tool-call protocol" note="…">How it asks for Tools</Term>`;
+  (`shared/components/Term.tsx`): `<Term exact="Tool-call protocol" note="…">How it asks for tools</Term>`;
   "illegal try" opens "Exact term: Illegal move attempt". A lower-cased term ("game" for Game) needs none.
   The tooltip opens on keyboard focus, mouse hover and tap; never use a hover-only tooltip or a `title` for a
   term. A sorting column heading is a button already, so it cannot hold a `Term`.
@@ -122,8 +123,8 @@ Rules:
   (`omit` / `extend` / `unwrap`, as `features/games/api/game.ts` does for Game and Turn), and switch
   over it with `unreachable()` (`@/shared/lib/unreachable.ts`) in the `default` branch. Fixtures stay
   typed by the generated response types: they are what the API sends.
-- Forms validate with the generated request schema (`zNewHarnessVersionRequest.safeParse`) before
-  sending, and keep a number field's text so that an empty field is an error, never `0`.
+- Forms validate before sending, as R-11 of the coding standards says; `features/harness-versions/draft.ts` is an
+  example.
 - In-progress Games are polled: `refetchInterval` 2000–3000 ms while the Game is running, off when it
   has ended (product design §3).
 
@@ -220,8 +221,9 @@ Rules:
 
 ## Theme (product design §9 and §11)
 
-The reference look is "Final mix" in `docs/thesis/prototypes/2026-12-ui-redesign.html`. Where it
-differs from the docs, the docs win.
+The reference look is "Final mix" in `docs/thesis/prototypes/2026-12-ui-redesign.html`. It wins on look and
+words, except for what research design §33 keeps, such as the app's own text and control sizes (§33.4).
+Behaviour follows the docs.
 
 - **Switching:** the app opens dark; the reader chooses light, dark or system with the switch in the
   top bar (`src/app/theme/`). Dark tokens apply under the `dark` class on `<html>`, so write `dark:`

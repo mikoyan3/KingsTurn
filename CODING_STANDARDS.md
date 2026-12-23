@@ -47,7 +47,7 @@ These standards apply to every change in this repo. Write code to them from the 
 - **ARCH-4 (SHOULD)** **Seams at the edges.** External systems (DB, payment provider, LLM API, email) sit behind an interface (TS `type`/`interface`, Python `Protocol`) so they can be swapped or faked in tests.
 - **ARCH-5 (MUST)** No circular imports between modules or features.
 - **ARCH-6 (SHOULD)** Features don't reach into each other's internals. Shared code is promoted to `shared/` (frontend) or a shared package (backend) only once two features need it.
-- **ARCH-7 (SHOULD)** Use the domain's terms consistently across code, DB, API and UI. If the domain glossary (`CONTEXT.md`) calls it an "Order", it isn't a "Purchase" in one file.
+- **ARCH-7 (SHOULD)** Use the domain's terms consistently across code, DB, API and docs. If the domain glossary (`CONTEXT.md`) calls it an "Order", it isn't a "Purchase" in one file. On screen, plain words may replace a term: the `kingsturn-ui` skill says which.
 - **ARCH-8 (MUST)** Validate data at trust boundaries (HTTP requests, external APIs, env vars, file input, LLM output) and trust the typed value inside.
 
 ## 3. TypeScript
@@ -92,7 +92,7 @@ These standards apply to every change in this repo. Write code to them from the 
 - **R-12 (MUST)** Every async UI handles loading, error and empty states. Use Suspense and error boundaries where the framework supports them.
 - **R-13** Retired: it covered Server Components and Server Actions, which this app does not have.
 - **R-14 (MUST)** **Accessibility:** semantic HTML first (`button`, not clickable `div`); every input has a label; images have `alt`; interactive elements work by keyboard and have a visible focus style. `eslint-plugin-jsx-a11y` passes (in this repo its eslint-community fork, `eslint-plugin-jsx-a11y-x`, which supports ESLint 10).
-- **R-15 (MUST)** No `dangerouslySetInnerHTML` unless the content is sanitized (e.g. DOMPurify), with a comment.
+- **R-15 (MUST)** No `dangerouslySetInnerHTML` unless the content is sanitized, with a comment that says how.
 - **R-16 (SHOULD)** Lazy-load heavy, below-the-fold or route-level code. Don't import a whole library for one function.
 
 ## 5. Python
@@ -109,7 +109,7 @@ These standards apply to every change in this repo. Write code to them from the 
 - **PY-10 (SHOULD)** Write async code against anyio (ADR-0015): an anyio task group for concurrent tasks, not a bare `gather` with unhandled failures. Set timeouts on every network call.
 - **PY-11 (SHOULD)** Use dependency injection (FastAPI `Depends` or constructor arguments), not module-level globals or singletons, for DB sessions, clients and settings.
 - **PY-12 (SHOULD)** Route handlers are thin: validate input, call a service function, return the response. Business logic lives in a service/domain layer with no framework imports.
-- **PY-13 (MUST)** Use `logging` (structured, e.g. `structlog` or JSON) with a module logger (`logger = logging.getLogger(__name__)`), never `print`.
+- **PY-13 (MUST)** Use `logging` (`observability.py` writes it as JSON) with a module logger (`logger = logging.getLogger(__name__)`), never `print`.
 - **PY-14 (SHOULD)** Use `pathlib` over `os.path`, f-strings over `%`/`.format`, context managers for anything that must be closed.
 - **PY-15 (MUST)** Dependencies are pinned through the lock file (`uv.lock`, `package-lock.json`). New dependencies need a reason in the PR.
 

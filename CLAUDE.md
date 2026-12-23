@@ -35,7 +35,7 @@ Shell, Docker, gh/az and CI-watching gotchas on these Windows machines: `docs/ag
 1. **Every change starts from a GitHub issue.** Branch name: `<type>/<issue>-<slug>` (e.g. `feat/12-move-validation`).
    PR body contains `Closes #<issue>`. One issue → one PR. Before filing an issue, search the existing
    ones and write new ones with `/to-spec` / `/to-tickets` (see `docs/agents/issue-tracker.md`).
-   Do what the issue asks; list other work you notice at the end instead of doing it.
+   Do what the issue asks. Other work you notice goes into a list in your final answer, not into the PR.
 2. **Test first** (`/tdd`): red → green at the public seam of the module, one slice at a time; refactoring
    belongs to the review. Seams named in the spec or ticket are already agreed. No untested domain logic.
 3. **Conventional Commits** (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`, `ci:`, `build:`).
@@ -44,7 +44,7 @@ Shell, Docker, gh/az and CI-watching gotchas on these Windows machines: `docs/ag
    types in `domain`.
 5. **No secrets in code or images.** Local: `.env` (git-ignored, see `.env.example`). Azure: Key Vault + managed identity.
 6. Use the vocabulary in `CONTEXT.md`. A new domain term gets added there in the same PR. Where a skill
-   says `GLOSSARY.md`, it means this file.
+   says `GLOSSARY.md`, it means `CONTEXT.md`.
 7. A decision that is hard to reverse or that a future reader would question gets an ADR in `docs/adr/`.
 8. **No AI attribution anywhere**: no `Co-Authored-By: Claude` trailers in commits, no "Generated with
    Claude Code" lines in PRs or squash messages. The repo owner is the sole author.
@@ -63,25 +63,28 @@ Shell, Docker, gh/az and CI-watching gotchas on these Windows machines: `docs/ag
     the choice, the reasoning, the alternatives rejected), plus an ADR or `CONTEXT.md` entry where it
     applies. Do not batch them up for later.
 12. **Coding standards:** every line of code follows `CODING_STANDARDS.md`, which loads with this file (last
-    section). Keep to its rules while you write, not only in the review: a broken MUST rule blocks the
-    merge, and a SHOULD you don't follow is explained in the PR.
+    section). Keep to its rules from the first line you write; the review only confirms it.
 
 ## How much to check
 
 1. **While building:** the test file of the slice you are on, and the types of what you touched.
-2. **When the ticket is built:** go through the checklist at the end of `CODING_STANDARDS.md` against your
-   own diff, and fix what it turns up. Commit, then run both reviews: `mattpocock-skills:code-review`
-   (coding standards and the ticket) and the built-in `/code-review high` (bugs). They find different
-   things. Judge each finding yourself, and fix the ones that hold up in one round.
+2. **When the ticket is built:** look at a changed screen the way the `kingsturn-ui` skill asks. Go through
+   the checklist at the end of `CODING_STANDARDS.md` against your own diff, and fix what it turns up.
+   Commit, then run both reviews: `mattpocock-skills:code-review` (coding standards and the ticket) and the
+   built-in `/code-review high` (bugs). They find different things. Judge each finding yourself, and fix the
+   ones that hold up in one round. A change to secrets, sign-in, input handling or infrastructure also gets
+   `/security-review`.
 3. **Then, once, before the push:** `scripts/check.sh`, and `scripts/e2e.sh <file>` for a browser test you
    wrote or changed. This is the full run `/implement` asks for. It comes after the reviews because
-   their fixes would make an earlier run stale.
-4. **On the PR:** CI repeats these checks and adds the Docker ones and all browser tests. Don't re-run
-   locally what passed and hasn't changed.
+   their fixes would make an earlier run stale. In a new worktree run `npm ci` in `frontend/` first: without
+   packages the script skips the frontend and still passes.
+4. **On the PR:** CI repeats these checks and adds the production build, the Docker images, all browser
+   tests and the docs gate. Don't re-run locally what passed and hasn't changed.
 
-Check as much as the risk needs for a migration, for Spending caps and the Game queue, for the Agent loop,
-Tools, prompts and metrics (a mistake there spoils research data), and for a bug that is hard to
-reproduce. Benchmark, or compare old and new versions, only when the ticket asks for it.
+These limits don't hold where a mistake is expensive: a migration, Spending caps and the Game queue, the
+Agent loop, Tools, prompts and metrics (a mistake there spoils research data), or a bug that is hard to
+reproduce. Check those until the PR can say what you tested and why that is enough. Benchmark, or compare old
+and new versions, only when the ticket asks for it.
 
 ## Working context
 
@@ -112,8 +115,8 @@ A ticket is done only when **all** of these hold — the PR template repeats thi
 - [ ] `CHANGELOG.md` → `## [Unreleased]` has a line for any user-visible or architectural change.
 - [ ] Docs updated where behaviour changed: `docs/architecture/`, `docs/guides/`, API docstrings
       (they feed the generated OpenAPI docs), `CONTEXT.md` for new terms, an ADR for new decisions.
-- [ ] `docs/thesis/journal.md` has a dated entry: what was built, why, what was surprising, open questions.
-      This is raw material for the thesis write-up — capture the *reasoning*, not just the outcome.
+- [ ] `docs/thesis/journal.md` has a dated entry: what was built, why, what was surprising, open questions,
+      and how many MUST rules the standards review found broken. This is raw material for the thesis write-up — capture the *reasoning*, not just the outcome.
 - [ ] Experiment-relevant changes (prompts, tools, metrics, model configs) are recorded in
       `docs/thesis/experiments.md` so results stay reproducible.
 

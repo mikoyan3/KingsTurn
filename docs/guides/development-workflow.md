@@ -40,7 +40,7 @@ is demoable), with blocking edges. You review granularity and edges, then it pub
 **sub-issues** of the spec with native **blocked-by** dependencies and area labels.
 
 ```powershell
-uv run scripts/gh/graph.py <spec>      # Mermaid picture of the graph (paste into the spec issue)
+uv run scripts/gh/graph.py <spec>      # Mermaid picture of the graph (the `task-graph` label keeps one in the spec)
 uv run scripts/gh/frontier.py          # what can start right now
 ```
 
@@ -69,11 +69,11 @@ two agents on tickets that touch the same files; the graph's edges and area labe
 
 - CI must be green: lint, format, types, tests, text hygiene, Docker build, Compose smoke test,
   browser tests, **docs gate**. `scripts/check.sh` runs the same checks locally first, except the
-  Docker ones and the browser tests (`scripts/e2e.sh`). Claude watches the run itself
+  production build, the Docker ones and the browser tests (`scripts/e2e.sh`). Claude watches the run itself
   (`gh pr checks <n> --watch`), so there is no need to tell it the checks are green.
 - You are the tech lead; Claude is the team. A ticket that changes how a screen looks waits for your word;
-  the others merge on green. Ask for `/security-review` when the change touches secrets, auth, input
-  handling or infra.
+  the others merge on green. When a change touches secrets, sign-in, input handling or infra, Claude runs
+  `/security-review` as well.
 - **Squash-merge.** The issue closes, its dependents unblock, the frontier moves.
 - CI runs again on `main`. Only when it succeeds does CD publish and deploy the images that run tested
   ([deployment guide](deployment.md), [ADR-0035](../adr/0035-cd-releases-the-images-ci-tested.md)).
@@ -90,7 +90,8 @@ At the end of a phase:
 - `/grill:roast` for a deep audit → findings become tickets for the next phase, and its report goes to
   `docs/reviews/`.
 
-There is no release to cut: CD deploys every green `main`, and `CHANGELOG.md` keeps one `[Unreleased]` list.
+There is no release to cut: every green `main` becomes one, which waits for your approval in CD (step 5), and
+`CHANGELOG.md` keeps one `[Unreleased]` list.
 
 ## Conventions
 
@@ -150,6 +151,6 @@ A required check that no longer exists blocks every PR. When you rename a CI job
   belongs in `CLAUDE.md` (or an ADR).
 - **Effort follows the work**: `high` for grilling, specs and the weekly architecture review; `medium` for
   `/implement`. Raise it for a ticket that comes back wrong twice, not by default.
-- **You approve** deploying (the `production` environment waits for you), spending Azure credit and creating
-  cloud resources. Pushing and merging a ticket follow `CLAUDE.md` rule 9.
+- **You approve** deploying (the `production` environment waits for you) and spending Azure credit, and you build
+  each new kind of cloud resource yourself (`CLAUDE.md` rule 10). Pushing and merging a ticket follow rule 9.
 - **Evidence over claims.** A ticket is done when commands were run and output shown, not when Claude says so.

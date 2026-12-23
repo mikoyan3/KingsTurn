@@ -2545,7 +2545,14 @@ merges? When do the checks run? How is the agent held to the coding standards, a
 - **Both reviews, one round of fixes, one full check, then the push.** One review compares the change with the standards
   and the ticket, the other looks for bugs. The author judges each finding instead of obeying it.
 - **Claude merges when every check is green.** A ticket that changes how a screen looks waits for the owner, who sees
-  screenshots in both themes first.
+  screenshots in both themes first. A change to secrets, sign-in, input handling or infrastructure gets a security
+  review as well, which Claude runs itself, because the owner no longer reads every pull request before the merge.
+- **A ticket stays inside its issue.** Other work that is noticed is listed in the final answer, not done.
+- **A subagent builds, the session that leads it reviews and merges.** The subagent commits and reports, gets the findings
+  that hold up, and only then runs the full check and opens the pull request: the same order as for a single session. It
+  reports each test it saw fail in one line, not with the whole output.
+- **Effort follows the work:** high for grilling, specs and the weekly architecture review, medium for building a ticket.
+  Opus 5.6 gets the same context window of one million tokens as the other models.
 - **A changed screen is looked at before the owner sees it:** by the author, and for a new screen also by a fresh agent
   with the reference picture. Two rounds at most.
 - **One set of process skills.** The superpowers and design plugins are off, because the Matt Pocock skills and
@@ -2566,12 +2573,17 @@ merges? When do the checks run? How is the agent held to the coding standards, a
   said the owner approves every push. Finished work waited 58 minutes in #293 and almost six hours in #292. A merge does
   not deploy by itself: the `production` environment needs the owner's approval.
 - No automated check can say whether a picture looks right, so that decision stays with the owner.
+- Pasting whole test failures had stopped being useful: 2 of the last 40 merged pull requests did it, one of them with
+  almost 44,000 characters. The proof that a test failed first fits in a line.
+- The effort levels of two models do not compare, so the guide advises starting at medium again. The large window is for
+  grilling: the longest one reached 586,000 tokens, and the spec is written from that conversation. The price is that
+  long sessions cost more.
 
 **Rejected:** a sentence in `CLAUDE.md` that points at the standards (see above); a rule scoped to `backend/` and
 `frontend/` paths (it loads when a matching file is opened, so a plan is made without it, and a change made by a shell
 command does not load it); keeping only one review (each missed what the other found); merging tickets that change a
-screen without the owner; renaming `CONTEXT.md` to the `GLOSSARY.md` the skills look for (44 files name it, and one line
-says they are the same).
+screen without the owner; renaming `CONTEXT.md` to the `GLOSSARY.md` the skills look for (more than 40 files name it, and
+one line says they are the same).
 
 **What to watch:** the times come from two tickets, both built on Opus 5.5. If loading the standards works, the standards
 review should have less to report. In #293 it found three MUST rules broken, in six places. Each ticket's journal entry

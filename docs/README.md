@@ -13,7 +13,7 @@ assembled from what accumulates here. Each folder has one job:
 | [`agents/`](agents/) | Configuration read by the Claude Code engineering skills (issue tracker, labels, domain doc layout), the shell and tool gotchas of these machines, and the brief for ticket subagents. | The workflow tooling changes. |
 | [`thesis/`](thesis/) | Raw material for the thesis: research design (methodology decisions and their reasoning), product and UI design, the design of the "How it works" page, development journal and experiment log. | Every methodology decision (research design), every ticket (journal) and every experiment-relevant change. |
 | [`reviews/`](reviews/) | Audits of the code and the design, each as it stood on its date. | An audit is made. Its findings become issues. |
-| [`../CHANGELOG.md`](../CHANGELOG.md) | User-visible and architectural changes per release (Keep a Changelog). | Every PR with such a change. |
+| [`../CHANGELOG.md`](../CHANGELOG.md) | User-visible and architectural changes, newest first (Keep a Changelog format, one `[Unreleased]` list). | Every PR with such a change. |
 | API reference | Generated from FastAPI + docstrings at `/docs` and `/openapi.json` on the running API. | Automatically. |
 
 ## Writing conventions
