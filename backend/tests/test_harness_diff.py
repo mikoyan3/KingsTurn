@@ -1,8 +1,9 @@
 """The side-by-side line diff of two Harness version texts (#28, product design §7: Compare)."""
 
-from dataclasses import replace
+from dataclasses import fields, replace
 
 from game_seats import in_memory_seats
+from kingsturn.domain.harness import HarnessVersion, TurnBudget
 from kingsturn.domain.harness_diff import DiffRow, ToolDiff, compare, side_by_side
 
 
@@ -50,3 +51,21 @@ def test_a_tool_that_no_longer_exists_is_still_compared_after_the_others() -> No
         ToolDiff("submit_move", left=True, right=True),
         ToolDiff("retired_tool", left=True, right=False),
     )
+
+
+def test_every_setting_of_a_harness_version_is_compared() -> None:
+    version = in_memory_seats().white.harness
+
+    comparison = compare(version, version)
+
+    compared = {text.field for text in comparison.texts}
+    compared |= {setting.field for setting in comparison.settings}
+    # Not settings of their own: the id, the Tools (compared one by one) with their preset's name,
+    # and the Turn budget, whose limits are compared one by one.
+    of_the_version = {f.name for f in fields(HarnessVersion)} - {
+        "id",
+        "tool_set",
+        "tools",
+        "turn_budget",
+    }
+    assert compared == of_the_version | {f.name for f in fields(TurnBudget)}

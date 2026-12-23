@@ -13,6 +13,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
+from kingsturn.domain.chess_rules import GameResult
+
 ANCHOR = 1500.0
 """The Rating of the Experiment's average Agent."""
 PROVISIONAL_BELOW_GAMES = 10
@@ -20,6 +22,8 @@ PROVISIONAL_BELOW_GAMES = 10
 BOOTSTRAP_RESAMPLES = 1000
 BOOTSTRAP_SEED = 31
 """Fixed, so a Rating's interval is the same every time it is computed (#31)."""
+_INTERVAL_QUANTILES = 40
+"""Cut points every 2.5%, so the outermost two bound the 95% interval."""
 _ELO_PER_NATURAL_LOG = 400 / math.log(10)
 """Elo points per unit of log-strength: an Elo difference of 400 is 10:1 odds."""
 _VIRTUAL_DRAW = 0.5
@@ -29,7 +33,11 @@ _CONVERGED = 1e-10
 _MAX_ITERATIONS = 100
 _CACHED_RATINGS = 32
 """How many fits (Agents and Games) are kept: a few Experiments being looked at at once."""
-_WHITE_SCORE = {"1-0": 1.0, "1/2-1/2": 0.5, "0-1": 0.0}
+_WHITE_SCORE: dict[str, float] = {
+    GameResult.WHITE_WON: 1.0,
+    GameResult.DRAW: 0.5,
+    GameResult.BLACK_WON: 0.0,
+}
 """White's score for each stored result. A Forfeit is stored as the loss it is (ADR-0010)."""
 
 type _Matrix = list[list[float]]
@@ -80,14 +88,16 @@ def rate(agents: Sequence[UUID], games: Sequence[ScoredGame]) -> dict[UUID, Rati
 def _rate(agents: tuple[UUID, ...], games: tuple[ScoredGame, ...]) -> dict[UUID, Rating]:
     fitted = _fit(agents, games)
     units = _game_pairs(games)
-    draw = random.Random(BOOTSTRAP_SEED)  # noqa: S311 - resampling Games, not security
+    resampler = random.Random(BOOTSTRAP_SEED)  # noqa: S311 - resampling Games, not security
     refits = [
-        _fit(agents, [g for unit in draw.choices(units, k=len(units)) for g in unit])
+        _fit(agents, [g for unit in resampler.choices(units, k=len(units)) for g in unit])
         for _ in range(BOOTSTRAP_RESAMPLES)
     ]
     ratings: dict[UUID, Rating] = {}
     for agent in agents:
-        cuts = statistics.quantiles([refit[agent] for refit in refits], n=40, method="inclusive")
+        cuts = statistics.quantiles(
+            [refit[agent] for refit in refits], n=_INTERVAL_QUANTILES, method="inclusive"
+        )
         played = sum(agent in (scored.white, scored.black) for scored in games)
         ratings[agent] = Rating(fitted[agent], lower=cuts[0], upper=cuts[-1], games=played)
     return ratings

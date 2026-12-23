@@ -48,19 +48,6 @@ def side_by_side(before: str, after: str) -> list[DiffRow]:
 
 TEXT_FIELDS = ("system_prompt", "turn_message_template", "no_tool_call_reminder")
 """The texts compared line by line, in the order the comparison shows them."""
-SETTING_FIELDS = (
-    "name",
-    "tool_call_protocol",
-    "temperature",
-    "reasoning_effort",
-    "max_model_calls",
-    "max_output_tokens",
-    "max_illegal_move_attempts",
-    "max_malformed_tool_calls",
-    "max_note_chars",
-    "explanation_sentence_version",
-)
-"""The settings compared in a table, in the order it shows them."""
 
 Setting = str | int | float | None
 
@@ -120,7 +107,7 @@ def compare(left: HarnessVersion, right: HarnessVersion) -> HarnessComparison:
     return HarnessComparison(
         texts,
         _tools(left.tools, right.tools),
-        tuple(SettingDiff(f, old[f], new[f]) for f in SETTING_FIELDS),
+        tuple(SettingDiff(name, value, new[name]) for name, value in old.items()),
     )
 
 
@@ -132,6 +119,7 @@ def _tools(left: tuple[str, ...], right: tuple[str, ...]) -> tuple[ToolDiff, ...
 
 
 def _settings(version: HarnessVersion) -> dict[str, Setting]:
+    """The settings compared in a table, in the order it shows them."""
     budget = version.turn_budget
     return {
         "name": version.name,

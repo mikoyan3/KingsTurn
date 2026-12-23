@@ -5,12 +5,14 @@ into the seats of the Games to queue, in queue order. The HTTP route that queues
 ``test_game_queue_api.py``.
 """
 
+from dataclasses import replace
 from uuid import uuid4
 
 import chess
 import pytest
 
 from game_seats import in_memory_seats
+from kingsturn.domain.board_facts import material
 from kingsturn.domain.games import (
     GameSeats,
     ListedSeats,
@@ -18,19 +20,15 @@ from kingsturn.domain.games import (
     schedule_game_pairs,
     schedule_round_robin,
 )
-from kingsturn.domain.opening_suite import (
-    OPENING_SUITE_V1,
-    OpeningSuite,
-    UnknownOpeningSuite,
-    opening_suite,
-)
+from kingsturn.domain.opening_suite import OPENING_SUITE_V1, UnknownOpeningSuite, opening_suite
 
 SEATS = in_memory_seats()
 A, B = SEATS.white, SEATS.black
+C = replace(A, id=uuid4(), name="C", model="m")
 EXPERIMENT = SEATS.experiment_id
 
 
-def colours(games: list[GameSeats]) -> list[tuple[str, str]]:
+def white_and_black(games: list[GameSeats]) -> list[tuple[str, str]]:
     return [(game.white.name, game.black.name) for game in games]
 
 
@@ -39,7 +37,7 @@ def test_two_game_pairs_are_four_games_with_colours_swapped_from_the_first_two_p
 
     first, second = OPENING_SUITE_V1.positions[:2]
     assert [game.start_fen for game in games] == [first.fen, first.fen, second.fen, second.fen]
-    assert colours(games) == [(A.name, B.name), (B.name, A.name)] * 2
+    assert white_and_black(games) == [(A.name, B.name), (B.name, A.name)] * 2
     assert {game.experiment_id for game in games} == {EXPERIMENT}
 
 
@@ -57,18 +55,16 @@ def test_a_schedule_needs_at_least_one_pair(pairs: int) -> None:
 
 
 def test_a_round_robin_plays_every_pairing_of_distinct_agents_from_the_same_positions() -> None:
-    c = SEATS.white.__class__(id=uuid4(), name="C", model="m", harness=A.harness)
-
-    games = schedule_round_robin(EXPERIMENT, [A, B, c], OPENING_SUITE_V1, pairs=1)
+    games = schedule_round_robin(EXPERIMENT, [A, B, C], OPENING_SUITE_V1, pairs=1)
 
     start = OPENING_SUITE_V1.positions[0].fen
-    assert colours(games) == [
+    assert white_and_black(games) == [
         (A.name, B.name),
         (B.name, A.name),
-        (A.name, c.name),
-        (c.name, A.name),
-        (B.name, c.name),
-        (c.name, B.name),
+        (A.name, C.name),
+        (C.name, A.name),
+        (B.name, C.name),
+        (C.name, B.name),
     ]
     assert {game.start_fen for game in games} == {start}
 
@@ -78,7 +74,7 @@ def test_a_round_robin_needs_two_agents() -> None:
         schedule_round_robin(EXPERIMENT, [A], OPENING_SUITE_V1, pairs=1)
 
 
-A_ID, B_ID, C_ID = uuid4(), uuid4(), uuid4()
+A_ID, B_ID, C_ID = A.id, B.id, C.id
 START, OTHER = (position.fen for position in OPENING_SUITE_V1.positions[:2])
 A_B, B_A = ListedSeats(A_ID, B_ID, START), ListedSeats(B_ID, A_ID, START)
 
@@ -106,8 +102,7 @@ def test_neighbours_from_one_position_with_swapped_agents_are_a_pair(
 
 
 def test_every_pair_of_a_round_robin_is_found_again() -> None:
-    c = SEATS.white.__class__(id=uuid4(), name="C", model="m", harness=A.harness)
-    scheduled = schedule_round_robin(EXPERIMENT, [A, B, c], OPENING_SUITE_V1, pairs=2)
+    scheduled = schedule_round_robin(EXPERIMENT, [A, B, C], OPENING_SUITE_V1, pairs=2)
 
     listed = [ListedSeats(game.white.id, game.black.id, game.start_fen) for game in scheduled]
 
@@ -125,16 +120,13 @@ def test_suite_v1_starts_with_the_standard_position_and_has_distinct_legal_posit
         assert not board.is_game_over()
         # A few moves deep and balanced in material: the suite gives no side a head start.
         assert len(position.moves_san) <= 10
-        assert _material(board, chess.WHITE) == _material(board, chess.BLACK)
+        assert material(board, chess.WHITE) == material(board, chess.BLACK)
 
 
 def test_suites_are_found_by_version() -> None:
     assert opening_suite("v1") is OPENING_SUITE_V1
-    assert isinstance(OPENING_SUITE_V1, OpeningSuite)
+
+
+def test_a_version_no_suite_has_is_refused() -> None:
     with pytest.raises(UnknownOpeningSuite):
         opening_suite("v0")
-
-
-def _material(board: chess.Board, colour: chess.Color) -> int:
-    values = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9}
-    return sum(len(board.pieces(piece, colour)) * value for piece, value in values.items())

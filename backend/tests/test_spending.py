@@ -1,7 +1,7 @@
 """Spending caps (#27, research design §9): a conservative per-Game estimate and the cap check.
 
-Expected values are worked by hand from Price table v1 (USD per 1M tokens) and the agreed
-assumptions: 3 model calls per Turn, 6,000 input tokens per call, the Harness's
+Expected values are worked by hand from the current Price table (v2, USD per 1M tokens) and the
+agreed assumptions: 3 model calls per Turn, 6,000 input tokens per call, the Harness's
 ``max_output_tokens`` as output, 60 Turns per side; a measured cost per Turn x 1.5 replaces the
 assumption once the Agent has played.
 """
@@ -95,9 +95,12 @@ def test_a_game_whose_cost_cannot_be_estimated_is_refused() -> None:
     )
 
 
-def test_cost_per_move_is_unknown_without_a_move_or_with_an_unpriced_call() -> None:
+def test_cost_per_move_is_the_spend_over_the_moves() -> None:
     # The Cost tab (#33): the spend over the Moves, like the leaderboard's (research design §19).
     assert cost_per_move(Decimal("0.0003"), moves=4, unpriced_model_calls=0) == Decimal("0.000075")
+
+
+def test_cost_per_move_is_unknown_without_a_move_or_with_an_unpriced_call() -> None:
     assert cost_per_move(Decimal(0), moves=0, unpriced_model_calls=0) is None
     assert cost_per_move(Decimal("0.0003"), moves=4, unpriced_model_calls=1) is None
 
