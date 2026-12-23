@@ -1,0 +1,7 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "entry": ["scripts/**/*.ts"],
+  "project": ["**/*.{ts,tsx,css}"],
+  "ignore": ["src/shared/ui/**", "src/shared/api/generated/**"],
+  "ignoreBinaries": ["uv"]
+}

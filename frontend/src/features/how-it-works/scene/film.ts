@@ -135,8 +135,8 @@ export class Film {
     set(film.uGrain, look.film.grain)
     set(film.uVignette, look.film.vignette)
     set(film.uFringe, look.film.fringe)
-    const colour = film.uVignetteColour
-    if (colour !== undefined) (colour.value as THREE.Color).set(look.film.vignetteColour)
+    const colour: THREE.IUniform<THREE.Color> | undefined = film.uVignetteColour
+    if (colour !== undefined) colour.value.set(look.film.vignetteColour)
   }
 
   /** Sizes every buffer to the window, in CSS pixels times the renderer's pixel ratio. */
@@ -146,8 +146,8 @@ export class Film {
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2())
     this.scenePass.setSize(size.x, size.y)
     this.bloom.setSize(size.x, size.y)
-    const resolution = this.film.uniforms.uResolution
-    if (resolution !== undefined) (resolution.value as THREE.Vector2).set(size.x, size.y)
+    const resolution: THREE.IUniform<THREE.Vector2> | undefined = this.film.uniforms.uResolution
+    if (resolution !== undefined) resolution.value.set(size.x, size.y)
   }
 
   render(seconds: number): void {

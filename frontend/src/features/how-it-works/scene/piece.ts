@@ -19,7 +19,7 @@ const SEAM = 0.026
 const SEGMENTS = 180
 
 /** A direction on the floor, from the piece's axis. */
-export interface Direction {
+interface Direction {
   x: number
   z: number
 }

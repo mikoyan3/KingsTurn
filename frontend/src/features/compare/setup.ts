@@ -8,7 +8,7 @@ import { inToolOrder, SUBMIT_MOVE, TOOL_COUNT, toolName } from '@/shared/lib/too
 import { modelName } from '@/shared/lib/modelNames.ts'
 
 /** How a setting's value is shown: plain text, a prompt shown in full, or the Tools in a phrase. */
-export type SettingKind = 'text' | 'prompt' | 'tools'
+type SettingKind = 'text' | 'prompt' | 'tools'
 
 export type Setting = Readonly<{
   label: string

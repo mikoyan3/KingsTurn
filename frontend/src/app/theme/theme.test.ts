@@ -62,8 +62,8 @@ function runBootScript() {
   const script = /<script id="theme-boot">([\s\S]*?)<\/script>/.exec(indexHtml)?.[1]
   if (!script) throw new Error('index.html has no theme-boot script')
   // eslint-disable-next-line @typescript-eslint/no-implied-eval -- runs the page's own inline script
-  const boot = new Function(script) as () => void
-  boot()
+  const boot = new Function(script)
+  Reflect.apply(boot, undefined, [])
 }
 
 describe('the theme applied before the first paint', () => {

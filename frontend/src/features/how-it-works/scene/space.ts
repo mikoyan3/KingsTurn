@@ -81,7 +81,7 @@ void main() {
 }`
 
 /** Dust motes: small, dim and slow, or they read as stars (design 22). */
-export const DUST_FULL = 360
+const DUST_FULL = 360
 
 /** The ground lies below the pieces' floors, so they float (design 8.1). */
 const GROUND_Y = -0.75
@@ -233,8 +233,8 @@ export class Space {
     this.rig.rotation.y = azimuth
     // The dust drifts around the piece the camera looks at.
     this.dust.position.set(target.x, 0, target.z)
-    const ground = this.ground.material.uniforms.uCentre
-    if (ground !== undefined) (ground.value as THREE.Vector2).set(target.x, target.z)
+    const centre: THREE.IUniform<THREE.Vector2> | undefined = this.ground.material.uniforms.uCentre
+    if (centre !== undefined) centre.value.set(target.x, target.z)
     if (this.look !== null) this.fog.density = this.look.fog.density * Math.min(1, 24 / distance)
   }
 
@@ -245,8 +245,8 @@ export class Space {
   setPiece(x: number, z: number, strength: number): void {
     this.piece = { x, z, strength }
     const ground = this.ground.material.uniforms
-    const place = ground.uPiece
-    if (place !== undefined) (place.value as THREE.Vector2).set(x, z)
+    const place: THREE.IUniform<THREE.Vector2> | undefined = ground.uPiece
+    if (place !== undefined) place.value.set(x, z)
     if (this.look === null) return
     setNumber(ground.uPoolStrength, this.look.ground.pool * strength)
     setNumber(ground.uShadow, this.look.ground.shadow * strength)
@@ -308,8 +308,8 @@ function dustGeometry(): THREE.BufferGeometry {
   return geometry
 }
 
-function setColour(uniform: THREE.IUniform | undefined, hex: string): void {
-  if (uniform !== undefined) (uniform.value as THREE.Color).set(hex)
+function setColour(uniform: THREE.IUniform<THREE.Color> | undefined, hex: string): void {
+  if (uniform !== undefined) uniform.value.set(hex)
 }
 
 function setNumber(uniform: THREE.IUniform | undefined, value: number): void {

@@ -14,11 +14,11 @@ export class ScreenErrorBoundary extends Component<
 > {
   state = { failed: false }
 
-  static getDerivedStateFromError() {
+  static getDerivedStateFromError(): { failed: boolean } {
     return { failed: true }
   }
 
-  render() {
+  render(): ReactNode {
     if (!this.state.failed) return this.props.children
     return (
       <div role="alert" className="flex flex-col items-start gap-3 text-sm">

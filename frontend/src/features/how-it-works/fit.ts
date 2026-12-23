@@ -13,7 +13,7 @@ export interface Size {
 export const FIELD_OF_VIEW = 30
 
 /** What a card must leave between the panel and itself, or the picture stays put (design 7.1). */
-export const LEAST_ROOM = 360
+const LEAST_ROOM = 360
 
 /**
  * The free area (design 10.1): the window minus the panel and its margins on the left, the top bar

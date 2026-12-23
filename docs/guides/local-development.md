@@ -41,7 +41,7 @@ this deletes all local data).
 | Backend tests | `cd backend; uv run pytest` (needs `docker compose up -d db`; the Stockfish tests, seven today, skip without the binary) or `docker compose exec api pytest` (stack running, runs them all) |
 | Backend lint/format/types | `uv run ruff check .` · `uv run ruff format .` · `uv run mypy` (in `backend/`; mypy covers `src` and `tests`; every `# type: ignore` / `# noqa` names its code and gives a reason, checked by `tests/test_suppressions.py`) |
 | Backend coverage | `uv run pytest --cov` fails below the floor `fail_under` in `pyproject.toml` (93%, #163); CI and `scripts/check.sh` run it this way |
-| Frontend | `cd frontend; npm run lint; npm run format:check; npm run typecheck; npm test; npm run build` (`npm run format` applies Prettier) |
+| Frontend | `cd frontend; npm run lint; npm run format:check; npm run typecheck; npm test; npm run build` (`npm run lint` is ESLint, then knip for unused files, exports and dependencies, `frontend/knip.json`; `npm run format` applies Prettier) |
 | API contract (after a backend API change) | `cd frontend; npm run generate:api`, then commit `frontend/openapi.json` and `frontend/src/shared/api/generated/` (ADR-0030; `bash scripts/check_api_contract.sh` checks they are current, as CI does) |
 | How it works facts (after changing a prompt, a Tool, a limit, the parser or move quality) | `cd frontend; npm run generate:facts`, then commit `frontend/src/features/how-it-works/facts/*.json` (#292; `bash scripts/check_how_it_works_facts.sh` checks they are current, as CI does; no Stockfish needed) |
 | Analysis notebooks | `cd analysis; uv run pytest` (runs each notebook on `sample-bundle.zip`; see `analysis/README.md`) |

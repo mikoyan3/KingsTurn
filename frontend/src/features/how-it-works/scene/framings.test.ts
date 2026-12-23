@@ -17,41 +17,42 @@ const WINDOWS: readonly Size[] = [
 /** Half a pixel: the box's edges are compared in CSS pixels. */
 const PIXEL = 0.5
 
+/** Each framing of the table, for each whole piece and window, without a card and with one. */
+const CASES = Object.entries(FRAMINGS).flatMap(([name, framing]) =>
+  WHOLE_IDS.flatMap((whole) =>
+    WINDOWS.flatMap((window) =>
+      [false, true].map((cardOpen) => {
+        const size = `${String(window.width)}×${String(window.height)}`
+        const card = cardOpen ? ' with a card' : ''
+        const where = `${name} of ${whole} at ${size}${card}`
+        return { where, framing, whole, window, cardOpen }
+      }),
+    ),
+  ),
+)
+
 describe('the fit rule', () => {
-  for (const [name, framing] of Object.entries(FRAMINGS)) {
-    for (const whole of WHOLE_IDS) {
-      for (const window of WINDOWS) {
-        for (const cardOpen of [false, true]) {
-          const where = `${name} of ${whole} at ${String(window.width)}×${String(window.height)}${cardOpen ? ' with a card' : ''}`
+  for (const { where, framing, whole, window, cardOpen } of CASES) {
+    it(`puts the box of ${where} inside the free area and fills it`, () => {
+      const insets = freeArea(window, cardOpen)
+      const box = framing(whole).box
+      const { scale, centre, distance } = fit(window, insets, box)
 
-          it(`puts the box of ${where} inside the free area and fills it`, () => {
-            const insets = freeArea(window, cardOpen)
-            const box = framing(whole).box
-            const { scale, centre, distance } = fit(window, insets, box)
-
-            const drawn = { width: box.width * scale, height: box.height * scale }
-            expect(centre.x - drawn.width / 2).toBeGreaterThanOrEqual(insets.left - PIXEL)
-            expect(centre.x + drawn.width / 2).toBeLessThanOrEqual(
-              window.width - insets.right + PIXEL,
-            )
-            expect(centre.y - drawn.height / 2).toBeGreaterThanOrEqual(insets.top - PIXEL)
-            expect(centre.y + drawn.height / 2).toBeLessThanOrEqual(
-              window.height - insets.bottom + PIXEL,
-            )
-            const free = {
-              width: window.width - insets.left - insets.right,
-              height: window.height - insets.top - insets.bottom,
-            }
-            const fills =
-              Math.abs(drawn.width - free.width) < PIXEL ||
-              Math.abs(drawn.height - free.height) < PIXEL
-            expect(fills).toBe(true)
-            // Field of view 30°: the window's height shows 2 × tan(15°) × distance units.
-            expect(window.height / (2 * Math.tan(Math.PI / 12) * distance)).toBeCloseTo(scale, 6)
-          })
-        }
+      const drawn = { width: box.width * scale, height: box.height * scale }
+      expect(centre.x - drawn.width / 2).toBeGreaterThanOrEqual(insets.left - PIXEL)
+      expect(centre.x + drawn.width / 2).toBeLessThanOrEqual(window.width - insets.right + PIXEL)
+      expect(centre.y - drawn.height / 2).toBeGreaterThanOrEqual(insets.top - PIXEL)
+      expect(centre.y + drawn.height / 2).toBeLessThanOrEqual(window.height - insets.bottom + PIXEL)
+      const free = {
+        width: window.width - insets.left - insets.right,
+        height: window.height - insets.top - insets.bottom,
       }
-    }
+      const fills =
+        Math.abs(drawn.width - free.width) < PIXEL || Math.abs(drawn.height - free.height) < PIXEL
+      expect(fills).toBe(true)
+      // Field of view 30°: the window's height shows 2 × tan(15°) × distance units.
+      expect(window.height / (2 * Math.tan(Math.PI / 12) * distance)).toBeCloseTo(scale, 6)
+    })
   }
 })
 

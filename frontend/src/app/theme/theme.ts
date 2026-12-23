@@ -16,7 +16,7 @@ export type ThemeChoice = 'light' | 'dark' | 'system'
 /** The theme on screen. */
 export type Theme = 'light' | 'dark'
 
-export const THEME_CHOICES: readonly ThemeChoice[] = ['light', 'dark', 'system']
+const THEME_CHOICES: readonly ThemeChoice[] = ['light', 'dark', 'system']
 
 /** The media query that says the operating system is in dark mode. */
 export const SYSTEM_DARK_QUERY = '(prefers-color-scheme: dark)'

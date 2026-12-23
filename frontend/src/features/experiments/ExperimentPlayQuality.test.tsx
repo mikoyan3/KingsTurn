@@ -7,6 +7,7 @@ import { App } from '@/app/App.tsx'
 import { baseline, experimentGame } from '@/test/fixtures/experiments.ts'
 import { BLACK, WHITE } from '@/test/fixtures/game.ts'
 import { baselineResults } from '@/test/fixtures/results.ts'
+import { nth } from '@/test/nth.ts'
 import { server } from '@/test/server.ts'
 import { EXPERIMENT_POLL_MS, type ExperimentGame, type ExperimentResults } from './api.ts'
 
@@ -70,17 +71,19 @@ describe('the play quality tile in the overview', () => {
     await open('')
 
     const classes = await screen.findByRole('list', { name: 'Move classes' })
-    const [gpt, claude] = within(classes).getAllByRole('listitem')
+    const items = within(classes).getAllByRole('listitem')
+    const gpt = nth(items, 0)
+    const claude = nth(items, 1)
     // Final mix gives the name alone: the Accuracy is on the scoreboard (#257).
     expect(gpt).toHaveTextContent(/^gpt-test/)
     expect(gpt).not.toHaveTextContent('Accuracy')
     expect(
-      within(gpt as HTMLElement).getByRole('img', {
+      within(gpt).getByRole('img', {
         name: 'Great move 25%, Best move 25%, Inaccuracy 25%, Blunder 25%',
       }),
     ).toBeInTheDocument()
     expect(
-      within(claude as HTMLElement).getByRole('img', {
+      within(claude).getByRole('img', {
         name: 'Great move 20%, Best move 20%, Inaccuracy 40%, Blunder 20%',
       }),
     ).toBeInTheDocument()
@@ -108,14 +111,14 @@ describe('the Accuracy of every game', () => {
     await open()
 
     const numbers = await screen.findByRole('region', { name: 'Accuracy of every game so far' })
-    const [gpt] = within(numbers).getAllByRole('listitem', { name: 'gpt-test' })
+    const gpt = nth(within(numbers).getAllByRole('listitem', { name: 'gpt-test' }), 0)
     expect(gpt).toHaveTextContent('Accuracy 72.5')
     expect(
-      within(gpt as HTMLElement)
+      within(gpt)
         .getAllByRole('link')
         .map((link) => link.textContent),
     ).toEqual(['Game 1: 80.0', 'Game 2: 82.0', 'Game 3: 81.0', 'Game 4: 79.5'])
-    expect(within(gpt as HTMLElement).getByRole('link', { name: 'Game 2: 82.0' })).toHaveAttribute(
+    expect(within(gpt).getByRole('link', { name: 'Game 2: 82.0' })).toHaveAttribute(
       'href',
       `/games/${gameId(2)}`,
     )

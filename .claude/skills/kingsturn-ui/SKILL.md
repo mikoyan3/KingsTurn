@@ -65,8 +65,8 @@ Rules:
   chart the same way (`WhoIsAhead`, `PlayQuality`), each in a `ScreenErrorBoundary` (#214). CI checks the built page.
 - No import cycles between features. A new screen is a new feature folder, wired into `app/App.tsx`.
 - Move code to `shared/` only once a second feature needs it (ARCH-6).
-- Lint, types and format are gates (#158): `npm run lint` (type-aware `strictTypeChecked` and the
-  `jsx-a11y-x` recommended rules), `npm run typecheck` (`exactOptionalPropertyTypes`,
+- Lint, types and format are gates (#158): `npm run lint` (type-aware `strictTypeChecked`, the
+  `jsx-a11y-x` recommended rules, then knip for unused files, exports and dependencies, `knip.json`), `npm run typecheck` (`exactOptionalPropertyTypes`,
   `noUncheckedIndexedAccess`) and `npm run format:check` all pass. Fix a finding; don't disable a rule
   for a file. A label for a custom control (a shadcn `Switch`, say) uses `htmlFor` and the control's `id`.
 

@@ -17,7 +17,7 @@ import { tools, toolSets } from './fixtures/toolSets.ts'
  * `setup.ts` resets the overrides after each test. Paths are relative: MSW resolves them against jsdom's
  * `location`, as the browser resolves the app's same-origin `/api/...` requests.
  */
-export const defaultHandlers = [
+const defaultHandlers = [
   http.get('/api/health', () => HttpResponse.json(healthy)),
   http.get('/api/queue', () => HttpResponse.json(idleQueue)),
   http.get('/api/games/latest', () => HttpResponse.json({ game: null })),

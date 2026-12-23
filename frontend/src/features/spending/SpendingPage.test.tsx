@@ -23,7 +23,7 @@ async function barRows(name: string): Promise<string[]> {
   return within(list)
     .getAllByRole('listitem')
     .map((item) => {
-      const read = item.cloneNode(true) as HTMLElement
+      const read = document.importNode(item, true)
       read.querySelectorAll('[aria-hidden="true"]').forEach((hidden) => {
         hidden.remove()
       })

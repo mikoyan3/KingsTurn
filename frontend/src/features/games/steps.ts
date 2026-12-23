@@ -16,7 +16,7 @@ import { stringArgument } from './replay.ts'
 /** "Reasoning": what a reasoning Model returned by itself. "Explanation": the reply text of an
  * Agent whose Harness version asks for one (#222, research design §24). "Message": any other reply
  * text. */
-export type WordsLabel = 'Reasoning' | 'Explanation' | 'Message'
+type WordsLabel = 'Reasoning' | 'Explanation' | 'Message'
 
 export interface Words {
   readonly label: WordsLabel

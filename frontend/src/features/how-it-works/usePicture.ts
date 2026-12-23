@@ -14,16 +14,16 @@ import type { How, StepId } from './tour.ts'
  * The smallest window that shows the picture: the app's own `fit` size, 1024 × 640 (design 3.5). The
  * same query as the `fit` variant in `index.css`.
  */
-export const PICTURE_QUERY = '(width >= 64rem) and (height >= 40rem)'
+const PICTURE_QUERY = '(width >= 64rem) and (height >= 40rem)'
 
 /** Why the page tells the story in words only: one line each (design 3.5). */
-export type TextOnlyReason = 'noWebgl' | 'small' | 'lost'
+type TextOnlyReason = 'noWebgl' | 'small' | 'lost'
 
 /**
  * The picture's state, marked on the page for the browser tests (design 19.2): `loading` until the
  * scene is made, then `moving` until it reports that it has come to rest, then `still`.
  */
-export type PictureState = 'loading' | 'moving' | 'still'
+type PictureState = 'loading' | 'moving' | 'still'
 
 interface Wanted {
   step: StepId

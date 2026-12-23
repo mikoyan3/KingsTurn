@@ -46,7 +46,9 @@ async function openTechnical(user: ReturnType<typeof userEvent.setup>) {
 
 /** The label of each of these switches. */
 const labels = (switches: HTMLElement[]) =>
-  switches.map((control) => (control as HTMLButtonElement).labels[0]?.textContent)
+  switches.map((control) =>
+    control instanceof HTMLButtonElement ? control.labels[0]?.textContent : undefined,
+  )
 
 /** The Tools that are switched on, by name. */
 const switchedOn = (tools: HTMLElement) =>
