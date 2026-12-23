@@ -140,7 +140,7 @@ class ModelResponse:
         )
 
 
-class ModelCallFailure(Exception):  # noqa: N818 - domain wording, not "...Error"
+class ModelCallFailure(Exception):
     """A model call that got no response: the base of every failure the ``ModelClient`` raises.
 
     The Agent loop does not catch the subclasses one by one. The model-call recording module

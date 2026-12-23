@@ -32,15 +32,15 @@ def draw_seed() -> int:
     return secrets.randbelow(2**31)
 
 
-class NoSuchExperiment(LookupError):  # noqa: N818 - domain wording
+class NoSuchExperiment(LookupError):
     """The Experiment to queue Games in does not exist."""
 
 
-class NoSuchAgent(LookupError):  # noqa: N818 - domain wording
+class NoSuchAgent(LookupError):
     """An Agent the request names does not exist."""
 
 
-class CannotSchedule(ValueError):  # noqa: N818 - domain wording
+class CannotSchedule(ValueError):
     """The request names Agents or a count the queue cannot schedule; nothing was queued."""
 
 

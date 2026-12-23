@@ -312,9 +312,11 @@ def test_preview_with_a_memory_tool_set_shows_a_sample_note(api: TestClient) -> 
         ),
         (
             {"tools": ["submit_move", "best_move"]},
-            "Unknown Tool: best_move. The Tools are submit_move, get_board, get_legal_moves, "
-            "get_move_history, get_game_state, try_move, get_square_info, write_note, "
-            "lookup_opening.",
+            (
+                "Unknown Tool: best_move. The Tools are submit_move, get_board, get_legal_moves, "
+                "get_move_history, get_game_state, try_move, get_square_info, write_note, "
+                "lookup_opening."
+            ),
         ),
         (
             {"tools": ["submit_move", "try_move", "try_move"]},
@@ -334,8 +336,10 @@ def test_preview_with_a_memory_tool_set_shows_a_sample_note(api: TestClient) -> 
         ),
         (
             {"turn_message_template": "Position: {fen[x]}"},
-            "The Turn message template cannot be rendered: "
-            "string indices must be integers, not 'str'",
+            (
+                "The Turn message template cannot be rendered: "
+                "string indices must be integers, not 'str'"
+            ),
         ),
     ],
 )

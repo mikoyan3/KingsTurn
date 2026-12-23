@@ -60,7 +60,7 @@ class ConfigurationRepository(Protocol):
         ...
 
 
-class NoSuchGame(LookupError):  # noqa: N818 - domain wording
+class NoSuchGame(LookupError):
     """There is no Game with this id."""
 
 
@@ -76,7 +76,7 @@ class IdempotencyKey:
     fingerprint: str
 
 
-class IdempotencyKeyReused(Exception):  # noqa: N818 - domain wording
+class IdempotencyKeyReused(Exception):
     """The idempotency key was first sent with a different request; nothing was queued."""
 
     def __init__(self, key: str) -> None:
@@ -84,7 +84,7 @@ class IdempotencyKeyReused(Exception):  # noqa: N818 - domain wording
         self.key = key
 
 
-class GameNoLongerRunning(Exception):  # noqa: N818 - domain wording, not an error of this worker
+class GameNoLongerRunning(Exception):
     """The Game was closed (aborted by the stale-Game sweep, #68) while this process plays it.
 
     Raised by the repository's writes instead of changing a Game that is no longer ``running``.

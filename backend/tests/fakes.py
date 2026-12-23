@@ -149,7 +149,8 @@ class GatedModelClient:
 
     async def complete(self, request: ModelRequest) -> ModelResponse:
         self.arrived.release()
-        assert await asyncio.to_thread(self._permits.acquire, True, 10), "never released"
+        released = await asyncio.to_thread(self._permits.acquire, blocking=True, timeout=10)
+        assert released, "never released"
         return await self._inner.complete(request)
 
 

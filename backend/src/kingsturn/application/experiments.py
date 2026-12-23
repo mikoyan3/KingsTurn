@@ -24,7 +24,7 @@ from kingsturn.domain.lineup import LineupModel
 from kingsturn.domain.opening_suite import UnknownOpeningSuite, opening_suite
 
 
-class InvalidExperiment(Exception):  # noqa: N818 - domain wording
+class InvalidExperiment(Exception):
     """The draft cannot be stored as an Experiment; the message says why."""
 
 

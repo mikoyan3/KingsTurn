@@ -50,7 +50,7 @@ only to find the same cap, and each start costs compute time.
 RequestContext = Callable[[str], AbstractContextManager[None]]
 
 
-def _no_request_context(request_id: str) -> AbstractContextManager[None]:
+def _no_request_context(_: str) -> AbstractContextManager[None]:
     return nullcontext()
 
 
@@ -123,8 +123,10 @@ class GameWorker:
                     tool_server=self._tool_server,
                     lifecycle=self._lifecycle,
                 )
-            except Exception:
-                logger.error("Game %s failed and was not completed", claimed.game_id)
+            # ``play_recorded_game`` logged the traceback before it re-raised: a second one here
+            # would report one failure twice.
+            except Exception:  # noqa: BLE001 - the fault boundary of one Game, logged with its cause
+                logger.error("Game %s failed and was not completed", claimed.game_id)  # noqa: TRY400 - see above
             else:
                 if completed:
                     logger.info("Game %s is over", claimed.game_id)

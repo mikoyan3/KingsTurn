@@ -141,7 +141,8 @@ def _centipawns(evaluation: Evaluation) -> int:
             return _CENTIPAWN_CAP if mate > 0 else -_CENTIPAWN_CAP
         case Evaluation(centipawns=int(centipawns)):
             return max(-_CENTIPAWN_CAP, min(_CENTIPAWN_CAP, centipawns))
-    raise ValueError(evaluation)  # unreachable: an Evaluation always has one of the two
+        case Evaluation():
+            raise ValueError(evaluation)  # unreachable: an Evaluation always has one of the two
 
 
 def _accuracy(before: float, after: float) -> float:

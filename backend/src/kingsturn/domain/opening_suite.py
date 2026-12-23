@@ -35,7 +35,7 @@ class OpeningSuite:
     positions: tuple[OpeningPosition, ...]
 
 
-class UnknownOpeningSuite(LookupError):  # noqa: N818 - domain wording
+class UnknownOpeningSuite(LookupError):
     """No Opening suite has this version."""
 
 

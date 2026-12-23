@@ -32,15 +32,15 @@ from kingsturn.domain.lineup import LineupModel
 from kingsturn.domain.pricing import PriceTable
 
 
-class NoDatabase(Exception):  # noqa: N818 - names the missing collaborator, as the code does
+class NoDatabase(Exception):
     """The app was built without a database."""
 
 
-class NoModelClient(Exception):  # noqa: N818 - names the missing collaborator, as the code does
+class NoModelClient(Exception):
     """The app was built without a Model client."""
 
 
-class NoReferee(Exception):  # noqa: N818 - names the missing collaborator, as the code does
+class NoReferee(Exception):
     """The app was built without a Referee."""
 
 

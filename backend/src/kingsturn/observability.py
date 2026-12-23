@@ -89,7 +89,7 @@ def _install_record_factory() -> None:
     if getattr(previous, "stamps_request_id", False):
         return
 
-    def factory(*args: Any, **kwargs: Any) -> logging.LogRecord:
+    def factory(*args: object, **kwargs: object) -> logging.LogRecord:
         record = previous(*args, **kwargs)
         record.request_id = current_request_id()
         return record

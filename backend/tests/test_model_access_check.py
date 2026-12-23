@@ -29,7 +29,13 @@ from kingsturn.domain.harness import ToolCallProtocol
 from kingsturn.domain.lineup import LineupModel
 
 MODEL = LineupModel(
-    "gpt-4.1-mini", "GPT-4.1 mini", "GPT", "OpenAI", False, (ToolCallProtocol.TEXT,), None
+    "gpt-4.1-mini",
+    "GPT-4.1 mini",
+    "GPT",
+    "OpenAI",
+    (ToolCallProtocol.TEXT,),
+    None,
+    reasoning=False,
 )
 READY = Reply(content="ready")
 NATIVE_CALL = submit_move("e4")
@@ -167,11 +173,15 @@ def test_the_printed_table_shows_the_text_result_of_each_model() -> None:
     table = results_table([check_text(Reply(content=BLOCK))])
 
     assert table.splitlines() == [
-        "| Deployment | Reachable | Native tool call | Two native Tools | `text` protocol "
-        "| Tokens in / out (reasoning) | ~ Cost USD |",
+        (
+            "| Deployment | Reachable | Native tool call | Two native Tools | `text` protocol "
+            "| Tokens in / out (reasoning) | ~ Cost USD |"
+        ),
         "| --- | --- | --- | --- | --- | --- | --- |",
-        '| gpt-4.1-mini | yes | yes: submit_move({"move": "e4"}) | accepted '
-        '| accepted, well-formed block: submit_move({"move": "e4"}) | 400 / 80 (0) | 0.0003 |',
+        (
+            '| gpt-4.1-mini | yes | yes: submit_move({"move": "e4"}) | accepted '
+            '| accepted, well-formed block: submit_move({"move": "e4"}) | 400 / 80 (0) | 0.0003 |'
+        ),
     ]
 
 

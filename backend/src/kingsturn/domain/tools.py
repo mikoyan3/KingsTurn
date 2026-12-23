@@ -46,7 +46,7 @@ CUSTOM_TOOL_SET: Final = "custom"
 """The Tool set name of a choice that equals no preset."""
 
 
-class InvalidToolChoice(ValueError):  # noqa: N818 - domain wording
+class InvalidToolChoice(ValueError):
     """No Agent could play with this choice of Tools; the message says why."""
 
 

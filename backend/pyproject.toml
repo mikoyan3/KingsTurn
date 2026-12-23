@@ -52,10 +52,25 @@ select = [
     "LOG", "G",           # a log message is a fixed sentence, the rest goes in `extra` (PY-13)
     "PTH",                # pathlib (PY-14)
     "DTZ",                # every datetime is aware (API-7)
+    "BLE",                # no broad except (PY-7)
+    "TRY400",             # an error in an except block is logged with its traceback (PY-7)
+    "ARG",                # no unused arguments (GEN-6)
+    "PLR2004",            # a number that is compared against gets a name (GEN-8)
+    "FBT001", "FBT003",   # a bool is passed by keyword (PY-17)
+    "C901",               # a function is not too tangled (GEN-3)
+    "PLC0415",            # imports stand at the top of the module (ARCH-5)
+    "ANN401",             # no Any in a signature (PY-4)
+    "D100",               # a module says what it is for (TOOL-4)
+    "ISC004",             # a string split over lines inside a collection is in parentheses
+    "FURB", "PERF",       # modern and cheap ways to write the same thing (PY-1)
+]
+ignore = [
+    "N818",               # an exception is named in domain words, without Error (PY-8)
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "T20"]
+# A fake keeps the signature of its port, an example value needs no name, a body may be loose.
+"tests/**" = ["S101", "T20", "ARG", "PLR2004", "ANN401"]
 # Command-line entry points: printing to the terminal is their job. Elsewhere use logging.
 "src/kingsturn/adapters/persistence/migrations/__main__.py" = ["T20"]
 "src/kingsturn/adapters/providers/check.py" = ["T20"]
@@ -69,7 +84,8 @@ files = ["src/kingsturn", "tests"]
 explicit_package_bases = true
 plugins = ["pydantic.mypy"]
 # A bare `# type: ignore` is refused; tests/test_suppressions.py also asks for a reason (#163).
-enable_error_code = ["ignore-without-code"]
+# A `match` over a closed set names every case (PY-16).
+enable_error_code = ["ignore-without-code", "exhaustive-match"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

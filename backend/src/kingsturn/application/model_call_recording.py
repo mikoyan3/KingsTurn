@@ -109,7 +109,8 @@ def _failure(
                 status_code=error.status_code,
                 raw_response=error.raw_response,
             )
-    raise TypeError(f"no Infrastructure event kind for {type(error).__name__}")
+        case _:
+            raise TypeError(f"no Infrastructure event kind for {type(error).__name__}")
 
 
 def _transient_failure_events(
