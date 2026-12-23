@@ -51,6 +51,7 @@ function Test-Command([scriptblock]$Command) {
     # Whether a program succeeds. Its error text is expected here and hidden. Under 'Stop', Windows
     # PowerShell 5.1 would end the script at the first line it writes to a redirected stderr (#344).
     $ErrorActionPreference = 'Continue'
+    $global:LASTEXITCODE = $null # a program that is missing leaves the last one's exit code behind
     & $Command 2>$null | Out-Host
     $LASTEXITCODE -eq 0
 }

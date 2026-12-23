@@ -19,7 +19,7 @@ rules the standards review found broken.
 
 ---
 
-## 2026-12-24 — The setup script reaches the sign-ins (#344)
+## 2026-12-23 — The setup script reaches the sign-ins (#344)
 
 **Built:** `bootstrap-dev.ps1` no longer stops on a machine that is not signed in to GitHub, Azure or azd, which is every
 new machine. It also stops at the first step that fails and names it, instead of ending with "Done".
@@ -31,8 +31,9 @@ when nobody is signed in. One helper, `Test-Command`, now asks these questions w
 **Surprises / problems:** nobody had noticed, because on a machine that is already set up the script works.
 
 **AI-assisted development notes:** found by Claude Sonnet 5.6 while reading the script for the codebase review (#322),
-fixed by Opus 5.6. The helpers were run in PowerShell 5.1 with programs that succeed, fail and only warn; the whole script
-was not run, since it installs programs. No MUST rule was found broken.
+fixed by Opus 5.6. The helpers were run in PowerShell 5.1 with programs that succeed, fail, only warn or
+are missing; the reviewer found the last case, which first looked like a success. The whole script was not run, since it
+installs programs. TEST-1 is not met: PowerShell has no test home here.
 
 **Open questions:** none.
 
