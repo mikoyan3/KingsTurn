@@ -247,7 +247,7 @@ class McpToolServer:
             yield McpToolSession(client, functions, outcomes)
 
 
-def _parameters(schema: Mapping[str, Any]) -> dict[str, Any]:
+def _parameters(schema: Mapping[str, Any]) -> JsonObject:
     """The tool's JSON schema without pydantic's generated titles, which only add tokens."""
     properties = {
         name: {key: value for key, value in spec.items() if key != "title"}

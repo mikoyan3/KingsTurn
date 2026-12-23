@@ -44,76 +44,65 @@ class NoReferee(Exception):
     """The app was built without a Referee."""
 
 
+def _from_database[T](held: T | None) -> T:
+    """What ``main.py`` built over the database; raises ``NoDatabase`` when it built without one."""
+    if held is None:
+        raise NoDatabase
+    return held
+
+
 def configuration_repository(request: Request) -> ConfigurationRepository:
     """The Experiments, Agents and Harness versions; 503 without a database."""
     configuration: ConfigurationRepository | None = request.app.state.configuration_repository
-    if configuration is None:
-        raise NoDatabase
-    return configuration
+    return _from_database(configuration)
 
 
 def results_repository(request: Request) -> ResultsRepository:
     """What an Experiment's results are computed from (#31); 503 without a database."""
     results: ResultsRepository | None = request.app.state.results_repository
-    if results is None:
-        raise NoDatabase
-    return results
+    return _from_database(results)
 
 
 def spend_breakdown_repository(request: Request) -> SpendBreakdownRepository:
     """The stored model calls' cost by Model, Agent and Game (#33); 503 without a database."""
     spend: SpendBreakdownRepository | None = request.app.state.spend_breakdown
-    if spend is None:
-        raise NoDatabase
-    return spend
+    return _from_database(spend)
 
 
 def experiment_repository(request: Request) -> ExperimentRepository:
     """Stores new Experiments with their Agents (#30); 503 without a database."""
     experiments: ExperimentRepository | None = request.app.state.experiments
-    if experiments is None:
-        raise NoDatabase
-    return experiments
+    return _from_database(experiments)
 
 
 def game_repository(request: Request) -> GameRepository:
     """The Games and their Turns; 503 without a database."""
     games: GameRepository | None = request.app.state.game_repository
-    if games is None:
-        raise NoDatabase
-    return games
+    return _from_database(games)
 
 
 def evaluation_repository(request: Request) -> EvaluationRepository:
     """The Referee's Evaluation sets; 503 without a database."""
     evaluations: EvaluationRepository | None = request.app.state.evaluation_repository
-    if evaluations is None:
-        raise NoDatabase
-    return evaluations
+    return _from_database(evaluations)
 
 
 def game_queue(request: Request) -> GameQueue:
     """The Game queue's status and its stop flag; 503 without a database."""
     queue: GameQueue | None = request.app.state.game_queue
-    if queue is None:
-        raise NoDatabase
-    return queue
+    return _from_database(queue)
 
 
 def harness_version_repository(request: Request) -> HarnessVersionRepository:
     """The Harness versions with their lineage; 503 without a database."""
     versions: HarnessVersionRepository | None = request.app.state.harness_versions
-    if versions is None:
-        raise NoDatabase
-    return versions
+    return _from_database(versions)
 
 
 def spending_guard(request: Request) -> SpendingGuard:
     """The Spending caps' reads and estimate (#27); 503 without a database."""
     guard: SpendingGuard | None = request.app.state.spending_guard
-    if guard is None:
-        raise NoDatabase
-    return guard
+    return _from_database(guard)
 
 
 def optional_spending_guard(request: Request) -> SpendingGuard | None:
@@ -157,14 +146,16 @@ def seed_source(request: Request) -> SeedSource:
 
 
 def lineup(request: Request) -> tuple[LineupModel, ...]:
-    """The Model lineup the Models screen lists (#29)."""
+    """The Model lineup: the Models screen lists it, Agents are named from it and a new
+    Experiment picks its Models out of it (#29)."""
     models: tuple[LineupModel, ...] = request.app.state.dependencies.lineup
     return models
 
 
 def price_table(request: Request) -> PriceTable:
-    """The Price table the Models screen shows: the current one in production, which is also the
-    one the Agent loop prices model calls with (it takes ``CURRENT_PRICE_TABLE`` itself)."""
+    """The Price table the Models and Spending screens show: the current one in production, which
+    is also the one the Agent loop prices model calls with (it takes ``CURRENT_PRICE_TABLE``
+    itself)."""
     table: PriceTable = request.app.state.dependencies.price_table
     return table
 

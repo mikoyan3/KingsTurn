@@ -15,16 +15,17 @@ from kingsturn.adapters.http.dependencies import LineupDep, ResultsDep
 from kingsturn.adapters.http.model_names import ModelDisplayName, ModelShortName, model_names
 from kingsturn.adapters.http.problems import problem_responses
 from kingsturn.application.experiment_results import (
+    TOP_TOOL_SEQUENCES,
     HeadToHead,
     LeaderboardRow,
     ToolSequence,
     experiment_results,
 )
 from kingsturn.application.ports.experiment_results import ExperimentAgent, MoveNumberPlay
-from kingsturn.domain.game_phases import GamePhase
+from kingsturn.domain.game_phases import ENDGAME_MAX_PIECES, OPENING_LAST_MOVE, GamePhase
 from kingsturn.domain.lineup import LineupModel
 from kingsturn.domain.move_quality import MoveClass
-from kingsturn.domain.ratings import Rating
+from kingsturn.domain.ratings import PROVISIONAL_BELOW_GAMES, Rating
 
 router = APIRouter(tags=["experiments"])
 
@@ -54,7 +55,9 @@ class RatingResponse(BaseModel):
     rating: float
     lower: float = Field(description="Lower end of the 95% bootstrap interval (Game pairs).")
     upper: float = Field(description="Upper end of the 95% bootstrap interval (Game pairs).")
-    is_provisional: bool = Field(description="Fewer than 10 finished Games.")
+    is_provisional: bool = Field(
+        description=f"Fewer than {PROVISIONAL_BELOW_GAMES} finished Games."
+    )
 
     @classmethod
     def of(cls, rating: Rating) -> "RatingResponse":
@@ -122,8 +125,8 @@ class LeaderboardRowResponse(BaseModel):
         "not counted."
     )
     tool_sequences: list[ToolSequenceResponse] = Field(
-        description="Its 5 most common sequences of tool calls in a Turn, most Turns first, ties "
-        "by name. Skipped calls are left out."
+        description=f"Its {TOP_TOOL_SEQUENCES} most common sequences of tool calls in a Turn, "
+        "most Turns first, ties by name. Skipped calls are left out."
     )
     illegal_move_attempts_by_move_number: list[MoveNumberResponse] = Field(
         description="Its Turns and Illegal move attempts on each move number it played, lowest "
@@ -140,8 +143,9 @@ class LeaderboardRowResponse(BaseModel):
     )
     accuracy_by_phase: dict[GamePhase, float | None] = Field(
         description="Mean Accuracy of its judged Moves in each phase of the Game, by the position "
-        "before the Move: endgame with at most 6 queens, rooks, bishops and knights left, else "
-        "opening to move 10, else middlegame. ``null`` for a phase with no judged Move."
+        f"before the Move: endgame with at most {ENDGAME_MAX_PIECES} queens, rooks, bishops and "
+        f"knights left, else opening to move {OPENING_LAST_MOVE}, else middlegame. ``null`` for a "
+        "phase with no judged Move."
     )
 
     @classmethod
@@ -163,7 +167,7 @@ class LeaderboardRowResponse(BaseModel):
             malformed_tool_calls_per_100_turns=row.malformed_tool_calls_per_100_turns,
             tool_calls_per_turn=row.tool_calls_per_turn,
             tool_calls_per_turn_by_tool=dict(row.tool_calls_per_turn_by_tool),
-            tool_sequences=[ToolSequenceResponse.of(s) for s in row.tool_sequences],
+            tool_sequences=[ToolSequenceResponse.of(sequence) for sequence in row.tool_sequences],
             illegal_move_attempts_by_move_number=[
                 MoveNumberResponse.of(play) for play in row.illegal_move_attempts_by_move_number
             ],

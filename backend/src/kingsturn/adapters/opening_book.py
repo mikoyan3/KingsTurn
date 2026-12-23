@@ -21,9 +21,9 @@ BOOK_FILES = tuple(f"{part}.tsv" for part in "abcde")
 @functools.cache
 def lichess_opening_book() -> OpeningBook:
     """The vendored book (``OPENING_BOOK_VERSION``), read once per process."""
-    data = files("kingsturn.adapters").joinpath("opening_book_data")
+    book_directory = files("kingsturn.adapters").joinpath("opening_book_data")
     return OpeningBook(
         line
         for name in BOOK_FILES
-        for line in read_lines(data.joinpath(name).read_text(encoding="utf-8"))
+        for line in read_lines(book_directory.joinpath(name).read_text(encoding="utf-8"))
     )

@@ -1,11 +1,12 @@
-"""The response models of the Experiments and Games routes (``games.py``), and of the routes that
-reuse them (``harness_versions.py``, ``queue.py``).
+"""The response models of the Experiments and Games routes (``experiments.py``, ``games.py``), and
+of the routes that reuse them (``harness_versions.py``, ``queue.py``).
 
 Each model copies a read model's values and enum strings; none computes anything (#105). Their
 class names are the OpenAPI schema names the frontend's client is generated from.
 
 Longer than ~300 lines on purpose: it is declarations only (one class per response shape, each
-with its field descriptions and a one-line ``of`` copy), so there is no logic to split it by.
+with its field descriptions and the ``of`` that copies into it), so there is no logic to split it
+by.
 """
 
 from collections.abc import Iterable
@@ -13,7 +14,7 @@ from datetime import datetime
 from decimal import Decimal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, computed_field
+from pydantic import BaseModel, Field, PrivateAttr, computed_field
 
 from kingsturn.adapters.http.model_names import ModelDisplayName, ModelShortName, model_names
 from kingsturn.application.game_read_model import (
@@ -39,11 +40,7 @@ from kingsturn.domain.lineup import LineupModel
 from kingsturn.domain.turns import ToolCallValidity, TurnOutcome
 
 
-class _Response(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-
-class TurnBudgetResponse(_Response):
+class TurnBudgetResponse(BaseModel):
     """The limits every Turn of this Harness version runs under."""
 
     max_model_calls: int
@@ -63,7 +60,7 @@ class TurnBudgetResponse(_Response):
         )
 
 
-class HarnessVersionResponse(_Response):
+class HarnessVersionResponse(BaseModel):
     """A frozen Harness version."""
 
     id: UUID
@@ -102,7 +99,7 @@ class HarnessVersionResponse(_Response):
         )
 
 
-class AgentResponse(_Response):
+class AgentResponse(BaseModel):
     """A Model plus a Harness version."""
 
     id: UUID
@@ -123,7 +120,7 @@ class AgentResponse(_Response):
         )
 
 
-class ExperimentResponse(_Response):
+class ExperimentResponse(BaseModel):
     """An Experiment and the Agents it includes."""
 
     id: UUID
@@ -163,7 +160,7 @@ class ExperimentResponse(_Response):
         )
 
 
-class GameCountsResponse(_Response):
+class GameCountsResponse(BaseModel):
     """How many of an Experiment's Games are in each Game status."""
 
     queued: int
@@ -188,7 +185,7 @@ class GameCreatedResponse(BaseModel):
     status: GameStatus
 
 
-class ModelCallResponse(_Response):
+class ModelCallResponse(BaseModel):
     """One model call, with its exact raw request and response."""
 
     sequence: int
@@ -258,7 +255,7 @@ def _illegal_move_kind_description() -> str:
     )
 
 
-class ToolCallResponse(_Response):
+class ToolCallResponse(BaseModel):
     """One tool call, in order within the Turn."""
 
     sequence: int
@@ -288,14 +285,12 @@ class ToolCallResponse(_Response):
             result=call.result,
             validity=call.validity,
             nul_replaced=call.nul_replaced,
-            illegal_move_kind=None
-            if call.illegal_move_kind is None
-            else str(call.illegal_move_kind),
+            illegal_move_kind=call.illegal_move_kind,
             notation_mismatch=call.notation_mismatch,
         )
 
 
-class InfrastructureEventResponse(_Response):
+class InfrastructureEventResponse(BaseModel):
     """A Provider or platform failure, never charged to the Agent."""
 
     sequence: int
@@ -315,7 +310,7 @@ class InfrastructureEventResponse(_Response):
         return cls(
             sequence=event.sequence,
             model_call_sequence=event.model_call_sequence,
-            kind=str(event.kind),
+            kind=event.kind,
             message=event.message,
             status_code=event.status_code,
             retry_after_seconds=event.retry_after_seconds,
@@ -327,7 +322,7 @@ class InfrastructureEventResponse(_Response):
         )
 
 
-class TurnResponse(_Response):
+class TurnResponse(BaseModel):
     """One Turn and its full trace."""
 
     ply: int
@@ -387,7 +382,7 @@ class TurnResponse(_Response):
             outcome=turn.outcome,
             move_uci=turn.move_uci,
             move_san=turn.move_san,
-            forfeit_reason=None if turn.forfeit_reason is None else str(turn.forfeit_reason),
+            forfeit_reason=turn.forfeit_reason,
             model_call_count=turn.model_call_count,
             illegal_move_attempts=turn.illegal_move_attempts,
             malformed_tool_calls=turn.malformed_tool_calls,
@@ -404,7 +399,7 @@ class TurnResponse(_Response):
         return response
 
 
-class TurnInProgressResponse(_Response):
+class TurnInProgressResponse(BaseModel):
     """The Turn being played in a running Game, as far as it has got.
 
     Who is playing it, how many model calls it has made and its tool calls so far, as the Game
@@ -429,7 +424,7 @@ class TurnInProgressResponse(_Response):
         )
 
 
-class GameAgentResponse(_Response):
+class GameAgentResponse(BaseModel):
     id: UUID
     name: str
     model: str
@@ -457,7 +452,7 @@ class GamePlayerResponse(GameAgentResponse):
         )
 
 
-class GameResponse(_Response):
+class GameResponse(BaseModel):
     """A Game: result, PGN, and every Turn with its trace."""
 
     id: UUID
@@ -514,8 +509,8 @@ class GameResponse(_Response):
             start_fen=game.start_fen,
             status=game.status,
             result=game.result,
-            termination=None if game.termination is None else str(game.termination),
-            forfeit_reason=None if game.forfeit_reason is None else str(game.forfeit_reason),
+            termination=game.termination,
+            forfeit_reason=game.forfeit_reason,
             pgn=game.pgn,
             started_at=game.started_at,
             finished_at=game.finished_at,

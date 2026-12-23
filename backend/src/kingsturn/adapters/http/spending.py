@@ -123,7 +123,7 @@ def get_spending(
         cap_usd=overview.cap_usd,
         price_table_version=overview.price_table_version,
         recorded_price_table_versions=list(overview.recorded_price_table_versions),
-        experiments=[ExperimentSpendResponse.of(e) for e in overview.experiments],
+        experiments=[ExperimentSpendResponse.of(experiment) for experiment in overview.experiments],
         models=[ModelSpendResponse.of(row, lineup) for row in overview.models],
     )
 

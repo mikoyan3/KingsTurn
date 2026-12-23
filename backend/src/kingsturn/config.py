@@ -7,7 +7,7 @@ from decimal import Decimal
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from kingsturn.domain.spending import DEFAULT_GLOBAL_SPENDING_CAP_USD
@@ -32,10 +32,10 @@ class Settings(BaseSettings):
     # (a Container Apps Job, ADR-0034) plays them and the API scales to zero.
     game_worker_enabled: bool = True
     # How long the Game worker waits before looking for queued Games again when there are none.
-    game_poll_interval_seconds: float = 1.0
+    game_poll_interval_seconds: float = Field(default=1.0, gt=0, allow_inf_nan=False)
     # The global Spending cap (#27): no Game starts once all model-token spend plus the next
     # Game's estimate would exceed it. Each Experiment also has its own cap, stored with it.
-    global_spending_cap_usd: Decimal = DEFAULT_GLOBAL_SPENDING_CAP_USD
+    global_spending_cap_usd: Decimal = Field(default=DEFAULT_GLOBAL_SPENDING_CAP_USD, ge=0)
     # The Stockfish binary the Referee runs (#125). Unset: ``stockfish`` on the PATH, else the
     # Debian package's /usr/games/stockfish. Without one, Games are not evaluated.
     stockfish_path: str | None = None

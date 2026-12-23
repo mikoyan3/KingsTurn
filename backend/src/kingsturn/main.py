@@ -31,7 +31,25 @@ from kingsturn.composition import (
     utc_now,
 )
 from kingsturn.config import Settings, get_settings
-from kingsturn.observability import RequestIdMiddleware, configure_logging
+from kingsturn.observability import REQUEST_ID_HEADER, RequestIdMiddleware, configure_logging
+
+# The order the routes are listed in the OpenAPI document.
+_ROUTERS = tuple(
+    module.router
+    for module in (
+        health,
+        experiments,
+        results,
+        spending,
+        games,
+        evaluations,
+        exports,
+        queue,
+        harness_versions,
+        models,
+        tool_sets,
+    )
+)
 
 
 def create_app(
@@ -46,33 +64,58 @@ def create_app(
         None if dependencies.database is None else SqlRepositories.of(dependencies.database)
     )
 
-    @asynccontextmanager
-    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        # One worker, one Game at a time. Cancelling it on shutdown leaves a Game in play as it is;
-        # the stale-Game sweep (#68, run by the worker as it starts) aborts it.
-        # In Azure the Game runner job hosts the worker instead (``runner.py``, ADR-0034).
-        worker = (
-            game_worker(settings, dependencies, repositories)
-            if settings.game_worker_enabled
-            else None
-        )
-        task = asyncio.create_task(worker.run_forever()) if worker else None
-        try:
-            yield
-        finally:
-            if task is not None:
-                task.cancel()
-                with contextlib.suppress(asyncio.CancelledError):
-                    await task
-            await dependencies.aclose()
-
     app = FastAPI(
-        lifespan=lifespan,
+        lifespan=lambda _: _hosting_the_worker(settings, dependencies, repositories),
         title="KingsTurn API",
         version=__version__,
         description="Configure AI chess agents, run games between them, and compare the results.",
     )
     install_problem_details(app)
+    _hand_to_routes(app, settings, dependencies, repositories)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_methods=["*"],
+        allow_headers=["*"],
+        expose_headers=[REQUEST_ID_HEADER],
+    )
+    # Outermost, so every line written while handling a request carries its ID.
+    app.add_middleware(RequestIdMiddleware)
+    for router in _ROUTERS:
+        app.include_router(router, prefix="/api")
+    return app
+
+
+@asynccontextmanager
+async def _hosting_the_worker(
+    settings: Settings, dependencies: AppDependencies, repositories: SqlRepositories | None
+) -> AsyncIterator[None]:
+    """The app's lifespan: the Game worker runs beside the API, if this process hosts it, and the
+    dependencies are closed on the way out."""
+    # One worker, one Game at a time. Cancelling it on shutdown leaves a Game in play as it is;
+    # the stale-Game sweep (#68, run by the worker as it starts) aborts it.
+    # In Azure the Game runner job hosts the worker instead (``runner.py``, ADR-0034).
+    worker = (
+        game_worker(settings, dependencies, repositories) if settings.game_worker_enabled else None
+    )
+    task = asyncio.create_task(worker.run_forever()) if worker else None
+    try:
+        yield
+    finally:
+        if task is not None:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+        await dependencies.aclose()
+
+
+def _hand_to_routes(
+    app: FastAPI,
+    settings: Settings,
+    dependencies: AppDependencies,
+    repositories: SqlRepositories | None,
+) -> None:
+    """Leave on ``app.state`` what ``adapters/http/dependencies.py`` gives the routes."""
     app.state.settings = settings
     app.state.dependencies = dependencies
     # The HTTP adapter gets its repositories, clock and Model client from here, never from the
@@ -91,27 +134,6 @@ def create_app(
     app.state.experiments = app.state.configuration_repository
     app.state.results_repository = None if repositories is None else repositories.results
     app.state.spend_breakdown = None if repositories is None else repositories.spend
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=settings.cors_origins,
-        allow_methods=["*"],
-        allow_headers=["*"],
-        expose_headers=["X-Request-ID"],
-    )
-    # Outermost, so every line written while handling a request carries its ID.
-    app.add_middleware(RequestIdMiddleware)
-    app.include_router(health.router, prefix="/api")
-    app.include_router(experiments.router, prefix="/api")
-    app.include_router(results.router, prefix="/api")
-    app.include_router(spending.router, prefix="/api")
-    app.include_router(games.router, prefix="/api")
-    app.include_router(evaluations.router, prefix="/api")
-    app.include_router(exports.router, prefix="/api")
-    app.include_router(queue.router, prefix="/api")
-    app.include_router(harness_versions.router, prefix="/api")
-    app.include_router(models.router, prefix="/api")
-    app.include_router(tool_sets.router, prefix="/api")
-    return app
 
 
 app = create_app()

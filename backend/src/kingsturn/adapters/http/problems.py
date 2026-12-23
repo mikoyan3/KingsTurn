@@ -41,7 +41,7 @@ from kingsturn.application.ports.pages import UnknownCursor
 PROBLEM_JSON = "application/problem+json"
 _SCHEMAS = "#/components/schemas/"
 
-_log = logging.getLogger(__name__)
+logger = logging.getLogger(__name__)
 
 ProblemCode = Literal[
     "no_database",
@@ -194,7 +194,7 @@ def problem_responses(*types: ProblemType) -> dict[int | str, dict[str, Any]]:
     """The ``responses=`` of a route that can answer ``types``, for the OpenAPI document."""
     responses: dict[int | str, dict[str, Any]] = {}
     for status in sorted({problem.status for problem in types}):
-        codes = ", ".join(f"`{p.code}`" for p in types if p.status == status)
+        codes = ", ".join(f"`{problem.code}`" for problem in types if problem.status == status)
         responses[status] = {
             "description": f"Problem Details with `code` {codes}.",
             "content": {PROBLEM_JSON: {"schema": {"$ref": f"{_SCHEMAS}Problem"}}},
@@ -252,10 +252,14 @@ async def _http_error(_: Request, error: Exception) -> Response:
     return _response(problem, problem.detail or str(error.detail), headers=error.headers)
 
 
-async def _internal_error(_: Request, error: Exception) -> Response:
+async def _internal_error(request: Request, error: Exception) -> Response:
     # Starlette's ServerErrorMiddleware calls this, then re-raises ``error`` to the server, which
     # logs it with its traceback; the client gets no internal detail (ERR-2).
-    _log.error("Unhandled %s while handling a request", type(error).__name__)
+    logger.error(
+        "Unhandled %s while handling a request",
+        type(error).__name__,
+        extra={"method": request.method, "path": request.url.path},
+    )
     return _response(INTERNAL_ERROR, INTERNAL_ERROR.detail or "")
 
 
