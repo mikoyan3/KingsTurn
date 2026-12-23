@@ -1,5 +1,5 @@
 # /// script
-# requires-python = ">=3.12"
+# requires-python = ">=3.13"
 # ///
 """List the frontier of the task graph: tickets an agent can start right now.
 

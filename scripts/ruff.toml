@@ -1,5 +1,5 @@
 line-length = 100
-target-version = "py312"
+target-version = "py313"
 
 [lint]
 # The backend's rules (backend/pyproject.toml) that fit a script: it prints, and it runs other programs.

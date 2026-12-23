@@ -1,5 +1,5 @@
 # /// script
-# requires-python = ">=3.12"
+# requires-python = ">=3.13"
 # ///
 """Render a parent issue's ticket dependency graph as Mermaid, or keep it live in the issue.
 

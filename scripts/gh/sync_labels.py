@@ -1,5 +1,5 @@
 # /// script
-# requires-python = ">=3.12"
+# requires-python = ">=3.13"
 # ///
 """Create or update the repository's labels from `.github/labels.json` (idempotent).
 
