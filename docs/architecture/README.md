@@ -334,10 +334,10 @@ frontend/src/
 - **Frontend gates** (#158): both tsconfigs are `strict` with `noUncheckedIndexedAccess` and
   `exactOptionalPropertyTypes` (`npm run typecheck`); ESLint runs `typescript-eslint`
   `strictTypeChecked` (type-aware, through the TypeScript project service) and the `jsx-a11y`
-  recommended rules, then knip finds unused files, exports and dependencies (`npm run lint`); Prettier checks the formatting (`npm run format:check`). CI and
-  `scripts/check.sh` run all three. Two `strictTypeChecked` options are loosened in
-  `eslint.config.js`, each with its reason: numbers in template strings, and void calls in arrow
-  shorthands. `eslint.config.test.ts` checks that the a11y rules, the
+  recommended rules, then knip finds unused files, exports and dependencies (`npm run lint`); Prettier
+  checks the formatting (`npm run format:check`). CI and `scripts/check.sh` run all three. Two
+  `strictTypeChecked` options are loosened in `eslint.config.js`, each with its reason: numbers in template
+  strings, and void calls in arrow shorthands. `eslint.config.test.ts` checks that the a11y rules, the
   type-aware rules and those the coding standards leave to the linter fire.
 
 - **Theme (#208, product design §11):** light and dark token sets in `index.css`. The light set is the
