@@ -49,7 +49,7 @@ select = [
     "SLF",                # nobody reaches into another object's private members (ARCH-1)
     "PGH",                # a suppression names its code (PY-2)
     "FAST",               # dependencies are typed with Annotated (PY-11)
-    "LOG", "G",           # a log message is a fixed sentence, the rest goes in `extra` (PY-13)
+    "LOG", "G",           # a log message is a fixed sentence, not an f-string (PY-13)
     "PTH",                # pathlib (PY-14)
     "DTZ",                # every datetime is aware (API-7)
     "BLE",                # no broad except (PY-7)

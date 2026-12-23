@@ -94,7 +94,6 @@ _SAN_PIECES = {
     "N": chess.KNIGHT,
 }
 
-
 _SQUARE_NAME_CHARS = len("d8")
 
 
