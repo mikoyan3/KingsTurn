@@ -515,6 +515,28 @@ async def test_retries_stop_at_the_per_call_deadline() -> None:
     assert [f.status_code for f in raised.value.earlier_failures] == [503]
 
 
+@pytest.mark.parametrize(
+    ("headers", "retries", "quota_exhausted"),
+    [({"retry-after": "3600"}, 0, True), (None, 1, False)],
+)
+async def test_giving_up_is_logged_with_the_retries_made_and_whether_the_quota_is_exhausted(
+    *,
+    headers: dict[str, str] | None,
+    retries: int,
+    quota_exhausted: bool,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    client = retrying_client([429, 429], FakeClock(), headers=headers, max_attempts=2)
+
+    with pytest.raises(ProviderUnavailable):
+        await client.complete(ModelRequest(model="Phi-4", messages=()))
+
+    [logged] = [r for r in caplog.records if r.message == "Model call failed; giving up"]
+    context = logged.__dict__
+    assert (context["model"], context["status_code"]) == ("Phi-4", 429)
+    assert (context["retries"], context["quota_exhausted"]) == (retries, quota_exhausted)
+
+
 def tool_call_body(call: Any) -> dict[str, Any]:
     body = recorded("gpt-4.1-mini-tool-call.json")
     body["choices"][0]["message"]["tool_calls"] = [call]

@@ -9,7 +9,9 @@ from kingsturn.adapters.persistence.repositories.rows import agent_from_row
 from kingsturn.adapters.persistence.repositories.turn_rows import turn_record_from_json
 from kingsturn.adapters.persistence.tables import (
     GameRow,
+    InfrastructureEventRow,
     ModelCallRow,
+    ToolCallRow,
     TurnInProgressRow,
     TurnRow,
 )
@@ -113,41 +115,43 @@ def _turn_read_model(turn: TurnRow, protocol: ToolCallProtocol) -> TurnReadModel
         output_tokens=turn.output_tokens,
         reasoning_tokens=turn.reasoning_tokens,
         model_calls=tuple(_model_call_read_model(call, protocol) for call in turn.model_calls),
-        tool_calls=tuple(
-            ToolCallReadModel(
-                sequence=call.sequence,
-                model_call_sequence=call.model_call_sequence,
-                call_id=call.call_id,
-                name=call.name,
-                arguments=call.arguments,
-                result=call.result,
-                validity=ToolCallValidity(call.validity),
-                nul_replaced=call.nul_replaced,
-                illegal_move_kind=(
-                    None
-                    if call.illegal_move_kind is None
-                    else IllegalMoveKind(call.illegal_move_kind)
-                ),
-                notation_mismatch=call.notation_mismatch,
-            )
-            for call in turn.tool_calls
-        ),
+        tool_calls=tuple(_tool_call_read_model(call) for call in turn.tool_calls),
         infrastructure_events=tuple(
-            InfrastructureEventReadModel(
-                sequence=event.sequence,
-                model_call_sequence=event.model_call_sequence,
-                kind=InfrastructureEventKind(event.kind),
-                message=event.message,
-                status_code=event.status_code,
-                retry_after_seconds=event.retry_after_seconds,
-                latency_ms=event.latency_ms,
-                possibly_billed=event.possibly_billed,
-                raw_request=event.raw_request,
-                raw_response=event.raw_response,
-                nul_replaced=event.nul_replaced,
-            )
-            for event in turn.infrastructure_events
+            _event_read_model(event) for event in turn.infrastructure_events
         ),
+    )
+
+
+def _tool_call_read_model(call: ToolCallRow) -> ToolCallReadModel:
+    return ToolCallReadModel(
+        sequence=call.sequence,
+        model_call_sequence=call.model_call_sequence,
+        call_id=call.call_id,
+        name=call.name,
+        arguments=call.arguments,
+        result=call.result,
+        validity=ToolCallValidity(call.validity),
+        nul_replaced=call.nul_replaced,
+        illegal_move_kind=(
+            None if call.illegal_move_kind is None else IllegalMoveKind(call.illegal_move_kind)
+        ),
+        notation_mismatch=call.notation_mismatch,
+    )
+
+
+def _event_read_model(event: InfrastructureEventRow) -> InfrastructureEventReadModel:
+    return InfrastructureEventReadModel(
+        sequence=event.sequence,
+        model_call_sequence=event.model_call_sequence,
+        kind=InfrastructureEventKind(event.kind),
+        message=event.message,
+        status_code=event.status_code,
+        retry_after_seconds=event.retry_after_seconds,
+        latency_ms=event.latency_ms,
+        possibly_billed=event.possibly_billed,
+        raw_request=event.raw_request,
+        raw_response=event.raw_response,
+        nul_replaced=event.nul_replaced,
     )
 
 

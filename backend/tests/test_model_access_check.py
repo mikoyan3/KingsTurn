@@ -11,7 +11,7 @@ from pathlib import Path
 
 from fakes import FakeModelClient, Reply, ScriptItem, submit_move
 from kingsturn.adapters.providers.check import (
-    SUBMIT_MOVE,
+    SUBMIT_MOVE_FUNCTION,
     CheckResult,
     check_model,
     results_table,
@@ -69,7 +69,9 @@ def test_the_text_probe_is_shaped_like_a_text_turn() -> None:
     assert probe.functions == ()
     assert probe.stop == STOP_SEQUENCES
     assert probe.messages == (
-        SystemMessage(text_system_prompt("You are playing a game of chess.", [SUBMIT_MOVE])),
+        SystemMessage(
+            text_system_prompt("You are playing a game of chess.", [SUBMIT_MOVE_FUNCTION])
+        ),
         UserMessage(
             "Position (FEN): rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1\n"
             "You play White. It is move 1.\n"

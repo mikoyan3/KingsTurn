@@ -37,6 +37,9 @@ from kingsturn.domain.move_quality import MoveClass, MoveQualityTotals
 from kingsturn.domain.sides import color_name
 from kingsturn.domain.turns import ToolCallValidity, TurnOutcome
 
+# The FEN's fields are separated by spaces and counted from 1; the sixth is the move number.
+_FEN_MOVE_NUMBER_FIELD = 6
+
 
 class SqlResultsRepository:
     """What an Experiment's results are computed from, read from the database."""
@@ -129,20 +132,7 @@ def _play(session: Session, experiment_id: UUID) -> dict[UUID, AgentPlay]:
     tool_calls = _tool_calls(session, turns)
     tool_sequences = _tool_sequences(session, turns)
     by_move_number = _by_move_number(session, experiment_id)
-    model_calls = {
-        agent_id: (latency, cost if priced == calls else None)
-        for agent_id, latency, cost, priced, calls in session.execute(
-            select(
-                turns.c.agent_id,
-                func.sum(ModelCallRow.latency_ms),
-                func.sum(ModelCallRow.cost_usd),
-                func.count(ModelCallRow.cost_usd),
-                func.count(),
-            )
-            .join(ModelCallRow, ModelCallRow.turn_id == turns.c.id)
-            .group_by(turns.c.agent_id)
-        )
-    }
+    model_calls = _latency_and_cost(session, turns)
     play: dict[UUID, AgentPlay] = {}
     for agent_id, turn_count, moves, illegal, malformed in turn_sums:
         latency, cost = model_calls.get(agent_id, (0, Decimal(0)))
@@ -158,6 +148,25 @@ def _play(session: Session, experiment_id: UUID) -> dict[UUID, AgentPlay]:
             by_move_number=by_move_number.get(agent_id, ()),
         )
     return play
+
+
+def _latency_and_cost(session: Session, turns: Subquery) -> dict[UUID, tuple[int, Decimal | None]]:
+    """The summed latency (ms) and cost of each Agent's model calls in ``turns``; the cost is
+    ``None`` if any of them has no price."""
+    return {
+        agent_id: (latency, cost if priced == calls else None)
+        for agent_id, latency, cost, priced, calls in session.execute(
+            select(
+                turns.c.agent_id,
+                func.sum(ModelCallRow.latency_ms),
+                func.sum(ModelCallRow.cost_usd),
+                func.count(ModelCallRow.cost_usd),
+                func.count(),
+            )
+            .join(ModelCallRow, ModelCallRow.turn_id == turns.c.id)
+            .group_by(turns.c.agent_id)
+        )
+    }
 
 
 def _tool_calls(session: Session, turns: Subquery) -> dict[UUID, dict[str, int]]:
@@ -178,9 +187,9 @@ def _by_move_number(
 ) -> dict[UUID, tuple[MoveNumberPlay, ...]]:
     """Each Agent's Turns and Illegal move attempts by move number, lowest first.
 
-    The move number is the FEN's sixth field, of the position before the Turn.
+    The move number is that of the position before the Turn.
     """
-    move_number = func.split_part(TurnRow.fen_before, " ", 6).cast(Integer)
+    move_number = func.split_part(TurnRow.fen_before, " ", _FEN_MOVE_NUMBER_FIELD).cast(Integer)
     rows = session.execute(
         select(
             TurnRow.agent_id,
@@ -249,7 +258,7 @@ def _judged_moves(session: Session, experiment_id: UUID) -> tuple[JudgedMove, ..
     rows = session.execute(
         select(_mover(), TurnRow.fen_before, MoveEvaluationRow.accuracy)
         .select_from(MoveEvaluationRow)
-        .join(oldest, (oldest.c.id == MoveEvaluationRow.evaluation_id) & (oldest.c.rank == 1))
+        .join(oldest, oldest.c.id == MoveEvaluationRow.evaluation_id)
         .join(GameRow, GameRow.id == oldest.c.game_id)
         .join(TurnRow, (TurnRow.game_id == GameRow.id) & (TurnRow.ply == MoveEvaluationRow.ply))
     )
@@ -269,7 +278,7 @@ def _move_quality(session: Session, experiment_id: UUID) -> dict[UUID, MoveQuali
             func.sum(MoveEvaluationRow.centipawn_loss),
         )
         .select_from(MoveEvaluationRow)
-        .join(oldest, (oldest.c.id == MoveEvaluationRow.evaluation_id) & (oldest.c.rank == 1))
+        .join(oldest, oldest.c.id == MoveEvaluationRow.evaluation_id)
         .join(GameRow, GameRow.id == oldest.c.game_id)
         .group_by(mover, MoveEvaluationRow.move_class)
     )

@@ -13,10 +13,10 @@ from typing import Any
 import pytest
 
 from kingsturn.example_turn.__main__ import write_example_turn
-from kingsturn.example_turn.generate import (
-    ANSWERS,
+from kingsturn.example_turn.generate import ANSWERS, example_turn
+from kingsturn.example_turn.referee_facts import (
+    RecordedLine,
     RecordedLinesMismatch,
-    example_turn,
     read_recorded_lines,
 )
 
@@ -202,7 +202,7 @@ async def test_lines_recorded_for_another_position_are_refused() -> None:
     ],
 )
 async def test_recorded_lines_that_do_not_fit_their_position_are_refused(
-    number: int, lines: list[dict[str, Any]], reason: str
+    number: int, lines: list[RecordedLine], reason: str
 ) -> None:
     recorded = copy.deepcopy(read_recorded_lines())
     recorded["positions"][number - 1]["lines"] = lines

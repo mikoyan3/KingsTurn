@@ -1,7 +1,6 @@
 """Keyset pages (#166, ADR-0031): the rows after a given row, in a list's own order."""
 
 from collections.abc import Sequence
-from typing import Any
 from uuid import UUID
 
 from sqlalchemy import ColumnElement, select, tuple_
@@ -14,7 +13,7 @@ def after_row(
     session: Session,
     id_column: InstrumentedAttribute[UUID],
     after: UUID,
-    order: Sequence[InstrumentedAttribute[Any]],
+    order: Sequence[InstrumentedAttribute[object]],
     *,
     within: ColumnElement[bool] | None = None,
 ) -> ColumnElement[bool]:

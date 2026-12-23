@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.tables import AgentRow, GameRow, ModelCallRow, TurnRow
 from kingsturn.application.ports.spending import CostTally, ModelSpend
+from kingsturn.domain.turns import TurnOutcome
 
 
 def total_spend_usd(session: Session, experiment_id: UUID | None = None) -> Decimal:
@@ -89,9 +90,9 @@ class SqlSpendRepository:
                     model=model,
                     spend_usd=Decimal(cost or 0),
                     model_calls=calls,
-                    unpriced_model_calls=n,
+                    unpriced_model_calls=unpriced,
                 )
-                for model, cost, calls, n in session.execute(statement)
+                for model, cost, calls, unpriced in session.execute(statement)
             ]
         return sorted(rows, key=lambda row: (-row.spend_usd, row.model))
 
@@ -126,7 +127,7 @@ class SqlSpendRepository:
                 func.coalesce(func.sum(calls.c.calls), 0),
                 func.coalesce(func.sum(calls.c.unpriced), 0),
                 func.count(TurnRow.id),
-                func.count().filter(TurnRow.outcome == "move"),
+                func.count().filter(TurnRow.outcome == TurnOutcome.MOVE),
             )
             .join(GameRow, TurnRow.game_id == GameRow.id)
             .outerjoin(calls, calls.c.turn_id == TurnRow.id)
@@ -138,12 +139,12 @@ class SqlSpendRepository:
                 (game_id, agent_id): CostTally(
                     # A zero at the column's scale is "0E-10": served as "0" instead.
                     spend_usd=Decimal(cost or 0),
-                    model_calls=int(n_calls),
+                    model_calls=int(model_calls),
                     unpriced_model_calls=int(unpriced),
                     turns=turns,
                     moves=moves,
                 )
-                for game_id, agent_id, cost, n_calls, unpriced, turns, moves in session.execute(
+                for game_id, agent_id, cost, model_calls, unpriced, turns, moves in session.execute(
                     statement
                 )
             }

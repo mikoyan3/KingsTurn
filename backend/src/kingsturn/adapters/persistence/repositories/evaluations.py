@@ -109,7 +109,10 @@ def _evaluated_move(row: MoveEvaluationRow) -> EvaluatedMove:
     best = _evaluation(row.best_centipawns, row.best_mate)
     after = _evaluation(row.after_centipawns, row.after_mate)
     if best is None or after is None:
-        raise ValueError(f"move_evaluations row {row.evaluation_id}/{row.ply} has no Evaluation")
+        raise ValueError(
+            f"move_evaluations row {row.evaluation_id}/{row.ply} needs centipawns or mate for both "
+            f"the best line and the position after it, got best={best} and after={after}"
+        )
     return EvaluatedMove(
         ply=row.ply,
         color=row.color,

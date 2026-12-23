@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.dialects.postgresql import insert
 
 from kingsturn.adapters.persistence.database import Database
@@ -14,6 +14,16 @@ from kingsturn.domain.games import GameSeats, GameStatus
 
 QUEUE_CONTROL_ID = 1
 """The one row of ``queue_control``."""
+
+
+def next_queued_game() -> Select[GameRow]:
+    """The queued Game the next claim takes: what is claimed, and what the Spending caps check."""
+    return (
+        select(GameRow)
+        .where(GameRow.status == str(GameStatus.QUEUED))
+        .order_by(GameRow.started_at, GameRow.queue_number)
+        .limit(1)
+    )
 
 
 class SqlGameQueue:
@@ -47,12 +57,7 @@ class SqlGameQueue:
 
     def next_queued(self) -> GameSeats | None:
         with self._sessions() as session:
-            game = session.scalars(
-                select(GameRow)
-                .where(GameRow.status == str(GameStatus.QUEUED))
-                .order_by(GameRow.started_at, GameRow.queue_number)
-                .limit(1)
-            ).one_or_none()
+            game = session.scalars(next_queued_game()).one_or_none()
             if game is None:
                 return None
             return GameSeats(

@@ -15,6 +15,8 @@ and in ``docs/thesis/experiments.md``. Spends real tokens (a few cents). Run by 
 Needs ``KINGSTURN_FOUNDRY_ENDPOINT`` and either an Azure CLI sign-in with a data-plane role on the
 Foundry resource, or ``KINGSTURN_FOUNDRY_API_KEY``. ``--record`` saves every raw response as JSON,
 which is how the adapter's contract-test fixtures are produced.
+
+One file on purpose: the probes, what they send and the table they fill are read together.
 """
 
 import argparse
@@ -53,10 +55,10 @@ from kingsturn.domain.text_tool_calls import (
     TextToolCall,
     parse_reply,
 )
-from kingsturn.domain.tools import SUBMIT_MOVE as SUBMIT_MOVE_TOOL_NAME
+from kingsturn.domain.tools import GET_LEGAL_MOVES, SUBMIT_MOVE
 
-SUBMIT_MOVE = FunctionDefinition(
-    name=SUBMIT_MOVE_TOOL_NAME,
+SUBMIT_MOVE_FUNCTION = FunctionDefinition(
+    name=SUBMIT_MOVE,
     description="Submit your chess move in SAN (e.g. Nf3) or UCI (e.g. g1f3). Ends your turn.",
     parameters={
         "type": "object",
@@ -67,8 +69,8 @@ SUBMIT_MOVE = FunctionDefinition(
 
 # The second Tool of the two-Tool probe (#232): a short Tool shaped like ``get_legal_moves``, not a
 # copy of the Observe Tool (no optional ``square``). It tests the count of Tools, nothing else.
-GET_LEGAL_MOVES = FunctionDefinition(
-    name="get_legal_moves",
+GET_LEGAL_MOVES_FUNCTION = FunctionDefinition(
+    name=GET_LEGAL_MOVES,
     description="List the legal moves in SAN.",
     parameters={"type": "object", "properties": {}, "required": []},
 )
@@ -97,15 +99,17 @@ MAX_TOOL_CALL_CELL_CHARS = 60
 # Wider: holds the longest message the Foundry adapter gives a rejection (the first 200 characters
 # of the body), because the reason the ``text`` probe was rejected is the result.
 MAX_TEXT_CELL_CHARS = 240
+# The cell of a probe that was not made.
+NOT_PROBED = "-"
 
 
 @dataclass(slots=True)
 class CheckResult:
     deployment: str
-    reachable: str = "-"
-    native_tool_call: str = "-"
-    native_two_tools: str = "-"
-    text_protocol: str = "-"
+    reachable: str = NOT_PROBED
+    native_tool_call: str = NOT_PROBED
+    native_two_tools: str = NOT_PROBED
+    text_protocol: str = NOT_PROBED
     input_tokens: int = 0
     output_tokens: int = 0
     reasoning_tokens: int = 0
@@ -141,55 +145,69 @@ async def check_model(client: ModelClient, model: LineupModel, record: Path | No
     call gets the two-Tool probe, which shows whether it may be offered more than one Tool (#232).
     """
     result = CheckResult(model.deployment)
-    native_works = False
     budget = REASONING_OUTPUT_TOKENS if model.reasoning else PLAIN_OUTPUT_TOKENS
+    if not await _plain_probe(client, model, budget, result, record):
+        return result
+    native_works = await _native_probe(client, model, budget, result, record)
+    result.text_protocol = await _text_probe_outcome(client, model, budget, result, record)
+    if native_works:
+        result.native_two_tools = await _two_tools_outcome(client, model, budget, result, record)
+    return result
+
+
+async def _plain_probe(
+    client: ModelClient, model: LineupModel, budget: int, result: CheckResult, record: Path | None
+) -> bool:
+    """Whether the deployment answers at all, written to ``result`` and returned."""
     try:
-        plain = await client.complete(
+        response = await client.complete(
             ModelRequest(
                 model=model.deployment,
                 messages=(UserMessage("Reply with the single word: ready"),),
                 max_output_tokens=budget,
             )
         )
-        _count(result, model, plain)
-        _record(record, f"{model.deployment}-plain", plain.raw_response)
-        result.reachable = "yes"
     except (ProviderUnavailable, ModelRequestRejected, ModelClientNotConfigured) as error:
         result.reachable = f"no ({error})"[:MAX_CELL_CHARS]
-        return result
+        return False
+    _count(result, model, response)
+    _record(record, f"{model.deployment}-plain", response.raw_response)
+    result.reachable = "yes"
+    return True
 
+
+async def _native_probe(
+    client: ModelClient, model: LineupModel, budget: int, result: CheckResult, record: Path | None
+) -> bool:
+    """Whether the deployment makes a native tool call, written to ``result`` and returned."""
     try:
-        tooled = await client.complete(
+        response = await client.complete(
             ModelRequest(
                 model=model.deployment,
                 messages=(UserMessage(TOOL_PROMPT),),
-                functions=(SUBMIT_MOVE,),
+                functions=(SUBMIT_MOVE_FUNCTION,),
                 max_output_tokens=budget,
             )
         )
-        _count(result, model, tooled)
-        _record(record, f"{model.deployment}-tool-call", tooled.raw_response)
-        if tooled.tool_calls:
-            call = tooled.tool_calls[0]
-            shown = f"yes: {call.name}({call.arguments})"
-            result.native_tool_call = shown[:MAX_TOOL_CALL_CELL_CHARS]
-            native_works = True
-        else:
-            result.native_tool_call = "no tool call (answered in text)"
     except ModelRequestRejected as error:
         _record(record, f"{model.deployment}-tools-rejected", error.raw_response)
         result.native_tool_call = f"rejected (HTTP {error.status_code})"
+        return False
     except ProviderUnavailable as error:
         result.native_tool_call = f"provider unavailable ({error})"[:MAX_CELL_CHARS]
+        return False
     except ModelClientNotConfigured as error:
         # E.g. the sign-in expired mid-run: the results so far are still printed.
         result.native_tool_call = f"no access ({error})"[:MAX_CELL_CHARS]
-
-    result.text_protocol = await _text_probe_outcome(client, model, budget, result, record)
-
-    if native_works:
-        result.native_two_tools = await _two_tools_outcome(client, model, budget, result, record)
-    return result
+        return False
+    _count(result, model, response)
+    _record(record, f"{model.deployment}-tool-call", response.raw_response)
+    if not response.tool_calls:
+        result.native_tool_call = "no tool call (answered in text)"
+        return False
+    call = response.tool_calls[0]
+    result.native_tool_call = f"yes: {call.name}({call.arguments})"[:MAX_TOOL_CALL_CELL_CHARS]
+    return True
 
 
 async def _text_probe_outcome(
@@ -201,7 +219,7 @@ async def _text_probe_outcome(
             ModelRequest(
                 model=model.deployment,
                 messages=(
-                    SystemMessage(text_system_prompt(TEXT_SYSTEM_PROMPT, (SUBMIT_MOVE,))),
+                    SystemMessage(text_system_prompt(TEXT_SYSTEM_PROMPT, (SUBMIT_MOVE_FUNCTION,))),
                     UserMessage(_start_position_turn_message()),
                 ),
                 max_output_tokens=budget,
@@ -233,7 +251,7 @@ async def _two_tools_outcome(
             ModelRequest(
                 model=model.deployment,
                 messages=(UserMessage(TOOL_PROMPT),),
-                functions=(SUBMIT_MOVE, GET_LEGAL_MOVES),
+                functions=(SUBMIT_MOVE_FUNCTION, GET_LEGAL_MOVES_FUNCTION),
                 max_output_tokens=budget,
             )
         )
@@ -256,7 +274,7 @@ async def _two_tools_outcome(
 def _text_outcome(response: ModelResponse) -> str:
     """What an accepted ``text`` probe answered, read by the Agent loop's own parser."""
     stopped = response.finish_reason == FinishReason.STOP
-    parsed = parse_reply(response.content or "", (SUBMIT_MOVE.name,), stopped=stopped)
+    parsed = parse_reply(response.content or "", (SUBMIT_MOVE,), stopped=stopped)
     match parsed:
         case TextToolCall(name=name, arguments=arguments):
             return f"accepted, well-formed block: {name}({arguments})"
