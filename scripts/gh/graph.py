@@ -74,17 +74,22 @@ def render(parent_number: int) -> str:
     """The Mermaid graph of ``parent_number``'s sub-issues and their blocking links."""
     parent = issue(parent_number)
     children = sub_issues(parent_number)
-    numbers = {c["number"] for c in children}
+    numbers = {child["number"] for child in children}
 
     lines = ["```mermaid", "flowchart TD"]
     lines.append(f'  P{parent_number}[["#{parent_number} {mermaid_text(parent["title"])}"]]')
     for child in children:
-        n = child["number"]
-        lines.append(f'  I{n}["#{n} {mermaid_text(child["title"])}"]:::{status(child)}')
+        number = child["number"]
+        title = mermaid_text(child["title"])
+        lines.append(f'  I{number}["#{number} {title}"]:::{status(child)}')
     for child in children:
         for blocker in blocked_by(child["number"]):
-            b = blocker["number"]
-            source = f"I{b}" if b in numbers else f'X{b}["#{b} (outside this graph)"]'
+            number = blocker["number"]
+            source = (
+                f"I{number}"
+                if number in numbers
+                else f'X{number}["#{number} (outside this graph)"]'
+            )
             lines.append(f"  {source} --> I{child['number']}")
     lines.append("  subgraph Legend")
     lines += [f'    L{name}["{text}"]:::{name}' for name, text in LEGEND.items()]

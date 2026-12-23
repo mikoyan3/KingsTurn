@@ -35,9 +35,9 @@ def tracked_files() -> list[str]:
 
 
 def main(argv: list[str]) -> int:
-    # A tracked file may be deleted and not yet staged, so only a path named by hand must exist.
+    # A tracked file may be deleted and not yet staged, so only a path named by hand must be a file.
     offenders = [
-        f"{name}: not checked, there is no such file; name existing files"
+        f"{name}: not checked, it is not a file; name existing files"
         for name in argv
         if not Path(name).is_file()
     ]

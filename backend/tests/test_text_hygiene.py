@@ -64,7 +64,16 @@ def test_a_named_path_that_does_not_exist_fails_the_check(repository: Path) -> N
     result = check_hygiene(repository, "nope.md")
 
     assert result.returncode == 1
-    assert result.stdout == "nope.md: not checked, there is no such file; name existing files\n"
+    assert result.stdout == "nope.md: not checked, it is not a file; name existing files\n"
+
+
+def test_a_named_directory_fails_the_check_as_not_a_file(repository: Path) -> None:
+    (repository / "docs").mkdir()
+
+    result = check_hygiene(repository, "docs")
+
+    assert result.returncode == 1
+    assert result.stdout == "docs: not checked, it is not a file; name existing files\n"
 
 
 def test_a_tracked_file_deleted_but_not_staged_passes_the_default_run(repository: Path) -> None:

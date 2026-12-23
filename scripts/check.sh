@@ -8,10 +8,10 @@
 # `pipefail` matters: a check piped into `tail` once hid a failing mypy, and the commit went through.
 set -euo pipefail
 
-fast=false
+is_fast=false
 case "${1:-}" in
   "") ;;
-  --fast) fast=true ;;
+  --fast) is_fast=true ;;
   *) echo "usage: scripts/check.sh [--fast]" >&2; exit 2 ;;
 esac
 
@@ -40,14 +40,14 @@ step "backend: ruff, format, mypy"
   step "scripts, hooks and analysis: ruff"
   uv run --quiet ruff check --config ../scripts/ruff.toml ../scripts ../.claude/hooks ../analysis
   uv run --quiet ruff format --config ../scripts/ruff.toml --check ../scripts ../.claude/hooks ../analysis
-  if ! $fast; then
+  if ! $is_fast; then
     step "backend: pytest"
     # --cov applies the coverage floor (`fail_under` in pyproject.toml), as CI does.
     uv run --quiet pytest -q --cov --cov-report=term:skip-covered
   fi
 )
 
-if ! $fast; then
+if ! $is_fast; then
   step "analysis: the notebooks run on the sample bundle"
   (cd analysis && uv run --quiet pytest -q)
 fi
@@ -71,13 +71,13 @@ step "frontend: lint, format, types"
   npm run --silent lint
   npm run --silent format:check
   npm run --silent typecheck
-  if ! $fast; then
+  if ! $is_fast; then
     step "frontend: tests"
     npm test --silent
   fi
 )
 
-if $fast; then
+if $is_fast; then
   step "all checks passed (--fast: the test suites did not run)"
 else
   step "all checks passed"
