@@ -106,9 +106,10 @@ already done.)
 
 ## Plugins switched off for this project
 
-`.claude/settings.json` turns these off; set one to `true` to get it back. Each has two entries, because a plugin's
-ID ends in where it came from: `superpowers@claude-plugins-official` is the copy from the marketplace, and
-`superpowers@synced` is the copy that comes with the claude.ai account. Turning off one leaves the other on.
+`.claude/settings.json` turns these off. Each has two entries, because a plugin's ID ends in where it came from:
+`superpowers@claude-plugins-official` is the copy from the marketplace, and `superpowers@synced` is the copy that comes
+with the claude.ai account ([setup guide, step 5](new-machine-setup.md)). Turning off one leaves the other on. To get a
+plugin back, set the marketplace entry to `true`.
 
 - **superpowers**: its start-up text tells Claude to brainstorm and to invoke skills before any reply, and its
   planning, TDD and debugging skills double the Matt Pocock ones that are the default here.
