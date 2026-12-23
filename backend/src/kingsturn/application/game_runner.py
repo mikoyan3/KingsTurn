@@ -71,31 +71,16 @@ async def _play(
     # The Note each side's last Turn left. It is shown in that side's next Turn only (#23).
     notes: dict[chess.Color, str | None] = {chess.WHITE: None, chess.BLACK: None}
     while (outcome := game_outcome(board)) is None:
-        agent = game.agent_to_move(board)
-        note = notes[board.turn]
         situation = TurnSituation(
             fen=board.fen(),
             side_to_move=side_name(board.turn),
             move_number=board.fullmove_number,
             opponent_last_move=last_san,
-            note=note,
+            note=notes[board.turn],
         )
-        try:
-            message = render_turn_message(agent.harness.turn_message_template, situation)
-        except TurnMessageTemplateError as error:
-            logger.warning("Turn message of %s cannot be rendered: %s", agent.name, error)
-            turn = _unplayable_turn(agent, board, error, note)
-        else:
-            turn = await play_turn(
-                agent,
-                board,
-                message,
-                model_client,
-                tool_server,
-                on_progress=lambda so_far: lifecycle.record_turn_in_progress(game_id, so_far),
-                note_received=note,
-                seed=game.seed,
-            )
+        turn = await _play_side_to_move(
+            game, board, situation, model_client, tool_server, lifecycle
+        )
         lifecycle.record_turn(game_id, turn)
         if turn.outcome == TurnOutcome.ABORTED:
             lifecycle.abort(game_id, game, board)  # the aborted Turn is stored with its event
@@ -108,6 +93,36 @@ async def _play(
         notes[board.turn] = turn.note_written
         board.push_uci(turn.move_uci)
     lifecycle.finish_by_rules(game_id, game, board, outcome)
+
+
+async def _play_side_to_move(
+    game: ClaimedGame,
+    board: chess.Board,
+    situation: TurnSituation,
+    model_client: ModelClient,
+    tool_server: ToolServer,
+    lifecycle: GameLifecycle,
+) -> TurnRecord:
+    """The Turn of the side to move on ``board``, its progress saved as it goes (#123).
+
+    A Turn message that cannot be rendered gives an aborted Turn, with no model call.
+    """
+    agent = game.agent_to_move(board)
+    try:
+        message = render_turn_message(agent.harness.turn_message_template, situation)
+    except TurnMessageTemplateError as error:
+        logger.warning("Turn message of %s cannot be rendered: %s", agent.name, error)
+        return _unplayable_turn(agent, board, error, situation.note)
+    return await play_turn(
+        agent,
+        board,
+        message,
+        model_client,
+        tool_server,
+        on_progress=lambda so_far: lifecycle.record_turn_in_progress(game.game_id, so_far),
+        note_received=situation.note,
+        seed=game.seed,
+    )
 
 
 def _unplayable_turn(

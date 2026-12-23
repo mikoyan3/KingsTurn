@@ -3,7 +3,7 @@
 Each row is a dict in the order of its file's columns, which ``docs/thesis/experiments.md``
 documents. Every row starts with the same ``_TURN_KEY`` columns, so the files join on ``game_id``
 and ``ply`` and each can be grouped by Agent, Model or Harness version alone. A changed column is a
-new ``EXPORT_FORMAT`` (``export_bundle.py``).
+new ``EXPORT_BUNDLE_FORMAT`` (``export_configuration.py``).
 """
 
 from collections.abc import Iterator

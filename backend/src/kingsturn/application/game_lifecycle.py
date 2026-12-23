@@ -1,7 +1,8 @@
 """The Game lifecycle: the one module that moves a Game between its statuses (#104).
 
-A Game goes ``queued`` -> ``running`` -> ``finished`` or ``aborted`` (CONTEXT.md; ADR-0016, 0019).
-This module is the only caller of the Game repository's writes. It owns:
+A Game goes ``queued`` -> ``running`` -> ``finished`` or ``aborted`` (CONTEXT.md; ADR-0016,
+ADR-0019). Queueing is ``game_queue.py``'s; every write to a Game after that is made here. This
+module owns:
 
 - claiming the next queued Game (the only way a Game starts, ADR-0019);
 - storing each Turn of a running Game, and the Turn in progress as it goes (#123);
@@ -237,4 +238,4 @@ def game_record_pgn(seats: GameSeats, board: chess.Board, ending: GameEnding) ->
     }
     if termination:
         headers["KingsTurnTermination"] = termination
-    return game_pgn(seats.start_fen, (m.uci() for m in board.move_stack), result, headers)
+    return game_pgn(seats.start_fen, (move.uci() for move in board.move_stack), result, headers)

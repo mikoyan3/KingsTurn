@@ -51,13 +51,14 @@ SAMPLE_NOTE = "Plan: develop the kingside and castle."
 
 
 STARTING_NAME = "new-setup-v1"
-"""The name a setup built from zero starts with; the researcher renames it."""
+"""The name a Harness version built from zero starts with; the researcher renames it."""
 STARTING_SYSTEM_PROMPT = (
     "You are playing a game of chess.\n"
     "On each turn you are told the position. Choose one legal move and submit it."
 )
-"""A short neutral system prompt for a setup built from zero (research design §33.20): it says what
-the game is and what to do, and no strategy. Under ``text`` the protocol and Tools follow it."""
+"""A short neutral system prompt for a Harness version built from zero (research design §33.20):
+it says what the game is and what to do, and no strategy. Under ``text`` the protocol and Tools
+follow it."""
 STARTING_TURN_MESSAGE_TEMPLATE = (
     "Position (FEN): {fen}\n"
     "You play {side_to_move}. It is move {move_number}.\n"
@@ -70,10 +71,10 @@ STARTING_NO_TOOL_CALL_REMINDER = (
 
 
 def starting_values() -> HarnessVersion:
-    """What a setup built from zero starts with (research design §33.20): the neutral prompt, the
-    standard template, the ``text`` protocol (ADR-0037), the "Move only" Tools (``bare``), no
-    Explanation, the provider's default temperature and the default Turn budget. Its id is a fresh
-    one; only its fields matter."""
+    """What a Harness version built from zero starts with (research design §33.20): the neutral
+    prompt, the standard template, the ``text`` protocol (ADR-0037), the "Move only" Tools
+    (``bare``), no Explanation, the provider's default temperature and the default Turn budget. Its
+    id is a fresh one; only its fields matter."""
     return HarnessVersion(
         id=uuid4(),
         name=STARTING_NAME,
@@ -167,7 +168,8 @@ async def create_harness_version(
     now: Clock,
 ) -> HarnessVersionEntry:
     """Store ``draft`` as a new version made from ``based_on_id``, under a fresh id. Without
-    ``based_on_id`` it is built from zero (§33.20): the root of a new lineage, still with its note.
+    ``based_on_id`` it is built from zero (research design §33.20): the root of a new lineage,
+    still with its note.
 
     Raises ``InvalidHarnessVersion`` without a change note or if the draft cannot be previewed,
     ``UnknownHarnessVersion`` if ``based_on_id`` names no version, and the repository's

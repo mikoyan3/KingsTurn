@@ -11,15 +11,15 @@ from datetime import UTC, datetime
 from kingsturn.application.game_read_model import GameReadModel
 from kingsturn.application.ports.games import ExperimentReadModel
 from kingsturn.application.ports.harness_versions import HarnessVersionEntry
+from kingsturn.application.ports.json_value import JsonObject
 from kingsturn.domain.evaluations import EvaluationSet
+from kingsturn.domain.harness import Agent
 from kingsturn.domain.opening_suite import opening_suite
 from kingsturn.domain.pricing import price_table
 from kingsturn.domain.referee import RefereeSettings
 
-EXPORT_FORMAT = "kingsturn.experiment/3"
+EXPORT_BUNDLE_FORMAT = "kingsturn.experiment/3"
 """The ``format`` field: bumped if any file or column of the Export bundle changes."""
-
-type Json = str | int | float | bool | list[Json] | dict[str, Json] | None
 
 
 @dataclass(frozen=True)
@@ -35,7 +35,7 @@ class EvaluationSetup:
 class ExportedGame:
     """What ``experiment.json`` keeps of a Game once its Turns have been written out."""
 
-    header: dict[str, Json]
+    header: JsonObject
     price_table_versions: tuple[str, ...]
     evaluation_setup: EvaluationSetup | None
 
@@ -71,39 +71,24 @@ def experiment_json(
     games: Sequence[ExportedGame],
     *,
     exported_at: datetime,
-) -> dict[str, Json]:
+) -> JsonObject:
     """The Experiment's configuration and its Games in the order they are played.
 
     ``evaluation_setups`` and ``price_tables`` list what the exported Games used; each Game names
     its setup by its index in ``evaluation_setups``.
     """
-    setups = list(dict.fromkeys(g.evaluation_setup for g in games if g.evaluation_setup))
+    setups = list(dict.fromkeys(game.evaluation_setup for game in games if game.evaluation_setup))
     prices = sorted({version for game in games for version in game.price_table_versions})
     return {
-        "format": EXPORT_FORMAT,
+        "format": EXPORT_BUNDLE_FORMAT,
         "exported_at": _iso_8601(exported_at),
         "id": str(experiment.id),
         "name": experiment.name,
         "spending_cap_usd": str(experiment.spending_cap_usd),
-        "agents": [
-            {
-                "id": str(agent.id),
-                "name": agent.name,
-                "model": agent.model,
-                "harness_version_id": str(agent.harness.id),
-            }
-            for agent in experiment.agents
-        ],
+        "agents": [_agent(agent) for agent in experiment.agents],
         "harness_versions": [_harness_version(entry) for entry in harness_versions],
         "opening_suite": _opening_suite(experiment.opening_suite),
-        "evaluation_setups": [
-            {
-                "engine": setup.engine,
-                "referee_settings": asdict(setup.settings),
-                "metric_definitions_version": setup.metric_definitions_version,
-            }
-            for setup in setups
-        ],
+        "evaluation_setups": [_evaluation_setup(setup) for setup in setups],
         "price_tables": [_price_table(version) for version in prices],
         "games": [
             {
@@ -117,7 +102,24 @@ def experiment_json(
     }
 
 
-def _harness_version(entry: HarnessVersionEntry) -> dict[str, Json]:
+def _agent(agent: Agent) -> JsonObject:
+    return {
+        "id": str(agent.id),
+        "name": agent.name,
+        "model": agent.model,
+        "harness_version_id": str(agent.harness.id),
+    }
+
+
+def _evaluation_setup(setup: EvaluationSetup) -> JsonObject:
+    return {
+        "engine": setup.engine,
+        "referee_settings": asdict(setup.settings),
+        "metric_definitions_version": setup.metric_definitions_version,
+    }
+
+
+def _harness_version(entry: HarnessVersionEntry) -> JsonObject:
     """The whole version with its lineage, as ``GET /api/harness-versions/{id}`` serves it."""
     return {
         **asdict(entry.version),
@@ -128,7 +130,7 @@ def _harness_version(entry: HarnessVersionEntry) -> dict[str, Json]:
     }
 
 
-def _opening_suite(version: str) -> dict[str, Json]:
+def _opening_suite(version: str) -> JsonObject:
     suite = opening_suite(version)
     return {
         "version": suite.version,
@@ -139,7 +141,7 @@ def _opening_suite(version: str) -> dict[str, Json]:
     }
 
 
-def _price_table(version: str) -> dict[str, Json]:
+def _price_table(version: str) -> JsonObject:
     table = price_table(version)
     return {
         "version": table.version,

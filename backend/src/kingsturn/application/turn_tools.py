@@ -8,7 +8,8 @@ Besides ``submit_move``, the Observe Tools (``get_board``, ``get_legal_moves``,
 ``get_move_history``, ``get_game_state``) and Calculate Tools (``try_move``, ``get_square_info``)
 are valid calls that change nothing about the Turn. Their output follows the giveaway rule
 (ADR-0009): it is computed from the rules of chess and the current Game only, never by an engine.
-Their exact text is part of the Tool set version (docs/thesis/experiments.md).
+Their exact text is part of the Tool set version (docs/thesis/experiments.md), so all of it is
+written in this one module.
 """
 
 import json

@@ -13,7 +13,11 @@ class Referee(Protocol):
 
     @property
     def engine(self) -> str:
-        """The Engine's name and version as it reports itself, e.g. ``Stockfish 17.1``."""
+        """The Engine's name and version as it reports itself, e.g. ``Stockfish 17.1``.
+
+        Known only while the Engine runs, as it does after a search that succeeded; otherwise
+        reading it may raise ``RuntimeError``.
+        """
         ...
 
     async def analyse(

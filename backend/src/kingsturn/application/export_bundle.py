@@ -78,26 +78,33 @@ def write_export_bundle(
     listed = sources.experiments.list_games(experiment.id)
     if listed is None:
         raise NoSuchExperiment(experiment.id)
-    exported: list[ExportedGame] = []
     with TemporaryDirectory() as folder, ZipFile(bundle, "w", ZIP_DEFLATED) as archive:
         waiting = _WaitingFiles(Path(folder))
         # force_zip64: the size is unknown until it is written, and may pass 2 GiB.
         with archive.open(_MODEL_CALLS, "w", force_zip64=True) as model_calls:
-            for summary in listed:
-                game = sources.games.read_game(summary.id)
-                if game is None:
-                    raise NoSuchGame(summary.id)
-                evaluation = first_evaluation_set(sources.evaluations, game.id)
-                exported.append(ExportedGame.of(game, evaluation))
-                if game.status in _OVER:
-                    waiting.add(game, evaluation)
-                    model_calls.writelines(_json_line(row) for row in model_call_rows(game))
+            exported = [
+                _export_game(sources, summary.id, waiting, model_calls) for summary in listed
+            ]
         for path in waiting.paths:
             archive.write(path, path.name)
         configuration = experiment_json(
             experiment, _harness_versions(sources, experiment), exported, exported_at=exported_at
         )
         archive.writestr(_EXPERIMENT, json.dumps(configuration, indent=2, ensure_ascii=False))
+
+
+def _export_game(
+    sources: ExportSources, game_id: UUID, waiting: "_WaitingFiles", model_calls: IO[bytes]
+) -> ExportedGame:
+    """Write the play of one Game, if it is over, and return what ``experiment.json`` lists."""
+    game = sources.games.read_game(game_id)
+    if game is None:
+        raise NoSuchGame(game_id)
+    evaluation = first_evaluation_set(sources.evaluations, game.id)
+    if game.status in _OVER:
+        waiting.add(game, evaluation)
+        model_calls.writelines(_json_line(row) for row in model_call_rows(game))
+    return ExportedGame.of(game, evaluation)
 
 
 def _harness_versions(

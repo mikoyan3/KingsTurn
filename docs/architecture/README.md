@@ -692,7 +692,7 @@ flowchart LR
 - **Adding a trace field** touches, in order: the domain record, the table and migration, the mapping in
   `repositories/turn_rows.py` and `repositories/game_reads.py` (with NUL replacement if it is text), the read model, and one line of the HTTP response.
   No logic lives in the HTTP adapter. To export it too, add the column in `application/export_rows.py` and
-  bump `EXPORT_FORMAT`.
+  bump `EXPORT_BUNDLE_FORMAT` (`application/export_configuration.py`).
 - **Read model to Export bundle (#34).** `write_export_bundle` (`application/export_bundle.py`) reads the
   Experiment's Games one at a time, so an Experiment never has to fit in memory. `model_calls.jsonl`, the
   largest file, is compressed straight into the zip; the PGN and CSV files grow in a temporary folder and

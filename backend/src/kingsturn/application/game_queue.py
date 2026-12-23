@@ -74,7 +74,9 @@ def queue_game_pairs(
     _, scheduled = plan_game_pairs(
         configuration, experiment_id=experiment_id, agent_ids=agent_ids, pairs=pairs
     )
-    agents = "every Agent" if agent_ids is None else " ".join(str(a) for a in agent_ids)
+    agents = (
+        "every Agent" if agent_ids is None else " ".join(str(agent_id) for agent_id in agent_ids)
+    )
     return games.queue_games(
         _seeded(scheduled, seed),
         queued_at=queued_at,
