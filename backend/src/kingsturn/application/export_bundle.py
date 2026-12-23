@@ -38,7 +38,7 @@ from kingsturn.application.game_queue import NoSuchExperiment
 from kingsturn.application.game_read_model import GameReadModel
 from kingsturn.application.harness_versions import UnknownHarnessVersion
 from kingsturn.application.ports.evaluations import EvaluationRepository
-from kingsturn.application.ports.experiments import ExperimentRepository
+from kingsturn.application.ports.experiments import ExperimentRepository, GameSummary
 from kingsturn.application.ports.games import ExperimentReadModel, GameRepository, NoSuchGame
 from kingsturn.application.ports.harness_versions import (
     HarnessVersionEntry,
@@ -82,9 +82,7 @@ def write_export_bundle(
         waiting = _WaitingFiles(Path(folder))
         # force_zip64: the size is unknown until it is written, and may pass 2 GiB.
         with archive.open(_MODEL_CALLS, "w", force_zip64=True) as model_calls:
-            exported = [
-                _export_game(sources, summary.id, waiting, model_calls) for summary in listed
-            ]
+            exported = _export_games(sources, listed, waiting, model_calls)
         for path in waiting.paths:
             archive.write(path, path.name)
         configuration = experiment_json(
@@ -93,18 +91,24 @@ def write_export_bundle(
         archive.writestr(_EXPERIMENT, json.dumps(configuration, indent=2, ensure_ascii=False))
 
 
-def _export_game(
-    sources: ExportSources, game_id: UUID, waiting: "_WaitingFiles", model_calls: IO[bytes]
-) -> ExportedGame:
-    """Write the play of one Game, if it is over, and return what ``experiment.json`` lists."""
-    game = sources.games.read_game(game_id)
-    if game is None:
-        raise NoSuchGame(game_id)
-    evaluation = first_evaluation_set(sources.evaluations, game.id)
-    if game.status in _OVER:
-        waiting.add(game, evaluation)
-        model_calls.writelines(_json_line(row) for row in model_call_rows(game))
-    return ExportedGame.of(game, evaluation)
+def _export_games(
+    sources: ExportSources,
+    listed: Iterable[GameSummary],
+    waiting: "_WaitingFiles",
+    model_calls: IO[bytes],
+) -> list[ExportedGame]:
+    """Write the play of each Game that is over; return what ``experiment.json`` lists of all."""
+    exported: list[ExportedGame] = []
+    for summary in listed:
+        game = sources.games.read_game(summary.id)
+        if game is None:
+            raise NoSuchGame(summary.id)
+        evaluation = first_evaluation_set(sources.evaluations, game.id)
+        exported.append(ExportedGame.of(game, evaluation))
+        if game.status in _OVER:
+            waiting.add(game, evaluation)
+            model_calls.writelines(_json_line(row) for row in model_call_rows(game))
+    return exported
 
 
 def _harness_versions(

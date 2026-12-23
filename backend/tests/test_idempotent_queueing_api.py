@@ -19,6 +19,7 @@ from kingsturn.adapters.http.games import StartGameRequest
 from kingsturn.adapters.http.queue import QueueGamePairsRequest
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.seed import seed_slice_one
+from kingsturn.application.ports.json_value import JsonObject, JsonValue
 
 Answer = tuple[int, dict[str, Any]]
 """A response's status code and JSON body."""
@@ -48,7 +49,7 @@ def post_game(api: AppClient, key: str, body: dict[str, Any]) -> Answer:
     return response.status_code, response.json()
 
 
-def send_pairs(api: AppClient, experiment_id: str, key: str, body: dict[str, Any]) -> Answer:
+def send_pairs(api: AppClient, experiment_id: str, key: str, body: JsonObject) -> Answer:
     response = api.post(
         f"/api/experiments/{experiment_id}/game-pairs",
         json=body,
@@ -147,14 +148,16 @@ def test_a_key_sent_again_with_one_part_of_a_game_pairs_request_changed_is_refus
 ) -> None:
     experiment = seeded(api)
     assert send_pairs(api, experiment["id"], "one-click", {"pairs": 1})[0] == 201
-    changes = {
+    changes: dict[str, JsonValue] = {
         "experiment_id": another_experiment(api),
         "pairs": 2,
         "agent_ids": [agent["id"] for agent in experiment["agents"]],
     }
-    request = {"experiment_id": experiment["id"], "pairs": 1} | {field: changes[field]}
+    request: dict[str, JsonValue] = {"experiment_id": experiment["id"], "pairs": 1}
+    request[field] = changes[field]
+    experiment_id = str(request.pop("experiment_id"))
 
-    status, problem = send_pairs(api, request.pop("experiment_id"), "one-click", request)
+    status, problem = send_pairs(api, experiment_id, "one-click", request)
 
     assert (status, problem.get("code")) == (422, "idempotency_key_reused"), problem
 

@@ -222,7 +222,7 @@ class _Turn:
                 await self._tool_call(ToolCall(call_id, name, arguments), sequence)
             case MalformedBlock(name=name, body=body, reason=reason):
                 # Never reaches a Tool; stored with the raw block as its arguments.
-                malformed = MalformedToolCall(result=f"{MALFORMED}{reason}", reason=reason)
+                malformed = MalformedToolCall(result=f"{MALFORMED}{reason}")
                 self._apply(ToolCall(call_id, name, body), sequence, malformed)
 
     async def _tool_call(self, call: ToolCall, model_call_sequence: int) -> None:

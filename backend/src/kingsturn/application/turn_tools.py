@@ -57,7 +57,7 @@ async def run_tool_call(session: ToolSession, name: str, raw_arguments: str) -> 
 
 
 def _malformed(reason: str) -> MalformedToolCall:
-    return MalformedToolCall(result=f"{MALFORMED}{reason}", reason=reason)
+    return MalformedToolCall(result=f"{MALFORMED}{reason}")
 
 
 def _json_object(text: str) -> JsonObject | None:
@@ -82,11 +82,7 @@ class BoardTurnTools:
         try:
             chosen = read_move(self._board, move)
         except MoveRejected as rejected:
-            return IllegalMoveAttempt(
-                result=f"Illegal move: {rejected.reason}",
-                reason=rejected.reason,
-                kind=rejected.kind,
-            )
+            return IllegalMoveAttempt(result=f"Illegal move: {rejected.reason}", kind=rejected.kind)
         san = self._board.san(chosen.move)
         return AcceptedMove(
             result=f"Move accepted: {san}.",

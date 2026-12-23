@@ -639,7 +639,7 @@ sequenceDiagram
             else tool calls, in order
                 L->>S: run_tool_call(name, raw arguments): unknown tool or arguments not JSON<br/>→ Malformed tool call, nothing runs
                 S->>T: submit_move(move)
-                T-->>S: Tool call outcome: accepted move, Illegal move attempt<br/>(kind, reason) — its result text is what the Model reads
+                T-->>S: Tool call outcome: accepted move, Illegal move attempt<br/>(kind) — its result text is what the Model reads
                 S-->>L: outcome (server refusal → Malformed tool call, in run_tool_call)
                 L->>L: record the outcome; append tool result; count Illegal / Malformed;<br/>count = limit → Forfeit; accepted → Turn ends
             end
@@ -846,8 +846,8 @@ deployed API reports an up-to-date schema (ADR-0018).
 
 `read_move` raises `MoveRejected(text, reason, kind)`; `kind` is a domain enum (`IllegalMoveKind`, seven
 stable snake_case values, see `docs/thesis/experiments.md`). `BoardTurnTools.submit_move` returns an
-`IllegalMoveAttempt` outcome carrying that kind and reason, the Agent loop copies the kind into the
-`ToolCallRecord` of an `illegal_move` call, and the repository writes it to `tool_calls.illegal_move_kind`
+`IllegalMoveAttempt` outcome carrying that kind (the reason is in its result text), the Agent loop
+copies the kind into the `ToolCallRecord` of an `illegal_move` call, and the repository writes it to `tool_calls.illegal_move_kind`
 (nullable `text`, added by the expand-only migration `0005`, ADR-0018; `NULL` for every other call and
 for rows recorded earlier, which are not backfilled). `GET /api/games/{id}` returns it as
 `illegal_move_kind` on each tool call. The OpenAPI description of that field is generated from the
@@ -866,8 +866,8 @@ ADR-0018): `true`/`false` on that call, `NULL` on every other call and on rows r
 ### Tool call outcome (#99, spec #90)
 
 Each Tool classifies its own call. `application/tool_call_outcome.py` defines the outcome (CONTEXT.md):
-`ValidToolCall`, `IllegalMoveAttempt` (kind, reason), `AcceptedMove` (UCI and SAN move, Notation
-mismatch), `MalformedToolCall` (reason) and `NoteWritten` (the Note and whether it was cut, #23), each
+`ValidToolCall`, `IllegalMoveAttempt` (kind), `AcceptedMove` (UCI and SAN move, Notation
+mismatch), `MalformedToolCall` and `NoteWritten` (the Note and whether it was cut, #23), each
 with the result text the Model is told (#101, spec #90). The stored `validity` has a fourth value,
 `skipped`, that is not an outcome: the loop gives it to a call asked for after the Turn had ended.
 The Malformed classification is made by `run_tool_call` in `application/turn_tools.py`, once for every

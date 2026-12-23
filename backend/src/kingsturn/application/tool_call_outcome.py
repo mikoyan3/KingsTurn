@@ -27,7 +27,6 @@ class IllegalMoveAttempt:
     """A ``submit_move`` that is not a legal move here: counted against the Turn budget."""
 
     result: str
-    reason: str
     kind: IllegalMoveKind
 
 
@@ -47,7 +46,6 @@ class MalformedToolCall:
     JSON object, or a call the server refused. Counted against the Turn budget (ADR-0010)."""
 
     result: str
-    reason: str
 
 
 @dataclass(frozen=True)
