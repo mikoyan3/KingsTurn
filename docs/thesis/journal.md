@@ -80,6 +80,32 @@ both can be found by a tool. TS-10 went from SHOULD to MUST, since only three pl
 MUST rule broken, TS-3, in five places. Screens were compared with `main` pixel by pixel, in both themes.
 
 **Open questions:** none.
+## 2026-12-24 — The domain read against the standards (#325)
+
+**Built:** the domain and its tests, 41 files, 4,901 lines, each read in full for the codebase review (#322). The two long
+functions that read a move now only read it, and two others say why it was refused. Lists that had to match by hand are
+derived or compared: the settings a comparison shows, the results a Rating reads, the Models the Price table prices, the
+order of the Tools.
+
+**Why this way:** this code decides what a Model is told and what the metrics count, so "the tests pass" was not enough
+proof. The author compared the old and the new `read_move` on 309,949 inputs over 120 positions, and a reviewer compared
+the whole domain with the version before it on 49,989 lines of output. Both were identical to the byte.
+
+**Surprises / problems:**
+
+- **Some Illegal move attempts get the wrong kind.** A pawn move that could never be made, backwards for example, is told
+  "your pawn is blocked" when a piece happens to stand in the way. That is a text a Model reads and a number in the results,
+  so whether to change it is the owner's decision.
+- **Two inputs of a Model abort the Game** although they should count as a Malformed tool call: a number of 5,000 digits
+  and 100,000 nested brackets (#350).
+
+**AI-assisted development notes:** Claude Sonnet 5.6 read and fixed the area, Opus 5.6 reviewed it. The standards review
+found one MUST rule broken that the author had missed, GEN-8 in the Rating fit.
+
+**Open questions:** the kind of an impossible pawn move, see above.
+
+---
+
 ## 2026-12-23 — More of the backend's standards are checked by a tool (#323)
 
 **Built:** Ruff and mypy now refuse a broad `except`, an unused argument, an unnamed number in a comparison, `Any` in a

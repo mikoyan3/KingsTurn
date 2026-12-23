@@ -1,9 +1,9 @@
 """The Observe and Calculate Tools, as the Model sees them through the Tool sets (#22, ADR-0009).
 
-Every test plays one Turn with the fake Model through the real in-process MCP server: the Model
-calls a Tool, then submits a legal move. The result asserted is the text stored on the tool call,
-which is by construction the text the Model was told. Expected texts are worked out by hand from
-the position, never recomputed the way the Tools compute them.
+Every test but the last plays one Turn with the fake Model through the real in-process MCP server:
+the Model calls a Tool, then submits a legal move. The result asserted is the text stored on the
+tool call, which is by construction the text the Model was told. Expected texts are worked out by
+hand from the position, never recomputed the way the Tools compute them.
 """
 
 import chess

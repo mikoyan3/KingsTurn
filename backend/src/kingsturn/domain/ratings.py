@@ -179,7 +179,7 @@ def _newton_step(strength: list[float], score: _Matrix) -> list[float]:
     information = [[0.0] * size for _ in strength]
     for i, mine in enumerate(strength):
         against_reference = _expected(mine, 0)
-        gradient[i] = 2 * _VIRTUAL_DRAW * (0.5 - against_reference)
+        gradient[i] = 2 * _VIRTUAL_DRAW * (_VIRTUAL_DRAW - against_reference)
         information[i][i] = 2 * _VIRTUAL_DRAW * against_reference * (1 - against_reference)
         for j, theirs in enumerate(strength):
             meetings = score[i][j] + score[j][i]

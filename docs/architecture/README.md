@@ -844,7 +844,7 @@ deployed API reports an up-to-date schema (ADR-0018).
 
 ### Illegal move kind (#79)
 
-`read_move` raises `MoveRejected(text, reason, kind)`; `kind` is a domain enum (`IllegalMoveKind`, seven
+`read_move` raises `MoveRejected(reason, kind)`; `kind` is a domain enum (`IllegalMoveKind`, seven
 stable snake_case values, see `docs/thesis/experiments.md`). `BoardTurnTools.submit_move` returns an
 `IllegalMoveAttempt` outcome carrying that kind (the reason is in its result text), the Agent loop
 copies the kind into the `ToolCallRecord` of an `illegal_move` call, and the repository writes it to `tool_calls.illegal_move_kind`

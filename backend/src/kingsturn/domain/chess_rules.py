@@ -164,7 +164,7 @@ def _signs_contradict(board: chess.Board, move: chess.Move, text: str) -> bool:
 
 def _san_key(text: str) -> str:
     """SAN without check, capture and promotion signs, castling with letters. Case matters."""
-    return text.strip().rstrip("+#!?").replace("x", "").replace("=", "").replace("0", "O")
+    return text.rstrip("+#!?").replace("x", "").replace("=", "").replace("0", "O")
 
 
 def _already_played_on(board: chess.Board, candidate: str) -> int | None:
