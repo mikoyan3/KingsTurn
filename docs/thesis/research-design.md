@@ -2528,3 +2528,51 @@ look at no three.js object) with the least machinery.
 the scene creating its own label elements (design 17.2 gives the words to the page); writing all six labels on every
 step (five would always be hidden until the view of all six); comparing screenshots with stored pictures (they differ
 by driver and design 19 forbids it).
+
+## 35. How Claude Code builds a ticket
+
+**Status:** decided on 2026-12-23 (#317), after an audit of the instructions Claude Code reads in this repository. The
+rules themselves are in [`CLAUDE.md`](../../CLAUDE.md); this section says why they are what they are.
+
+**Question:** KingsTurn is written with a coding agent, so the instructions it reads shape the code the way a style guide
+and a review policy shape a team's. Three weeks of additions had left them contradicting each other. Who pushes and
+merges? When do the checks run? How is the agent held to the coding standards, and not only judged by them afterwards?
+
+**Decision:**
+
+- **The coding standards load in every session.** `CLAUDE.md` imports `CODING_STANDARDS.md`. The author goes through its
+  checklist before the review, and the Definition of Done, the pull request template and the subagent brief ask for it.
+- **Both reviews, one round of fixes, one full check, then the push.** One review compares the change with the standards
+  and the ticket, the other looks for bugs. The author judges each finding instead of obeying it.
+- **Claude merges when every check is green.** A ticket that changes how a screen looks waits for the owner, who sees
+  screenshots in both themes first.
+- **A changed screen is looked at before the owner sees it:** by the author, and for a new screen also by a fresh agent
+  with the reference picture. Two rounds at most.
+- **One set of process skills.** The superpowers and design plugins are off, because the Matt Pocock skills and
+  `kingsturn-ui` do the same jobs.
+
+**Why:**
+
+- In #292 and #293 the standards were not opened before the review, and in #293 the review then found an unsafe cast
+  (TS-3) and four pieces of unused code (GEN-6). A sentence that asks the agent to read a file works only if the agent
+  decides to open it. An import does not depend on that, and it is loaded again when a long session is compacted. It
+  costs about 7,300 tokens per session.
+- The full check takes about 8 minutes. Before the review it is out of date as soon as the review's fixes go in: #293
+  ran it twice, and #292 pushed those fixes without running it again.
+- The two reviews found different faults in #293. The first found the cast, the unused code and focus that got lost at
+  the first and last step. The second found four more, among them an address that showed an empty page, and reported
+  one fault that was not there.
+- The rule that Claude merges on green was already written down, but `/implement` ends at a commit and the workflow guide
+  said the owner approves every push. Finished work waited 58 minutes in #293 and almost six hours in #292. A merge does
+  not deploy by itself: the `production` environment needs the owner's approval.
+- No automated check can say whether a picture looks right, so that decision stays with the owner.
+
+**Rejected:** a sentence in `CLAUDE.md` that points at the standards (see above); a rule scoped to `backend/` and
+`frontend/` paths (it loads when a matching file is opened, so a plan is made without it, and a change made by a shell
+command does not load it); keeping only one review (each missed what the other found); merging tickets that change a
+screen without the owner; renaming `CONTEXT.md` to the `GLOSSARY.md` the skills look for (44 files name it, and one line
+says they are the same).
+
+**What to watch:** the times come from two tickets, both built on Opus 5.5. If loading the standards works, the standards
+review should have less to report. In #293 it found three MUST rules broken, in six places. Each ticket's journal entry
+now notes its number, so the next ones can be compared with that.

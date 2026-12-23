@@ -15,15 +15,16 @@ flowchart LR
     ci --> merge[merge → issue closes]
     merge -->|unblocks dependents| frontier
     merge --> cd[CD → GHCR → Azure]
-    merge --> reflect["journal · docs · /grill:roast at phase end"]
+    merge --> reflect["weekly: /improve-codebase-architecture<br/>phase end: journal · docs · /grill:roast"]
 ```
 
 ## The loop, step by step
 
 ### 1. Shape — *what* and *why* (you + Claude, interactive)
 
-Start a fresh session. Describe the phase goal, then `/grill-with-docs`. Answer until there are no
-open questions. Decisions become ADRs, new terms go into `CONTEXT.md`.
+Start a fresh session. Describe the phase goal, then `/grill-with-docs`. Paste sketches, screenshots and
+reference pictures straight into the chat; with several sources, ask what in them doesn't match. Answer
+until there are no open questions. Decisions become ADRs, new terms go into `CONTEXT.md`.
 Foggy, multi-session territory → `/wayfinder` instead: it builds a map issue of decision tickets.
 Unknown technology → a `type:spike` ticket with `/research` or `/prototype` first.
 
@@ -36,7 +37,7 @@ This issue is the contract every ticket is checked against.
 
 `/to-tickets #<spec>`. Claude proposes vertical slices (each one cuts through DB → API → UI → tests and
 is demoable), with blocking edges. You review granularity and edges, then it publishes them as
-**sub-issues** of the spec with native **blocked-by** dependencies, area labels and the phase milestone.
+**sub-issues** of the spec with native **blocked-by** dependencies and area labels.
 
 ```powershell
 uv run scripts/gh/graph.py <spec>      # Mermaid picture of the graph (paste into the spec issue)
@@ -53,13 +54,15 @@ For each frontier ticket, in a **fresh session** (Claude Code desktop: new sessi
 /implement #<ticket>
 ```
 
-which claims the ticket (assigns it), branches `feat/<n>-slug`, works test-first with `/tdd`, runs
-type-checks and the full suite, reviews with `/code-review`, updates docs per the Definition of Done,
-commits, and opens a PR with `Closes #<n>`. Use `/ship` to have Claude push and shepherd CI.
+which claims the ticket (assigns it), branches `feat/<n>-slug`, works test-first with `/tdd` and to
+`CODING_STANDARDS.md`, updates docs per the Definition of Done, runs both reviews and then
+`scripts/check.sh` once, opens a PR with `Closes #<n>`, watches CI and merges on green (`CLAUDE.md`, rule 9
+and "How much to check"). A ticket that changes how a screen looks stops at the PR and shows you
+screenshots.
 
 **Parallel orchestration.** When the frontier holds several tickets in *different areas*
 (`area:backend` vs `area:frontend`), run them simultaneously — each in its own worktree session, or
-ask one orchestrating session to drive them with `superpowers:subagent-driven-development`. Never run
+ask one orchestrating session to drive them with the brief in `docs/agents/subagent-brief.md`. Never run
 two agents on tickets that touch the same files; the graph's edges and area labels tell you which are safe.
 
 ### 5. Verify & merge
@@ -68,18 +71,26 @@ two agents on tickets that touch the same files; the graph's edges and area labe
   browser tests, **docs gate**. `scripts/check.sh` runs the same checks locally first, except the
   Docker ones and the browser tests (`scripts/e2e.sh`). Claude watches the run itself
   (`gh pr checks <n> --watch`), so there is no need to tell it the checks are green.
-- Review the PR yourself (you are the tech lead; Claude is the team). Ask for `/security-review`
-  when the change touches secrets, auth, input handling or infra.
+- You are the tech lead; Claude is the team. A ticket that changes how a screen looks waits for your word;
+  the others merge on green. Ask for `/security-review` when the change touches secrets, auth, input
+  handling or infra.
 - **Squash-merge.** The issue closes, its dependents unblock, the frontier moves.
 - CI runs again on `main`. Only when it succeeds does CD publish and deploy the images that run tested
   ([deployment guide](deployment.md), [ADR-0035](../adr/0035-cd-releases-the-images-ci-tested.md)).
 
-### 6. Reflect — at the end of every phase
+### 6. Reflect — every week, and at the end of every phase
+
+Weekly: `/improve-codebase-architecture` in a fresh session. It opens a report of candidates; the one you
+pick is discussed there and then becomes a spec or ticket, so the change itself still starts from an issue.
+
+At the end of a phase:
 
 - Check `docs/thesis/journal.md` entries cover the phase; write a short phase summary entry.
 - Update `docs/architecture/README.md` (runtime and deployment views) to match reality.
-- `/grill:roast` for a deep audit → findings become tickets for the next phase.
-- Cut a release: move `CHANGELOG.md` `[Unreleased]` → `[0.x.0]`, tag `v0.x.0`.
+- `/grill:roast` for a deep audit → findings become tickets for the next phase, and its report goes to
+  `docs/reviews/`.
+
+There is no release to cut: CD deploys every green `main`, and `CHANGELOG.md` keeps one `[Unreleased]` list.
 
 ## Conventions
 
@@ -88,7 +99,7 @@ two agents on tickets that touch the same files; the graph's edges and area labe
 | Branches | `<type>/<issue>-<slug>` — `feat/12-move-validation`, `fix/30-pgn-export` |
 | Commits | Conventional Commits; reference the issue: `feat(engine): validate SAN input (#12)` |
 | PRs | One ticket each, `Closes #n`, template checklist complete, squash-merge |
-| Phases | GitHub milestones; each starts with a spec and ends with a roast + release |
+| Phases | A spec issue with its tickets; each starts with a grilling and ends with a roast |
 | Sessions | One ticket per session; `/clear` between tickets; `/handoff` when a session grows long |
 
 ## Repository settings
@@ -137,5 +148,8 @@ A required check that no longer exists blocks every PR. When you rename a CI job
 - **Fresh context per ticket.** Tickets are written to fit one context window; start clean.
 - **`CLAUDE.md` is the persistent brain.** If you correct Claude twice about the same thing, the rule
   belongs in `CLAUDE.md` (or an ADR).
-- **You approve outward-facing actions**: pushing, deploying, spending Azure credit, creating cloud resources.
+- **Effort follows the work**: `high` for grilling, specs and the weekly architecture review; `medium` for
+  `/implement`. Raise it for a ticket that comes back wrong twice, not by default.
+- **You approve** deploying (the `production` environment waits for you), spending Azure credit and creating
+  cloud resources. Pushing and merging a ticket follow `CLAUDE.md` rule 9.
 - **Evidence over claims.** A ticket is done when commands were run and output shown, not when Claude says so.

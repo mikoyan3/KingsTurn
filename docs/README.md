@@ -6,11 +6,13 @@ assembled from what accumulates here. Each folder has one job:
 | Folder / file | Purpose | Updated when |
 | --- | --- | --- |
 | [`../CONTEXT.md`](../CONTEXT.md) | Domain glossary — the project's shared language. | A new term appears or a meaning sharpens. |
+| [`../CODING_STANDARDS.md`](../CODING_STANDARDS.md) | The rules all code follows and every review cites by ID. `CLAUDE.md` loads it in every Claude Code session. | A rule changes, or an ADR decides against one. |
 | [`adr/`](adr/) | Architecture Decision Records: one decision per file, immutable once accepted (supersede, don't edit). | A decision is hard to reverse or would surprise a future reader. |
 | [`architecture/`](architecture/) | How the system is built *now* (arc42-lite + C4 diagrams in Mermaid). | Structure, data flow, deployment or quality goals change. |
 | [`guides/`](guides/) | How-to guides: local development, deployment, workflow, tooling. | A procedure changes. |
 | [`agents/`](agents/) | Configuration read by the Claude Code engineering skills (issue tracker, labels, domain doc layout), the shell and tool gotchas of these machines, and the brief for ticket subagents. | The workflow tooling changes. |
 | [`thesis/`](thesis/) | Raw material for the thesis: research design (methodology decisions and their reasoning), product and UI design, the design of the "How it works" page, development journal and experiment log. | Every methodology decision (research design), every ticket (journal) and every experiment-relevant change. |
+| [`reviews/`](reviews/) | Audits of the code and the design, each as it stood on its date. | An audit is made. Its findings become issues. |
 | [`../CHANGELOG.md`](../CHANGELOG.md) | User-visible and architectural changes per release (Keep a Changelog). | Every PR with such a change. |
 | API reference | Generated from FastAPI + docstrings at `/docs` and `/openapi.json` on the running API. | Automatically. |
 

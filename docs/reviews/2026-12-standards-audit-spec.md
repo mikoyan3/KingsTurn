@@ -16,7 +16,7 @@ truth from here on.** This file is the record of what was published.
 
 ## Problem Statement
 
-I am building KingsTurn as the instrument for a master's thesis, and a full audit (2026-12-08) checked
+I am building KingsTurn as the instrument for a bachelor's thesis, and a full audit (2026-12-08) checked
 the whole codebase against `CODING_STANDARDS.md`, `CONTEXT.md` and the 27 ADRs. CI is green and the
 hexagonal dependency rule holds. Even so, the audit found 33 MUST and 28 SHOULD breaches of the
 standards, and one ADR that the code no longer follows. Several of them matter for the research, not

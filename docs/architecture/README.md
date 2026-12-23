@@ -6,8 +6,8 @@ Decisions and their rationale live in [`../adr/`](../adr/); this page describes 
 
 ## 1. Goals
 
-KingsTurn lets a researcher configure **Agents** (Model × Harness), make them play **Games**, **Matches**
-and **Tournaments**, and compare them on results, move quality, legality, cost and latency.
+KingsTurn lets a researcher configure **Agents** (Model × Harness), make them play **Games** in
+**Experiments**, and compare them on results, move quality, legality, cost and latency.
 
 Quality goals, in priority order:
 

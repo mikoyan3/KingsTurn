@@ -8,12 +8,13 @@ How the engineering skills should consume this repo's domain documentation when 
 /
 ├── CONTEXT.md          ← domain glossary
 ├── docs/adr/           ← architecture decision records
-└── backend/, frontend/, infra/
+└── backend/, frontend/, analysis/
 ```
 
 ## Before exploring, read these
 
-- **`CONTEXT.md`** at the repo root.
+- **`CONTEXT.md`** at the repo root. It is the file the skills call `GLOSSARY.md`: read it, and add new
+  terms to it, wherever a skill names `GLOSSARY.md`.
 - **`docs/adr/`**: read ADRs that touch the area you're about to work in.
 - **`docs/architecture/README.md`** for the current structure.
 

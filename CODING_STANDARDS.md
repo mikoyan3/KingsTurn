@@ -1,6 +1,6 @@
 # Coding Standards
 
-These standards apply to every change in this repo. Reviewers (human or agent) check a diff against them and cite rules by ID (e.g. `TS-3`).
+These standards apply to every change in this repo. Write code to them from the first line. Reviewers (human or agent) check the diff against them and cite rules by ID (e.g. `TS-3`).
 
 **Severity**
 
@@ -10,7 +10,7 @@ These standards apply to every change in this repo. Reviewers (human or agent) c
 
 **Scope:** review only the changed code and what it directly touches. Don't flag old code the diff didn't change. If a rule conflicts with an existing pattern in the file, consistency with the file wins and the reviewer notes it.
 
-**Stack:** React + TypeScript (frontend), Python (backend).
+**Stack:** React 19 + TypeScript in a Vite single-page app, no server rendering (frontend); Python 3.13 with FastAPI (backend).
 
 **Tooling-enforced rules:** rules tagged **[tool]** are enforced by ESLint, Ruff, `tsc` or the type checker in CI. Reviewers skip them when CI runs that check, and review them by hand only when it doesn't.
 
@@ -68,7 +68,7 @@ These standards apply to every change in this repo. Reviewers (human or agent) c
     | { status: "error"; error: string };
   ```
 - **TS-6 (SHOULD)** Handle unions exhaustively: `switch` with a `never` check in the `default` branch.
-- **TS-7 (MUST)** Parse untrusted data with a schema library (Zod or Valibot) and derive the type from the schema (`z.infer`). Don't hand-write a type and hope the JSON matches.
+- **TS-7 (MUST)** Parse untrusted data with a Zod schema and derive the type from it (`z.infer`); for the API, use the generated schemas (ADR-0030). Don't hand-write a type and hope the JSON matches.
 - **TS-8 (SHOULD)** Use `satisfies` to check object literals against a type without widening them.
 - **TS-9 (PREFER)** Use string-literal unions or `as const` objects instead of `enum`.
 - **TS-10 (SHOULD)** Exported functions have explicit return types. Local ones can rely on inference.
@@ -81,37 +81,37 @@ These standards apply to every change in this repo. Reviewers (human or agent) c
 - **R-1 (MUST)** Function components and hooks only. No class components (except error boundaries if a library isn't used).
 - **R-2 (MUST) [tool]** Follow the Rules of Hooks. `eslint-plugin-react-hooks` passes with no disables.
 - **R-3 (MUST)** **Don't use effects to derive state.** If a value can be computed from props or state, compute it during render. `useEffect` is for syncing with external systems only (subscriptions, DOM APIs, non-React widgets).
-- **R-4 (MUST)** No data fetching in `useEffect`. Use the framework's data layer (Server Components / loaders) or TanStack Query.
-- **R-5 (MUST)** **Server state ≠ client state.** Server data lives in TanStack Query (or the framework cache), not copied into `useState` or a global store. Global client stores (Zustand, Context) are for real UI-wide client state only.
+- **R-4 (MUST)** No data fetching in `useEffect`. Use TanStack Query.
+- **R-5 (MUST)** **Server state ≠ client state.** Server data lives in TanStack Query, not copied into `useState` or a global store. Context is for real UI-wide client state only.
 - **R-6 (SHOULD)** Keep state as low as possible and lift it only when needed. Don't mirror props into state.
-- **R-7 (SHOULD)** If the project uses React Compiler, don't add `useMemo` / `useCallback` / `memo` by hand. If it doesn't, add them only for a measured problem, not by default.
+- **R-7 (SHOULD)** Add `useMemo` / `useCallback` / `memo` only for a measured problem, not by default (the project does not use React Compiler).
 - **R-8 (MUST)** Lists use stable, unique `key`s from the data. Never the array index for lists that can reorder, insert or delete.
 - **R-9 (SHOULD)** Components stay small and focused. Move non-trivial logic into a custom hook (`useXxx`) or a plain function that can be tested without rendering.
 - **R-10 (SHOULD)** Prefer composition (`children`, slots) over prop drilling and over boolean props that toggle layouts (`isCompact`, `isAdmin`, `showHeader`...). Many boolean props means it should be several components.
-- **R-11 (SHOULD)** Forms: use React 19 Actions (`useActionState`, `useFormStatus`) or React Hook Form with a Zod schema. Validate on the server too.
+- **R-11 (SHOULD)** Forms validate with the generated request schema (`zNew…Request.safeParse`, ADR-0030) before sending, and keep a number field's text so that an empty field is an error, never `0`. The server validates again.
 - **R-12 (MUST)** Every async UI handles loading, error and empty states. Use Suspense and error boundaries where the framework supports them.
-- **R-13 (MUST)** In Server Components / Server Actions: never pass secrets or full DB records to the client, and treat every Server Action as a public endpoint (check auth and validate input).
+- **R-13** Retired: it covered Server Components and Server Actions, which this app does not have.
 - **R-14 (MUST)** **Accessibility:** semantic HTML first (`button`, not clickable `div`); every input has a label; images have `alt`; interactive elements work by keyboard and have a visible focus style. `eslint-plugin-jsx-a11y` passes (in this repo its eslint-community fork, `eslint-plugin-jsx-a11y-x`, which supports ESLint 10).
 - **R-15 (MUST)** No `dangerouslySetInnerHTML` unless the content is sanitized (e.g. DOMPurify), with a comment.
 - **R-16 (SHOULD)** Lazy-load heavy, below-the-fold or route-level code. Don't import a whole library for one function.
 
 ## 5. Python
 
-- **PY-1 (MUST)** Target the project's Python version (3.12+). Use modern syntax: `list[str]`, `X | None`, `match` where it reads better, `type` aliases.
-- **PY-2 (MUST) [tool]** Full type hints on all functions, methods and class attributes. The type checker (mypy `--strict` or pyright strict) passes with no new `# type: ignore` unless it has a specific code and a reason.
+- **PY-1 (MUST)** Target Python 3.13. Use modern syntax: `list[str]`, `X | None`, `match` where it reads better, `type` aliases.
+- **PY-2 (MUST) [tool]** Full type hints on all functions, methods and class attributes. mypy `--strict` passes with no new `# type: ignore` unless it has a specific code and a reason.
 - **PY-3 (MUST) [tool]** `ruff check` and `ruff format` pass. Don't disable rules inline without a reason.
 - **PY-4 (MUST)** No `Any` in public signatures. Use `Protocol`, generics, `TypedDict` or a Pydantic model.
 - **PY-5 (MUST)** Pydantic v2 models for data crossing boundaries (API request/response, external APIs, config via `pydantic-settings`, LLM output). Plain `@dataclass(frozen=True)` for internal value objects; a mutable dataclass (a record filled in step by step) also sets `slots=True`, so a misspelt field is an error. `slots=True` is optional on frozen ones (ADR-0033).
 - **PY-6 (MUST) [tool]** Never use mutable default arguments (`def f(x=[])`).
 - **PY-7 (MUST)** Catch specific exceptions. No bare `except:` and no `except Exception: pass`. If you catch and re-raise, use `raise ... from err`.
 - **PY-8 (SHOULD)** Define domain exceptions (`class OrderNotFound(DomainError)`) and map them to HTTP errors in one place, not inside business logic.
-- **PY-9 (MUST)** Async correctness: no blocking calls (`requests`, `time.sleep`, sync DB drivers, heavy CPU work) inside `async def`. Use async clients (`httpx.AsyncClient`) or `asyncio.to_thread`.
-- **PY-10 (SHOULD)** Use `asyncio.TaskGroup` for concurrent tasks instead of bare `gather` with unhandled failures. Set timeouts on every network call.
+- **PY-9 (MUST)** Async correctness: no blocking calls (`requests`, `time.sleep`, sync DB drivers, heavy CPU work) inside `async def`. Use async clients (`httpx.AsyncClient`) or `anyio.to_thread.run_sync`.
+- **PY-10 (SHOULD)** Write async code against anyio (ADR-0015): an anyio task group for concurrent tasks, not a bare `gather` with unhandled failures. Set timeouts on every network call.
 - **PY-11 (SHOULD)** Use dependency injection (FastAPI `Depends` or constructor arguments), not module-level globals or singletons, for DB sessions, clients and settings.
 - **PY-12 (SHOULD)** Route handlers are thin: validate input, call a service function, return the response. Business logic lives in a service/domain layer with no framework imports.
 - **PY-13 (MUST)** Use `logging` (structured, e.g. `structlog` or JSON) with a module logger (`logger = logging.getLogger(__name__)`), never `print`.
 - **PY-14 (SHOULD)** Use `pathlib` over `os.path`, f-strings over `%`/`.format`, context managers for anything that must be closed.
-- **PY-15 (MUST)** Dependencies are pinned through the lock file (`uv.lock` / `poetry.lock`). New dependencies need a reason in the PR.
+- **PY-15 (MUST)** Dependencies are pinned through the lock file (`uv.lock`, `package-lock.json`). New dependencies need a reason in the PR.
 
 ## 6. API & data
 
@@ -133,9 +133,9 @@ These standards apply to every change in this repo. Reviewers (human or agent) c
 
 ## 8. Security
 
-- **SEC-1 (MUST)** Every endpoint and Server Action checks authentication and authorization on the server. Hiding a button is not access control.
+- **SEC-1 (MUST)** Sign-in is Container Apps' built-in Entra sign-in in front of the whole app, and the API has internal ingress (ADR-0003, ADR-0013). A change must not open a path around it; only `/api/health/database` is excluded (ADR-0034).
 - **SEC-2 (MUST)** Validate and constrain all input (type, length, range, allowed values).
-- **SEC-3 (MUST)** No secrets in the frontend bundle. Only explicitly public env vars (`VITE_*` / `NEXT_PUBLIC_*`) reach the client.
+- **SEC-3 (MUST)** No secrets in the frontend bundle. Only explicitly public env vars (`VITE_*`) reach the client.
 - **SEC-4 (MUST)** Tokens live in `HttpOnly`, `Secure`, `SameSite` cookies, not `localStorage`.
 - **SEC-5 (MUST)** Don't use `eval`, `exec`, `pickle` on untrusted data, `yaml.load` without `SafeLoader`, or `shell=True` with user input.
 - **SEC-6 (MUST)** For LLM features: treat model output as untrusted input (validate with a schema before use); never let prompt content alone authorize an action; keep API keys server-side.
@@ -145,21 +145,23 @@ These standards apply to every change in this repo. Reviewers (human or agent) c
 - **TEST-1 (MUST)** New behaviour and bug fixes come with tests. A bug fix includes a test that fails without the fix.
 - **TEST-2 (MUST)** Test behaviour through the public interface, not implementation details. Tests shouldn't break on a refactor that doesn't change behaviour.
 - **TEST-3 (SHOULD)** Frontend: Vitest + React Testing Library. Query by role and label (`getByRole`), as a user would, not by class or test ID unless there is no accessible handle. Mock the network with MSW, not by mocking modules.
-- **TEST-4 (SHOULD)** Backend: pytest with fixtures. Prefer fakes at the seams (ARCH-4) over deep `mock.patch` chains. Integration tests hit a real DB (e.g. Testcontainers) for repository code.
+- **TEST-4 (SHOULD)** Backend: pytest with fixtures. Prefer fakes at the seams (ARCH-4) over deep `mock.patch` chains. Integration tests hit a real DB (the Compose `db`) for repository code.
 - **TEST-5 (MUST)** Tests are deterministic: no real network, no dependence on wall-clock time, random order or shared state. Freeze time and seed randomness.
 - **TEST-6 (SHOULD)** One behaviour per test, named for what it checks: `test_rejects_expired_coupon`, `it("shows an error when the email is taken")`.
 - **TEST-7 (SHOULD)** Use typed factories/builders for test data instead of large inline literals or `as` casts.
 
 ## 10. Tooling & commits
 
-- **TOOL-1 (MUST) [tool]** CI is green: lint (ESLint + `typescript-eslint` `strictTypeChecked`, Ruff), format (Prettier / Biome, Ruff format), type check (`tsc --noEmit`, mypy/pyright), tests.
+- **TOOL-1 (MUST) [tool]** CI is green: lint (ESLint + `typescript-eslint` `strictTypeChecked`, Ruff), format (Prettier, Ruff format), type check (`tsc`, mypy), tests.
 - **TOOL-2 (MUST)** Don't disable a lint rule for a whole file to get a diff through.
 - **TOOL-3 (SHOULD)** Commits follow Conventional Commits (`feat:`, `fix:`, `refactor:`...). A PR does one thing; refactors are separate from behaviour changes.
 - **TOOL-4 (SHOULD)** Public functions, modules and non-obvious decisions are documented: docstrings / TSDoc for the *why* and the contract, ADRs for architectural decisions.
 
 ---
 
-## Reviewer checklist (quick pass)
+## Checklist (quick pass)
+
+The author goes through it against their own diff before the review; the reviewer goes through it again. It lists the rules that matter most and the ones broken most often, not all of them.
 
 1. Are trust boundaries validated (ARCH-8, TS-7, PY-5)?
 2. Any `any`, `as`, `!`, `# type: ignore`, bare `except` (TS-2, TS-3, PY-2, PY-7)?
@@ -167,5 +169,8 @@ These standards apply to every change in this repo. Reviewers (human or agent) c
 4. Is server state duplicated into client state (R-5)?
 5. Do domain modules import framework or infrastructure code (ARCH-3)?
 6. Blocking calls in async code (PY-9)?
-7. Auth checked on the server (SEC-1)? Secrets anywhere they shouldn't be (GEN-10, SEC-3)?
-8. Tests cover the new behaviour through the public interface (TEST-1, TEST-2)?
+7. A new path around the sign-in (SEC-1)? Secrets anywhere they shouldn't be (GEN-10, SEC-3)?
+8. Tests cover the new behaviour through the public interface (TEST-1, TEST-2)? Any that depend on the clock, the network or their order (TEST-5)?
+9. Anything unused: a parameter, field, export or option, or debug output left behind (GEN-6, GEN-7)?
+10. A number or string that means something but has no name (GEN-8)?
+11. An import past another module's entry point (ARCH-1)? The same code for the third time (GEN-5)?

@@ -24,12 +24,16 @@ pytest, and run `docker compose -p kt<n> down -v` before you report.
 **Seams agreed with the owner:**
 - <seam> — <the behaviour its tests pin>
 
-**Test first, one test per slice** (the `/tdd` skill). For each slice: write one test, run it, and
-keep its *red* output verbatim; make it green; refactor. Paste every red output into the PR body
-under "Red runs". A slice whose test never failed is not a slice.
+**Test first, one test per slice** (the `/tdd` skill). For each slice: write one test, see it fail, make
+it green. A slice whose test never failed is not a slice. In the PR body, list the tests you saw fail
+first under "Red runs": one line each, with the failure's own message.
 
-**Before you report:** `scripts/check.sh` passes; CHANGELOG, journal and docs follow the Definition
-of Done in `CLAUDE.md`; the PR is open with `Closes #<n>`. Report the PR number, the red runs, and
+**Coding standards.** Every line of your code follows `CODING_STANDARDS.md`. It loads with `CLAUDE.md`; if
+you don't see its rules in your context, read the file before you write code.
+
+**Before you report:** you went through the checklist at the end of `CODING_STANDARDS.md` against your own
+diff; `scripts/check.sh` passes; CHANGELOG, journal and docs follow the Definition of Done in
+`CLAUDE.md`; the PR is open with `Closes #<n>`. Report the PR number, the red runs, and
 anything you were unsure about. Rebasing on `main` is yours: `CHANGELOG.md` and `journal.md` merge
 by union, so read their result and fix the order or blank lines.
 
