@@ -4,6 +4,7 @@ from collections.abc import Iterator
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import event
 
 from kingsturn import __version__
 from kingsturn.adapters.persistence.database import Database
@@ -22,14 +23,18 @@ def test_health_reports_ok_with_version_and_environment() -> None:
 
 
 def test_health_does_not_touch_the_database() -> None:
-    # Liveness must answer instantly even when the database is down (e.g. stopped when idle).
-    unreachable = Database("postgresql+psycopg://nobody:nothing@10.255.255.1:5432/none")
+    # Liveness must answer instantly even when the database is down (e.g. stopped when idle). The
+    # attempts to connect are counted, because a failed one could be caught and go unseen.
+    unreachable = Database("postgresql+psycopg://nobody:nothing@127.0.0.1:1/none")
+    connections: list[str] = []
+    event.listen(unreachable.engine, "do_connect", lambda *_: connections.append("attempt"))
     client = TestClient(create_app(Settings(), AppDependencies(database=unreachable)))
 
     response = client.get("/api/health")
 
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
+    assert connections == []
 
 
 def test_cors_allows_configured_frontend_origin() -> None:

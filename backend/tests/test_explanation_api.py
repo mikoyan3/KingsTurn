@@ -14,11 +14,20 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app_client import AppClient, app_client, wait_until_over
+from app_client import (
+    AppClient,
+    app_client,
+    draft_from,
+    game_between,
+    preview,
+    versions,
+    wait_until_over,
+)
 from fakes import FakeModelClient, Reply
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.seed import seed_slice_one
-from test_harness_versions_api import draft_from, preview, versions
+from known_games import FOOLS_MATE
+from played_experiment import GPT, LLAMA
 
 SENTENCE_V1 = "With each move, write one or two sentences explaining why you chose it."
 """Explanation sentence version 1, as the owner froze it after the trial (#211)."""
@@ -31,8 +40,14 @@ def api(database: Database) -> Iterator[TestClient]:
         yield client
 
 
-def test_existing_versions_do_not_ask_and_a_new_one_can(api: TestClient) -> None:
+def test_existing_versions_do_not_ask_for_an_explanation(api: TestClient) -> None:
     v1, v2 = versions(api)
+
+    assert (v1["explanation_sentence_version"], v2["explanation_sentence_version"]) == (None, None)
+
+
+def test_a_new_version_can_ask_for_an_explanation(api: TestClient) -> None:
+    v2 = versions(api)[1]
 
     response = api.post(
         "/api/harness-versions",
@@ -44,7 +59,6 @@ def test_existing_versions_do_not_ask_and_a_new_one_can(api: TestClient) -> None
         ),
     )
 
-    assert (v1["explanation_sentence_version"], v2["explanation_sentence_version"]) == (None, None)
     assert response.status_code == 201, response.text
     assert response.json()["explanation_sentence_version"] == 1
     assert versions(api)[2]["explanation_sentence_version"] == 1
@@ -82,10 +96,6 @@ def test_without_the_setting_the_preview_has_no_sentence(api: TestClient, protoc
     assert SENTENCE_V1 not in shown["system_prompt"]
 
 
-G, L = "gpt-4.1-mini", "Llama-3.3-70B-Instruct"
-FOOLS_MATE = ("f3", "e5", "g4", "Qh4#")
-
-
 def block(move: str) -> str:
     """A ``text`` tool call block submitting ``move``, as a Provider that honours the stop
     sequence returns it."""
@@ -110,26 +120,23 @@ def explained_version(api: TestClient) -> dict[str, Any]:
 
 
 def play_fools_mate(api: AppClient, version: dict[str, Any]) -> dict[str, Any]:
-    """An Experiment of gpt-4.1-mini (White) and Llama (Black) under ``version``; its first Game,
-    played."""
+    """An Experiment of GPT (White) and Llama (Black) under ``version``; its first Game, played."""
     experiment = api.post(
         "/api/experiments",
         json={
             "name": "Explanation",
             "opening_suite": "v1",
             "spending_cap_usd": "5",
-            "agents": [{"model": model, "harness_version_id": version["id"]} for model in (G, L)],
+            "agents": [
+                {"model": model, "harness_version_id": version["id"]} for model in (GPT, LLAMA)
+            ],
         },
     )
     assert experiment.status_code == 201, experiment.text
     agents = {agent["model"]: agent["id"] for agent in experiment.json()["agents"]}
     queued = api.post(
         "/api/games",
-        json={
-            "experiment_id": experiment.json()["id"],
-            "white_agent_id": agents[G],
-            "black_agent_id": agents[L],
-        },
+        json=game_between(agents[GPT], agents[LLAMA], experiment.json()["id"]),
     )
     assert queued.status_code == 201, queued.text
     return wait_until_over(api, queued.json()["id"])
@@ -181,7 +188,15 @@ def test_a_move_without_an_explanation_is_no_error_and_costs_no_strike(
         )
         for t in game["turns"]
     ] == [("move", move, 1, 0, 0, None) for move in FOOLS_MATE]
+
+
+def test_a_game_under_a_version_that_asks_says_so(database: Database) -> None:
     # The viewer labels a reply's text "Explanation" only for an Agent whose version asks for it.
+    seed_slice_one(database)
+    model = FakeModelClient(Reply(content=block(move)) for move in FOOLS_MATE)
+    with app_client(database, model) as api:
+        game = play_fools_mate(api, explained_version(api))
+
     assert game["white_agent"]["explanation_sentence_version"] == 1
     assert game["black_agent"]["explanation_sentence_version"] == 1
 

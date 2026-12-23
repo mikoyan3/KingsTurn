@@ -12,7 +12,7 @@ played, one Game between them is estimated at $4.5252 (``test_spending.py``).
 
 from collections.abc import Iterator
 from decimal import Decimal
-from typing import Any
+from typing import Any, Unpack
 
 import pytest
 from sqlalchemy import text
@@ -20,6 +20,7 @@ from sqlalchemy import text
 from app_client import (
     POLLS_THAT_CLAIM_NOTHING,
     AppClient,
+    SettingsOverrides,
     app_client,
     fast_settings,
     post_game,
@@ -35,7 +36,9 @@ from kingsturn.adapters.persistence.seed import seed_slice_one
 from known_games import FOOLS_MATE
 
 
-def seeded_client(database: Database, model: FakeModelClient, **settings: Any) -> AppClient:
+def seeded_client(
+    database: Database, model: FakeModelClient, **settings: Unpack[SettingsOverrides]
+) -> AppClient:
     seed_slice_one(database)
     return app_client(database, model, settings=fast_settings(**settings))
 

@@ -4,23 +4,37 @@
 Game worker (``AppDependencies.worker_polled``, #148), so every wait here is on the worker's real
 polls or on state the API serves, never on the clock (#160, #162):
 
-- ``wait_until_over`` reads the Game again after each worker poll. The worker announces a poll only
-  once its claim attempt has returned, Game played or not, so the read after the poll that played
-  the Game sees it over.
+- ``wait_until_over`` and ``wait_until_evaluated`` read the API again after each worker poll. The
+  worker announces a poll only once its claim attempt has returned, Game played (and evaluated) or
+  not, so the read after the poll that played the Game sees it over.
 - A test that must show the worker did *not* claim a Game waits for ``POLLS_THAT_CLAIM_NOTHING``
   more polls (``api.polls.wait_for_more``) and then looks.
 """
 
 import time
-from typing import Any
+from collections.abc import Mapping
+from decimal import Decimal
+from typing import Any, Protocol, TypedDict, Unpack
+from uuid import UUID
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from clocks import now
+from game_seats import START, postgres_seats, queue_one
+from kingsturn.adapters.http.harness_versions import HarnessDraftRequest
 from kingsturn.adapters.persistence.database import Database
+from kingsturn.adapters.persistence.repositories import SqlGameRepository
+from kingsturn.adapters.persistence.seed import EXPERIMENT_ID
+from kingsturn.application.game_queue import SeedSource
 from kingsturn.application.ports.model_client import ModelClient
+from kingsturn.application.ports.referee import Referee
+from kingsturn.application.ports.tools import ToolServer
 from kingsturn.composition import AppDependencies
 from kingsturn.config import Settings
+from kingsturn.domain.lineup import LineupModel
+from kingsturn.domain.pricing import PriceTable
+from kingsturn.domain.referee import RefereeSettings
 from kingsturn.main import create_app
 from worker_polls import POLL_TIMEOUT_SECONDS, Polls
 
@@ -30,18 +44,45 @@ POLLS_THAT_CLAIM_NOTHING = 3
 """How many worker polls a test waits for before it checks that none of them claimed a Game."""
 OVER_TIMEOUT_SECONDS = POLL_TIMEOUT_SECONDS
 """A bound only: a Game the fake Model plays is over in milliseconds."""
+EVALUATION_TIMEOUT_SECONDS = POLL_TIMEOUT_SECONDS
+"""A bound only, like ``OVER_TIMEOUT_SECONDS``, for the Evaluation of a played Game."""
 
-HARNESS_DRAFT_FIELDS = (
-    "system_prompt",
-    "turn_message_template",
-    "no_tool_call_reminder",
-    "tools",
-    "tool_call_protocol",
-    "temperature",
-    "reasoning_effort",
-    "turn_budget",
-)
-"""The fields of a served Harness version that a new version's request repeats."""
+UNKNOWN_ID = "00000000-0000-4000-8000-000000000999"
+"""An id that nothing stored has."""
+
+HARNESS_DRAFT_FIELDS = tuple(field for field in HarnessDraftRequest.model_fields if field != "name")
+"""The fields of a served Harness version that a new version's request repeats, beside its name."""
+
+
+class SettingsOverrides(TypedDict, total=False):
+    """The Settings a test may replace."""
+
+    game_worker_enabled: bool
+    global_spending_cap_usd: Decimal
+
+
+class OtherDependencies(TypedDict, total=False):
+    """The ``AppDependencies`` a test may replace beside the database and the Model client."""
+
+    referee: Referee
+    referee_settings: RefereeSettings
+    seed_source: SeedSource
+    spending_caps: bool
+    tool_server: ToolServer
+    lineup: tuple[LineupModel, ...]
+    price_table: PriceTable
+
+
+class ApiResponse(Protocol):
+    """What the tests read of the test client's response."""
+
+    @property
+    def status_code(self) -> int: ...
+    @property
+    def headers(self) -> Mapping[str, str]: ...
+    @property
+    def text(self) -> str: ...
+    def json(self) -> Any: ...
 
 
 class AppClient(TestClient):
@@ -55,7 +96,7 @@ class AppClient(TestClient):
         """The Game worker's polls; there are none without a database and a Model client."""
 
 
-def fast_settings(**overrides: Any) -> Settings:
+def fast_settings(**overrides: Unpack[SettingsOverrides]) -> Settings:
     """The tests' Settings: a worker that polls an empty queue every ``FAST_POLL_SECONDS``."""
     return Settings(game_poll_interval_seconds=FAST_POLL_SECONDS, **overrides)
 
@@ -65,12 +106,11 @@ def app_client(
     model: ModelClient | None = None,
     *,
     settings: Settings | None = None,
-    **dependencies: Any,
+    **dependencies: Unpack[OtherDependencies],
 ) -> AppClient:
     """Build the app on ``database`` with ``model`` and a client for it; entering starts the app.
 
-    ``dependencies`` are further ``AppDependencies`` fields (a Referee, a seed source, ...). The
-    database is not seeded here: a test seeds what it needs.
+    The database is not seeded here: a test seeds what it needs.
     """
     polls = Polls()
     built = AppDependencies(
@@ -86,6 +126,17 @@ def seeded(api: TestClient, harness: str = "native-bare-v1") -> dict[str, Any]:
     return experiment
 
 
+def game_between(
+    white: object, black: object, experiment: object = EXPERIMENT_ID
+) -> dict[str, str]:
+    """The body of a ``POST /api/games``: the ids of two Agents and of their Experiment."""
+    return {
+        "experiment_id": str(experiment),
+        "white_agent_id": str(white),
+        "black_agent_id": str(black),
+    }
+
+
 def post_game(
     api: TestClient, white: int = 0, black: int = 1, harness: str = "native-bare-v1"
 ) -> dict[str, Any]:
@@ -94,19 +145,31 @@ def post_game(
     agents = experiment["agents"]
     response = api.post(
         "/api/games",
-        json={
-            "experiment_id": experiment["id"],
-            "white_agent_id": agents[white]["id"],
-            "black_agent_id": agents[black]["id"],
-        },
+        json=game_between(agents[white]["id"], agents[black]["id"], experiment["id"]),
     )
     assert response.status_code == 201, response.text
     created: dict[str, Any] = response.json()
     return created
 
 
+def queue_game_in_database(database: Database) -> UUID:
+    """Seed the database and queue one Game of the v1 Experiment straight into it, so that the Game
+    is there before an app starts, and stays queued under an app without a Model client."""
+    seats = postgres_seats(database)
+    return queue_one(
+        SqlGameRepository(database),
+        experiment_id=seats.experiment_id,
+        white=seats.white,
+        black=seats.black,
+        start_fen=START,
+        queued_at=now(),
+    )
+
+
 def read_game(api: TestClient, game_id: str) -> dict[str, Any]:
-    game: dict[str, Any] = api.get(f"/api/games/{game_id}").json()
+    response = api.get(f"/api/games/{game_id}")
+    assert response.status_code == 200, response.text
+    game: dict[str, Any] = response.json()
     return game
 
 
@@ -121,6 +184,14 @@ def wait_until_over(api: AppClient, game_id: str) -> dict[str, Any]:
     return game
 
 
+def wait_until_evaluated(api: AppClient, game_id: str) -> None:
+    """Wait until the worker has stored the Game's Evaluation set."""
+    deadline = time.monotonic() + EVALUATION_TIMEOUT_SECONDS
+    while not api.get(f"/api/games/{game_id}/evaluations").json():
+        assert api.polls.wait_for_more(1), "the worker stopped polling"
+        assert time.monotonic() < deadline, "the Game was never evaluated"
+
+
 def start_game(
     api: AppClient, white: int = 0, black: int = 1, harness: str = "native-bare-v1"
 ) -> dict[str, Any]:
@@ -128,7 +199,13 @@ def start_game(
     return wait_until_over(api, post_game(api, white, black, harness)["id"])
 
 
-def queue_pairs(api: TestClient, pairs: int, **body: Any) -> list[dict[str, Any]]:
+def stop_after_current(api: TestClient) -> None:
+    """Stop the queue: the worker claims no further Game, so what is queued stays queued."""
+    response = api.post("/api/queue/stop-after-current")
+    assert response.status_code == 200, response.text
+
+
+def queue_pairs(api: TestClient, pairs: int, **body: object) -> list[dict[str, Any]]:
     """Queue Game pairs in the seeded v1 Experiment; return the Games as queued."""
     experiment = seeded(api)
     response = api.post(
@@ -140,5 +217,37 @@ def queue_pairs(api: TestClient, pairs: int, **body: Any) -> list[dict[str, Any]
 
 
 def queue_status(api: TestClient) -> dict[str, Any]:
-    status: dict[str, Any] = api.get("/api/queue").json()
+    response = api.get("/api/queue")
+    assert response.status_code == 200, response.text
+    status: dict[str, Any] = response.json()
     return status
+
+
+def versions(api: TestClient) -> list[dict[str, Any]]:
+    """The stored Harness versions as served, oldest first."""
+    response = api.get("/api/harness-versions")
+    assert response.status_code == 200, response.text
+    body: list[dict[str, Any]] = response.json()
+    return body
+
+
+def draft_from(version: dict[str, Any], **changes: object) -> dict[str, Any]:
+    """What "New version from this" sends: the version's fields, changed, plus a change note."""
+    draft = {field: version[field] for field in ("name", *HARNESS_DRAFT_FIELDS)}
+    return {**draft, "based_on_id": version["id"], "change_note": "A test draft.", **changes}
+
+
+def preview(api: TestClient, draft: dict[str, Any]) -> dict[str, Any]:
+    """The prompts a Model would receive under ``draft``."""
+    response = api.post("/api/harness-versions/preview", json=draft)
+    assert response.status_code == 200, response.text
+    body: dict[str, Any] = response.json()
+    return body
+
+
+def refused_fields(response: ApiResponse) -> list[list[str | int]]:
+    """The fields a ``validation_failed`` refusal names."""
+    assert response.status_code == 422, response.text[:200]
+    body = response.json()
+    assert body["code"] == "validation_failed"
+    return [error["loc"] for error in body["errors"]]

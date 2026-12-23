@@ -6,7 +6,9 @@ statuses. The trace itself (every Turn, model call, tool call and event field, t
 the totals and the unknown-cost rule) is tested at the Game repository port, in
 ``test_game_repository_contract.py`` and ``test_game_read_model_postgres.py`` (#105). The Turn rules
 (Illegal move attempts and Forfeits, Malformed tool calls, skipped calls, reminders, transient
-failures, aborts) are tested at the ``play_turn`` seam in ``test_turn_rules.py``.
+failures, aborts) are tested at the ``play_turn`` seam in ``test_turn_rules.py``. Games under
+Harness versions with other Tools or the ``text`` protocol are in
+``test_games_with_harness_settings_api.py``.
 
 Each test starts a Game with ``POST /api/games`` (it is queued; the app's worker plays it, #66),
 waits until the Game is over, and reads it back with ``GET /api/games/{id}``. The fake Model is
@@ -15,36 +17,30 @@ scripted per model call; Turns alternate White, Black, so one script serves both
 
 import json
 import logging
-from collections.abc import Iterator, Sequence
-from datetime import UTC, datetime
+from collections.abc import Iterator
+from datetime import datetime
 from pathlib import Path
-from typing import Any
-from uuid import UUID, uuid4
 
-import chess
 import pytest
 from sqlalchemy import text
-from sqlalchemy.orm import Session
 
 from app_client import (
-    HARNESS_DRAFT_FIELDS,
+    UNKNOWN_ID,
     AppClient,
     app_client,
+    game_between,
     post_game,
+    queue_game_in_database,
     read_game,
     seeded,
     start_game,
     wait_until_over,
 )
+from clocks import now
 from fakes import FakeModelClient, GatedModelClient, Reply, submit_move, tool_call
-from game_seats import queue_one
 from kingsturn.adapters.persistence.database import Database
-from kingsturn.adapters.persistence.repositories import (
-    SqlConfigurationRepository,
-    SqlGameRepository,
-)
+from kingsturn.adapters.persistence.repositories import SqlGameRepository
 from kingsturn.adapters.persistence.seed import seed_slice_one
-from kingsturn.adapters.persistence.tables import AgentRow, ExperimentRow
 from kingsturn.application.ports.model_client import TransientFailure
 from known_games import FOOLS_MATE
 
@@ -58,10 +54,12 @@ def fake() -> FakeModelClient:
     return FakeModelClient()
 
 
-def api_client(database: Database, fake: FakeModelClient, **dependencies: Any) -> AppClient:
+def api_client(
+    database: Database, fake: FakeModelClient, *, spending_caps: bool = True
+) -> AppClient:
     """The seeded app, playing with ``fake`` and giving every Game the sampling seed ``SEED``."""
     seed_slice_one(database)
-    return app_client(database, fake, seed_source=lambda: SEED, **dependencies)
+    return app_client(database, fake, seed_source=lambda: SEED, spending_caps=spending_caps)
 
 
 @pytest.fixture
@@ -141,6 +139,13 @@ def test_the_seeded_experiment_has_two_agents_on_the_native_bare_harness(api: Ap
     ]
     harness = experiment["agents"][0]["harness_version"]
     assert harness["name"] == "native-bare-v1"
+
+
+def test_native_bare_v1_offers_only_submit_move_natively_under_the_standard_turn_budget(
+    api: AppClient,
+) -> None:
+    harness = seeded(api)["agents"][0]["harness_version"]
+
     assert harness["tool_set"] == "bare"
     assert harness["tools"] == ["submit_move"]
     assert harness["tool_call_protocol"] == "native"
@@ -171,9 +176,12 @@ def test_native_bare_v2_allows_five_illegal_move_attempts_and_v1_is_unchanged(
 
 
 def test_seeding_twice_changes_nothing(api: AppClient, database: Database) -> None:
+    before = api.get("/api/experiments").json()
+
     seed_slice_one(database)
 
-    assert len(api.get("/api/experiments").json()) == 2
+    assert len(before) == 2
+    assert api.get("/api/experiments").json() == before
 
 
 # --- queued, running, finished (#66) ------------------------------------------------------------
@@ -257,8 +265,13 @@ def test_two_games_are_played_one_after_the_other(api: AppClient, fake: FakeMode
     games = [wait_until_over(api, created["id"]) for created in (first, second)]
 
     assert [(g["status"], g["result"]) for g in games] == [("finished", "0-1")] * 2
-    assert games[0]["started_at"] <= games[1]["started_at"]
-    assert games[0]["finished_at"] <= games[1]["started_at"]  # never two at once
+    # As times, not as text: "26.5Z" sorts before "26Z".
+    first_started, first_finished, second_started = (
+        datetime.fromisoformat(served)
+        for served in (games[0]["started_at"], games[0]["finished_at"], games[1]["started_at"])
+    )
+    assert first_started <= second_started
+    assert first_finished <= second_started  # never two at once
     assert fake.remaining == 0
 
 
@@ -317,6 +330,16 @@ def test_the_model_is_offered_submit_move_from_the_mcp_server(
     request = fake.requests[0]
     assert [f.name for f in request.functions] == ["submit_move"]
     assert request.functions[0].parameters["required"] == ["move"]
+
+
+def test_each_model_call_asks_the_agents_model_with_the_harness_settings(
+    api: AppClient, fake: FakeModelClient
+) -> None:
+    fake.add(*(submit_move(move) for move in FOOLS_MATE))
+
+    start_game(api)
+
+    request = fake.requests[0]
     assert request.model == "gpt-4.1-mini"
     assert fake.requests[1].model == "Llama-3.3-70B-Instruct"
     assert request.temperature == 1.0
@@ -327,7 +350,7 @@ def test_the_model_is_offered_submit_move_from_the_mcp_server(
 
 
 def test_an_unexpected_model_client_error_aborts_the_game_with_an_internal_error_event(
-    api: AppClient, fake: FakeModelClient, caplog: pytest.LogCaptureFixture
+    api: AppClient, fake: FakeModelClient
 ) -> None:
     fake.add(submit_move("f3"), RuntimeError("boom"))
 
@@ -344,6 +367,15 @@ def test_an_unexpected_model_client_error_aborts_the_game_with_an_internal_error
     assert event["kind"] == "internal_error"
     assert event["message"] == "RuntimeError: boom"
     assert "1. f3 *" in game["pgn"]
+
+
+def test_an_internal_error_is_logged_with_its_traceback_and_turn(
+    api: AppClient, fake: FakeModelClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    fake.add(submit_move("f3"), RuntimeError("boom"))
+
+    start_game(api)
+
     [logged] = [r for r in caplog.records if r.exc_info and r.name.startswith("kingsturn")]
     assert logged.getMessage() == "Turn 2 (black) aborted by an internal error"
 
@@ -379,175 +411,13 @@ def test_turn_messages_are_identical_for_agents_sharing_a_harness_version(
     assert fake.requests[0].messages == fake.requests[4].messages
 
 
-# --- Notes (#23) --------------------------------------------------------------------------------
-
-
-def add_test_experiment(
-    api: AppClient,
-    database: Database,
-    harness_name: str,
-    *,
-    tools: Sequence[str] = ("submit_move",),
-    protocol: str = "native",
-) -> None:
-    """An Experiment whose two Agents play under a copy of native-bare-v1 named ``harness_name``,
-    with the given Tools and Tool-call protocol. Test setup only: no seeded Harness version uses
-    the Memory layer or the ``text`` protocol yet.
-
-    The Harness version is made through ``POST /api/harness-versions`` (#160), so the test does
-    not depend on its table's columns. No endpoint makes an Experiment or Agents yet: those two
-    rows are still written directly."""
-    versions: list[dict[str, Any]] = api.get("/api/harness-versions").json()
-    [bare] = [version for version in versions if version["name"] == "native-bare-v1"]
-    response = api.post(
-        "/api/harness-versions",
-        json={
-            **{field: bare[field] for field in HARNESS_DRAFT_FIELDS},
-            "tools": list(tools),
-            "tool_call_protocol": protocol,
-            "name": harness_name,
-            "based_on_id": bare["id"],
-            "change_note": f"Test setup: {', '.join(tools)} under the {protocol} protocol.",
-        },
-    )
-    assert response.status_code == 201, response.text
-    harness_version_id = UUID(response.json()["id"])
-    with Session(database.engine) as session, session.begin():
-        agents = [
-            AgentRow(
-                id=uuid4(),
-                name=f"{model} · {harness_name}",
-                model=model,
-                harness_version_id=harness_version_id,
-            )
-            for model in ("gpt-4.1-mini", "Llama-3.3-70B-Instruct")
-        ]
-        session.add(
-            ExperimentRow(
-                id=uuid4(), name=f"{harness_name} test", created_at=datetime.now(UTC), agents=agents
-            )
-        )
-
-
-def test_a_note_is_shown_in_the_same_agents_next_turn_and_served_on_both_turns(
-    api: AppClient, fake: FakeModelClient, database: Database
-) -> None:
-    add_test_experiment(
-        api, database, "native-bare-memory-test", tools=("submit_move", "write_note")
-    )
-    note = "Plan: push the g-pawn next."
-    fake.add(
-        Reply(tool_calls=(tool_call("write_note", {"text": note}, "call_note"),)),
-        *(submit_move(move) for move in FOOLS_MATE),
-    )
-
-    game = start_game(api, harness="native-bare-memory-test")
-
-    white_1, black_1, white_2, black_2 = game["turns"]
-    assert white_1["note_written"] == note
-    assert white_1["note_truncated"] is False
-    assert white_2["note_received"] == note
-    assert white_2["turn_message"].endswith(
-        "Submit your move with the submit_move tool.\n\n"
-        "Your note from your previous turn:\nPlan: push the g-pawn next."
-    )
-    assert fake.requests[3].messages[1].content == white_2["turn_message"]
-    for turn in (white_1, black_1, black_2):
-        assert turn["note_received"] is None
-        assert "Your note" not in turn["turn_message"]
-    for turn in (black_1, white_2, black_2):
-        assert turn["note_written"] is None
-        assert turn["note_truncated"] is None
-
-
-def test_a_game_is_played_with_tools_chosen_one_by_one(
-    api: AppClient, fake: FakeModelClient, database: Database
-) -> None:
-    add_test_experiment(api, database, "only-try-move", tools=("submit_move", "try_move"))
-    fake.add(
-        Reply(tool_calls=(tool_call("try_move", {"move": "f3"}, "call_try"),)),
-        *(submit_move(move) for move in FOOLS_MATE),
-    )
-
-    game = start_game(api, harness="only-try-move")
-
-    assert (game["status"], game["termination"]) == ("finished", "checkmate")
-    assert [function.name for function in fake.requests[0].functions] == ["submit_move", "try_move"]
-    assert game["turns"][0]["tool_calls"][0]["validity"] == "valid"
-
-
-# --- the ``text`` Tool-call protocol (#24) ------------------------------------------------------
-
-
-def text_block(name: str, arguments: str) -> Reply:
-    """A reply holding one tool call block, unclosed as a Provider honouring the stop returns it."""
-    return Reply(content=f'<tool_call>\n{{"name": "{name}", "arguments": {arguments}}}\n')
-
-
-def test_a_game_plays_under_the_text_protocol_and_three_malformed_calls_forfeit_it(
-    api: AppClient, fake: FakeModelClient, database: Database
-) -> None:
-    add_test_experiment(api, database, "text-bare-test", protocol="text")
-    broken = Reply(content='<tool_call>\n{"name": "submit_move", "arguments": {"move": \n')
-    fake.add(
-        broken,
-        text_block("submit_move", '{"move": "f3"}'),
-        text_block("submit_move", '{"move": "e5"}'),
-        text_block("submit_move", '{"move": "g4"}'),
-        broken,
-        text_block("get_board", "{}"),
-        text_block("submit_move", '"Qh4#"'),
-    )
-
-    game = start_game(api, harness="text-bare-test")
-
-    assert (game["status"], game["result"]) == ("finished", "1-0")
-    assert game["forfeit_reason"] == "malformed_tool_call_limit"
-    assert [turn["move_san"] for turn in game["turns"]] == ["f3", "e5", "g4", None]
-    white_1, _, _, black_2 = game["turns"]
-    assert [call["validity"] for call in white_1["tool_calls"]] == ["malformed", "valid"]
-    assert white_1["tool_calls"][0]["result"] == (
-        "Malformed tool call: the tool call block is not valid JSON."
-    )
-    assert white_1["malformed_tool_calls"] == 1
-    assert black_2["outcome"] == "forfeit"
-    assert black_2["malformed_tool_calls"] == 3
-    assert [call["name"] for call in black_2["tool_calls"]] == ["", "", "submit_move"]
-    assert all(request.functions == () for request in fake.requests)
-    assert all(request.stop == ("</tool_call>",) for request in fake.requests)
-
-
-def test_under_the_text_protocol_the_reply_text_is_the_words_before_the_block(
-    api: AppClient, fake: FakeModelClient, database: Database
-) -> None:
-    """The block is the tool call, served as one; only the words the Model wrote before it are its
-    reply text (#210). A reply that is only a block has none."""
-    add_test_experiment(api, database, "text-bare-words-test", protocol="text")
-    fake.add(
-        Reply(
-            content='The f-pawn first.\n<tool_call>\n{"name": "submit_move", "arguments": '
-            '{"move": "f3"}}\n'
-        ),
-        *(text_block("submit_move", f'{{"move": "{move}"}}') for move in FOOLS_MATE[1:]),
-    )
-
-    game = start_game(api, harness="text-bare-words-test")
-
-    assert [turn["model_calls"][0]["reply_text"] for turn in game["turns"]] == [
-        "The f-pawn first.",
-        None,
-        None,
-        None,
-    ]
-
-
 # --- API errors ---------------------------------------------------------------------------------
 
 
 def test_reading_an_unknown_game_is_404(api: AppClient) -> None:
-    response = api.get("/api/games/00000000-0000-4000-8000-00000000dead")
+    response = api.get(f"/api/games/{UNKNOWN_ID}")
 
-    assert response.status_code == 404
+    assert (response.status_code, response.json()["code"]) == (404, "no_such_game")
 
 
 def test_starting_a_game_with_an_unknown_agent_is_404(api: AppClient) -> None:
@@ -555,14 +425,10 @@ def test_starting_a_game_with_an_unknown_agent_is_404(api: AppClient) -> None:
 
     response = api.post(
         "/api/games",
-        json={
-            "experiment_id": experiment["id"],
-            "white_agent_id": experiment["agents"][0]["id"],
-            "black_agent_id": "00000000-0000-4000-8000-00000000dead",
-        },
+        json=game_between(experiment["agents"][0]["id"], UNKNOWN_ID, experiment["id"]),
     )
 
-    assert response.status_code == 404
+    assert (response.status_code, response.json()["code"]) == (404, "no_such_agent")
 
 
 def test_starting_a_game_without_a_model_client_is_503(database: Database) -> None:
@@ -570,16 +436,10 @@ def test_starting_a_game_without_a_model_client_is_503(database: Database) -> No
     client = app_client(database)
     experiment = client.get("/api/experiments").json()[0]
 
-    response = client.post(
-        "/api/games",
-        json={
-            "experiment_id": experiment["id"],
-            "white_agent_id": experiment["agents"][0]["id"],
-            "black_agent_id": experiment["agents"][1]["id"],
-        },
-    )
+    white, black = (agent["id"] for agent in experiment["agents"])
+    response = client.post("/api/games", json=game_between(white, black, experiment["id"]))
 
-    assert response.status_code == 503
+    assert (response.status_code, response.json()["code"]) == (503, "no_model_client")
 
 
 # --- cost (#67): the serialization; the totals are tested at the port -------------------------
@@ -600,24 +460,10 @@ def test_a_game_left_running_by_a_dead_process_is_aborted_when_the_app_starts(
     database: Database, fake: FakeModelClient
 ) -> None:
     """The sweep (#68): the orphan reads back as aborted, with its `orphaned` event."""
-    seed_slice_one(database)
-    configuration = SqlConfigurationRepository(database)
-    experiment = configuration.list_experiments()[0]  # the oldest: the v1 Experiment
-    white, black = (configuration.get_agent(a.id) for a in experiment.agents)
-    assert white is not None
-    assert black is not None
     # Queued, then claimed: the only way a Game starts (ADR-0019), as a worker that died mid-Game
     # would have left it.
-    games = SqlGameRepository(database)
-    game_id = queue_one(
-        games,
-        experiment_id=experiment.id,
-        white=white,
-        black=black,
-        start_fen=chess.STARTING_FEN,
-        queued_at=datetime.now(UTC),
-    )
-    claimed = games.claim_next_queued(claimed_at=datetime.now(UTC))
+    game_id = queue_game_in_database(database)
+    claimed = SqlGameRepository(database).claim_next_queued(claimed_at=now())
     assert claimed is not None
     assert claimed.game_id == game_id
 

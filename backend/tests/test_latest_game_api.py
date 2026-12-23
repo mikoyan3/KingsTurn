@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 import pytest
 
-from app_client import AppClient, app_client, post_game, start_game
+from app_client import AppClient, app_client, post_game, start_game, stop_after_current
 from fakes import FakeModelClient, submit_move
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.seed import seed_slice_one
@@ -25,7 +25,7 @@ def api(database: Database, fake: FakeModelClient) -> Iterator[AppClient]:
 
 
 def test_without_a_finished_game_it_says_there_is_none(api: AppClient) -> None:
-    api.post("/api/queue/stop-after-current")
+    stop_after_current(api)
     post_game(api)
 
     response = api.get("/api/games/latest")
@@ -37,13 +37,13 @@ def test_the_latest_finished_game_comes_from_any_experiment(
     api: AppClient, fake: FakeModelClient
 ) -> None:
     fake.add(*(submit_move(move) for move in FOOLS_MATE * 2))
-    start_game(api, harness="native-bare-v2")
-    latest = start_game(api, white=1, black=0, harness="native-bare-v1")
+    start_game(api, harness="native-bare-v1")
+    latest = start_game(api, white=1, black=0, harness="native-bare-v2")
 
     game = api.get("/api/games/latest").json()["game"]
 
     assert game["id"] == latest["id"]
-    assert game["white_agent"]["name"] == "Llama-3.3-70B-Instruct · native-bare-v1"
+    assert game["white_agent"]["name"] == "Llama-3.3-70B-Instruct · native-bare-v2"
     assert (game["status"], game["result"], game["termination"]) == (
         "finished",
         "0-1",
