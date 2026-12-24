@@ -1,13 +1,11 @@
-import type { EvaluationSet, MoveClass, MoveQualityTotals } from '../api/evaluations.ts'
+import type { EvaluationSet } from '../api/evaluations.ts'
 import { Fragment, type ReactElement, type ReactNode } from 'react'
 import type { Game } from '../api/game.ts'
 import { formatNumber } from '@/shared/lib/format.ts'
 import { MOVE_CLASSES } from '@/shared/lib/moveClasses.ts'
+import { MARKED_CLASSES } from '../markedClasses.ts'
 import { ending, sideLabel, type Side } from '../turnFacts.ts'
 import { Term } from '@/shared/components/Term.tsx'
-
-/** The classes counted in the table, best first; Good is the unmarked rest. */
-const COUNTED: readonly MoveClass[] = ['great', 'best', 'inaccuracy', 'mistake', 'blunder']
 
 /**
  * The Game in one glance (product design §4), inside the closed "Game summary" at the drawer's foot
@@ -84,7 +82,7 @@ function MoveQualityTable({
           decimal(white.average_centipawn_loss, 0),
           decimal(black.average_centipawn_loss, 0),
         )}
-        {COUNTED.map((moveClass) => (
+        {MARKED_CLASSES.map((moveClass) => (
           <Fragment key={moveClass}>
             {row(
               <>
@@ -106,6 +104,6 @@ function MoveQualityTable({
   )
 }
 
-function decimal(value: MoveQualityTotals['accuracy'], digits: number): string {
+function decimal(value: number | null, digits: number): string {
   return value === null ? '–' : value.toFixed(digits)
 }

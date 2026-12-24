@@ -1,10 +1,11 @@
 import { ChevronRight } from 'lucide-react'
-import type { ReactElement, ReactNode } from 'react'
+import { useId, type ReactElement, type ReactNode } from 'react'
 import type { TurnBudget } from '@/features/harness-versions'
 import type { InfrastructureEvent, ModelCall, ToolCall, Turn } from '../api/game.ts'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/shared/ui/collapsible.tsx'
 import { formatNumber, formatTurnCost, formatWords } from '@/shared/lib/format.ts'
 import { toolCallSummary } from '../toolCalls.ts'
+import { thinkingMs } from '../turnFacts.ts'
 import { Term } from '@/shared/components/Term.tsx'
 
 /**
@@ -53,7 +54,6 @@ function TurnStatistics({
   turn,
   budget,
 }: Readonly<{ turn: Turn; budget: TurnBudget | undefined }>) {
-  const latency = turn.model_calls.reduce((total, call) => total + call.latency_ms, 0)
   const against = (used: number, limit: number | undefined) =>
     limit === undefined ? formatNumber(used) : `${formatNumber(used)} / ${formatNumber(limit)}`
   const rows: { key: string; term: ReactNode; value: string }[] = [
@@ -63,7 +63,7 @@ function TurnStatistics({
       value: `${formatNumber(turn.input_tokens)} / ${formatNumber(turn.output_tokens)}`,
     },
     { key: 'reasoning', term: 'Reasoning tokens', value: formatNumber(turn.reasoning_tokens) },
-    { key: 'latency', term: 'Latency', value: `${formatNumber(latency)} ms` },
+    { key: 'latency', term: 'Latency', value: `${formatNumber(thinkingMs(turn))} ms` },
     {
       key: 'cost',
       term: 'Cost',
@@ -211,7 +211,7 @@ function NoteBlock({
   limit?: number | undefined
   children: string
 }) {
-  const id = `note-${title.toLowerCase().replaceAll(' ', '-')}`
+  const id = useId()
   return (
     <section aria-labelledby={id}>
       <h3 id={id} className="text-sm font-medium text-muted-foreground">

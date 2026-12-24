@@ -1,9 +1,6 @@
-import { QueryClient } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw/http'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { App } from '@/app/App.tsx'
 import type { GameResponse as Game } from '@/shared/api/contract.ts'
 import {
   latestEvaluationSet,
@@ -12,31 +9,12 @@ import {
 } from '@/test/fixtures/evaluation.ts'
 import { recordedGame, recordedTurn, toolCall } from '@/test/fixtures/game.ts'
 import { nth } from '@/test/nth.ts'
-import { server } from '@/test/server.ts'
+import { openScoreboard, preloadViewer, serveGame } from './testHelpers.tsx'
 
 // The Game viewer in Final mix's look (#254, research design §33): the scoreboard in solid Model
 // fills, the Agent panels with their timeline of steps, the dock, the strip and the verdict.
 
-// Load the Game viewer and the verdict's chart up front (#270): the chart sits behind its own
-// `lazy()`, so preloading the feature alone left the first test that draws it transforming
-// Recharts inside its `findBy…` budget, which a busy full run overran.
-beforeAll(() =>
-  Promise.all([import('@/features/games'), import('./components/WinningChancesGraph.tsx')]),
-)
-
-/** Serves the Game and, as its Evaluation sets, `evaluations`. */
-function serveGame(game: Game, evaluations: EvaluationSet[] = []) {
-  server.use(
-    http.get(`/api/games/${game.id}`, () => HttpResponse.json(game)),
-    http.get(`/api/games/${game.id}/evaluations`, () => HttpResponse.json(evaluations)),
-  )
-}
-
-async function openGame() {
-  window.history.pushState({}, '', `/games/${recordedGame.id}`)
-  render(<App queryClient={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
-  return screen.findByRole('region', { name: 'Scoreboard' })
-}
+beforeAll(preloadViewer)
 
 /** The recorded Game while it is played, after its first `turns` Turns. */
 function running(turns: number): Game {
@@ -78,7 +56,7 @@ const strip = () => screen.getByRole('list', { name: 'Turns' })
 async function openStrip(game: Game) {
   serveGame(game)
   const user = userEvent.setup()
-  await openGame()
+  await openScoreboard()
   await user.click(screen.getByRole('button', { name: 'Show every turn' }))
   return user
 }
@@ -87,7 +65,7 @@ describe("Final mix's scoreboard", () => {
   it('fills each side with its Model, named by display name, with its colour and setup under it', async () => {
     serveGame(named)
 
-    const scoreboard = await openGame()
+    const scoreboard = await openScoreboard()
 
     const white = within(scoreboard).getByRole('group', {
       name: 'GPT-4.1 mini · board and move testing',
@@ -113,7 +91,7 @@ describe("Final mix's scoreboard", () => {
       black_agent: named.black_agent,
     })
 
-    const scoreboard = await openGame()
+    const scoreboard = await openScoreboard()
 
     const white = within(scoreboard).getByRole('group', { name: /^GPT-4\.1 mini/ })
     const black = within(scoreboard).getByRole('group', { name: /^Llama 3\.3/ })
@@ -171,7 +149,7 @@ describe("Final mix's Agent panels", () => {
 
   it('heads the thinking Agent "Move n, thinking"', async () => {
     serveGame(running(2))
-    await openGame()
+    await openScoreboard()
 
     expect(
       within(panel(/\(White\)$/)).getByRole('status', { name: 'Move 2, thinking' }),
@@ -181,7 +159,7 @@ describe("Final mix's Agent panels", () => {
 
   it('says an Agent is waiting for its first turn', async () => {
     serveGame({ ...running(0), status: 'queued' })
-    await openGame()
+    await openScoreboard()
 
     expect(panel(/\(White\)$/)).toHaveTextContent('Waiting for its first turn')
     expect(panel(/\(Black\)$/)).toHaveTextContent('Waiting for its first turn')
@@ -200,9 +178,9 @@ describe("Final mix's dock", () => {
     expect(play.textContent).toBe('')
   })
 
-  it('says how far behind the real game the viewer is', async () => {
+  it('says the viewer is live once it has caught up with a running Game', async () => {
     serveGame(running(2))
-    await openGame()
+    await openScoreboard()
 
     expect(screen.getByText('Live')).toBeInTheDocument()
   })
@@ -241,7 +219,7 @@ describe("Final mix's strip", () => {
 describe("Final mix's verdict", () => {
   it("names the referee's verdict, who played better and whole-number Accuracies", async () => {
     serveGame(named, [latestEvaluationSet])
-    await openGame()
+    await openScoreboard()
 
     const verdict = within(screen.getByRole('region', { name: 'Referee’s verdict' }))
     expect(
@@ -259,7 +237,7 @@ describe("Final mix's verdict", () => {
 
   it('says how many moves the referee is checking', async () => {
     serveGame(recordedGame, [])
-    await openGame()
+    await openScoreboard()
 
     const verdict = within(screen.getByRole('region', { name: 'Referee’s verdict' }))
     expect(
@@ -274,7 +252,7 @@ describe("Final mix's drawer", () => {
   async function openDrawer(game: Game = recordedGame, evaluations: EvaluationSet[] = []) {
     serveGame(game, evaluations)
     const user = userEvent.setup()
-    await openGame()
+    await openScoreboard()
     await user.click(screen.getByRole('button', { name: 'Moves and details' }))
     return { user, drawer: screen.getByRole('dialog', { name: 'Moves and details' }) }
   }

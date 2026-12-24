@@ -1,4 +1,4 @@
-import type { ReactElement, ReactNode } from 'react'
+import type { CSSProperties, ReactElement, ReactNode } from 'react'
 import { cn } from '@/shared/lib/utils.ts'
 import type { ToolCall } from '../api/game.ts'
 import { describeStep, stepKind, stepsBeforeMove, type StepKind, type Words } from '../steps.ts'
@@ -40,16 +40,16 @@ export function HowItDecided({
           {steps.map((call) => {
             const { text, answer } = describeStep(call)
             return (
-              <Step key={call.sequence} kind={stepKind(call)} colour={colour}>
+              <TimelinePoint key={call.sequence} kind={stepKind(call)} colour={colour}>
                 {text}
                 {answer !== null && <span className="block text-muted-foreground">{answer}</span>}
-              </Step>
+              </TimelinePoint>
             )
           })}
           {ending !== undefined && (
-            <Step kind="move" colour={colour}>
+            <TimelinePoint kind="move" colour={colour}>
               <strong className="font-bold">{ending}</strong>
-            </Step>
+            </TimelinePoint>
           )}
         </ol>
       )}
@@ -57,8 +57,26 @@ export function HowItDecided({
   )
 }
 
+const DOT_CLASS: Readonly<Record<StepKind, string | undefined>> = {
+  step: undefined,
+  illegal: 'rotate-45 rounded-[2px] bg-illegal-try',
+  move: 'bg-move-dot',
+}
+
+/** The part of a dot's look that takes the Agent's colour: none for an illegal try. */
+function dotStyle(kind: StepKind, colour: string): CSSProperties | undefined {
+  switch (kind) {
+    case 'step':
+      return { backgroundColor: colour }
+    case 'illegal':
+      return undefined
+    case 'move':
+      return { boxShadow: `0 0 0 4px ${colour}` }
+  }
+}
+
 /** One point of the timeline: its dot, and the line down to the next point unless it is the last. */
-function Step({
+function TimelinePoint({
   kind,
   colour,
   children,
@@ -67,18 +85,8 @@ function Step({
     <li className="relative pb-3 pl-6 leading-[1.35] text-foreground after:absolute after:top-[19px] after:-bottom-0.75 after:left-2 after:w-px after:bg-foreground/25 last:pb-0 last:after:hidden">
       <span
         aria-hidden="true"
-        className={cn(
-          'absolute top-1.5 left-1 size-[9px] rounded-full',
-          kind === 'illegal' && 'rotate-45 rounded-[2px] bg-illegal-try',
-          kind === 'move' && 'bg-move-dot',
-        )}
-        style={
-          kind === 'step'
-            ? { backgroundColor: colour }
-            : kind === 'move'
-              ? { boxShadow: `0 0 0 4px ${colour}` }
-              : undefined
-        }
+        className={cn('absolute top-1.5 left-1 size-[9px] rounded-full', DOT_CLASS[kind])}
+        style={dotStyle(kind, colour)}
       />
       {children}
     </li>

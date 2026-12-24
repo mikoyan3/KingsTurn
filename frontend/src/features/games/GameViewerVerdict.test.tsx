@@ -1,9 +1,7 @@
-import { QueryClient } from '@tanstack/react-query'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
 import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { App } from '@/app/App.tsx'
 import type { GameResponse as Game } from '@/shared/api/contract.ts'
 import { latestEvaluationSet, type EvaluationSet } from '@/test/fixtures/evaluation.ts'
 import { AFTER_E5, recordedGame } from '@/test/fixtures/game.ts'
@@ -11,22 +9,18 @@ import { problem } from '@/test/fixtures/problems.ts'
 import { nth } from '@/test/nth.ts'
 import { server } from '@/test/server.ts'
 import { EVALUATION_POLL_INTERVAL_MS } from './api/evaluations.ts'
+import { openGame, preloadViewer, serveGame } from './testHelpers.tsx'
 
 // The place under the board once a Game has ended (#213): the Referee's verdict and the Game's story.
 
-// Load the Game viewer and the verdict's chart up front (#270): the chart sits behind its own
-// `lazy()`, so preloading the feature alone left the first test that draws it transforming
-// Recharts inside its `findBy…` budget, which a busy full run overran.
-beforeAll(() =>
-  Promise.all([import('@/features/games'), import('./components/WinningChancesGraph.tsx')]),
-)
+beforeAll(preloadViewer)
 
-/** Serves the Game, and its Evaluation sets as `answers` in turn, then the last. */
-function serveGame(game: Game, ...answers: EvaluationSet[][]) {
+/** Serves the recorded Game, and its Evaluation sets as `answers` in turn, then the last. */
+function serveEvaluationSetsInTurn(...answers: EvaluationSet[][]) {
+  serveGame()
   let served = 0
   server.use(
-    http.get(`/api/games/${game.id}`, () => HttpResponse.json(game)),
-    http.get(`/api/games/${game.id}/evaluations`, () => {
+    http.get(`/api/games/${recordedGame.id}/evaluations`, () => {
       const answer = nth(answers, Math.min(served, answers.length - 1))
       served += 1
       return HttpResponse.json(answer)
@@ -36,8 +30,7 @@ function serveGame(game: Game, ...answers: EvaluationSet[][]) {
 
 /** Opens the recorded Game; returns the place under the board where the verdict goes. */
 async function openVerdict() {
-  window.history.pushState({}, '', `/games/${recordedGame.id}`)
-  render(<App queryClient={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
+  openGame()
   return within(await screen.findByRole('region', { name: 'Referee’s verdict' }))
 }
 
@@ -47,7 +40,7 @@ describe('Game viewer verdict', () => {
     onTestFinished(() => {
       vi.useRealTimers()
     })
-    serveGame(recordedGame, [], [latestEvaluationSet])
+    serveEvaluationSetsInTurn([], [latestEvaluationSet])
     const verdict = await openVerdict()
     expect(await verdict.findByText('The referee is reviewing the game')).toBeInTheDocument()
 
@@ -230,8 +223,7 @@ describe('Game viewer verdict', () => {
       },
       [],
     )
-    window.history.pushState({}, '', `/games/${recordedGame.id}`)
-    render(<App queryClient={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
+    openGame()
 
     expect(await screen.findByRole('list', { name: 'Turns' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Show the verdict' })).not.toBeInTheDocument()

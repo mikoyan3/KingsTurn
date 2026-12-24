@@ -15,6 +15,11 @@ export function sideOf(color: string): Side {
   return color === 'white' ? 'white' : 'black'
 }
 
+/** The colour a side plays, as the screen writes it. */
+export function colourName(color: string): 'White' | 'Black' {
+  return color === 'white' ? 'White' : 'Black'
+}
+
 /**
  * The glow that leans in while the Agent playing `color` thinks (#263, research design §33.22):
  * White's panel is at the left, under the glow at the top left, and Black's at the right, under the
@@ -38,7 +43,7 @@ export function agentsBy(
 
 /** `GPT baseline (White)`: the Agent who plays `color` in `game`. */
 export function sideLabel(game: Game, color: string): string {
-  return `${agentName(agentsBy(game, color).agent)} (${color === 'white' ? 'White' : 'Black'})`
+  return `${agentName(agentsBy(game, color).agent)} (${colourName(color)})`
 }
 
 /**
@@ -56,7 +61,7 @@ export function sideShortName(game: Game, color: string): string {
 export function colourIfOneModel(game: Game, color: string): 'White' | 'Black' | null {
   const { agent, opponent } = agentsBy(game, color)
   if (agent.model !== opponent.model) return null
-  return color === 'white' ? 'White' : 'Black'
+  return colourName(color)
 }
 
 /** Whether the Agent who plays `color` in `game` plays under a Harness version that asks for an
@@ -139,5 +144,5 @@ export function winningSide(result: string): Side | null {
 /** Who a PGN result says won, in words. */
 function winner(result: string): string {
   const side = winningSide(result)
-  return side === null ? 'Draw' : `${side === 'white' ? 'White' : 'Black'} won`
+  return side === null ? 'Draw' : `${colourName(side)} won`
 }

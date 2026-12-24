@@ -3,8 +3,8 @@ import { Term } from '@/shared/components/Term.tsx'
 import { cn } from '@/shared/lib/utils.ts'
 import type { Game, Turn } from '../api/game.ts'
 import { moveLabel, moveNumber } from '../replay.ts'
-import { stepKind, stepsBeforeMove, stepText, type StepKind } from '../steps.ts'
-import { agentColour, sideShortName, type Side } from '../turnFacts.ts'
+import { stepKind, stepSentence, stepsBeforeMove, type StepKind } from '../steps.ts'
+import { agentColour, colourName, sideShortName, type Side } from '../turnFacts.ts'
 
 /**
  * Every Turn of the Game under the board (product design §11, #212), in Final mix's lanes (#254):
@@ -92,15 +92,14 @@ export function TurnStrip({
 
 /** A row's label: the piece its side plays and the Model's short name. */
 function LaneLabel({ game, side }: Readonly<{ game: Game; side: Side }>) {
-  const white = side === 'white'
   return (
     <span className="flex min-w-0 items-center gap-1.5">
       <span
         role="img"
-        aria-label={white ? 'White' : 'Black'}
+        aria-label={colourName(side)}
         className="grid size-6 shrink-0 place-items-center rounded-md bg-lane-piece text-lg leading-none text-lane-piece-text"
       >
-        {white ? '♔' : '♚'}
+        {side === 'white' ? '♔' : '♚'}
       </span>
       <span className="truncate">{sideShortName(game, side)}</span>
     </span>
@@ -172,7 +171,7 @@ function columnLabel(turn: Turn): string {
  * Nf3: the opponent has 27 replies, played Nf3".
  */
 function columnTitle(turn: Turn): string {
-  const steps = stepsBeforeMove(turn.tool_calls).map(stepText)
+  const steps = stepsBeforeMove(turn.tool_calls).map(stepSentence)
   const move = turn.outcome === 'move' ? [`played ${turn.move_san}`] : []
   const said = [...steps, ...move]
   return said.length > 0 ? `${moveLabel(turn)}: ${said.join(', ')}` : moveLabel(turn)

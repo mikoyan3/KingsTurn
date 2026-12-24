@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest'
 import type { ModelCallResponse as ModelCall, ToolCallResponse } from '@/shared/api/contract.ts'
 import { recordedTurn, toolCall } from '@/test/fixtures/game.ts'
 import { nth } from '@/test/nth.ts'
-import { describeStep, isPlayedMove, stepText, turnWords } from './steps.ts'
+import { describeStep, isPlayedMove, stepSentence, turnWords } from './steps.ts'
 
 // The result texts are the Tools' own (backend `application/turn_tools.py`): they are part of the
 // Tool set version, so a step can read its answer from them.
 
 function step(name: string, result: string, fields: Partial<ToolCallResponse> = {}): string {
-  return stepText(toolCall({ sequence: 1, name, result, ...fields }))
+  return stepSentence(toolCall({ sequence: 1, name, result, ...fields }))
 }
 
 const move = (text: string) => JSON.stringify({ move: text })

@@ -32,8 +32,8 @@ describe('nextThinker', () => {
   })
 
   it('is the side of the next Turn while a playing replay draws a Move', () => {
-    expect(nextThinker(drawing(0), turns)).toBe(turns[1]?.color)
-    expect(nextThinker(drawing(1), turns)).toBe(turns[2]?.color)
+    expect(nextThinker(drawing(0), turns)).toBe('black')
+    expect(nextThinker(drawing(1), turns)).toBe('white')
   })
 
   it('is nobody after the last Turn, while paused, or in any other phase', () => {

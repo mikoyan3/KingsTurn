@@ -12,10 +12,10 @@ import {
 
 /**
  * The button "Moves and details" and the drawer it opens on the right, below the top bar (product
- * design §11, #212), in Final mix's look (G15, #255): 440px wide, rounded on the left, padded 22px,
- * the title and a close button in one row, sliding in over 0.4 s. The drawer is not modal: the board
- * and the playback stay in use beside it, so it closes only by its close button, Escape, or the
- * button that opened it.
+ * design §11, #212), in Final mix's look (Final mix comparison row G15, #255): 440px wide, rounded
+ * on the left, padded 22px, the title and a close button in one row, sliding in over 0.4 s. The
+ * drawer is not modal: the board and the playback stay in use beside it, so it closes only by its
+ * close button, Escape, or the button that opened it.
  */
 export function DetailsDrawer({ children }: Readonly<{ children: ReactNode }>): ReactElement {
   return (

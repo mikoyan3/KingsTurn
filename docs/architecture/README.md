@@ -215,13 +215,17 @@ frontend/src/
                        #214) · api/ (games.ts: useGame, polls
                        while the Game is queued or running; game.ts: the response parsed into status
                        and Turn-outcome unions; evaluations.ts: useEvaluationSets, the Game's
-                       Evaluation sets once it has ended) · components/ (PlaybackBoard, the board at the playback's point; Scoreboard, AgentPanel, TurnStrip; DetailsDrawer with
-                       MoveList, TurnTrace, GameSummary, #212; Verdict with WinningChancesGraph, loaded with the verdict, #213, #225) ·
+                       Evaluation sets once it has ended) · components/ (PlaybackBoard, the board at
+                       the playback's point; GameScoreboard; SidePanel, one side's AgentPanel with its
+                       TurnStatus; PlaybackDock, with PlaybackControls, TurnStrip or the Verdict
+                       (WinningChancesGraph loaded with it, #213, #225); GameDetails, in the
+                       DetailsDrawer with MoveList, TurnTrace and GameSummary, #212) ·
                        verdict.ts (who played better and the turning point, pure) ·
                        replay.ts (a Game as the viewer shows it) · playback.ts (the paced playback's
                        phases, pure, #209) + usePlayback.ts (its timer, controls and ← / →) ·
-                       PlaybackControls, TurnStatus · turnFacts.ts · toolCalls.ts
-                       (the one-line tool call summary)
+                       useRefereeView.ts (the Evaluation set shown and the best-move switch) ·
+                       turnFacts.ts · steps.ts (a Turn in plain words) · toolCalls.ts (the one-line
+                       tool call summary)
     harness-versions/  index.ts · HarnessesPage · api.ts (Harness version, Tool and preset hooks,
                        the TurnBudget type) · toolDescriptions.ts (what each Tool does, in plain words)
                        · components/ (list, form, ToolSwitches, ChangesPanel, SetupSummaryPanel, preview, comparison) · draft.ts (the
@@ -430,7 +434,7 @@ frontend/src/
   could mean several pieces gets no arrow (it is still in the Turn trace). The board is `inert` (its
   pieces are focusable in react-chessboard) and repeats position, last move and ghost arrows as
   screen-reader text.
-- **Game viewer's composition (#212):** `Scoreboard` (Agents, who plays White, match score, how the Game
+- **Game viewer's composition (#212):** `GameScoreboard` (Agents, who plays White, match score, how the Game
   stands), the board between two `AgentPanel`s, then the controls, `TurnStrip` and the button of
   `DetailsDrawer`. The match score comes from `useHeadToHead` (experiments feature), which reads
   `GET /api/experiments/{id}/results` when the Game opens and once more when it ends; it never polls. The
@@ -797,8 +801,8 @@ and the HTTP adapter serves it as `turn_in_progress`. Saving is best effort: the
 and never raises it into the Turn. The row also keeps the whole `TurnRecord` as JSON text (`turn_record`,
 #131), returned by `running_games()` as `RunningGame.turn_in_progress`. When the stale-Game sweep aborts an
 orphaned Game, it stores that record (or an empty Turn, without one) as the interrupted Turn with the
-`orphaned` event; closing the Game deletes the snapshot. The Game viewer's "thinking…" indicator lists the snapshot's tool calls with the same
-one-line summary the Turn trace uses (`features/games/toolCalls.ts`).
+`orphaned` event; closing the Game deletes the snapshot. The Game viewer's "thinking…" indicator lists the snapshot's tool calls as the
+same plain-language steps a stored Turn shows (`features/games/steps.ts`).
 
 ### The Referee: evaluating a finished Game (#125, ADR-0023)
 

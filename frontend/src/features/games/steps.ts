@@ -1,3 +1,4 @@
+import { SUBMIT_MOVE } from '@/shared/lib/toolNames.ts'
 import type { ModelCall, ToolCall } from './api/game.ts'
 import { stringArgument } from './replay.ts'
 
@@ -32,7 +33,7 @@ export function turnWords(
   turn: { readonly model_calls: readonly ModelCall[] },
   asksForExplanation = false,
 ): Words[] {
-  const joined = (texts: (string | null)[]) =>
+  const joined = (texts: readonly (string | null)[]) =>
     texts.filter((text): text is string => text !== null).join('\n\n')
   const reasoning = joined(turn.model_calls.map((call) => call.reasoning_text))
   const message = joined(turn.model_calls.map((call) => call.reply_text))
@@ -55,13 +56,13 @@ export interface Step {
 }
 
 /** One tool call as a plain-language step that includes the Tool's answer. */
-export function stepText(call: ToolCall): string {
+export function stepSentence(call: ToolCall): string {
   return describeStep(call).sentence
 }
 
 /** Whether `call` played the Turn's Move: an accepted `submit_move`. */
 export function isPlayedMove(call: ToolCall): boolean {
-  return call.name === 'submit_move' && call.validity === 'valid'
+  return call.name === SUBMIT_MOVE && call.validity === 'valid'
 }
 
 /** The steps before the Move: every tool call but the one that played it, which is the Move. */
@@ -130,8 +131,8 @@ function validStep(call: ToolCall): Step {
 /** A valid call's step, from the Tool's result text and the call's arguments. */
 type DescribeStep = (result: string, call: ToolCall) => Step
 
-/** The step of every Tool the Tool server offers (backend `application/ports/tools.py`). */
-const STEP_BY_TOOL: Partial<Record<string, DescribeStep>> = {
+/** The step of every Tool the Tool server offers (backend `domain/tools.py`). */
+const STEP_BY_TOOL: Readonly<Partial<Record<string, DescribeStep>>> = {
   submit_move: (result, call) => {
     const san =
       /^Move accepted: (.+?)\.?$/.exec(result)?.[1] ?? stringArgument(call.arguments, 'move')

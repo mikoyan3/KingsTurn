@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react'
 import type { ReactElement } from 'react'
 import { Button } from '@/shared/ui/button.tsx'
-import type { PlaybackControls as Controls } from '../usePlayback.ts'
+import type { PlaybackController } from '../usePlayback.ts'
 
 /**
  * Pause and resume, step, speed and "Jump to live" for the paced playback (#209), in Final mix's
@@ -11,7 +11,7 @@ import type { PlaybackControls as Controls } from '../usePlayback.ts'
 export function PlaybackControls({
   controls,
   live,
-}: Readonly<{ controls: Controls; live: boolean }>): ReactElement {
+}: Readonly<{ controls: PlaybackController; live: boolean }>): ReactElement {
   const { playback, behind } = controls
   return (
     <div role="group" aria-label="Playback" className="flex flex-wrap items-center gap-2">

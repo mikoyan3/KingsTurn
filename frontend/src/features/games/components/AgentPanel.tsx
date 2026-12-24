@@ -22,7 +22,7 @@ export function AgentPanel({
   thinking: boolean
   /** The ply of the Turn shown: a new one starts at the top of the panel. */
   turnPly: number | undefined
-  className?: string
+  className: string
   children: ReactNode
 }>): ReactElement {
   const panel = useRef<HTMLElement>(null)
