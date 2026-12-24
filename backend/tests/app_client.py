@@ -219,12 +219,20 @@ def stop_after_current(api: TestClient) -> None:
     assert response.status_code == 200, response.text
 
 
+def post_game_pairs(
+    api: TestClient,
+    experiment_id: str,
+    body: Mapping[str, object],
+    *,
+    headers: Mapping[str, str] | None = None,
+) -> ApiResponse:
+    """Ask for Game pairs in an Experiment; the answer may be a refusal."""
+    return api.post(f"/api/experiments/{experiment_id}/game-pairs", json=body, headers=headers)
+
+
 def queue_pairs(api: TestClient, pairs: int, **body: object) -> list[dict[str, Any]]:
     """Queue Game pairs in the seeded v1 Experiment; return the Games as queued."""
-    experiment = seeded(api)
-    response = api.post(
-        f"/api/experiments/{experiment['id']}/game-pairs", json={"pairs": pairs, **body}
-    )
+    response = post_game_pairs(api, seeded(api)["id"], {"pairs": pairs, **body})
     assert response.status_code == 201, response.text
     games: list[dict[str, Any]] = response.json()["games"]
     return games
