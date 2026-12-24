@@ -15,6 +15,9 @@ export const FIELD_OF_VIEW = 30
 /** What a card must leave between the panel and itself, or the picture stays put (design 7.1). */
 const LEAST_ROOM = 360
 
+/** The space on each side of the panel and of a card, in CSS pixels (design 10.1). */
+const MARGIN = 28
+
 /**
  * The free area (design 10.1): the window minus the panel and its margins on the left, the top bar
  * and the transport, and on the right the card and its margins while one is open. A card that would
@@ -22,10 +25,10 @@ const LEAST_ROOM = 360
  */
 export function freeArea(window: Size, cardOpen: boolean): Insets {
   const panel = Math.min(420, 0.31 * window.width)
-  const without: Insets = { left: 28 + panel + 28, right: 28, top: 72, bottom: 118 }
+  const without: Insets = { left: MARGIN + panel + MARGIN, right: MARGIN, top: 72, bottom: 118 }
   if (!cardOpen) return without
   const card = Math.min(440, 0.33 * window.width)
-  const withCard: Insets = { ...without, right: card + 56 }
+  const withCard: Insets = { ...without, right: card + 2 * MARGIN }
   const room = window.width - withCard.left - withCard.right
   return room < LEAST_ROOM ? without : withCard
 }

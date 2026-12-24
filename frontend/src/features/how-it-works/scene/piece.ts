@@ -12,7 +12,12 @@ import {
   type PieceShape,
   type ProfilePoint,
 } from './profiles.ts'
+import { grainTexture, ringsTexture } from './textures.ts'
 
+/** How high the entry gates sit on the foot, above the floor (design 8.3). */
+const GATE_HEIGHT = 0.155
+/** How far a gate stands off the surface it sits on. */
+const GATE_GAP = 0.005
 /** How far apart the slices of a closed piece lie: the width of a seam (design 8.3). */
 const SEAM = 0.026
 /** Lathe segments in full quality (design 14.1). */
@@ -52,12 +57,27 @@ export class Piece {
 
   constructor({ shape, entries }: PieceOptions) {
     const points = profilePoints(shape.profile)
-    const top = points.at(-1)?.[1] ?? 0
-    const bounds = [0, ...shape.cuts, top]
     const grain = grainTexture()
     const rings = ringsTexture()
     this.textures.push(grain, rings)
+    const slices = this.addSlices(shape, points, grain, rings)
+    this.addSeams(shape.cuts, points)
+    this.addEntryGates(shape.foot, entries)
+    this.addExit(shape.exit, slices.at(-1))
+  }
 
+  /**
+   * The lathed slices of the profile, a seam apart, with the faces of their cuts. A little long: it is
+   * one slice after the other, with everything that is on it.
+   */
+  private addSlices(
+    shape: PieceShape,
+    points: readonly ProfilePoint[],
+    grain: THREE.Texture,
+    rings: THREE.Texture,
+  ): THREE.Group[] {
+    const top = points.at(-1)?.[1] ?? 0
+    const bounds = [0, ...shape.cuts, top]
     const slices: THREE.Group[] = []
     for (let i = 0; i < bounds.length - 1; i++) {
       const low = bounds[i] ?? 0
@@ -89,17 +109,20 @@ export class Piece {
       })
       this.cutFaces.push(face)
       this.fade(face)
-      if (i > 0) slice.add(cutFace(radiusAt(points, low), low, false, face))
-      if (i < bounds.length - 2) slice.add(cutFace(radiusAt(points, high), high, true, face))
+      if (i > 0) slice.add(cutFace(radiusAt(points, low), low, 'down', face))
+      if (i < bounds.length - 2) slice.add(cutFace(radiusAt(points, high), high, 'up', face))
       // The Queen's crown is not turned: it rides on the top slice (design 8.2).
       if (i === bounds.length - 2 && shape.crown !== undefined)
         slice.add(paint(crown(shape.crown), side))
       this.group.add(slice)
       slices.push(slice)
     }
+    return slices
+  }
 
-    // A thin ring of light in every cut (tube 0.0105, at the cut's own radius).
-    shape.cuts.forEach((y, i) => {
+  /** A thin ring of light in every cut (tube 0.0105, at the cut's own radius). */
+  private addSeams(cuts: readonly number[], points: readonly ProfilePoint[]): void {
+    cuts.forEach((y, i) => {
       const radius = radiusAt(points, y)
       const glow = new THREE.MeshBasicMaterial({ transparent: true })
       this.seams.push(glow)
@@ -113,8 +136,10 @@ export class Piece {
       ring.position.y = y + (i + 0.5) * SEAM
       this.group.add(ring)
     })
+  }
 
-    // An entry gate on the side of the foot, 0.155 above the floor, for each arriving channel.
+  /** An entry gate on the side of the foot for each arriving channel. */
+  private addEntryGates(foot: number, entries: readonly Direction[]): void {
     for (const direction of entries) {
       const glow = new THREE.MeshBasicMaterial()
       this.entryGlows.push(glow)
@@ -128,24 +153,24 @@ export class Piece {
       stopper.rotation.x = Math.PI / 2
       gate.add(ring, stopper)
       const length = Math.hypot(direction.x, direction.z)
-      const reach = shape.foot + 0.005
-      gate.position.set((direction.x / length) * reach, 0.155, (direction.z / length) * reach)
+      const reach = foot + GATE_GAP
+      gate.position.set((direction.x / length) * reach, GATE_HEIGHT, (direction.z / length) * reach)
       // The ring faces along the channel, outward.
       gate.rotation.y = Math.atan2(direction.x, direction.z)
       this.group.add(gate)
     }
+  }
 
-    // The exit, where the outgoing channel starts: a smaller ring on top.
-    const last = slices.at(-1)
-    if (shape.exit !== null && last !== undefined) {
-      const glow = new THREE.MeshBasicMaterial()
-      this.exitGlows.push(glow)
-      this.fade(glow)
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.016, 12, 40), glow)
-      ring.rotation.x = Math.PI / 2
-      ring.position.y = shape.exit + 0.005
-      last.add(ring)
-    }
+  /** The exit, where the outgoing channel starts: a smaller ring on top of the last slice. */
+  private addExit(exit: number | null, last: THREE.Group | undefined): void {
+    if (exit === null || last === undefined) return
+    const glow = new THREE.MeshBasicMaterial()
+    this.exitGlows.push(glow)
+    this.fade(glow)
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.016, 12, 40), glow)
+    ring.rotation.x = Math.PI / 2
+    ring.position.y = exit + GATE_GAP
+    last.add(ring)
   }
 
   setLook(look: Look): void {
@@ -165,10 +190,11 @@ export class Piece {
       seam.color.set(look.seam.colour).multiplyScalar(look.seam.intensity)
     // The entry glows in the colour of text on its way to the model, the exit in the colour of text
     // the model wrote.
-    for (const gate of this.entryGlows) gate.color.set(look.data.blue).multiplyScalar(look.gateGlow)
+    for (const gate of this.entryGlows)
+      gate.color.set(look.carried.blue).multiplyScalar(look.gateGlow)
     for (const plug of this.plugs) plug.color.set(look.gatePlug)
     for (const gate of this.exitGlows)
-      gate.color.set(look.data.orange).multiplyScalar(look.gateGlow)
+      gate.color.set(look.carried.orange).multiplyScalar(look.gateGlow)
   }
 
   /** Fades the whole piece in or out: a plain opacity, never a dithered fade (design 9, 22). */
@@ -203,11 +229,11 @@ function vectors(points: readonly ProfilePoint[]): THREE.Vector2[] {
 function cutFace(
   radius: number,
   y: number,
-  facingUp: boolean,
+  facing: 'up' | 'down',
   material: THREE.Material,
 ): THREE.Mesh {
   const face = new THREE.Mesh(new THREE.CircleGeometry(radius, SEGMENTS), material)
-  face.rotation.x = facingUp ? -Math.PI / 2 : Math.PI / 2
+  face.rotation.x = facing === 'up' ? -Math.PI / 2 : Math.PI / 2
   face.position.y = y
   face.receiveShadow = true
   return face
@@ -222,61 +248,6 @@ function paint(object: THREE.Object3D, material: THREE.Material): THREE.Object3D
     }
   })
   return object
-}
-
-/** A fine grain, used as roughness and bump map (design 8.2). */
-function grainTexture(): THREE.CanvasTexture {
-  const size = 256
-  const canvas = document.createElement('canvas')
-  canvas.width = size
-  canvas.height = size
-  const context = canvas.getContext('2d')
-  if (context !== null) {
-    const image = context.createImageData(size, size)
-    for (let i = 0; i < image.data.length; i += 4) {
-      const value = 150 + Math.random() * 70
-      image.data[i] = value
-      image.data[i + 1] = value
-      image.data[i + 2] = value
-      image.data[i + 3] = 255
-    }
-    context.putImageData(image, 0, 0)
-  }
-  const texture = new THREE.CanvasTexture(canvas)
-  texture.wrapS = THREE.RepeatWrapping
-  texture.wrapT = THREE.RepeatWrapping
-  texture.repeat.set(10, 6)
-  return texture
-}
-
-/** A machined cut face: fine concentric grooves, a few of them lit (design 8.3). */
-function ringsTexture(): THREE.CanvasTexture {
-  const size = 512
-  const half = size / 2
-  const canvas = document.createElement('canvas')
-  canvas.width = size
-  canvas.height = size
-  const context = canvas.getContext('2d')
-  if (context !== null) {
-    context.fillStyle = '#000'
-    context.fillRect(0, 0, size, size)
-    for (let radius = 6; radius < half; radius += 5) {
-      const lit = radius > size * 0.36 ? 0.9 : radius % 35 < 5 ? 0.55 : 0.07
-      context.strokeStyle = `rgba(255,255,255,${String(lit * (0.35 + 0.65 * (radius / half)))})`
-      context.lineWidth = radius > size * 0.47 ? 3 : 1
-      context.beginPath()
-      context.arc(half, half, radius, 0, Math.PI * 2)
-      context.stroke()
-    }
-    const fade = context.createRadialGradient(half, half, 0, half, half, half)
-    fade.addColorStop(0, 'rgba(0,0,0,0.85)')
-    fade.addColorStop(0.75, 'rgba(0,0,0,0)')
-    context.fillStyle = fade
-    context.fillRect(0, 0, size, size)
-  }
-  const texture = new THREE.CanvasTexture(canvas)
-  texture.colorSpace = THREE.SRGBColorSpace
-  return texture
 }
 
 /** The Queen's crown: balls on the rim (design 8.2). */

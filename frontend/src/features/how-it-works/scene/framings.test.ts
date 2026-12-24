@@ -36,7 +36,7 @@ describe('the fit rule', () => {
     it(`puts the box of ${where} inside the free area and fills it`, () => {
       const insets = freeArea(window, cardOpen)
       const box = framing(whole).box
-      const { scale, centre, distance } = fit(window, insets, box)
+      const { scale, centre } = fit(window, insets, box)
 
       const drawn = { width: box.width * scale, height: box.height * scale }
       expect(centre.x - drawn.width / 2).toBeGreaterThanOrEqual(insets.left - PIXEL)
@@ -50,6 +50,11 @@ describe('the fit rule', () => {
       const fills =
         Math.abs(drawn.width - free.width) < PIXEL || Math.abs(drawn.height - free.height) < PIXEL
       expect(fills).toBe(true)
+    })
+
+    it(`gives the camera a distance that matches the scale, for ${where}`, () => {
+      const { scale, distance } = fit(window, freeArea(window, cardOpen), framing(whole).box)
+
       // Field of view 30°: the window's height shows 2 × tan(15°) × distance units.
       expect(window.height / (2 * Math.tan(Math.PI / 12) * distance)).toBeCloseTo(scale, 6)
     })

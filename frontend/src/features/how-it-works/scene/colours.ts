@@ -39,8 +39,8 @@ export interface Look {
   cut: { colour: string; roughness: number }
   /** The thin ring of light in every cut: its colour, times its intensity. */
   seam: { colour: string; intensity: number }
-  /** The data's colours, for the point, the channels and the gates (design 6). */
-  data: { blue: string; orange: string }
+  /** The colours of what the point carries, for the point, the channels and the gates (design 6). */
+  carried: { blue: string; orange: string }
   /** How much brighter than its colour a gate glows: bloom catches it in the dark theme only. */
   gateGlow: number
   /** The dark plug inside an entry gate. */
@@ -77,7 +77,7 @@ export const LOOKS: Readonly<Record<Theme, Look>> = {
     },
     cut: { colour: '#0b0c11', roughness: 0.5 },
     seam: { colour: '#d7e0ff', intensity: 2.3 },
-    data: { blue: '#6f8cff', orange: '#ff7a1f' },
+    carried: { blue: '#6f8cff', orange: '#ff7a1f' },
     gateGlow: 4,
     gatePlug: '#0b0c12',
     dust: { colour: '#cfd8ff', opacity: 0.22, additive: true },
@@ -110,7 +110,7 @@ export const LOOKS: Readonly<Record<Theme, Look>> = {
     },
     cut: { colour: '#0e0f13', roughness: 0.48 },
     seam: { colour: '#4a74ff', intensity: 1.15 },
-    data: { blue: '#2f55d4', orange: '#c4540f' },
+    carried: { blue: '#2f55d4', orange: '#c4540f' },
     gateGlow: 1,
     gatePlug: '#0b0c12',
     dust: { colour: '#3b3d4a', opacity: 0.22, additive: false },

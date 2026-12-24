@@ -1,6 +1,7 @@
 // The space the pieces float in (design 8.5, 13): sky, fog, the light rig, the ground and the dust.
 // As in the prototype; no light shaft, no stars, no real shadow on the ground (all three were tried
-// and rejected). A pool of light and a contact shadow lie under the visible piece.
+// and rejected). A pool of light and a contact shadow lie under the visible piece. The shaders stay
+// in this file with the class, because their uniforms and the code that feeds them change together.
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import type { Look } from './colours.ts'
@@ -87,6 +88,12 @@ const DUST_FULL = 360
 /** The ground lies below the pieces' floors, so they float (design 8.1). */
 const GROUND_Y = -0.75
 
+/** How much the room that lights the pieces is blurred (three.js's sigma, in radians). */
+const ENVIRONMENT_BLUR = 0.04
+
+/** The fog has its full density up to this camera distance, and thins beyond it (design 10.3). */
+const FULL_FOG_DISTANCE = 24
+
 export class Space {
   private readonly sky: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>
   private readonly ground: THREE.Mesh<THREE.CircleGeometry, THREE.ShaderMaterial>
@@ -107,7 +114,7 @@ export class Space {
     this.scene = scene
     const pmrem = new THREE.PMREMGenerator(renderer)
     const room = new RoomEnvironment()
-    this.environment = pmrem.fromScene(room, 0.04)
+    this.environment = pmrem.fromScene(room, ENVIRONMENT_BLUR)
     room.dispose()
     pmrem.dispose()
     scene.environment = this.environment.texture
@@ -235,7 +242,8 @@ export class Space {
     // The dust drifts around the piece the camera looks at.
     this.dust.position.set(target.x, 0, target.z)
     setVector(this.ground.material.uniforms.uCentre, target.x, target.z)
-    if (this.look !== null) this.fog.density = this.look.fog.density * Math.min(1, 24 / distance)
+    if (this.look !== null)
+      this.fog.density = this.look.fog.density * Math.min(1, FULL_FOG_DISTANCE / distance)
   }
 
   /**

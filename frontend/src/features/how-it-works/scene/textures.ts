@@ -1,0 +1,61 @@
+// The textures of the pieces, drawn on canvases: nothing is loaded from a file.
+import * as THREE from 'three'
+
+/** A square canvas with `draw` on it, as a texture. */
+function canvasTexture(
+  size: number,
+  draw: (context: CanvasRenderingContext2D) => void,
+): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  // `null` only when the browser cannot give one more canvas: the texture then stays blank.
+  const context = canvas.getContext('2d')
+  if (context !== null) draw(context)
+  return new THREE.CanvasTexture(canvas)
+}
+
+/** A fine grain, used as roughness and bump map (design 8.2). */
+export function grainTexture(): THREE.CanvasTexture {
+  const size = 256
+  const texture = canvasTexture(size, (context) => {
+    const image = context.createImageData(size, size)
+    for (let i = 0; i < image.data.length; i += 4) {
+      const value = 150 + Math.random() * 70
+      image.data[i] = value
+      image.data[i + 1] = value
+      image.data[i + 2] = value
+      image.data[i + 3] = 255
+    }
+    context.putImageData(image, 0, 0)
+  })
+  texture.wrapS = THREE.RepeatWrapping
+  texture.wrapT = THREE.RepeatWrapping
+  texture.repeat.set(10, 6)
+  return texture
+}
+
+/** A machined cut face: fine concentric grooves, a few of them lit (design 8.3). */
+export function ringsTexture(): THREE.CanvasTexture {
+  const size = 512
+  const half = size / 2
+  const texture = canvasTexture(size, (context) => {
+    context.fillStyle = '#000'
+    context.fillRect(0, 0, size, size)
+    for (let radius = 6; radius < half; radius += 5) {
+      const lit = radius > size * 0.36 ? 0.9 : radius % 35 < 5 ? 0.55 : 0.07
+      context.strokeStyle = `rgba(255,255,255,${String(lit * (0.35 + 0.65 * (radius / half)))})`
+      context.lineWidth = radius > size * 0.47 ? 3 : 1
+      context.beginPath()
+      context.arc(half, half, radius, 0, Math.PI * 2)
+      context.stroke()
+    }
+    const fade = context.createRadialGradient(half, half, 0, half, half, half)
+    fade.addColorStop(0, 'rgba(0,0,0,0.85)')
+    fade.addColorStop(0.75, 'rgba(0,0,0,0)')
+    context.fillStyle = fade
+    context.fillRect(0, 0, size, size)
+  })
+  texture.colorSpace = THREE.SRGBColorSpace
+  return texture
+}
