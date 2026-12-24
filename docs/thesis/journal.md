@@ -681,6 +681,25 @@ Tools in the frontend is compared with a recorded backend file, so a Tool added 
 
 ---
 
+## 2026-12-24 — The codebase review is finished, and the first machine gets its hand-over (#382)
+
+**Built:** the report of the review (`docs/reviews/2026-12-24-codebase-review.md`): what was fixed per rule and per area, the bugs,
+and what was left with its reason. `APPLIED.md` now tells the first machine what it gets and what to do by hand. `PROMPT.md` is
+gone, because its three jobs are done.
+
+**Why this way:** a tally per area was kept while the review ran, and a script made the tables from it. When it was written, the
+report explained fewer leftovers than the tally held, so each missing one was looked up and added.
+
+**Surprises / problems:** more than a quarter of the problems were names and copies, not mistakes. The bugs that mattered for
+the research data came from reading, and one test that failed once in many runs led to a real one (#368).
+
+**AI-assisted development notes:** Claude Sonnet 5.6 read and fixed, Claude Opus 5.6 split the work, judged every diff and merged.
+
+**Open questions:** whether the standards lead to fewer broken rules in new tickets. Were stored Games ever hit by #350, #354 or
+#370? #376 waits for the owner's look at the pictures.
+
+---
+
 ## 2026-12-23 — The instructions Claude Code reads, checked for Opus 5.6 (#317)
 
 **Built:** an audit of everything that steers Claude Code in this repository (`CLAUDE.md`, the coding standards,
