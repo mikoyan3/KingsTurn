@@ -370,6 +370,9 @@ both can be found by a tool. TS-10 went from SHOULD to MUST, since only three pl
 MUST rule broken, TS-3, in five places. Screens were compared with `main` pixel by pixel, in both themes.
 
 **Open questions:** none.
+
+---
+
 ## 2026-12-24 — A decided Forfeit stands (#370)
 
 **Built:** one condition in `play_turn`. When something fails after the Turn is decided, the decision stands and the failure is
@@ -381,10 +384,11 @@ lost Game that turned into an aborted one would have flattered the Agent that lo
 **Surprises / problems:** #58 had fixed exactly the case somebody had seen. The condition said "not a Move" where the thought
 behind it was "not decided yet".
 
-**AI-assisted development notes:** found by reading by a Claude Sonnet 5.6 subagent (#326); fixed test first by Opus 5.6.
+**AI-assisted development notes:** found by reading by a Claude Sonnet 5.6 subagent (#326); fixed test first by Opus 5.6. The
+standards review found no MUST rule broken.
 
-**Open questions:** whether a stored Game was ever aborted this way was not checked. An `internal_error` event on a Turn with the
-full number of illegal move attempts or Malformed tool calls would show it.
+**Open questions:** whether a stored Game was ever aborted this way was not checked. An `internal_error` event on an aborted
+Turn with the full number of illegal move attempts, Malformed tool calls or model calls would show it.
 
 ---
 

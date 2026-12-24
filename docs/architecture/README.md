@@ -665,7 +665,7 @@ sequenceDiagram
             end
         end
     end
-    Note over L: any other exception → Turn aborted +<br/>internal_error event (trace so far kept);<br/>after an accepted move: move kept, event recorded
+    Note over L: any other exception → Turn aborted +<br/>internal_error event (trace so far kept);<br/>once the Turn is decided (move or Forfeit): kept, event recorded
     L-->>R: TurnRecord (outcome, move, model calls, tool calls, events)
     R->>G: record_turn(game, TurnRecord)
     G->>DB: add_turn

@@ -5,7 +5,8 @@ loop calls the Model, runs the Tools it asks for and returns their results, unti
 accepted or a Turn budget limit is reached (a Forfeit). Provider failures are retried inside the
 ``ModelClient``; one that still fails aborts the Turn without charging the Agent. So does any other
 error raised while the Turn is played (a KingsTurn bug, a tool server fault): it is logged and
-stored as an ``internal_error`` event on the Turn, keeping the trace up to that point (#54).
+stored as an ``internal_error`` event on the Turn, keeping the trace up to that point (#54). An
+error after the Turn is decided changes nothing but adds its event (#58, #370).
 The Turn's rules and the conversation they drive change together, so both stay in this module.
 
 Under the ``text`` Tool-call protocol (#24, ADR-0007) no function definitions are sent: the Tools

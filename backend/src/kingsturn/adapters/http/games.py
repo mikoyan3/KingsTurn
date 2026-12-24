@@ -66,7 +66,7 @@ def start_game(
     one at a time (``queued``, ``running``, then ``finished`` or ``aborted``). Every Turn is stored
     as it ends, so ``GET /api/games/{id}`` shows the Game's progress while it runs. A Turn
     forfeited by exceeding its Turn budget loses the Game; a Provider that stays unavailable, or an
-    internal error while a Turn is played, aborts it without a result.
+    internal error before a Turn is decided, aborts it without a result.
     """
     # ``queue_single_game`` raises the Experiment's and Agents' rules, which ``problems.py`` maps.
     game_id = queue_single_game(
