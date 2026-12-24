@@ -3,6 +3,9 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
+MAX_EXPERIMENT_NAME_CHARS = 200
+"""The longest name of an Experiment (the stored column's length)."""
+
 
 class ExperimentStatus(StrEnum):
     """Where an Experiment stands, from its Games. More Game pairs can always be queued.

@@ -21,7 +21,7 @@ export type AccessCheckResponse = z.infer<typeof zAccessCheckResponse>
  * One Agent, picked as a Model of the Lineup x a Harness version.
  */
 export const zAgentChoiceRequest = z.object({
-  model: z.string(),
+  model: z.string().max(200),
   harness_version_id: z.uuid(),
 })
 
@@ -436,7 +436,7 @@ export type MoveNumberResponse = z.infer<typeof zMoveNumberResponse>
  */
 export const zNewExperimentEstimateRequest = z.object({
   agents: z.array(zAgentChoiceRequest).min(1).max(16),
-  opening_suite: z.string().optional().default('v1'),
+  opening_suite: z.string().max(200).optional().default('v1'),
   spending_cap_usd: z
     .union([z.number().gt(0).lte(1000), z.string()])
     .optional()
@@ -453,12 +453,16 @@ export type NewExperimentEstimateRequest = z.infer<typeof zNewExperimentEstimate
  */
 export const zNewExperimentRequest = z.object({
   agents: z.array(zAgentChoiceRequest).min(1).max(16),
-  opening_suite: z.string().optional().default('v1'),
+  opening_suite: z.string().max(200).optional().default('v1'),
   spending_cap_usd: z
     .union([z.number().gt(0).lte(1000), z.string()])
     .optional()
     .default('10'),
-  name: z.string().min(1).max(200),
+  name: z
+    .string()
+    .min(1)
+    .max(200)
+    .regex(/^[^\x00]*$/),
 })
 
 export type NewExperimentRequest = z.infer<typeof zNewExperimentRequest>
@@ -886,14 +890,14 @@ export type EvaluationSetResponse = z.infer<typeof zEvaluationSetResponse>
 /**
  * TurnBudgetRequest
  *
- * The Turn budget of the new version (ADR-0010). Every limit is at least 1.
+ * The Turn budget of the new version (ADR-0010). Every limit is from 1 to a million.
  */
 export const zTurnBudgetRequest = z.object({
-  max_model_calls: z.int().gte(1),
-  max_output_tokens: z.int().gte(1),
-  max_illegal_move_attempts: z.int().gte(1),
-  max_malformed_tool_calls: z.int().gte(1),
-  max_note_chars: z.int().gte(1),
+  max_model_calls: z.int().gte(1).lte(1000000),
+  max_output_tokens: z.int().gte(1).lte(1000000),
+  max_illegal_move_attempts: z.int().gte(1).lte(1000000),
+  max_malformed_tool_calls: z.int().gte(1).lte(1000000),
+  max_note_chars: z.int().gte(1).lte(1000000),
 })
 
 export type TurnBudgetRequest = z.infer<typeof zTurnBudgetRequest>
@@ -909,9 +913,21 @@ export const zHarnessDraftRequest = z.object({
     .min(1)
     .max(200)
     .regex(/^[^\x00-\x1f\x7f-\x9f]*$/),
-  system_prompt: z.string().min(1).max(16000),
-  turn_message_template: z.string().min(1).max(4000),
-  no_tool_call_reminder: z.string().min(1).max(1000),
+  system_prompt: z
+    .string()
+    .min(1)
+    .max(16000)
+    .regex(/^[^\x00]*$/),
+  turn_message_template: z
+    .string()
+    .min(1)
+    .max(4000)
+    .regex(/^[^\x00]*$/),
+  no_tool_call_reminder: z
+    .string()
+    .min(1)
+    .max(1000)
+    .regex(/^[^\x00]*$/),
   tools: z.array(z.string().max(64)),
   tool_call_protocol: z.enum(['native', 'text']),
   temperature: z.number().gte(0).lte(2).nullable(),
@@ -933,9 +949,21 @@ export const zNewHarnessVersionRequest = z.object({
     .min(1)
     .max(200)
     .regex(/^[^\x00-\x1f\x7f-\x9f]*$/),
-  system_prompt: z.string().min(1).max(16000),
-  turn_message_template: z.string().min(1).max(4000),
-  no_tool_call_reminder: z.string().min(1).max(1000),
+  system_prompt: z
+    .string()
+    .min(1)
+    .max(16000)
+    .regex(/^[^\x00]*$/),
+  turn_message_template: z
+    .string()
+    .min(1)
+    .max(4000)
+    .regex(/^[^\x00]*$/),
+  no_tool_call_reminder: z
+    .string()
+    .min(1)
+    .max(1000)
+    .regex(/^[^\x00]*$/),
   tools: z.array(z.string().max(64)),
   tool_call_protocol: z.enum(['native', 'text']),
   temperature: z.number().gte(0).lte(2).nullable(),
@@ -943,7 +971,11 @@ export const zNewHarnessVersionRequest = z.object({
   turn_budget: zTurnBudgetRequest,
   explanation_sentence_version: z.literal(1).nullish(),
   based_on_id: z.uuid().nullish(),
-  change_note: z.string().min(1).max(2000),
+  change_note: z
+    .string()
+    .min(1)
+    .max(2000)
+    .regex(/^[^\x00]*$/),
 })
 
 export type NewHarnessVersionRequest = z.infer<typeof zNewHarnessVersionRequest>

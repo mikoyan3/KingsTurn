@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from enum import StrEnum
+from string import Formatter
 from typing import Literal
 from uuid import UUID
 
@@ -78,6 +79,8 @@ class Agent:
     harness: HarnessVersion
 
 
+MAX_HARNESS_VERSION_NAME_CHARS = 200
+"""The longest name of a Harness version (the stored column's length)."""
 MAX_AGENT_NAME_CHARS = 200
 """The longest Agent name (the stored column's length)."""
 
@@ -113,6 +116,25 @@ class TurnMessageTemplateError(Exception):
     Preview refuses a draft with this reason, and the Game runner aborts the Turn with it, so a
     template is judged the same way before it is stored and when a Game plays it.
     """
+
+
+def refuse_formatted_placeholders(template: str) -> None:
+    """Raise ``TurnMessageTemplateError`` for a draft's placeholder with a format (``{fen:>80}``).
+
+    ``str.format`` fills any width it is given, also one that another placeholder makes
+    (``{fen:{move_number}000000}``), so a message could grow without end (#348). Only a draft is
+    checked: a version stored before still plays.
+    """
+    try:
+        fields = [(name, spec) for _, name, spec, _ in Formatter().parse(template) if spec]
+    except ValueError as error:
+        raise TurnMessageTemplateError(
+            f"The Turn message template cannot be rendered: {error}"
+        ) from error
+    for name, spec in fields:
+        raise TurnMessageTemplateError(
+            f"The Turn message template has a format in {{{name}:{spec}}}. Write {{{name}}}."
+        )
 
 
 def render_turn_message(template: str, situation: TurnSituation) -> str:

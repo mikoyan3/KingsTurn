@@ -626,6 +626,11 @@ A long system prompt makes each model call cost more. The spend estimate (#27) a
 of 6,000 input tokens until an Agent has played, so a version near the limit is underestimated for its
 first Games. Once it has played, the estimate uses the measured cost.
 
+**Since #348** the API also refuses what it could not store or would not end: a NUL character in any of these texts, a limit
+of the Turn budget above 1,000,000 (no version comes near it), and a format in a placeholder of the Turn message
+template (`{fen:>80}`): Python fills any width it is given, so the message could grow without end. No seeded version has any
+of the three; a version stored before plays on as it is.
+
 ## Turn budget defaults
 
 See ADR-0010. Each Harness version records its own values; these are the defaults.

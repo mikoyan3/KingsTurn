@@ -26,6 +26,7 @@ from kingsturn.adapters.http.model_names import model_names
 from kingsturn.adapters.http.pages import CursorQuery, LimitQuery, fetch_size, page
 from kingsturn.adapters.http.problems import problem_responses
 from kingsturn.adapters.http.queue import MAX_AGENTS, MAX_PAIRS, SpendEstimateResponse
+from kingsturn.adapters.http.storable_text import WITHOUT_NUL
 from kingsturn.application.experiments import (
     ExperimentDraft,
     create_experiment,
@@ -33,6 +34,7 @@ from kingsturn.application.experiments import (
 )
 from kingsturn.application.game_queue import NoSuchExperiment
 from kingsturn.application.ports.experiments import AgentChoice, GameDetails, GameSummary
+from kingsturn.domain.experiments import MAX_EXPERIMENT_NAME_CHARS
 from kingsturn.domain.games import GameStatus
 from kingsturn.domain.lineup import LineupModel
 from kingsturn.domain.opening_suite import DEFAULT_OPENING_SUITE
@@ -43,12 +45,17 @@ router = APIRouter(tags=["experiments"])
 MAX_SPENDING_CAP_USD = Decimal(1000)
 """The highest Spending cap an Experiment may have: a guard against a typo, not a budget."""
 _CENT = Decimal("0.01")
+MAX_LISTED_NAME_CHARS = 200
+"""The longest name of a Model or an Opening suite that is worth looking up in its list."""
 
 
 class AgentChoiceRequest(BaseModel):
     """One Agent, picked as a Model of the Lineup x a Harness version."""
 
-    model: str = Field(description="A Model of the Lineup, by its deployment name.")
+    model: str = Field(
+        max_length=MAX_LISTED_NAME_CHARS,
+        description="A Model of the Lineup, by its deployment name.",
+    )
     harness_version_id: UUID
 
 
@@ -62,7 +69,9 @@ class ExperimentPlanRequest(BaseModel):
         "reuses it; a new pair creates one named ``<model> · <harness version name>``.",
     )
     opening_suite: str = Field(
-        default=DEFAULT_OPENING_SUITE, description="The Opening suite's version, e.g. ``v1``."
+        default=DEFAULT_OPENING_SUITE,
+        max_length=MAX_LISTED_NAME_CHARS,
+        description="The Opening suite's version, e.g. ``v1``.",
     )
     spending_cap_usd: Decimal = Field(
         default=DEFAULT_EXPERIMENT_SPENDING_CAP_USD,
@@ -88,7 +97,10 @@ class ExperimentPlanRequest(BaseModel):
 class NewExperimentRequest(ExperimentPlanRequest):
     """A new Experiment: its name, Agents, Opening suite and Spending cap."""
 
-    name: Annotated[str, StringConstraints(min_length=1, max_length=200)]
+    name: Annotated[
+        str,
+        StringConstraints(min_length=1, max_length=MAX_EXPERIMENT_NAME_CHARS, pattern=WITHOUT_NUL),
+    ]
 
 
 class NewExperimentEstimateRequest(ExperimentPlanRequest):

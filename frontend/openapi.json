@@ -1980,6 +1980,7 @@
         "properties": {
           "model": {
             "type": "string",
+            "maxLength": 200,
             "title": "Model",
             "description": "A Model of the Lineup, by its deployment name."
           },
@@ -3260,19 +3261,22 @@
             "type": "string",
             "maxLength": 16000,
             "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "System Prompt"
           },
           "turn_message_template": {
             "type": "string",
             "maxLength": 4000,
             "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "Turn Message Template",
-            "description": "Placeholders: {fen}, {side_to_move}, {move_number}, {opponent_last_move}."
+            "description": "Placeholders: {fen}, {side_to_move}, {move_number}, {opponent_last_move}, each written like this, without a format."
           },
           "no_tool_call_reminder": {
             "type": "string",
             "maxLength": 1000,
             "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "No Tool Call Reminder"
           },
           "tools": {
@@ -4600,6 +4604,7 @@
           },
           "opening_suite": {
             "type": "string",
+            "maxLength": 200,
             "title": "Opening Suite",
             "description": "The Opening suite's version, e.g. ``v1``.",
             "default": "v1"
@@ -4649,6 +4654,7 @@
           },
           "opening_suite": {
             "type": "string",
+            "maxLength": 200,
             "title": "Opening Suite",
             "description": "The Opening suite's version, e.g. ``v1``.",
             "default": "v1"
@@ -4672,6 +4678,7 @@
             "type": "string",
             "maxLength": 200,
             "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "Name"
           }
         },
@@ -4696,19 +4703,22 @@
             "type": "string",
             "maxLength": 16000,
             "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "System Prompt"
           },
           "turn_message_template": {
             "type": "string",
             "maxLength": 4000,
             "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "Turn Message Template",
-            "description": "Placeholders: {fen}, {side_to_move}, {move_number}, {opponent_last_move}."
+            "description": "Placeholders: {fen}, {side_to_move}, {move_number}, {opponent_last_move}, each written like this, without a format."
           },
           "no_tool_call_reminder": {
             "type": "string",
             "maxLength": 1000,
             "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "No Tool Call Reminder"
           },
           "tools": {
@@ -4790,6 +4800,7 @@
             "type": "string",
             "maxLength": 2000,
             "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "Change Note",
             "description": "What changed and why, or for a setup from zero why it is built this way. Required, not blank; stored stripped."
           }
@@ -5576,26 +5587,31 @@
         "properties": {
           "max_model_calls": {
             "type": "integer",
+            "maximum": 1000000.0,
             "minimum": 1.0,
             "title": "Max Model Calls"
           },
           "max_output_tokens": {
             "type": "integer",
+            "maximum": 1000000.0,
             "minimum": 1.0,
             "title": "Max Output Tokens"
           },
           "max_illegal_move_attempts": {
             "type": "integer",
+            "maximum": 1000000.0,
             "minimum": 1.0,
             "title": "Max Illegal Move Attempts"
           },
           "max_malformed_tool_calls": {
             "type": "integer",
+            "maximum": 1000000.0,
             "minimum": 1.0,
             "title": "Max Malformed Tool Calls"
           },
           "max_note_chars": {
             "type": "integer",
+            "maximum": 1000000.0,
             "minimum": 1.0,
             "title": "Max Note Chars"
           }
@@ -5609,7 +5625,7 @@
           "max_note_chars"
         ],
         "title": "TurnBudgetRequest",
-        "description": "The Turn budget of the new version (ADR-0010). Every limit is at least 1."
+        "description": "The Turn budget of the new version (ADR-0010). Every limit is from 1 to a million."
       },
       "TurnBudgetResponse": {
         "properties": {

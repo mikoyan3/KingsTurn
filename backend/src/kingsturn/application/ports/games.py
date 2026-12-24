@@ -64,6 +64,10 @@ class NoSuchGame(LookupError):
     """There is no Game with this id."""
 
 
+MAX_IDEMPOTENCY_KEY_CHARS = 255
+"""The longest key accepted and stored; a UUID, which the web app sends, is 36 characters."""
+
+
 @dataclass(frozen=True)
 class IdempotencyKey:
     """A client's key for one queueing request, and that request's fingerprint (#166, ADR-0031).
