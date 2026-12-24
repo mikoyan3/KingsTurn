@@ -171,6 +171,27 @@ without `SKIP LOCKED`.
 
 ---
 
+## 2026-12-24 — The tests of the Turn, the Tools and the Model client read against the standards (#331)
+
+**Built:** 16 files, the last backend area of the codebase review (#322). Three builders of an Agent, each a little
+different, are one (`tool_turns.make_agent`), and the longest test file is split by its subjects.
+
+**Why this way:** a builder that exists three times drifts: two of the three had different reminder texts, and nobody had
+chosen that.
+
+**Surprises / problems: a test can pass because it looks at nothing.**
+
+- The dependency rule skipped a directory that was empty or renamed, so moving `domain/` would have switched the rule off
+  without a word. An empty directory fails now.
+- `from kingsturn.adapters.persistence import repositories` passed the rule that the HTTP adapter imports no repositories,
+  because only the package was looked at and not the name taken from it.
+- The fake Model's own test sent the same request twice, so it could not have noticed a wrong order.
+
+**AI-assisted development notes:** Claude Sonnet 5.6 read and fixed the area, Opus 5.6 reviewed it. The stricter tests were
+checked by breaking the code they watch. The standards review found no MUST rule broken in the new lines.
+
+---
+
 ## 2026-12-23 — The setup script reaches the sign-ins (#344)
 
 **Built:** `bootstrap-dev.ps1` no longer stops on a machine that is not signed in to GitHub, Azure or azd, which is every

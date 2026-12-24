@@ -5,10 +5,10 @@ golden test, #105), its cost as a decimal string, the lifecycle a client sees, a
 statuses. The trace itself (every Turn, model call, tool call and event field, the NUL replacement,
 the totals and the unknown-cost rule) is tested at the Game repository port, in
 ``test_game_repository_contract.py`` and ``test_game_read_model_postgres.py`` (#105). The Turn rules
-(Illegal move attempts and Forfeits, Malformed tool calls, skipped calls, reminders, transient
-failures, aborts) are tested at the ``play_turn`` seam in ``test_turn_rules.py``. Games under
-Harness versions with other Tools or the ``text`` protocol are in
-``test_games_with_harness_settings_api.py``.
+(Illegal move attempts and Forfeits, Malformed tool calls, skipped calls, reminders) are tested at
+the ``play_turn`` seam in ``test_turn_rules.py``, transient failures and aborts in
+``test_turn_infrastructure_events.py``. Games under Harness versions with other Tools or the
+``text`` protocol are in ``test_games_with_harness_settings_api.py``.
 
 Each test starts a Game with ``POST /api/games`` (it is queued; the app's worker plays it, #66),
 waits until the Game is over, and reads it back with ``GET /api/games/{id}``. The fake Model is

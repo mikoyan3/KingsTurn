@@ -112,7 +112,7 @@ def test_a_system_sentence_ends_the_system_prompt() -> None:
 
 
 def test_a_move_without_text_beside_it_has_no_explanation() -> None:
-    run, _ = trial([submit_move("e4")])
+    run, _ = trial([submit_move("e4")], variants=(BASELINE,))
 
     [turn] = run.turns
     assert turn.message_with_move is None
