@@ -6,17 +6,12 @@ import { latestEvaluationSet, olderEvaluationSet } from '@/test/fixtures/evaluat
 import { AFTER_E5, recordedGame } from '@/test/fixtures/game.ts'
 import { problem } from '@/test/fixtures/problems.ts'
 import { recordRequests, server } from '@/test/server.ts'
-import { openDetails, openGame, serveGame } from './viewerTesting.tsx'
+import { openDetails, openGame, preloadViewer, serveGame } from './testHelpers.tsx'
 
 // What the Game viewer shows of the Referee's Evaluations outside the verdict
 // (GameViewerVerdict.test.tsx): the class marks, the graph, the best move and the Game summary.
 
-// Load the Game viewer and the verdict's chart up front (#270): the chart sits behind its own
-// `lazy()`, so preloading the feature alone left the first test that draws it transforming
-// Recharts inside its `findBy…` budget, which a busy full run overran.
-beforeAll(() =>
-  Promise.all([import('@/features/games'), import('./components/WinningChancesGraph.tsx')]),
-)
+beforeAll(preloadViewer)
 
 /** Opens the drawer and its closed "Game summary", and returns the summary. */
 async function openSummary(user = userEvent.setup()) {

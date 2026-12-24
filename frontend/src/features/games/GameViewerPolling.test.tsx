@@ -7,16 +7,11 @@ import { recordedGame, toolCall } from '@/test/fixtures/game.ts'
 import { nth } from '@/test/nth.ts'
 import { server } from '@/test/server.ts'
 import { GAME_POLL_INTERVAL_MS } from './api/games.ts'
-import { openDetails, openGame, serveGame } from './viewerTesting.tsx'
+import { openDetails, openGame, preloadViewer, serveGame } from './testHelpers.tsx'
 
 // How the Game viewer follows a Game while it can still change, and when it stops asking.
 
-// Load the Game viewer and the verdict's chart up front (#270): the chart sits behind its own
-// `lazy()`, so preloading the feature alone left the first test that draws it transforming
-// Recharts inside its `findBy…` budget, which a busy full run overran.
-beforeAll(() =>
-  Promise.all([import('@/features/games'), import('./components/WinningChancesGraph.tsx')]),
-)
+beforeAll(preloadViewer)
 
 describe('Game viewer polling', () => {
   /**

@@ -1,8 +1,6 @@
-import { QueryClient } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw/http'
 import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { App } from '@/app/App.tsx'
 import type { GameResponse as Game, TurnResponse as Turn } from '@/shared/api/contract.ts'
 import { GAME_POLL_INTERVAL_MS } from './api/games.ts'
 import { PHASE_MS } from './playback.ts'
@@ -17,6 +15,7 @@ import {
 import { setPrefersReducedMotion } from '@/test/matchMedia.ts'
 import { nth } from '@/test/nth.ts'
 import { server } from '@/test/server.ts'
+import { openGame } from './testHelpers.tsx'
 
 // Paced playback (#209). Every timer here is fake: the viewer's phases run on `setTimeout` and the
 // polling on `setInterval`, so time only passes when a test says so.
@@ -61,9 +60,8 @@ function serveSnapshots(...snapshots: Game[]) {
 }
 
 /** Opens the Game and waits, a fake millisecond at a time, until its board is on screen. */
-async function openGame() {
-  window.history.pushState({}, '', `/games/${recordedGame.id}`)
-  render(<App queryClient={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
+async function openBoard() {
+  openGame()
   await vi.waitFor(() => screen.getByRole('figure', { name: 'Board' }), {
     interval: 1,
     timeout: 5000,
@@ -139,7 +137,7 @@ const stopped = () => screen.queryByRole('button', { name: 'Play' }) !== null
 describe('Game viewer playback', () => {
   it('plays Moves that arrive in the same poll one at a time, in order', async () => {
     serveSnapshots(runningAfter(1), runningAfter(3))
-    await openGame()
+    await openBoard()
     expect(boardFen()).toBe(AFTER_E4)
 
     await pollUntil(3)
@@ -150,7 +148,7 @@ describe('Game viewer playback', () => {
 
   it('takes at least 2 seconds for a Turn at 1×', async () => {
     serveSnapshots(runningAfter(1), runningAfter(3))
-    await openGame()
+    await openBoard()
 
     await pollUntil(3)
     const { thinkingStarts } = await watch(15_000)
@@ -164,7 +162,7 @@ describe('Game viewer playback', () => {
 
   it('shortens a Turn at 2× and 4×', async () => {
     serveSnapshots(recordedGame)
-    await openGame()
+    await openBoard()
     const speed = () => screen.getByRole('button', { name: /^Speed/ })
     /** Replays the finished Game from the start and returns how long its first Turn took. */
     const firstTurnLength = async () => {
@@ -191,7 +189,7 @@ describe('Game viewer playback', () => {
 
   it('draws an Illegal move attempt in red during its step only', async () => {
     serveSnapshots(recordedGame)
-    await openGame()
+    await openBoard()
     fireEvent.click(screen.getByRole('button', { name: 'Play' }))
     const board = screen.getByRole('figure', { name: 'Board' })
 
@@ -209,7 +207,7 @@ describe('Game viewer playback', () => {
 
   it('lists the replayed Turn’s tool calls step by step under its thinking status', async () => {
     serveSnapshots(recordedGame)
-    await openGame()
+    await openBoard()
     fireEvent.click(screen.getByRole('button', { name: 'Play' }))
     await elapse(1)
 
@@ -233,7 +231,7 @@ describe('Game viewer playback', () => {
       })),
     }
     serveSnapshots({ ...recordedGame, turns: [spoken, ...recordedGame.turns.slice(1)] })
-    await openGame()
+    await openBoard()
     fireEvent.click(screen.getByRole('button', { name: 'Play' }))
     await elapse(1)
     const status = () => thinkingIn('GPT baseline (White)')
@@ -258,7 +256,7 @@ describe('Game viewer playback', () => {
 
   it('pauses, showing the Turn complete, and resumes', async () => {
     serveSnapshots(runningAfter(1), runningAfter(3))
-    await openGame()
+    await openBoard()
     await pollUntil(3)
     await elapse(1)
     expect(thinking()).toBe('Claude baseline (Black)')
@@ -276,7 +274,7 @@ describe('Game viewer playback', () => {
 
   it('pauses on the Turn before when stepping back with ← while a Turn plays', async () => {
     serveSnapshots(runningAfter(1), runningAfter(3))
-    await openGame()
+    await openBoard()
     await pollUntil(3)
     await elapse(PHASE_MS.thinking)
 
@@ -290,7 +288,7 @@ describe('Game viewer playback', () => {
 
   it('steps to the next Turn with the button, pausing there', async () => {
     serveSnapshots(runningAfter(1), runningAfter(3))
-    await openGame()
+    await openBoard()
     await pollUntil(3)
     await elapse(1)
 
@@ -306,7 +304,7 @@ describe('Game viewer playback', () => {
 
   it('pauses when a Turn is chosen from the strip', async () => {
     serveSnapshots(runningAfter(1), runningAfter(3))
-    await openGame()
+    await openBoard()
     await pollUntil(3)
     await elapse(1)
 
@@ -318,7 +316,7 @@ describe('Game viewer playback', () => {
 
   it('says how many Turns it is behind, and jumps to live', async () => {
     serveSnapshots(runningAfter(1), runningAfter(3))
-    await openGame()
+    await openBoard()
     expect(screen.getByText('Live')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Jump to live' })).toBeDisabled()
 
@@ -337,7 +335,7 @@ describe('Game viewer playback', () => {
 
   it('opens a finished Game at its end, paused, and replays it from the start', async () => {
     serveSnapshots(recordedGame)
-    await openGame()
+    await openBoard()
     expect(boardFen()).toBe(AFTER_NF3)
     fireEvent.click(screen.getByRole('button', { name: 'Show every turn' }))
     expect(screen.getByRole('button', { name: /^2… Forfeit:/ })).toHaveAttribute(
@@ -354,7 +352,7 @@ describe('Game viewer playback', () => {
 
   it('keeps the strip while the last Turns of an ended Game play, then gives its place to the verdict', async () => {
     serveSnapshots(runningAfter(2), recordedGame)
-    await openGame()
+    await openBoard()
     await pollUntil(4)
     expect(thinking()).toBe('GPT baseline (White)')
     expect(screen.queryByText('The referee is reviewing the game')).not.toBeInTheDocument()
@@ -369,7 +367,7 @@ describe('Game viewer playback', () => {
     // Every other test runs with reduced motion, so only this one plays a Move the animated way.
     setPrefersReducedMotion(false)
     serveSnapshots(recordedGame)
-    await openGame()
+    await openBoard()
     const board = screen.getByRole('figure', { name: 'Board' })
     /** The piece the board draws on `square` (`wP`), or `null`: its picture, not its caption. */
     const pieceOn = (square: string) =>
@@ -386,7 +384,7 @@ describe('Game viewer playback', () => {
 
   it('shows the real thinking time of a Turn', async () => {
     serveSnapshots(recordedGame)
-    await openGame()
+    await openBoard()
 
     fireEvent.click(screen.getByRole('button', { name: 'Show every turn' }))
     fireEvent.click(screen.getByRole('button', { name: /^1\. e4:/ }))
@@ -398,7 +396,7 @@ describe('Game viewer playback', () => {
 
   it('ends a forfeited Turn in a bold last step instead of a Move', async () => {
     serveSnapshots(recordedGame)
-    await openGame()
+    await openBoard()
 
     const black = within(screen.getByRole('region', { name: 'Claude baseline (Black)' }))
     expect(black.getByText('Move 2, thought for 1.8 s')).toBeVisible()
@@ -408,7 +406,7 @@ describe('Game viewer playback', () => {
   it('ends an aborted Turn in a bold last step instead of a Move', async () => {
     const aborted: Turn = { ...recordedTurn(0), outcome: 'aborted', move_uci: null, move_san: null }
     serveSnapshots({ ...recordedGame, status: 'aborted', result: null, turns: [aborted] })
-    await openGame()
+    await openBoard()
 
     expect(
       screen.getByText('Aborted by an infrastructure failure, so the game ended without a result'),

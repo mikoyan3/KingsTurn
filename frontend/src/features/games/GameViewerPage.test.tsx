@@ -16,17 +16,12 @@ import {
 import { problem } from '@/test/fixtures/problems.ts'
 import { nth } from '@/test/nth.ts'
 import { server } from '@/test/server.ts'
-import { openDetails, openGame, serveGame } from './viewerTesting.tsx'
+import { openDetails, openGame, preloadViewer, serveGame } from './testHelpers.tsx'
 
 // The Game viewer's page: the Game it shows, the move list and the board, how each Agent decided,
 // and the trace of a Turn. Its other parts have test files of their own (GameViewer….test.tsx).
 
-// Load the Game viewer and the verdict's chart up front (#270): the chart sits behind its own
-// `lazy()`, so preloading the feature alone left the first test that draws it transforming
-// Recharts inside its `findBy…` budget, which a busy full run overran.
-beforeAll(() =>
-  Promise.all([import('@/features/games'), import('./components/WinningChancesGraph.tsx')]),
-)
+beforeAll(preloadViewer)
 
 describe('Game viewer', () => {
   it('shows who played, the move list, and the final position', async () => {

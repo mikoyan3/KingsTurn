@@ -50,9 +50,11 @@ export function SidePanel({
         <ThinkingStatus
           ply={replayed.ply}
           colour={colour}
-          words={shown.words ? turnWords(replayed, asksForExplanation(game, replayed.color)) : []}
-          toolCalls={replayed.tool_calls.slice(0, shown.steps)}
-          realMs={shown.words ? thinkingMs(replayed) : undefined}
+          words={
+            shown.showsWords ? turnWords(replayed, asksForExplanation(game, replayed.color)) : []
+          }
+          toolCalls={replayed.tool_calls.slice(0, shown.stepCount)}
+          realMs={shown.showsWords ? thinkingMs(replayed) : undefined}
         />
       ) : current ? (
         <ThinkingStatus ply={nextPly} colour={colour} toolCalls={current.toolCalls} />
@@ -69,15 +71,15 @@ export function SidePanel({
  * What is on screen of a Turn being played: its tool calls one step at a time, then all of them,
  * with the Model's words, for its reason.
  */
-function shownWhilePlayed(phase: Phase): Readonly<{ steps: number; words: boolean }> {
+function shownWhilePlayed(phase: Phase): Readonly<{ stepCount: number; showsWords: boolean }> {
   switch (phase.kind) {
     case 'step':
-      return { steps: phase.shown, words: false }
+      return { stepCount: phase.shown, showsWords: false }
     case 'reason':
-      return { steps: Number.POSITIVE_INFINITY, words: true }
+      return { stepCount: Number.POSITIVE_INFINITY, showsWords: true }
     case 'thinking':
     case 'move':
     case 'complete':
-      return { steps: 0, words: false }
+      return { stepCount: 0, showsWords: false }
   }
 }
