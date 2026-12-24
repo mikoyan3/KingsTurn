@@ -1,4 +1,4 @@
-"""API requests never block a Game in progress (#148, audit PY-9, seam 1).
+"""API requests never block a Game in progress (#148, audit PY-9).
 
 The Game worker shares the API's event loop. A request that did synchronous database work on that
 loop would stall the worker, and so the Game it plays, for as long as the database call takes.
@@ -38,14 +38,13 @@ from kingsturn.adapters.persistence.seed import seed_slice_one
 from known_games import FOOLS_MATE, FOOLS_MATE_LINES
 from worker_polls import POLL_TIMEOUT_SECONDS
 
-TIMEOUT_SECONDS = POLL_TIMEOUT_SECONDS
 POLLS_WHILE_HELD = 3
 
 
 class Gated:
     """Wraps a repository; one method waits, wherever it is called from, until ``release()``."""
 
-    def __init__(self, inner: Any, method: str) -> None:
+    def __init__(self, inner: object, method: str) -> None:
         self._inner = inner
         self._method = method
         self.arrived = threading.Event()
@@ -61,7 +60,7 @@ class Gated:
 
         def gated(*args: Any, **kwargs: Any) -> Any:
             self.arrived.set()
-            assert self._released.wait(2 * TIMEOUT_SECONDS), "never released"
+            assert self._released.wait(2 * POLL_TIMEOUT_SECONDS), "never released"
             return attribute(*args, **kwargs)
 
         return gated
@@ -82,7 +81,7 @@ def api(database: Database, model: FakeModelClient) -> Iterator[AppClient]:
         yield client
 
 
-def gate(api: AppClient, provider: Callable[..., Any], inner: Any, method: str) -> Gated:
+def gate(api: AppClient, provider: Callable[..., object], inner: object, method: str) -> Gated:
     """Serve the routes that ask ``provider`` a gated ``inner`` whose ``method`` waits."""
     gated = Gated(inner, method)
     api.fastapi.dependency_overrides[provider] = lambda: gated
@@ -90,18 +89,18 @@ def gate(api: AppClient, provider: Callable[..., Any], inner: Any, method: str) 
 
 
 def assert_worker_polls_while_held[R](
-    api: AppClient, gate: Gated, send: Callable[[AppClient], R]
+    api: AppClient, held: Gated, send: Callable[[AppClient], R]
 ) -> R:
-    """Send a request that ``gate`` holds; return its response once the worker polled meanwhile."""
+    """Send a request that ``held`` holds; return its response once the worker polled meanwhile."""
     responses: list[R] = []
     request = threading.Thread(target=lambda: responses.append(send(api)))
     request.start()
     try:
-        assert gate.arrived.wait(TIMEOUT_SECONDS), "the request never reached the repository"
+        assert held.arrived.wait(POLL_TIMEOUT_SECONDS), "the request never reached the repository"
         assert api.polls.wait_for_more(POLLS_WHILE_HELD), "the worker stopped polling while held"
     finally:
-        gate.release()
-        request.join(TIMEOUT_SECONDS)
+        held.release()
+        request.join(POLL_TIMEOUT_SECONDS)
     [response] = responses
     return response
 

@@ -1017,7 +1017,9 @@ fake Model client. Nothing in the Agent loop, the Game runner or the HTTP adapte
   (`test_turn_rules.py`: the scripted fake Model client and the real in-process MCP tool server, no
   PostgreSQL, no HTTP, no worker; each test plays one Turn with an Agent built in the test); the
   Game runner and worker lifecycle on an in-memory `GameRepository` (`in_memory_games.py`, test
-  support) with no database (`test_game_runner.py`, `test_game_worker.py`); the Game repository port
+  support) with no database (`test_game_runner.py`, `test_game_worker.py`, and for the stale-Game
+  sweep `test_sweep_aborts_orphaned_games.py` and `test_sweep_finishes_decided_games.py`); the Game
+  repository port
   as one contract suite that runs against both that in-memory adapter and PostgreSQL
   (`test_game_repository_contract.py`), with the PostgreSQL-only guarantees (SKIP LOCKED claims, the
   row lock against a sweep) in `test_game_repository_postgres.py`. The Game read model is round-tripped

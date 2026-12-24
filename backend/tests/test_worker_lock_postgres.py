@@ -8,6 +8,9 @@ from sqlalchemy import text
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.worker_lock import SqlWorkerLock
 
+BACKEND_EXIT_TIMEOUT_MS = 5000
+"""How long PostgreSQL waits for a killed backend to be gone, and with it its lock."""
+
 
 @pytest.fixture
 def first(database: Database) -> Iterator[SqlWorkerLock]:
@@ -27,9 +30,11 @@ def _kill_the_holders_connection(database: Database) -> None:
     with database.engine.begin() as connection:
         killed = connection.execute(
             text(
-                "SELECT pg_terminate_backend(pid, 5000) FROM pg_locks WHERE locktype = 'advisory' "
+                "SELECT pg_terminate_backend(pid, :timeout_ms) FROM pg_locks "
+                "WHERE locktype = 'advisory' "
                 "AND database = (SELECT oid FROM pg_database WHERE datname = current_database())"
-            )
+            ),
+            {"timeout_ms": BACKEND_EXIT_TIMEOUT_MS},
         ).all()
     assert len(killed) == 1
 
@@ -37,7 +42,15 @@ def _kill_the_holders_connection(database: Database) -> None:
 def test_only_one_worker_holds_the_lock(first: SqlWorkerLock, second: SqlWorkerLock) -> None:
     assert first.hold()
     assert not second.hold()
-    assert first.hold(), "the holder keeps it when it asks again"
+
+
+def test_the_holder_keeps_the_lock_when_it_asks_again(
+    first: SqlWorkerLock, second: SqlWorkerLock
+) -> None:
+    assert first.hold()
+
+    assert first.hold()
+    assert not second.hold()
 
 
 def test_a_released_lock_can_be_taken(first: SqlWorkerLock, second: SqlWorkerLock) -> None:

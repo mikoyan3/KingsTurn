@@ -1,5 +1,8 @@
 """An in-memory ``GameRepository``: test support, never shipped (#97).
 
+The Game, Game queue, spend and Evaluation ports are one class, and so one long module, because
+they all answer from the same stored Games under one lock.
+
 It mirrors the observable behaviour of the PostgreSQL adapter: claims take the oldest queued Game
 first (ties broken by the order they were queued, as the SQL ``ORDER BY`` does), and every write
 to a Game that is not ``running`` raises ``GameNoLongerRunning`` and stores nothing.
@@ -43,10 +46,15 @@ from kingsturn.domain.chess_rules import Termination
 from kingsturn.domain.evaluations import EvaluationSet
 from kingsturn.domain.games import DecidedEnding, GameEnding, GameSeats, GameStatus
 from kingsturn.domain.harness import Agent, ToolCallProtocol
-from kingsturn.domain.turns import ForfeitReason, TurnRecord
+from kingsturn.domain.turns import (
+    ForfeitReason,
+    InfrastructureEvent,
+    ModelCallRecord,
+    TurnRecord,
+)
 
 
-@dataclass
+@dataclass(slots=True)
 class StoredGame:
     """A Game as stored, with the attributes the PostgreSQL ``GameRow`` offers to tests."""
 
@@ -101,7 +109,6 @@ class InMemoryGameRepository:
                     seats.white,
                     seats.black,
                     seats.start_fen,
-                    GameStatus.QUEUED,
                     queued_at,
                     seed=seats.seed,
                 )
@@ -293,8 +300,7 @@ class InMemoryGameRepository:
         white: Agent,
         black: Agent,
         start_fen: str,
-        status: GameStatus,
-        started_at: datetime,
+        queued_at: datetime,
         seed: int | None = None,
     ) -> UUID:
         game_id = uuid4()
@@ -305,8 +311,8 @@ class InMemoryGameRepository:
                 white=white,
                 black=black,
                 start_fen=start_fen,
-                status=status,
-                started_at=started_at,
+                status=GameStatus.QUEUED,
+                started_at=queued_at,
                 queue_number=next(self._queue_numbers),
                 seed=seed,
             )
@@ -428,40 +434,46 @@ def _turn_read_model(turn: TurnRecord, protocol: ToolCallProtocol) -> TurnReadMo
         input_tokens=turn.input_tokens,
         output_tokens=turn.output_tokens,
         reasoning_tokens=turn.reasoning_tokens,
-        model_calls=tuple(
-            ModelCallReadModel(
-                sequence=c.sequence,
-                raw_request=c.raw_request,
-                raw_response=c.raw_response,
-                input_tokens=c.input_tokens,
-                output_tokens=c.output_tokens,
-                reasoning_tokens=c.reasoning_tokens,
-                latency_ms=c.latency_ms,
-                retries=c.retries,
-                finish_reason=c.finish_reason,
-                nul_replaced=False,
-                cost_usd=c.cost_usd,
-                price_table_version=c.price_table_version,
-                reply_text=reply_texts(c.raw_response, protocol).reply,
-                reasoning_text=reply_texts(c.raw_response, protocol).reasoning,
-            )
-            for c in calls
-        ),
+        model_calls=tuple(_model_call_read_model(c, protocol) for c in calls),
         tool_calls=_turn_read_model_tool_calls(turn),
         infrastructure_events=tuple(
-            InfrastructureEventReadModel(
-                sequence=number,
-                model_call_sequence=e.model_call_sequence,
-                kind=e.kind,
-                message=e.message,
-                status_code=e.status_code,
-                retry_after_seconds=e.retry_after_seconds,
-                latency_ms=e.latency_ms,
-                possibly_billed=e.possibly_billed,
-                raw_request=e.raw_request,
-                raw_response=e.raw_response,
-                nul_replaced=False,
-            )
+            _event_read_model(number, e)
             for number, e in enumerate(turn.infrastructure_events, start=1)
         ),
+    )
+
+
+def _model_call_read_model(call: ModelCallRecord, protocol: ToolCallProtocol) -> ModelCallReadModel:
+    words = reply_texts(call.raw_response, protocol)
+    return ModelCallReadModel(
+        sequence=call.sequence,
+        raw_request=call.raw_request,
+        raw_response=call.raw_response,
+        input_tokens=call.input_tokens,
+        output_tokens=call.output_tokens,
+        reasoning_tokens=call.reasoning_tokens,
+        latency_ms=call.latency_ms,
+        retries=call.retries,
+        finish_reason=call.finish_reason,
+        nul_replaced=False,
+        cost_usd=call.cost_usd,
+        price_table_version=call.price_table_version,
+        reply_text=words.reply,
+        reasoning_text=words.reasoning,
+    )
+
+
+def _event_read_model(sequence: int, event: InfrastructureEvent) -> InfrastructureEventReadModel:
+    return InfrastructureEventReadModel(
+        sequence=sequence,
+        model_call_sequence=event.model_call_sequence,
+        kind=event.kind,
+        message=event.message,
+        status_code=event.status_code,
+        retry_after_seconds=event.retry_after_seconds,
+        latency_ms=event.latency_ms,
+        possibly_billed=event.possibly_billed,
+        raw_request=event.raw_request,
+        raw_response=event.raw_response,
+        nul_replaced=False,
     )

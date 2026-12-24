@@ -101,6 +101,16 @@ def test_an_evaluation_records_its_referee_settings_engine_and_metric_definition
 def test_the_referee_searches_with_the_settings_it_is_given(played: Played) -> None:
     game_id = played.game(FOOLS_MATE_UCI)
     referee = FakeReferee(FOOLS_MATE_LINES)
+    given = RefereeSettings(nodes=20_000, hash_mb=16)
+
+    asyncio.run(played.evaluator(referee).evaluate(game_id, given))
+
+    assert {settings for _, settings in referee.analysed} == {given}
+
+
+def test_the_referee_searches_with_referee_settings_v1_when_none_are_given(played: Played) -> None:
+    game_id = played.game(FOOLS_MATE_UCI)
+    referee = FakeReferee(FOOLS_MATE_LINES)
 
     asyncio.run(played.evaluator(referee).evaluate(game_id))
 

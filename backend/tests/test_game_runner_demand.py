@@ -72,7 +72,10 @@ def test_no_runner_is_wanted_once_every_game_is_over(demand: RunnerDemand) -> No
     assert demand.wanted() == 0
 
 
-def test_a_running_game_wants_a_runner_so_an_orphan_is_swept(demand: RunnerDemand) -> None:
+def test_a_running_game_wants_a_runner_even_while_the_queue_is_stopped(
+    demand: RunnerDemand,
+) -> None:
+    # So that an orphan is swept.
     demand.add_running_game()
     demand.queue.stop_after_current()
 
