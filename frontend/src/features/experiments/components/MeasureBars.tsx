@@ -17,12 +17,15 @@ interface Measure {
    * values, but never below `scale`, so that a tiny gap (0.1 against 0) does not fill the bar.
    */
   readonly scale: number
-  readonly fixed: boolean
+  readonly isFixed: boolean
 }
 
 const percent = (value: number): string => `${value.toFixed(0)}%`
 
-/** The measures of play that tell why one Agent is ahead (§33.11), in Final mix's order. */
+/**
+ * The measures of play that tell why one Agent is ahead, in Final mix's order (research design
+ * §33.11).
+ */
 const MEASURES: readonly Measure[] = [
   {
     key: 'accuracy',
@@ -30,7 +33,7 @@ const MEASURES: readonly Measure[] = [
     value: (row) => row.accuracy,
     format: percent,
     scale: 100,
-    fixed: true,
+    isFixed: true,
   },
   {
     key: 'best-or-great',
@@ -38,12 +41,12 @@ const MEASURES: readonly Measure[] = [
     value: bestOrGreatShare,
     format: percent,
     scale: 100,
-    fixed: true,
+    isFixed: true,
   },
   {
     key: 'illegal',
     scale: 10,
-    fixed: false,
+    isFixed: false,
     label: (
       <>
         {/* Above the link that covers the tile, so the term can be read. */}
@@ -59,8 +62,8 @@ const MEASURES: readonly Measure[] = [
   {
     key: 'time',
     scale: 1,
-    fixed: false,
-    // The API measures time per Turn; a Turn ends in one Move (§33.11).
+    isFixed: false,
+    // The API measures time per Turn; a Turn ends in one Move (research design §33.11).
     label: 'Average thinking time per move',
     value: (row) => (row.latency_per_turn_ms === null ? null : row.latency_per_turn_ms / 1000),
     format: (value) => `${value.toFixed(1)} s`,
@@ -85,7 +88,7 @@ export function MeasureBars({
       <ul aria-label="Measures" className="flex flex-col">
         {MEASURES.map((measure) => {
           const values = [measure.value(left.row), measure.value(right.row)] as const
-          const scale = measure.fixed
+          const scale = measure.isFixed
             ? measure.scale
             : Math.max(measure.scale, values[0] ?? 0, values[1] ?? 0)
           return (

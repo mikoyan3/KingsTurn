@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 import type { Experiment, ExperimentResults } from '../api.ts'
 import { recordBetween } from '../findings.ts'
 import { CountedMatchScore } from '../countedScore.tsx'
+import { gamesIn } from '../resultsFormat.ts'
 import {
   SCOREBOARD_SCORE_CLASS,
   Scoreboard,
@@ -21,13 +22,13 @@ type Agent = Experiment['agents'][number]
 export function ExperimentScoreboard({
   first,
   second,
-  played,
+  hasPlayed,
   results,
 }: Readonly<{
   first: Agent
   second: Agent
   /** Whether any Game has finished: before that the results are not read. */
-  played: boolean
+  hasPlayed: boolean
   results: UseQueryResult<ExperimentResults>
 }>): ReactElement {
   const side = (agent: Agent): ScoreboardSide => {
@@ -46,7 +47,7 @@ export function ExperimentScoreboard({
   }
   return (
     <Scoreboard left={side(first)} right={side(second)}>
-      <Score first={first} second={second} played={played} results={results} />
+      <Score first={first} second={second} hasPlayed={hasPlayed} results={results} />
     </Scoreboard>
   )
 }
@@ -54,17 +55,17 @@ export function ExperimentScoreboard({
 function Score({
   first,
   second,
-  played,
+  hasPlayed,
   results,
 }: Readonly<{
   first: Agent
   second: Agent
   /** Whether any Game has finished: before that the results are not read. */
-  played: boolean
+  hasPlayed: boolean
   results: UseQueryResult<ExperimentResults>
 }>): ReactElement {
   const noScore = <p className="text-sm text-muted-foreground">No score between them yet</p>
-  if (!played) return noScore
+  if (!hasPlayed) return noScore
   if (!results.data) {
     return (
       <p className="text-xs text-muted-foreground">
@@ -74,7 +75,7 @@ function Score({
   }
   const record = recordBetween(results.data, first.id, second.id)
   if (!record) return noScore
-  const games = record.wins + record.draws + record.losses
+  const games = gamesIn(record)
   return (
     <>
       <CountedMatchScore record={record} className={SCOREBOARD_SCORE_CLASS} />

@@ -1,7 +1,7 @@
 /** The Accuracy of every judged Game of an Experiment, per Agent (#218). */
 import type { AgentRow } from './agentRows.ts'
 import type { Experiment, ExperimentGame } from './api.ts'
-import { accuracyOf, agentOn, matchGames } from './miniMatches.ts'
+import { accuracyOf, agentOn, matchGames, otherSide } from './miniMatches.ts'
 import { formatDecimal } from './resultsFormat.ts'
 
 /** One Agent's Accuracy in one Game. */
@@ -30,7 +30,7 @@ export function agentAccuracies(
       const accuracy = accuracyOf(matchGame, side)
       if (accuracy === null) return []
       const agent = agentOn(matchGame, side)
-      const opponent = agentOn(matchGame, side === 'white' ? 'black' : 'white')
+      const opponent = agentOn(matchGame, otherSide(side))
       const { game, number } = matchGame
       const label =
         `Game ${String(number)}: ${agent.name} ${formatDecimal(accuracy, 1)}, ` +

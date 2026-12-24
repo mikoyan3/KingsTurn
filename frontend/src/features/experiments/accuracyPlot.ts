@@ -37,15 +37,15 @@ export interface AccuracyPlot {
   readonly names: readonly string[]
   readonly rowHeight: number
   readonly height: number
-  readonly domain: [number, number]
+  readonly domain: readonly [number, number]
   readonly ticks: readonly number[]
   readonly dots: readonly Dot[]
   readonly averages: readonly Average[]
 }
 
 export function accuracyPlot(accuracies: readonly AgentAccuracies[]): AccuracyPlot {
-  const all = accuracies.flatMap(({ games }) => games.map(({ accuracy }) => accuracy))
-  const from = Math.min(Math.floor(Math.min(...all) / TICK) * TICK, BEST - MIN_SPAN)
+  const allAccuracies = accuracies.flatMap(({ games }) => games.map(({ accuracy }) => accuracy))
+  const from = Math.min(Math.floor(Math.min(...allAccuracies) / TICK) * TICK, BEST - MIN_SPAN)
   const step = BEST - from >= WIDE_SPAN ? 2 * TICK : TICK
   const rowHeight = rowHeightOf(accuracies.length)
   const halfHeight = rowHeight / 2 - MARK_OFFSET_PX
@@ -101,8 +101,8 @@ function spread(xs: readonly number[], size: number, limit: number): number[] {
 /** One row per judged Game, one column per Agent, then each Agent's Accuracy over all its Moves. */
 export function accuracyTable(accuracies: readonly AgentAccuracies[]): {
   rowLabel: string
-  columns: string[]
-  rows: { header: string; cells: string[] }[]
+  columns: readonly string[]
+  rows: readonly { header: string; cells: readonly string[] }[]
 } {
   const numbers = new Map(
     accuracies.flatMap(({ games }) => games.map(({ gameId, number }) => [gameId, number])),

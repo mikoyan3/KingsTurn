@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { judgedGames, type AgentAccuracies } from '../accuracies.ts'
 import { FEW_GAMES } from '../findings.ts'
 import { formatDecimal } from '../resultsFormat.ts'
+import { ColourDot } from './AgentMark.tsx'
 
 const TITLE_ID = 'accuracy-numbers-title'
 
@@ -26,11 +27,7 @@ export function AccuracyNumbers({
           {accuracies.map(({ row, name, colour, games }) => (
             <li key={row.agent.id} aria-label={name} className="flex flex-col gap-1.5">
               <div className="flex items-baseline gap-2">
-                <span
-                  aria-hidden="true"
-                  className="size-2.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: colour }}
-                />
+                <ColourDot colour={colour} />
                 <span className="min-w-0 flex-1 text-sm wrap-anywhere">{name}</span>
                 <span className="shrink-0 text-sm text-muted-foreground">
                   {'Accuracy '}
@@ -40,10 +37,10 @@ export function AccuracyNumbers({
                 </span>
               </div>
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm tabular-nums">
-                {games.map(({ gameId, number, accuracy }, index) => (
+                {games.map(({ gameId, number, accuracy, label }) => (
                   <Link
-                    // An Agent that plays itself has the same Game twice.
-                    key={`${gameId}-${String(index)}`}
+                    // Not the Game's id: an Agent that plays itself has the same Game twice.
+                    key={label}
                     to={`/games/${gameId}`}
                     className="rounded-sm underline underline-offset-4 outline-none focus-outline"
                   >

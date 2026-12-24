@@ -1,6 +1,8 @@
 /** The pieces of a position, read from its FEN for the position thumbnails (ADR-0014 amendment). */
 
 const FILES = 'abcdefgh'
+/** Ranks on a board, and squares in each. */
+export const BOARD_SIZE = FILES.length
 
 /** One piece of a position: its FEN letter (`P` White pawn, `k` Black king) and its place. */
 export interface PlacedPiece {
@@ -21,18 +23,18 @@ const PIECE_LETTER = /^[pnbrqkPNBRQK]$/
  */
 export function piecesOf(fen: string): readonly PlacedPiece[] {
   const ranks = (fen.split(' ')[0] ?? '').split('/')
-  if (ranks.length !== 8) return []
+  if (ranks.length !== BOARD_SIZE) return []
   const pieces: PlacedPiece[] = []
   for (const [y, rank] of ranks.entries()) {
     let x = 0
     for (const char of rank) {
       if (/^[1-8]$/.test(char)) x += Number(char)
       else if (PIECE_LETTER.test(char)) {
-        pieces.push({ letter: char, x, y, square: `${FILES.charAt(x)}${String(8 - y)}` })
+        pieces.push({ letter: char, x, y, square: `${FILES.charAt(x)}${String(BOARD_SIZE - y)}` })
         x += 1
       } else return []
     }
-    if (x !== 8) return []
+    if (x !== BOARD_SIZE) return []
   }
   return pieces
 }

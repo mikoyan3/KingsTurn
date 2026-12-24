@@ -10,11 +10,16 @@ export function AgentMark({
   agent: Readonly<{ id: string; model: string }>
   agents: Experiment['agents']
 }>): ReactElement {
+  return <ColourDot colour={agentColour(agent, agents)} />
+}
+
+/** {@link AgentMark} where the Agent's colour is already at hand. */
+export function ColourDot({ colour }: Readonly<{ colour: string }>): ReactElement {
   return (
     <span
       aria-hidden="true"
       className="inline-block size-2.5 shrink-0 rounded-full"
-      style={{ backgroundColor: agentColour(agent, agents) }}
+      style={{ backgroundColor: colour }}
     />
   )
 }

@@ -1,5 +1,6 @@
 import {
   keepPreviousData,
+  queryOptions,
   useMutation,
   useQuery,
   useQueryClient,
@@ -101,22 +102,22 @@ export function useExperiment(experimentId: string): UseQueryResult<Experiment> 
 
 /**
  * The Experiment's Games, in the order the worker plays them. Re-read every
- * {@link EXPERIMENT_POLL_MS} while `live` (the Experiment is `active`), so statuses and results
+ * {@link EXPERIMENT_POLL_MS} while `isLive` (the Experiment is `active`), so statuses and results
  * follow the worker; then every {@link RESULTS_POLL_MS} while a finished Game awaits the Referee,
  * whose judgement the list carries (#217). Otherwise only on window focus, so the scale-to-zero API
- * can sleep. `live` is part of the key, so the list is read once more when the last Game ends, as the
- * cost is.
+ * can sleep. `isLive` is part of the key, so the list is read once more when the last Game ends, as
+ * the cost is.
  */
 export function useExperimentGames(
   experimentId: string,
-  live: boolean,
+  isLive: boolean,
 ): UseQueryResult<readonly ExperimentGame[]> {
   return useQuery({
-    queryKey: [...EXPERIMENTS_KEY, experimentId, 'games', live],
+    queryKey: [...EXPERIMENTS_KEY, experimentId, 'games', isLive],
     queryFn: ({ signal }) =>
       getJson(`${experimentPath(experimentId)}/games`, zExperimentGames, signal),
     refetchInterval: ({ state }) => {
-      if (live) return EXPERIMENT_POLL_MS
+      if (isLive) return EXPERIMENT_POLL_MS
       return state.data?.some(awaitsReferee) ? RESULTS_POLL_MS : false
     },
     placeholderData: keepPreviousData,
@@ -135,18 +136,30 @@ export function awaitsReferee({ status, winning_chances }: ExperimentGame): bool
 export const RESULTS_POLL_MS = 10_000
 
 /**
- * The Experiment's leaderboard and head-to-head records (`GET /api/experiments/{id}/results`, #31),
- * computed from its finished Games, so not asked for before there is one. Their number is part of
- * the key: the results are read again when another Game has finished, and the last ones stay shown
- * while that read loads. Re-read every {@link RESULTS_POLL_MS} only while a finished Game still
+ * The read of an Experiment's results (`GET /api/experiments/{id}/results`, #31), under a key that
+ * ends in `readAgainOn`: what makes them be read again.
+ */
+function resultsQuery(
+  experimentId: string,
+  ...readAgainOn: readonly (string | number | boolean)[]
+) {
+  return queryOptions({
+    queryKey: [...EXPERIMENTS_KEY, experimentId, 'results', ...readAgainOn],
+    queryFn: ({ signal }) =>
+      getJson(`${experimentPath(experimentId)}/results`, zExperimentResultsResponse, signal),
+  })
+}
+
+/**
+ * The Experiment's leaderboard and head-to-head records, computed from its finished Games, so not
+ * asked for before there is one. Their number is part of the key: the results are read again when
+ * another Game has finished, and the last ones stay shown while that read loads. Re-read every {@link RESULTS_POLL_MS} only while a finished Game still
  * awaits its Evaluation set, which the worker stores after the Game ends: the Experiment may
  * already be `idle` by then. Also after a failed read, which nothing else would repeat.
  */
 export function useExperimentResults({ id, games }: Experiment): UseQueryResult<ExperimentResults> {
   return useQuery({
-    queryKey: [...EXPERIMENTS_KEY, id, 'results', games.finished],
-    queryFn: ({ signal }) =>
-      getJson(`${experimentPath(id)}/results`, zExperimentResultsResponse, signal),
+    ...resultsQuery(id, games.finished),
     enabled: games.finished > 0,
     placeholderData: keepPreviousData,
     refetchInterval: ({ state }) =>
@@ -163,20 +176,18 @@ export type HeadToHead = ExperimentResults['head_to_head'][number]
  * The record of one Agent against another in the Experiment, for the Game viewer's scoreboard
  * (#212); `undefined` as `data` before it has loaded, `null` before the two have finished a Game.
  *
- * It never polls: while a Game is watched, only its own end changes the score in view. `gameEnded` is
- * part of the key, so the results are read once more when the Game ends; the last score stays
- * shown while that read loads.
+ * It never polls: while a Game is watched, only its own end changes the score in view.
+ * `hasGameEnded` is part of the key, so the results are read once more when the Game ends; the last
+ * score stays shown while that read loads.
  */
 export function useHeadToHead(
   experimentId: string,
   agentId: string,
   opponentId: string,
-  gameEnded: boolean,
+  hasGameEnded: boolean,
 ): UseQueryResult<HeadToHead | null> {
   return useQuery({
-    queryKey: [...EXPERIMENTS_KEY, experimentId, 'results', 'head-to-head', gameEnded],
-    queryFn: ({ signal }) =>
-      getJson(`${experimentPath(experimentId)}/results`, zExperimentResultsResponse, signal),
+    ...resultsQuery(experimentId, 'head-to-head', hasGameEnded),
     select: (results) =>
       results.head_to_head.find(
         (cell) => cell.agent_id === agentId && cell.opponent_id === opponentId,
@@ -192,9 +203,7 @@ export function useHeadToHead(
  */
 export function useStanding({ id, games }: Experiment): UseQueryResult<ExperimentResults> {
   return useQuery({
-    queryKey: [...EXPERIMENTS_KEY, id, 'results', games.finished],
-    queryFn: ({ signal }) =>
-      getJson(`${experimentPath(id)}/results`, zExperimentResultsResponse, signal),
+    ...resultsQuery(id, games.finished),
     enabled: games.finished > 0,
     placeholderData: keepPreviousData,
   })
@@ -202,21 +211,21 @@ export function useStanding({ id, games }: Experiment): UseQueryResult<Experimen
 
 /**
  * The Experiment's spend against its Spending cap, by Agent, by Game and per Move
- * (`GET /api/experiments/{id}/cost`, #33). Re-read every {@link EXPERIMENT_POLL_MS} while `live`
- * (the Experiment is `active`), as the Games list is: each stored Turn adds to it. `live` is part
+ * (`GET /api/experiments/{id}/cost`, #33). Re-read every {@link EXPERIMENT_POLL_MS} while `isLive`
+ * (the Experiment is `active`), as the Games list is: each stored Turn adds to it. `isLive` is part
  * of the key, so the cost is read once more when the Experiment stops being active: the read that
  * ran alongside that change may have missed the last Game's final Turns. The last cost stays shown
  * while that read loads.
  */
 export function useExperimentCost(
   experimentId: string,
-  live: boolean,
+  isLive: boolean,
 ): UseQueryResult<ExperimentCost> {
   return useQuery({
-    queryKey: [...EXPERIMENTS_KEY, experimentId, 'cost', live],
+    queryKey: [...EXPERIMENTS_KEY, experimentId, 'cost', isLive],
     queryFn: ({ signal }) =>
       getJson(`${experimentPath(experimentId)}/cost`, zExperimentCostResponse, signal),
-    refetchInterval: live ? EXPERIMENT_POLL_MS : false,
+    refetchInterval: isLive ? EXPERIMENT_POLL_MS : false,
     placeholderData: keepPreviousData,
   })
 }

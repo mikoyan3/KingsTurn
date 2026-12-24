@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react'
 import { useRef, type ReactElement } from 'react'
 import type { Experiment, ExperimentResults, LeaderboardRow } from '../api.ts'
-import { shortName } from '../findings.ts'
+import { briefAgentName } from '../findings.ts'
 import { pairings } from '../pairings.ts'
 import { formatMatchScore, formatRating, formatRecord } from '../resultsFormat.ts'
 import { HeadToHeadBars } from './HeadToHeadBars.tsx'
@@ -40,7 +40,8 @@ export function RankedScoreboard({
   }
   /** The Clear button goes away with the choice, so the focus moves to a row that was chosen. */
   function clear(): void {
-    list.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus()
+    const row = list.current?.querySelector('[aria-pressed="true"]')
+    if (row instanceof HTMLElement) row.focus()
     onChoose([])
   }
 
@@ -56,14 +57,14 @@ export function RankedScoreboard({
         <ol ref={list} aria-label="Agents by rating" className="flex flex-col gap-1.5">
           {[...played, ...unplayed].map((row) => (
             <li key={row.agent.id}>
-              <AgentRow
+              <RankedRow
                 row={row}
                 rank={row.games > 0 ? rankOf(row, played) : null}
                 setup={
                   experiment.agents.find(({ id }) => id === row.agent.id)?.harness_version.name
                 }
                 colour={agentColour(row.agent, experiment.agents)}
-                chosen={chosen.includes(row.agent.id)}
+                isChosen={chosen.includes(row.agent.id)}
                 onToggle={() => {
                   toggle(row.agent.id)
                 }}
@@ -79,7 +80,7 @@ export function RankedScoreboard({
         className="flex flex-col gap-4 self-start lg:sticky lg:top-24"
       >
         <div aria-live="polite" className="flex flex-col gap-4">
-          <HeadToHead experiment={experiment} results={results} chosen={chosen} />
+          <ChosenHeadToHead experiment={experiment} results={results} chosen={chosen} />
         </div>
         {chosen.length > 0 && (
           <Button variant="outline" size="sm" className="self-center" onClick={clear}>
@@ -91,12 +92,12 @@ export function RankedScoreboard({
   )
 }
 
-function AgentRow({
+function RankedRow({
   row: { agent, rating, ...record },
   rank,
   setup,
   colour,
-  chosen,
+  isChosen,
   onToggle,
 }: Readonly<{
   row: LeaderboardRow
@@ -104,17 +105,17 @@ function AgentRow({
   rank: number | null
   setup: string | undefined
   colour: string
-  chosen: boolean
+  isChosen: boolean
   onToggle: () => void
 }>): ReactElement {
   return (
     <button
       type="button"
-      aria-pressed={chosen}
+      aria-pressed={isChosen}
       onClick={onToggle}
       className={cn(
         'flex w-full flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border-l-8 px-3 py-2 text-left outline-none focus-outline',
-        chosen ? 'ring-2 ring-foreground' : 'hover:bg-glass-hover',
+        isChosen ? 'ring-2 ring-foreground' : 'hover:bg-glass-hover',
       )}
       style={{
         borderColor: colour,
@@ -142,13 +143,13 @@ function AgentRow({
           </>
         )}
       </span>
-      <Check aria-hidden="true" className={cn('size-4 shrink-0', !chosen && 'invisible')} />
+      <Check aria-hidden="true" className={cn('size-4 shrink-0', !isChosen && 'invisible')} />
     </button>
   )
 }
 
 /** The two chosen Agents' Games against each other, or what to do to see them. */
-function HeadToHead({
+function ChosenHeadToHead({
   experiment,
   results,
   chosen,
@@ -159,7 +160,7 @@ function HeadToHead({
 }>): ReactElement {
   const [first, second] = results.leaderboard
     .filter((row) => chosen.includes(row.agent.id))
-    .map((row) => shortName(row.agent, experiment.agents))
+    .map((row) => briefAgentName(row.agent, experiment.agents))
   if (first === undefined)
     return <Hint>Choose two agents to see their games against each other.</Hint>
   if (second === undefined) return <Hint>{`Choose an opponent for ${first}.`}</Hint>

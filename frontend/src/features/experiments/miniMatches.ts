@@ -3,20 +3,25 @@
  * which Agent is on top, the score between them and how each Game ended, in plain words.
  */
 import type { Experiment, ExperimentGame } from './api.ts'
-import { shortName } from './findings.ts'
-import { formatMatchScore } from './resultsFormat.ts'
+import { briefAgentName } from './findings.ts'
+import { formatMatchScore, gamesIn } from './resultsFormat.ts'
 import { agentColour } from '@/shared/lib/modelColours.ts'
 import { formatWords } from '@/shared/lib/format.ts'
 import { unreachable } from '@/shared/lib/unreachable.ts'
 
 type Agents = Experiment['agents']
-type Side = 'white' | 'black'
+/** The colour a Player has in a Game. */
+export type Side = 'white' | 'black'
+
+export function otherSide(side: Side): Side {
+  return side === 'white' ? 'black' : 'white'
+}
 
 /** An Agent as a mini match shows it. */
 export interface MatchAgent {
   readonly id: string
   readonly model: string
-  /** In few words; see {@link shortName}. */
+  /** In few words; see {@link briefAgentName}. */
   readonly name: string
   readonly colour: string
 }
@@ -47,7 +52,7 @@ export function matchGames(games: readonly ExperimentGame[], agents: Agents): Ma
     const topSide = isListedBefore(black.id, white.id, agents) ? 'black' : 'white'
     const matchAgent = (side: Side): MatchAgent => {
       const agent = side === 'white' ? white : black
-      const name = shortName(agent, agents)
+      const name = briefAgentName(agent, agents)
       return {
         id: agent.id,
         model: agent.model,
@@ -60,7 +65,7 @@ export function matchGames(games: readonly ExperimentGame[], agents: Agents): Ma
       game,
       number: index + 1,
       top: matchAgent(topSide),
-      bottom: matchAgent(topSide === 'white' ? 'black' : 'white'),
+      bottom: matchAgent(otherSide(topSide)),
       topSide,
     }
   })
@@ -107,7 +112,7 @@ export function matchScore({ games }: MiniMatch): string | null {
     else if (winner === topSide) won.wins += 1
     else won.losses += 1
   }
-  return won.wins + won.draws + won.losses === 0 ? null : formatMatchScore(won)
+  return gamesIn(won) === 0 ? null : formatMatchScore(won)
 }
 
 function winningSide(result: string): Side | null {
@@ -144,7 +149,7 @@ export function endingWords(matchGame: MatchGame): string {
       if (winner === null) return DRAWS[how] ?? `Draw: ${formatWords(how)}`
       const won = `${agentOn(matchGame, winner).name} won`
       if (how !== 'forfeit') return `${won} by ${formatWords(how)}`
-      const loser = agentOn(matchGame, winner === 'white' ? 'black' : 'white').name
+      const loser = agentOn(matchGame, otherSide(winner)).name
       const reason = game.forfeit_reason ?? 'unknown reason'
       return `${won}: ${loser} ${FORFEITS[reason] ?? `forfeited (${formatWords(reason)})`}`
     }
@@ -153,11 +158,17 @@ export function endingWords(matchGame: MatchGame): string {
   }
 }
 
+/** Which position of a Game its picture shows. */
+const POSITION_SHOWN: Readonly<Record<ExperimentGame['status'], string>> = {
+  queued: 'starting',
+  running: 'current',
+  finished: 'final',
+  aborted: 'final',
+}
+
 /** Names the picture of a Game's position: `Game 3: final position` once it is over. */
 export function positionLabel({ game, number }: MatchGame): string {
-  const over = game.status === 'finished' || game.status === 'aborted'
-  const which = over ? 'final' : game.status === 'running' ? 'current' : 'starting'
-  return `Game ${String(number)}: ${which} position`
+  return `Game ${String(number)}: ${POSITION_SHOWN[game.status]} position`
 }
 
 /** The Accuracy of the Agent on `side`; `null` until the Referee has judged a Move of it. */

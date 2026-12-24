@@ -1,12 +1,13 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import { Maximize2 } from 'lucide-react'
-import { ViewTransition, type ReactElement, type ReactNode } from 'react'
+import { ViewTransition, type ReactElement } from 'react'
 import type { Experiment, ExperimentGame, ExperimentResults } from '../api.ts'
 import { tileTitle } from '../findings.ts'
 import { TILES, tileLinkId, type TileSlug } from '../tiles.ts'
 import { NextStep } from './NextStep.tsx'
 import { OpenTileLink } from './OpenTileLink.tsx'
 import { AheadBody, CostBody, GamesBody, QualityBody, ToolsBody } from './TileBodies.tsx'
+import { unreachable } from '@/shared/lib/unreachable.ts'
 import { cn } from '@/shared/lib/utils.ts'
 
 interface TileContent {
@@ -17,13 +18,13 @@ interface TileContent {
 
 /**
  * The overview of an Experiment (#215, product design §11): one tile per question, titled with its
- * main finding. A whole tile is one link that opens it to full size. With `riseIn` the tiles rise
- * in one after another (#263).
+ * main finding. A whole tile is one link that opens it to full size. With `shouldRiseIn` the tiles
+ * rise in one after another (#263).
  */
 export function OverviewTiles({
-  riseIn,
+  shouldRiseIn,
   ...content
-}: Readonly<TileContent & { riseIn: boolean }>): ReactElement {
+}: Readonly<TileContent & { shouldRiseIn: boolean }>): ReactElement {
   const tiles = TILES.map((tile) => ({
     ...tile,
     title: tileTitle(tile.slug, content.experiment, content.results.data),
@@ -34,7 +35,7 @@ export function OverviewTiles({
       // Final mix's grid (E3): twelve columns, who is ahead down both rows at the left.
       className={cn(
         'grid gap-5 md:grid-cols-2 lg:grid-cols-12 lg:grid-rows-[minmax(280px,calc(52svh-187px))_minmax(245px,calc(48svh-187px))] lg:[@media(max-height:800px)]:grid-rows-[290px_280px]',
-        riseIn && 'rise-in-children',
+        shouldRiseIn && 'rise-in-children',
       )}
     >
       {tiles.map(({ slug, topic, title }) => (
@@ -94,9 +95,31 @@ function TileBody({
   experiment,
   results,
   games,
-}: Readonly<{ slug: TileSlug } & TileContent>): ReactNode {
-  if (slug === 'games') return <GamesBody experiment={experiment} games={games} />
-  if (slug === 'cost') return <CostBody experiment={experiment} />
+}: Readonly<{ slug: TileSlug } & TileContent>): ReactElement {
+  switch (slug) {
+    case 'games':
+      return <GamesBody experiment={experiment} games={games} />
+    case 'cost':
+      return <CostBody experiment={experiment} />
+    case 'ahead':
+    case 'quality':
+    case 'tools':
+      return <ResultsBody slug={slug} experiment={experiment} results={results} />
+    default:
+      return unreachable(slug)
+  }
+}
+
+/** The body of a tile that is about results, or why it has none yet. */
+function ResultsBody({
+  slug,
+  experiment,
+  results,
+}: Readonly<{
+  slug: Exclude<TileSlug, 'games' | 'cost'>
+  experiment: Experiment
+  results: UseQueryResult<ExperimentResults>
+}>): ReactElement {
   if (experiment.games.finished === 0) {
     return slug === 'ahead' ? (
       // Above the link that covers the tile, for the link inside it.

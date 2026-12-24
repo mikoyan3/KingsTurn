@@ -42,8 +42,8 @@ const TITLE_SIZE_PX = 14
 const TITLE_LINE_PX = 18
 const LEGEND_ROW_HEIGHT_PX = 20
 const SWATCH_PX = 10
-/** Long enough to show a dash pattern. */
-const LINE_SWATCH_PX = 24
+/** Long enough to show a dash pattern; the legend on the page uses it too. */
+export const LINE_SWATCH_PX = 24
 const SWATCH_GAP_PX = 6
 const LEGEND_ITEM_GAP_PX = 16
 /** A rough width per character at 12px, to lay the legend out without measuring text. */
@@ -51,9 +51,6 @@ const CHAR_WIDTH_PX = 7
 /** The same at the size of the title, which is bold. */
 const TITLE_CHAR_WIDTH_PX = 8
 const PADDING_PX = 12
-const PNG_SCALE = 2
-/** How long a download's object URL lives, as FileSaver.js keeps it. */
-const REVOKE_AFTER_MS = 40_000
 
 /** The light theme's variables, from the first top-level `:root` block of `index.css`. */
 const LIGHT_THEME: Readonly<Record<string, string>> = lightTheme(themeCss)
@@ -77,22 +74,8 @@ export function chartSvg(
   const chartTop = TITLE_HEIGHT_PX + (titleLines.length + subjectLines.length - 1) * TITLE_LINE_PX
   const totalHeight = chartTop + height + legendHeight
 
-  const chart = document.importNode(svg, true)
-  for (const element of [chart, ...chart.querySelectorAll('*')]) {
-    for (const attribute of COLOUR_ATTRIBUTES) {
-      const value = element.getAttribute(attribute)
-      if (value?.includes('var(')) element.setAttribute(attribute, resolve(value, variables))
-    }
-    // A mark that links to a page of the app would lead nowhere from the file.
-    element.removeAttribute('href')
-    element.removeAttribute('tabindex')
-  }
-  chart.setAttribute('x', '0')
-  chart.setAttribute('y', String(chartTop))
-  chart.removeAttribute('style')
-
-  const document_ = document.implementation.createDocument(SVG_NS, 'svg', null)
-  const root = document_.documentElement
+  const file = document.implementation.createDocument(SVG_NS, 'svg', null)
+  const root = file.documentElement
   setAll(root, {
     width: String(width),
     height: String(totalHeight),
@@ -101,98 +84,95 @@ export function chartSvg(
     'font-size': String(FONT_SIZE_PX),
   })
   root.append(
-    element(document_, 'rect', {
+    svgElement(file, 'rect', {
       width: '100%',
       height: '100%',
       fill: resolve('var(--background)', variables),
     }),
-    ...[...titleLines, ...subjectLines].map((line, index) =>
-      text(document_, line, {
-        x: String(PADDING_PX),
-        y: String(TITLE_HEIGHT_PX - PADDING_PX + index * TITLE_LINE_PX),
-        ...(index < titleLines.length && {
-          'font-size': String(TITLE_SIZE_PX),
-          'font-weight': '600',
-        }),
+    ...headingTexts(file, titleLines, subjectLines, variables),
+    file.importNode(standaloneChart(svg, chartTop, variables), true),
+    ...legendMarks(file, legendRows, chartTop + height + PADDING_PX, variables),
+  )
+  return new XMLSerializer().serializeToString(file)
+}
+
+/** A copy of the drawn chart, `top` down the file, with its colours resolved and its links gone. */
+function standaloneChart(
+  svg: SVGSVGElement,
+  top: number,
+  variables: Readonly<Record<string, string>>,
+): SVGSVGElement {
+  const chart = document.importNode(svg, true)
+  for (const node of [chart, ...chart.querySelectorAll('*')]) {
+    for (const attribute of COLOUR_ATTRIBUTES) {
+      const value = node.getAttribute(attribute)
+      if (value?.includes('var(')) node.setAttribute(attribute, resolve(value, variables))
+    }
+    // A mark that links to a page of the app would lead nowhere from the file.
+    node.removeAttribute('href')
+    node.removeAttribute('tabindex')
+  }
+  chart.setAttribute('x', '0')
+  chart.setAttribute('y', String(top))
+  chart.removeAttribute('style')
+  return chart
+}
+
+/** The title's lines, larger and bold, then the subject's. */
+function headingTexts(
+  file: XMLDocument,
+  titleLines: readonly string[],
+  subjectLines: readonly string[],
+  variables: Readonly<Record<string, string>>,
+): Element[] {
+  return [...titleLines, ...subjectLines].map((line, index) =>
+    svgText(file, line, {
+      x: String(PADDING_PX),
+      y: String(TITLE_HEIGHT_PX - PADDING_PX + index * TITLE_LINE_PX),
+      ...(index < titleLines.length && {
+        'font-size': String(TITLE_SIZE_PX),
+        'font-weight': '600',
+      }),
+      fill: resolve('var(--foreground)', variables),
+    }),
+  )
+}
+
+/** Each legend item's swatch and label, in the rows of `layoutLegend`, the first at `top`. */
+function legendMarks(
+  file: XMLDocument,
+  rows: ReturnType<typeof layoutLegend>,
+  top: number,
+  variables: Readonly<Record<string, string>>,
+): Element[] {
+  return rows.flatMap((row, index) => {
+    const y = top + index * LEGEND_ROW_HEIGHT_PX
+    return row.flatMap(({ item, x }) => [
+      item.dash === undefined
+        ? svgElement(file, 'rect', {
+            x: String(x),
+            y: String(y),
+            width: String(SWATCH_PX),
+            height: String(SWATCH_PX),
+            rx: '2',
+            fill: resolve(item.color, variables),
+          })
+        : svgElement(file, 'line', {
+            x1: String(x),
+            x2: String(x + LINE_SWATCH_PX),
+            y1: String(y + SWATCH_PX / 2),
+            y2: String(y + SWATCH_PX / 2),
+            stroke: resolve(item.color, variables),
+            'stroke-width': '2',
+            'stroke-dasharray': item.dash,
+          }),
+      svgText(file, item.label, {
+        x: String(x + swatchWidth(item) + SWATCH_GAP_PX),
+        y: String(y + SWATCH_PX - 1),
         fill: resolve('var(--foreground)', variables),
       }),
-    ),
-    document_.importNode(chart, true),
-  )
-  legendRows.forEach((row, index) => {
-    const y = chartTop + height + index * LEGEND_ROW_HEIGHT_PX + PADDING_PX
-    for (const { item, x } of row) {
-      root.append(
-        item.dash === undefined
-          ? element(document_, 'rect', {
-              x: String(x),
-              y: String(y),
-              width: String(SWATCH_PX),
-              height: String(SWATCH_PX),
-              rx: '2',
-              fill: resolve(item.color, variables),
-            })
-          : element(document_, 'line', {
-              x1: String(x),
-              x2: String(x + LINE_SWATCH_PX),
-              y1: String(y + SWATCH_PX / 2),
-              y2: String(y + SWATCH_PX / 2),
-              stroke: resolve(item.color, variables),
-              'stroke-width': '2',
-              'stroke-dasharray': item.dash,
-            }),
-        text(document_, item.label, {
-          x: String(x + swatchWidth(item) + SWATCH_GAP_PX),
-          y: String(y + SWATCH_PX - 1),
-          fill: resolve('var(--foreground)', variables),
-        }),
-      )
-    }
+    ])
   })
-  return new XMLSerializer().serializeToString(document_)
-}
-
-/** Saves `svg` (from {@link chartSvg}) as `<name>.svg`. */
-export function downloadSvg(svg: string, name: string): void {
-  download(new Blob([svg], { type: 'image/svg+xml' }), `${name}.svg`)
-}
-
-/** Saves `svg` (from {@link chartSvg}) as `<name>.png`, at twice its size for print. */
-export async function downloadPng(svg: string, name: string): Promise<void> {
-  const image = new Image()
-  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
-  await image.decode()
-  const canvas = document.createElement('canvas')
-  canvas.width = image.naturalWidth * PNG_SCALE
-  canvas.height = image.naturalHeight * PNG_SCALE
-  const context = canvas.getContext('2d')
-  if (!context) throw new Error('This browser cannot draw the chart as an image.')
-  context.drawImage(image, 0, 0, canvas.width, canvas.height)
-  const png = await new Promise<Blob | null>((done) => {
-    canvas.toBlob(done, 'image/png')
-  })
-  if (!png) throw new Error('The chart could not be saved as an image.')
-  download(png, `${name}.png`)
-}
-
-/** `Accuracy by game phase` → `accuracy-by-game-phase`: a file name for a chart's title. */
-export function fileName(title: string): string {
-  return title
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-}
-
-function download(blob: Blob, name: string): void {
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = name
-  link.click()
-  // Not at once: Firefox and Safari may still be reading the blob when click() returns.
-  setTimeout(() => {
-    URL.revokeObjectURL(url)
-  }, REVOKE_AFTER_MS)
 }
 
 function lightTheme(css: string): Record<string, string> {
@@ -273,22 +253,22 @@ function layoutLegend(
   return rows
 }
 
-function element(
-  document_: XMLDocument,
+function svgElement(
+  file: XMLDocument,
   name: string,
   attributes: Readonly<Record<string, string>>,
 ): Element {
-  const created = document_.createElementNS(SVG_NS, name)
+  const created = file.createElementNS(SVG_NS, name)
   setAll(created, attributes)
   return created
 }
 
-function text(
-  document_: XMLDocument,
+function svgText(
+  file: XMLDocument,
   content: string,
   attributes: Readonly<Record<string, string>>,
 ): Element {
-  const created = element(document_, 'text', attributes)
+  const created = svgElement(file, 'text', attributes)
   created.textContent = content
   return created
 }

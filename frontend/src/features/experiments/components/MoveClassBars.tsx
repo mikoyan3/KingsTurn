@@ -55,7 +55,10 @@ export function MoveClassBars({ rows }: Readonly<{ rows: readonly AgentRow[] }>)
   )
 }
 
-/** Final mix's word for a class ("Inaccurate"), a `Term` where it replaces the class's name (§33.3). */
+/**
+ * Final mix's word for a class ("Inaccurate"), a `Term` where it replaces the class's name (research
+ * design §33.3).
+ */
 function KeyWord({ moveClass }: Readonly<{ moveClass: MoveClass }>): ReactElement {
   const { symbol, name, word } = MOVE_CLASSES[moveClass]
   const shown = word.charAt(0).toUpperCase() + word.slice(1)

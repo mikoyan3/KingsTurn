@@ -1,8 +1,11 @@
 import type { Experiment, ExperimentResults, HeadToHead } from './api.ts'
-import { recordBetween, shortName } from './findings.ts'
+import { briefAgentName, recordBetween } from './findings.ts'
 import { agentColour } from '@/shared/lib/modelColours.ts'
 
 type ResultsAgent = ExperimentResults['leaderboard'][number]['agent']
+
+/** The colour of a pairing's draws, beside the two Agents' colours. */
+export const DRAW_COLOUR = 'var(--chart-5)'
 
 /** Two Agents that have finished a Game against each other, the record from `first`'s view. */
 export interface Pairing {
@@ -13,7 +16,7 @@ export interface Pairing {
 
 interface PairedAgent {
   readonly id: string
-  /** In few words; see {@link shortName}. */
+  /** In few words; see {@link briefAgentName}. */
   readonly name: string
   readonly colour: string
 }
@@ -27,7 +30,7 @@ export function pairings({ agents }: Experiment, results: ExperimentResults): Pa
     agents.length === 2 ? agents : results.leaderboard.map((row) => row.agent)
   const paired = (agent: ResultsAgent): PairedAgent => ({
     id: agent.id,
-    name: shortName(agent, ranked),
+    name: briefAgentName(agent, ranked),
     colour: agentColour(agent, ranked),
   })
   return ranked.flatMap((first, index) =>

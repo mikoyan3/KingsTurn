@@ -2,6 +2,7 @@ import type { ReactElement } from 'react'
 import type { AgentRow } from '../agentRows.ts'
 import type { LeaderboardRow } from '../api.ts'
 import { routineSteps } from '../routineSteps.ts'
+import { ColourDot } from './AgentMark.tsx'
 import { formatNumber, formatShare } from '@/shared/lib/format.ts'
 import { cn } from '@/shared/lib/utils.ts'
 
@@ -33,11 +34,7 @@ function AgentRoutines({ row, name, colour }: AgentRow): ReactElement {
   return (
     <section aria-labelledby={nameId} className="flex min-w-0 flex-col gap-3">
       <h3 id={nameId} className="flex items-baseline gap-2 text-lg font-semibold">
-        <span
-          aria-hidden="true"
-          className="size-2.5 shrink-0 rounded-full"
-          style={{ backgroundColor: colour }}
-        />
+        <ColourDot colour={colour} />
         <span className="wrap-anywhere">{`The usual routine of ${name}`}</span>
       </h3>
       {usual ? (

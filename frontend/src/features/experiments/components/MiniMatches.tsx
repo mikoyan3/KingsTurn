@@ -6,10 +6,12 @@ import {
   agentOn,
   endingWords,
   matchScore,
+  otherSide,
   pointsOf,
   positionLabel,
   type MatchGame,
   type MiniMatch,
+  type Side,
 } from '../miniMatches.ts'
 import { formatDecimal } from '../resultsFormat.ts'
 import { AdvantageLine } from './AdvantageLine.tsx'
@@ -126,7 +128,7 @@ function GameCell({ matchGame }: Readonly<{ matchGame: MatchGame }>): ReactEleme
       )}
       {(game.white_accuracy !== null || game.black_accuracy !== null) && (
         <p className="wrap-anywhere text-muted-foreground tabular-nums">
-          {`Accuracy: ${accuracy(top, topSide)}, ${accuracy(bottom, topSide === 'white' ? 'black' : 'white')}`}
+          {`Accuracy: ${accuracy(top, topSide)}, ${accuracy(bottom, otherSide(topSide))}`}
         </p>
       )}
       <AdvantageLine matchGame={matchGame} />
@@ -138,7 +140,7 @@ function GameCell({ matchGame }: Readonly<{ matchGame: MatchGame }>): ReactEleme
 function SideLine({
   matchGame,
   side,
-}: Readonly<{ matchGame: MatchGame; side: 'white' | 'black' }>): ReactElement {
+}: Readonly<{ matchGame: MatchGame; side: Side }>): ReactElement {
   return (
     <p className="flex items-center gap-1.5">
       <span className="sr-only">{side === 'white' ? 'White: ' : 'Black: '}</span>
