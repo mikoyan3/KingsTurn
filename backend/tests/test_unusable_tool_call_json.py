@@ -99,12 +99,13 @@ def test_nested_arguments_of_any_depth_never_abort_the_turn(depth: int) -> None:
     assert (turn.outcome, turn.malformed_tool_calls) == (TurnOutcome.MOVE, 1)
 
 
-@pytest.mark.parametrize("protocol", ToolCallProtocol)
 @pytest.mark.parametrize(
-    ("lists", "refusal"),
+    ("protocol", "lists", "refusal"),
     [
-        pytest.param(98, "Input should be a valid string", id="deepest-the-server-reads"),
-        pytest.param(99, "the arguments are not a JSON object.", id="one-level-deeper"),
+        (ToolCallProtocol.NATIVE, 98, "Input should be a valid string"),
+        (ToolCallProtocol.TEXT, 98, "Input should be a valid string"),
+        (ToolCallProtocol.NATIVE, 99, "the arguments are not a JSON object."),
+        (ToolCallProtocol.TEXT, 99, "the tool call block is not valid JSON."),
     ],
 )
 def test_the_server_refuses_nested_arguments_itself_as_deep_as_it_can_read_them(

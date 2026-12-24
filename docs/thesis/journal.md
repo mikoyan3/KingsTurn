@@ -116,7 +116,8 @@ would not have shown it.
 brackets. Trying smaller numbers showed that 100 nested levels are enough, because the MCP library fails on the call. And
 half an emoji (`"\ud83d"`), which a Model cut off in the middle of a Note can well write, was read and then could not be
 sent or stored. The first version of the fix drew its own line at 64 levels; the spec review showed that 64 to 98 had
-worked before and got another text now. The limit is where the library fails, and a test holds both sides of it.
+worked before and got another text now. The limit is where the library fails, and a test holds both sides of it. CI found the next one:
+Python on Linux reads 100,000 brackets that Python on Windows gives up on, so the text a Model got depended on the machine.
 
 **AI-assisted development notes:** found by two Claude Sonnet 5.6 subagents in different areas, fixed test first by Opus 5.6.
 The standards review found no MUST rule broken.
