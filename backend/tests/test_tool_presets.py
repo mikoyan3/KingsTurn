@@ -13,7 +13,8 @@ import pytest
 
 from game_seats import START
 from kingsturn.application.ports.json_value import JsonValue
-from tool_turns import call_tool, offered_functions, position
+from known_games import position
+from tool_turns import call_tool, offered_functions
 
 GOLDEN = json.loads(
     (Path(__file__).parent / "fixtures" / "golden" / "tool_sets_before_220.json").read_text("utf-8")

@@ -3,6 +3,9 @@
 HTTP is replaced by ``httpx.MockTransport``. Successful responses are recordings of real Foundry
 responses (``tests/fixtures/foundry``); error responses are synthetic because they are status codes.
 No test spends tokens.
+
+One file although long: it is the whole contract of one adapter, and every test uses the same
+mock transport and recordings.
 """
 
 import json
@@ -57,11 +60,11 @@ def recorded(name: str) -> dict[str, Any]:
     return data
 
 
-def client_returning(handler: httpx.MockTransport) -> FoundryModelClient:
+def client_returning(transport: httpx.MockTransport) -> FoundryModelClient:
     return FoundryModelClient(
         endpoint=ENDPOINT,
         token_provider=lambda: "test-token",
-        http_client=httpx.AsyncClient(transport=handler),
+        http_client=httpx.AsyncClient(transport=transport),
         max_attempts=1,
     )
 
@@ -80,11 +83,22 @@ def respond_with(
     return httpx.MockTransport(handler)
 
 
+async def final_event(
+    client: FoundryModelClient, model: str = "gpt-4.1-mini"
+) -> InfrastructureEvent:
+    """The Infrastructure event a failed call is recorded as, the way the Agent loop records it."""
+    with pytest.raises(ModelCallFailure) as raised:
+        await client.complete(ModelRequest(model=model, messages=()))
+    event = record_model_call(1, model, raised.value, PRICE_TABLE_V1).final_failure
+    assert event is not None
+    return event
+
+
 async def test_request_carries_model_messages_functions_and_settings() -> None:
     sent: list[httpx.Request] = []
     client = client_returning(respond_with(200, recorded("gpt-4.1-mini-tool-call.json"), sink=sent))
 
-    response = await client.complete(
+    await client.complete(
         ModelRequest(
             model="gpt-4.1-mini",
             messages=(UserMessage("Your move."),),
@@ -116,7 +130,15 @@ async def test_request_carries_model_messages_functions_and_settings() -> None:
         "max_completion_tokens": 512,
         "seed": 7,
     }
-    assert response.raw_request == request.content.decode()
+
+
+async def test_the_raw_request_of_a_response_is_the_body_that_was_sent() -> None:
+    sent: list[httpx.Request] = []
+    client = client_returning(respond_with(200, recorded("Phi-4-plain.json"), sink=sent))
+
+    response = await client.complete(ModelRequest(model="Phi-4", messages=(UserMessage("Hi"),)))
+
+    assert response.raw_request == sent[0].content.decode()
 
 
 async def test_a_seed_is_not_sent_to_a_model_not_known_to_accept_one() -> None:
@@ -238,21 +260,14 @@ async def test_other_client_errors_are_rejections_with_the_raw_response() -> Non
     assert json.loads(raised.value.raw_response) == fixture
 
 
-async def test_transient_failures_are_retried_before_giving_up() -> None:
+async def test_a_transient_failure_is_retried_until_an_attempt_succeeds() -> None:
     attempts: list[int] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        attempts.append(1)
-        if len(attempts) < 3:
-            return httpx.Response(429, json={"error": {}}, headers={"retry-after": "0"})
-        return httpx.Response(200, json=recorded("Phi-4-plain.json"))
-
-    client = FoundryModelClient(
-        endpoint=ENDPOINT,
-        token_provider=lambda: "t",
-        http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+    client = retrying_client(
+        [429, 429, 200],
+        FakeClock(),
+        headers={"retry-after": "0"},
         max_attempts=3,
-        sleep=no_sleep,
+        attempts=attempts,
     )
 
     response = await client.complete(ModelRequest(model="Phi-4", messages=()))
@@ -262,20 +277,8 @@ async def test_transient_failures_are_retried_before_giving_up() -> None:
 
 
 async def test_failed_attempts_are_reported_with_their_status_codes() -> None:
-    statuses = iter([429, 503, 200])
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        status = next(statuses)
-        if status == 200:
-            return httpx.Response(200, json=recorded("Phi-4-plain.json"))
-        return httpx.Response(status, json={"error": {}}, headers={"retry-after": "2"})
-
-    client = FoundryModelClient(
-        endpoint=ENDPOINT,
-        token_provider=lambda: "t",
-        http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
-        max_attempts=3,
-        sleep=no_sleep,
+    client = retrying_client(
+        [429, 503, 200], FakeClock(), headers={"retry-after": "2"}, max_attempts=3
     )
 
     response = await client.complete(ModelRequest(model="Phi-4", messages=()))
@@ -330,7 +333,7 @@ async def test_a_bug_in_the_token_provider_is_not_disguised_as_missing_credentia
     def broken() -> str:
         raise RuntimeError("unexpected")
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="unexpected"):
         await client_with_token_provider(broken).complete(ModelRequest(model="Phi-4", messages=()))
 
 
@@ -387,10 +390,13 @@ async def test_response_becomes_the_assistant_message_to_append() -> None:
 
     response = await client.complete(ModelRequest(model="gpt-oss-120b", messages=()))
 
+    call = ToolCall(
+        id="call_cf3df08157fb4b759935691c", name="submit_move", arguments='{"move": "e4"}'
+    )
     assert response.as_message() == AssistantMessage(
-        content=response.content,
-        tool_calls=response.tool_calls,
-        reasoning_content=response.reasoning_content,
+        content="",
+        tool_calls=(call,),
+        reasoning_content=fixture["choices"][0]["message"]["reasoning_content"],
     )
 
 
@@ -604,15 +610,8 @@ async def test_token_authentication_errors_are_configuration_faults() -> None:
     def refused() -> str:
         raise ClientAuthenticationError("managed identity has no role")
 
-    client = FoundryModelClient(
-        endpoint=ENDPOINT,
-        token_provider=refused,
-        http_client=httpx.AsyncClient(transport=respond_with(200, recorded("Phi-4-plain.json"))),
-        max_attempts=1,
-    )
-
     with pytest.raises(ModelClientNotConfigured):
-        await client.complete(ModelRequest(model="Phi-4", messages=()))
+        await client_with_token_provider(refused).complete(ModelRequest(model="Phi-4", messages=()))
 
 
 async def test_token_endpoint_outages_are_retried_as_provider_unavailable() -> None:
@@ -694,17 +693,6 @@ async def test_every_recorded_foundry_response_is_read(path: Path) -> None:
     else:
         assert response.tool_calls == ()
         assert response.content
-
-
-async def final_event(
-    client: FoundryModelClient, model: str = "gpt-4.1-mini"
-) -> InfrastructureEvent:
-    """The Infrastructure event a failed call is recorded as, the way the Agent loop records it."""
-    with pytest.raises(ModelCallFailure) as raised:
-        await client.complete(ModelRequest(model=model, messages=()))
-    event = record_model_call(1, model, raised.value, PRICE_TABLE_V1).final_failure
-    assert event is not None
-    return event
 
 
 async def test_a_reply_missing_choices_is_a_rejected_request_that_keeps_the_raw_response() -> None:

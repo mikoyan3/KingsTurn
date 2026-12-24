@@ -11,10 +11,11 @@ import threading
 from collections import deque
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import TypedDict, Unpack
 
 import chess
 
+from kingsturn.application.ports.json_value import JsonObject
 from kingsturn.application.ports.model_client import (
     AssistantMessage,
     Message,
@@ -47,7 +48,6 @@ class Reply:
     input_tokens: int = 100
     output_tokens: int = 20
     reasoning_tokens: int = 0
-    latency_ms: int = 5
     transient_failures: tuple[TransientFailure, ...] = ()
     finish_reason: str | None = None
 
@@ -55,13 +55,32 @@ class Reply:
 ScriptItem = Reply | BaseException | Callable[[ModelRequest], "Reply | BaseException"]
 
 
-def tool_call(name: str, arguments: dict[str, Any] | str, call_id: str = "call_1") -> ToolCall:
+def _argument_text(arguments: JsonObject | str) -> str:
+    return arguments if isinstance(arguments, str) else json.dumps(arguments)
+
+
+def tool_call(name: str, arguments: JsonObject | str, call_id: str = "call_1") -> ToolCall:
     """A native tool call; ``arguments`` given as a dict are written as JSON text."""
-    text = arguments if isinstance(arguments, str) else json.dumps(arguments)
-    return ToolCall(id=call_id, name=name, arguments=text)
+    return ToolCall(id=call_id, name=name, arguments=_argument_text(arguments))
 
 
-def submit_move(move: str, call_id: str = "call_1", **reply: Any) -> Reply:
+def tool_call_block(name: str, arguments: JsonObject | str) -> str:
+    """A ``text`` protocol tool call block, as a Provider that honours the stop sequence returns
+    it: without the closing tag. ``arguments`` are written as for ``tool_call``."""
+    return f'<tool_call>\n{{"name": "{name}", "arguments": {_argument_text(arguments)}}}\n'
+
+
+class ReplyFields(TypedDict, total=False):
+    """What a test may set on the ``Reply`` that ``submit_move`` builds."""
+
+    content: str | None
+    reasoning_content: str | None
+    input_tokens: int
+    output_tokens: int
+    transient_failures: tuple[TransientFailure, ...]
+
+
+def submit_move(move: str, call_id: str = "call_1", **reply: Unpack[ReplyFields]) -> Reply:
     """A reply that calls ``submit_move`` with ``move``."""
     return Reply(tool_calls=(tool_call("submit_move", {"move": move}, call_id),), **reply)
 
@@ -78,14 +97,18 @@ def rate_limited(retry_after_seconds: float = 1.0) -> TransientFailure:
 
 
 def unavailable_after(
-    earlier: tuple[TransientFailure, ...], message: str, **error: Any
+    earlier: tuple[TransientFailure, ...],
+    message: str,
+    *,
+    status_code: int | None = None,
+    latency_ms: int = 0,
 ) -> ProviderUnavailable:
     """A ``ProviderUnavailable`` as the Foundry adapter raises it once its retries ran out.
 
     It carries the failed attempts before it (``earlier_failures``) and their count (``retries``).
-    ``error`` holds the keyword arguments of the final failure, as for ``ProviderUnavailable``.
+    ``status_code`` and ``latency_ms`` are those of the final failure.
     """
-    final = ProviderUnavailable(message, **error)
+    final = ProviderUnavailable(message, status_code=status_code, latency_ms=latency_ms)
     final.earlier_failures = earlier
     final.retries = len(earlier)
     return final
@@ -156,7 +179,7 @@ class GatedModelClient:
 
 def wire_request(request: ModelRequest) -> str:
     """A deterministic JSON rendering of a request: the fake's stand-in for a raw request."""
-    body: dict[str, Any] = {
+    body: dict[str, object] = {
         "model": request.model,
         "messages": [_wire_message(message) for message in request.messages],
     }
@@ -174,7 +197,7 @@ def wire_request(request: ModelRequest) -> str:
     return json.dumps(body, ensure_ascii=False)
 
 
-def _wire_message(message: Message) -> dict[str, Any]:
+def _wire_message(message: Message) -> dict[str, object]:
     match message:
         case SystemMessage(content=content):
             return {"role": "system", "content": content}
@@ -198,7 +221,7 @@ def _response(request: ModelRequest, reply: Reply) -> ModelResponse:
     """The reply as the Foundry client returns it; its raw response is a chat-completions body, as
     a Provider sends it, so the Model's words are read from it as from a real one (#210)."""
     finish_reason = reply.finish_reason or ("tool_calls" if reply.tool_calls else "stop")
-    message: dict[str, Any] = {
+    message: dict[str, object] = {
         "role": "assistant",
         "content": reply.content,
         "reasoning_content": reply.reasoning_content,
@@ -228,7 +251,7 @@ def _response(request: ModelRequest, reply: Reply) -> ModelResponse:
         tool_calls=reply.tool_calls,
         finish_reason=finish_reason,
         usage=TokenUsage(reply.input_tokens, reply.output_tokens, reply.reasoning_tokens),
-        latency_ms=reply.latency_ms,
+        latency_ms=5,
         raw_request=wire_request(request),
         raw_response=raw_response,
         retries=len(reply.transient_failures),
@@ -238,17 +261,14 @@ def _response(request: ModelRequest, reply: Reply) -> ModelResponse:
 
 
 class FakeClock:
-    """A monotonic clock that moves only when something sleeps on it (or ``advance`` is called)."""
+    """A monotonic clock that moves only when something sleeps on it."""
 
-    def __init__(self, start: float = 0.0) -> None:
-        self.now = start
+    def __init__(self) -> None:
+        self.now = 0.0
         self.slept: list[float] = []
 
     def __call__(self) -> float:
         return self.now
-
-    def advance(self, seconds: float) -> None:
-        self.now += seconds
 
     async def sleep(self, seconds: float) -> None:
         self.slept.append(seconds)

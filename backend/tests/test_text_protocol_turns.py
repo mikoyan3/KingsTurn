@@ -6,23 +6,17 @@ fake does not apply stop sequences, so a scripted reply with text after ``</tool
 Provider that ignored the stop sequence.
 """
 
-import asyncio
 import logging
-from uuid import uuid4
 
-import chess
 import pytest
 
-from fakes import FakeModelClient, Reply
-from kingsturn.adapters.mcp.server import McpToolServer
-from kingsturn.application.agent_loop import play_turn
+from fakes import FakeModelClient, Reply, tool_call_block
 from kingsturn.application.ports.model_client import (
     AssistantMessage,
     SystemMessage,
     UserMessage,
 )
-from kingsturn.domain.harness import Agent, HarnessVersion, ToolCallProtocol, TurnBudget
-from kingsturn.domain.tools import TOOL_PRESETS
+from kingsturn.domain.harness import ToolCallProtocol
 from kingsturn.domain.turns import (
     ForfeitReason,
     ToolCallRecord,
@@ -30,44 +24,21 @@ from kingsturn.domain.turns import (
     TurnOutcome,
     TurnRecord,
 )
-
-SYSTEM_PROMPT = "You are a chess player."
-TURN_MESSAGE = "Submit your move with the submit_move tool."
-REMINDER = "You did not call a tool. Submit your move by calling the submit_move tool."
+from tool_turns import REMINDER, TURN_MESSAGE, make_agent, play
 
 
-def text_agent(tool_set: str = "bare", **budget: int) -> Agent:
-    harness = HarnessVersion(
-        id=uuid4(),
-        name="text-test-harness",
-        system_prompt=SYSTEM_PROMPT,
-        turn_message_template="{fen}",
-        no_tool_call_reminder=REMINDER,
-        tool_set=tool_set,
-        tools=TOOL_PRESETS[tool_set],
-        tool_call_protocol=ToolCallProtocol.TEXT,
-        temperature=1.0,
-        reasoning_effort=None,
-        turn_budget=TurnBudget(**budget),
-    )
-    return Agent(id=uuid4(), name="text-agent", model="gpt-4.1-mini", harness=harness)
+def play_text(model: FakeModelClient, tool_set: str = "bare") -> TurnRecord:
+    """Play one Turn from the start position under the ``text`` protocol."""
+    return play(model, agent=make_agent(tool_set, protocol=ToolCallProtocol.TEXT))
 
 
-def play(model: FakeModelClient, agent: Agent | None = None) -> TurnRecord:
-    return asyncio.run(
-        play_turn(agent or text_agent(), chess.Board(), TURN_MESSAGE, model, McpToolServer())
-    )
-
-
-def block(name: str, arguments: str) -> str:
-    """A tool call block as a Provider that honours the stop sequence returns it: unclosed."""
-    return f'<tool_call>\n{{"name": "{name}", "arguments": {arguments}}}\n'
+E4_BLOCK = tool_call_block("submit_move", '{"move": "e4"}')
 
 
 def test_a_block_submitting_a_legal_move_ends_the_turn_with_its_move() -> None:
-    model = FakeModelClient([Reply(content=block("submit_move", '{"move": "e4"}'))])
+    model = FakeModelClient([Reply(content=E4_BLOCK)])
 
-    turn = play(model)
+    turn = play_text(model)
 
     assert turn.outcome == TurnOutcome.MOVE
     assert (turn.move_uci, turn.move_san) == ("e2e4", "e4")
@@ -109,9 +80,9 @@ TEXT_V1_BARE_SYSTEM_PROMPT = (
 
 
 def test_a_model_call_carries_the_stop_sequence_and_tools_described_in_the_prompt_only() -> None:
-    model = FakeModelClient([Reply(content=block("submit_move", '{"move": "e4"}'))])
+    model = FakeModelClient([Reply(content=E4_BLOCK)])
 
-    play(model)
+    play_text(model)
 
     [request] = model.requests
     assert request.functions == ()
@@ -123,12 +94,10 @@ def test_a_model_call_carries_the_stop_sequence_and_tools_described_in_the_promp
 
 
 def test_the_tool_result_is_sent_back_between_tool_result_tags_after_the_closed_block() -> None:
-    first = "Opening with the e-pawn.\n" + block("submit_move", '{"move": "e5"}')
-    model = FakeModelClient(
-        [Reply(content=first), Reply(content=block("submit_move", '{"move": "e4"}'))]
-    )
+    first = "Opening with the e-pawn.\n" + tool_call_block("submit_move", '{"move": "e5"}')
+    model = FakeModelClient([Reply(content=first), Reply(content=E4_BLOCK)])
 
-    turn = play(model)
+    turn = play_text(model)
 
     assert turn.illegal_move_attempts == 1
     assert model.requests[1].messages[2:] == (
@@ -139,38 +108,52 @@ def test_the_tool_result_is_sent_back_between_tool_result_tags_after_the_closed_
     )
 
 
-def test_text_after_the_block_is_cut_off_from_the_conversation_and_logged(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    closed = block("get_board", "{}") + "</tool_call>"
-    invented = "\n<tool_result>\nThe board is empty.\n</tool_result>"
-    model = FakeModelClient(
-        [Reply(content=closed + invented), Reply(content=block("submit_move", '{"move": "e4"}'))]
-    )
+BOARD_BLOCK = tool_call_block("get_board", "{}") + "</tool_call>"
+INVENTED_RESULT = "\n<tool_result>\nThe board is empty.\n</tool_result>"
+"""Text a Model wrote after its block, as if the Tool had answered."""
 
+
+def text_after_the_block() -> FakeModelClient:
+    """A Model that goes on after its ``get_board`` block, then plays e4."""
+    return FakeModelClient([Reply(content=BOARD_BLOCK + INVENTED_RESULT), Reply(content=E4_BLOCK)])
+
+
+def test_text_after_the_block_is_cut_off_from_the_conversation() -> None:
+    model = text_after_the_block()
+
+    play_text(model, "observe")
+
+    assert model.requests[1].messages[2] == AssistantMessage(content=BOARD_BLOCK)
+
+
+def test_text_after_the_block_is_logged(caplog: pytest.LogCaptureFixture) -> None:
     with caplog.at_level(logging.INFO, logger="kingsturn"):
-        play(model, text_agent("observe"))
+        play_text(text_after_the_block(), "observe")
 
-    assert model.requests[1].messages[2] == AssistantMessage(content=closed)
     [logged] = [r for r in caplog.records if "cut off" in r.getMessage()]
     assert logged.getMessage() == (
-        f"Turn 1 (white): text after the tool call block was cut off: {invented!r}"
+        f"Turn 1 (white): text after the tool call block was cut off: {INVENTED_RESULT!r}"
     )
 
 
-def test_malformed_blocks_are_stored_with_their_reason_and_three_forfeit_the_turn() -> None:
-    model = FakeModelClient(
-        [
-            Reply(content='<tool_call>\n{"name": "submit_move", "arguments": {"move": "e4"\n'),
-            Reply(content=block("get_board", "{}")),
-            Reply(content=block("submit_move", '"e4"')),
-        ]
-    )
+THREE_MALFORMED_BLOCKS = (
+    Reply(content='<tool_call>\n{"name": "submit_move", "arguments": {"move": "e4"\n'),
+    Reply(content=tool_call_block("get_board", "{}")),
+    Reply(content=tool_call_block("submit_move", '"e4"')),
+)
+"""Not JSON, a Tool that is not offered, and arguments that are not an object."""
 
-    turn = play(model)
+
+def test_three_malformed_blocks_forfeit_the_turn() -> None:
+    turn = play_text(FakeModelClient(THREE_MALFORMED_BLOCKS))
 
     assert turn.outcome == TurnOutcome.FORFEIT
     assert turn.forfeit_reason == ForfeitReason.MALFORMED_TOOL_CALL_LIMIT
+
+
+def test_malformed_blocks_are_stored_raw_with_their_reasons() -> None:
+    turn = play_text(FakeModelClient(THREE_MALFORMED_BLOCKS))
+
     assert [(c.call_id, c.name, c.arguments, c.result, c.validity) for c in turn.tool_calls] == [
         (
             "text_1",
@@ -201,12 +184,12 @@ def test_malformed_blocks_are_stored_with_their_reason_and_three_forfeit_the_tur
     [
         (Reply(content="I would play e4."), "I would play e4."),
         (
-            Reply(content=block("submit_move", '{"move": "e4"}'), finish_reason="length"),
-            block("submit_move", '{"move": "e4"}'),
+            Reply(content=E4_BLOCK, finish_reason="length"),
+            E4_BLOCK,
         ),
         (
-            Reply(content=block("submit_move", '{"move": "e4"}'), finish_reason="content_filter"),
-            block("submit_move", '{"move": "e4"}'),
+            Reply(content=E4_BLOCK, finish_reason="content_filter"),
+            E4_BLOCK,
         ),
         (Reply(content=None, finish_reason="length"), None),
     ],
@@ -221,9 +204,9 @@ def test_a_reply_without_a_finished_block_gets_the_reminder_and_is_not_malformed
     reply: Reply, kept: str | None
 ) -> None:
     # The same rule as under ``native``: a wasted model call, not a Malformed tool call (#24).
-    model = FakeModelClient([reply, Reply(content=block("submit_move", '{"move": "e4"}'))])
+    model = FakeModelClient([reply, Reply(content=E4_BLOCK)])
 
-    turn = play(model)
+    turn = play_text(model)
 
     assert turn.outcome == TurnOutcome.MOVE
     assert turn.malformed_tool_calls == 0

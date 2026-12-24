@@ -1,4 +1,4 @@
-"""Known Games the tests play and evaluate: one copy of each, shared by the suite (#162).
+"""Known Games and positions of the tests: one copy of each, shared by the suite (#162).
 
 Fool's mate is the shortest decisive Game: White plays two weakening moves and Black mates on move
 two. ``FOOLS_MATE_LINES`` are the scripted Referee's lines for each of its positions before the
@@ -21,6 +21,14 @@ def fen_after(*moves: str) -> str:
     for move in moves:
         board.push_uci(move)
     return board.fen()
+
+
+def position(fen: str, *sans: str) -> chess.Board:
+    """The board at ``fen`` after the moves ``sans`` (SAN), which become its move history."""
+    board = chess.Board(fen)
+    for san in sans:
+        board.push_san(san)
+    return board
 
 
 def cp(value: int) -> Evaluation:

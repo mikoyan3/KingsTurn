@@ -9,7 +9,7 @@ import json
 from decimal import Decimal
 from pathlib import Path
 
-from fakes import FakeModelClient, Reply, ScriptItem, submit_move
+from fakes import FakeModelClient, Reply, ScriptItem, submit_move, tool_call_block
 from kingsturn.adapters.providers.check import (
     SUBMIT_MOVE_FUNCTION,
     CheckResult,
@@ -39,8 +39,7 @@ MODEL = LineupModel(
 )
 READY = Reply(content="ready")
 NATIVE_CALL = submit_move("e4")
-# As a Provider that honours the stop sequence returns it: without the closing tag.
-BLOCK = '<tool_call>\n{"name": "submit_move", "arguments": {"move": "e4"}}\n'
+BLOCK = tool_call_block("submit_move", '{"move": "e4"}')
 
 
 def check(model: FakeModelClient, record: Path | None = None) -> CheckResult:
@@ -196,23 +195,30 @@ UNSUPPORTED_TOOL_USE = (
 def test_the_two_tool_probe_offers_a_second_tool_under_native() -> None:
     model = FakeModelClient([READY, NATIVE_CALL, Reply(content=BLOCK), NATIVE_CALL])
 
-    result = check(model)
+    check(model)
 
     probe = model.requests[3]
     assert [function.name for function in probe.functions] == ["submit_move", "get_legal_moves"]
     assert probe.stop == ()
+
+
+def test_an_accepted_two_tool_probe_is_reported() -> None:
+    result = check_two_tools(NATIVE_CALL)
+
     assert result.native_two_tools == "accepted"
 
 
-def test_a_model_limited_to_one_native_tool_is_reported_with_the_providers_message(
-    tmp_path: Path,
-) -> None:
-    refusal = rejected(UNSUPPORTED_TOOL_USE)
-
-    result = check_two_tools(refusal, record=tmp_path)
+def test_a_model_limited_to_one_native_tool_is_reported_with_the_providers_message() -> None:
+    result = check_two_tools(rejected(UNSUPPORTED_TOOL_USE))
 
     assert result.native_two_tools == f"rejected ({UNSUPPORTED_TOOL_USE})"
-    assert (tmp_path / "gpt-4.1-mini-two-tools-rejected.json").exists()
+
+
+def test_the_raw_rejection_of_a_two_tool_probe_is_saved(tmp_path: Path) -> None:
+    check_two_tools(rejected(UNSUPPORTED_TOOL_USE), record=tmp_path)
+
+    saved = (tmp_path / "gpt-4.1-mini-two-tools-rejected.json").read_text(encoding="utf-8")
+    assert json.loads(saved) == {"error": {"param": "stop"}}
 
 
 def test_a_model_without_native_tool_calls_gets_no_two_tool_probe() -> None:

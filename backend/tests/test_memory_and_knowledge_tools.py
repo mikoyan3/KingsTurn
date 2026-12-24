@@ -16,7 +16,8 @@ from kingsturn.adapters.mcp.server import McpToolServer
 from kingsturn.application.agent_loop import play_turn
 from kingsturn.application.ports.json_value import JsonObject, JsonValue
 from kingsturn.domain.turns import ToolCallValidity, TurnRecord
-from tool_turns import CALCULATE_V1, call_tool, make_agent, offered_functions, position
+from known_games import position
+from tool_turns import CALCULATE_V1, call_tool, make_agent, offered_functions
 
 WRITE_NOTE_V1: JsonObject = {
     "name": "write_note",

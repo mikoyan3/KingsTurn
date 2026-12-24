@@ -82,7 +82,7 @@ async def test_the_setup_is_the_starting_values_with_the_calculate_tools(
     assert facts["model"]["deployment"] == "gpt-4.1-mini"
 
 
-async def test_the_turn_is_played_by_kingsturn_s_agent_loop(facts: dict[str, Any]) -> None:
+async def test_each_model_call_carries_the_conversation_so_far(facts: dict[str, Any]) -> None:
     assert facts["model"]["answers"] == list(ANSWERS)
     calls = facts["calls"]
     assert [len(call["messages"]) for call in calls] == [2, 4, 6]
@@ -97,6 +97,12 @@ async def test_the_turn_is_played_by_kingsturn_s_agent_loop(facts: dict[str, Any
     assert calls[0]["messages"][0]["content"] == facts["setup"]["systemMessage"]
     assert calls[0]["messages"][1]["content"] == facts["position"]["turnMessage"]
     assert calls[1]["messages"][2]["content"].startswith("Let me see every legal move first.")
+
+
+async def test_the_turn_s_three_tool_calls_are_answered_by_kingsturn_s_tools(
+    facts: dict[str, Any],
+) -> None:
+    calls = facts["calls"]
     tool_calls = facts["toolCalls"]
     assert [(c["modelCall"], c["name"], c["arguments"]) for c in tool_calls] == [
         (1, "get_legal_moves", {}),
@@ -107,6 +113,9 @@ async def test_the_turn_is_played_by_kingsturn_s_agent_loop(facts: dict[str, Any
     assert tool_calls[0]["result"].startswith("Legal moves (35): ")
     assert tool_calls[0]["result"] in calls[2]["messages"][3]["content"]
     assert tool_calls[1]["result"] in calls[2]["messages"][5]["content"]
+
+
+async def test_the_submitted_move_is_accepted_by_the_rules(facts: dict[str, Any]) -> None:
     assert facts["move"] == {
         "san": "Nxe5",
         "uci": "f3e5",
@@ -117,13 +126,14 @@ async def test_the_turn_is_played_by_kingsturn_s_agent_loop(facts: dict[str, Any
     assert facts["tried"] == {"legalReplies": 38, "inCheck": False}
 
 
-async def test_the_answers_to_a_broken_request_and_an_unknown_tool_are_kingsturn_s(
-    facts: dict[str, Any],
-) -> None:
+async def test_the_answer_to_a_broken_request_is_kingsturn_s(facts: dict[str, Any]) -> None:
     assert facts["broken"]["answer"] not in ANSWERS
     assert facts["broken"]["result"] == (
         "Malformed tool call: the tool call block is not valid JSON."
     )
+
+
+async def test_the_answer_to_an_unknown_tool_is_kingsturn_s(facts: dict[str, Any]) -> None:
     assert facts["unknownTool"] == {
         "name": "best_move",
         "result": "Malformed tool call: there is no tool named best_move. "
@@ -138,7 +148,7 @@ async def test_a_refused_move_is_answered_by_the_rules(facts: dict[str, Any]) ->
         "Illegal move: Kxf7 is not a legal move: it would leave your king in check."
     )
     assert refused["legalMoves"] == ["Ke7"]
-    assert refused["kind"]
+    assert refused["kind"] == "leaves_king_in_check"
 
 
 async def test_the_game_ends_in_mate_on_move_seven(facts: dict[str, Any]) -> None:

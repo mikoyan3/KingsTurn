@@ -981,8 +981,8 @@ and parameter schemas as `JsonObject` (`application/ports/json_value.py`, a recu
 3. Add one `case` to `_failure` in `application/model_call_recording.py` that builds the
    `InfrastructureEvent` of that kind from the exception's fields.
 
-Add a Turn-level test at the `play_turn` seam (`test_turn_rules.py`) that scripts the new failure with the
-fake Model client. Nothing in the Agent loop, the Game runner or the HTTP adapters changes.
+Add a Turn-level test at the `play_turn` seam (`test_turn_infrastructure_events.py`) that scripts the new
+failure with the fake Model client. Nothing in the Agent loop, the Game runner or the HTTP adapters changes.
 
 ## 8. Cross-cutting concepts
 
@@ -1040,7 +1040,7 @@ fake Model client. Nothing in the Agent loop, the Game runner or the HTTP adapte
   server, where only the Model is a fake (`compose.e2e.yaml`, `backend/tests/e2e_app.py`).
   Shared support in `backend/tests/` (support modules; no test module imports another, #162): `fakes.py` (`FakeModelClient`, `GatedModelClient`,
   `FakeClock`, `FakeReferee`), `app_client.py` (the one builder of the app under test, and the
-  requests the API tests share), `known_games.py` (Fool's mate and its Referee lines),
+  requests the API tests share), `known_games.py` (Fool's mate, its Referee lines and boards built from moves),
   `played_experiment.py` (the seeded Experiment's three known Games or one Fool's mate, played and
   evaluated),
   `trace_records.py` (typed builders of trace records), `tool_turns.py` (one Turn through a Tool

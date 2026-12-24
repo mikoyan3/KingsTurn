@@ -23,7 +23,7 @@ from app_client import (
     versions,
     wait_until_over,
 )
-from fakes import FakeModelClient, Reply
+from fakes import FakeModelClient, Reply, tool_call_block
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.seed import seed_slice_one
 from known_games import FOOLS_MATE
@@ -107,9 +107,8 @@ def test_without_the_setting_the_preview_has_no_sentence(api: TestClient, protoc
 
 
 def block(move: str) -> str:
-    """A ``text`` tool call block submitting ``move``, as a Provider that honours the stop
-    sequence returns it."""
-    return f'<tool_call>\n{{"name": "submit_move", "arguments": {{"move": "{move}"}}}}\n'
+    """A ``text`` tool call block submitting ``move``."""
+    return tool_call_block("submit_move", {"move": move})
 
 
 def explained_version(api: TestClient) -> dict[str, Any]:

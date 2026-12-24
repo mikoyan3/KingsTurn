@@ -28,7 +28,7 @@ def comments(source: str) -> dict[int, str]:
     return {t.start[0]: t.string for t in tokens if t.type == tokenize.COMMENT}
 
 
-def whole_line_comment(lines: list[str], number: int) -> bool:
+def is_whole_line_comment(lines: list[str], number: int) -> bool:
     return 1 <= number <= len(lines) and lines[number - 1].lstrip().startswith("#")
 
 
@@ -48,16 +48,23 @@ def unexplained_suppressions(path: Path) -> list[str]:
             found.append(f"{where} {kind} without a code")
             continue
         reason = rest[code.end() :].strip(" -#")
-        if not reason and not whole_line_comment(lines, number - 1):
+        if not reason and not is_whole_line_comment(lines, number - 1):
             found.append(f"{where} {kind} without a reason")
     return found
+
+
+def python_files(root: Path) -> list[Path]:
+    """The sources under ``root``; finding none would let the rule pass unchecked."""
+    files = sorted(root.rglob("*.py"))
+    assert files, f"no Python files under {root}"
+    return files
 
 
 def test_every_suppression_names_its_code_and_gives_a_reason() -> None:
     found = [
         problem
         for root in CHECKED
-        for path in sorted(root.rglob("*.py"))
+        for path in python_files(root)
         for problem in unexplained_suppressions(path)
     ]
     assert found == [], "\n".join(found)
