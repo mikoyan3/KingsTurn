@@ -678,6 +678,23 @@ rule broken (GEN-1: a docstring above the wrong function).
 
 **Open questions:** counts of turns and moves are not grouped from 1,000 up, though the UI skill asks for it (#381). The list of
 Tools in the frontend is compared with a recorded backend file, so a Tool added only in the backend is not noticed.
+## 2026-12-24 — "How it works" holds still when it is told to, and nothing overlaps (#376)
+
+**Built:** three fixes on the page. Its own "Reduced motion" switch now decides for everything that moves on it. In a window too
+short for the step panel, everything above the note scrolls, where text was printed over text before. Next during a movement ends
+the running fades, and the camera flies on from where it is.
+
+**Why this way:** the design asks for three things that cannot all hold in a low window: a panel of limited height, a block of at
+least 60 px, and a note that is always visible. Scrolling the rest keeps all three.
+
+**Surprises / problems:** 41 of 124 combinations of step and window size overlapped, and nobody had seen it, because the page is
+looked at in a large window. And the first version of the camera fix was worse than the bug: each press of Next added another
+rise to the last one, so tapping quickly sent the camera away from the board. The review computed it; every test had pressed once.
+
+**AI-assisted development notes:** Claude Sonnet 5.6 found and fixed the bugs, Opus 5.6 reviewed them. The standards review found no
+MUST rule broken.
+
+**Open questions:** whether the owner likes the scrolling panel in a low window.
 
 ---
 

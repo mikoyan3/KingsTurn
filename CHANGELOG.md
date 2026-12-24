@@ -876,6 +876,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Fixed
 
+- "How it works": the page's own "Reduced motion" switch reaches everything that moves on it, text no longer overlaps in a low
+  window, and Next during a movement goes on smoothly (#376).
 - "Create experiment" is off for as long as something is still needed, also when only a Model or the Opening suite is missing,
   and it says so when there are more than 16 Agents (#374).
 - The number fields of the forms take plain digits only (#374). A Spending cap of `0x10` was read as 16, and `1e1` Game pairs
