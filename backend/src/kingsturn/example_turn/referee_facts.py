@@ -71,7 +71,11 @@ class RecordedLinesMismatch(Exception):
 
 
 def read_recorded_lines(path: Path = RECORDED_LINES) -> RecordedLines:
-    """The recorded Referee lines, as stored."""
+    """The recorded Referee lines, as stored.
+
+    Not validated: the recording is part of this package, and ``referee_facts`` compares its
+    settings, positions and moves with the Game.
+    """
     recorded: RecordedLines = json.loads(path.read_text(encoding="utf-8"))
     return recorded
 

@@ -1,6 +1,7 @@
-"""The "How it works" page's facts, made by KingsTurn's own code (#292; design 2, 16.1 to 16.3).
+"""The "How it works" page's facts, made by KingsTurn's own code (#292;
+``docs/thesis/how-it-works-page.md`` §16.1 to §16.3).
 
-The expected values are the tables of design section 2: what KingsTurn and its Referee produced on
+The expected values are the tables of that document's §2: what KingsTurn and its Referee produced on
 2026-12-17 and 2026-12-18. The generator makes no model call and needs no Stockfish: the Model's
 three answers are scripted and the Referee's lines are read from the recording.
 """
