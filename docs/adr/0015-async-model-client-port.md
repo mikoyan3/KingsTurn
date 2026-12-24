@@ -59,7 +59,9 @@ asyncio stays allowed in exactly two places, because the code there is bound to 
 - **The hosting edge:** the FastAPI lifespan in `main.py` starts the worker with
   `asyncio.create_task` and cancels it on shutdown. Starlette's lifespan runs on asyncio, and the
   anyio equivalent (a task group spanning the `yield`) would change how a failing worker shows up at
-  shutdown for no gain.
+  shutdown for no gain. Since #368 the worker runs inside an `anyio.CancelScope`, and shutdown cancels
+  that scope and not the task: `task.cancel()` does not wait for a thread the worker has started, and
+  the one taking the worker lock then took it after the worker had released it.
 - **The python-chess engine adapter** (`adapters/engine/stockfish.py`): `chess.engine` is built on
   asyncio (subprocess transports, `asyncio.timeout`, an `asyncio.Lock` around the one Engine
   process), so wrapping it in anyio primitives would only hide which library it really needs.

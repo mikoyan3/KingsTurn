@@ -396,6 +396,22 @@ found one MUST rule broken that the author had missed, GEN-8 in the Rating fit.
 
 ---
 
+## 2026-12-24 — A closing app gives the worker lock back (#368)
+
+**Built:** an app that stops waits for what its Game worker has started in a thread. Before, a worker stopped at the wrong
+moment released a lock it did not have yet, and the thread took it a moment later, for nobody.
+
+**Why this way:** the lifespan keeps its asyncio task, as ADR-0015 decided, and cancels an anyio scope around the worker instead
+of the task. anyio shields a running thread from its own cancellations, and only from those.
+
+**Surprises / problems: a test that fails once in many runs was right.** "Game still queued after many polls" looked like a slow
+machine. The log showed the worker polling twenty times a second and never claiming, so it was not slow; it was waiting for a
+lock. The test before had closed its app within a few milliseconds.
+
+**AI-assisted development notes:** found while checking #348; the fix was written test first by Opus 5.6.
+
+---
+
 ## 2026-12-23 — More of the backend's standards are checked by a tool (#323)
 
 **Built:** Ruff and mypy now refuse a broad `except`, an unused argument, an unnamed number in a comparison, `Any` in a

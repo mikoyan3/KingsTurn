@@ -1,15 +1,22 @@
 """The worker lock as PostgreSQL keeps it (#35, ADR-0034): one holder, freed when it is gone."""
 
+import threading
 from collections.abc import Iterator
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import event, text
 
+from app_client import app_client
+from fakes import FakeModelClient
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.worker_lock import SqlWorkerLock
 
 BACKEND_EXIT_TIMEOUT_MS = 5000
 """How long PostgreSQL waits for a killed backend to be gone, and with it its lock."""
+SLOW_LOCK_SECONDS = 0.3
+"""How long the lock is made to take in a test that stops the worker meanwhile."""
+LOCK_TIMEOUT_SECONDS = 10
+"""How long that test waits for a step of the worker that must come."""
 
 
 @pytest.fixture
@@ -88,3 +95,27 @@ def test_asking_for_a_taken_lock_again_and_again_leaks_no_connection(
 
     for _ in range(30):  # more than the connection pool holds
         assert not second.hold()
+
+
+def test_an_app_that_closes_while_its_worker_takes_the_lock_leaves_it_free(
+    database: Database, first: SqlWorkerLock
+) -> None:
+    taking, app_closed, taken = threading.Event(), threading.Event(), threading.Event()
+
+    @event.listens_for(database.engine, "before_cursor_execute")
+    def take_the_lock_slowly(*args: object) -> None:
+        if "pg_try_advisory_lock" in str(args[2]) and not taking.is_set():
+            taking.set()
+            app_closed.wait(SLOW_LOCK_SECONDS)
+
+    @event.listens_for(database.engine, "after_cursor_execute")
+    def the_lock_is_taken(*args: object) -> None:
+        if "pg_try_advisory_lock" in str(args[2]):
+            taken.set()
+
+    with app_client(database, FakeModelClient()):
+        assert taking.wait(LOCK_TIMEOUT_SECONDS)
+    app_closed.set()
+    assert taken.wait(LOCK_TIMEOUT_SECONDS)
+
+    assert first.hold()
