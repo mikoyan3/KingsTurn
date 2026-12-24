@@ -31,6 +31,9 @@ version of the code runs against the other version's schema.
    columns or columns with a server default, new indexes. Renaming or dropping a column, tightening a
    constraint, or changing a type is done in two releases: release N adds the new shape and the code
    writes both / reads the new one; release N+1 (once no running code needs the old shape) removes it.
+   *Amendment (2026-12-24, #354):* widening a column may be done in one release when PostgreSQL does it
+   without rewriting the table and the previous release can still read and write every row, as from
+   `varchar(n)` to `text`. Its downgrade fails on a value that no longer fits, instead of cutting it.
 5. **Every migration has a working `downgrade()`**, checked by the stairway test (upgrade, downgrade one
    step, upgrade again, for every revision). Downgrades are for development and for undoing a bad
    release by hand; CD never downgrades.

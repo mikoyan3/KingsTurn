@@ -536,7 +536,11 @@ table. The way back fails, and changes nothing, once a longer value is stored, i
 **Surprises / problems:** the Agent loop handled the call correctly, as an unknown Tool. Only the last step, storing the Turn,
 failed, and that is outside the Turn, so nothing in the trace could have said why.
 
-**AI-assisted development notes:** found by reading by a Claude Sonnet 5.6 subagent (#328); fixed test first by Opus 5.6.
+**AI-assisted development notes:** found by reading by a Claude Sonnet 5.6 subagent (#328); fixed test first by Opus 5.6. The
+standards review found no MUST rule broken.
+
+**Open questions:** under `native` the overlong name goes back to the Provider with the next request. Whether a real one accepts
+it was not tried, because that costs tokens.
 
 ---
 
