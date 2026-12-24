@@ -9,7 +9,7 @@ import { BLACK, EXPERIMENT_ID, recordedGame, recordedTurn } from '@/test/fixture
 import { idleQueue } from '@/test/fixtures/queue.ts'
 import { server } from '@/test/server.ts'
 
-// Home in Final mix's look (#256, research design §33.3, §33.4, §33.14; review rows H).
+// Home in Final mix's look (#256, research design §33.3, §33.4, §33.14; rows H of docs/reviews/2026-12-13-final-mix-diff.md).
 
 beforeAll(() => import('@/features/games'))
 

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
 import { describe, expect, it } from 'vitest'
 import { App } from '@/app/App.tsx'
+import type { Experiment } from '@/features/experiments'
 import {
   compareExperiments,
   GPT_TOOLS,
@@ -12,7 +13,11 @@ import {
 } from '@/test/fixtures/compare.ts'
 import { baseline, fresh } from '@/test/fixtures/experiments.ts'
 import { BLACK, WHITE } from '@/test/fixtures/game.ts'
+import { nth } from '@/test/nth.ts'
 import { server } from '@/test/server.ts'
+
+// Longer than a test file should be (GEN-11): every test drives the one Compare screen, through the
+// same page readers below.
 
 function open(path: string) {
   window.history.pushState({}, '', path)
@@ -30,11 +35,11 @@ function serveTwoExperiments(): void {
   )
 }
 
-/** Serves the Experiments with `changed` in place of `toolsTrial`, and `toolsTrial`'s results. */
-function serveToolsTrialAs(changed: typeof toolsTrial): void {
+/** Serves the Experiments with `changed` in place of the one with its id, and `toolsTrial`'s results. */
+function serveExperimentsWith(changed: Experiment): void {
   server.use(
     http.get('/api/experiments', () =>
-      HttpResponse.json([...compareExperiments.filter(({ id }) => id !== toolsTrial.id), changed]),
+      HttpResponse.json([...compareExperiments.filter(({ id }) => id !== changed.id), changed]),
     ),
     http.get(`/api/experiments/${toolsTrial.id}/results`, () =>
       HttpResponse.json(toolsTrialResults),
@@ -58,6 +63,12 @@ function withGptToolsHarness(
 
 /** The address that compares baseline's GPT with Tools trial's. */
 const TWO = `/compare?agent=${baseline.id}.${WHITE.id}&agent=${toolsTrial.id}.${GPT_TOOLS.id}`
+/** Two Agents of Tools trial, which played each other. */
+const EACH_OTHER = `/compare?agent=${toolsTrial.id}.${GPT_TOOLS.id}&agent=${toolsTrial.id}.${BLACK.id}`
+/** Two choices that faced different opponents. */
+const OTHER_OPPONENTS = `/compare?agent=${baseline.id}.${WHITE.id}&agent=${toolsTrial.id}.${BLACK.id}`
+/** `fresh` once it has a finished game, so its Agents can be chosen. */
+const PLAYED_FRESH = { ...fresh, games: { ...fresh.games, finished: 1 } }
 
 const CHOOSE = 'Choose 2 to 4, from any experiment.'
 
@@ -213,15 +224,7 @@ describe('Compare', () => {
   })
 
   it('explains that a fifth choice cannot be added, and keeps the four', async () => {
-    const played = { ...fresh, games: { ...fresh.games, finished: 1 } }
-    server.use(
-      http.get('/api/experiments', () =>
-        HttpResponse.json([...compareExperiments.filter(({ id }) => id !== fresh.id), played]),
-      ),
-      http.get(`/api/experiments/${toolsTrial.id}/results`, () =>
-        HttpResponse.json(toolsTrialResults),
-      ),
-    )
+    serveExperimentsWith(PLAYED_FRESH)
     const user = userEvent.setup()
     open('/compare')
     for (const [experiment, name] of [
@@ -310,9 +313,7 @@ describe('Compare', () => {
       '3 of 9, including see the board and list legal moves',
       '3 of 9, including see the board and test a move',
     ])
-    const [, toolsCell] = cells
-    if (!toolsCell) throw new Error('No second Tools cell')
-    await user.hover(within(toolsCell).getByRole('button'))
+    await user.hover(within(nth(cells, 1)).getByRole('button'))
     expect(screen.getByRole('tooltip')).toHaveTextContent(
       /^Tools: Play a move, See the board, Test a move\. A custom choice\.$/,
     )
@@ -323,14 +324,13 @@ describe('Compare', () => {
     const user = userEvent.setup()
     open(TWO)
 
-    const [baselineTools] = await settingCells(/^Tools/)
-    if (!baselineTools) throw new Error('No first Tools cell')
+    const baselineTools = nth(await settingCells(/^Tools/), 0)
     await user.hover(within(baselineTools).getByRole('button'))
     expect(screen.getByRole('tooltip')).toHaveTextContent(/The preset observe\.$/)
   })
 
   it('says "Play a move only" for a setup with no other Tool', async () => {
-    serveToolsTrialAs(withGptToolsHarness({ tools: ['submit_move'], tool_set: 'bare' }))
+    serveExperimentsWith(withGptToolsHarness({ tools: ['submit_move'], tool_set: 'bare' }))
     open(TWO)
 
     const [, toolsCell] = await settingCells(/^Tools/)
@@ -349,7 +349,7 @@ describe('Compare', () => {
   })
 
   it('says how many technical settings differ in words that agree with the number', async () => {
-    serveToolsTrialAs(
+    serveExperimentsWith(
       withGptToolsHarness({ turn_message_template: 'FEN: {fen}', reasoning_effort: 'low' }),
     )
     open(TWO)
@@ -360,7 +360,7 @@ describe('Compare', () => {
   })
 
   it('keeps the other settings under a closed "Technical details" and counts them', async () => {
-    serveToolsTrialAs(withGptToolsHarness({ turn_message_template: 'FEN: {fen}' }))
+    serveExperimentsWith(withGptToolsHarness({ turn_message_template: 'FEN: {fen}' }))
     const user = userEvent.setup()
     open(TWO)
 
@@ -423,10 +423,9 @@ describe('Compare', () => {
   })
 
   it('shows numbers not yet judged as missing, not as zero', async () => {
-    const [toolsRow, ...rest] = toolsTrialResults.leaderboard
-    if (!toolsRow) throw new Error('toolsTrialResults has rows')
+    const rest = toolsTrialResults.leaderboard.slice(1)
     const unjudged = {
-      ...toolsRow,
+      ...nth(toolsTrialResults.leaderboard, 0),
       accuracy: null,
       move_classes: { blunder: 0, mistake: 0, inaccuracy: 0, good: 0, best: 0, great: 0 },
     }
@@ -465,7 +464,7 @@ describe('Compare', () => {
 
   it('warns when the choices faced different opponents', async () => {
     serveTwoExperiments()
-    open(`/compare?agent=${baseline.id}.${WHITE.id}&agent=${toolsTrial.id}.${BLACK.id}`)
+    open(OTHER_OPPONENTS)
 
     expect(await screen.findByRole('note')).toHaveTextContent(
       /These setups faced different opponents, so treat small gaps with care\.$/,
@@ -474,7 +473,7 @@ describe('Compare', () => {
 
   it('keeps the title neutral when the choices faced different opponents', async () => {
     serveTwoExperiments()
-    open(`/compare?agent=${baseline.id}.${WHITE.id}&agent=${toolsTrial.id}.${BLACK.id}`)
+    open(OTHER_OPPONENTS)
 
     await screen.findByRole('note')
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Compare$/)
@@ -482,7 +481,7 @@ describe('Compare', () => {
 
   it('does not warn about opponents for two agents that played each other', async () => {
     serveTwoExperiments()
-    open(`/compare?agent=${toolsTrial.id}.${GPT_TOOLS.id}&agent=${toolsTrial.id}.${BLACK.id}`)
+    open(EACH_OTHER)
 
     await screen.findByRole('region', { name: 'How they played' })
     expect(screen.queryByRole('note')).not.toBeInTheDocument()
@@ -490,7 +489,7 @@ describe('Compare', () => {
 
   it('titles the page with who plays more accurately, from 5 finished games on', async () => {
     serveTwoExperiments()
-    open(`/compare?agent=${toolsTrial.id}.${GPT_TOOLS.id}&agent=${toolsTrial.id}.${BLACK.id}`)
+    open(EACH_OTHER)
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'gpt-test plays more accurately' }),
@@ -519,22 +518,14 @@ describe('Compare', () => {
         }),
       ),
     )
-    open(`/compare?agent=${toolsTrial.id}.${GPT_TOOLS.id}&agent=${toolsTrial.id}.${BLACK.id}`)
+    open(EACH_OTHER)
 
     await screen.findByRole('region', { name: 'How they played' })
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Compare$/)
   })
 
   it('compares the first four when the address names more, and says so', async () => {
-    const played = { ...fresh, games: { ...fresh.games, finished: 1 } }
-    server.use(
-      http.get('/api/experiments', () =>
-        HttpResponse.json([...compareExperiments.filter(({ id }) => id !== fresh.id), played]),
-      ),
-      http.get(`/api/experiments/${toolsTrial.id}/results`, () =>
-        HttpResponse.json(toolsTrialResults),
-      ),
-    )
+    serveExperimentsWith(PLAYED_FRESH)
     const keys = [
       `${baseline.id}.${WHITE.id}`,
       `${baseline.id}.${BLACK.id}`,

@@ -28,7 +28,8 @@ function MeasureBars({
 }: Readonly<{ measure: Measure; played: readonly PlayedChoice[] }>): ReactElement {
   const headingId = useId()
   const choices = played.map(({ choice }) => choice)
-  const shown = played.map((entry) => measure.show(entry))
+  const rows = played.map((entry) => ({ choice: entry.choice, value: measure.show(entry) }))
+  const shown = rows.map(({ value }) => value)
   return (
     <>
       <h3 id={headingId} className="mt-4 mb-1.5 text-[15px] font-semibold">
@@ -38,8 +39,7 @@ function MeasureBars({
         aria-labelledby={headingId}
         className="grid grid-cols-[130px_1fr_auto] items-center gap-x-3 gap-y-1.5 tabular-nums"
       >
-        {played.map(({ choice }, index) => {
-          const value = shown[index] ?? { missing: 'not measured' }
+        {rows.map(({ choice, value }) => {
           const share = barShare(measure, value, shown)
           return (
             <li key={choice.key} className="col-span-3 grid grid-cols-subgrid items-center">

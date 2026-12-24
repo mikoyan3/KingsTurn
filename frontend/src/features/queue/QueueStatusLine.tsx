@@ -21,7 +21,7 @@ export function QueueStatusLine(): ReactElement | null {
     running,
     queued,
     spend_usd: spend,
-    stop_requested: stopping,
+    stop_requested: stopRequested,
     held_reason: heldReason,
   } = status.data
 
@@ -45,15 +45,15 @@ export function QueueStatusLine(): ReactElement | null {
       )}
       <span>{`${queued} queued`}</span>
       <span>{`${formatSpend(Number(spend))} spent`}</span>
-      {stopping && <span role="status">Stopping after the current game</span>}
+      {stopRequested && <span role="status">Stopping after the current game</span>}
       {heldReason !== null && <span role="status">{`Queue held: ${heldReason}`}</span>}
       <Button
         size="sm"
         variant="secondary"
         disabled={control.isPending}
-        onClick={() => control.mutate(!stopping)}
+        onClick={() => control.mutate(!stopRequested)}
       >
-        {stopping ? 'Resume queue' : 'Stop after the current game'}
+        {stopRequested ? 'Resume queue' : 'Stop after the current game'}
       </Button>
       {control.isError && (
         <span role="alert" className="text-destructive">

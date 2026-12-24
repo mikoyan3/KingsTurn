@@ -65,32 +65,15 @@ export function SetupTable({
               <SettingRow key={setting.label} setting={setting} choices={choices} />
             ))}
           </tbody>
-          <tbody>
-            <tr className="border-t">
-              <td colSpan={choices.length + 1} className="py-1.5">
-                <button
-                  type="button"
-                  aria-expanded={open}
-                  aria-controls={technicalId}
-                  onClick={() => {
-                    setOpen((current) => !current)
-                  }}
-                  className="flex items-center gap-1 rounded-sm py-1 text-muted-foreground outline-none hover:text-foreground focus-outline"
-                >
-                  <ChevronRight
-                    aria-hidden="true"
-                    className={cn(
-                      'size-4 transition-transform motion-reduce:transition-none',
-                      open && 'rotate-90',
-                    )}
-                  />
-                  Technical details
-                  {technicalCount > 0 &&
-                    `, ${String(technicalCount)} ${technicalCount === 1 ? 'differs' : 'differ'}`}
-                </button>
-              </td>
-            </tr>
-          </tbody>
+          <TechnicalToggle
+            columns={choices.length + 1}
+            differing={technicalCount}
+            open={open}
+            controls={technicalId}
+            onToggle={() => {
+              setOpen((current) => !current)
+            }}
+          />
           <tbody id={technicalId}>
             {open &&
               TECHNICAL.map((setting) => (
@@ -101,6 +84,47 @@ export function SetupTable({
       </div>
       {cautions.length > 0 && <Warning className="mt-4">{cautions.join(' ')}</Warning>}
     </section>
+  )
+}
+
+/** The row that opens and closes "Technical details", saying how many of its settings differ. */
+function TechnicalToggle({
+  columns,
+  differing,
+  open,
+  controls,
+  onToggle,
+}: Readonly<{
+  columns: number
+  differing: number
+  open: boolean
+  controls: string
+  onToggle: () => void
+}>): ReactElement {
+  return (
+    <tbody>
+      <tr className="border-t">
+        <td colSpan={columns} className="py-1.5">
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={controls}
+            onClick={onToggle}
+            className="flex items-center gap-1 rounded-sm py-1 text-muted-foreground outline-none hover:text-foreground focus-outline"
+          >
+            <ChevronRight
+              aria-hidden="true"
+              className={cn(
+                'size-4 transition-transform motion-reduce:transition-none',
+                open && 'rotate-90',
+              )}
+            />
+            Technical details
+            {differing > 0 && `, ${String(differing)} ${differing === 1 ? 'differs' : 'differ'}`}
+          </button>
+        </td>
+      </tr>
+    </tbody>
   )
 }
 

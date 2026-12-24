@@ -21,8 +21,11 @@ const running: QueueStatus = {
 
 const HELD_REASON = "The Experiment's Spending cap would be exceeded."
 
-function renderMenu(status: QueueStatus) {
+function serveStatus(status: QueueStatus) {
   server.use(http.get('/api/queue', () => HttpResponse.json(status)))
+}
+
+function renderMenu() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={queryClient}>
@@ -41,7 +44,8 @@ describe('the Game queue in the top bar', () => {
     ['a stopped queue', { ...idleQueue, queued: 2, stop_requested: true }, 'Stopped · 2 queued'],
     ['a held queue', { ...idleQueue, queued: 2, held_reason: HELD_REASON }, 'Held · 2 queued'],
   ] as const)('sums up %s in a word', async (_case, status, summary) => {
-    renderMenu(status)
+    serveStatus(status)
+    renderMenu()
 
     expect(await screen.findByRole('button', { name: `Game queue: ${summary}` })).toHaveTextContent(
       summary,
@@ -50,7 +54,8 @@ describe('the Game queue in the top bar', () => {
 
   it('opens to the full status with its reason and the Stop control', async () => {
     const user = userEvent.setup()
-    renderMenu({ ...running, held_reason: HELD_REASON })
+    serveStatus({ ...running, held_reason: HELD_REASON })
+    renderMenu()
 
     await user.click(await screen.findByRole('button', { name: /^Game queue/ }))
 
@@ -61,14 +66,7 @@ describe('the Game queue in the top bar', () => {
 
   it('says when the status cannot be read', async () => {
     server.use(http.get('/api/queue', () => new HttpResponse(null, { status: 503 })))
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter>
-          <QueueMenu />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    )
+    renderMenu()
 
     expect(
       await screen.findByRole('button', { name: 'Game queue: Unavailable' }),

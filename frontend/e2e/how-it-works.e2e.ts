@@ -7,6 +7,8 @@ import { expect, test, type Page } from '@playwright/test'
 // queued"); a page that scrolls takes 15px more for its scroll bar. So the names show from 1280px up
 // and hide below it. The page in words is taller than the window, so it has that bar.
 
+const CLASSIC_SCROLL_BAR_PX = 15
+
 /** The queue's widest status in the bar, served instead of whatever earlier tests left queued. */
 async function widestQueue(page: Page): Promise<void> {
   await page.route('**/api/queue', (route) =>
@@ -65,9 +67,9 @@ test('the top bar shows the page names without scrolling sideways at 1280px', as
   expect(widths).toHaveLength(7)
   for (const width of widths) expect(width).toBeGreaterThan(20)
   expect(await barScrolls(page)).toBe(false)
-  // Headless Chromium hides scroll bars, so the bar's own width is measured and a classic 15px
-  // scroll bar added: the names must fit in a browser that shows one too.
-  expect((await barNeeds(page)) + 15).toBeLessThanOrEqual(1280)
+  // Headless Chromium hides scroll bars, so the bar's own width is measured and a classic scroll
+  // bar added: the names must fit in a browser that shows one too.
+  expect((await barNeeds(page)) + CLASSIC_SCROLL_BAR_PX).toBeLessThanOrEqual(1280)
 })
 
 test('one pixel narrower the names hide, and the links keep them for screen readers', async ({
@@ -99,23 +101,33 @@ function errorsOf(page: Page): string[] {
   return errors
 }
 
-/** Opens the page in a theme, as the theme switch keeps it, and waits for the picture to rest. */
-async function openPicture(page: Page, theme: 'dark' | 'light'): Promise<void> {
+/** Every later load of the page is in `theme`, kept as the theme switch keeps it. */
+async function keepTheme(page: Page, theme: 'dark' | 'light'): Promise<void> {
   await page.addInitScript((choice) => {
     localStorage.setItem('kingsturn-theme', choice)
   }, theme)
+}
+
+/** The page's root, which marks the picture's state. */
+function pictureOf(page: Page) {
+  return page.locator('[data-how-it-works]')
+}
+
+/** Opens the page in a theme and waits for the picture to rest. */
+async function openPicture(page: Page, theme: 'dark' | 'light'): Promise<void> {
+  await keepTheme(page, theme)
   await page.goto('/how-it-works')
-  await expect(page.locator('[data-how-it-works]')).toHaveAttribute('data-picture', 'still')
+  await expect(pictureOf(page)).toHaveAttribute('data-picture', 'still')
 }
 
 /**
- * How many colours a region of the window shows. A screenshot, not the canvas itself: a WebGL
- * canvas keeps no picture between frames. The region is right of the panel and below the settings.
+ * The pixels of a region of the window, each as `0xRRGGBB`. A screenshot, not the canvas itself: a
+ * WebGL canvas keeps no picture between frames.
  */
-async function coloursRight(page: Page): Promise<number> {
-  const viewport = page.viewportSize()
-  if (viewport === null) throw new Error('No viewport')
-  const clip = { x: viewport.width - 420, y: 140, width: 300, height: 300 }
+async function pixelsOf(
+  page: Page,
+  clip: { x: number; y: number; width: number; height: number },
+): Promise<number[]> {
   const png = (await page.screenshot({ clip })).toString('base64')
   return page.evaluate(async (data) => {
     const image = new Image()
@@ -127,13 +139,24 @@ async function coloursRight(page: Page): Promise<number> {
     const context = canvas.getContext('2d')
     if (context === null) throw new Error('No 2D context')
     context.drawImage(image, 0, 0)
-    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data
-    const colours = new Set<number>()
-    for (let i = 0; i < pixels.length; i += 4) {
-      colours.add(((pixels[i] ?? 0) << 16) | ((pixels[i + 1] ?? 0) << 8) | (pixels[i + 2] ?? 0))
+    const rgba = context.getImageData(0, 0, canvas.width, canvas.height).data
+    const pixels: number[] = []
+    for (let i = 0; i < rgba.length; i += 4) {
+      pixels.push(((rgba[i] ?? 0) << 16) | ((rgba[i + 1] ?? 0) << 8) | (rgba[i + 2] ?? 0))
     }
-    return colours.size
+    return pixels
   }, png)
+}
+
+/**
+ * How many colours a region of the window shows. The region is right of the panel and below the
+ * settings.
+ */
+async function coloursRight(page: Page): Promise<number> {
+  const viewport = page.viewportSize()
+  if (viewport === null) throw new Error('No viewport')
+  const clip = { x: viewport.width - 420, y: 140, width: 300, height: 300 }
+  return new Set(await pixelsOf(page, clip)).size
 }
 
 for (const theme of ['dark', 'light'] as const) {
@@ -142,7 +165,7 @@ for (const theme of ['dark', 'light'] as const) {
     await page.setViewportSize({ width: 1440, height: 900 })
     await openPicture(page, theme)
 
-    await expect(page.locator('[data-how-it-works]')).toHaveAttribute('data-full-window', '')
+    await expect(pictureOf(page)).toHaveAttribute('data-full-window', '')
     await expect(page.locator('canvas')).toHaveCount(1)
     // The sky's gradient, its glows and the film's grain: never one colour.
     expect(await coloursRight(page)).toBeGreaterThan(16)
@@ -154,38 +177,17 @@ for (const theme of ['dark', 'light'] as const) {
 
 const QUEEN_LABEL = 'Queen The model Runs in Microsoft Foundry, deployment gpt-4.1-mini'
 
-/** The page's root, which marks the picture's state. */
-function pictureOf(page: Page) {
-  return page.locator('[data-how-it-works]')
-}
-
 /**
  * The window's pixels around the middle of the free area (design 10.1), as luminances: where the
  * fit rule draws a closed piece. At 1440 × 900 the free area runs from 476 to 1412 across and from
  * 72 to 782 down.
  */
 async function middleOfFreeArea(page: Page): Promise<number[]> {
-  const clip = { x: 884, y: 307, width: 120, height: 240 }
-  const png = (await page.screenshot({ clip })).toString('base64')
-  return page.evaluate(async (data) => {
-    const image = new Image()
-    image.src = `data:image/png;base64,${data}`
-    await image.decode()
-    const canvas = document.createElement('canvas')
-    canvas.width = image.width
-    canvas.height = image.height
-    const context = canvas.getContext('2d')
-    if (context === null) throw new Error('No 2D context')
-    context.drawImage(image, 0, 0)
-    const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data
-    const luminances: number[] = []
-    for (let i = 0; i < pixels.length; i += 4) {
-      luminances.push(
-        0.2126 * (pixels[i] ?? 0) + 0.7152 * (pixels[i + 1] ?? 0) + 0.0722 * (pixels[i + 2] ?? 0),
-      )
-    }
-    return luminances
-  }, png)
+  const pixels = await pixelsOf(page, { x: 884, y: 307, width: 120, height: 240 })
+  // The relative luminance's weights of red, green and blue (Rec. 709).
+  return pixels.map(
+    (rgb) => 0.2126 * (rgb >> 16) + 0.7152 * ((rgb >> 8) & 0xff) + 0.0722 * (rgb & 0xff),
+  )
 }
 
 for (const theme of ['dark', 'light'] as const) {
@@ -194,9 +196,7 @@ for (const theme of ['dark', 'light'] as const) {
   }) => {
     const errors = errorsOf(page)
     await page.setViewportSize({ width: 1440, height: 900 })
-    await page.addInitScript((choice) => {
-      localStorage.setItem('kingsturn-theme', choice)
-    }, theme)
+    await keepTheme(page, theme)
     await page.goto('/how-it-works/model-arrive')
     await expect(pictureOf(page)).toHaveAttribute('data-picture', 'still')
     const withQueen = await middleOfFreeArea(page)
@@ -259,7 +259,7 @@ test('one pixel narrower than 1024 the page is text only', async ({ page }) => {
       'The 3D picture needs a window of at least 1024 × 640 pixels. The text tells the same story.',
     ),
   ).toBeVisible()
-  await expect(page.locator('[data-how-it-works]')).not.toHaveAttribute('data-picture')
+  await expect(pictureOf(page)).not.toHaveAttribute('data-picture')
   await expect(page.locator('canvas')).toHaveCount(0)
 })
 
@@ -276,11 +276,9 @@ test('at 1024 × 640 the page has the picture, and nothing scrolls', async ({ pa
 
 test('the canvas keeps the size of the window after a resize, and the step', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.addInitScript(() => {
-    localStorage.setItem('kingsturn-theme', 'dark')
-  })
+  await keepTheme(page, 'dark')
   await page.goto('/how-it-works/model-weights')
-  await expect(page.locator('[data-how-it-works]')).toHaveAttribute('data-picture', 'still')
+  await expect(pictureOf(page)).toHaveAttribute('data-picture', 'still')
 
   await page.setViewportSize({ width: 1200, height: 720 })
   await expect

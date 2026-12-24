@@ -18,21 +18,24 @@ import { QueueStatusLine } from './QueueStatusLine.tsx'
 interface QueueBadge {
   text: string
   Icon: LucideIcon
-  warning: boolean
+  needsAttention: boolean
 }
 
 /** The queue in a word or two. A held queue says so before anything else. */
 function badge(status: UseQueryResult<QueueStatus>): QueueBadge {
-  if (status.isError) return { text: 'Unavailable', Icon: CircleAlert, warning: true }
-  if (!status.isSuccess) return { text: '…', Icon: ListOrdered, warning: false }
-  const { held_reason: heldReason, stop_requested: stopping, running, queued } = status.data
+  if (status.isError) return { text: 'Unavailable', Icon: CircleAlert, needsAttention: true }
+  if (!status.isSuccess) return { text: '…', Icon: ListOrdered, needsAttention: false }
+  const { held_reason: heldReason, stop_requested: stopRequested, running, queued } = status.data
   const waiting = `${String(queued)} queued`
-  if (heldReason !== null) return { text: `Held · ${waiting}`, Icon: CircleAlert, warning: true }
-  if (stopping && running) return { text: 'Stopping', Icon: CirclePause, warning: false }
-  if (stopping) return { text: `Stopped · ${waiting}`, Icon: CirclePause, warning: false }
-  if (running) return { text: `Running · ${waiting}`, Icon: CirclePlay, warning: false }
-  if (queued > 0) return { text: waiting, Icon: Clock, warning: false }
-  return { text: 'Idle', Icon: ListOrdered, warning: false }
+  if (heldReason !== null)
+    return { text: `Held · ${waiting}`, Icon: CircleAlert, needsAttention: true }
+  if (stopRequested && running)
+    return { text: 'Stopping', Icon: CirclePause, needsAttention: false }
+  if (stopRequested)
+    return { text: `Stopped · ${waiting}`, Icon: CirclePause, needsAttention: false }
+  if (running) return { text: `Running · ${waiting}`, Icon: CirclePlay, needsAttention: false }
+  if (queued > 0) return { text: waiting, Icon: Clock, needsAttention: false }
+  return { text: 'Idle', Icon: ListOrdered, needsAttention: false }
 }
 
 /**
@@ -41,7 +44,7 @@ function badge(status: UseQueryResult<QueueStatus>): QueueBadge {
  * queue (or an unreadable status) gets a warning edge and icon, so it is seen without opening it.
  */
 export function QueueMenu(): ReactElement {
-  const { text, Icon, warning } = badge(useQueueStatus())
+  const { text, Icon, needsAttention } = badge(useQueueStatus())
 
   return (
     <Popover>
@@ -50,10 +53,10 @@ export function QueueMenu(): ReactElement {
         className={cn(
           buttonVariants({ variant: 'glass', size: 'sm' }),
           'tabular-nums',
-          warning && 'border-destructive/70',
+          needsAttention && 'border-destructive/70',
         )}
       >
-        <Icon aria-hidden="true" className={cn(warning && 'text-destructive')} />
+        <Icon aria-hidden="true" className={cn(needsAttention && 'text-destructive')} />
         <span>{text}</span>
       </PopoverTrigger>
       <PopoverContent

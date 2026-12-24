@@ -59,7 +59,7 @@ export type Measure = Readonly<{
 
 const NOT_MEASURED: Shown = { missing: 'not measured' }
 
-function number(
+function shownNumber(
   value: number | null | undefined,
   format: (value: number) => string,
   missing: Shown = NOT_MEASURED,
@@ -88,17 +88,17 @@ function duration(ms: number): string {
 }
 
 export const MEASURES: readonly Measure[] = [
-  { label: 'Finished games', show: ({ row }) => number(row?.games ?? 0, formatNumber) },
+  { label: 'Finished games', show: ({ row }) => shownNumber(row?.games ?? 0, formatNumber) },
   {
     label: 'Accuracy',
     full: 100,
-    show: (played) => number(played.row?.accuracy, oneDecimal, unjudged(played)),
+    show: (played) => shownNumber(played.row?.accuracy, oneDecimal, unjudged(played)),
   },
   {
     label: 'Best or great moves',
     full: 100,
     show: (played) =>
-      number(
+      shownNumber(
         played.row && bestOrGreatShare(played.row),
         (share) => `${oneDecimal(share)}%`,
         unjudged(played),
@@ -107,10 +107,13 @@ export const MEASURES: readonly Measure[] = [
   {
     label: 'Illegal moves tried, per 100 turns',
     term: { words: 'Illegal moves tried', exact: 'Illegal move attempt' },
-    show: ({ row }) => number(row?.illegal_move_attempts_per_100_turns, oneDecimal),
+    show: ({ row }) => shownNumber(row?.illegal_move_attempts_per_100_turns, oneDecimal),
   },
   // The model time of a Turn, which ends in the move it chose.
-  { label: 'Average time per move', show: ({ row }) => number(row?.latency_per_turn_ms, duration) },
+  {
+    label: 'Average time per move',
+    show: ({ row }) => shownNumber(row?.latency_per_turn_ms, duration),
+  },
   {
     label: 'Cost per move',
     show: ({ row }: PlayedChoice): Shown => {

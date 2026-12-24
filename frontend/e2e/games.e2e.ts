@@ -15,11 +15,12 @@ async function queueGamePair(page: Page, experiment: string): Promise<void> {
   await expect(page.getByText('Queued 2 games.')).toBeVisible()
 }
 
-/**
- * Starts recording, on every animation frame, how many pieces are sliding on the Game board
- * (react-chessboard slides a piece with an inline `translate(…)`) and how many of the board's own
- * animations (arrow, pulse, ghost) are running. {@link motionSeen} reads the highest counts.
- */
+/** Queues a Game pair in `experiment` and opens its first Game in the viewer. */
+async function openFirstGame(page: Page, experiment: string): Promise<void> {
+  await queueGamePair(page, experiment)
+  await page.getByRole('link', { name: 'Game 1', exact: true }).click()
+}
+
 interface BoardMotion {
   sliding: number
   boardAnimations: number
@@ -49,6 +50,11 @@ async function settledBox(page: Page, region: Locator) {
   return region.boundingBox()
 }
 
+/**
+ * Starts recording, on every animation frame, how many pieces are sliding on the Game board
+ * (react-chessboard slides a piece with an inline `translate(…)`) and how many of the board's own
+ * animations (arrow, pulse, ghost) are running. {@link motionSeen} reads the highest counts.
+ */
 async function recordBoardMotion(page: Page): Promise<void> {
   await page.evaluate(() => {
     const seen: BoardMotion = { sliding: 0, boardAnimations: 0 }
@@ -124,8 +130,7 @@ test('Home shows the running Game live, then its result', async ({ page }) => {
 
 test('with reduced motion, Moves appear in order without sliding or pulsing', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await queueGamePair(page, 'Slice 1: native-bare-v1 smoke test')
-  await page.getByRole('link', { name: 'Game 1', exact: true }).click()
+  await openFirstGame(page, 'Slice 1: native-bare-v1 smoke test')
   const board = page.getByRole('figure', { name: 'Board' })
   // Finished and shown to its end, so Play replays it from the start.
   await expect(page.getByRole('region', { name: 'Scoreboard' })).toContainText('Checkmate')
@@ -142,8 +147,7 @@ test('with reduced motion, Moves appear in order without sliding or pulsing', as
 })
 
 test('a finished Game is replayed with its trace and the Referee’s judgement', async ({ page }) => {
-  await queueGamePair(page, 'Slice 1: native-bare-v2 baseline')
-  await page.getByRole('link', { name: 'Game 1', exact: true }).click()
+  await openFirstGame(page, 'Slice 1: native-bare-v2 baseline')
   await page.getByRole('button', { name: 'Moves and details' }).click()
   const moves = page.getByRole('list', { name: 'Moves' })
   // 2. g4 allows mate in one: a Blunder whatever the Engine's depth.
@@ -182,8 +186,7 @@ async function pageOverflow(page: Page): Promise<{ down: number; sideways: numbe
 }
 
 test('the Game viewer fits a laptop window without page scrolling', async ({ page }) => {
-  await queueGamePair(page, 'Slice 1: native-bare-v1 smoke test')
-  await page.getByRole('link', { name: 'Game 1', exact: true }).click()
+  await openFirstGame(page, 'Slice 1: native-bare-v1 smoke test')
   await expect(page.getByRole('region', { name: 'Scoreboard' })).toContainText('Checkmate')
   // With the verdict, which is the tallest thing shown under the board.
   await expect(page.getByRole('figure', { name: /^The story of the game/ })).toBeVisible()
@@ -265,8 +268,7 @@ test('a Game pair is a mini match, and Back from a Game returns to the chosen vi
 
 test('a panel keeps its size while its Agent thinks', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 700 })
-  await queueGamePair(page, 'Slice 1: native-bare-v1 smoke test')
-  await page.getByRole('link', { name: 'Game 1', exact: true }).click()
+  await openFirstGame(page, 'Slice 1: native-bare-v1 smoke test')
   await expect(page.getByRole('region', { name: 'Scoreboard' })).toContainText('Checkmate')
   const white = page.getByRole('region', { name: /\(White\)$/ })
   const atRest = await settledBox(page, white)
@@ -293,8 +295,7 @@ const LATE_ANSWERS: readonly { late: string; path: RegExp; arrived?: string | Re
 for (const { late, path, arrived } of LATE_ANSWERS) {
   test(`the panels stay in place when the ${late} arrives late`, async ({ page }) => {
     await page.setViewportSize({ width: 1366, height: 700 })
-    await queueGamePair(page, 'Slice 1: native-bare-v1 smoke test')
-    await page.getByRole('link', { name: 'Game 1', exact: true }).click()
+    await openFirstGame(page, 'Slice 1: native-bare-v1 smoke test')
     if (arrived) await expect(page.getByText(arrived).first()).toBeVisible()
 
     let answer = () => {}
@@ -336,8 +337,7 @@ for (const { late, path, arrived } of LATE_ANSWERS) {
 
 test('the panels stay in place when the verdict and the Turns change places', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 700 })
-  await queueGamePair(page, 'Slice 1: native-bare-v1 smoke test')
-  await page.getByRole('link', { name: 'Game 1', exact: true }).click()
+  await openFirstGame(page, 'Slice 1: native-bare-v1 smoke test')
   await expect(page.getByRole('figure', { name: /^The story of the game/ })).toBeVisible()
   const white = page.getByRole('region', { name: /\(White\)$/ })
   const withVerdict = await settledBox(page, white)
@@ -351,8 +351,7 @@ test('the panels stay in place when the verdict and the Turns change places', as
 test('in a narrow window the board comes before the Agents and nothing is cut off', async ({
   page,
 }) => {
-  await queueGamePair(page, 'Slice 1: native-bare-v1 smoke test')
-  await page.getByRole('link', { name: 'Game 1', exact: true }).click()
+  await openFirstGame(page, 'Slice 1: native-bare-v1 smoke test')
   await expect(page.getByRole('region', { name: 'Scoreboard' })).toContainText('Checkmate')
 
   for (const width of [800, 400]) {

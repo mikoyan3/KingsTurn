@@ -14,7 +14,7 @@ export const MAX_CHOICES = 4
 /** The address parameter that names one choice. */
 export const CHOICE_PARAM = 'agent'
 
-export type Agent = Experiment['agents'][number]
+type Agent = Experiment['agents'][number]
 
 /** An Agent in one Experiment; `key` names it in the address. */
 export type Choice = Readonly<{ key: string; experiment: Experiment; agent: Agent }>
