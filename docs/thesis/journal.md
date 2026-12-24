@@ -19,6 +19,31 @@ rules the standards review found broken.
 
 ---
 
+## 2026-12-24 — The frontend's shell and shared code read against the standards (#332)
+
+**Built:** 80 files, 6,028 lines: the app frame, the theme, the design tokens, the shared components and helpers, and what
+the tests share. Few problems. The three theme choices are one list now (they were three), test fixtures use the helper
+that exists instead of their own checks, and code for server rendering, which this app does not have, is gone.
+
+**Surprises / problems:**
+
+- **Two comments in the stylesheet had the themes the wrong way round:** what they said about the primary button was true of
+  the secondary one. The colours were right.
+- **Eight copies are not this area's to remove.** The same test setup of the query client stands in 32 files, and three
+  small calculations exist in two features each. They get a step of their own once every frontend area is read, because the
+  files belong to several areas.
+
+**How it was checked:** every screen photographed in both themes and three window sizes, 102 pictures, compared pixel by
+pixel with `main`: the same, apart from the few pixels of drawing noise that two runs of `main` show too.
+
+**AI-assisted development notes:** Claude Sonnet 5.6 read and fixed the area, Opus 5.6 reviewed it. The standards review
+found no MUST rule broken.
+
+**Open questions:** the frontend keeps its own list of the Tools for their order and number. The API serves the real one,
+and nothing compares the two.
+
+---
+
 ## 2026-12-24 — Storage, the Provider adapter and the example Turn read against the standards (#328)
 
 **Built:** the fourth area of the codebase review (#322): 32 files, 4,573 lines, and the 17 migrations read but not touched.
