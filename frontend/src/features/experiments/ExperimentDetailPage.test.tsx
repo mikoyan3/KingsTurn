@@ -1,19 +1,19 @@
-import { QueryClient } from '@tanstack/react-query'
-import { act, render, screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { App } from '@/app/App.tsx'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { EXPERIMENT_POLL_MS } from './api.ts'
+import { fakePollTimers, openAt } from './testHelpers.tsx'
 import { baseline, baselineGames, estimate, fresh } from '@/test/fixtures/experiments.ts'
 import { BLACK, WHITE } from '@/test/fixtures/game.ts'
 import { recordRequests, server } from '@/test/server.ts'
 
+// Loaded on demand by the Games tile; loading it here keeps the first test within its time (#270).
+beforeAll(() => import('./components/MiniMatches.tsx'))
+
 // The default handlers (`@/test/server.ts`) serve `baseline` and its Games (`baselineGames`).
-function openBaseline(tile = '') {
-  window.history.pushState({}, '', `/experiments/${baseline.id}${tile}`)
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(<App queryClient={queryClient} />)
+function openBaseline(tile: '' | '/games' = '') {
+  openAt(`/experiments/${baseline.id}${tile}`)
 }
 
 /** Answers both queueing routes; keeps the bodies `POST …/game-pairs` was sent. */
@@ -64,7 +64,6 @@ describe('Experiment detail', () => {
 
   it('queues N Game pairs between two of its Agents', async () => {
     const queued = acceptQueueing()
-    const requests = recordRequests()
     openBaseline('/games')
     const user = userEvent.setup()
     await screen.findByRole('form', { name: 'Queue game pairs' })
@@ -82,9 +81,21 @@ describe('Experiment detail', () => {
 
     expect(await screen.findByText('Queued 2 games.')).toBeInTheDocument()
     expect(queued).toEqual([{ pairs: 3, agent_ids: [WHITE.id, BLACK.id] }])
-    expect(
-      requests.filter((r) => r === `GET /api/experiments/${baseline.id}/games`).length,
-    ).toBeGreaterThan(1)
+  })
+
+  it('reads the Games again once Game pairs are queued', async () => {
+    // No poll is due, so only the queueing can ask for the Games.
+    fakePollTimers()
+    acceptQueueing()
+    openBaseline('/games')
+    await screen.findByRole('list', { name: 'Mini matches' })
+    const requests = recordRequests()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Queue game pairs' }))
+
+    await vi.waitFor(() => {
+      expect(requests).toContain(`GET /api/experiments/${baseline.id}/games`)
+    })
   })
 
   it('queues a round-robin among every Agent by default', async () => {
@@ -100,10 +111,7 @@ describe('Experiment detail', () => {
   })
 
   it('re-reads an active Experiment and its Games every poll', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
-    onTestFinished(() => {
-      vi.useRealTimers()
-    })
+    fakePollTimers()
     openBaseline('/games')
     await screen.findByRole('form', { name: 'Queue game pairs' })
     await screen.findByRole('list', { name: 'Mini matches' })
@@ -118,8 +126,7 @@ describe('Experiment detail', () => {
   })
 
   it('does not offer to queue Game pairs in an Experiment of one Agent', async () => {
-    window.history.pushState({}, '', `/experiments/${fresh.id}/games`)
-    render(<App queryClient={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
+    openAt(`/experiments/${fresh.id}/games`)
     await screen.findByRole('form', { name: 'Queue game pairs' })
 
     expect(screen.getByRole('button', { name: 'Queue game pairs' })).toBeDisabled()

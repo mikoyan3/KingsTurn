@@ -72,10 +72,13 @@ function record(wins: number, draws: number, losses: number): Partial<Experiment
 }
 
 describe('who is ahead', () => {
-  it('names the Model with more wins of two Agents, with care below 5 Games', () => {
+  it('says that the score of two Agents is level', () => {
     expect(aheadTitle(baseline, resultsWith({}, {}, record(1, 2, 1)))).toBe(
       'The score is level so far',
     )
+  })
+
+  it('names the Model with more wins of two Agents, with care below 5 Games', () => {
     expect(aheadTitle(baseline, resultsWith({}, {}, record(1, 0, 3)))).toBe(
       'claude-test is ahead so far',
     )
@@ -102,7 +105,9 @@ describe('who is ahead', () => {
     expect(aheadTitle(oneWaiting.experiment, oneWaiting.results)).toBe(
       'claude-test is ahead so far',
     )
+  })
 
+  it('says that the top Ratings are level when they are shown as equal', () => {
     // Both are shown as 1550.
     const level = threeAgents([1550.3, 1549.8, 1400], [8, 8, 8])
     expect(aheadTitle(level.experiment, level.results)).toBe('The top ratings are level')
@@ -127,18 +132,24 @@ describe('who is ahead', () => {
     )
   })
 
-  it('says when the leader leads no measure, or the score is level', () => {
+  it('says when the leader leads no measure', () => {
     const none = resultsWith({ illegal_move_attempts_per_100_turns: 90 }, {}, record(1, 0, 4))
     expect(aheadSentence(baseline, none)).toBe(
       'claude-test wins more games, though not on these measures. Based on 5 games between them.',
     )
+  })
+
+  it('says why not when the score is level', () => {
     expect(aheadSentence(baseline, resultsWith({}, {}, record(0, 1, 0)))).toBe(
       'The score is level. 1 game is a small sample, so this could still change.',
     )
   })
 
-  it('has no sentence before the two have finished a Game, or for three Agents', () => {
+  it('has no sentence before the two have finished a Game', () => {
     expect(aheadSentence(baseline, { ...baselineResults, head_to_head: [] })).toBeNull()
+  })
+
+  it('has no sentence for three Agents', () => {
     expect(
       aheadSentence(threeAgents([1600, 1500, 1400], [8, 4, 4]).experiment, baselineResults),
     ).toBeNull()
@@ -201,8 +212,18 @@ describe('the graphs of play quality', () => {
       )
     expect(title(8, 7)).toBe('claude-test blunders more often')
     expect(title(7.9, 7)).toBe('Blunders are about equally frequent')
-    expect(title(0, 0)).toBe('No blunders')
-    expect(title(null, 7)).toBe('How good the moves are')
+  })
+
+  it('says when there are no Blunders', () => {
+    const none = { ...many, blunders_per_100_moves: 0 }
+
+    expect(blundersTitle(baseline, resultsWith(none, none))).toBe('No blunders')
+  })
+
+  it('is neutral about Blunders while a rate is missing', () => {
+    const results = resultsWith({ ...many, blunders_per_100_moves: null }, many)
+
+    expect(blundersTitle(baseline, results)).toBe('How good the moves are')
   })
 
   it('words a finding about Blunders with care while few Games are judged', () => {
@@ -211,25 +232,33 @@ describe('the graphs of play quality', () => {
     expect(blundersTitle(baseline, waiting)).toBe('gpt-test blunders more often so far')
   })
 
+  const steadiness = (first: readonly number[], second: readonly number[]) =>
+    steadinessTitle([
+      { name: 'gpt-test', accuracies: first },
+      { name: 'claude-test', accuracies: second },
+    ])
+
   it('names the Model whose Accuracy varies less, from a gap of 2 points', () => {
-    const title = (first: readonly number[], second: readonly number[]) =>
-      steadinessTitle([
-        { name: 'gpt-test', accuracies: first },
-        { name: 'claude-test', accuracies: second },
-      ])
     // Standard deviations 1 and 10.
-    expect(title([80, 82, 80, 82, 80, 82], [60, 80, 60, 80, 60, 80])).toBe(
+    expect(steadiness([80, 82, 80, 82, 80, 82], [60, 80, 60, 80, 60, 80])).toBe(
       'gpt-test is steadier from game to game',
     )
-    expect(title([80, 82, 80, 82], [60, 80, 60, 80])).toBe(
+    expect(steadiness([80, 82, 80, 82], [60, 80, 60, 80])).toBe(
       'gpt-test is steadier from game to game so far',
     )
     // Standard deviations 1 and 2.
-    expect(title([80, 82, 80, 82, 80, 82], [70, 74, 70, 74, 70, 74])).toBe(
+    expect(steadiness([80, 82, 80, 82, 80, 82], [70, 74, 70, 74, 70, 74])).toBe(
       'The agents are about equally steady',
     )
-    expect(title([80, 82, 80, 82, 80, 82], [70])).toBe('How accuracy varies from game to game')
   })
+
+  it('is neutral about steadiness while an Agent has one judged Game', () => {
+    expect(steadiness([80, 82, 80, 82, 80, 82], [70])).toBe('How accuracy varies from game to game')
+  })
+
+  const noAttempts = { ...many, illegal_move_attempts_per_100_turns: 0 }
+  const illegalTitle = (white: Partial<Row>) =>
+    illegalMovesTitle(baseline, resultsWith(noAttempts, white))
 
   it('says who tries more illegal moves, and when, once both parts have enough Turns', () => {
     const plays = (early: number, late: number, turns = 20) => ({
@@ -240,20 +269,26 @@ describe('the graphs of play quality', () => {
         { move_number: 11, turns, illegal_move_attempts: late },
       ],
     })
-    const none = { ...many, illegal_move_attempts_per_100_turns: 0 }
-    const title = (white: Partial<Row>) => illegalMovesTitle(baseline, resultsWith(none, white))
 
-    expect(title(plays(1, 11))).toBe('gpt-test tries more illegal moves, above all after move 10')
-    expect(title(plays(11, 1))).toBe(
+    expect(illegalTitle(plays(1, 11))).toBe(
+      'gpt-test tries more illegal moves, above all after move 10',
+    )
+    expect(illegalTitle(plays(11, 1))).toBe(
       'gpt-test tries more illegal moves, above all in the first 10 moves',
     )
-    expect(title(plays(6, 6))).toBe('gpt-test tries more illegal moves')
-    expect(title(plays(1, 11, 19))).toBe('gpt-test tries more illegal moves')
-    expect(title({ ...plays(1, 11), games: 4 })).toBe(
+    expect(illegalTitle(plays(6, 6))).toBe('gpt-test tries more illegal moves')
+    expect(illegalTitle(plays(1, 11, 19))).toBe('gpt-test tries more illegal moves')
+    expect(illegalTitle({ ...plays(1, 11), games: 4 })).toBe(
       'gpt-test tries more illegal moves so far, above all after move 10',
     )
-    expect(title(none)).toBe('No illegal moves tried')
-    expect(title({ illegal_move_attempts_per_100_turns: null })).toBe(
+  })
+
+  it('says when no illegal move was tried', () => {
+    expect(illegalTitle(noAttempts)).toBe('No illegal moves tried')
+  })
+
+  it('is neutral about illegal moves while a rate is missing', () => {
+    expect(illegalTitle({ illegal_move_attempts_per_100_turns: null })).toBe(
       'When illegal moves are tried',
     )
   })
@@ -277,9 +312,12 @@ describe('tool use', () => {
     )
   })
 
-  it('says when they are about even, and is neutral while a rate is missing', () => {
+  it('says when they are about even', () => {
     const results = resultsWith({ tool_calls_per_turn: 1.55, games: 9 }, { games: 9 })
     expect(toolsTitle(baseline, results)).toBe('Tool calls per turn are about even')
+  })
+
+  it('is neutral while a rate is missing', () => {
     expect(toolsTitle(baseline, resultsWith({ tool_calls_per_turn: null }, {}))).toBe('Tool use')
   })
 })
@@ -294,6 +332,9 @@ describe('Games and cost', () => {
   it('say how far the Experiment is, "so far" below 5 finished Games', () => {
     expect(gamesTitle(of(4, 2, '0'))).toBe('4 of 6 games played so far')
     expect(gamesTitle(of(6, 0, '0'))).toBe('6 of 6 games played')
+  })
+
+  it('say what is spent, "so far" below 5 finished Games', () => {
     expect(costTitle(of(4, 2, '0.4213'))).toBe('$0.4213 spent so far')
     expect(costTitle(of(5, 1, '3.5'))).toBe('$3.50 spent')
   })

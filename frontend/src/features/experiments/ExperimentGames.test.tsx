@@ -1,14 +1,17 @@
-import { QueryClient } from '@tanstack/react-query'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw/http'
-import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { App } from '@/app/App.tsx'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { baseline, experimentGame } from '@/test/fixtures/experiments.ts'
 import { BLACK, WHITE } from '@/test/fixtures/game.ts'
-import { server } from '@/test/server.ts'
 import { tableRows } from '@/test/tableRows.ts'
 import { EXPERIMENT_POLL_MS, RESULTS_POLL_MS, type ExperimentGame } from './api.ts'
+import {
+  fakePollTimers,
+  offLineupAgent,
+  openAt,
+  serveExperiment,
+  serveGames,
+} from './testHelpers.tsx'
 
 // Loaded on demand by the tile; loading it here keeps the first test within its time.
 beforeAll(() => import('./components/MiniMatches.tsx'))
@@ -21,11 +24,9 @@ function id(n: number): string {
 const SWAPPED = { white_agent: BLACK, black_agent: WHITE }
 
 /** Serves `games` as the Experiment's, opens its Games tile and returns once they are shown. */
-async function openGames(games: ExperimentGame[], search = ''): Promise<void> {
-  server.use(http.get('/api/experiments/:id/games', () => HttpResponse.json(games)))
-  window.history.pushState({}, '', `/experiments/${baseline.id}/games${search}`)
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(<App queryClient={queryClient} />)
+async function openGames(games: readonly ExperimentGame[], search = ''): Promise<void> {
+  serveGames(games)
+  openAt(`/experiments/${baseline.id}/games${search}`)
   await screen.findByRole('group', { name: 'Show the games as' })
   await screen.findAllByRole('link', { name: /^Game \d+$/ })
 }
@@ -67,13 +68,19 @@ describe('Games as mini matches', () => {
     expect(match('Mini match 1')).toHaveTextContent('gpt-test1 : 1claude-test')
   })
 
-  it('links each Game to the Game viewer, with its final position', async () => {
+  it('links each Game to the Game viewer', async () => {
     await openGames(pair)
 
-    expect(within(match('Mini match 1')).getByRole('link', { name: 'Game 2' })).toHaveAttribute(
-      'href',
-      `/games/${id(2)}`,
-    )
+    const links = within(match('Mini match 1')).getAllByRole('link')
+    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Game 1', `/games/${id(1)}`],
+      ['Game 2', `/games/${id(2)}`],
+    ])
+  })
+
+  it('shows the final position of a Game on its board', async () => {
+    await openGames(pair)
+
     expect(screen.getByRole('figure', { name: 'Game 1: final position' })).toHaveTextContent(
       'rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3',
     )
@@ -148,20 +155,15 @@ describe('Games as mini matches', () => {
     expect(match('Mini match 1')).toHaveTextContent('gpt-testNo score yetclaude-test')
   })
 
-  it('reads the Games again until the Referee has judged them', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
-    onTestFinished(() => {
-      vi.useRealTimers()
-    })
-    server.use(
-      http.get('/api/experiments/:id', () => HttpResponse.json({ ...baseline, status: 'idle' })),
-    )
+  it('reads the Games again while the Referee has yet to judge them', async () => {
+    fakePollTimers()
+    serveExperiment({ status: 'idle' })
     const unjudged = { white_accuracy: null, black_accuracy: null, winning_chances: null }
     await openGames(pair.map((game) => ({ ...game, ...unjudged })))
     expect(screen.getByRole('group', { name: 'Game 1' })).toHaveTextContent(
       'The referee has not judged it yet',
     )
-    server.use(http.get('/api/experiments/:id/games', () => HttpResponse.json(pair)))
+    serveGames(pair)
 
     await act(() => vi.advanceTimersByTimeAsync(RESULTS_POLL_MS))
 
@@ -186,15 +188,20 @@ describe('Games as rows', () => {
       ['Game 2', '1', 'claude-test', 'gpt-test won: claude-test tried too many illegal moves'],
     ])
     expect(window.location.search).toBe('?view=rows')
-    for (const header of ['White’s accuracy', 'Black’s accuracy']) {
-      expect(
-        screen.getByRole('columnheader', { name: new RegExp(`^${header}`) }),
-      ).toBeInTheDocument()
-    }
     expect(screen.getByRole('button', { name: 'One row per game' })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
+  })
+
+  it('gives each row the accuracy of White and of Black', async () => {
+    await openGames(pair, '?view=rows')
+
+    const rows = await tableRows('Games')
+    expect(rows.map((row) => [row['White’s accuracy'], row['Black’s accuracy']])).toEqual([
+      ['41.0', '98.5'],
+      ['70.0', '90.0'],
+    ])
   })
 
   it('shows queued and running Games', async () => {
@@ -236,10 +243,7 @@ describe('Games as rows', () => {
   })
 
   it('opens at the Game being played and stays there when the next one starts', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
-    onTestFinished(() => {
-      vi.useRealTimers()
-    })
+    fakePollTimers()
     const running = (number: number) =>
       Array.from({ length: 101 }, (_, index) =>
         experimentGame({
@@ -249,7 +253,7 @@ describe('Games as rows', () => {
       )
     await openGames(running(100), '?view=rows')
     expect(screen.getByRole('link', { name: 'Game 100' })).toBeInTheDocument()
-    server.use(http.get('/api/experiments/:id/games', () => HttpResponse.json(running(101))))
+    serveGames(running(101))
 
     await act(() => vi.advanceTimersByTimeAsync(EXPERIMENT_POLL_MS))
 
@@ -257,20 +261,8 @@ describe('Games as rows', () => {
   })
 
   it('keeps one Agent on top when the Experiment lists neither', async () => {
-    const first = {
-      id: id(801),
-      name: 'Stranger 1',
-      model: 'model-1',
-      model_display_name: null,
-      model_short_name: null,
-    }
-    const second = {
-      id: id(802),
-      name: 'Stranger 2',
-      model: 'model-2',
-      model_display_name: null,
-      model_short_name: null,
-    }
+    const first = offLineupAgent(801, 'model-1')
+    const second = offLineupAgent(802, 'model-2')
     await openGames(
       [
         experimentGame({ id: id(1), pair: 1, white_agent: second, black_agent: first }),
@@ -285,5 +277,11 @@ describe('Games as rows', () => {
     )
 
     expect(match('Mini match 1')).toHaveTextContent('model-11 : 1model-2')
+    // White won both Games, so the score is level: the advantage lines show who is on top in each.
+    const lines = within(match('Mini match 1')).getAllByRole('img', { name: /^Who was ahead/ })
+    expect(lines.map((line) => line.getAttribute('aria-label'))).toEqual([
+      'Who was ahead, model-1 on top: model-1 after 0 of 1 moves, model-2 at the end',
+      'Who was ahead, model-1 on top: model-1 after 1 of 1 moves, model-1 at the end',
+    ])
   })
 })

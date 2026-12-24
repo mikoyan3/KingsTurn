@@ -1,54 +1,42 @@
-import { QueryClient } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
-import { http, HttpResponse } from 'msw/http'
+import { screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { App } from '@/app/App.tsx'
-import type { Experiment, ExperimentResults } from '@/features/experiments'
+import type { LeaderboardRow } from './api.ts'
+import { offLineupAgent, openAt, serveExperiment, serveResults } from './testHelpers.tsx'
 import { baseline } from '@/test/fixtures/experiments.ts'
 import { BLACK, WHITE } from '@/test/fixtures/game.ts'
 import { baselineResults } from '@/test/fixtures/results.ts'
-import { server } from '@/test/server.ts'
 import { tableRows } from '@/test/tableRows.ts'
-
-type Row = ExperimentResults['leaderboard'][number]
 
 const HEATMAP = 'Tool calls per turn'
 
 // The default handlers (`@/test/server.ts`) serve `baselineResults` for `baseline`, whose Agents
 // have these Tools: play a move, see the board, list legal moves.
 function open(path: '' | '/tools'): void {
-  window.history.pushState({}, '', `/experiments/${baseline.id}${path}`)
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(<App queryClient={queryClient} />)
+  openAt(`/experiments/${baseline.id}${path}`)
 }
 
 const OBSERVE = ['submit_move', 'get_board', 'get_legal_moves']
 const BARE = ['submit_move']
 
 /** Gives the Agents, WHITE then BLACK, these Tools. */
-function offer(white: string[], black: string[]): void {
+function offerTools(white: readonly string[], black: readonly string[]): void {
   const agents = baseline.agents.map((agent) => ({
     ...agent,
     harness_version: {
       ...agent.harness_version,
       tool_set: 'custom',
-      tools: agent.id === WHITE.id ? white : black,
+      tools: [...(agent.id === WHITE.id ? white : black)],
     },
   }))
-  const experiment: Experiment = { ...baseline, agents }
-  server.use(http.get('/api/experiments/:id', () => HttpResponse.json(experiment)))
+  serveExperiment({ agents })
 }
 
-/** Changes BLACK's results. */
-function black(change: Partial<Row>): void {
+/** Serves the results with BLACK's row changed. */
+function serveBlackRow(change: Partial<LeaderboardRow>): void {
   const leaderboard = baselineResults.leaderboard.map((row) =>
     row.agent.id === BLACK.id ? { ...row, ...change } : row,
   )
-  server.use(
-    http.get('/api/experiments/:id/results', () =>
-      HttpResponse.json({ ...baselineResults, leaderboard }),
-    ),
-  )
+  serveResults({ leaderboard })
 }
 
 const routineOf = (agent: string) =>
@@ -77,7 +65,7 @@ describe('the heatmap of tool use', () => {
   })
 
   it('tells a Tool that was not offered from one that was not used', async () => {
-    offer(OBSERVE, BARE)
+    offerTools(OBSERVE, BARE)
     open('/tools')
 
     const [, second] = await tableRows(HEATMAP)
@@ -91,7 +79,7 @@ describe('the heatmap of tool use', () => {
   })
 
   it('keeps a Tool the Model called without having it, by its real name if unknown', async () => {
-    black({ tool_calls_per_turn_by_tool: { submit_move: 1, resign: 0.2 } })
+    serveBlackRow({ tool_calls_per_turn_by_tool: { submit_move: 1, resign: 0.2 } })
     open('/tools')
 
     const [first, second] = await tableRows(HEATMAP)
@@ -100,20 +88,22 @@ describe('the heatmap of tool use', () => {
   })
 
   it('does not round a rare call down to no call', async () => {
-    black({ tool_calls_per_turn_by_tool: { submit_move: 1, get_board: 0.004 } })
+    serveBlackRow({ tool_calls_per_turn_by_tool: { submit_move: 1, get_board: 0.004 } })
     open('/tools')
 
     expect((await tableRows(HEATMAP))[1]?.['See the board']).toBe('<0.01')
   })
 
+  const UNPLAYED = {
+    games: 0,
+    turns: 0,
+    tool_calls_per_turn: null,
+    tool_calls_per_turn_by_tool: {},
+    tool_sequences: [],
+  }
+
   it('shows a dash, not 0, for an Agent that has played no Turn', async () => {
-    black({
-      games: 0,
-      turns: 0,
-      tool_calls_per_turn: null,
-      tool_calls_per_turn_by_tool: {},
-      tool_sequences: [],
-    })
+    serveBlackRow(UNPLAYED)
     open('/tools')
 
     expect((await tableRows(HEATMAP))[1]).toEqual({
@@ -123,13 +113,21 @@ describe('the heatmap of tool use', () => {
       'List legal moves': '—',
       'All tools': '—',
     })
+  })
+
+  it('says that no turn was played where the routine would be', async () => {
+    serveBlackRow(UNPLAYED)
+    open('/tools')
+
     expect(await routineOf(BLACK.model)).toHaveTextContent('No turn played yet')
   })
 
   it('is in the closed tile with the three most used Tools', async () => {
     const six = [...OBSERVE, 'get_move_history', 'get_game_state', 'try_move']
-    offer(six, six)
-    black({ tool_calls_per_turn_by_tool: { submit_move: 1, try_move: 0.5, get_game_state: 0.3 } })
+    offerTools(six, six)
+    serveBlackRow({
+      tool_calls_per_turn_by_tool: { submit_move: 1, try_move: 0.5, get_game_state: 0.3 },
+    })
     open('')
 
     const tile = await screen.findByRole('group', { name: 'Tool use' })
@@ -150,26 +148,14 @@ describe('the closed tile of more than four Agents', () => {
     if (!first || !agent) throw new Error('no fixture row')
     const rows = [1, 2, 3, 4, 5].map((n) => ({
       ...first,
-      agent: {
-        id: `00000000-0000-4000-8000-00000000090${String(n)}`,
-        name: `Agent ${String(n)}`,
-        model: `model-${String(n)}`,
-        model_display_name: null,
-        model_short_name: null,
-      },
+      agent: offLineupAgent(n, `model-${String(n)}`),
       tool_calls_per_turn_by_tool:
         n === 5
           ? { submit_move: 1, lookup_opening: 3 }
           : { submit_move: 1, get_board: 0.5, get_legal_moves: 0.2 },
     }))
-    server.use(
-      http.get('/api/experiments/:id', () =>
-        HttpResponse.json({ ...baseline, agents: rows.map((row) => ({ ...agent, ...row.agent })) }),
-      ),
-      http.get('/api/experiments/:id/results', () =>
-        HttpResponse.json({ ...baselineResults, leaderboard: rows, head_to_head: [] }),
-      ),
-    )
+    serveExperiment({ agents: rows.map((row) => ({ ...agent, ...row.agent })) })
+    serveResults({ leaderboard: rows, head_to_head: [] })
     open('')
 
     expect(Object.keys((await tableRows(HEATMAP))[0] ?? {})).toEqual([
@@ -183,7 +169,7 @@ describe('the closed tile of more than four Agents', () => {
 
 describe('when no Agent had a Tool besides playing a move', () => {
   it('says so in the closed tile and its title, without a heatmap', async () => {
-    offer(BARE, BARE)
+    offerTools(BARE, BARE)
     open('')
 
     const tile = await screen.findByRole('group', { name: 'Tool use' })
@@ -194,14 +180,20 @@ describe('when no Agent had a Tool besides playing a move', () => {
     expect(within(tile).queryByRole('table')).not.toBeInTheDocument()
   })
 
-  it('still shows the routines, and names the Tools a Model called without having them', async () => {
-    offer(BARE, BARE)
+  it('names the Tools a Model called without having them, opened, without a heatmap', async () => {
+    offerTools(BARE, BARE)
     open('/tools')
 
     expect(await screen.findByText(/No other tool was offered/)).toBeInTheDocument()
     expect(screen.getByText('Called without being offered: See the board.')).toBeInTheDocument()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
-    expect(await routineOf(BLACK.model)).toHaveTextContent('Play')
+  })
+
+  it('still shows the routines', async () => {
+    offerTools(BARE, BARE)
+    open('/tools')
+
+    expect(await routineOf(BLACK.model)).toHaveTextContent('PlayIn 100.0% of its turns (5 of 5)')
   })
 })
 
@@ -211,6 +203,7 @@ describe('the usual routines', () => {
 
     const white = await routineOf(WHITE.model)
     expect(white).toHaveTextContent('PlayIn 50.0% of its turns (3 of 6)')
+    expect(await routineOf(BLACK.model)).toHaveTextContent('PlayIn 100.0% of its turns (5 of 5)')
     expect(
       within(within(white).getByRole('list', { name: `Other routines of ${WHITE.model}` }))
         .getAllByRole('listitem', { name: /^Other routine/ })
@@ -221,8 +214,9 @@ describe('the usual routines', () => {
     ])
   })
 
-  it('join repeated calls, and have words for a Turn without a call and an unknown Tool', async () => {
-    black({
+  /** Opens the routines of a BLACK that played ten Turns in these three ways. */
+  async function openMixedRoutines(): Promise<HTMLElement> {
+    serveBlackRow({
       turns: 10,
       tool_sequences: [
         { tools: ['get_square_info', 'try_move', 'try_move', 'submit_move'], turns: 6 },
@@ -231,11 +225,21 @@ describe('the usual routines', () => {
       ],
     })
     open('/tools')
+    return routineOf(BLACK.model)
+  }
 
-    const routine = await routineOf(BLACK.model)
+  it('join repeated calls into one step with their number', async () => {
+    const routine = await openMixedRoutines()
+
     expect(routine).toHaveTextContent('Check a squarethenTest a move 2 timesthenPlay')
     expect(routine).toHaveTextContent('In 60.0% of its turns (6 of 10)')
-    expect(routine).toHaveTextContent('Answer without a tool call')
-    expect(routine).toHaveTextContent('Have a move rejectedthenCall resign')
+  })
+
+  it('have words for a Turn without a tool call', async () => {
+    expect(await openMixedRoutines()).toHaveTextContent('Answer without a tool call')
+  })
+
+  it('call an unknown Tool by its real name, after the move that was rejected', async () => {
+    expect(await openMixedRoutines()).toHaveTextContent('Have a move rejectedthenCall resign')
   })
 })

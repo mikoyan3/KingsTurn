@@ -1,6 +1,10 @@
 import { describe, expect, it, onTestFinished } from 'vitest'
 import { chartSvg } from './chartExport.ts'
 
+function exportOf(svg: string): Element {
+  return new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement
+}
+
 /** A chart's SVG as Recharts draws it inside a shadcn `ChartContainer`: colours are variables. */
 function rendered(): SVGSVGElement {
   const container = document.createElement('div')
@@ -75,7 +79,7 @@ describe('chart export', () => {
     expect(svg).toContain("font-family=\"'Hanken Grotesk Variable'")
   })
 
-  it('carries the title, the legend and a light background', () => {
+  it('writes the title above the chart and the legend’s labels below it', () => {
     const svg = chartSvg(rendered(), {
       title: 'Move classes per agent',
       config,
@@ -84,11 +88,21 @@ describe('chart export', () => {
         { label: 'Good move', color: 'var(--move-good)' },
       ],
     })
-    const exported = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement
+    const exported = exportOf(svg)
     const texts = [...exported.querySelectorAll('text')].map((text) => text.textContent)
 
     expect(texts).toEqual(['Move classes per agent', 'Great move !!', 'Good move'])
+  })
+
+  it('draws a light background behind everything', () => {
+    const exported = exportOf(chartSvg(rendered(), { title: 'Accuracy', config, legend: [] }))
+
     expect(exported.querySelector('rect')?.getAttribute('fill')).toBe(LIGHT.background)
+  })
+
+  it('is an SVG document of its own', () => {
+    const exported = exportOf(chartSvg(rendered(), { title: 'Accuracy', config, legend: [] }))
+
     expect(exported.getAttribute('xmlns')).toBe('http://www.w3.org/2000/svg')
   })
 
@@ -98,7 +112,7 @@ describe('chart export', () => {
       config,
       legend: [{ label: 'Agent', color: 'var(--chart-1)' }],
     })
-    const exported = new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement
+    const exported = exportOf(svg)
 
     expect([...exported.querySelectorAll('text')].map((text) => text.textContent)).toEqual([
       'Quality vs cost',
@@ -107,10 +121,8 @@ describe('chart export', () => {
 })
 
 describe('chart export of a graph with a finding', () => {
-  const exportOf = (svg: string) =>
-    new DOMParser().parseFromString(svg, 'image/svg+xml').documentElement
-
-  it('writes what the graph shows under its finding, and wraps a title wider than the chart', () => {
+  /** The lines of text of a graph whose finding is wider than the chart, and the file they are in. */
+  function exportedFinding(): { exported: Element; texts: Element[] } {
     const exported = exportOf(
       chartSvg(rendered(), {
         title: 'gpt-4.1-mini tries more illegal moves, above all after move 10',
@@ -119,14 +131,22 @@ describe('chart export of a graph with a finding', () => {
         legend: [],
       }),
     )
-    const texts = [...exported.querySelectorAll('text')]
+    return { exported, texts: [...exported.querySelectorAll('text')] }
+  }
 
-    expect(texts.length).toBeGreaterThan(2)
+  it('writes what the graph shows under its finding', () => {
+    const { texts } = exportedFinding()
+
     expect(texts.map((text) => text.textContent).join(' ')).toBe(
       'gpt-4.1-mini tries more illegal moves, above all after move 10 ' +
         'Illegal move attempts by move number',
     )
-    // The chart starts below the last line.
+  })
+
+  it('wraps a title wider than the chart, and starts the chart below its last line', () => {
+    const { exported, texts } = exportedFinding()
+
+    expect(texts.length).toBeGreaterThan(2)
     const chartTop = Number(exported.querySelector('svg')?.getAttribute('y'))
     expect(chartTop).toBeGreaterThan(Number(texts.at(-1)?.getAttribute('y')))
     expect(Number(exported.getAttribute('height'))).toBe(chartTop + 100)

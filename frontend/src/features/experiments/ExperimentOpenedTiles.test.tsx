@@ -1,16 +1,13 @@
-import { QueryClient } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
-import { http, HttpResponse } from 'msw/http'
+import { screen, within } from '@testing-library/react'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { App } from '@/app/App.tsx'
+import { openAt, serveGames } from './testHelpers.tsx'
 import { baseline, experimentGame } from '@/test/fixtures/experiments.ts'
 import { BLACK, WHITE } from '@/test/fixtures/game.ts'
 import { nth } from '@/test/nth.ts'
-import { server } from '@/test/server.ts'
 import type { ExperimentGame } from './api.ts'
 
 // Each opened tile in Final mix's look and order, with every built ability after it (#258, research
-// design §33.11, §33.15, review row E11).
+// design §33.11, §33.15; row E11 of the Final mix comparison).
 
 // Loaded on demand by the tiles; loading them here keeps the first test within its time (#270).
 beforeAll(() =>
@@ -22,9 +19,7 @@ beforeAll(() =>
 )
 
 function open(slug: string): void {
-  window.history.pushState({}, '', `/experiments/${baseline.id}/${slug}`)
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(<App queryClient={queryClient} />)
+  openAt(`/experiments/${baseline.id}/${slug}`)
 }
 
 /** The opened tile, once its title is there. */
@@ -78,8 +73,17 @@ describe('who is ahead, opened, between two Agents', () => {
     expect(before(score, measures)).toBe(true)
     expect(before(measures, bar)).toBe(true)
     expect(before(bar, leaderboard)).toBe(true)
-    // The win bar keeps its data and downloads (§11.7).
-    expect(within(bar).getAllByRole('button', { name: /download/i }).length).toBeGreaterThan(0)
+  })
+
+  it('keeps the data and the downloads of the win bar', async () => {
+    // Product design §11.7.
+    const tile = await openedTile('ahead', 'claude-test is ahead so far')
+
+    const bar = await within(tile).findByRole('figure', { name: /head to head/i })
+
+    expect(within(bar).getByText('Show the data')).toBeInTheDocument()
+    expect(within(bar).getByRole('button', { name: 'Download SVG' })).toBeInTheDocument()
+    expect(within(bar).getByRole('button', { name: 'Download PNG' })).toBeInTheDocument()
   })
 })
 
@@ -104,12 +108,12 @@ describe('the Games, opened', () => {
   ]
 
   async function openGames(): Promise<void> {
-    server.use(http.get('/api/experiments/:id/games', () => HttpResponse.json(pair)))
+    serveGames(pair)
     open('games')
     await screen.findAllByRole('link', { name: /^Game \d+$/ })
   }
 
-  it('switches between Final mix’s "Mini matches" and "One row per game"', async () => {
+  it('offers Final mix’s "Mini matches" and "One row per game", the first chosen', async () => {
     await openGames()
 
     const views = screen.getByRole('group', { name: 'Show the games as' })
@@ -140,7 +144,7 @@ describe('the Games, opened', () => {
     await openGames()
 
     const match = screen.getByRole('listitem', { name: 'Mini match 1' })
-    expect(within(match).getByText('½ : 1½')).toBeInTheDocument()
+    expect(match).toHaveTextContent('gpt-test½ : 1½claude-test')
   })
 })
 
@@ -150,9 +154,9 @@ describe('the play quality, opened', () => {
 
     const titles = await within(tile).findAllByRole('heading', { level: 3 })
     expect(titles.map((title) => title.textContent)).toEqual([
-      expect.stringMatching(/blunder|bad moves|evenly/i),
+      'gpt-test blunders more often so far',
       'Accuracy of every game so far',
-      expect.stringMatching(/illegal/i),
+      'gpt-test tries more illegal moves so far',
     ])
   })
 })
@@ -170,7 +174,7 @@ describe('the tool use, opened', () => {
     ).toBeInTheDocument()
   })
 
-  it('shows the usual routine as steps joined by "then", with its share of the turns', async () => {
+  it('shows the usual routine as steps, with its share of the turns', async () => {
     open('tools')
 
     const routine = await routineOf(WHITE.model)
@@ -184,7 +188,7 @@ describe('the tool use, opened', () => {
     expect(routine).toHaveTextContent('In 50.0% of its turns (3 of 6)')
   })
 
-  it('shows the other routines as smaller rows of steps', async () => {
+  it('shows the other routines as rows of steps joined by "then"', async () => {
     open('tools')
 
     const others = within(await routineOf(WHITE.model)).getByRole('list', {
@@ -210,7 +214,7 @@ describe('the cost, opened', () => {
     ).toBeInTheDocument()
   })
 
-  it('shows the spend on a 16px meter, then a bar per Agent, then the tables', async () => {
+  it('shows the spend against the cap, then a bar per Agent, then the tables', async () => {
     open('cost')
 
     const spent = await screen.findByText('$0.4213 of the $10.00 spending cap (4.2%)')
@@ -220,9 +224,10 @@ describe('the cost, opened', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual([`${WHITE.model}$0.2120`, `${BLACK.model}$0.2093`])
-    const table = screen.getByRole('table', { name: 'Cost by agent' })
+    const byAgent = screen.getByRole('table', { name: 'Cost by agent' })
+    const byGame = screen.getByRole('table', { name: 'Cost by game' })
     expect(before(spent, bars)).toBe(true)
-    expect(before(bars, table)).toBe(true)
-    expect(screen.getByRole('table', { name: 'Cost by game' })).toBeInTheDocument()
+    expect(before(bars, byAgent)).toBe(true)
+    expect(before(bars, byGame)).toBe(true)
   })
 })
