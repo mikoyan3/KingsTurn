@@ -1,4 +1,5 @@
 // @vitest-environment node
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The camera's path (design 5, 10.3 and 11.3): what it does with a new destination while it is
 // still on its way to another one. Pure three.js numbers: nothing is drawn.
 import * as THREE from 'three'

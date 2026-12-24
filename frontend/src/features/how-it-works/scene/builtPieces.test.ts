@@ -1,3 +1,4 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The pieces' fades (design 5, 9 and 11.3): what a running one does when the reader moves on. The
 // Queen is the only piece built so far; nothing is drawn.
 import * as THREE from 'three'
