@@ -252,6 +252,12 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
     },
     setReducedMotion(reduced) {
       reducedMotion = reduced
+      // Switched on during a movement, everything is in its final state at once (design 11.4).
+      if (reduced) {
+        flight.finish()
+        pieces.finish()
+        insets = { ...insets, duration: 0 }
+      }
       dirty = true
       schedule()
     },

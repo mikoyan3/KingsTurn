@@ -339,6 +339,23 @@ describe('stepping', () => {
     ).toBeInTheDocument()
   })
 
+  it('starts each step at the panel’s top, also after it was scrolled', async () => {
+    const user = userEvent.setup()
+    renderAt('/how-it-works/model-arrive')
+    await screen.findByRole('heading', { level: 1, name: 'How it works' })
+    // In a short window everything above the note scrolls (design 4.1); jsdom lays nothing out,
+    // but it keeps where a part was scrolled to.
+    const above = carried().parentElement
+    if (above === null) throw new Error('The carried block stands on its own')
+    above.scrollTop = 40
+    carried().scrollTop = 30
+
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+
+    expect(above.scrollTop).toBe(0)
+    expect(carried().scrollTop).toBe(0)
+  })
+
   // A disabled button would drop the focus to the page at the ends; the buttons say they are
   // disabled and keep it, so the focus stays on Next while the reader steps (design 18).
   it('goes back with Previous, and disables the buttons at the ends without losing the focus', async () => {

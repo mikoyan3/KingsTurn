@@ -4,12 +4,12 @@
 // fake that records what the page asks of it. jsdom has no WebGL 2, so without the fake the real
 // factory refuses and the page tells the story in words. It stays one file because every test here
 // shares that one replaced module and its fake.
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeAll, describe, expect, it, vi, type Mock } from 'vitest'
+import { beforeAll, describe, expect, it, onTestFinished, vi, type Mock } from 'vitest'
 import { setPrefersReducedMotion, setWindowSize } from '@/test/matchMedia.ts'
 import { loadScene } from './loadScene.ts'
-import { renderAt } from './testHelpers.tsx'
+import { panel, renderAt } from './testHelpers.tsx'
 import {
   SceneUnsupportedError,
   type CreateScene,
@@ -342,6 +342,103 @@ describe('the reduced-motion pill', () => {
       'aria-pressed',
       'true',
     )
+  })
+})
+
+// The pill decides for everything on the page once the reader has touched it (design 4.4, 11.4).
+describe('what moves outside the scene', () => {
+  /** A large window with the picture, at `path`; the pill comes with it. */
+  async function open(path: string) {
+    setWindowSize(LARGE.width, LARGE.height)
+    fakeFactory()
+    const user = userEvent.setup()
+    renderAt(path)
+    const pill = await screen.findByRole('button', { name: /^Reduced motion/ })
+    return { user, pill }
+  }
+
+  /** The number, title and caption of step 3.3, which rise together. */
+  function rising() {
+    return screen.getByRole('heading', { level: 2, name: /^3\.3 / }).parentElement
+  }
+
+  /** The pulsing caret after what the model has written (step 3.3). */
+  function pulsing() {
+    return panel().querySelector('.animate-pulse')
+  }
+
+  /** The lines of moves the point carries. */
+  function moveLines() {
+    const carried = within(panel()).getByRole('group', { name: 'The point carries' })
+    return within(carried)
+      .getAllByRole('listitem')
+      .map((line) => line.textContent)
+  }
+
+  /** Lets `ms` of the build-up of step 6.0 pass. */
+  function elapse(ms: number) {
+    return act(() => vi.advanceTimersByTimeAsync(ms))
+  }
+
+  function fakeTimers() {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    onTestFinished(() => {
+      vi.useRealTimers()
+    })
+  }
+
+  it('holds still with the pill on, although the system allows motion', async () => {
+    setPrefersReducedMotion(false)
+    const { user, pill } = await open('/how-it-works/model-writing')
+    expect(rising()).toHaveClass('step-in')
+    expect(pulsing()).not.toBeNull()
+
+    await user.click(pill)
+    expect(rising()).not.toHaveClass('step-in')
+    expect(pulsing()).toBeNull()
+    await user.click(screen.getByRole('button', { name: UI.panel.about }))
+    expect(screen.getByRole('dialog')).not.toHaveClass('card-in')
+  })
+
+  it('moves with the pill off, although the system asks for reduced motion', async () => {
+    const { user, pill } = await open('/how-it-works/model-writing')
+    expect(rising()).not.toHaveClass('step-in')
+    expect(pulsing()).toBeNull()
+
+    await user.click(pill)
+    expect(rising()).toHaveClass('step-in')
+    expect(pulsing()).not.toBeNull()
+    await user.click(screen.getByRole('button', { name: UI.panel.about }))
+    expect(screen.getByRole('dialog')).toHaveClass('card-in')
+  })
+
+  it('builds step 6.0 up with the pill off, although the system asks for reduced motion', async () => {
+    const { user, pill } = await open('/how-it-works/rules-recorded')
+    await user.click(pill)
+    fakeTimers()
+
+    // fireEvent, not userEvent: userEvent waits on timers that only pass when the test says so.
+    fireEvent.click(screen.getByRole('button', { name: /^Next/ }))
+
+    expect(moveLines()).toEqual(['5. Nxe5'])
+  })
+
+  it('shows all of step 6.0 at once when the pill goes on during the build-up', async () => {
+    setPrefersReducedMotion(false)
+    const { pill } = await open('/how-it-works/rules-recorded')
+    fakeTimers()
+    fireEvent.click(screen.getByRole('button', { name: /^Next/ }))
+    await elapse(700)
+    expect(moveLines()).toEqual(['5. Nxe5 Bxd1'])
+    const all = ['5. Nxe5 Bxd1', '6. Bxf7+ Ke7', '7. Nd5#']
+
+    fireEvent.click(pill)
+    expect(moveLines()).toEqual(all)
+    expect(within(panel()).getByText('1-0, checkmate')).toBeInTheDocument()
+
+    // Switched off again, nothing that was there is taken back.
+    fireEvent.click(pill)
+    expect(moveLines()).toEqual(all)
   })
 })
 

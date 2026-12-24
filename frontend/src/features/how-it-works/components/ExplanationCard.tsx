@@ -1,7 +1,6 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 import { X } from 'lucide-react'
 import { useEffect, useId, useRef, type ReactElement } from 'react'
-import { useMotionClass } from '@/shared/lib/useMotionClass.ts'
 import { cn } from '@/shared/lib/utils.ts'
 import { Button } from '@/shared/ui/button.tsx'
 import type { CardId } from '../tour.ts'
@@ -15,11 +14,11 @@ import { Technical } from './Technical.tsx'
  */
 export function ExplanationCard({
   card,
+  reducedMotion,
   onClose,
-}: Readonly<{ card: CardId; onClose: () => void }>): ReactElement {
+}: Readonly<{ card: CardId; reducedMotion: boolean; onClose: () => void }>): ReactElement {
   const titleId = useId()
   const close = useRef<HTMLButtonElement>(null)
-  const slideIn = useMotionClass('card-in')
   const words = CARDS[card]
 
   useEffect(() => {
@@ -33,7 +32,7 @@ export function ExplanationCard({
       aria-labelledby={titleId}
       className={cn(
         'glass-panel fixed top-28 right-7 bottom-28 z-30 flex w-(--how-card-width) flex-col gap-4 overflow-y-auto rounded-3xl bg-drawer p-5.5 max-lg:top-14 max-lg:right-0 max-lg:bottom-0 max-lg:w-[min(440px,94vw)] max-lg:rounded-r-none',
-        slideIn,
+        !reducedMotion && 'card-in',
       )}
     >
       <Button
