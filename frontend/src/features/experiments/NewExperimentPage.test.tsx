@@ -122,6 +122,38 @@ describe('New experiment', () => {
     )
   })
 
+  it('keeps Create off while an Agent has an AI setup but no Model', async () => {
+    answerEstimates()
+    openNewExperiment()
+
+    const user = await fillTwoAgents()
+    await user.selectOptions(screen.getByLabelText('Model of agent 2'), 'Choose a model')
+
+    const create = screen.getByRole('button', { name: 'Create experiment' })
+    expect(create).toBeDisabled()
+    expect(create).toHaveAccessibleDescription(
+      'Still needed: a model and an AI setup for every agent.',
+    )
+  })
+
+  it('keeps Create off while the Opening suite is empty', async () => {
+    answerEstimates()
+    openNewExperiment()
+
+    const user = await fillTwoAgents()
+    await user.clear(screen.getByLabelText('Opening suite'))
+
+    const create = screen.getByRole('button', { name: 'Create experiment' })
+    expect(create).toBeDisabled()
+    expect(create).toHaveAccessibleDescription('Still needed: an opening suite.')
+  })
+
+  it('takes no more of an Opening suite than the API accepts', async () => {
+    openNewExperiment()
+
+    expect(await screen.findByLabelText('Opening suite')).toHaveAttribute('maxlength', '200')
+  })
+
   it('picks each Agent as a Model and an AI setup, with the exact term one focus away', async () => {
     const user = userEvent.setup()
     openNewExperiment()

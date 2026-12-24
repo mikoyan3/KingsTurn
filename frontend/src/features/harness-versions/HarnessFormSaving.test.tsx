@@ -142,6 +142,24 @@ describe('AI setup form', () => {
       expect(requests.filter((request) => request.startsWith('POST '))).toEqual([])
     })
 
+    it('refuses a Turn budget limit that is not written in plain digits', async () => {
+      const requests = recordRequests()
+      const { user } = await openForm()
+      await openTechnical(user)
+      const modelCalls = screen.getByLabelText('Model calls')
+
+      // The browser lets `1e1` into a number field.
+      fireEvent.change(modelCalls, { target: { value: '1e1' } })
+      await user.type(note(), 'Fewer model calls.')
+      await user.click(save())
+
+      expect(modelCalls).toHaveAccessibleDescription('Enter a whole number of at least 1.')
+      expect(changesListed()).toEqual(['Model calls is now 1e1'])
+      expect(
+        requests.filter((request) => request.startsWith('POST /api/harness-versions')),
+      ).toEqual([])
+    })
+
     it('refuses a Turn budget limit above the highest the API accepts, and names it', async () => {
       const requests = recordRequests()
       const { user } = await openForm()

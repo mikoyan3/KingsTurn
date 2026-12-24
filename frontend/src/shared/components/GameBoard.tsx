@@ -205,20 +205,22 @@ function PieceOnSquare({
  */
 function IllegalTries({ tries }: Readonly<{ tries: readonly SquarePair[] }>) {
   const half = ILLEGAL_TRY.crossHalf
+  // A Model can try the same squares twice in one Turn: both would draw the same line, so one does.
+  const lines = new Map(tries.map((attempt) => [`${attempt.from}${attempt.to}`, attempt]))
   return (
     <svg
       aria-hidden="true"
       viewBox="0 0 8 8"
       className="pointer-events-none absolute inset-0 size-full"
     >
-      {tries.map(({ from, to }) => {
+      {[...lines].map(([key, { from, to }]) => {
         const [x, y] = squareXY(from)
         const [toX, toY] = squareXY(to)
         const [left, top] = [toX + 0.5 - half, toY + 0.5 - half]
         const side = 2 * half
         return (
           <g
-            key={`${from}${to}`}
+            key={key}
             data-mark="illegal-try"
             fill="none"
             strokeWidth={ILLEGAL_TRY.width}

@@ -1,7 +1,8 @@
 import type { HarnessDraft, HarnessVersion } from './api.ts'
-import { BUDGET_KEYS, numberIn, type BudgetText } from './draft.ts'
+import { BUDGET_KEYS, type BudgetText } from './draft.ts'
 import { FIELD_LABELS, RANDOMNESS_LABEL } from './fieldLabels.ts'
 import { inToolOrder, toolName } from '@/shared/lib/toolNames.ts'
+import { typedWholeNumber } from '@/shared/lib/typedNumber.ts'
 
 /** One thing a draft does differently from the version it is made from. */
 export interface Change {
@@ -44,10 +45,13 @@ export function changesFrom(
       ? [{ key: 'reasoning_effort', text: 'Reasoning effort is no longer sent' }]
       : setting('reasoning_effort', source.reasoning_effort ?? '', draft.reasoning_effort ?? '')),
     ...toolChanges(source.tools, draft.tools),
-    ...BUDGET_KEYS.flatMap((key) =>
-      setting(key, source.turn_budget[key], numberIn(budget[key]) ?? 'empty'),
-    ),
+    ...BUDGET_KEYS.flatMap((key) => setting(key, source.turn_budget[key], typedLimit(budget[key]))),
   ]
+}
+
+/** A Turn budget field as a change names it: its number, else the text that is none. */
+function typedLimit(text: string): number | string {
+  return typedWholeNumber(text) ?? (text === '' ? 'empty' : text)
 }
 
 /** "<Label> is now <value>", when the value changed. */

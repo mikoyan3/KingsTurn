@@ -1,5 +1,5 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { slideDuration } from '@/shared/lib/boardSquares.ts'
 import { GameBoard, type MoveMark } from './GameBoard.tsx'
 
@@ -71,6 +71,23 @@ describe('the game board', () => {
     expect(screen.getByRole('figure', { name: 'Board' })).toHaveTextContent(
       'Illegal move attempts: e1 to e3.',
     )
+  })
+
+  it('draws one line for an illegal try made twice, and names both', () => {
+    const consoleError = vi.spyOn(console, 'error')
+    onTestFinished(() => {
+      consoleError.mockRestore()
+    })
+    const twice = { from: 'e1', to: 'e3' }
+
+    render(<GameBoard fen={START} ghostArrows={[twice, twice]} />)
+
+    expect(picture().querySelectorAll('[data-mark="illegal-try"]')).toHaveLength(1)
+    expect(screen.getByRole('figure', { name: 'Board' })).toHaveTextContent(
+      'Illegal move attempts: e1 to e3, e1 to e3.',
+    )
+    // React warns about two children with the same key.
+    expect(consoleError).not.toHaveBeenCalled()
   })
 
   it('slides the piece in 550 ms, shorter by the playback speed', () => {

@@ -6,8 +6,9 @@ import {
   useCreateHarnessVersion,
 } from './api.ts'
 import { type Change, changesFrom } from './changes.ts'
-import { type BudgetText, budgetText, checkNewVersion, numberIn, withExplanation } from './draft.ts'
+import { type BudgetText, budgetText, checkNewVersion, withExplanation } from './draft.ts'
 import { ApiError } from '@/shared/api/client.ts'
+import { typedWholeNumber } from '@/shared/lib/typedNumber.ts'
 
 /** The fields `TechnicalDetails.tsx` shows: a problem with one of them opens "Technical details". */
 const TECHNICAL_FIELDS: readonly string[] = [
@@ -122,7 +123,10 @@ export function useHarnessVersionForm(
       setBudget((current) => ({ ...current, [key]: text }))
       setDraft((current) => ({
         ...current,
-        turn_budget: { ...current.turn_budget, [key]: numberIn(text) ?? current.turn_budget[key] },
+        turn_budget: {
+          ...current.turn_budget,
+          [key]: typedWholeNumber(text) ?? current.turn_budget[key],
+        },
       }))
     },
     askForExplanation: (isAsked) => {

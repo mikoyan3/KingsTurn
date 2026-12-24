@@ -84,7 +84,8 @@ function bestOrGreatShare({ move_classes }: LeaderboardRow): number | null {
 
 /** Model time in a Turn: milliseconds below a second, then seconds to one decimal. */
 function duration(ms: number): string {
-  return ms < 1000 ? `${String(Math.round(ms))} ms` : `${oneDecimal(ms / 1000)} s`
+  const whole = Math.round(ms)
+  return whole < 1000 ? `${String(whole)} ms` : `${oneDecimal(ms / 1000)} s`
 }
 
 export const MEASURES: readonly Measure[] = [

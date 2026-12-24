@@ -98,14 +98,17 @@ describe('the Experiment of the "New experiment" form', () => {
     ])
   })
 
-  it.each(['', '  ', '0', '-1', '1000.01', 'ten'])('takes no spending cap of "%s"', (cap) => {
-    expect(checkExperiment(fields({ cap }))).toMatchObject({
-      isCapValid: false,
-      draft: null,
-      estimatePlan: null,
-      missing: ['a spending cap above $0 and at most $1000'],
-    })
-  })
+  it.each(['', '  ', '0', '-1', '1000.01', 'ten', '0x10', '1e1', '+5'])(
+    'takes no spending cap of "%s"',
+    (cap) => {
+      expect(checkExperiment(fields({ cap }))).toMatchObject({
+        isCapValid: false,
+        draft: null,
+        estimatePlan: null,
+        missing: ['a spending cap above $0 and at most $1000'],
+      })
+    },
+  )
 
   it.each(['0.01', '1000'])('takes a spending cap of "%s"', (cap) => {
     const checked = checkExperiment(fields({ cap }))
@@ -114,7 +117,7 @@ describe('the Experiment of the "New experiment" form', () => {
     expect(checked.draft?.spending_cap_usd).toBe(cap)
   })
 
-  it.each(['', '0', '51', '1.5', '-1', 'two'])(
+  it.each(['', '0', '51', '1.5', '-1', 'two', '0x10', '1e1'])(
     'is created but not estimated with "%s" Game pairs',
     (pairs) => {
       const checked = checkExperiment(fields({ pairs }))
@@ -123,6 +126,13 @@ describe('the Experiment of the "New experiment" form', () => {
       expect(checked.draft).not.toBeNull()
     },
   )
+
+  it.each([
+    ['an Agent without its Model', { picks: [{ key: 0, model: '', harnessVersionId: SETUP_ID }] }],
+    ['an empty Opening suite', { openingSuite: ' ' }],
+  ])('is not created with %s', (_what, change) => {
+    expect(checkExperiment(fields(change)).draft).toBeNull()
+  })
 
   it.each([
     ['1', 1],
@@ -145,10 +155,11 @@ describe('the Experiment of the "New experiment" form', () => {
     expect(checked.estimatePlan?.agents).toHaveLength(16)
   })
 
-  it('takes no 17th Agent', () => {
+  it('takes no 17th Agent, and says so', () => {
     expect(checkExperiment(fields({ picks: picks(17) }))).toMatchObject({
       draft: null,
       estimatePlan: null,
+      missing: ['at most 16 agents'],
     })
   })
 })
@@ -175,7 +186,7 @@ describe('the Game pairs to queue', () => {
     expect(queuePairsPlan({ ...betweenTwo, second: FIRST }, 2)).toBeNull()
   })
 
-  it.each(['', ' ', '0', '51', '1.5'])('are none with "%s" pairs', (pairs) => {
+  it.each(['', ' ', '0', '51', '1.5', '0x10', '1e1'])('are none with "%s" pairs', (pairs) => {
     expect(queuePairsPlan({ ...roundRobin, pairs }, 2)).toBeNull()
   })
 
