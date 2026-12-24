@@ -104,7 +104,7 @@ largest single pattern is GEN-1 in #375: 72 files where a section number did not
 ## What the numbers say
 
 - **Names and copies, not danger.** More than a quarter of all problems are GEN-2, GEN-5 and GEN-13: a name that says something else, or
-  the same thing twice. No secret stood in the code, no path led around the sign-in, and no SQL was built from strings. The one finding
+  the same thing twice. No secret stood in the code, no path led around the sign-in, and the app builds no SQL from strings. The one finding
   about security was missing limits on input (SEC-2, #348).
 - **Tests were weaker than they looked.** 28 tests passed for the wrong reason (TEST-2): a sort of data that was already sorted, a rule
   that passed on an empty folder, an order that could not be seen. 87 held two behaviours, or had a name that promised more than
