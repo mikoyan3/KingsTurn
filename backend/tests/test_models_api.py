@@ -6,15 +6,15 @@ table. The lineup is a domain constant, not a database table: the screen needs n
 """
 
 from decimal import Decimal
-from typing import Any
+from typing import Any, Unpack
 
-from app_client import app_client
+from app_client import OtherDependencies, app_client
 from kingsturn.domain.harness import ToolCallProtocol
 from kingsturn.domain.lineup import LineupModel
 from kingsturn.domain.pricing import ModelPrice, PriceTable
 
 
-def models(**dependencies: Any) -> list[dict[str, Any]]:
+def models(**dependencies: Unpack[OtherDependencies]) -> list[dict[str, Any]]:
     with app_client(**dependencies) as api:
         response = api.get("/api/models")
     assert response.status_code == 200

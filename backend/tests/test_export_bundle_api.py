@@ -16,17 +16,14 @@ from typing import Any
 import chess.pgn
 import pytest
 
-from app_client import AppClient, app_client
-from clocks import now
+from app_client import UNKNOWN_ID, AppClient, app_client, queue_game_in_database
 from fakes import FakeModelClient, submit_move
-from game_seats import postgres_seats, queue_one
 from kingsturn.adapters.persistence.database import Database
-from kingsturn.adapters.persistence.repositories import SqlGameRepository
 from kingsturn.adapters.persistence.seed import EXPERIMENT_ID, seed_slice_one
 from known_games import FOOLS_MATE, FOOLS_MATE_UCI
 from played_experiment import (
-    G,
-    L,
+    GPT,
+    LLAMA,
     agent_ids,
     play_three_games,
     play_unevaluated,
@@ -171,7 +168,7 @@ def is_utc_iso_8601(value: str) -> bool:
     return datetime.fromisoformat(value).utcoffset() == timedelta(0)
 
 
-def test_the_bundle_is_a_zip_of_the_six_documented_files(api: AppClient) -> None:
+def test_the_bundle_is_downloaded_as_a_zip_file(api: AppClient) -> None:
     play_three_games(api)
 
     response = api.get(f"/api/experiments/{EXPERIMENT_ID}/export")
@@ -180,6 +177,11 @@ def test_the_bundle_is_a_zip_of_the_six_documented_files(api: AppClient) -> None
     assert response.headers["content-disposition"].startswith('attachment; filename="experiment-')
     assert response.headers["content-disposition"].endswith('.zip"')
     assert int(response.headers["content-length"]) == len(response.content)
+
+
+def test_the_bundle_holds_the_six_documented_files(api: AppClient) -> None:
+    play_three_games(api)
+
     assert sorted(download(api)) == [
         "experiment.json",
         "games.pgn",
@@ -221,14 +223,16 @@ def test_experiment_json_holds_the_whole_configuration(api: AppClient) -> None:
     ]
     [price_table] = experiment["price_tables"]
     assert (price_table["version"], price_table["verified"]) == ("v2", True)
-    assert price_table["usd_per_million_tokens"][G] == {
+    assert price_table["usd_per_million_tokens"][GPT] == {
         "input": "0.40",
         "output": "1.60",
         "reasoning": None,
     }
 
 
-def test_experiment_json_lists_every_game_with_iso_8601_times(api: AppClient) -> None:
+def test_experiment_json_lists_every_game_with_its_agents_start_and_ending(
+    api: AppClient,
+) -> None:
     game_ids = play_three_games(api)
 
     experiment = json.loads(download(api)["experiment.json"])
@@ -241,9 +245,18 @@ def test_experiment_json_lists_every_game_with_iso_8601_times(api: AppClient) ->
         ("finished", "1-0", "forfeit", "illegal_move_limit"),
     ]
     ids = agent_ids(api)
-    assert (games[0]["white_agent_id"], games[0]["black_agent_id"]) == (ids[G], ids[L])
+    assert (games[0]["white_agent_id"], games[0]["black_agent_id"]) == (ids[GPT], ids[LLAMA])
     assert games[0]["start_fen"] == chess.STARTING_FEN
     assert games[0]["seed"] == api.get(f"/api/games/{game_ids[0]}").json()["seed"]
+
+
+def test_experiment_json_gives_every_time_in_utc_iso_8601(api: AppClient) -> None:
+    game_ids = play_three_games(api)
+
+    experiment = json.loads(download(api)["experiment.json"])
+
+    games = experiment["games"]
+    assert len(games) == len(game_ids)
     assert is_utc_iso_8601(experiment["exported_at"])
     for game in games:
         assert is_utc_iso_8601(game["started_at"])
@@ -259,13 +272,13 @@ def test_games_pgn_holds_every_game_with_its_annotations(api: AppClient) -> None
     assert [game.headers["KingsTurnGameId"] for game in games] == game_ids
     assert [len(list(game.mainline())) for game in games] == [4, 4, 1]
     assert [game.errors for game in games] == [[], [], []]
-    last = games[2].next()
-    assert last is not None
-    assert last.comments == ["[%eval -0.60] Inaccuracy. Best was e4."]
+    only_move = games[2].next()
+    assert only_move is not None
+    assert only_move.comments == ["[%eval -0.60] Inaccuracy. Best was e4."]
 
 
 def test_moves_csv_has_one_judged_row_per_move(api: AppClient) -> None:
-    game_ids = play_three_games(api)
+    play_three_games(api)
 
     columns, rows = csv_rows(download(api)["moves.csv"])
 
@@ -273,6 +286,15 @@ def test_moves_csv_has_one_judged_row_per_move(api: AppClient) -> None:
     assert [row["move_uci"] for row in rows] == [*FOOLS_MATE_UCI, *FOOLS_MATE_UCI, "f2f3"]
     assert [row["move_class"] for row in rows[:4]] == ["inaccuracy", "best", "blunder", "great"]
     assert [row["centipawn_loss"] for row in rows[:4]] == ["90", "10", "950", "0"]
+
+
+def test_a_moves_csv_row_names_its_game_agent_and_position_with_the_evaluations(
+    api: AppClient,
+) -> None:
+    game_ids = play_three_games(api)
+
+    _, rows = csv_rows(download(api)["moves.csv"])
+
     g4 = rows[2]
     assert (g4["game_id"], g4["ply"], g4["move_number"], g4["color"]) == (
         game_ids[0],
@@ -281,8 +303,8 @@ def test_moves_csv_has_one_judged_row_per_move(api: AppClient) -> None:
         "white",
     )
     assert (g4["agent"], g4["model"], g4["harness_version"]) == (
-        f"{G} · native-bare-v1",
-        G,
+        f"{GPT} · native-bare-v1",
+        GPT,
         "native-bare-v1",
     )
     assert (g4["best_centipawns"], g4["best_mate"]) == ("-50", "")
@@ -307,7 +329,13 @@ def test_turns_csv_has_one_row_per_turn_forfeited_ones_too(api: AppClient) -> No
     # Three gpt-4.1-mini calls of 100 x $0.40/M + 20 x $1.60/M, as a plain decimal.
     assert forfeited["cost_usd"] == "0.0002160000"
     assert forfeited["infrastructure_events"] == ""
-    # A Turn message has line breaks: it must survive the CSV.
+
+
+def test_a_turn_message_keeps_its_line_breaks_in_turns_csv(api: AppClient) -> None:
+    play_three_games(api)
+
+    _, rows = csv_rows(download(api)["turns.csv"])
+
     assert "\n" in rows[0]["turn_message"]
 
 
@@ -318,10 +346,10 @@ def test_tool_calls_csv_has_one_row_per_tool_call(api: AppClient) -> None:
 
     assert columns == TOOL_CALL_COLUMNS
     assert len(rows) == 4 + 5 + 4
-    illegal = rows[5]  # g2: L's f3, then G's e4
+    illegal = rows[5]  # g2: Llama's f3, then GPT's e4
     assert (illegal["name"], json.loads(illegal["arguments"])) == ("submit_move", {"move": "e4"})
     assert illegal["validity"] == "illegal_move"
-    assert illegal["illegal_move_kind"] != ""
+    assert illegal["illegal_move_kind"] == "piece_cannot_move_there"
     assert (illegal["notation_mismatch"], illegal["nul_replaced"]) == ("", "false")
     assert rows[4]["notation_mismatch"] == "false"
 
@@ -346,7 +374,7 @@ def test_a_game_without_an_evaluation_set_has_moves_without_a_judgement(
 ) -> None:
     seed_slice_one(database)
     with app_client(database, FakeModelClient(submit_move(m) for m in FOOLS_MATE)) as no_referee:
-        play_unevaluated(no_referee, G, L)
+        play_unevaluated(no_referee, GPT, LLAMA)
         files = download(no_referee)
 
     _, rows = csv_rows(files["moves.csv"])
@@ -362,7 +390,7 @@ def test_an_aborted_game_is_exported_with_what_aborted_it(database: Database) ->
     seed_slice_one(database)
     # White plays f3, then an internal error aborts Black's Turn and the Game.
     with app_client(database, FakeModelClient([submit_move("f3"), RuntimeError("boom")])) as api:
-        play_unevaluated(api, G, L)
+        play_unevaluated(api, GPT, LLAMA)
         files = download(api)
 
     _, turns = csv_rows(files["turns.csv"])
@@ -377,15 +405,7 @@ def test_an_aborted_game_is_exported_with_what_aborted_it(database: Database) ->
 
 
 def test_a_game_not_yet_over_is_listed_but_its_play_is_left_out(database: Database) -> None:
-    seats = postgres_seats(database)
-    game_id = queue_one(
-        SqlGameRepository(database),
-        experiment_id=seats.experiment_id,
-        white=seats.white,
-        black=seats.black,
-        start_fen=chess.STARTING_FEN,
-        queued_at=now(),
-    )
+    game_id = queue_game_in_database(database)
     with app_client(database) as without_worker:
         files = download(without_worker)
 
@@ -396,6 +416,6 @@ def test_a_game_not_yet_over_is_listed_but_its_play_is_left_out(database: Databa
 
 
 def test_the_bundle_of_an_unknown_experiment_is_404(api: AppClient) -> None:
-    response = api.get("/api/experiments/00000000-0000-4000-8000-0000000000ff/export")
+    response = api.get(f"/api/experiments/{UNKNOWN_ID}/export")
 
     assert (response.status_code, response.json()["code"]) == (404, "no_such_experiment")

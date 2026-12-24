@@ -15,11 +15,11 @@ from sqlalchemy import text
 from app_client import AppClient, app_client
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.seed import EXPERIMENT_ID
-from played_experiment import G, L, play, three_games_client
+from played_experiment import GPT, LLAMA, play, three_games_client
 
 NAMES = {
-    G: {"model_display_name": "GPT-4.1 mini", "model_short_name": "GPT"},
-    L: {"model_display_name": "Llama 3.3", "model_short_name": "Llama"},
+    GPT: {"model_display_name": "GPT-4.1 mini", "model_short_name": "GPT"},
+    LLAMA: {"model_display_name": "Llama 3.3", "model_short_name": "Llama"},
 }
 NO_NAMES = {"model_display_name": None, "model_short_name": None}
 
@@ -51,8 +51,8 @@ def api(database: Database) -> Iterator[AppClient]:
 
 @pytest.fixture
 def game_id(api: AppClient) -> str:
-    """g1 of ``played_experiment.py``: G White, L Black."""
-    return play(api, G, L)
+    """g1 of ``played_experiment.py``: GPT White, Llama Black."""
+    return play(api, GPT, LLAMA)
 
 
 def test_every_lineup_model_is_served_with_its_display_and_short_name() -> None:
@@ -71,14 +71,14 @@ def test_an_experiments_agents_give_their_models_names(api: AppClient) -> None:
     opened = get(api, f"/api/experiments/{EXPERIMENT_ID}")
 
     for experiment in (listed, opened):
-        assert [names_of(agent) for agent in experiment["agents"]] == [named(G), named(L)]
+        assert [names_of(agent) for agent in experiment["agents"]] == [named(GPT), named(LLAMA)]
 
 
 def test_a_games_players_give_their_models_names(api: AppClient, game_id: str) -> None:
     game = get(api, f"/api/games/{game_id}")
 
-    assert names_of(game["white_agent"]) == named(G)
-    assert names_of(game["black_agent"]) == named(L)
+    assert names_of(game["white_agent"]) == named(GPT)
+    assert names_of(game["black_agent"]) == named(LLAMA)
 
 
 def test_the_listed_and_latest_games_give_their_agents_models_names(
@@ -89,8 +89,8 @@ def test_the_listed_and_latest_games_give_their_agents_models_names(
 
     for game in (listed, latest):
         assert game["id"] == game_id
-        assert names_of(game["white_agent"]) == named(G)
-        assert names_of(game["black_agent"]) == named(L)
+        assert names_of(game["white_agent"]) == named(GPT)
+        assert names_of(game["black_agent"]) == named(LLAMA)
 
 
 def test_the_leaderboards_agents_give_their_models_names(api: AppClient, game_id: str) -> None:
@@ -98,7 +98,7 @@ def test_the_leaderboards_agents_give_their_models_names(api: AppClient, game_id
 
     by_model = {row["agent"]["model"]: names_of(row["agent"]) for row in results["leaderboard"]}
 
-    assert by_model == {G: named(G), L: named(L)}
+    assert by_model == {GPT: named(GPT), LLAMA: named(LLAMA)}
 
 
 def test_the_cost_by_agent_and_the_spend_by_model_give_the_models_names(
@@ -107,10 +107,10 @@ def test_the_cost_by_agent_and_the_spend_by_model_give_the_models_names(
     cost = get(api, f"/api/experiments/{EXPERIMENT_ID}/cost")
     spending = get(api, "/api/spending")
 
-    assert [names_of(row) for row in cost["agents"]] == [named(G), named(L)]
+    assert [names_of(row) for row in cost["agents"]] == [named(GPT), named(LLAMA)]
     assert {row["model"]: names_of(row) for row in spending["models"]} == {
-        G: named(G),
-        L: named(L),
+        GPT: named(GPT),
+        LLAMA: named(LLAMA),
     }
 
 

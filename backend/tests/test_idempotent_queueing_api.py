@@ -13,7 +13,15 @@ from typing import Any
 
 import pytest
 
-from app_client import AppClient, app_client, queue_status, seeded
+from app_client import (
+    AppClient,
+    app_client,
+    game_between,
+    post_game_pairs,
+    queue_status,
+    seeded,
+    stop_after_current,
+)
 from fakes import FakeModelClient
 from kingsturn.adapters.http.games import StartGameRequest
 from kingsturn.adapters.http.queue import QueueGamePairsRequest
@@ -23,6 +31,8 @@ from kingsturn.application.ports.json_value import JsonObject, JsonValue
 
 Answer = tuple[int, dict[str, Any]]
 """A response's status code and JSON body."""
+START_TIMEOUT_SECONDS = 10
+"""A bound only: a sender that never starts would otherwise leave the others waiting for good."""
 
 
 @pytest.fixture
@@ -30,31 +40,23 @@ def api(database: Database) -> Iterator[AppClient]:
     seed_slice_one(database)
     with app_client(database, FakeModelClient()) as client:
         # Nothing is played, so every queued Game stays queued and is counted.
-        assert client.post("/api/queue/stop-after-current").status_code == 200
+        stop_after_current(client)
         yield client
 
 
-def game_body(api: AppClient) -> dict[str, Any]:
+def game_body(api: AppClient) -> dict[str, str]:
     experiment = seeded(api)
     first, second = experiment["agents"]
-    return {
-        "experiment_id": experiment["id"],
-        "white_agent_id": first["id"],
-        "black_agent_id": second["id"],
-    }
+    return game_between(first["id"], second["id"], experiment["id"])
 
 
-def post_game(api: AppClient, key: str, body: dict[str, Any]) -> Answer:
+def send_game(api: AppClient, key: str, body: dict[str, str]) -> Answer:
     response = api.post("/api/games", json=body, headers={"Idempotency-Key": key})
     return response.status_code, response.json()
 
 
 def send_pairs(api: AppClient, experiment_id: str, key: str, body: JsonObject) -> Answer:
-    response = api.post(
-        f"/api/experiments/{experiment_id}/game-pairs",
-        json=body,
-        headers={"Idempotency-Key": key},
-    )
+    response = post_game_pairs(api, experiment_id, body, headers={"Idempotency-Key": key})
     return response.status_code, response.json()
 
 
@@ -82,8 +84,8 @@ def test_the_same_key_twice_queues_one_game_and_answers_the_first_response(
 ) -> None:
     body = game_body(api)
 
-    first = post_game(api, "retry-me", body)
-    again = post_game(api, "retry-me", body)
+    first = send_game(api, "retry-me", body)
+    again = send_game(api, "retry-me", body)
 
     assert first[0] == 201, first
     assert again == first
@@ -94,8 +96,8 @@ def test_a_different_key_queues_another_game(api: AppClient) -> None:
     body = game_body(api)
 
     (first_status, first), (second_status, second) = (
-        post_game(api, "first-click", body),
-        post_game(api, "second-click", body),
+        send_game(api, "first-click", body),
+        send_game(api, "second-click", body),
     )
 
     assert (first_status, second_status) == (201, 201)
@@ -130,14 +132,14 @@ def test_a_key_sent_again_with_one_field_of_a_game_changed_is_refused(
     api: AppClient, field: str
 ) -> None:
     body = game_body(api)
-    assert post_game(api, "one-click", body)[0] == 201
+    assert send_game(api, "one-click", body)[0] == 201
     changes = {
         "experiment_id": another_experiment(api),
         "white_agent_id": body["black_agent_id"],
         "black_agent_id": body["white_agent_id"],
     }
 
-    status, problem = post_game(api, "one-click", body | {field: changes[field]})
+    status, problem = send_game(api, "one-click", body | {field: changes[field]})
 
     assert (status, problem.get("code")) == (422, "idempotency_key_reused"), problem
 
@@ -165,7 +167,7 @@ def test_a_key_sent_again_with_one_part_of_a_game_pairs_request_changed_is_refus
 def test_a_key_used_for_game_pairs_is_refused_for_a_single_game(api: AppClient) -> None:
     assert post_pairs(api, "one-action", pairs=1)[0] == 201
 
-    status, problem = post_game(api, "one-action", game_body(api))
+    status, problem = send_game(api, "one-action", game_body(api))
 
     assert (status, problem["code"]) == (422, "idempotency_key_reused")
     assert queue_status(api)["queued"] == 2  # only the pair
@@ -174,11 +176,11 @@ def test_a_key_used_for_game_pairs_is_refused_for_a_single_game(api: AppClient) 
 def test_requests_sent_at_once_with_one_key_queue_once(api: AppClient) -> None:
     body = game_body(api)
     at_once = 6
-    barrier = threading.Barrier(at_once)
+    barrier = threading.Barrier(at_once, timeout=START_TIMEOUT_SECONDS)
 
     def send(_: int) -> Answer:
         barrier.wait()
-        return post_game(api, "double-click", body)
+        return send_game(api, "double-click", body)
 
     with ThreadPoolExecutor(at_once) as pool:
         answers = list(pool.map(send, range(at_once)))

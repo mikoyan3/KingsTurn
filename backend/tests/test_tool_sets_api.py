@@ -4,11 +4,11 @@
 with their Tools, as a Model is offered them. No database is involved.
 """
 
-from typing import Any
+from typing import Any, Unpack
 
 from mcp.server.mcpserver import MCPServer
 
-from app_client import app_client
+from app_client import OtherDependencies, app_client
 from kingsturn.adapters.mcp.server import McpToolServer, Report, serve_submit_move
 from kingsturn.application.ports.tools import TurnTools
 from kingsturn.application.tool_call_outcome import ValidToolCall
@@ -18,7 +18,7 @@ OBSERVE = ["submit_move", "get_board", "get_legal_moves", "get_move_history", "g
 CALCULATE = [*OBSERVE, "try_move", "get_square_info"]
 
 
-def served(path: str, **dependencies: Any) -> list[dict[str, Any]]:
+def served(path: str, **dependencies: Unpack[OtherDependencies]) -> list[dict[str, Any]]:
     with app_client(**dependencies) as api:
         response = api.get(path)
     assert response.status_code == 200
@@ -75,11 +75,13 @@ def serve_probe(server: MCPServer, _: TurnTools, report: Report) -> None:
         return report(ValidToolCall(f"Probed: {text}"))
 
 
-def test_the_lists_follow_the_tool_server_and_leave_out_presets_it_cannot_serve() -> None:
-    server = McpToolServer({"submit_move": serve_submit_move, "probe": serve_probe})
+def probe_server() -> McpToolServer:
+    """A Tool server with ``submit_move`` and a Tool of its own."""
+    return McpToolServer({"submit_move": serve_submit_move, "probe": serve_probe})
 
-    tools = served("/api/tools", tool_server=server)
-    presets = served("/api/tool-sets", tool_server=server)
+
+def test_the_tool_list_follows_the_tool_server() -> None:
+    tools = served("/api/tools", tool_server=probe_server())
 
     assert tools[1] == {
         "name": "probe",
@@ -87,4 +89,9 @@ def test_the_lists_follow_the_tool_server_and_leave_out_presets_it_cannot_serve(
         "always_offered": False,
     }
     assert [tool["name"] for tool in tools] == ["submit_move", "probe"]
+
+
+def test_a_preset_the_tool_server_cannot_serve_is_left_out() -> None:
+    presets = served("/api/tool-sets", tool_server=probe_server())
+
     assert [preset["name"] for preset in presets] == ["bare"]

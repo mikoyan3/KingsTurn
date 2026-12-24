@@ -13,11 +13,17 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app_client import HARNESS_DRAFT_FIELDS, AppClient, app_client, start_game
-from fakes import FakeModelClient, FakeReferee, submit_move
+from app_client import (
+    UNKNOWN_ID,
+    AppClient,
+    app_client,
+    draft_from,
+    start_game,
+    wait_until_evaluated,
+)
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.seed import seed_slice_one
-from known_games import FOOLS_MATE, FOOLS_MATE_LINES
+from played_experiment import fools_mate_client
 
 MAX_PAGES = 20
 """A bound only: a cursor that never ends would otherwise loop forever."""
@@ -57,18 +63,14 @@ def test_paging_the_experiments_serves_each_one_once_in_order(api: TestClient) -
 
 
 def test_a_cursor_from_no_page_of_the_list_is_refused(api: TestClient) -> None:
-    response = api.get("/api/experiments?limit=1&cursor=00000000-0000-4000-8000-000000000999")
+    response = api.get(f"/api/experiments?limit=1&cursor={UNKNOWN_ID}")
 
     assert response.status_code == 422, response.text
     assert response.json()["code"] == "invalid_cursor"
 
 
 def new_version_from(api: TestClient, version: dict[str, Any], name: str) -> None:
-    draft = {field: version[field] for field in HARNESS_DRAFT_FIELDS}
-    response = api.post(
-        "/api/harness-versions",
-        json={**draft, "name": name, "based_on_id": version["id"], "change_note": "For paging."},
-    )
+    response = api.post("/api/harness-versions", json=draft_from(version, name=name))
     assert response.status_code == 201, response.text
 
 
@@ -85,23 +87,17 @@ def test_paging_the_harness_versions_serves_each_one_once_in_order(api: TestClie
 @pytest.fixture
 def referee_api(database: Database) -> Iterator[AppClient]:
     """The app with a Model that plays Fool's Mate and a scripted Referee for it."""
-    seed_slice_one(database)
-    with app_client(
-        database,
-        FakeModelClient(submit_move(move) for move in FOOLS_MATE),
-        referee=FakeReferee(FOOLS_MATE_LINES),
-    ) as client:
+    with fools_mate_client(database) as client:
         yield client
 
 
 def three_evaluation_sets(api: AppClient) -> str:
     """A finished Game with the worker's Evaluation set and two more; return the Game's id."""
     game_id: str = start_game(api)["id"]
-    url = f"/api/games/{game_id}/evaluations"
-    while not api.get(url).json():
-        assert api.polls.wait_for_more(1), "the worker stopped polling before it evaluated"
+    wait_until_evaluated(api, game_id)
     for nodes in (2_000, 3_000):
-        assert api.post(url, json={"nodes": nodes}).status_code == 201
+        response = api.post(f"/api/games/{game_id}/evaluations", json={"nodes": nodes})
+        assert response.status_code == 201, response.text
     return game_id
 
 

@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from app_client import app_client
+from app_client import UNKNOWN_ID, app_client, draft_from, preview, refused_fields, versions
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.seed import (
     HARNESS_VERSION_ID,
@@ -27,13 +27,6 @@ def api(database: Database) -> Iterator[TestClient]:
     seed_slice_one(database)
     with app_client(database) as client:
         yield client
-
-
-def versions(api: TestClient) -> list[dict[str, Any]]:
-    response = api.get("/api/harness-versions")
-    assert response.status_code == 200
-    body: list[dict[str, Any]] = response.json()
-    return body
 
 
 def test_the_list_shows_every_version_oldest_first_with_its_change_note(api: TestClient) -> None:
@@ -51,32 +44,15 @@ def test_the_list_shows_every_version_oldest_first_with_its_change_note(api: Tes
     assert listed[1]["turn_budget"]["max_illegal_move_attempts"] == 5
 
 
-def draft_from(version: dict[str, Any], **changes: Any) -> dict[str, Any]:
-    """What "New version from this" sends: the version's fields, changed, plus a change note."""
-    fields = [
-        "name",
-        "system_prompt",
-        "turn_message_template",
-        "no_tool_call_reminder",
-        "tools",
-        "tool_call_protocol",
-        "temperature",
-        "reasoning_effort",
-        "turn_budget",
-    ]
-    draft = {field: version[field] for field in fields}
-    draft["based_on_id"] = version["id"]
-    draft["change_note"] = "Lowered the temperature to see whether play gets steadier."
-    return {**draft, **changes}
-
-
 def test_a_new_version_made_from_an_existing_one_leaves_the_original_unchanged(
     api: TestClient,
 ) -> None:
     v2 = versions(api)[1]
+    note = "Lowered the temperature to see whether play gets steadier."
 
     response = api.post(
-        "/api/harness-versions", json=draft_from(v2, name="native-bare-v3", temperature=0.2)
+        "/api/harness-versions",
+        json=draft_from(v2, name="native-bare-v3", temperature=0.2, change_note=note),
     )
 
     assert response.status_code == 201
@@ -86,7 +62,7 @@ def test_a_new_version_made_from_an_existing_one_leaves_the_original_unchanged(
         0.2,
         v2["id"],
     )
-    assert created["change_note"] == "Lowered the temperature to see whether play gets steadier."
+    assert created["change_note"] == note
     assert created["system_prompt"] == v2["system_prompt"]
     listed = versions(api)
     assert [v["name"] for v in listed] == ["native-bare-v1", "native-bare-v2", "native-bare-v3"]
@@ -147,7 +123,7 @@ def test_a_setup_from_zero_needs_a_note_too(api: TestClient) -> None:
 
     response = api.post("/api/harness-versions", json=draft)
 
-    assert refused_field(response) == ["body", "change_note"]
+    assert refused_fields(response) == [["body", "change_note"]]
     assert len(versions(api)) == 2
 
 
@@ -159,11 +135,11 @@ def test_a_stored_version_cannot_be_changed_or_deleted(api: TestClient, method: 
         method.upper(), f"/api/harness-versions/{v1['id']}", json=draft_from(v1, temperature=0)
     )
 
-    assert response.status_code == 405
+    assert (response.status_code, response.json()["code"]) == (405, "method_not_allowed")
     assert versions(api)[0] == v1
 
 
-@pytest.mark.parametrize("note", ["", "   \n"])
+@pytest.mark.parametrize("note", ["", "   \n"], ids=["empty", "blank"])
 def test_a_new_version_needs_a_change_note(api: TestClient, note: str) -> None:
     v1 = versions(api)[0]
 
@@ -171,66 +147,27 @@ def test_a_new_version_needs_a_change_note(api: TestClient, note: str) -> None:
         "/api/harness-versions", json=draft_from(v1, name="native-bare-v3", change_note=note)
     )
 
-    assert refused_field(response) == ["body", "change_note"]
+    assert refused_fields(response) == [["body", "change_note"]]
     assert len(versions(api)) == 2
 
 
-def refused_field(response: Any) -> list[str | int]:
-    """The one field a ``validation_failed`` refusal names."""
-    assert response.status_code == 422, response.text[:200]
-    body = response.json()
-    assert body["code"] == "validation_failed"
-    [error] = body["errors"]
-    loc: list[str | int] = error["loc"]
-    return loc
-
-
-def test_a_system_prompt_over_16000_characters_is_refused(api: TestClient) -> None:
-    v1 = versions(api)[0]
-
-    response = api.post(
-        "/api/harness-versions",
-        json=draft_from(v1, name="native-bare-v3", system_prompt="x" * 16_001),
-    )
-
-    assert refused_field(response) == ["body", "system_prompt"]
-    assert len(versions(api)) == 2
-
-
-def test_a_turn_message_template_over_4000_characters_is_refused(api: TestClient) -> None:
-    v1 = versions(api)[0]
-    template = v1["turn_message_template"] + "x" * (4_001 - len(v1["turn_message_template"]))
+@pytest.mark.parametrize(
+    ("field", "limit"),
+    [
+        ("system_prompt", 16_000),
+        ("turn_message_template", 4_000),
+        ("no_tool_call_reminder", 1_000),
+        ("change_note", 2_000),
+    ],
+)
+def test_a_text_over_its_limit_is_refused(api: TestClient, field: str, limit: int) -> None:
+    draft = draft_from(versions(api)[0], name="native-bare-v3")
 
     response = api.post(
-        "/api/harness-versions",
-        json=draft_from(v1, name="native-bare-v3", turn_message_template=template),
+        "/api/harness-versions", json={**draft, field: draft[field].ljust(limit + 1, "x")}
     )
 
-    assert refused_field(response) == ["body", "turn_message_template"]
-    assert len(versions(api)) == 2
-
-
-def test_a_no_tool_call_reminder_over_1000_characters_is_refused(api: TestClient) -> None:
-    v1 = versions(api)[0]
-
-    response = api.post(
-        "/api/harness-versions",
-        json=draft_from(v1, name="native-bare-v3", no_tool_call_reminder="x" * 1_001),
-    )
-
-    assert refused_field(response) == ["body", "no_tool_call_reminder"]
-    assert len(versions(api)) == 2
-
-
-def test_a_change_note_over_2000_characters_is_refused(api: TestClient) -> None:
-    v1 = versions(api)[0]
-
-    response = api.post(
-        "/api/harness-versions",
-        json=draft_from(v1, name="native-bare-v3", change_note="x" * 2_001),
-    )
-
-    assert refused_field(response) == ["body", "change_note"]
+    assert refused_fields(response) == [["body", field]]
     assert len(versions(api)) == 2
 
 
@@ -245,13 +182,6 @@ def test_a_new_version_needs_a_name_no_other_version_has(api: TestClient) -> Non
 
 SAMPLE_FEN = "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2"
 """The preview's sample position: after 1. e4 e5 2. Nf3, Black to move."""
-
-
-def preview(api: TestClient, draft: dict[str, Any]) -> dict[str, Any]:
-    response = api.post("/api/harness-versions/preview", json=draft)
-    assert response.status_code == 200, response.text
-    body: dict[str, Any] = response.json()
-    return body
 
 
 def test_preview_under_native_shows_the_exact_prompts_for_a_sample_position(
@@ -302,44 +232,48 @@ def test_preview_with_a_memory_tool_set_shows_a_sample_note(api: TestClient) -> 
 @pytest.mark.parametrize(
     ("changes", "reason"),
     [
-        (
+        pytest.param(
             {"tools": ["get_board", "try_move"]},
             "A Harness version must offer submit_move: without it an Agent cannot play.",
+            id="without-submit-move",
         ),
-        (
+        pytest.param(
             {"tools": []},
             "A Harness version must offer submit_move: without it an Agent cannot play.",
+            id="without-tools",
         ),
-        (
+        pytest.param(
             {"tools": ["submit_move", "best_move"]},
-            (
-                "Unknown Tool: best_move. The Tools are submit_move, get_board, get_legal_moves, "
-                "get_move_history, get_game_state, try_move, get_square_info, write_note, "
-                "lookup_opening."
-            ),
+            "Unknown Tool: best_move. The Tools are submit_move, get_board, get_legal_moves, "
+            "get_move_history, get_game_state, try_move, get_square_info, write_note, "
+            "lookup_opening.",
+            id="unknown-tool",
         ),
-        (
+        pytest.param(
             {"tools": ["submit_move", "try_move", "try_move"]},
             "The Tool try_move is listed more than once.",
+            id="tool-listed-twice",
         ),
-        (
+        pytest.param(
             {"turn_message_template": "Position: {position}"},
             "The Turn message template has an unknown placeholder: {position}",
+            id="unknown-placeholder",
         ),
-        (
+        pytest.param(
             {"turn_message_template": "Position: {fen.nothing}"},
             "The Turn message template cannot be rendered: 'str' object has no attribute 'nothing'",
+            id="attribute-of-a-placeholder",
         ),
-        (
+        pytest.param(
             {"turn_message_template": "Position: {fen"},
             "The Turn message template cannot be rendered: expected '}' before end of string",
+            id="unclosed-placeholder",
         ),
-        (
+        pytest.param(
             {"turn_message_template": "Position: {fen[x]}"},
-            (
-                "The Turn message template cannot be rendered: "
-                "string indices must be integers, not 'str'"
-            ),
+            "The Turn message template cannot be rendered: "
+            "string indices must be integers, not 'str'",
+            id="index-into-a-placeholder",
         ),
     ],
 )
@@ -356,15 +290,17 @@ def test_a_draft_that_cannot_be_played_is_refused_by_preview_and_save(
     assert len(versions(api)) == 2
 
 
-def test_the_diff_of_two_versions_shows_changed_texts_side_by_side_and_a_settings_table(
-    api: TestClient,
-) -> None:
+def diff_of_the_seeded_versions(api: TestClient) -> dict[str, Any]:
     v1, v2 = versions(api)
-
     response = api.get(f"/api/harness-versions/{v1['id']}/diff/{v2['id']}")
-
     assert response.status_code == 200
-    diff = response.json()
+    diff: dict[str, Any] = response.json()
+    return diff
+
+
+def test_the_diff_of_two_versions_shows_changed_texts_side_by_side(api: TestClient) -> None:
+    diff = diff_of_the_seeded_versions(api)
+
     assert (diff["left"]["name"], diff["right"]["name"]) == ("native-bare-v1", "native-bare-v2")
     texts = {text["field"]: text for text in diff["texts"]}
     assert list(texts) == ["system_prompt", "turn_message_template", "no_tool_call_reminder"]
@@ -379,6 +315,11 @@ def test_the_diff_of_two_versions_shows_changed_texts_side_by_side_and_a_setting
             "moves in one turn lose the game.",
         }
     ]
+
+
+def test_the_diff_of_two_versions_has_a_table_of_their_settings(api: TestClient) -> None:
+    diff = diff_of_the_seeded_versions(api)
+
     settings = {row["field"]: row for row in diff["settings"]}
     assert settings["max_illegal_move_attempts"] == {
         "field": "max_illegal_move_attempts",
@@ -461,18 +402,23 @@ def test_a_version_exports_as_a_json_file(api: TestClient) -> None:
     assert {k: v for k, v in exported.items() if k != "format"} == v2
 
 
-def test_diff_and_export_of_an_unknown_version_are_not_found(api: TestClient) -> None:
-    v1 = versions(api)[0]
-    unknown = "00000000-0000-4000-8000-00000000dead"
+@pytest.mark.parametrize(
+    "path",
+    [
+        pytest.param(f"{UNKNOWN_ID}/export", id="export"),
+        pytest.param(f"{HARNESS_VERSION_ID}/diff/{UNKNOWN_ID}", id="diff"),
+    ],
+)
+def test_diff_and_export_of_an_unknown_version_are_not_found(api: TestClient, path: str) -> None:
+    response = api.get(f"/api/harness-versions/{path}")
 
-    assert api.get(f"/api/harness-versions/{unknown}/export").status_code == 404
-    assert api.get(f"/api/harness-versions/{v1['id']}/diff/{unknown}").status_code == 404
+    assert (response.status_code, response.json()["code"]) == (404, "no_such_harness_version")
 
 
 def test_a_new_version_needs_a_name_that_is_not_only_spaces(api: TestClient) -> None:
     response = api.post("/api/harness-versions", json=draft_from(versions(api)[0], name="   "))
 
-    assert response.status_code == 422
+    assert refused_fields(response) == [["body", "name"]]
     assert len(versions(api)) == 2
 
 

@@ -10,14 +10,9 @@ field it had before kept its value.
 
 from pathlib import Path
 
-from fastapi.testclient import TestClient
-
 from app_client import app_client
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.seed import seed_slice_one
-from kingsturn.composition import AppDependencies
-from kingsturn.config import Settings
-from kingsturn.main import create_app
 
 GOLDEN_EXPERIMENTS = Path(__file__).parent / "fixtures" / "golden" / "experiments_slice_one.json"
 
@@ -32,7 +27,7 @@ def test_the_experiments_are_served_exactly_as_before(database: Database) -> Non
 
 
 def test_listing_experiments_without_a_database_is_503() -> None:
-    client = TestClient(create_app(Settings(), AppDependencies()))
+    client = app_client()
 
     response = client.get("/api/experiments")
 

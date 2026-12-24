@@ -16,7 +16,14 @@ from typing import Any
 
 import pytest
 
-from app_client import AppClient, app_client, start_game
+from app_client import (
+    UNKNOWN_ID,
+    AppClient,
+    app_client,
+    evaluation_sets,
+    refused_fields,
+    start_game,
+)
 from fakes import FakeModelClient, submit_move
 from kingsturn.adapters.engine.stockfish import StockfishReferee, find_stockfish
 from kingsturn.adapters.persistence.database import Database
@@ -55,14 +62,7 @@ def evaluate(api: AppClient, game_id: str, settings: dict[str, int]) -> dict[str
     return evaluation
 
 
-def evaluations(api: AppClient, game_id: str) -> list[dict[str, Any]]:
-    response = api.get(f"/api/games/{game_id}/evaluations")
-    assert response.status_code == 200, response.text
-    sets: list[dict[str, Any]] = response.json()
-    return sets
-
-
-def judged(evaluation: dict[str, Any]) -> list[dict[str, Any]]:
+def judged_moves(evaluation: dict[str, Any]) -> list[dict[str, Any]]:
     """What the Referee and the metrics produced, without the set's own id and time."""
     moves: list[dict[str, Any]] = evaluation["moves"]
     return moves
@@ -74,13 +74,20 @@ def test_a_known_short_game_gets_the_same_evaluations_on_repeated_runs(api: AppC
     first = evaluate(api, game["id"], FEW_NODES)
     second = evaluate(api, game["id"], FEW_NODES)
 
-    assert judged(first) == judged(second)
+    assert judged_moves(first) == judged_moves(second)
     assert first["id"] != second["id"]
-    assert [move["move_uci"] for move in judged(first)] == ["f2f3", "e7e5", "g2g4", "d8h4"]
+    assert [move["move_uci"] for move in judged_moves(first)] == ["f2f3", "e7e5", "g2g4", "d8h4"]
+
+
+def test_the_engine_judges_the_blunder_and_the_mate_in_a_known_short_game(api: AppClient) -> None:
+    game = start_game(api)
+
+    moves = judged_moves(evaluate(api, game["id"], FEW_NODES))
+
     # g4 allows mate in one, and Qh4# is the only mate.
-    assert judged(first)[2]["move_class"] == "blunder"
-    assert judged(first)[3]["move_class"] in ("best", "great")
-    assert judged(first)[3]["evaluation_after"] == {"centipawns": None, "mate": 0}
+    assert moves[2]["move_class"] == "blunder"
+    assert moves[3]["move_class"] in ("best", "great")
+    assert moves[3]["evaluation_after"] == {"centipawns": None, "mate": 0}
 
 
 def test_an_evaluation_records_the_engine_settings_and_metric_definitions(
@@ -93,6 +100,13 @@ def test_an_evaluation_records_the_engine_settings_and_metric_definitions(
     assert evaluation["engine"].startswith("Stockfish")
     assert evaluation["settings"] == {"nodes": 20_000, "hash_mb": 16, "threads": 1, "multipv": 2}
     assert evaluation["metric_definitions_version"] == "v1"
+
+
+def test_an_evaluation_totals_the_moves_of_each_side_and_of_the_game(api: AppClient) -> None:
+    game = start_game(api)
+
+    evaluation = evaluate(api, game["id"], FEW_NODES)
+
     assert evaluation["totals"]["white"]["moves"] == 2
     assert evaluation["totals"]["black"]["moves"] == 2
     assert evaluation["totals"]["game"]["moves"] == 4
@@ -107,7 +121,7 @@ def test_re_evaluating_with_other_settings_stores_a_second_set_and_keeps_the_fir
 
     second = evaluate(api, game["id"], {"nodes": 40_000, "hash_mb": 32})
 
-    stored = evaluations(api, game["id"])
+    stored = evaluation_sets(api, game["id"])
     assert first in stored
     assert second in stored
     assert stored.index(first) < stored.index(second)
@@ -117,20 +131,26 @@ def test_re_evaluating_with_other_settings_stores_a_second_set_and_keeps_the_fir
 def test_the_worker_evaluates_every_finished_game(api: AppClient) -> None:
     game = start_game(api)
 
-    [automatic] = wait_for_evaluations(api, game["id"])
+    # Within two more polls, not just some time later, which is why this is not
+    # ``wait_until_evaluated``: the worker evaluates a Game it played before it announces the poll
+    # that played it, and of two more polls the second began after this wait did (#162).
+    if not evaluation_sets(api, game["id"]):
+        assert api.polls.wait_for_more(2), "the worker stopped polling"
+    [automatic] = evaluation_sets(api, game["id"])
 
     assert automatic["settings"]["nodes"] == FEW_NODES["nodes"]
 
 
-MISSING_GAME = "00000000-0000-0000-0000-000000000000"
-
-
 def test_reading_the_evaluations_of_an_unknown_game_is_404(api: AppClient) -> None:
-    assert api.get(f"/api/games/{MISSING_GAME}/evaluations").status_code == 404
+    response = api.get(f"/api/games/{UNKNOWN_ID}/evaluations")
+
+    assert (response.status_code, response.json()["code"]) == (404, "no_such_game")
 
 
 def test_evaluating_an_unknown_game_is_404(api: AppClient) -> None:
-    assert api.post(f"/api/games/{MISSING_GAME}/evaluations", json=FEW_NODES).status_code == 404
+    response = api.post(f"/api/games/{UNKNOWN_ID}/evaluations", json=FEW_NODES)
+
+    assert (response.status_code, response.json()["code"]) == (404, "no_such_game")
 
 
 def test_settings_without_a_node_limit_are_refused(api: AppClient) -> None:
@@ -138,17 +158,4 @@ def test_settings_without_a_node_limit_are_refused(api: AppClient) -> None:
 
     response = api.post(f"/api/games/{game['id']}/evaluations", json={"nodes": 0, "hash_mb": 16})
 
-    assert response.status_code == 422
-
-
-def wait_for_evaluations(api: AppClient, game_id: str) -> list[Any]:
-    """The evaluation sets of a Game the worker has played, once its evaluation is stored.
-
-    The worker evaluates a Game it played before it announces the poll that played it. Of two more
-    polls, the second began after this wait did, so by then that poll has been announced and the
-    evaluation, if the worker made one, is stored (#162).
-    """
-    if not (sets := evaluations(api, game_id)):
-        assert api.polls.wait_for_more(2), "the worker stopped polling"
-        sets = evaluations(api, game_id)
-    return sets
+    assert refused_fields(response) == [["body", "nodes"]]

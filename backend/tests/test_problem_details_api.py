@@ -5,13 +5,21 @@ and the ``code`` a client branches on. Which request causes each error is tested
 is (``test_games_api.py``, ``test_game_queue_api.py``, ...); these tests pin the shape.
 """
 
-from collections.abc import Iterator, Mapping
-from typing import Any, Protocol
+from collections.abc import Iterator
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app_client import HARNESS_DRAFT_FIELDS, app_client
+from app_client import (
+    UNKNOWN_ID,
+    ApiResponse,
+    app_client,
+    draft_from,
+    game_between,
+    stop_after_current,
+    versions,
+)
 from fakes import FakeModelClient, FakeReferee
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.seed import (
@@ -20,11 +28,7 @@ from kingsturn.adapters.persistence.seed import (
     V2_EXPERIMENT_ID,
     seed_slice_one,
 )
-from kingsturn.composition import AppDependencies
-from kingsturn.config import Settings
-from kingsturn.main import create_app
 
-UNKNOWN = "00000000-0000-4000-8000-000000000999"
 WHITE, BLACK = AGENT_IDS.values()
 
 
@@ -32,23 +36,11 @@ WHITE, BLACK = AGENT_IDS.values()
 def api(database: Database) -> Iterator[TestClient]:
     seed_slice_one(database)
     with app_client(database, FakeModelClient()) as client:
-        client.post("/api/queue/stop-after-current")
+        stop_after_current(client)
         yield client
 
 
-class Response(Protocol):
-    """What these tests read of the test client's response."""
-
-    @property
-    def status_code(self) -> int: ...
-    @property
-    def headers(self) -> Mapping[str, str]: ...
-    @property
-    def text(self) -> str: ...
-    def json(self) -> Any: ...
-
-
-def problem(response: Response, status: int, code: str) -> dict[str, Any]:
+def problem(response: ApiResponse, status: int, code: str) -> dict[str, Any]:
     """The Problem Details body, once its status, content type and code are as expected."""
     assert response.status_code == status, response.text
     assert response.headers["content-type"] == "application/problem+json"
@@ -62,16 +54,16 @@ def problem(response: Response, status: int, code: str) -> dict[str, Any]:
 
 
 def test_an_unknown_game_is_no_such_game(api: TestClient) -> None:
-    problem(api.get(f"/api/games/{UNKNOWN}"), 404, "no_such_game")
+    problem(api.get(f"/api/games/{UNKNOWN_ID}"), 404, "no_such_game")
 
 
 def test_an_unknown_harness_version_is_no_such_harness_version(api: TestClient) -> None:
-    problem(api.get(f"/api/harness-versions/{UNKNOWN}"), 404, "no_such_harness_version")
+    problem(api.get(f"/api/harness-versions/{UNKNOWN_ID}"), 404, "no_such_harness_version")
 
 
 def test_a_taken_name_is_harness_version_name_taken(api: TestClient) -> None:
     body = problem(
-        api.post("/api/harness-versions", json=draft(api, name="native-bare-v2")),
+        api.post("/api/harness-versions", json=draft_from(versions(api)[0], name="native-bare-v2")),
         409,
         "harness_version_name_taken",
     )
@@ -80,7 +72,9 @@ def test_a_taken_name_is_harness_version_name_taken(api: TestClient) -> None:
 
 
 def test_a_draft_that_cannot_be_played_is_invalid_harness_version(api: TestClient) -> None:
-    unplayable = draft(api, name="native-bare-v3", turn_message_template="Position: {fen")
+    unplayable = draft_from(
+        versions(api)[0], name="native-bare-v3", turn_message_template="Position: {fen"
+    )
 
     problem(api.post("/api/harness-versions", json=unplayable), 422, "invalid_harness_version")
 
@@ -94,7 +88,7 @@ def test_naming_an_agent_twice_is_cannot_schedule(api: TestClient) -> None:
 
 
 def test_queueing_pairs_with_an_outside_agent_is_agent_not_in_experiment(api: TestClient) -> None:
-    body = {"pairs": 1, "agent_ids": [str(WHITE), UNKNOWN]}
+    body = {"pairs": 1, "agent_ids": [str(WHITE), UNKNOWN_ID]}
 
     problem(
         api.post(f"/api/experiments/{EXPERIMENT_ID}/game-pairs/estimate", json=body),
@@ -106,7 +100,7 @@ def test_queueing_pairs_with_an_outside_agent_is_agent_not_in_experiment(api: Te
 def test_evaluating_a_game_that_is_not_finished_is_game_not_finished(database: Database) -> None:
     seed_slice_one(database)
     with app_client(database, FakeModelClient(), referee=FakeReferee({})) as api:
-        api.post("/api/queue/stop-after-current")
+        stop_after_current(api)
         game = api.post("/api/games", json=game_between(WHITE, BLACK)).json()
 
         response = api.post(f"/api/games/{game['id']}/evaluations")
@@ -115,34 +109,11 @@ def test_evaluating_a_game_that_is_not_finished_is_game_not_finished(database: D
 
 
 def test_the_evaluations_of_an_unknown_game_are_no_such_game(api: TestClient) -> None:
-    problem(api.get(f"/api/games/{UNKNOWN}/evaluations"), 404, "no_such_game")
-
-
-def draft(api: TestClient, **changes: Any) -> dict[str, Any]:
-    """A new version's draft made from the first seeded Harness version."""
-    version = api.get("/api/harness-versions").json()[0]
-    return {
-        **{field: version[field] for field in ("name", *HARNESS_DRAFT_FIELDS)},
-        "based_on_id": version["id"],
-        "change_note": "A test draft.",
-        **changes,
-    }
-
-
-def game_between(
-    white: object, black: object, experiment: object = EXPERIMENT_ID
-) -> dict[str, str]:
-    return {
-        "experiment_id": str(experiment),
-        "white_agent_id": str(white),
-        "black_agent_id": str(black),
-    }
+    problem(api.get(f"/api/games/{UNKNOWN_ID}/evaluations"), 404, "no_such_game")
 
 
 def test_an_app_without_a_database_answers_no_database() -> None:
-    api = TestClient(create_app(Settings(), AppDependencies()))
-
-    problem(api.get("/api/experiments"), 503, "no_database")
+    problem(app_client().get("/api/experiments"), 503, "no_database")
 
 
 def test_starting_a_game_without_a_model_client_is_no_model_client(database: Database) -> None:
@@ -153,17 +124,17 @@ def test_starting_a_game_without_a_model_client_is_no_model_client(database: Dat
 
 
 def test_evaluating_without_a_referee_is_no_referee(api: TestClient) -> None:
-    problem(api.post(f"/api/games/{UNKNOWN}/evaluations"), 503, "no_referee")
+    problem(api.post(f"/api/games/{UNKNOWN_ID}/evaluations"), 503, "no_referee")
 
 
 def test_an_unknown_experiment_is_no_such_experiment(api: TestClient) -> None:
-    unknown = game_between(WHITE, BLACK, experiment=UNKNOWN)
+    unknown = game_between(WHITE, BLACK, experiment=UNKNOWN_ID)
 
     problem(api.post("/api/games", json=unknown), 404, "no_such_experiment")
 
 
 def test_an_unknown_agent_is_no_such_agent(api: TestClient) -> None:
-    problem(api.post("/api/games", json=game_between(WHITE, UNKNOWN)), 404, "no_such_agent")
+    problem(api.post("/api/games", json=game_between(WHITE, UNKNOWN_ID)), 404, "no_such_agent")
 
 
 def test_an_agent_of_another_experiment_is_agent_not_in_experiment(api: TestClient) -> None:
@@ -199,7 +170,7 @@ def test_an_unknown_url_is_not_found(api: TestClient) -> None:
 
 
 def test_the_openapi_document_shows_the_error_model() -> None:
-    document = TestClient(create_app(Settings(), AppDependencies())).get("/openapi.json").json()
+    document = app_client().get("/openapi.json").json()
     responses = document["paths"]["/api/games/{game_id}"]["get"]["responses"]
 
     assert responses["404"]["content"] == {

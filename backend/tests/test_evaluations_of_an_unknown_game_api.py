@@ -2,67 +2,43 @@
 
 Whether the Game exists is a light query; the full Game read model (every Turn with its trace) is
 read only to evaluate a Game that is there. Observed through the Game repository: the routes get a
-recording wrapper around the real PostgreSQL repository (``app.dependency_overrides``, #150).
+mock that records its calls and passes each on to the real PostgreSQL repository
+(``app.dependency_overrides``, #150).
 """
 
 from collections.abc import Iterator
-from typing import Any
-from uuid import uuid4
+from unittest.mock import Mock
 
 import pytest
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app_client import UNKNOWN_ID, app_client
 from fakes import FakeReferee
 from kingsturn.adapters.http.dependencies import game_repository
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.repositories import SqlGameRepository
-from kingsturn.composition import AppDependencies
-from kingsturn.config import Settings
-from kingsturn.main import create_app
-
-
-class Recording:
-    """Wraps a repository and records the name of every method called on it."""
-
-    def __init__(self, inner: Any) -> None:
-        self._inner = inner
-        self.calls: list[str] = []
-
-    def __getattr__(self, name: str) -> Any:
-        attribute = getattr(self._inner, name)
-        if not callable(attribute):
-            return attribute
-
-        def recorded(*args: Any, **kwargs: Any) -> Any:
-            self.calls.append(name)
-            return attribute(*args, **kwargs)
-
-        return recorded
 
 
 @pytest.fixture
-def games(database: Database) -> Recording:
-    return Recording(SqlGameRepository(database))
+def games(database: Database) -> Mock:
+    return Mock(wraps=SqlGameRepository(database))
 
 
 @pytest.fixture
-def api(database: Database, games: Recording) -> Iterator[TestClient]:
-    app: FastAPI = create_app(
-        Settings(), AppDependencies(database=database, referee=FakeReferee({}))
-    )
-    app.dependency_overrides[game_repository] = lambda: games
-    with TestClient(app) as client:
+def api(database: Database, games: Mock) -> Iterator[TestClient]:
+    client = app_client(database, referee=FakeReferee({}))
+    client.fastapi.dependency_overrides[game_repository] = lambda: games
+    with client:
         yield client
 
 
 @pytest.mark.parametrize("method", ["get", "post"])
 def test_evaluations_of_an_unknown_game_answer_404_without_reading_its_turns(
-    api: TestClient, games: Recording, method: str
+    api: TestClient, games: Mock, method: str
 ) -> None:
-    response = api.request(method.upper(), f"/api/games/{uuid4()}/evaluations")
+    response = api.request(method.upper(), f"/api/games/{UNKNOWN_ID}/evaluations")
 
     assert response.status_code == 404, response.text
     assert response.json()["code"] == "no_such_game"
-    assert games.calls, "the route never asked the Game repository"
-    assert "read_game" not in games.calls
+    assert games.method_calls, "the route never asked the Game repository"
+    games.read_game.assert_not_called()

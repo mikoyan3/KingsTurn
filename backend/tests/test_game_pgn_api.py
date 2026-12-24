@@ -8,27 +8,26 @@ import chess
 import chess.pgn
 import pytest
 
-from app_client import AppClient, app_client, queue_pairs
-from clocks import now
+from app_client import (
+    UNKNOWN_ID,
+    AppClient,
+    app_client,
+    queue_game_in_database,
+    queue_pairs,
+    wait_until_evaluated,
+)
 from fakes import FakeModelClient, FakeReferee, submit_move
-from game_seats import postgres_seats, queue_one
 from kingsturn.adapters.persistence.database import Database
-from kingsturn.adapters.persistence.repositories import SqlGameRepository
 from kingsturn.adapters.persistence.seed import seed_slice_one
 from kingsturn.domain.move_quality import EngineLine
 from kingsturn.domain.opening_suite import OPENING_SUITE_V1
-from known_games import FOOLS_MATE, FOOLS_MATE_LINES, FOOLS_MATE_UCI, cp
-from played_experiment import G, L, play, play_unevaluated, wait_until_evaluated
+from known_games import FOOLS_MATE, FOOLS_MATE_UCI, cp
+from played_experiment import GPT, LLAMA, fools_mate_client, play, play_unevaluated
 
 
 @pytest.fixture
 def api(database: Database) -> Iterator[AppClient]:
-    seed_slice_one(database)
-    with app_client(
-        database,
-        FakeModelClient(submit_move(move) for move in FOOLS_MATE),
-        referee=FakeReferee(FOOLS_MATE_LINES),
-    ) as client:
+    with fools_mate_client(database) as client:
         yield client
 
 
@@ -43,7 +42,7 @@ def download_pgn(api: AppClient, game_id: str) -> chess.pgn.Game:
 
 
 def test_the_pgn_carries_each_evaluation_and_move_class(api: AppClient) -> None:
-    game = download_pgn(api, play(api, G, L))
+    game = download_pgn(api, play(api, GPT, LLAMA))
 
     nodes = list(game.mainline())
     assert [node.move.uci() for node in nodes] == FOOLS_MATE_UCI
@@ -64,13 +63,13 @@ def test_the_pgn_carries_each_evaluation_and_move_class(api: AppClient) -> None:
 
 
 def test_the_headers_name_the_game_its_players_and_how_it_ended(api: AppClient) -> None:
-    game_id = play(api, G, L)
+    game_id = play(api, GPT, LLAMA)
     started_at = datetime.fromisoformat(api.get(f"/api/games/{game_id}").json()["started_at"])
 
     headers = download_pgn(api, game_id).headers
 
-    assert headers["White"] == f"{G} · native-bare-v1"
-    assert headers["Black"] == f"{L} · native-bare-v1"
+    assert headers["White"] == f"{GPT} · native-bare-v1"
+    assert headers["Black"] == f"{LLAMA} · native-bare-v1"
     assert headers["Result"] == "0-1"
     assert headers["Date"] == started_at.astimezone(UTC).strftime("%Y.%m.%d")
     assert headers["KingsTurnGameId"] == game_id
@@ -80,7 +79,7 @@ def test_the_headers_name_the_game_its_players_and_how_it_ended(api: AppClient) 
 
 
 def test_the_pgn_is_downloaded_as_a_file(api: AppClient) -> None:
-    game_id = play(api, G, L)
+    game_id = play(api, GPT, LLAMA)
 
     response = api.get(f"/api/games/{game_id}/pgn")
 
@@ -118,7 +117,7 @@ def test_a_game_from_the_opening_suite_keeps_its_start_and_annotations(database:
 def test_a_game_without_an_evaluation_set_has_no_annotations(database: Database) -> None:
     seed_slice_one(database)
     with app_client(database, FakeModelClient(submit_move(m) for m in FOOLS_MATE)) as no_referee:
-        game = download_pgn(no_referee, play_unevaluated(no_referee, G, L))
+        game = download_pgn(no_referee, play_unevaluated(no_referee, GPT, LLAMA))
 
     assert [(node.move.uci(), node.comments) for node in game.mainline()] == [
         (move, []) for move in FOOLS_MATE_UCI
@@ -126,15 +125,7 @@ def test_a_game_without_an_evaluation_set_has_no_annotations(database: Database)
 
 
 def test_a_game_not_yet_played_has_no_result(database: Database) -> None:
-    seats = postgres_seats(database)
-    game_id = queue_one(
-        SqlGameRepository(database),
-        experiment_id=seats.experiment_id,
-        white=seats.white,
-        black=seats.black,
-        start_fen=chess.STARTING_FEN,
-        queued_at=now(),
-    )
+    game_id = queue_game_in_database(database)
     with app_client(database) as without_worker:
         game = download_pgn(without_worker, str(game_id))
 
@@ -142,6 +133,6 @@ def test_a_game_not_yet_played_has_no_result(database: Database) -> None:
 
 
 def test_the_pgn_of_an_unknown_game_is_404(api: AppClient) -> None:
-    response = api.get("/api/games/00000000-0000-4000-8000-0000000000ff/pgn")
+    response = api.get(f"/api/games/{UNKNOWN_ID}/pgn")
 
     assert (response.status_code, response.json()["code"]) == (404, "no_such_game")

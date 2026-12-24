@@ -3,7 +3,7 @@
 Like ``test_tool_sets.py``, every test plays one Turn with the fake Model through the real
 in-process MCP server. Expected texts are written out by hand, never recomputed the way the Tools
 compute them. How a Note crosses from one Turn to the next is tested through the HTTP API
-(``test_games_api.py``).
+(``test_games_with_harness_settings_api.py``).
 """
 
 import asyncio

@@ -18,19 +18,22 @@ from sqlalchemy import text
 
 from app_client import (
     POLLS_THAT_CLAIM_NOTHING,
+    UNKNOWN_ID,
     AppClient,
     app_client,
+    moment,
     post_game,
     queue_pairs,
     queue_status,
     read_game,
     seeded,
+    stop_after_current,
     wait_until_over,
 )
 from fakes import FakeModelClient, GatedModelClient, submit_move
 from kingsturn.adapters.http.dependencies import clock
 from kingsturn.adapters.persistence.database import Database
-from kingsturn.adapters.persistence.seed import seed_slice_one
+from kingsturn.adapters.persistence.seed import AGENT_IDS, seed_slice_one
 from kingsturn.application.ports.model_client import ModelClient
 from kingsturn.domain.opening_suite import OPENING_SUITE_V1
 from known_games import FOOLS_MATE
@@ -52,14 +55,10 @@ def api(database: Database, fake: FakeModelClient) -> Iterator[AppClient]:
         yield client
 
 
-def stop(api: AppClient) -> None:
-    assert api.post("/api/queue/stop-after-current").status_code == 200
-
-
 def test_queueing_two_game_pairs_creates_four_games_with_colours_swapped_from_the_suite(
     api: AppClient,
 ) -> None:
-    stop(api)  # nothing is played, so the Games are read exactly as queued
+    stop_after_current(api)  # nothing is played, so the Games are read exactly as queued
     first, second = seeded(api)["agents"]
 
     created = queue_pairs(api, 2, agent_ids=[first["id"], second["id"]])
@@ -77,7 +76,7 @@ def test_queueing_two_game_pairs_creates_four_games_with_colours_swapped_from_th
 def test_without_agents_named_every_pairing_of_the_experiments_agents_is_queued(
     api: AppClient,
 ) -> None:
-    stop(api)
+    stop_after_current(api)
     first, second = seeded(api)["agents"]
 
     created = queue_pairs(api, 1)
@@ -90,7 +89,7 @@ def test_without_agents_named_every_pairing_of_the_experiments_agents_is_queued(
 
 
 def test_every_queued_game_gets_a_seed(api: AppClient) -> None:
-    stop(api)
+    stop_after_current(api)
 
     games = [read_game(api, game["id"]) for game in queue_pairs(api, 1)]
 
@@ -102,21 +101,27 @@ def test_the_experiment_names_its_opening_suite(api: AppClient) -> None:
 
 
 @pytest.mark.parametrize(
-    ("body", "status"),
+    ("body", "code"),
     [
-        ({"pairs": 0}, 422),
-        ({"pairs": 1, "agent_ids": ["00000000-0000-4000-8000-000000000999"]}, 422),
-        ({"pairs": 1, "agent_ids": ["00000000-0000-4000-8000-000000000201"] * 2}, 422),
+        pytest.param({"pairs": 0}, "validation_failed", id="no-pairs"),
+        pytest.param(
+            {"pairs": 1, "agent_ids": [UNKNOWN_ID]}, "agent_not_in_experiment", id="unknown-agent"
+        ),
+        pytest.param(
+            {"pairs": 1, "agent_ids": [str(AGENT_IDS["gpt-4.1-mini"])] * 2},
+            "cannot_schedule",
+            id="agent-named-twice",
+        ),
     ],
 )
 def test_a_request_the_queue_cannot_schedule_is_refused(
-    api: AppClient, body: dict[str, Any], status: int
+    api: AppClient, body: dict[str, Any], code: str
 ) -> None:
     experiment = seeded(api)
 
     response = api.post(f"/api/experiments/{experiment['id']}/game-pairs", json=body)
 
-    assert response.status_code == status, response.text
+    assert (response.status_code, response.json()["code"]) == (422, code)
     assert queue_status(api)["queued"] == 0
 
 
@@ -147,16 +152,14 @@ def test_an_experiment_naming_an_unknown_opening_suite_is_refused(
 
     response = api.post(f"/api/experiments/{experiment['id']}/game-pairs", json={"pairs": 1})
 
-    assert response.status_code == 422
+    assert (response.status_code, response.json()["code"]) == (422, "cannot_schedule")
     assert "v0" in response.json()["detail"]
 
 
 def test_queueing_in_an_unknown_experiment_is_404(api: AppClient) -> None:
-    response = api.post(
-        "/api/experiments/00000000-0000-4000-8000-000000000999/game-pairs", json={"pairs": 1}
-    )
+    response = api.post(f"/api/experiments/{UNKNOWN_ID}/game-pairs", json={"pairs": 1})
 
-    assert response.status_code == 404
+    assert (response.status_code, response.json()["code"]) == (404, "no_such_experiment")
 
 
 FORFEIT_IN_ANY_POSITION = [submit_move("Ke8")] * 3
@@ -172,7 +175,23 @@ def test_games_run_one_at_a_time_in_queue_order(api: AppClient, fake: FakeModelC
     assert [(game["status"], game["result"]) for game in games] == [("finished", "0-1")] * 4
     for earlier, later in itertools.pairwise(games):
         # Each Game began only after the one queued before it had ended.
-        assert earlier["finished_at"] <= later["started_at"]
+        assert moment(earlier["finished_at"]) <= moment(later["started_at"])
+
+
+def test_the_queue_status_names_the_running_game_and_counts_the_games_behind_it(
+    database: Database,
+) -> None:
+    gated = GatedModelClient(FakeModelClient(submit_move(move) for move in FOOLS_MATE))
+    with seeded_client(database, gated) as api:
+        created = queue_pairs(api, 2)
+        gated.wait_for_call()
+
+        running = queue_status(api)
+
+        assert running["running"]["id"] == created[0]["id"]
+        assert running["queued"] == 3
+        stop_after_current(api)
+        gated.release(len(FOOLS_MATE))
 
 
 def test_stop_after_current_finishes_the_running_game_and_leaves_the_rest_queued(
@@ -183,11 +202,8 @@ def test_stop_after_current_finishes_the_running_game_and_leaves_the_rest_queued
     with seeded_client(database, gated) as api:
         created = queue_pairs(api, 2)
         gated.wait_for_call()
-        running = queue_status(api)
-        assert running["running"]["id"] == created[0]["id"]
-        assert running["queued"] == 3
 
-        stop(api)
+        stop_after_current(api)
         gated.release(len(FOOLS_MATE))
         assert wait_until_over(api, created[0]["id"])["status"] == "finished"
 
@@ -200,14 +216,17 @@ def test_stop_after_current_finishes_the_running_game_and_leaves_the_rest_queued
         assert (status["running"], status["queued"], status["stop_requested"]) == (None, 3, True)
 
 
-def test_resume_lets_the_worker_claim_again(api: AppClient) -> None:
-    stop(api)
+def test_resume_lets_the_worker_claim_again(api: AppClient, fake: FakeModelClient) -> None:
+    fake.add(*FORFEIT_IN_ANY_POSITION * 2)
+    stop_after_current(api)
     assert queue_status(api)["stop_requested"] is True
+    created = queue_pairs(api, 1)
 
     response = api.post("/api/queue/resume")
 
     assert response.status_code == 200
     assert response.json()["stop_requested"] is False
+    assert [wait_until_over(api, game["id"])["status"] for game in created] == ["finished"] * 2
 
 
 def test_the_queue_status_counts_the_spend_of_every_played_game(
@@ -231,10 +250,10 @@ def test_a_queued_game_is_timestamped_by_the_injected_clock(
     api = seeded_client(database, fake)
     api.fastapi.dependency_overrides[clock] = lambda: lambda: QUEUED_AT
     with api:
-        stop(api)  # nothing is claimed, so each Game keeps the time it was queued at
+        stop_after_current(api)  # nothing is claimed, so each Game keeps the time it was queued at
 
         single = post_game(api)
-        [*pairs] = queue_pairs(api, 1)
+        pairs = queue_pairs(api, 1)
 
         for game in [single, *pairs]:
             assert read_game(api, game["id"])["started_at"] == "2026-03-14T15:09:26Z"
