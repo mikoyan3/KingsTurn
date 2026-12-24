@@ -1,7 +1,7 @@
 import { useId, type ReactElement, type ReactNode } from 'react'
 import { type HarnessDraft, useTools } from '../api.ts'
 import { onCount } from '../draft.ts'
-import { FIELD_LABELS } from '../fieldLabels.ts'
+import { FIELD_LABELS, RANDOMNESS_LABEL } from '../fieldLabels.ts'
 
 /**
  * Final mix's "This setup" pane for a setup built from zero (research design §33.20): what the
@@ -23,7 +23,10 @@ export function SetupSummaryPanel({
         : `${String(draft.tools.length)} chosen`,
     ],
     [FIELD_LABELS.tool_call_protocol, draft.tool_call_protocol],
-    ['Randomness', draft.temperature === null ? "Provider's default" : String(draft.temperature)],
+    [
+      RANDOMNESS_LABEL,
+      draft.temperature === null ? "Provider's default" : String(draft.temperature),
+    ],
     [
       FIELD_LABELS.explanation_sentence_version,
       draft.explanation_sentence_version == null ? 'Not asked for' : 'Asked for',

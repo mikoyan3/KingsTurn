@@ -20,6 +20,9 @@ export const FIELD_LABELS = {
   explanation_sentence_version: 'Explanation',
 } as const satisfies Record<LabelledField, string>
 
+/** The plain word for the temperature where the reader sets or sums up a setup (product design §11). */
+export const RANDOMNESS_LABEL = 'Randomness'
+
 /** The label of a field the API names; one this file does not know keeps its real name. */
 export function fieldLabel(field: string): string {
   return isLabelled(field) ? FIELD_LABELS[field] : field

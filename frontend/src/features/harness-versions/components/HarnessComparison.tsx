@@ -8,9 +8,9 @@ import { toolName } from '@/shared/lib/toolNames.ts'
 import { cn } from '@/shared/lib/utils.ts'
 
 /** A removed line is marked "−" and an added one "+", so the diff never depends on colour alone. */
-function side(text: string | null, mark: '−' | '+', changed: boolean) {
+function markedLine(text: string | null, mark: '−' | '+', isChanged: boolean) {
   if (text === null) return ''
-  return changed ? `${mark} ${text}` : text
+  return isChanged ? `${mark} ${text}` : text
 }
 
 /**
@@ -42,24 +42,24 @@ function TextDiffTable({ field, rows }: Readonly<{ field: string; rows: readonly
       </thead>
       <tbody>
         {keyed(rows).map(({ key, row }) => {
-          const changed = row.kind !== 'same'
+          const isChanged = row.kind !== 'same'
           return (
             <tr key={key} className="align-top">
               <td
                 className={cn(
                   'px-2 whitespace-pre-wrap',
-                  changed && row.left !== null && 'bg-destructive/10',
+                  isChanged && row.left !== null && 'bg-destructive/10',
                 )}
               >
-                {side(row.left, '−', changed)}
+                {markedLine(row.left, '−', isChanged)}
               </td>
               <td
                 className={cn(
                   'px-2 whitespace-pre-wrap',
-                  changed && row.right !== null && 'bg-primary/10',
+                  isChanged && row.right !== null && 'bg-primary/10',
                 )}
               >
-                {side(row.right, '+', changed)}
+                {markedLine(row.right, '+', isChanged)}
               </td>
             </tr>
           )
@@ -98,34 +98,54 @@ function ToolDiffTable({ left, right, tools }: Readonly<HarnessDiff>) {
 }
 
 /** A setting's value as the table shows it: the Explanation in words (#222), others as served. */
-function display(field: string, value: string | number | null): string {
+function settingText(field: string, value: string | number | null): string {
   if (field === 'explanation_sentence_version' && typeof value !== 'string') {
     return explanationText(value)
   }
   return value === null ? '—' : String(value)
 }
 
-/**
- * Compare (product design §7): a side-by-side text diff of two versions and a table of settings. On
- * screen a Harness version is an "AI setup" (product design §11).
- */
-export function HarnessComparison({
-  versions,
-}: Readonly<{ versions: readonly HarnessVersion[] }>): ReactElement {
-  const [leftId, setLeftId] = useState<string | null>(null)
-  const [rightId, setRightId] = useState<string | null>(null)
-  const diff = useHarnessDiff(leftId, rightId)
-  const leftSelect = useId()
-  const rightSelect = useId()
-  const headingId = useId()
-  const titleId = useId()
+function SettingDiffTable({ left, right, settings }: Readonly<HarnessDiff>) {
+  return (
+    <table aria-label="Settings" className="w-full text-sm">
+      <caption className="mb-1 text-left font-medium">Settings</caption>
+      <thead>
+        <tr className="text-left text-muted-foreground">
+          <th scope="col">Setting</th>
+          <th scope="col">{left.name}</th>
+          <th scope="col">{right.name}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {settings.map((setting) => (
+          <tr key={setting.field} className={cn(setting.changed && 'font-medium')}>
+            <th scope="row" className="text-left font-normal">
+              {fieldLabel(setting.field)}
+              {setting.changed && <span className="sr-only"> (changed)</span>}
+            </th>
+            <td className="tabular-nums">{settingText(setting.field, setting.left)}</td>
+            <td className="tabular-nums">{settingText(setting.field, setting.right)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
 
-  const picker = (
-    id: string,
-    label: string,
-    value: string | null,
-    onChange: (v: string | null) => void,
-  ) => (
+/** One of the two choices of what to compare. */
+function VersionPicker({
+  label,
+  versions,
+  value,
+  onChange,
+}: Readonly<{
+  label: string
+  versions: readonly HarnessVersion[]
+  value: string | null
+  onChange: (versionId: string | null) => void
+}>) {
+  const id = useId()
+  return (
     <div className="flex items-center gap-2">
       <Label htmlFor={id}>{label}</Label>
       <NativeSelect id={id} value={value ?? ''} onChange={(e) => onChange(e.target.value || null)}>
@@ -138,6 +158,20 @@ export function HarnessComparison({
       </NativeSelect>
     </div>
   )
+}
+
+/**
+ * Compare (product design §7): a side-by-side text diff of two versions and a table of settings. On
+ * screen a Harness version is an "AI setup" (product design §11).
+ */
+export function HarnessComparison({
+  versions,
+}: Readonly<{ versions: readonly HarnessVersion[] }>): ReactElement {
+  const [leftId, setLeftId] = useState<string | null>(null)
+  const [rightId, setRightId] = useState<string | null>(null)
+  const diff = useHarnessDiff(leftId, rightId)
+  const headingId = useId()
+  const titleId = useId()
 
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-3 rounded-lg border p-4">
@@ -145,8 +179,8 @@ export function HarnessComparison({
         Compare two AI setups
       </h2>
       <div className="flex flex-wrap items-center gap-4">
-        {picker(leftSelect, 'Compare', leftId, setLeftId)}
-        {picker(rightSelect, 'with', rightId, setRightId)}
+        <VersionPicker label="Compare" versions={versions} value={leftId} onChange={setLeftId} />
+        <VersionPicker label="with" versions={versions} value={rightId} onChange={setRightId} />
       </div>
       {(leftId === null || rightId === null) && (
         <p className="text-sm text-muted-foreground">
@@ -174,28 +208,7 @@ export function HarnessComparison({
             ),
           )}
           <ToolDiffTable {...diff.data} />
-          <table aria-label="Settings" className="w-full text-sm">
-            <caption className="mb-1 text-left font-medium">Settings</caption>
-            <thead>
-              <tr className="text-left text-muted-foreground">
-                <th scope="col">Setting</th>
-                <th scope="col">{diff.data.left.name}</th>
-                <th scope="col">{diff.data.right.name}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {diff.data.settings.map((setting) => (
-                <tr key={setting.field} className={cn(setting.changed && 'font-medium')}>
-                  <th scope="row" className="text-left font-normal">
-                    {fieldLabel(setting.field)}
-                    {setting.changed && <span className="sr-only"> (changed)</span>}
-                  </th>
-                  <td className="tabular-nums">{display(setting.field, setting.left)}</td>
-                  <td className="tabular-nums">{display(setting.field, setting.right)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <SettingDiffTable {...diff.data} />
         </section>
       )}
     </section>

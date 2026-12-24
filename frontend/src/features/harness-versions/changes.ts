@@ -1,6 +1,6 @@
 import type { HarnessDraft, HarnessVersion } from './api.ts'
 import { BUDGET_KEYS, numberIn, type BudgetText } from './draft.ts'
-import { FIELD_LABELS } from './fieldLabels.ts'
+import { FIELD_LABELS, RANDOMNESS_LABEL } from './fieldLabels.ts'
 import { inToolOrder, toolName } from '@/shared/lib/toolNames.ts'
 
 /** One thing a draft does differently from the version it is made from. */
@@ -38,7 +38,7 @@ export function changesFrom(
       'temperature',
       source.temperature ?? "the provider's default",
       draft.temperature ?? "the provider's default",
-      'Randomness',
+      RANDOMNESS_LABEL,
     ),
     ...(draft.reasoning_effort === null && source.reasoning_effort !== null
       ? [{ key: 'reasoning_effort', text: 'Reasoning effort is no longer sent' }]

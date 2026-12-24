@@ -1,4 +1,4 @@
-import { useId, type ReactElement } from 'react'
+import { useId, type ReactElement, type ReactNode } from 'react'
 import { type OfferableTool, type ToolSet, useToolSets, useTools } from '../api.ts'
 import { BASE_SETS, hasBase, onCount, presetOf, withBase, withTool } from '../draft.ts'
 import { toolDescription } from '../toolDescriptions.ts'
@@ -173,10 +173,7 @@ function ToolList({
  * left edge (in the pane's padding, 7px short of its top and bottom) when the Tool was changed:
  * Final mix's `.tool` and `.tool.chg`, the same shadow (#264).
  */
-function ToolRow({
-  isChanged,
-  children,
-}: Readonly<{ isChanged: boolean; children: React.ReactNode }>) {
+function ToolRow({ isChanged, children }: Readonly<{ isChanged: boolean; children: ReactNode }>) {
   return (
     <li
       className={cn(
