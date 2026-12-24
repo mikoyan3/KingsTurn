@@ -1,3 +1,5 @@
+// The board and the overlays drawn on it stay in one file: they share the mark types of the board's
+// props and one coordinate system, and nothing else draws them.
 import { useId, useState, type ReactElement } from 'react'
 import { Chessboard, defaultPieces } from 'react-chessboard'
 import { slideDuration, squareXY } from '@/shared/lib/boardSquares.ts'
@@ -318,7 +320,6 @@ function MoveOverlay({ mark, animate }: Readonly<{ mark: MoveMark; animate: bool
  * so the token is read once per render; `fallback` covers environments without the stylesheet.
  */
 function cssVariable(name: string, fallback: string): string {
-  if (typeof window === 'undefined') return fallback
   const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
   return value || fallback
 }

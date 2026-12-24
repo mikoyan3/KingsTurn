@@ -7,12 +7,13 @@ import { setPrefersDark } from '@/test/matchMedia.ts'
 import { server } from '@/test/server.ts'
 import { App } from './App.tsx'
 
-function renderApp(path = '/') {
+/** Renders the app at `path`; `Root` is the App of another module registry, when a test needs one. */
+function renderApp(path = '/', Root = App) {
   // The app uses the browser's URL, which jsdom keeps between tests: start every test at home.
   window.history.pushState({}, '', path)
   // No retries in tests: a failed health check should show its error at once.
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(<App queryClient={queryClient} />)
+  return render(<Root queryClient={queryClient} />)
 }
 
 /**
@@ -195,10 +196,8 @@ describe('navigation', () => {
     // The Game itself never arrives, so what follows the loading state is the viewer's own wait.
     server.use(http.get('/api/games/:gameId', () => new Promise<never>(() => {})))
     const FreshApp = (await import('./App.tsx')).App
-    window.history.pushState({}, '', '/games/g-1')
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
-    render(<FreshApp queryClient={queryClient} />)
+    renderApp('/games/g-1', FreshApp)
 
     const main = screen.getByRole('main')
     expect(within(main).getByRole('status')).toHaveTextContent('Loading…')
@@ -220,10 +219,8 @@ describe('navigation', () => {
     onTestFinished(() => vi.doUnmock('@/features/games'))
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const FreshApp = await freshApp()
-    window.history.pushState({}, '', '/games/g-1')
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
-    render(<FreshApp queryClient={queryClient} />)
+    renderApp('/games/g-1', FreshApp)
 
     const main = screen.getByRole('main')
     expect(await within(main).findByRole('alert')).toHaveTextContent('Could not load this screen.')

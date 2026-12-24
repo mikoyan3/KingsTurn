@@ -1,14 +1,14 @@
 import { Monitor, Moon, Sun, type LucideIcon } from 'lucide-react'
 import type { ReactElement } from 'react'
 import { cn } from '@/shared/lib/utils.ts'
-import type { ThemeChoice } from './theme.ts'
+import { THEME_CHOICES, type ThemeChoice } from './theme.ts'
 import { useTheme } from './useTheme.ts'
 
-const OPTIONS: readonly { choice: ThemeChoice; label: string; Icon: LucideIcon }[] = [
-  { choice: 'light', label: 'Light', Icon: Sun },
-  { choice: 'dark', label: 'Dark', Icon: Moon },
-  { choice: 'system', label: 'System', Icon: Monitor },
-]
+const OPTIONS: Readonly<Record<ThemeChoice, { label: string; Icon: LucideIcon }>> = {
+  light: { label: 'Light', Icon: Sun },
+  dark: { label: 'Dark', Icon: Moon },
+  system: { label: 'System', Icon: Monitor },
+}
 
 /**
  * Light / dark / system, as three toggle buttons in one glass pill (product design §11, kept by
@@ -24,25 +24,28 @@ export function ThemeSwitch(): ReactElement {
       aria-label="Theme"
       className="glass flex items-center rounded-full border p-0.5"
     >
-      {OPTIONS.map(({ choice: option, label, Icon }) => (
-        <button
-          key={option}
-          type="button"
-          aria-pressed={choice === option}
-          aria-label={label}
-          title={label}
-          onClick={() => {
-            setChoice(option)
-          }}
-          className={cn(
-            'grid size-8 place-items-center rounded-full border border-transparent text-muted-foreground transition-colors outline-none hover:text-foreground focus-outline',
-            // The chosen theme is a selected choice: white, as in Final mix (research design §33.1).
-            choice === option && 'glass-selected text-foreground',
-          )}
-        >
-          <Icon aria-hidden="true" className="size-4" />
-        </button>
-      ))}
+      {THEME_CHOICES.map((option) => {
+        const { label, Icon } = OPTIONS[option]
+        return (
+          <button
+            key={option}
+            type="button"
+            aria-pressed={choice === option}
+            aria-label={label}
+            title={label}
+            onClick={() => {
+              setChoice(option)
+            }}
+            className={cn(
+              'grid size-8 place-items-center rounded-full border border-transparent text-muted-foreground transition-colors outline-none hover:text-foreground focus-outline',
+              // The chosen theme is a selected choice: white, as in Final mix (research design §33.1).
+              choice === option && 'glass-selected text-foreground',
+            )}
+          >
+            <Icon aria-hidden="true" className="size-4" />
+          </button>
+        )
+      })}
     </div>
   )
 }

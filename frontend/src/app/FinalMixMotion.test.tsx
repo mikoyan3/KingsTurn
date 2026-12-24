@@ -46,14 +46,14 @@ function running(turns: number): Game {
   }
 }
 
-function serveGame(game: Game, evaluations: EvaluationSet[] = []) {
+function serveGame(game: Game, evaluations: readonly EvaluationSet[] = []) {
   server.use(
     http.get(`/api/games/${game.id}`, () => HttpResponse.json(game)),
     http.get(`/api/games/${game.id}/evaluations`, () => HttpResponse.json(evaluations)),
   )
 }
 
-async function openGame(game: Game, evaluations: EvaluationSet[] = []) {
+async function openGame(game: Game, evaluations: readonly EvaluationSet[] = []) {
   serveGame(game, evaluations)
   open(`/games/${game.id}`)
   await screen.findByRole('region', { name: 'Scoreboard' })
@@ -67,9 +67,7 @@ function present(element: Element | null | undefined, what: string): HTMLElement
 
 /** The two background glows: decoration, hidden from screen readers, so found by their mark. */
 function glows(): HTMLElement {
-  const element = document.querySelector<HTMLElement>('[data-glows]')
-  if (!element) throw new Error('The page has no glows')
-  return element
+  return present(document.querySelector('[data-glows]'), 'pair of glows')
 }
 
 const runningQueue: QueueStatusResponse = {

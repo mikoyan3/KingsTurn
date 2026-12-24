@@ -1,4 +1,5 @@
 import type { Experiment, ExperimentResults } from '@/features/experiments'
+import { nth } from '../nth.ts'
 import { baseline, experiments } from './experiments.ts'
 import { BLACK } from './game.ts'
 import { baselineResults } from './results.ts'
@@ -15,8 +16,7 @@ export const GPT_TOOLS = {
   model_short_name: null,
 }
 
-const [baselineAgent] = baseline.agents
-if (!baselineAgent) throw new Error('baseline has no Agent')
+const baselineAgent = nth(baseline.agents, 0)
 
 const TOOLS_HARNESS = {
   ...baselineAgent.harness_version,
@@ -47,8 +47,8 @@ export const toolsTrial: Experiment = {
   status: 'idle',
 }
 
-const [blackRow, whiteRow] = baselineResults.leaderboard
-if (!blackRow || !whiteRow) throw new Error('baselineResults has two rows')
+const blackRow = nth(baselineResults.leaderboard, 0)
+const whiteRow = nth(baselineResults.leaderboard, 1)
 
 /**
  * `toolsTrial`'s results: `GPT_TOOLS` won four of six with 80 Accuracy; one of its Models' calls
@@ -94,4 +94,4 @@ export const toolsTrialResults: ExperimentResults = {
 }
 
 /** The default Experiments and `toolsTrial`. */
-export const compareExperiments: Experiment[] = [...experiments, toolsTrial]
+export const compareExperiments: readonly Experiment[] = [...experiments, toolsTrial]

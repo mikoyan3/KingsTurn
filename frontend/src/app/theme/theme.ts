@@ -10,13 +10,14 @@
 /** The key the choice is stored under; `index.html` reads the same key. */
 export const THEME_STORAGE_KEY = 'kingsturn-theme'
 
+/** The choices of the theme switch, in the order it shows them. */
+export const THEME_CHOICES = ['light', 'dark', 'system'] as const
+
 /** What the reader chose in the theme switch. */
-export type ThemeChoice = 'light' | 'dark' | 'system'
+export type ThemeChoice = (typeof THEME_CHOICES)[number]
 
 /** The theme on screen. */
 export type Theme = 'light' | 'dark'
-
-const THEME_CHOICES: readonly ThemeChoice[] = ['light', 'dark', 'system']
 
 /** The media query that says the operating system is in dark mode. */
 export const SYSTEM_DARK_QUERY = '(prefers-color-scheme: dark)'

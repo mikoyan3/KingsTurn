@@ -56,19 +56,16 @@ const ISSUES_SHOWN = 3
  * (ADR-0030). The message names the request and each field that is wrong, so it can be shown as is.
  */
 class ContractError extends Error {
-  /** The request, as `METHOD /path`. */
-  readonly request: string
-  /** One `field.path: what is wrong` entry per problem the schema found. */
-  readonly issues: readonly string[]
-
+  /**
+   * `request` is `METHOD /path`; `issues` has one `field.path: what is wrong` entry per problem the
+   * schema found.
+   */
   constructor(request: string, issues: readonly string[]) {
     const shown = issues.slice(0, ISSUES_SHOWN)
     const more = issues.length - shown.length
     const listed = more > 0 ? [...shown, `${more} more`] : shown
     super(`The API's response to ${request} breaks the API contract (${listed.join('; ')}).`)
     this.name = 'ContractError'
-    this.request = request
-    this.issues = issues
   }
 }
 

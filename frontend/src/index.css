@@ -524,8 +524,7 @@
   backdrop-filter: blur(12px);
 }
 
-/* Primary button (and the current page, the selected option): light, glass with a blue tint;
-   dark, a bright white pill with dark text. */
+/* Primary button: light, a white pill; dark, glass with an orange tint. Text is the foreground. */
 @utility glass-primary {
   background-color: var(--button-primary);
   border-color: var(--button-primary-border);
@@ -533,7 +532,7 @@
   backdrop-filter: blur(12px);
 }
 
-/* Secondary button: light, plain glass; dark, glass with an orange tint. Text is the foreground. */
+/* Secondary button: light, glass with an orange tint; dark, plain glass. Text is the foreground. */
 @utility glass-secondary {
   background-color: var(--button-secondary);
   border-color: var(--button-secondary-border);

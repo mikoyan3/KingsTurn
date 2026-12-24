@@ -8,7 +8,7 @@ export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
  * variant cannot switch off react-chessboard's own slide.
  */
 export function useReducedMotion(): boolean {
-  return useSyncExternalStore(subscribe, prefersReducedMotion, () => false)
+  return useSyncExternalStore(subscribe, prefersReducedMotion)
 }
 
 function subscribe(onChange: () => void): () => void {
