@@ -11,20 +11,26 @@ import type { NewExperiment, NewExperimentEstimate, QueuePairs } from './api.ts'
 
 const estimateFields = zNewExperimentEstimateRequest.shape
 
-/** A limit the generated API contract declares for a field that a form states it for. */
-function declared(limit: number | null): number {
+/** The highest value the generated API contract declares for `field`, which a form states. */
+function declaredLimit(field: string, limit: number | null): number {
   if (limit === null) {
-    throw new Error('Expected the API contract to declare a limit that a form states, got none.')
+    throw new Error(
+      `Expected the API contract to limit ${field}, got none: the form's words need another source.`,
+    )
   }
   return limit
 }
 
-export const MAX_NAME_LENGTH = declared(zNewExperimentRequest.shape.name.maxLength)
-export const MAX_CAP_USD = declared(
+export const MAX_NAME_LENGTH = declaredLimit('name', zNewExperimentRequest.shape.name.maxLength)
+export const MAX_CAP_USD = declaredLimit(
+  'spending_cap_usd',
+  // An optional number or decimal string: its first choice is the number.
   estimateFields.spending_cap_usd.unwrap().unwrap().options[0].maxValue,
 )
-/** The most Game pairs per pairing, in an estimate and in one queueing. */
-export const MAX_PAIRS = declared(estimateFields.pairs.maxValue)
+/** The most Game pairs per pairing of an estimate for a new Experiment. */
+export const MAX_ESTIMATED_PAIRS = declaredLimit('pairs', estimateFields.pairs.maxValue)
+/** The most Game pairs per pairing of one queueing. */
+export const MAX_QUEUED_PAIRS = declaredLimit('pairs', zQueueGamePairsRequest.shape.pairs.maxValue)
 
 const PLAYERS_PER_GAME = 2
 
@@ -65,7 +71,8 @@ export function checkExperiment({
   const capValue = Number(cap)
   const isCapValid = cap.trim() !== '' && capValue > 0 && capValue <= MAX_CAP_USD
   const pairsValue = Number(pairs)
-  const isPairsValid = /^\d+$/.test(pairs.trim()) && pairsValue >= 1 && pairsValue <= MAX_PAIRS
+  const isPairsValid =
+    /^\d+$/.test(pairs.trim()) && pairsValue >= 1 && pairsValue <= MAX_ESTIMATED_PAIRS
   const plan = {
     agents: picks.map((pick) => ({ model: pick.model, harness_version_id: pick.harnessVersionId })),
     opening_suite: openingSuite.trim(),

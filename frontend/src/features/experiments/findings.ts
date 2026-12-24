@@ -3,7 +3,7 @@
  * quality (#218): each states the main finding, written by fixed rules from the served numbers, never by a Model. Below
  * {@link FEW_GAMES} Games a title says "so far"; where a number it needs is missing, it is neutral.
  *
- * One file although it is long: every title and sentence the app writes from the numbers is here,
+ * One file although it is long: every title and sentence that an Experiment's tiles and graphs make from the numbers is here,
  * under the same rules of care and evenness, so a reader can check them against each other.
  */
 import type { Experiment, ExperimentResults, HeadToHead, LeaderboardRow } from './api.ts'

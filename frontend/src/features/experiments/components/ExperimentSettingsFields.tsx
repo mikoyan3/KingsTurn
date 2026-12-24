@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react'
-import { MAX_CAP_USD, MAX_PAIRS } from '../experimentDraft.ts'
+import { MAX_CAP_USD, MAX_ESTIMATED_PAIRS } from '../experimentDraft.ts'
 import { Input } from '@/shared/ui/input.tsx'
 import { Label } from '@/shared/ui/label.tsx'
 
@@ -79,7 +79,7 @@ export function ExperimentSettingsFields({
             estimate, not Create, and the words say so. */}
         {!isPairsValid && (
           <span id="experiment-pairs-error" className="text-xs font-medium text-destructive">
-            {`No estimate until this is a whole number from 1 to ${MAX_PAIRS}.`}
+            {`No estimate until this is a whole number from 1 to ${MAX_ESTIMATED_PAIRS}.`}
           </span>
         )}
       </div>

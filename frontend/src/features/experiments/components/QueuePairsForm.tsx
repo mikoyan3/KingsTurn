@@ -1,6 +1,6 @@
 import { useState, type ReactElement } from 'react'
 import { usePairsEstimate, useQueuePairs, type Experiment } from '../api.ts'
-import { MAX_PAIRS, queuePairsPlan, type PairingsMode } from '../experimentDraft.ts'
+import { MAX_QUEUED_PAIRS, queuePairsPlan, type PairingsMode } from '../experimentDraft.ts'
 import { EstimateLine } from './EstimateLine.tsx'
 import { Button } from '@/shared/ui/button.tsx'
 import { Input } from '@/shared/ui/input.tsx'
@@ -86,7 +86,7 @@ export function QueuePairsForm({ experiment }: Readonly<{ experiment: Experiment
         estimate={estimate}
         hint={
           plan === null
-            ? `Game pairs need two different agents and 1 to ${String(MAX_PAIRS)} pairs per pairing.`
+            ? `Game pairs need two different agents and 1 to ${String(MAX_QUEUED_PAIRS)} pairs per pairing.`
             : null
         }
       />

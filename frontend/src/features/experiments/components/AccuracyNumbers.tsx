@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { judgedGames, type AgentAccuracies } from '../accuracies.ts'
 import { FEW_GAMES } from '../findings.ts'
 import { formatDecimal } from '../resultsFormat.ts'
-import { ColourDot } from './AgentMark.tsx'
+import { AgentDot } from './AgentMark.tsx'
 
 const TITLE_ID = 'accuracy-numbers-title'
 
@@ -27,7 +27,7 @@ export function AccuracyNumbers({
           {accuracies.map(({ row, name, colour, games }) => (
             <li key={row.agent.id} aria-label={name} className="flex flex-col gap-1.5">
               <div className="flex items-baseline gap-2">
-                <ColourDot colour={colour} />
+                <AgentDot colour={colour} />
                 <span className="min-w-0 flex-1 text-sm wrap-anywhere">{name}</span>
                 <span className="shrink-0 text-sm text-muted-foreground">
                   {'Accuracy '}

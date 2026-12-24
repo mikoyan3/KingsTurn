@@ -1,6 +1,6 @@
 /**
- * Chart export for the thesis (#32, product design §5): a chart as a standalone SVG or PNG file,
- * always in the light theme, whatever theme the page shows.
+ * Chart export for the thesis (#32, product design §5): a chart as a standalone SVG, always in the
+ * light theme, whatever theme the page shows. `chartDownload.ts` saves it as an SVG or a PNG file.
  *
  * Recharts draws colours as CSS variables (`var(--color-great)` → `var(--move-great)`), which a
  * file opened on its own cannot resolve. The export replaces each one with its light-theme value,

@@ -2,7 +2,7 @@ import type { ReactElement } from 'react'
 import type { AgentRow } from '../agentRows.ts'
 import type { OfferedTools } from '../offeredTools.ts'
 import { formatDecimal } from '../resultsFormat.ts'
-import { ColourDot } from './AgentMark.tsx'
+import { AgentDot } from './AgentMark.tsx'
 import { toolName } from '@/shared/lib/toolNames.ts'
 import { callRate } from '../toolUse.ts'
 import { cn } from '@/shared/lib/utils.ts'
@@ -89,7 +89,7 @@ export function ToolUseHeatmap({
           <TableRow key={row.agent.id}>
             <th scope="row" className={cn('text-left font-normal', cellClassName, 'pl-0')}>
               <span className="flex items-baseline gap-2">
-                <ColourDot colour={colour} />
+                <AgentDot colour={colour} />
                 <span className="wrap-anywhere">{name}</span>
               </span>
             </th>
