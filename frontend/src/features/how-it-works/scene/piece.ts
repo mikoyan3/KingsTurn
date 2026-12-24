@@ -14,6 +14,10 @@ import {
 } from './profiles.ts'
 import { grainTexture, ringsTexture } from './textures.ts'
 
+/** How high the entry gates sit on the foot, above the floor (design 8.3). */
+const GATE_HEIGHT = 0.155
+/** How far a gate stands off the surface it sits on, so that the two never flicker. */
+const GATE_GAP = 0.005
 /** How far apart the slices of a closed piece lie: the width of a seam (design 8.3). */
 const SEAM = 0.026
 /** Lathe segments in full quality (design 14.1). */
@@ -62,7 +66,10 @@ export class Piece {
     this.addExit(shape.exit, slices.at(-1))
   }
 
-  /** The lathed slices of the profile, a seam apart, with the faces of their cuts. */
+  /**
+   * The lathed slices of the profile, a seam apart, with the faces of their cuts. A little long: it is
+   * one slice after the other, with everything that is on it.
+   */
   private addSlices(
     shape: PieceShape,
     points: readonly ProfilePoint[],
@@ -131,7 +138,7 @@ export class Piece {
     })
   }
 
-  /** An entry gate on the side of the foot, 0.155 above the floor, for each arriving channel. */
+  /** An entry gate on the side of the foot for each arriving channel. */
   private addEntryGates(foot: number, entries: readonly Direction[]): void {
     for (const direction of entries) {
       const glow = new THREE.MeshBasicMaterial()
@@ -146,8 +153,8 @@ export class Piece {
       stopper.rotation.x = Math.PI / 2
       gate.add(ring, stopper)
       const length = Math.hypot(direction.x, direction.z)
-      const reach = foot + 0.005
-      gate.position.set((direction.x / length) * reach, 0.155, (direction.z / length) * reach)
+      const reach = foot + GATE_GAP
+      gate.position.set((direction.x / length) * reach, GATE_HEIGHT, (direction.z / length) * reach)
       // The ring faces along the channel, outward.
       gate.rotation.y = Math.atan2(direction.x, direction.z)
       this.group.add(gate)
@@ -162,7 +169,7 @@ export class Piece {
     this.fade(glow)
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.016, 12, 40), glow)
     ring.rotation.x = Math.PI / 2
-    ring.position.y = exit + 0.005
+    ring.position.y = exit + GATE_GAP
     last.add(ring)
   }
 

@@ -7,6 +7,11 @@ import type { How } from '../tour.ts'
 import type { Framing } from './framings.ts'
 import { between, ends, filmEase, progress, shortestTurn, type Tween } from './motion.ts'
 
+/** How far the resting camera drifts each way, in radians, and how long one round takes (design 10.3). */
+const DRIFT = { azimuth: 0.012, azimuthSeconds: 57, polar: 0.006, polarSeconds: 37 }
+/** How high the camera rises half-way through a flight, as a share of the smaller distance. */
+const CRANE_RISE = 0.12
+
 /** Where the camera is: what it looks at, from which direction, and how far away. */
 interface Pose {
   target: THREE.Vector3
@@ -65,7 +70,10 @@ export class CameraFlight {
     return ends(this.flight)
   }
 
-  /** A new framing while something moves: the camera flies on from where it is (design 5). */
+  /**
+   * Sends the camera to `to`: at once, or by a flight. One already under way is not finished first:
+   * the camera flies on from where it is (design 5).
+   */
   flyTo(to: Framing, how: How, clock: number): void {
     const from = this.framingAt(clock)
     const samePlace =
@@ -97,8 +105,10 @@ export class CameraFlight {
     const pose = this.poseAt(clock, size, free)
     // At rest it drifts a little around and up and down, unless motion is reduced (design 10.3).
     const drift = reducedMotion || this.flight !== null ? 0 : 1
-    const azimuth = pose.azimuth + drift * 0.012 * Math.sin((clock * Math.PI * 2) / 57)
-    const polar = pose.polar + drift * 0.006 * Math.sin((clock * Math.PI * 2) / 37)
+    const azimuth =
+      pose.azimuth + drift * DRIFT.azimuth * Math.sin((clock * Math.PI * 2) / DRIFT.azimuthSeconds)
+    const polar =
+      pose.polar + drift * DRIFT.polar * Math.sin((clock * Math.PI * 2) / DRIFT.polarSeconds)
     const { target, distance } = pose
     camera.position.set(
       target.x + distance * Math.sin(polar) * Math.sin(azimuth),
@@ -129,9 +139,9 @@ export class CameraFlight {
     const eased = filmEase(progress(this.flight, seconds))
     const from = poseOf(this.flight.from, size, free)
     const to = poseOf(this.flight.to, size, free)
-    // Half-way it rises away by 12% of the smaller distance, like a crane (design 10.3).
+    // Half-way it rises away, like a crane (design 10.3).
     const t = progress(this.flight, seconds)
-    const crane = 0.12 * Math.min(from.distance, to.distance) * 4 * t * (1 - t)
+    const crane = CRANE_RISE * Math.min(from.distance, to.distance) * 4 * t * (1 - t)
     return {
       target: from.target.lerp(to.target, eased),
       azimuth: from.azimuth + shortestTurn(from.azimuth, to.azimuth) * eased,

@@ -542,6 +542,26 @@ appeared 59 times, in 11 of the 14 sessions, and changed little: is it worth kee
 
 ---
 
+## 2026-12-24 — The 3D scene read against the standards (#339)
+
+**Built:** the last area of the codebase review (#322): 15 files, 2,650 lines. `createScene.ts` held everything that moves; the
+camera's flight, the built pieces, their labels and the arithmetic of motion are modules of their own now.
+
+**Why this way:** the scene stays one function where the frame loop, the listeners and the interface change the same state. What
+has a state of its own left it, so the next pieces of the page (#298 and on) have a place to go.
+
+**Surprises / problems: proving that a picture did not change is a piece of work of its own.** 46 pictures per version, with a
+fixed clock and fixed random numbers. The first comparison showed 36 differences, and none was real: the scene had been
+created at another moment of the clock. With that fixed, every pixel was the same.
+
+**AI-assisted development notes:** Claude Sonnet 5.6 read and fixed the area, Opus 5.6 reviewed it. The standards review
+found one MUST rule broken in lines that had only moved (GEN-8, the numbers of the camera's drift); they have names now.
+
+**Open questions:** the interface between page and scene has members nobody uses yet, as ADR-0038 agreed. The tickets of the page
+fill them in.
+
+---
+
 ## 2026-12-23 — The instructions Claude Code reads, checked for Opus 5.6 (#317)
 
 **Built:** an audit of everything that steers Claude Code in this repository (`CLAUDE.md`, the coding standards,
