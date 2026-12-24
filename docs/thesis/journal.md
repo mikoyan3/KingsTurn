@@ -191,6 +191,29 @@ installs programs. TEST-1 is not met: PowerShell has no test home here.
 
 ---
 
+## 2026-12-24 — The "How it works" page in words read against the standards (#338)
+
+**Built:** 22 files, 4,800 lines: the page, its panel, its cards and every word on it. The page had five effects in one
+component; three hooks hold them now, one each for the address, the card's focus and the keys. The largest test file of the
+frontend (1,597 lines) is split by what it tests.
+
+**Why this way:** three files stay long and say why at their top. `Carried` and `Technical` are one `switch` over every step
+and every card, which lets the compiler name a missing one, and the words stay in one file so that a Serbian version can stand
+beside it.
+
+**Surprises / problems:** the facts of the example Turn are cast to a type, and a test read them with a schema so that the
+cast is true. Nothing compared the schema with the type. The compiler does now, and it noticed when I took a field away.
+
+**How it was checked:** a script compared every assertion of the old test file with the new ones; 102 pictures of the screens
+in both themes. None of this area's pictures changed.
+
+**AI-assisted development notes:** Claude Sonnet 5.6 read and fixed the area, Opus 5.6 reviewed it. The standards review
+found no MUST rule broken in the new lines.
+
+**Open questions:** the page's own "Reduced motion" switch does not reach every animation; that is a ticket of its own.
+
+---
+
 ## 2026-12-23 — The tests of the HTTP API read against the standards (#329)
 
 **Built:** 31 test files, 4,902 lines. The helpers that had copies (a Game's request body, a draft made from a version,
