@@ -1,45 +1,25 @@
-import { QueryClient } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
 import { describe, expect, it } from 'vitest'
-import { App } from '@/app/App.tsx'
+import { openAt } from './testHelpers.tsx'
 import { problem } from '@/test/fixtures/problems.ts'
-import { nth } from '@/test/nth.ts'
 import { server } from '@/test/server.ts'
+import { tableRows } from '@/test/tableRows.ts'
 
 // The default handlers (`@/test/server.ts`) serve `baseline` and `fresh` as the Experiments.
 function openExperiments() {
-  window.history.pushState({}, '', '/experiments')
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(<App queryClient={queryClient} />)
-}
-
-/** The cells of the table row of `name`, by column header. */
-async function rowOf(name: string): Promise<Record<string, string>> {
-  const table = await screen.findByRole('table', { name: 'Experiments' })
-  const headers = within(table)
-    .getAllByRole('columnheader')
-    .map((header) => header.textContent)
-  const row = within(table).getByRole('rowheader', { name }).closest('tr')
-  if (row === null) throw new Error(`No table row for ${name}`)
-  const cells = [within(row).getByRole('rowheader'), ...within(row).getAllByRole('cell')].map(
-    (cell) => cell.textContent,
-  )
-  return Object.fromEntries(headers.map((header, i) => [header, nth(cells, i)]))
+  openAt('/experiments')
 }
 
 describe('Experiments', () => {
-  it('lists each Experiment with its Agents, Game count, spend against its cap and status', async () => {
+  it('lists each Experiment with its Game count, spend against its cap and status', async () => {
     openExperiments()
 
-    expect(await rowOf('Baseline')).toMatchObject({
-      Name: 'Baseline',
-      Games: '6',
-      'Spend / cap': '$0.4213 of $10.00',
-      Status: 'Active',
-    })
-    expect(await rowOf('Harness v1 vs v2')).toMatchObject({ Games: '0', Status: 'New' })
+    expect(await tableRows('Experiments')).toMatchObject([
+      { Name: 'Baseline', Games: '6', 'Spend / cap': '$0.4213 of $10.00', Status: 'Active' },
+      { Name: 'Harness v1 vs v2', Games: '0', Status: 'New' },
+    ])
   })
 
   it('shows each Agent as its Model and AI setup', async () => {
@@ -57,7 +37,7 @@ describe('Experiments', () => {
     ).toEqual(['gpt-test · baseline v1', 'claude-test · baseline v1'])
   })
 
-  it('offers a new experiment as the main button beside the title', async () => {
+  it('offers a new experiment by a link on the page titled "Experiments"', async () => {
     openExperiments()
 
     expect(

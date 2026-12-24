@@ -1,13 +1,10 @@
-import { QueryClient } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw/http'
 import { describe, expect, it } from 'vitest'
-import { App } from '@/app/App.tsx'
+import { openAt, serveGames } from './testHelpers.tsx'
 import { baseline, baselineGames, experimentGame } from '@/test/fixtures/experiments.ts'
 import { BLACK, WHITE } from '@/test/fixtures/game.ts'
 import { nth } from '@/test/nth.ts'
-import { server } from '@/test/server.ts'
 
 // The Experiment overview in Final mix's look (#257, research design §33.9, §33.11, §33.16, §33.17):
 // the title row and its drawer, the tiles' finding-only titles, the measure bars of who is ahead,
@@ -16,15 +13,6 @@ import { server } from '@/test/server.ts'
 const OVERVIEW = `/experiments/${baseline.id}`
 
 // The default handlers (`@/test/server.ts`) serve `baseline`, its Games and its results.
-function open(path = OVERVIEW) {
-  window.history.pushState({}, '', path)
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(<App queryClient={queryClient} />)
-}
-
-function serveGames(games: unknown[]): void {
-  server.use(http.get('/api/experiments/:id/games', () => HttpResponse.json(games)))
-}
 
 function tile(topic: string): HTMLElement {
   return within(screen.getByRole('list', { name: 'Overview' })).getByRole('group', { name: topic })
@@ -32,13 +20,13 @@ function tile(topic: string): HTMLElement {
 
 /** The overview, once the results have given the tiles their findings. */
 async function openOverview(): Promise<void> {
-  open()
+  openAt(OVERVIEW)
   await screen.findByRole('link', { name: 'claude-test is ahead so far' })
 }
 
 describe('the title row', () => {
   it('has the name, "Agents and setups" and "Play more games", and nothing under the name', async () => {
-    open()
+    openAt(OVERVIEW)
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Baseline' })).toBeInTheDocument()
     // With the drawer closed, the status line's parts and the download are nowhere on the page.
@@ -47,12 +35,19 @@ describe('the title row', () => {
     expect(screen.queryByRole('link', { name: /export bundle/i })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Agents and setups' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Play more games' })).toBeInTheDocument()
-    // No Game of `baseline` is running.
+  })
+
+  it('offers no "Watch game" link while no Game is running', async () => {
+    openAt(OVERVIEW)
+
+    // The Games tile has its Games, none of them running.
+    await screen.findByRole('link', { name: /^Game 1:/ })
+
     expect(screen.queryByRole('link', { name: /^Watch game/ })).not.toBeInTheDocument()
   })
 
   it('opens the queue form with its estimate from "Play more games"', async () => {
-    open()
+    openAt(OVERVIEW)
 
     await userEvent.click(await screen.findByRole('link', { name: 'Play more games' }))
 
@@ -63,7 +58,7 @@ describe('the title row', () => {
   it('offers "Watch game N" while a Game of the Experiment is running', async () => {
     const running = experimentGame({ id: nth(baselineGames, 1).id, pair: 1, status: 'running' })
     serveGames([nth(baselineGames, 0), running, nth(baselineGames, 2)])
-    open()
+    openAt(OVERVIEW)
 
     const watch = await screen.findByRole('link', { name: 'Watch game 2' })
 
@@ -72,8 +67,8 @@ describe('the title row', () => {
 })
 
 describe('the "Agents and setups" drawer', () => {
-  it('starts with the status and Opening suite and ends with the export bundle', async () => {
-    open()
+  it('holds the status, the Opening suite, the Agents and, last, the export bundle', async () => {
+    openAt(OVERVIEW)
 
     await userEvent.click(await screen.findByRole('button', { name: 'Agents and setups' }))
 
@@ -94,10 +89,10 @@ describe('the tiles', () => {
     await openOverview()
 
     expect(within(tile('Who is ahead')).queryByText('Who is ahead')).not.toBeInTheDocument()
-    expect(within(tile('Games')).getByRole('heading')).toHaveTextContent(
+    expect(within(tile('Games')).getByRole('heading')).toHaveAccessibleName(
       '3 of 6 games played so far',
     )
-    expect(within(tile('Tool use')).getByRole('heading')).toHaveTextContent(
+    expect(within(tile('Tool use')).getByRole('heading')).toHaveAccessibleName(
       'gpt-test makes more tool calls per turn so far',
     )
   })
@@ -155,7 +150,7 @@ describe('the Games tile', () => {
 
   it('shows the two latest mini matches, newest first, with their scores', async () => {
     serveGames(threePairs())
-    open()
+    openAt(OVERVIEW)
 
     const matches = await screen.findByRole('list', { name: 'Mini matches started last' })
     const items = within(matches).getAllByRole('listitem')
@@ -163,10 +158,11 @@ describe('the Games tile', () => {
     expect(nth(items, 0)).toHaveTextContent(/^Mini match 3/)
     expect(nth(items, 0)).toHaveTextContent('1½ : ½')
     expect(nth(items, 1)).toHaveTextContent(/^Mini match 2/)
+    expect(nth(items, 1)).toHaveTextContent('1 : 1')
   })
 
   it('says how each Game ended, beside its final position, and links to it', async () => {
-    open()
+    openAt(OVERVIEW)
 
     const matches = await screen.findByRole('list', { name: 'Mini matches started last' })
     const single = nth(within(matches).getAllByRole('listitem'), 0)
@@ -191,13 +187,19 @@ describe('the play quality tile', () => {
         .map((item) => item.textContent),
     ).toEqual(['Great !!', 'Best ★', 'Good', 'Inaccurate ?!', 'Mistake ?', 'Blunder ??'])
     expect(quality).not.toHaveTextContent('Accuracy')
-    await userEvent.hover(within(legend).getByRole('button', { name: 'Inaccurate' }))
+  })
+
+  it('names the exact term behind "Inaccurate"', async () => {
+    await openOverview()
+
+    await userEvent.hover(within(tile('Play quality')).getByRole('button', { name: 'Inaccurate' }))
+
     expect(await screen.findByRole('tooltip')).toHaveTextContent('Exact term: Inaccuracy.')
   })
 })
 
 describe('the tool use tile', () => {
-  it('tints its cells in one blue hue and says "uses per turn"', async () => {
+  it('tints its cells in one blue hue', async () => {
     await openOverview()
     const tools = tile('Tool use')
 
@@ -205,19 +207,42 @@ describe('the tool use tile', () => {
     for (const cell of cells) {
       expect(cell.getAttribute('style')).toContain('var(--heatmap)')
     }
-    expect(within(tools).getByRole('button', { name: 'Uses per turn' })).toBeInTheDocument()
+  })
+
+  it('says "uses per turn" under its cells', async () => {
+    await openOverview()
+
+    expect(
+      within(tile('Tool use')).getByRole('button', { name: 'Uses per turn' }),
+    ).toBeInTheDocument()
   })
 })
 
-describe('the cost tile and the scoreboard', () => {
-  it('give the spend against the spending cap, and each Agent its accuracy', async () => {
+describe('the cost tile', () => {
+  it('gives the spend against the spending cap', async () => {
     await openOverview()
 
     expect(tile('Cost')).toHaveTextContent('4.2% of the $10.00 spending cap')
+  })
+})
+
+describe('the scoreboard', () => {
+  it('gives each Agent its accuracy', async () => {
+    await openOverview()
+
     const scoreboard = screen.getByRole('region', { name: 'Scoreboard' })
     expect(within(scoreboard).getByRole('group', { name: WHITE.name })).toHaveTextContent(
       '73% accuracy',
     )
+    expect(within(scoreboard).getByRole('group', { name: BLACK.name })).toHaveTextContent(
+      '61% accuracy',
+    )
+  })
+
+  it('counts the games played', async () => {
+    await openOverview()
+
+    const scoreboard = screen.getByRole('region', { name: 'Scoreboard' })
     expect(await within(scoreboard).findByText('3 games played')).toBeInTheDocument()
   })
 })

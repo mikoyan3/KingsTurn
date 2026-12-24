@@ -1,15 +1,12 @@
-import { QueryClient } from '@tanstack/react-query'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw/http'
-import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { App } from '@/app/App.tsx'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { baseline, experimentGame } from '@/test/fixtures/experiments.ts'
 import { BLACK, WHITE } from '@/test/fixtures/game.ts'
 import { baselineResults } from '@/test/fixtures/results.ts'
 import { nth } from '@/test/nth.ts'
-import { server } from '@/test/server.ts'
-import { EXPERIMENT_POLL_MS, type ExperimentGame, type ExperimentResults } from './api.ts'
+import { EXPERIMENT_POLL_MS, type ExperimentGame } from './api.ts'
+import { fakePollTimers, openAt, serveGames, serveResults } from './testHelpers.tsx'
 
 // The results tiles draw their charts behind `lazy()` (#214). Load them up front (#270), so the first
 // test that opens a tile does not transform Recharts inside its `findBy…` budget under a busy run.
@@ -19,9 +16,7 @@ beforeAll(() =>
 
 // The default handlers (`@/test/server.ts`) serve `baseline`, its Games and its results.
 async function open(path = '/quality') {
-  window.history.pushState({}, '', `/experiments/${baseline.id}${path}`)
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(<App queryClient={queryClient} />)
+  openAt(`/experiments/${baseline.id}${path}`)
   await screen.findAllByRole('heading', { level: 2 })
   return userEvent.setup()
 }
@@ -51,18 +46,6 @@ const FIVE = [
   judged(4, 79.5, 95),
   judged(5, 80, 70),
 ]
-
-function serveGames(games: readonly ExperimentGame[]): void {
-  server.use(http.get('/api/experiments/:id/games', () => HttpResponse.json(games)))
-}
-
-function serveResults(change: Partial<ExperimentResults>): void {
-  server.use(
-    http.get('/api/experiments/:id/results', () =>
-      HttpResponse.json({ ...baselineResults, ...change }),
-    ),
-  )
-}
 
 const dots = () => screen.findByRole('figure', { name: /Accuracy of every game/ })
 
@@ -136,18 +119,28 @@ describe('the Accuracy of every game', () => {
     expect(within(figure).getAllByRole('link')).toHaveLength(10)
   })
 
-  it('names a dot’s Game when it has the focus, and opens it', async () => {
+  it('names a dot’s Game when it has the focus', async () => {
     serveGames(FIVE)
-    const user = await open()
+    await open()
     const dot = within(await dots()).getByRole('link', {
       name: 'Game 2: gpt-test 82.0, against claude-test',
     })
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
 
-    dot.focus()
+    act(() => {
+      dot.focus()
+    })
+
     expect(await screen.findByRole('tooltip')).toHaveTextContent(
       'Game 2: gpt-test 82.0, against claude-test',
     )
+  })
+
+  it('opens the Game of a dot that is chosen', async () => {
+    serveGames(FIVE)
+    const user = await open()
+    const dot = within(await dots()).getByRole('link', { name: /^Game 2: gpt-test/ })
+
     await user.click(dot)
 
     await vi.waitFor(() => {
@@ -184,12 +177,8 @@ describe('the Accuracy of every game', () => {
   })
 
   it('stops naming a dot once another judged Game has moved the dots', async () => {
-    let games = FIVE
-    server.use(http.get('/api/experiments/:id/games', () => HttpResponse.json(games)))
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
-    onTestFinished(() => {
-      vi.useRealTimers()
-    })
+    serveGames(FIVE)
+    fakePollTimers()
     await open()
     const figure = within(await dots())
     act(() => {
@@ -197,7 +186,7 @@ describe('the Accuracy of every game', () => {
     })
     expect(screen.getByRole('tooltip')).toBeInTheDocument()
 
-    games = [...FIVE, judged(6, 10, 20)]
+    serveGames([...FIVE, judged(6, 10, 20)])
     await act(() => vi.advanceTimersByTimeAsync(EXPERIMENT_POLL_MS))
 
     await vi.waitFor(() => {
@@ -212,13 +201,17 @@ describe('the Accuracy of every game', () => {
     const links = within(await dots()).getAllByRole('link')
     expect(links.filter((link) => link.getAttribute('tabindex') === '0')).toHaveLength(1)
 
-    links[0]?.focus()
-    expect(links[0]).toHaveAccessibleName(/^Game 4: gpt-test 79.5/)
+    const [lowest, next] = [nth(links, 0), nth(links, 1)]
+
+    act(() => {
+      lowest.focus()
+    })
+    expect(lowest).toHaveAccessibleName(/^Game 4: gpt-test 79.5/)
     await user.keyboard('{ArrowRight}')
-    expect(links[1]).toHaveFocus()
-    expect(links[1]).toHaveAccessibleName(/^Game 1: gpt-test 80.0/)
+    expect(next).toHaveFocus()
+    expect(next).toHaveAccessibleName(/^Game 1: gpt-test 80.0/)
     await user.keyboard('{ArrowLeft}')
-    expect(links[0]).toHaveFocus()
+    expect(lowest).toHaveFocus()
   })
 
   it('has its data as a table: each Game with both Accuracies', async () => {

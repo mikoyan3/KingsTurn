@@ -397,6 +397,23 @@ compared by their syntax trees, before and after. No MUST rule was found broken 
 
 ---
 
+## 2026-12-24 — The tests of the Experiments screens read against the standards (#337)
+
+**Built:** 14 test files, the last ones of the Experiments. They share one way to open a screen and to serve an Experiment, its
+Games and its results; before, each file had its own. The two pure modules of #336 have tests of their own.
+
+**Why this way:** 45 tests held two behaviours or had a name that promised more than they checked. A test's name is what a
+reader sees when it fails, so a wrong one costs the most at the worst moment.
+
+**Surprises / problems: a sort that does nothing passed two tests of sorting.** The rows were already in the order the test
+expected. The data of both is now in another order first. In the same way "the Games are read again after queueing" was met by
+the ordinary poll every three seconds, so the clock stands still in that test now.
+
+**AI-assisted development notes:** Claude Sonnet 5.6 read and fixed the area, Opus 5.6 reviewed it. Three of the stricter tests
+were tried against broken code, and each failed alone. The standards review found no MUST rule broken.
+
+---
+
 ## 2026-12-23 — The application layer read against the standards (#326)
 
 **Built:** the Agent loop, the Game queue, the results, the Export bundle and their ports, 36 files, 4,536 lines, each read in

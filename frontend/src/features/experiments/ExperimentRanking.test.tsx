@@ -1,27 +1,28 @@
-import { QueryClient } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw/http'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { App } from '@/app/App.tsx'
+import { openAt, serveExperiment, serveResults } from './testHelpers.tsx'
 import { LLAMA, MINI_V1, MINI_V2, OSS, ranked, rankedResults } from '@/test/fixtures/ranking.ts'
 import { nth } from '@/test/nth.ts'
-import { server } from '@/test/server.ts'
 
-const OVERVIEW = `/experiments/${ranked.id}`
+/** The most Agents an Experiment can have. */
+const MOST_AGENTS = 16
 
 beforeEach(() => {
-  server.use(
-    http.get('/api/experiments/:id', () => HttpResponse.json(ranked)),
-    http.get('/api/experiments/:id/results', () => HttpResponse.json(rankedResults)),
-  )
+  serveExperiment(ranked)
+  serveResults(rankedResults)
 })
 
 async function openRanking(): Promise<HTMLElement> {
-  window.history.pushState({}, '', OVERVIEW)
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(<App queryClient={queryClient} />)
+  openAt(`/experiments/${ranked.id}`)
   return screen.findByRole('region', { name: 'Scoreboard' })
+}
+
+/** The rows of the ranking, in order, each as its text with single spaces. */
+function rowTexts(): string[] {
+  return within(screen.getByRole('list', { name: 'Agents by rating' }))
+    .getAllByRole('button')
+    .map((button) => button.textContent.replace(/\s+/g, ' ').trim())
 }
 
 /** The row of `agent`, a button that chooses it. */
@@ -37,12 +38,9 @@ function headToHead(): HTMLElement {
 
 describe('the scoreboard of three or more Agents', () => {
   it('ranks them by Rating, each with its setup, record, interval and provisional mark', async () => {
-    const scoreboard = await openRanking()
+    await openRanking()
 
-    const rows = within(within(scoreboard).getByRole('list', { name: 'Agents by rating' }))
-      .getAllByRole('button')
-      .map((button) => button.textContent.replace(/\s+/g, ' ').trim())
-    expect(rows).toEqual([
+    expect(rowTexts()).toEqual([
       '1 Llama 3.3 v1 wins, draws, losses: 7–2–1 Rating: 1640 (1560–1731)',
       '2 GPT-4.1 mini v2 wins, draws, losses: 4–1–3 Rating: 1520 (1440–1601) provisional',
       '3 GPT-4.1 mini v1 wins, draws, losses: 2–1–5 Rating: 1430 (1350–1512) provisional',
@@ -54,43 +52,37 @@ describe('the scoreboard of three or more Agents', () => {
     const [first, second, ...rest] = rankedResults.leaderboard
     if (!first || !second) throw new Error('no fixture rows')
     const level = { ...second, rating: { ...second.rating, rating: 1639.6 } }
-    server.use(
-      http.get('/api/experiments/:id/results', () =>
-        HttpResponse.json({ ...rankedResults, leaderboard: [first, level, ...rest] }),
-      ),
-    )
-    const scoreboard = await openRanking()
+    serveResults({ ...rankedResults, leaderboard: [first, level, ...rest] })
+    await openRanking()
 
-    const ranks = within(scoreboard)
-      .getAllByRole('button')
-      .map((button) => button.textContent.trim().charAt(0))
-    expect(ranks).toEqual(['1', '1', '3', '4'])
+    expect(rowTexts().map((text) => text.charAt(0))).toEqual(['1', '1', '3', '4'])
   })
 
   it('lists an Agent without a finished Game last, with no place and no Rating', async () => {
     const [first, second, ...rest] = rankedResults.leaderboard
     if (!first || !second) throw new Error('no fixture rows')
     const unplayed = { ...second, games: 0, wins: 0, draws: 0, losses: 0, score: 0 }
-    server.use(
-      http.get('/api/experiments/:id/results', () =>
-        HttpResponse.json({ ...rankedResults, leaderboard: [first, unplayed, ...rest] }),
-      ),
-    )
-    const scoreboard = await openRanking()
+    serveResults({ ...rankedResults, leaderboard: [first, unplayed, ...rest] })
+    await openRanking()
 
-    const rows = within(scoreboard)
-      .getAllByRole('button')
-      .map((button) => button.textContent.replace(/\s+/g, ' ').trim())
+    const rows = rowTexts()
     expect(rows.map((text) => text.charAt(0))).toEqual(['1', '2', '3', '–'])
     expect(rows.at(-1)).toBe('– GPT-4.1 mini v2 wins, draws, losses: 0–0–0 No rating yet')
   })
 
-  it('shows the record and the bar of two chosen Agents, the higher ranked first', async () => {
+  it('asks for two Agents, then for the opponent of the one chosen', async () => {
     await openRanking()
     expect(headToHead()).toHaveTextContent('Choose two agents to see their games')
 
     await userEvent.click(row(MINI_V1))
+
     expect(headToHead()).toHaveTextContent('Choose an opponent for GPT-4.1 mini · v1')
+  })
+
+  it('shows the record and the bar of two chosen Agents, the higher ranked first', async () => {
+    await openRanking()
+
+    await userEvent.click(row(MINI_V1))
     await userEvent.click(row(LLAMA))
 
     expect(row(LLAMA)).toHaveAttribute('aria-pressed', 'true')
@@ -165,30 +157,26 @@ describe('the scoreboard of three or more Agents', () => {
   })
 
   it('can compare every two of the most Agents an Experiment can have', async () => {
-    const many = Array.from({ length: 16 }, (_, n) => ({
+    const many = Array.from({ length: MOST_AGENTS }, (_, n) => ({
       ...MINI_V1,
       id: `00000000-0000-4000-8000-0000000010${String(n + 10)}`,
       name: `gpt-4.1-mini · setup ${String(n + 1)}`,
       harness_version: { ...MINI_V1.harness_version, name: `setup ${String(n + 1)}` },
     }))
     const line = nth(rankedResults.leaderboard, 0)
-    server.use(
-      http.get('/api/experiments/:id', () => HttpResponse.json({ ...ranked, agents: many })),
-      http.get('/api/experiments/:id/results', () =>
-        HttpResponse.json({
-          ...rankedResults,
-          leaderboard: many.map(({ id, name, model, model_display_name, model_short_name }) => ({
-            ...line,
-            agent: { id, name, model, model_display_name, model_short_name },
-          })),
-          head_to_head: many.flatMap((a) =>
-            many
-              .filter((b) => b !== a)
-              .map((b) => ({ agent_id: a.id, opponent_id: b.id, wins: 1, draws: 0, losses: 1 })),
-          ),
-        }),
+    serveExperiment({ ...ranked, agents: many })
+    serveResults({
+      ...rankedResults,
+      leaderboard: many.map(({ id, name, model, model_display_name, model_short_name }) => ({
+        ...line,
+        agent: { id, name, model, model_display_name, model_short_name },
+      })),
+      head_to_head: many.flatMap((a) =>
+        many
+          .filter((b) => b !== a)
+          .map((b) => ({ agent_id: a.id, opponent_id: b.id, wins: 1, draws: 0, losses: 1 })),
       ),
-    )
+    })
     await openRanking()
 
     await userEvent.click(row(nth(many, 14)))

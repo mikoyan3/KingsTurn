@@ -1,9 +1,8 @@
-import { QueryClient } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
 import { describe, expect, it } from 'vitest'
-import { App } from '@/app/App.tsx'
+import { openAt } from './testHelpers.tsx'
 import { estimate, fresh } from '@/test/fixtures/experiments.ts'
 import { v1, v2 } from '@/test/fixtures/harnessVersions.ts'
 import { problem } from '@/test/fixtures/problems.ts'
@@ -12,9 +11,7 @@ import { server } from '@/test/server.ts'
 // The default handlers (`@/test/server.ts`) serve the lineup (`gpt-4.1-mini`, `gpt-oss-120b`) and
 // the Harness versions `v1` and `v2` the Agents are picked from.
 function openNewExperiment() {
-  window.history.pushState({}, '', '/experiments/new')
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(<App queryClient={queryClient} />)
+  openAt('/experiments/new')
 }
 
 /** Answers `POST /api/experiments` with `fresh` and keeps every body it was sent. */

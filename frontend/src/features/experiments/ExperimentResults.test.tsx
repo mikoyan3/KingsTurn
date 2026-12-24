@@ -1,9 +1,7 @@
-import { QueryClient } from '@tanstack/react-query'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
-import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { App } from '@/app/App.tsx'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { baseline } from '@/test/fixtures/experiments.ts'
 import { BLACK, WHITE } from '@/test/fixtures/game.ts'
 import { problem } from '@/test/fixtures/problems.ts'
@@ -11,6 +9,13 @@ import { baselineResults } from '@/test/fixtures/results.ts'
 import { nth } from '@/test/nth.ts'
 import { recordRequests, server } from '@/test/server.ts'
 import { EXPERIMENT_POLL_MS, RESULTS_POLL_MS } from './api.ts'
+import {
+  fakePollTimers,
+  offLineupAgent,
+  openAt,
+  serveExperiment,
+  serveResults,
+} from './testHelpers.tsx'
 
 // The results tiles draw their charts behind `lazy()` (#214). Load them up front (#270), so the first
 // test that opens a tile does not transform Recharts inside its `findBy…` budget under a busy run.
@@ -20,9 +25,7 @@ beforeAll(() =>
 
 // The default handlers (`@/test/server.ts`) serve `baselineResults` for `baseline`.
 async function openTile(tile: 'ahead' | 'quality') {
-  window.history.pushState({}, '', `/experiments/${baseline.id}/${tile}`)
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(<App queryClient={queryClient} />)
+  openAt(`/experiments/${baseline.id}/${tile}`)
   await screen.findByRole('heading', { level: 2 })
   return userEvent.setup()
 }
@@ -54,18 +57,24 @@ function rowOf(table: HTMLElement, agent: string): HTMLElement {
 }
 
 describe('the opened results tiles', () => {
-  it('shows each Agent with its record, Rating, interval and provisional mark', async () => {
+  it('shows each Agent with its record, Rating, interval, mark and cost per move', async () => {
     await openTile('ahead')
 
     const leaderboard = await screen.findByRole('table', { name: 'Leaderboard' })
-    const leader = nth(within(leaderboard).getAllByRole('row'), 1)
+    const rows = within(leaderboard).getAllByRole('row')
+    const [leader, second] = [nth(rows, 1), nth(rows, 2)]
     expect(within(leader).getByRole('rowheader')).toHaveTextContent(BLACK.name)
     expect(leader).toHaveTextContent('2–0–1')
     expect(leader).toHaveTextContent('1551 (1500–1676) provisional')
     expect(leader).toHaveTextContent('$0.0001')
+    expect(within(second).getByRole('rowheader')).toHaveTextContent(WHITE.name)
+    expect(second).toHaveTextContent('1–0–2')
+    expect(second).toHaveTextContent('1449 (1324–1500) provisional')
+    expect(second).toHaveTextContent('$0.0001')
   })
 
-  it('explains the Ratings in sentence case (§33.3)', async () => {
+  it('explains the Ratings in sentence case', async () => {
+    // Research design §33.3.
     await openTile('ahead')
 
     expect(
@@ -106,12 +115,17 @@ describe('the opened results tiles', () => {
   })
 
   it('sorts a lower-is-better column lowest first', async () => {
+    // The lower loss is the second row's, so that the sort has to move it up.
+    const [leader, second] = baselineResults.leaderboard
+    if (!leader || !second) throw new Error('no fixture rows')
+    serveResults({ leaderboard: [leader, { ...second, average_centipawn_loss: 100 }] })
     const user = await openTile('ahead')
     const leaderboard = await screen.findByRole('table', { name: 'Leaderboard' })
+    expect(agentOrder(leaderboard)).toEqual([BLACK.name, WHITE.name])
 
     await user.click(within(leaderboard).getByRole('button', { name: 'Avg centipawn loss' }))
 
-    expect(agentOrder(leaderboard)).toEqual([BLACK.name, WHITE.name])
+    expect(agentOrder(leaderboard)).toEqual([WHITE.name, BLACK.name])
     expect(
       within(leaderboard).getByRole('columnheader', { name: 'Avg centipawn loss' }),
     ).toHaveAttribute('aria-sort', 'ascending')
@@ -122,9 +136,18 @@ describe('the opened results tiles', () => {
 
     const chart = await graph('Move classes per agent')
     const legend = within(chart).getByRole('list', { name: 'Legend' })
-    for (const name of ['Great move !!', 'Best move ★', 'Blunder ??']) {
-      expect(within(legend).getByText(name)).toBeInTheDocument()
-    }
+    expect(
+      within(legend)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      'Great move !!',
+      'Best move ★',
+      'Good move',
+      'Inaccuracy ?!',
+      'Mistake ?',
+      'Blunder ??',
+    ])
   })
 
   it('pools all but the four most error-prone of six Agents as Other Agents', async () => {
@@ -132,27 +155,12 @@ describe('the opened results tiles', () => {
     if (!first) throw new Error('no fixture row')
     const six = [1, 2, 3, 4, 5, 6].map((n) => ({
       ...first,
-      agent: {
-        id: `00000000-0000-4000-8000-00000000090${String(n)}`,
-        name: `Agent ${String(n)}`,
-        model: 'gpt-test',
-        model_display_name: null,
-        model_short_name: null,
-      },
+      agent: offLineupAgent(n, 'gpt-test'),
       illegal_move_attempts_per_100_turns: n,
     }))
     const { harness_version } = nth(baseline.agents, 0)
-    server.use(
-      http.get('/api/experiments/:id', () =>
-        HttpResponse.json({
-          ...baseline,
-          agents: six.map(({ agent }) => ({ ...agent, harness_version })),
-        }),
-      ),
-      http.get('/api/experiments/:id/results', () =>
-        HttpResponse.json({ ...baselineResults, leaderboard: six, head_to_head: [] }),
-      ),
-    )
+    serveExperiment({ agents: six.map(({ agent }) => ({ ...agent, harness_version })) })
+    serveResults({ leaderboard: six, head_to_head: [] })
     await openTile('quality')
 
     const figure = await graph('Illegal move attempts by move number')
@@ -210,10 +218,7 @@ describe('the opened results tiles', () => {
         failing ? problem(503, 'no_database', 'No database.') : HttpResponse.json(baselineResults),
       ),
     )
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
-    onTestFinished(() => {
-      vi.useRealTimers()
-    })
+    fakePollTimers()
     await openTile('ahead')
     await screen.findByRole('alert')
 
@@ -225,16 +230,7 @@ describe('the opened results tiles', () => {
   })
 
   it('reads the results again when another Game has finished', async () => {
-    let finished = baseline.games.finished
-    server.use(
-      http.get('/api/experiments/:id', () =>
-        HttpResponse.json({ ...baseline, games: { ...baseline.games, finished } }),
-      ),
-    )
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
-    onTestFinished(() => {
-      vi.useRealTimers()
-    })
+    fakePollTimers()
     await openTile('ahead')
     await screen.findByRole('table', { name: 'Leaderboard' })
     const requests = recordRequests()
@@ -242,7 +238,7 @@ describe('the opened results tiles', () => {
 
     await act(() => vi.advanceTimersByTimeAsync(EXPERIMENT_POLL_MS))
     expect(requests).not.toContain(results)
-    finished += 1
+    serveExperiment({ games: { ...baseline.games, finished: baseline.games.finished + 1 } })
     await act(() => vi.advanceTimersByTimeAsync(EXPERIMENT_POLL_MS))
 
     await vi.waitFor(() => expect(requests).toContain(results))
@@ -250,19 +246,9 @@ describe('the opened results tiles', () => {
 
   describe('once the Experiment is idle', () => {
     function idleWith(gamesAwaitingEvaluation: number): void {
-      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
-      onTestFinished(() => {
-        vi.useRealTimers()
-      })
-      server.use(
-        http.get('/api/experiments/:id', () => HttpResponse.json({ ...baseline, status: 'idle' })),
-        http.get('/api/experiments/:id/results', () =>
-          HttpResponse.json({
-            ...baselineResults,
-            games_awaiting_evaluation: gamesAwaitingEvaluation,
-          }),
-        ),
-      )
+      fakePollTimers()
+      serveExperiment({ status: 'idle' })
+      serveResults({ games_awaiting_evaluation: gamesAwaitingEvaluation })
     }
 
     it('keeps re-reading the results while a finished Game awaits its evaluation', async () => {

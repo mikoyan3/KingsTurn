@@ -258,7 +258,8 @@ frontend/src/
                        downloads, #32) · resultsFormat.ts (how results are written) · countedScore.tsx (a match score that
                        counts to its new value, #225) · routineSteps.ts
                        (Tool sequences in plain words) · offeredTools.ts (the Tools each Agent was offered) · chartExport.ts (a chart as a light-theme SVG) ·
-                       chartDownload.ts (saving it as an SVG or PNG file)
+                       chartDownload.ts (saving it as an SVG or PNG file) · testHelpers.tsx (opening a
+                       screen and serving what it reads in the page tests)
     spending/          index.ts · SpendingPage (/spending: the global spend on a meter against the
                        global cap, by Experiment and by Model, #33, #262) · api.ts (useSpending) ·
                        components/ (SpendPanes: "By experiment" meters and "By model" bar rows)

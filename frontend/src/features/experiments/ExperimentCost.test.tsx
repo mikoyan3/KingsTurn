@@ -1,9 +1,9 @@
-import { QueryClient } from '@tanstack/react-query'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
 import { describe, expect, it } from 'vitest'
-import { App } from '@/app/App.tsx'
+import type { ExperimentCost } from './api.ts'
+import { openAt, serveExperiment } from './testHelpers.tsx'
 import { baseline, baselineGames } from '@/test/fixtures/experiments.ts'
 import { problem } from '@/test/fixtures/problems.ts'
 import { baselineCost } from '@/test/fixtures/spending.ts'
@@ -13,11 +13,15 @@ import { tableRows } from '@/test/tableRows.ts'
 
 // The default handlers (`@/test/server.ts`) serve `baselineCost` for `baseline`.
 async function openCost() {
-  window.history.pushState({}, '', `/experiments/${baseline.id}/cost`)
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(<App queryClient={queryClient} />)
+  const queryClient = openAt(`/experiments/${baseline.id}/cost`)
   await screen.findByRole('heading', { level: 2 })
   return queryClient
+}
+
+function serveCost(change: Partial<ExperimentCost>): void {
+  server.use(
+    http.get('/api/experiments/:id/cost', () => HttpResponse.json({ ...baselineCost, ...change })),
+  )
 }
 
 describe('the opened Cost tile', () => {
@@ -62,22 +66,25 @@ describe('the opened Cost tile', () => {
       ['Game 2', 'Queued', '$0.0000', '0', '—'],
       ['Game 3', 'Queued', '$0.0000', '0', '—'],
     ])
-    expect(screen.getByRole('link', { name: 'Game 1' })).toHaveAttribute(
+  })
+
+  it('links a Game of the breakdown to the Game viewer', async () => {
+    await openCost()
+
+    expect(await screen.findByRole('link', { name: 'Game 1' })).toHaveAttribute(
       'href',
       `/games/${nth(baselineGames, 0).id}`,
     )
   })
 
   it('names the Agents of each Game by display name and setup', async () => {
-    const named = {
-      ...baseline,
+    serveExperiment({
       agents: baseline.agents.map((agent) => ({
         ...agent,
         name: `${agent.model} · ${agent.harness_version.name}`,
         model_display_name: `Plain ${agent.model}`,
       })),
-    }
-    server.use(http.get('/api/experiments/:id', () => HttpResponse.json(named)))
+    })
     await openCost()
 
     const [first] = await tableRows('Cost by game')
@@ -87,28 +94,31 @@ describe('the opened Cost tile', () => {
     })
   })
 
-  it('sorts Games with an unknown cost per Move last, cheapest first too', async () => {
+  it('sorts Games by cost per Move, one with an unknown cost last either way', async () => {
+    // Play order differs from both sorted orders, so that a sort which does nothing fails.
+    serveCost({
+      games: [
+        { ...nth(baselineCost.games, 0), cost_per_move_usd: null },
+        { ...nth(baselineCost.games, 1), cost_per_move_usd: '0.0040' },
+        { ...nth(baselineCost.games, 2), cost_per_move_usd: '0.0080' },
+      ],
+    })
     await openCost()
     const user = userEvent.setup()
     const table = await screen.findByRole('table', { name: 'Cost by game' })
+    const header = within(table).getByRole('button', { name: /Cost per move/ })
+    const costs = async () => (await tableRows('Cost by game')).map((row) => row['Cost per move'])
+    expect(await costs()).toEqual(['—', '$0.0040', '$0.0080'])
 
-    // The first click sorts most expensive first; the second, cheapest first.
-    await user.click(within(table).getByRole('button', { name: /Cost per move/ }))
-    await user.click(within(table).getByRole('button', { name: /Cost per move/ }))
+    await user.click(header)
+    expect(await costs()).toEqual(['$0.0080', '$0.0040', '—'])
 
-    expect((await tableRows('Cost by game')).map((row) => row['Cost per move'])).toEqual([
-      '$0.0053',
-      '—',
-      '—',
-    ])
+    await user.click(header)
+    expect(await costs()).toEqual(['$0.0040', '$0.0080', '—'])
   })
 
   it('says when model calls had no price, so the cost per Move is unknown', async () => {
-    server.use(
-      http.get('/api/experiments/:id/cost', () =>
-        HttpResponse.json({ ...baselineCost, unpriced_model_calls: 2, cost_per_move_usd: null }),
-      ),
-    )
+    serveCost({ unpriced_model_calls: 2, cost_per_move_usd: null })
     await openCost()
 
     expect(
@@ -118,11 +128,7 @@ describe('the opened Cost tile', () => {
   })
 
   it('says it in the singular for one model call without a price', async () => {
-    server.use(
-      http.get('/api/experiments/:id/cost', () =>
-        HttpResponse.json({ ...baselineCost, unpriced_model_calls: 1, cost_per_move_usd: null }),
-      ),
-    )
+    serveCost({ unpriced_model_calls: 1, cost_per_move_usd: null })
     await openCost()
 
     expect(
@@ -154,12 +160,8 @@ describe('when the Experiment stops being active', () => {
 
     // The last Game has ended: its final Turns are stored and the Experiment is idle. Only the
     // Experiment is read again here, as when its poll comes just before the cost's would have.
-    server.use(
-      http.get('/api/experiments/:id', () => HttpResponse.json({ ...baseline, status: 'idle' })),
-      http.get('/api/experiments/:id/cost', () =>
-        HttpResponse.json({ ...baselineCost, spend_usd: '0.5000000000' }),
-      ),
-    )
+    serveExperiment({ status: 'idle' })
+    serveCost({ spend_usd: '0.5000000000' })
     await act(() =>
       queryClient.refetchQueries({ queryKey: ['experiments', baseline.id], exact: true }),
     )
