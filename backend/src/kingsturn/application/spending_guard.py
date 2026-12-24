@@ -18,7 +18,7 @@ from kingsturn.application.ports.games import (
     SpendRepository,
 )
 from kingsturn.domain.games import GameSeats
-from kingsturn.domain.pricing import CURRENT_PRICE_TABLE, PriceTable, total_cost
+from kingsturn.domain.pricing import CURRENT_PRICE_TABLE, total_cost
 from kingsturn.domain.spending import check_spending_caps, estimate_game_cost
 
 
@@ -66,13 +66,11 @@ class SpendingGuard:
         configuration: ConfigurationRepository,
         *,
         global_cap_usd: Decimal,
-        price_table: PriceTable = CURRENT_PRICE_TABLE,
     ) -> None:
         self._queue = queue
         self._spend = spend
         self._configuration = configuration
         self._global_cap_usd = global_cap_usd
-        self._price_table = price_table
 
     def held_reason(self) -> str | None:
         """Why the next queued Game must not start, or ``None`` if it may (or none is queued).
@@ -98,14 +96,14 @@ class SpendingGuard:
                 seats.white,
                 seats.black,
                 measured_cost_per_turn=measured,
-                price_table=self._price_table,
+                price_table=CURRENT_PRICE_TABLE,
             )
             for seats in planned
         ]
         return SpendEstimate(
             games=len(planned),
             estimate_usd=total_cost(costs),
-            price_table_version=self._price_table.version,
+            price_table_version=CURRENT_PRICE_TABLE.version,
             experiment_spend_usd=self._spend.spend_usd(experiment.id),
             experiment_cap_usd=experiment.spending_cap_usd,
             global_spend_usd=self._spend.spend_usd(),
@@ -135,7 +133,7 @@ class SpendingGuard:
                 seats.white,
                 seats.black,
                 measured_cost_per_turn=measured,
-                price_table=self._price_table,
+                price_table=CURRENT_PRICE_TABLE,
             ),
             experiment_spend=self._spend.spend_usd(seats.experiment_id),
             experiment_cap=experiment.spending_cap_usd,

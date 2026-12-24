@@ -8,7 +8,8 @@ Besides ``submit_move``, the Observe Tools (``get_board``, ``get_legal_moves``,
 ``get_move_history``, ``get_game_state``) and Calculate Tools (``try_move``, ``get_square_info``)
 are valid calls that change nothing about the Turn. Their output follows the giveaway rule
 (ADR-0009): it is computed from the rules of chess and the current Game only, never by an engine.
-Their exact text is part of the Tool set version (docs/thesis/experiments.md).
+Their exact text is part of the Tool set version (docs/thesis/experiments.md), so all of it is
+written in this one module.
 """
 
 import json
@@ -56,7 +57,7 @@ async def run_tool_call(session: ToolSession, name: str, raw_arguments: str) -> 
 
 
 def _malformed(reason: str) -> MalformedToolCall:
-    return MalformedToolCall(result=f"{MALFORMED}{reason}", reason=reason)
+    return MalformedToolCall(result=f"{MALFORMED}{reason}")
 
 
 def _json_object(text: str) -> JsonObject | None:
@@ -81,11 +82,7 @@ class BoardTurnTools:
         try:
             chosen = read_move(self._board, move)
         except MoveRejected as rejected:
-            return IllegalMoveAttempt(
-                result=f"Illegal move: {rejected.reason}",
-                reason=rejected.reason,
-                kind=rejected.kind,
-            )
+            return IllegalMoveAttempt(result=f"Illegal move: {rejected.reason}", kind=rejected.kind)
         san = self._board.san(chosen.move)
         return AcceptedMove(
             result=f"Move accepted: {san}.",

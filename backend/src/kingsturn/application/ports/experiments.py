@@ -89,7 +89,8 @@ class ExperimentRepository(Protocol):
 
         A pair that already has an Agent reuses it; a new pair creates exactly one, named by
         ``domain.harness.agent_name``. All of it is one transaction. Raises
-        ``ExperimentNameTaken`` and ``UnknownHarnessVersion``.
+        ``ExperimentNameTaken``, ``UnknownHarnessVersion``, and ``InvalidExperiment`` if a new
+        Agent's name would be too long.
         """
         ...
 
@@ -97,7 +98,8 @@ class ExperimentRepository(Protocol):
         """The Agents these pairs would be played by, storing nothing: each pair's Agent if it
         has one, else an unsaved Agent with a fresh id and the name it would be given.
 
-        Raises ``UnknownHarnessVersion``.
+        Raises ``UnknownHarnessVersion``, and ``InvalidExperiment`` if a new Agent's name would be
+        too long.
         """
         ...
 

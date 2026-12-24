@@ -6,6 +6,7 @@ accepted or a Turn budget limit is reached (a Forfeit). Provider failures are re
 ``ModelClient``; one that still fails aborts the Turn without charging the Agent. So does any other
 error raised while the Turn is played (a KingsTurn bug, a tool server fault): it is logged and
 stored as an ``internal_error`` event on the Turn, keeping the trace up to that point (#54).
+The Turn's rules and the conversation they drive change together, so both stay in this module.
 
 Under the ``text`` Tool-call protocol (#24, ADR-0007) no function definitions are sent: the Tools
 are described after the system prompt, generation stops at ``</tool_call>``, and the one block of
@@ -139,9 +140,9 @@ class _Turn:
         self._model_client = model_client
         self._price_table = price_table
         self._on_progress = on_progress
-        self._text = agent.harness.tool_call_protocol is ToolCallProtocol.TEXT
+        self._is_text_protocol = agent.harness.tool_call_protocol is ToolCallProtocol.TEXT
         system_prompt = system_prompt_of(agent.harness)
-        if self._text:
+        if self._is_text_protocol:
             system_prompt = text_system_prompt(system_prompt, session.functions)
         self._messages: list[Message] = [
             SystemMessage(system_prompt),
@@ -162,11 +163,11 @@ class _Turn:
         request = ModelRequest(
             model=self._agent.model,
             messages=tuple(self._messages),
-            functions=() if self._text else self._session.functions,
+            functions=() if self._is_text_protocol else self._session.functions,
             temperature=self._harness.temperature,
             reasoning_effort=self._harness.reasoning_effort,
             max_output_tokens=self._budget.max_output_tokens,
-            stop=STOP_SEQUENCES if self._text else (),
+            stop=STOP_SEQUENCES if self._is_text_protocol else (),
             seed=self._seed,
         )
         try:
@@ -175,7 +176,7 @@ class _Turn:
             self._store(record_model_call(sequence, request.model, failure, self._price_table))
             return
         self._store(record_model_call(sequence, request.model, response, self._price_table))
-        if self._text:
+        if self._is_text_protocol:
             await self._text_reply(response, sequence)
             return
         if response.content or response.tool_calls:
@@ -221,7 +222,7 @@ class _Turn:
                 await self._tool_call(ToolCall(call_id, name, arguments), sequence)
             case MalformedBlock(name=name, body=body, reason=reason):
                 # Never reaches a Tool; stored with the raw block as its arguments.
-                malformed = MalformedToolCall(result=f"{MALFORMED}{reason}", reason=reason)
+                malformed = MalformedToolCall(result=f"{MALFORMED}{reason}")
                 self._apply(ToolCall(call_id, name, body), sequence, malformed)
 
     async def _tool_call(self, call: ToolCall, model_call_sequence: int) -> None:
@@ -251,7 +252,7 @@ class _Turn:
             self._forfeit(ForfeitReason.MALFORMED_TOOL_CALL_LIMIT)
 
     def _result_message(self, call: ToolCall, result: str) -> Message:
-        if self._text:
+        if self._is_text_protocol:
             return UserMessage(tool_result_message(result))
         return ToolResultMessage(call_id=call.id, content=result)
 

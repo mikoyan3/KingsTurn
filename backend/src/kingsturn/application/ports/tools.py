@@ -91,5 +91,8 @@ class ToolServer(Protocol):
         self, tools: TurnTools, names: Sequence[str]
     ) -> AbstractAsyncContextManager[ToolSession]:
         """A session for one Turn over ``tools``, exposing the Tools in ``names`` in that order;
-        closed when the Turn ends."""
+        closed when the Turn ends.
+
+        Raises ``ValueError``, on entering it, for a name that is not in ``tool_names``.
+        """
         ...

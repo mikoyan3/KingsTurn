@@ -98,12 +98,14 @@ class JudgedMove:
 class ResultsInputs:
     """Everything an Experiment's results are computed from.
 
-    ``games`` are the finished Games in queue order. ``play`` has an entry for each Agent with a
-    Turn in them; ``move_quality`` for each Agent with a judged Move in the oldest Evaluation set of
-    each finished Game (decided 2026-12-09, #31: every Game is judged under the settings the worker
-    used, Referee settings v1). ``games_awaiting_evaluation`` counts the finished Games with no
-    Evaluation set yet: the worker evaluates a Game just after it finishes. ``judged_moves`` are the
-    same judged Moves one by one, for the per-phase Accuracy (#32).
+    ``agents`` are the Experiment's Agents, plus any other Agent that played one of ``games``:
+    every player of a Game is rated. ``games`` are the finished Games in queue order. ``play`` has
+    an entry for each Agent with a Turn in them; ``move_quality`` for each Agent with a judged Move
+    in the oldest Evaluation set of each finished Game (decided 2026-12-09, #31: every Game is
+    judged under the settings the worker used, Referee settings v1).
+    ``games_awaiting_evaluation`` counts the finished Games with no Evaluation set yet: the worker
+    evaluates a Game just after it finishes. ``judged_moves`` are the same judged Moves one by one,
+    for the per-phase Accuracy (#32).
     """
 
     agents: tuple[ExperimentAgent, ...]

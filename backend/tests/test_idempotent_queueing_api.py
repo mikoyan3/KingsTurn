@@ -15,8 +15,11 @@ import pytest
 
 from app_client import AppClient, app_client, queue_status, seeded
 from fakes import FakeModelClient
+from kingsturn.adapters.http.games import StartGameRequest
+from kingsturn.adapters.http.queue import QueueGamePairsRequest
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.seed import seed_slice_one
+from kingsturn.application.ports.json_value import JsonObject, JsonValue
 
 Answer = tuple[int, dict[str, Any]]
 """A response's status code and JSON body."""
@@ -46,14 +49,32 @@ def post_game(api: AppClient, key: str, body: dict[str, Any]) -> Answer:
     return response.status_code, response.json()
 
 
-def post_pairs(api: AppClient, key: str, pairs: int = 1) -> Answer:
-    experiment = seeded(api)
+def send_pairs(api: AppClient, experiment_id: str, key: str, body: JsonObject) -> Answer:
     response = api.post(
-        f"/api/experiments/{experiment['id']}/game-pairs",
-        json={"pairs": pairs},
+        f"/api/experiments/{experiment_id}/game-pairs",
+        json=body,
         headers={"Idempotency-Key": key},
     )
     return response.status_code, response.json()
+
+
+def post_pairs(api: AppClient, key: str, pairs: int = 1) -> Answer:
+    return send_pairs(api, seeded(api)["id"], key, {"pairs": pairs})
+
+
+def another_experiment(api: AppClient) -> str:
+    """The id of a second Experiment with the seeded one's Agents.
+
+    ``seeded`` cannot tell the two apart, so read what it gives before calling this.
+    """
+    agents = [
+        {"model": agent["model"], "harness_version_id": agent["harness_version"]["id"]}
+        for agent in seeded(api)["agents"]
+    ]
+    response = api.post("/api/experiments", json={"name": "Same Agents", "agents": agents})
+    assert response.status_code == 201, response.text
+    experiment_id: str = response.json()["id"]
+    return experiment_id
 
 
 def test_the_same_key_twice_queues_one_game_and_answers_the_first_response(
@@ -100,6 +121,45 @@ def test_a_key_sent_again_with_another_request_is_refused_and_queues_nothing(
 
     assert (status, problem["code"]) == (422, "idempotency_key_reused")
     assert queue_status(api)["queued"] == 2  # only the first request's pair
+
+
+# The fingerprint is built from fields listed by hand (``application/game_queue.py``). The next two
+# tests take their fields from the request models, so a new field fails until it is part of it.
+@pytest.mark.parametrize("field", sorted(StartGameRequest.model_fields))
+def test_a_key_sent_again_with_one_field_of_a_game_changed_is_refused(
+    api: AppClient, field: str
+) -> None:
+    body = game_body(api)
+    assert post_game(api, "one-click", body)[0] == 201
+    changes = {
+        "experiment_id": another_experiment(api),
+        "white_agent_id": body["black_agent_id"],
+        "black_agent_id": body["white_agent_id"],
+    }
+
+    status, problem = post_game(api, "one-click", body | {field: changes[field]})
+
+    assert (status, problem.get("code")) == (422, "idempotency_key_reused"), problem
+
+
+@pytest.mark.parametrize("field", ["experiment_id", *sorted(QueueGamePairsRequest.model_fields)])
+def test_a_key_sent_again_with_one_part_of_a_game_pairs_request_changed_is_refused(
+    api: AppClient, field: str
+) -> None:
+    experiment = seeded(api)
+    assert send_pairs(api, experiment["id"], "one-click", {"pairs": 1})[0] == 201
+    changes: dict[str, JsonValue] = {
+        "experiment_id": another_experiment(api),
+        "pairs": 2,
+        "agent_ids": [agent["id"] for agent in experiment["agents"]],
+    }
+    request: dict[str, JsonValue] = {"experiment_id": experiment["id"], "pairs": 1}
+    request[field] = changes[field]
+    experiment_id = str(request.pop("experiment_id"))
+
+    status, problem = send_pairs(api, experiment_id, "one-click", request)
+
+    assert (status, problem.get("code")) == (422, "idempotency_key_reused"), problem
 
 
 def test_a_key_used_for_game_pairs_is_refused_for_a_single_game(api: AppClient) -> None:

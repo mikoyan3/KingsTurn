@@ -150,7 +150,8 @@ class QueueStatus:
 class GameRepository(Protocol):
     """Stores a Game through its life: queued, running (one Turn at a time), finished or aborted.
 
-    Only the Game lifecycle module (``application/game_lifecycle.py``) calls the writes below.
+    ``application/game_queue.py`` queues Games; every other write below is called only by the Game
+    lifecycle module (``application/game_lifecycle.py``).
     """
 
     def queue_games(
@@ -192,9 +193,10 @@ class GameRepository(Protocol):
     def save_turn_in_progress(self, game_id: UUID, turn: TurnRecord) -> None:
         """Replace the stored view of the Turn being played with ``turn`` as it stands (#123).
 
-        What ``read_game`` serves as the Turn in progress. ``add_turn`` and ``close_game`` remove
-        it in their own transaction. Does nothing if the Game is not ``running``: the view only
-        serves a reader, and the next ``add_turn`` reports the closed Game.
+        What ``read_game`` serves as the Turn in progress; ``running_games`` hands the stale-Game
+        sweep the whole record (#131). ``add_turn`` and ``close_game`` remove it in their own
+        transaction. Does nothing if the Game is not ``running``: the next ``add_turn`` reports the
+        closed Game.
         """
         ...
 
@@ -221,7 +223,7 @@ class GameRepository(Protocol):
     def game_status(self, game_id: UUID) -> GameStatus | None:
         """The Game's status, or ``None`` if there is no such Game.
 
-        The light existence check (audit API-4): it reads no Turn, unlike ``read_game``.
+        The light existence check: it reads no Turn, unlike ``read_game``.
         """
         ...
 

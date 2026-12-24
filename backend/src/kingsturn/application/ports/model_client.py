@@ -164,7 +164,6 @@ class ProviderUnavailable(ModelCallFailure):
         status_code: int | None = None,
         retry_after_seconds: float | None = None,
         latency_ms: int = 0,
-        quota_exhausted: bool = False,
         raw_request: str | None = None,
         raw_response: str | None = None,
         possibly_billed: bool = False,
@@ -176,8 +175,8 @@ class ProviderUnavailable(ModelCallFailure):
         self.raw_request = raw_request
         self.raw_response = raw_response
         self.possibly_billed = possibly_billed
-        # The Provider asked for a wait longer than the client is willing to make.
-        self.quota_exhausted = quota_exhausted
+        # Set by the client when the Provider asked for a wait longer than it is willing to make.
+        self.quota_exhausted = False
         # Earlier failed attempts of the same call, filled in when the client gives up.
         self.earlier_failures: tuple[TransientFailure, ...] = ()
         self.retries = 0

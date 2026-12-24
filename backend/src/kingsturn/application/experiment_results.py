@@ -178,9 +178,9 @@ def _pairing_records(games: list[ScoredGame]) -> dict[tuple[UUID, UUID], Record]
 def _overall(agent_id: UUID, pairings: Mapping[tuple[UUID, UUID], Record]) -> Record:
     mine = [record for (agent, _), record in pairings.items() if agent == agent_id]
     return Record(
-        wins=sum(r.wins for r in mine),
-        draws=sum(r.draws for r in mine),
-        losses=sum(r.losses for r in mine),
+        wins=sum(record.wins for record in mine),
+        draws=sum(record.draws for record in mine),
+        losses=sum(record.losses for record in mine),
     )
 
 

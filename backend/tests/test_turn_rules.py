@@ -326,8 +326,10 @@ def test_a_call_to_an_unknown_tool_is_malformed_names_the_tools_offered_and_runs
 
     outcome = classify(session, "get_board", "{}")
 
-    reason = "there is no tool named get_board. Available tools: submit_move."
-    assert outcome == MalformedToolCall(result=f"Malformed tool call: {reason}", reason=reason)
+    assert outcome == MalformedToolCall(
+        result="Malformed tool call: there is no tool named get_board. "
+        "Available tools: submit_move."
+    )
     assert session.calls == []
 
 
@@ -339,8 +341,9 @@ def test_arguments_that_are_not_a_json_object_are_malformed_and_nothing_runs(
 
     outcome = classify(session, "submit_move", raw_arguments)
 
-    reason = "the arguments are not a JSON object."
-    assert outcome == MalformedToolCall(result=f"Malformed tool call: {reason}", reason=reason)
+    assert outcome == MalformedToolCall(
+        result="Malformed tool call: the arguments are not a JSON object."
+    )
     assert session.calls == []
 
 
@@ -350,8 +353,7 @@ def test_a_call_the_server_refuses_is_malformed_and_keeps_the_servers_text() -> 
     outcome = classify(session, "submit_move", "{}")
 
     assert outcome == MalformedToolCall(
-        result="Malformed tool call: Missing required argument 'move'",
-        reason="Missing required argument 'move'",
+        result="Malformed tool call: Missing required argument 'move'"
     )
 
 
