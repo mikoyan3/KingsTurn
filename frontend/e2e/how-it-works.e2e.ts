@@ -184,7 +184,7 @@ const QUEEN_LABEL = 'Queen The model Runs in Microsoft Foundry, deployment gpt-4
  */
 async function middleOfFreeArea(page: Page): Promise<number[]> {
   const pixels = await pixelsOf(page, { x: 884, y: 307, width: 120, height: 240 })
-  // The relative luminance's weights of red, green and blue (Rec. 709).
+  // The weights of red, green and blue in the Rec. 709 luma.
   return pixels.map(
     (rgb) => 0.2126 * (rgb >> 16) + 0.7152 * ((rgb >> 8) & 0xff) + 0.0722 * (rgb & 0xff),
   )

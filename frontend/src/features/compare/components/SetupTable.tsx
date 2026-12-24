@@ -67,7 +67,7 @@ export function SetupTable({
           </tbody>
           <TechnicalToggle
             columns={choices.length + 1}
-            differing={technicalCount}
+            differingCount={technicalCount}
             open={open}
             controls={technicalId}
             onToggle={() => {
@@ -90,13 +90,13 @@ export function SetupTable({
 /** The row that opens and closes "Technical details", saying how many of its settings differ. */
 function TechnicalToggle({
   columns,
-  differing,
+  differingCount,
   open,
   controls,
   onToggle,
 }: Readonly<{
   columns: number
-  differing: number
+  differingCount: number
   open: boolean
   controls: string
   onToggle: () => void
@@ -120,7 +120,8 @@ function TechnicalToggle({
               )}
             />
             Technical details
-            {differing > 0 && `, ${String(differing)} ${differing === 1 ? 'differs' : 'differ'}`}
+            {differingCount > 0 &&
+              `, ${String(differingCount)} ${differingCount === 1 ? 'differs' : 'differ'}`}
           </button>
         </td>
       </tr>
