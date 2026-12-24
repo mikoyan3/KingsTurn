@@ -1,7 +1,7 @@
 """Tool calls whose arguments Python's ``json`` cannot turn into a usable value (#350).
 
 They are the Model's mistake, so they are Malformed tool calls (ADR-0007): counted, answered and
-followed by another try. Before, each aborted the Game as KingsTurn's own ``internal_error``.
+followed by another try, where the Game was aborted as KingsTurn's own ``internal_error``.
 """
 
 import asyncio
@@ -86,7 +86,7 @@ def test_a_whole_emoji_written_as_two_escapes_is_text_like_any_other() -> None:
     assert turn.note_written == "\N{GRINNING FACE}"
 
 
-@pytest.mark.parametrize("depth", [1, 63, 64, 99, 100, 900, 5_000])
+@pytest.mark.parametrize("depth", [1, 100, 900, 5_000])
 def test_nested_arguments_of_any_depth_never_abort_the_turn(depth: int) -> None:
     arguments = '{"move": ' + "[" * depth + "]" * depth + "}"
 
@@ -99,12 +99,33 @@ def test_nested_arguments_of_any_depth_never_abort_the_turn(depth: int) -> None:
     assert (turn.outcome, turn.malformed_tool_calls) == (TurnOutcome.MOVE, 1)
 
 
-def test_arguments_nested_a_few_levels_get_the_servers_own_refusal() -> None:
-    nested = ToolCall(id="call_1", name=SUBMIT_MOVE, arguments='{"move": [["e4"]]}')
+@pytest.mark.parametrize("protocol", ToolCallProtocol)
+@pytest.mark.parametrize(
+    ("lists", "refusal"),
+    [
+        pytest.param(98, "Input should be a valid string", id="deepest-the-server-reads"),
+        pytest.param(99, "the arguments are not a JSON object.", id="one-level-deeper"),
+    ],
+)
+def test_the_server_refuses_nested_arguments_itself_as_deep_as_it_can_read_them(
+    protocol: ToolCallProtocol, lists: int, refusal: str
+) -> None:
+    arguments = '{"move": ' + "[" * lists + "]" * lists + "}"
+    replies = {
+        ToolCallProtocol.NATIVE: (
+            Reply(tool_calls=(ToolCall(id="call_1", name=SUBMIT_MOVE, arguments=arguments),)),
+            submit_move("e4"),
+        ),
+        ToolCallProtocol.TEXT: (
+            Reply(content=f'<tool_call>{{"name": "submit_move", "arguments": {arguments}}}'),
+            Reply(content='<tool_call>{"name": "submit_move", "arguments": {"move": "e4"}}'),
+        ),
+    }
 
-    turn = play(ToolCallProtocol.NATIVE, Reply(tool_calls=(nested,)), submit_move("e4"))
+    turn = play(protocol, *replies[protocol])
 
-    assert "valid string" in turn.tool_calls[0].result
+    assert refusal in turn.tool_calls[0].result
+    assert (turn.outcome, turn.malformed_tool_calls) == (TurnOutcome.MOVE, 1)
 
 
 @pytest.mark.parametrize("protocol", ToolCallProtocol)

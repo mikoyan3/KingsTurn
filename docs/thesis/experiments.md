@@ -645,9 +645,10 @@ A reply cut off at the output-token limit, or one without a tool call, is a mode
 the Agent gets the reminder message and the Turn goes on. Model calls that fail for good are not counted;
 they abort the Game (ADR-0016). Malformed tool calls are: an unknown tool name, arguments that are not a
 JSON object, or arguments the MCP server rejects against the tool's schema. Since #350 "not a JSON object"
-includes JSON that KingsTurn cannot use: an integer of more than 4,300 digits, more than 64 nested levels, or half
-of a surrogate pair (`"\ud83d"` alone). Before, each of these aborted the Game as an `internal_error`; the texts a
-Model receives did not change (under `text`: `the tool call block is not valid JSON.`). The Agent is told
+includes JSON that KingsTurn cannot use: an integer of more than 4,300 digits, 100 or more nested levels, or half
+of a surrogate pair (`"\ud83d"` alone). Before, these aborted the Game as an `internal_error`. One case was accepted
+before: a move with half a surrogate pair in an argument the Tool does not have. No text was added or reworded
+(under `text` a block that cannot be read gets `the tool call block is not valid JSON.`). The Agent is told
 `Malformed tool call: …` with the reason. Tool calls that come after an accepted move in the same reply
 are recorded as `skipped` and not run.
 

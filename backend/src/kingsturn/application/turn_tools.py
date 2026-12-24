@@ -29,12 +29,15 @@ from kingsturn.application.tool_call_outcome import (
 from kingsturn.domain.board_facts import Attacker, attackers, material, occurrences
 from kingsturn.domain.chess_rules import MoveRejected, Termination, game_outcome, read_move
 from kingsturn.domain.harness import TurnBudget
-from kingsturn.domain.model_json import UnusableJson, read_model_json
+from kingsturn.domain.model_json import UnusableJson, is_nested_deeper_than, read_model_json
 from kingsturn.domain.opening_book import OpeningBook
 from kingsturn.domain.sides import side_name
 
 MALFORMED = "Malformed tool call: "
 NOTE_SHOWN = "It will be shown in your next turn message."
+MAX_ARGUMENT_NESTING = 99
+"""The deepest a call's arguments may nest, their own object included. From 100 levels on the MCP
+library fails on the call instead of refusing it, which aborted the Game (#350)."""
 
 
 async def run_tool_call(session: ToolSession, name: str, raw_arguments: str) -> ToolCallOutcome:
@@ -65,7 +68,9 @@ def _json_object(text: str) -> JsonObject | None:
         value = read_model_json(text)
     except UnusableJson:
         return None
-    return value if isinstance(value, dict) else None
+    if not isinstance(value, dict) or is_nested_deeper_than(MAX_ARGUMENT_NESTING, value):
+        return None
+    return value
 
 
 class BoardTurnTools:
