@@ -131,6 +131,29 @@ and compared with the Game, which the docstring now says.
 
 ---
 
+## 2026-12-24 — The Game screens read against the standards (#335)
+
+**Built:** 39 files of the Game viewer and the live board. The viewer was one component of 268 lines with eight pieces of
+state; it is a page now that puts together a scoreboard, two `SidePanel`s, a `PlaybackDock` and `GameDetails`, and the
+Referee's choices live in one hook (`useRefereeView`).
+
+**Why this way:** the split follows what changes together. The dock owns whether the strip or the verdict is shown, the
+details own what is open in the drawer, and the page keeps only what both sides need: the Turn in focus and who is thinking.
+
+**Surprises / problems:**
+
+- **Two lists of the marked move classes** were written by hand in two components, and a third stood in the results. The list
+  is now the classes that have a symbol, so a new class cannot be missing from one of them.
+- **A test's name said the opposite of its body:** "says how far behind the real game the viewer is" checked for "Live".
+- **The largest test file held three subjects.** It is split by them, and the six copies of its preload are one helper.
+
+**How it was checked:** 102 pictures of every screen in both themes and three window sizes, all the same as on `main`.
+
+**AI-assisted development notes:** Claude Sonnet 5.6 read and fixed the area, Opus 5.6 reviewed it. The standards review
+found one MUST rule broken in the new lines (GEN-2, two names that said the wrong thing).
+
+---
+
 ## 2026-12-24 — Compare, Home, Models, Queue, Spending and the browser tests read against the standards (#333)
 
 **Built:** 39 files, 4,402 lines. Compare's limits ("2 to 4") are written once and its texts are made from them, a few names
@@ -259,7 +282,6 @@ both can be found by a tool. TS-10 went from SHOULD to MUST, since only three pl
 MUST rule broken, TS-3, in five places. Screens were compared with `main` pixel by pixel, in both themes.
 
 **Open questions:** none.
-## 2026-12-24 — The domain read against the standards (#325)
 ## 2026-12-23 — The domain read against the standards (#325)
 
 **Built:** the domain and its tests, 41 files, 4,901 lines, each read in full for the codebase review (#322). The two long
