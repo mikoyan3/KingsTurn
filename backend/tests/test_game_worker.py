@@ -29,24 +29,12 @@ from kingsturn.domain.move_quality import EngineLine
 from kingsturn.domain.referee import RefereeSettings
 from kingsturn.domain.turns import TurnRecord
 from known_games import FOOLS_MATE, FOOLS_MATE_LINES
-from seeded_worker import (
-    Seeded,
-    Ticks,
-    cancel_when_idle,
-    running_game_after_f3_e5,
-    running_game_after_moves,
-)
+from seeded_worker import Seeded, Ticks, running_game_after_f3_e5, running_game_after_moves
 
 
-@pytest.fixture
-def now() -> Ticks:
-    """A fresh clock for each test."""
-    return Ticks()
-
-
-@pytest.fixture
-def seeded(now: Ticks) -> Seeded:
-    return Seeded(now)
+async def cancel_when_idle(_: float) -> None:
+    """A worker's ``sleep`` that ends ``run_forever``: reached only once nothing is queued."""
+    raise asyncio.CancelledError
 
 
 # --- the worker ----------------------------------------------------------------------------------
@@ -117,15 +105,16 @@ def test_stop_after_current_finishes_the_running_game_and_leaves_the_rest_queued
     assert (seeded.status_of(first), seeded.status_of(second)) == ("finished", "queued")
 
 
-def test_a_resumed_queue_is_played_again(seeded: Seeded) -> None:
-    game_id = seeded.queue()
-    worker = seeded.worker(FakeModelClient(submit_move(m) for m in FOOLS_MATE))
-    seeded.games.stop_after_current()
+def test_a_game_left_queued_by_a_stop_is_played_once_the_queue_is_resumed(seeded: Seeded) -> None:
+    first, second = seeded.queue(), seeded.queue()
+    model = FakeModelClient(submit_move(m) for m in FOOLS_MATE * 2)
+    worker = seeded.worker(StopsTheQueueOnItsFirstCall(seeded.games, model))
+    assert asyncio.run(worker.run_once()) == first
     assert asyncio.run(worker.run_once()) is None
 
     seeded.games.resume()
 
-    assert asyncio.run(worker.run_once()) == game_id
+    assert asyncio.run(worker.run_once()) == second
 
 
 class QueuedRightAfterTheCheck(InMemoryGameRepository):

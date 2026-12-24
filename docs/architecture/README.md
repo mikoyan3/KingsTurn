@@ -1019,8 +1019,7 @@ fake Model client. Nothing in the Agent loop, the Game runner or the HTTP adapte
   Game runner and worker lifecycle on an in-memory `GameRepository` (`in_memory_games.py`, test
   support) with no database (`test_game_runner.py`, `test_game_worker.py`, and for the stale-Game
   sweep `test_sweep_aborts_orphaned_games.py` and `test_sweep_finishes_decided_games.py`); the Game
-  repository port
-  as one contract suite that runs against both that in-memory adapter and PostgreSQL
+  repository port as one contract suite that runs against both that in-memory adapter and PostgreSQL
   (`test_game_repository_contract.py`), with the PostgreSQL-only guarantees (SKIP LOCKED claims, the
   row lock against a sweep) in `test_game_repository_postgres.py`. The Game read model is round-tripped
   there field family by field family (`test_game_repository_contract.py`, on both adapters) and its
@@ -1038,7 +1037,9 @@ fake Model client. Nothing in the Agent loop, the Game runner or the HTTP adapte
   `played_experiment.py` (the seeded Experiment's three known Games or one Fool's mate, played and
   evaluated),
   `trace_records.py` (typed builders of trace records), `tool_turns.py` (one Turn through a Tool
-  set), `clocks.py`, `game_seats.py` and `in_memory_games.py`; a contract suite every `ModelClient`
+  set), `clocks.py`, `game_seats.py`, `in_memory_games.py`, `in_memory_configuration.py` (the v1
+  Experiment as a `ConfigurationRepository`) and `seeded_worker.py` (that Experiment on the
+  in-memory Games, with its clock and Game worker); a contract suite every `ModelClient`
   must pass (`test_model_client_contract.py`), hypothesis property tests for the chess rules
   (derandomised in CI) and golden PGNs in `tests/fixtures/pgn/`. No backend test sleeps: the app
   builder wires a poll counter into the Game worker (`worker_polls.Polls`, as

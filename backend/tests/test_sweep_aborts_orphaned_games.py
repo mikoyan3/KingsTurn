@@ -33,22 +33,10 @@ from kingsturn.domain.turns import (
 from known_games import FOOLS_MATE, fen_after
 from seeded_worker import (
     Seeded,
-    Ticks,
     create_running,
     running_game_after_f3_e5,
     running_game_after_moves,
 )
-
-
-@pytest.fixture
-def now() -> Ticks:
-    """A fresh clock for each test."""
-    return Ticks()
-
-
-@pytest.fixture
-def seeded(now: Ticks) -> Seeded:
-    return Seeded(now)
 
 
 def _sweep_log_records(caplog: pytest.LogCaptureFixture, game_id: UUID) -> list[logging.LogRecord]:

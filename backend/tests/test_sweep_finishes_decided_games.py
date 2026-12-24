@@ -15,26 +15,38 @@ from in_memory_games import InMemoryGameRepository
 from kingsturn.application.game_lifecycle import GameLifecycle
 from kingsturn.application.game_read_model import GameReadModel
 from kingsturn.application.ports.games import RunningGame
-from known_games import FOOLS_MATE
+from kingsturn.domain.turns import ForfeitReason, TurnOutcome, TurnRecord
+from known_games import FOOLS_MATE, fen_after
 from seeded_worker import (
     Seeded,
     Ticks,
     create_running,
-    ending_of,
+    running_game_after_f3_e5,
     running_game_after_moves,
-    stored_forfeit_after_f3_e5,
 )
 
 
-@pytest.fixture
-def now() -> Ticks:
-    """A fresh clock for each test."""
-    return Ticks()
+def stored_forfeit_after_f3_e5(seeded: Seeded) -> UUID:
+    """A Game left running after a stored Forfeit by White at ply 3 (#100)."""
+    game_id = running_game_after_f3_e5(seeded)
+    seeded.games.add_turn(
+        game_id,
+        TurnRecord(
+            ply=3,
+            color="white",
+            agent_id=seeded.white.id,
+            fen_before=fen_after("f2f3", "e7e5"),
+            turn_message="your move",
+            outcome=TurnOutcome.FORFEIT,
+            forfeit_reason=ForfeitReason.MODEL_CALL_LIMIT,
+        ),
+    )
+    return game_id
 
 
-@pytest.fixture
-def seeded(now: Ticks) -> Seeded:
-    return Seeded(now)
+def ending_of(game: GameReadModel) -> tuple[str | None, ...]:
+    """What closing a Game stored, apart from when it was closed."""
+    return (game.status, game.result, game.termination, game.forfeit_reason, game.pgn)
 
 
 def _sweep_log_records(caplog: pytest.LogCaptureFixture, game_id: UUID) -> list[logging.LogRecord]:

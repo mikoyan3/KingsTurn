@@ -1,7 +1,8 @@
 """The v1 Experiment on the in-memory Game repository, with its clock and Game worker: test support
-for the worker and sweep tests, and the Games a dead process left running."""
+for the worker and sweep tests, and the Games a dead process left running.
 
-import asyncio
+The ``now`` and ``seeded`` fixtures of ``conftest.py`` are a ``Ticks`` and a ``Seeded``."""
+
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -11,14 +12,12 @@ from game_seats import START, in_memory_seats, queue_one
 from in_memory_games import InMemoryGameRepository
 from kingsturn.adapters.mcp.server import McpToolServer
 from kingsturn.application.game_evaluation import GameEvaluator
-from kingsturn.application.game_read_model import GameReadModel
 from kingsturn.application.game_worker import GameWorker
 from kingsturn.application.ports.model_client import ModelClient
 from kingsturn.application.ports.referee import Referee
 from kingsturn.domain.referee import REFEREE_SETTINGS_V1, RefereeSettings
-from kingsturn.domain.turns import ForfeitReason, TurnOutcome, TurnRecord
+from kingsturn.domain.turns import TurnOutcome, TurnRecord
 from kingsturn.observability import bound_request_id
-from known_games import fen_after
 
 
 class Ticks:
@@ -123,31 +122,3 @@ def running_game_after_moves(seeded: Seeded, sans: list[str], start_fen: str = S
 def running_game_after_f3_e5(seeded: Seeded) -> UUID:
     """A Game a dead process left running, with two Turns stored and the third one lost."""
     return running_game_after_moves(seeded, ["f3", "e5"])
-
-
-def stored_forfeit_after_f3_e5(seeded: Seeded) -> UUID:
-    """A Game left running after a stored Forfeit by White at ply 3 (#100)."""
-    game_id = running_game_after_f3_e5(seeded)
-    seeded.games.add_turn(
-        game_id,
-        TurnRecord(
-            ply=3,
-            color="white",
-            agent_id=seeded.white.id,
-            fen_before=fen_after("f2f3", "e7e5"),
-            turn_message="your move",
-            outcome=TurnOutcome.FORFEIT,
-            forfeit_reason=ForfeitReason.MODEL_CALL_LIMIT,
-        ),
-    )
-    return game_id
-
-
-async def cancel_when_idle(_: float) -> None:
-    """A worker's ``sleep`` that ends ``run_forever``: reached only once nothing is queued."""
-    raise asyncio.CancelledError
-
-
-def ending_of(game: GameReadModel) -> tuple[str | None, ...]:
-    """What closing a Game stored, apart from when it was closed."""
-    return (game.status, game.result, game.termination, game.forfeit_reason, game.pgn)

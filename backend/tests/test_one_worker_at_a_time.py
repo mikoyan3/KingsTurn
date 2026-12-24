@@ -69,19 +69,19 @@ class Scenario:
         *,
         polls: int = 1,
         cap: str | None = None,
-        on_first_idle: Callable[[], object] | None = None,
+        on_idle: Callable[[int], object] | None = None,
     ) -> GameWorker:
         """A worker that is cancelled once it has found nothing to do ``polls`` times.
 
-        ``on_first_idle`` happens between its first poll and its second.
+        ``on_idle`` is called after each such poll, with how many there have been.
         """
         idle = 0
 
         async def stop_when_idle(_: float) -> None:
             nonlocal idle
             idle += 1
-            if idle == 1 and on_first_idle is not None:
-                on_first_idle()
+            if on_idle is not None:
+                on_idle(idle)
             if idle == polls:
                 raise asyncio.CancelledError
 
@@ -137,16 +137,20 @@ def test_a_worker_takes_over_once_the_lock_is_free(scenario: Scenario) -> None:
 
 
 def test_a_worker_that_lost_the_lock_sweeps_again_when_it_has_it_back(scenario: Scenario) -> None:
-    left_running: list[UUID] = []  # by the worker that had the lock in between
+    left_running: list[UUID] = []  # by the worker that has the lock in between
+    while_lost: list[str] = []
+
+    def another_worker(idle: int) -> None:
+        if idle == 1:  # it takes the lock for the next poll, and is playing a Game
+            left_running.append(scenario.orphan())
+        if idle == 2:  # the poll without the lock is over
+            while_lost.extend(scenario.statuses(*left_running))
 
     run_until_idle(
-        scenario.worker(
-            FakeWorkerLock([True, False, True]),
-            polls=3,
-            on_first_idle=lambda: left_running.append(scenario.orphan()),
-        )
+        scenario.worker(FakeWorkerLock([True, False, True]), polls=3, on_idle=another_worker)
     )
 
+    assert while_lost == ["running"]
     assert scenario.statuses(*left_running) == ["aborted"]
 
 
