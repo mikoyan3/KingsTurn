@@ -1,3 +1,4 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The film look (design 13): the scene drawn with multisampling, bloom on light sources in the dark
 // theme, then a little colour fringe at the edges, a vignette and grain. As in the prototype.
 import * as THREE from 'three'

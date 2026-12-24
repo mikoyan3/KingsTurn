@@ -1,10 +1,11 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The "How it works" page's explanation cards (design 7, #293 to #295): how one opens and closes,
 // and what each holds, rendered through the whole App at an address, in the text-only layout.
 import { cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { nth } from '@/test/nth.ts'
-import { pairs, renderAt, shownStep, tableRows } from './renderedPage.tsx'
+import { nth } from '@/shared/lib/nth.ts'
+import { pairs, renderAt, shownStep, tableRows } from './testHelpers.tsx'
 
 beforeAll(() => import('.'))
 

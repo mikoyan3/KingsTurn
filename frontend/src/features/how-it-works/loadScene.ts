@@ -1,3 +1,4 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 import type { CreateScene } from './sceneContract.ts'
 
 /**

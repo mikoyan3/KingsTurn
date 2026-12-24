@@ -1,9 +1,10 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { openAt, serveExperiment, serveResults } from './testHelpers.tsx'
+import { openAt } from '@/test/openAt.tsx'
+import { serveExperiment, serveResults } from './testHelpers.tsx'
 import { LLAMA, MINI_V1, MINI_V2, OSS, ranked, rankedResults } from '@/test/fixtures/ranking.ts'
-import { nth } from '@/test/nth.ts'
+import { nth } from '@/shared/lib/nth.ts'
 
 /** The most Agents an Experiment can have. */
 const MOST_AGENTS = 16

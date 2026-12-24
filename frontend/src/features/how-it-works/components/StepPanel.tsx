@@ -1,3 +1,4 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 import { useId, type ReactElement, type Ref } from 'react'
 import { useMotionClass } from '@/shared/lib/useMotionClass.ts'
 import { useReducedMotion } from '@/shared/lib/useReducedMotion.ts'

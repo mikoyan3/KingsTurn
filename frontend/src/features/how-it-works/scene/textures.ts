@@ -1,3 +1,4 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The textures of the pieces, drawn on canvases: nothing is loaded from a file.
 import * as THREE from 'three'
 

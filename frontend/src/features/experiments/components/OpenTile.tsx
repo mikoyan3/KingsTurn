@@ -65,7 +65,8 @@ export function OpenTile({
         aria-labelledby={OPEN_TILE_TITLE_ID}
         className="glass-panel flex min-w-0 flex-col gap-5 p-5.5 lg:min-h-[calc(100svh-21rem)]"
       >
-        {/* Final mix's pane (E11): the finding says what the tile is about, so no topic label above it. */}
+        {/* Final mix's pane (Final mix comparison E11): the finding says what the tile is about, so
+            no topic label above it. */}
         <div className="flex items-start justify-between gap-3">
           <h2
             id={OPEN_TILE_TITLE_ID}

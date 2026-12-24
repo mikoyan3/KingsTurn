@@ -1,10 +1,11 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
-import { openAt, serveGames } from './testHelpers.tsx'
+import { openAt } from '@/test/openAt.tsx'
+import { serveGames } from './testHelpers.tsx'
 import { baseline, baselineGames, experimentGame } from '@/test/fixtures/experiments.ts'
 import { BLACK, WHITE } from '@/test/fixtures/game.ts'
-import { nth } from '@/test/nth.ts'
+import { nth } from '@/shared/lib/nth.ts'
 
 // The Experiment overview in Final mix's look (#257, research design §33.9, §33.11, §33.16, §33.17):
 // the title row and its drawer, the tiles' finding-only titles, the measure bars of who is ahead,

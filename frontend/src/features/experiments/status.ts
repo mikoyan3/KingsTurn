@@ -1,6 +1,5 @@
-import { formatNumber } from '@/shared/lib/format.ts'
+import { countOf, formatNumber } from '@/shared/lib/format.ts'
 import type { Experiment, ExperimentGame } from './api.ts'
-import { countOf } from './resultsFormat.ts'
 
 /** How many Games an Experiment has, whatever their status. */
 export function gameCount(games: Experiment['games']): number {

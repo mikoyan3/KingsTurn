@@ -1,7 +1,4 @@
 /** How an Experiment's results are written (#31). */
-import { formatNumber } from '@/shared/lib/format.ts'
-
-const MISSING = '—'
 
 /** The wins, draws and losses of one side. */
 export type WinDrawLoss = Readonly<{ wins: number; draws: number; losses: number }>
@@ -9,20 +6,6 @@ export type WinDrawLoss = Readonly<{ wins: number; draws: number; losses: number
 /** How many Games a record counts. */
 export function gamesIn({ wins, draws, losses }: WinDrawLoss): number {
   return wins + draws + losses
-}
-
-/** `1 game`, `3 games`, `1,200 moves`. */
-export function countOf(count: number, noun: string): string {
-  return `${formatNumber(count)} ${noun}${count === 1 ? '' : 's'}`
-}
-
-/** A number to `digits` decimals, grouped; a dash when there is none (nothing to divide by). */
-export function formatDecimal(value: number | null | undefined, digits: number): string {
-  if (value === null || value === undefined) return MISSING
-  return value.toLocaleString('en-US', {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  })
 }
 
 /** Wins–draws–losses, with en dashes: `2–0–1`. */

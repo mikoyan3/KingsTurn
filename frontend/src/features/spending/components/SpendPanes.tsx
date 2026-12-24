@@ -4,8 +4,8 @@ import type { ExperimentSpend, ModelSpend } from '../api.ts'
 import { ModelBadge } from '@/shared/components/ModelBadge.tsx'
 import { ModelName } from '@/shared/components/ModelName.tsx'
 import { SpendMeter } from '@/shared/components/SpendMeter.tsx'
-import { formatNumber, formatShare, formatSpend, formatUsd } from '@/shared/lib/format.ts'
-import { agentFill } from '@/shared/lib/modelColours.ts'
+import { countOf, formatShare, formatSpend, formatUsd } from '@/shared/lib/format.ts'
+import { modelFill } from '@/shared/lib/modelColours.ts'
 
 /**
  * "By experiment" (research design §33.18): each Experiment by name, a link to it, with the cost tile's
@@ -92,7 +92,7 @@ export function ModelSpendPane({
                     className="block h-3 min-w-0.5 origin-left animate-grow-x rounded-r-[4px] motion-reduce:animate-none"
                     style={{
                       width: `${String(share * 100)}%`,
-                      backgroundColor: agentFill({ id: model.model, model: model.model }, []).fill,
+                      backgroundColor: modelFill(model.model).fill,
                     }}
                   />
                 </span>
@@ -100,7 +100,7 @@ export function ModelSpendPane({
                   {`${formatSpend(spend)} (${formatShare(spend, totalUsd)})`}
                 </span>
                 <span className="text-sm text-muted-foreground">
-                  {`${formatNumber(model.model_calls)} ${model.model_calls === 1 ? 'model call' : 'model calls'}`}
+                  {countOf(model.model_calls, 'model call')}
                 </span>
               </li>
             )

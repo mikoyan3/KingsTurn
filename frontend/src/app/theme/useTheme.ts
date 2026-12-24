@@ -7,6 +7,7 @@ import {
   SYSTEM_DARK_QUERY,
   type ThemeChoice,
 } from './theme.ts'
+import { useMediaQuery } from '@/shared/lib/useMediaQuery.ts'
 
 /** Storage can be refused (private windows, blocked cookies): the theme then lives for the visit. */
 function readChoice(): ThemeChoice {
@@ -31,19 +32,11 @@ function writeChoice(choice: ThemeChoice): void {
  */
 export function useTheme(): readonly [ThemeChoice, (choice: ThemeChoice) => void] {
   const [choice, setChoiceState] = useState<ThemeChoice>(readChoice)
+  const isSystemDark = useMediaQuery(SYSTEM_DARK_QUERY)
 
   useEffect(() => {
-    const media = window.matchMedia(SYSTEM_DARK_QUERY)
-    const show = () => {
-      applyTheme(document.documentElement, resolvedTheme(choice, media.matches))
-    }
-    show()
-    if (choice !== 'system') return undefined
-    media.addEventListener('change', show)
-    return () => {
-      media.removeEventListener('change', show)
-    }
-  }, [choice])
+    applyTheme(document.documentElement, resolvedTheme(choice, isSystemDark))
+  }, [choice, isSystemDark])
 
   const setChoice = (next: ThemeChoice) => {
     writeChoice(next)

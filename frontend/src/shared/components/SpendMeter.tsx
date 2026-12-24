@@ -2,7 +2,8 @@ import type { ReactElement } from 'react'
 
 /**
  * The part of the Spending cap that is spent, as a bar. Always beside the same numbers in text.
- * Final mix's meter (E10): the text colour on a faint track of it, white in the dark theme.
+ * Final mix's meter (Final mix comparison E10): the text colour on a faint track of it, white in
+ * the dark theme.
  */
 export function SpendMeter({
   spend,
@@ -13,7 +14,7 @@ export function SpendMeter({
   return (
     <div
       aria-hidden="true"
-      // Final mix: 10px in the tile, 16px when it is opened (E10, E11).
+      // Final mix: 10px in the tile, 16px when it is opened (Final mix comparison E10, E11).
       className={`${size === 'full' ? 'h-4' : 'h-2.5'} overflow-hidden rounded-full bg-foreground/12`}
     >
       <div

@@ -1,13 +1,10 @@
 // The "How it works" page as its tests see it: rendered through the whole App, and read by role.
-import { QueryClient } from '@tanstack/react-query'
-import { render, screen, within, type RenderResult } from '@testing-library/react'
-import { App } from '@/app/App.tsx'
-import { nth } from '@/test/nth.ts'
+import { screen, within, type RenderResult } from '@testing-library/react'
+import { nth } from '@/shared/lib/nth.ts'
+import { openAt } from '@/test/openAt.tsx'
 
 export function renderAt(path: string): RenderResult {
-  window.history.pushState({}, '', path)
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(<App queryClient={queryClient} />)
+  return openAt(path)
 }
 
 /** The step panel: the region named by the step's title. */

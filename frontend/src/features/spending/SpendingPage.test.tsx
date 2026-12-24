@@ -1,21 +1,16 @@
-import { QueryClient } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
 import { describe, expect, it } from 'vitest'
-import { App } from '@/app/App.tsx'
 import { baseline } from '@/test/fixtures/experiments.ts'
 import { problem } from '@/test/fixtures/problems.ts'
 import { spending } from '@/test/fixtures/spending.ts'
-import { nth } from '@/test/nth.ts'
+import { nth } from '@/shared/lib/nth.ts'
 import { server } from '@/test/server.ts'
+import { openAt } from '@/test/openAt.tsx'
 
 // The default handlers (`@/test/server.ts`) serve `spending` as `GET /api/spending`.
-function openSpending() {
-  window.history.pushState({}, '', '/spending')
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(<App queryClient={queryClient} />)
-}
+const openSpending = () => openAt('/spending')
 
 /** The text of each row of the bar list named `name`, as a screen reader gets it (no badges). */
 async function barRows(name: string): Promise<string[]> {

@@ -34,7 +34,7 @@ import {
 const config = Object.fromEntries(
   CLASS_ORDER.map((moveClass) => [
     moveClass,
-    { label: classLabel(moveClass), color: `var(--move-${moveClass})` },
+    { label: classLabel(moveClass), color: MOVE_CLASSES[moveClass].colour },
   ]),
 ) satisfies ChartConfig
 
@@ -66,7 +66,7 @@ export function MoveClassChart({
       config={config}
       legend={CLASS_ORDER.map((moveClass) => ({
         label: classLabel(moveClass),
-        color: `var(--move-${moveClass})`,
+        color: MOVE_CLASSES[moveClass].colour,
       }))}
       table={{
         rowLabel: 'Agent',
@@ -117,7 +117,7 @@ export function MoveClassChart({
               name={classLabel(moveClass)}
               stackId="classes"
               barSize={Math.min(MAX_BAR_PX, rowHeight - NAME_PX)}
-              fill={`var(--color-${moveClass})`}
+              fill={MOVE_CLASSES[moveClass].colour}
               stroke="var(--background)"
               strokeWidth={2}
               isAnimationActive={false}
@@ -150,7 +150,7 @@ function PartMark({
       dominantBaseline="central"
       fontSize={12}
       fontWeight={700}
-      fill={`var(--on-move-${moveClass})`}
+      fill={MOVE_CLASSES[moveClass].onColour}
       pointerEvents="none"
     >
       {classMark(moveClass)}

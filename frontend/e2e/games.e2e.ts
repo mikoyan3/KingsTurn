@@ -60,8 +60,8 @@ async function recordBoardMotion(page: Page): Promise<void> {
     const seen: BoardMotion = { sliding: 0, boardAnimations: 0 }
     window.boardMotion = seen
     const sample = () => {
-      const sliding = [...document.querySelectorAll<HTMLElement>('[data-piece]')].filter((piece) =>
-        piece.style.transform.includes('translate('),
+      const sliding = [...document.querySelectorAll('[data-piece]')].filter(
+        (piece) => piece instanceof HTMLElement && piece.style.transform.includes('translate('),
       ).length
       const boardAnimations = document
         .getAnimations()

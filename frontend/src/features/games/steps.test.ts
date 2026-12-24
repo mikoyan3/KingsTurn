@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ModelCallResponse as ModelCall, ToolCallResponse } from '@/shared/api/contract.ts'
 import { recordedTurn, toolCall } from '@/test/fixtures/game.ts'
-import { nth } from '@/test/nth.ts'
+import { nth } from '@/shared/lib/nth.ts'
 import { describeStep, isPlayedMove, stepSentence, turnWords } from './steps.ts'
 
 // The result texts are the Tools' own (backend `application/turn_tools.py`): they are part of the

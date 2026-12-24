@@ -34,8 +34,10 @@ The reader has basic chess and AI knowledge. Plain words come first; the exact t
 - **States say what to do next.** Loading: `role="status"`, "Loading the …". Error: `LoadError`
   (`shared/components/LoadError.tsx`): "… could not be loaded[: reason]. Check that the API is running, then
   reload the page." Empty: what is missing and where to start (a link when there is a page for it).
-- **Form errors stand at their field:** a visible message under the field, `aria-invalid` and
-  `aria-errormessage` pointing at it; a summary ("Still needed: …") may sit at the submit button as well.
+- **Form errors stand at their field:** a visible message under the field, `aria-invalid`, and the field
+  pointing at the message: with `aria-describedby`, as `Field` (`features/harness-versions`) does and a new
+  form should, since screen readers support it more widely; the New experiment form's two number fields use
+  `aria-errormessage`. A summary ("Still needed: …") may sit at the submit button as well.
 - **Money before spending:** any form that creates or queues Games shows the estimate against both Spending
   caps and what each has spent (`EstimateLine`) before its button is pressed.
 - Raw data and real names (Tools, deployments, JSON) sit behind "Technical details" or in a `Term`.
@@ -54,7 +56,8 @@ The reader has basic chess and AI knowledge. Plain words come first; the exact t
 - `shared/`: the fetch client (`api/client.ts`), the generated API contract (`api/contract.ts`),
   `lib/format.ts`, `lib/utils.ts`, the `Page` layout (`components/Page.tsx`) and the shadcn
   primitives (`ui/`).
-- `test/`: setup, the MSW server (`server.ts`) and shared fixtures (`fixtures/`, one per API resource).
+- `test/`: setup, the MSW server (`server.ts`), shared fixtures (`fixtures/`, one per API resource),
+  opening the app (`openAt.tsx`) and faking the timers (`fakeTimers.ts`).
 
 Rules:
 
@@ -72,23 +75,23 @@ Rules:
 
 ## Tests
 
-- Render the page through `<App>` (or the component inside a `QueryClientProvider`) and query by role
-  and label (CODING_STANDARDS TEST-3).
+- Render the page with `openAt(address)` (`src/test/openAt.tsx`), or the component inside a
+  `QueryClientProvider` with `testQueryClient()`, and query by role and label (CODING_STANDARDS TEST-3).
 - The network is MSW (`src/test/server.ts`): the default handlers serve a healthy API, an idle queue,
   the Experiments and two Harness versions. Override only what the test needs with
   `server.use(http.get(...))` from `msw/http`; never stub `fetch`. An unhandled request fails.
   `recordRequests()` lists the requests sent, e.g. to prove one was not.
 - Fixtures are typed and live in `src/test/fixtures/`, one file per API resource. Read a list item
-  with `nth(list, i)`, not a cast.
-- No real timers: no `setTimeout` or sleeps. Polling runs on fake `setInterval` advanced by the
-  feature's exported poll constant (`GAME_POLL_INTERVAL_MS`, `QUEUE_POLL_MS`); otherwise wait on
+  with `nth(list, i)` (`shared/lib/nth.ts`), not a cast. A Game in play is `runningAfter(turns)`.
+- No real timers: no `setTimeout` or sleeps. Polling runs on fake `setInterval` (`fakePollTimers()`)
+  advanced by the feature's exported poll constant (`GAME_POLL_INTERVAL_MS`, `QUEUE_POLL_MS`); otherwise wait on
   something observable (`findBy…`, `vi.waitFor`). One behaviour per test.
 - A test file that renders something loaded with `lazy()` preloads that module in `beforeAll`
   (`beforeAll(() => import('./components/WhoIsAhead.tsx'))`), including a chart behind a second `lazy()`
   inside an already preloaded feature (`WinningChancesGraph`). Otherwise the first test to draw it
   transforms Recharts inside its 5 s `findBy…` budget and fails under a busy full run (#270). Never
   raise the budget instead.
-- Playback runs on `setTimeout`, so its tests fake `setTimeout` too (`GameViewerPlayback.test.tsx`).
+- Playback runs on `setTimeout`, so its tests call `fakePlaybackTimers()` (`GameViewerPlayback.test.tsx`).
   Then Testing Library's async helpers hang (they wait on a real `setTimeout(0)`): use `fireEvent`
   instead of `userEvent`, `vi.waitFor({ interval: 1 })` instead of `findBy…`, and
   `act(() => vi.advanceTimersByTimeAsync(ms))` to let time pass.
@@ -186,7 +189,8 @@ Rules:
   slow the Agents or the polling to pace the screen.
 - Move classes use fixed symbols: Great `!!`, Best `★`, Good (none), Inaccuracy `?!`, Mistake `?`,
   Blunder `??`. Do not invent others. After a Move use `ClassMark` (`features/games`): the symbol in the
-  text colour over a bar in `--move-<class>`; those colours are too dark or pale for text.
+  text colour over a bar in `--move-<class>`; those colours are too dark or pale for text. In code a
+  class's colours are `MOVE_CLASSES[c].colour` and `.onColour`, never a variable name built from the class.
 
 ## Layout and accessibility
 

@@ -1,3 +1,4 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The pieces that are built (design 8, 9): where each stands, and how visible it is at a moment.
 import type * as THREE from 'three'
 import type { How, WholeId } from '../tour.ts'

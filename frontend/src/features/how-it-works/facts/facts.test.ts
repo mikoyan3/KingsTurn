@@ -1,3 +1,4 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The generated facts have exactly the shapes of design 16.2 and 16.3 (#292), so the casts in
 // index.ts are true: the schemas below check the files, and `tsc` checks that what a schema lets
 // through fits the type in types.ts. The values themselves are checked by the backend's test of the

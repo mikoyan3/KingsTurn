@@ -55,8 +55,8 @@
   --font-heading: 'Bricolage Grotesque Variable', system-ui, sans-serif;
   --font-sans: 'Hanken Grotesk Variable', system-ui, sans-serif;
   --font-scoreboard: 'Barlow Condensed', 'Arial Narrow', sans-serif;
-  /* A Move on the Game board (#209, Final mix's C8 in #253): the arrow draws itself, its head
-     appears at the end, the new square pulses, a 28% ghost stays 1.7s on the old square and a
+  /* A Move on the Game board (#209, Final mix comparison C8, #253): the arrow draws itself, its
+     head appears at the end, the new square pulses, a 28% ghost stays 1.7s on the old square and a
      captured piece fades over 300ms. `--board-speed` (the playback speed, set from the board's
      `data-speed` in the base layer) shortens them to fit the `move` phase. With reduced motion the
      board does not use them. */
@@ -364,8 +364,8 @@
   --model-other-fill-text: #141833;
   --model-other-tint-fill: #c3c6dc;
   --model-other-tint-fill-text: #141833;
-  /* The Game board (Final mix's C1 and C7, #253): its blues and the red of an illegal try, the
-     same in both themes, apart from the accent and chart colours. The last move has no square
+  /* The Game board (Final mix comparison C1 and C7, #253): its blues and the red of an illegal try,
+     the same in both themes, apart from the accent and chart colours. The last move has no square
      colour: the Move mark is the only highlight. */
   --board-square-light: #aab4ea;
   --board-square-dark: #4c5aa8;
@@ -386,13 +386,14 @@
   --scoreboard-middle-text: #141833;
   --scoreboard-middle-muted: #4a4e6e;
   --move-dot: #ffffff;
-  /* The Game viewer's drawer (G15, #255): Final mix's orange behind the current Move, the same in
-     both themes (the foreground on it: light 13.6:1 over white, dark 9.4:1 over the drawer), and the
-     drawer's near-opaque fill, white here and Final mix's blue in dark. */
+  /* The Game viewer's drawer (Final mix comparison G15, #255): Final mix's orange behind the
+     current Move, the same in both themes (the foreground on it: light 13.6:1 over white, dark
+     9.4:1 over the drawer), and the drawer's near-opaque fill, white here and Final mix's blue in
+     dark. */
   --move-current: #f9731650;
   --drawer: #fffffff5;
-  /* The frames round the Game viewer's board and Home's board (C5, C9): Final mix's white glass in
-     dark, the light theme's glass here. */
+  /* The frames round the Game viewer's board and Home's board (Final mix comparison C5, C9): Final
+     mix's white glass in dark, the light theme's glass here. */
   --board-frame: oklch(1 0 0 / 60%);
   --board-frame-border: oklch(0 0 0 / 12%);
   --board-frame-shadow: oklch(0.2 0.05 275 / 18%);
@@ -492,7 +493,8 @@
   --chip-to-fill: #1b2350;
   --chip-by-edge: #f97316;
   --chip-by-fill: #3a1d1f;
-  /* Final mix's pink for an illegal try (G7, G10): 3.8:1 on a panel over the orange glow. */
+  /* Final mix's pink for an illegal try (Final mix comparison G7, G10): 3.8:1 on a panel over the
+     orange glow. */
   --illegal-try: #ff8a80;
   --glow-start: oklch(0.55 0.22 268 / 40%);
   --glow-end: oklch(0.7 0.19 45 / 32%);
@@ -501,7 +503,7 @@
        background. The tints sit above the lightness band of categorical colours on purpose. */
   --model-gpt: #5f82f5;
   --model-gpt-tint: #a8b6fd;
-  /* Final mix's `rgba(95,130,245, …)` (E9). */
+  /* Final mix's `rgba(95,130,245, …)` (Final mix comparison E9). */
   --heatmap: #5f82f5;
   --model-llama: #e8691b;
   --model-llama-tint: #fab183;
@@ -557,7 +559,7 @@
   backdrop-filter: blur(16px);
 }
 
-/* The frame round the Game viewer's board (Final mix's .brd, C5). */
+/* The frame round the Game viewer's board (Final mix's .brd, Final mix comparison C5). */
 @utility board-frame {
   padding: 12px;
   border-radius: 22px;
@@ -566,7 +568,7 @@
   box-shadow: 0 30px 80px var(--board-frame-shadow);
 }
 
-/* The larger frame round Home's board (Final mix's .slab, C9). */
+/* The larger frame round Home's board (Final mix's .slab, Final mix comparison C9). */
 @utility board-slab {
   padding: 14px;
   border-radius: 30px;
@@ -624,8 +626,8 @@
   }
 }
 
-/* The page's glows (Final mix's T7, #263, research design §33.22), fixed behind everything the
-   glass shows: blue centred at the top left (12%, −5%), orange at the bottom right (88%, 105%),
+/* The page's glows (Final mix comparison T7, #263, research design §33.22), fixed behind everything
+   the glass shows: blue centred at the top left (12%, −5%), orange at the bottom right (88%, 105%),
    each an ellipse of 75vw × 90vh fading out at 70%. At rest both show at 75%. `data-lean` (set by
    `GlowsProvider`) brings one to full strength, the strength the contrast table at the top was
    measured against, and drifts it 7vw / 16vh toward the middle over 2s; the other dims to 50%. */
@@ -679,11 +681,11 @@
   }
 }
 
-/* The entrance (Final mix's T9, #263): a screen's top-level blocks, its tiles and the Agent panels
-   fade in from 18px below over 420ms, each 35ms after the one before and none later than 280ms.
-   `rise-in-children` staggers an element's children; `rise-in` is one element, which may set
-   `--rise-in-delay`. `translate`, not `transform`, so a panel's hover lift is left alone. Named
-   apart from tw-animate-css's own `enter` keyframes. Components leave both off under reduced
+/* The entrance (Final mix comparison T9, #263): a screen's top-level blocks, its tiles and the
+   Agent panels fade in from 18px below over 420ms, each 35ms after the one before and none later
+   than 280ms. `rise-in-children` staggers an element's children; `rise-in` is one element, which
+   may set `--rise-in-delay`. `translate`, not `transform`, so a panel's hover lift is left alone.
+   Named apart from tw-animate-css's own `enter` keyframes. Components leave both off under reduced
    motion, and so does the media query here. */
 @keyframes rise-in {
   from {
@@ -759,8 +761,8 @@
   }
 }
 
-/* A line that draws itself (Final mix's T10, #263): an advantage line or the story of a Game is
-   uncovered from left to right over 1100ms. Uncovering the drawing, rather than dashing one
+/* A line that draws itself (Final mix comparison T10, #263): an advantage line or the story of a
+   Game is uncovered from left to right over 1100ms. Uncovering the drawing, rather than dashing one
    stroke, also suits the advantage line, which is a filled area. Left off under reduced motion. */
 @keyframes draw-in {
   from {
@@ -847,8 +849,8 @@
   [data-speed='4'] {
     --board-speed: 4;
   }
-  /* Final mix's slide (C8). react-chessboard writes the sliding piece's `transition: transform …`
-     inline with the default easing, so only that is overruled here. */
+  /* Final mix's slide (Final mix comparison C8). react-chessboard writes the sliding piece's
+     `transition: transform …` inline with the default easing, so only that is overruled here. */
   [data-board] [style*='transition: transform'] {
     transition-timing-function: cubic-bezier(0.3, 0.7, 0.2, 1) !important;
   }

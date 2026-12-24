@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
@@ -8,6 +8,7 @@ import { idleQueue } from '@/test/fixtures/queue.ts'
 import { server } from '@/test/server.ts'
 import type { QueueStatus } from './api.ts'
 import { QueueMenu } from './QueueMenu.tsx'
+import { testQueryClient } from '@/test/openAt.tsx'
 
 const running: QueueStatus = {
   ...idleQueue,
@@ -26,9 +27,8 @@ function serveStatus(status: QueueStatus) {
 }
 
 function renderMenu() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
-    <QueryClientProvider client={queryClient}>
+    <QueryClientProvider client={testQueryClient()}>
       <MemoryRouter>
         <QueueMenu />
       </MemoryRouter>

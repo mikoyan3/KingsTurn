@@ -1,3 +1,4 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The camera's fit rule (design 10.1, 19.3, seam 3): for every framing of the table and every window
 // of design 19.3, with and without a card, the box lies inside the free area and fills it in width
 // or in height. A later ticket adds its framings to the table, and this test checks them too.

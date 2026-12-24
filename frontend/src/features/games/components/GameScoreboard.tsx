@@ -7,7 +7,8 @@ import {
 } from '@/shared/components/Scoreboard.tsx'
 import { agentFill } from '@/shared/lib/modelColours.ts'
 import { isGameLive, type Game } from '../api/game.ts'
-import { agentsBy, colourName, gameState, type Side } from '../turnFacts.ts'
+import { agentsBy, colourName, gameState } from '../turnFacts.ts'
+import type { Side } from '@/shared/lib/side.ts'
 import { agentName, agentSetup, modelName } from '@/shared/lib/modelNames.ts'
 
 /**

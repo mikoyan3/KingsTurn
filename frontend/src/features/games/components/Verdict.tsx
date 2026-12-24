@@ -1,19 +1,14 @@
 import { lazy, Suspense, type ReactElement } from 'react'
+import { nounFor } from '@/shared/lib/format.ts'
 import { cn } from '@/shared/lib/utils.ts'
+import { otherSide, type Side } from '@/shared/lib/side.ts'
 import { unreachable } from '@/shared/lib/unreachable.ts'
 import { useCountedNumber } from '@/shared/lib/useCountedNumber.ts'
 import { modelName } from '@/shared/lib/modelNames.ts'
 import { Button } from '@/shared/ui/button.tsx'
 import type { EvaluationSet } from '../api/evaluations.ts'
 import type { Game } from '../api/game.ts'
-import {
-  agentColour,
-  agentsBy,
-  colourName,
-  sideShortName,
-  winningSide,
-  type Side,
-} from '../turnFacts.ts'
+import { agentColour, agentsBy, colourName, sideShortName, winningSide } from '../turnFacts.ts'
 import { moveNumber } from '../replay.ts'
 import { comparePlay, turningPoint, type JudgedMove } from '../verdict.ts'
 
@@ -135,7 +130,7 @@ function Reviewing({ game, loading }: Readonly<{ game: FinishedGame; loading: bo
         <div>
           <h3 className="text-lg leading-tight font-semibold">The referee is reviewing the game</h3>
           <p className="text-sm text-muted-foreground">
-            {`Checking ${String(moves)} ${moves === 1 ? 'move' : 'moves'}`}
+            {`Checking ${String(moves)} ${nounFor(moves, 'move')}`}
           </p>
         </div>
       )}
@@ -150,7 +145,7 @@ function Reviewing({ game, loading }: Readonly<{ game: FinishedGame; loading: bo
 function Accuracies({ totals }: Readonly<{ totals: EvaluationSet['totals'] }>) {
   const play = comparePlay(totals)
   const first: Side = play.kind === 'better' ? play.side : 'white'
-  const second: Side = first === 'white' ? 'black' : 'white'
+  const second = otherSide(first)
   const firstAccuracy = wholeNumber(totals[first].accuracy)
   const secondAccuracy = wholeNumber(totals[second].accuracy)
   const percent = (value: number | null) => (value === null ? '–' : `${String(value)}%`)

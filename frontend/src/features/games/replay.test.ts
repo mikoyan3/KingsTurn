@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { GameResponse, TurnResponse } from '@/shared/api/contract.ts'
-import { nth } from '@/test/nth.ts'
+import { nth } from '@/shared/lib/nth.ts'
 import { zGame, type Game, type Turn } from './api/game.ts'
 import {
   AFTER_E4,

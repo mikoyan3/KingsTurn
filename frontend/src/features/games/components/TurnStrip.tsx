@@ -1,10 +1,12 @@
 import { useEffect, useRef, type ReactElement } from 'react'
 import { Term } from '@/shared/components/Term.tsx'
+import { nounFor } from '@/shared/lib/format.ts'
 import { cn } from '@/shared/lib/utils.ts'
 import type { Game, Turn } from '../api/game.ts'
 import { moveLabel, moveNumber } from '../replay.ts'
 import { stepKind, stepSentence, stepsBeforeMove, type StepKind } from '../steps.ts'
-import { agentColour, colourName, sideShortName, type Side } from '../turnFacts.ts'
+import { agentColour, colourName, sideShortName } from '../turnFacts.ts'
+import type { Side } from '@/shared/lib/side.ts'
 
 /**
  * Every Turn of the Game under the board (product design §11, #212), in Final mix's lanes (#254):
@@ -161,8 +163,8 @@ function columnLabel(turn: Turn): string {
   const steps = stepsBeforeMove(turn.tool_calls).length
   const illegal = turn.illegal_move_attempts
   return [
-    `${moveLabel(turn)}: ${steps} ${steps === 1 ? 'step' : 'steps'}`,
-    ...(illegal > 0 ? [`${illegal} ${illegal === 1 ? 'illegal try' : 'illegal tries'}`] : []),
+    `${moveLabel(turn)}: ${steps} ${nounFor(steps, 'step')}`,
+    ...(illegal > 0 ? [`${illegal} ${nounFor(illegal, 'illegal try', 'illegal tries')}`] : []),
   ].join(', ')
 }
 

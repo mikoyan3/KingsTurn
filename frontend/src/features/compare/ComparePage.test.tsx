@@ -1,9 +1,7 @@
-import { QueryClient } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
 import { describe, expect, it } from 'vitest'
-import { App } from '@/app/App.tsx'
 import type { Experiment } from '@/features/experiments'
 import {
   compareExperiments,
@@ -13,17 +11,12 @@ import {
 } from '@/test/fixtures/compare.ts'
 import { baseline, fresh } from '@/test/fixtures/experiments.ts'
 import { BLACK, WHITE } from '@/test/fixtures/game.ts'
-import { nth } from '@/test/nth.ts'
+import { nth } from '@/shared/lib/nth.ts'
 import { server } from '@/test/server.ts'
+import { openAt } from '@/test/openAt.tsx'
 
 // Longer than a test file should be (GEN-11): every test drives the one Compare screen, through the
 // same page readers below.
-
-function open(path: string) {
-  window.history.pushState({}, '', path)
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(<App queryClient={queryClient} />)
-}
 
 /** Serves `toolsTrial` beside the default Experiments, with its results. */
 function serveTwoExperiments(): void {
@@ -138,7 +131,7 @@ async function differingRows(): Promise<string[]> {
 describe('Compare', () => {
   it('says how to get results when no experiment has a finished game', async () => {
     server.use(http.get('/api/experiments', () => HttpResponse.json([fresh])))
-    open('/compare')
+    openAt('/compare')
 
     const empty = await screen.findByRole('region', { name: 'No results yet' })
     expect(empty).toHaveTextContent(/play its games/)
@@ -150,7 +143,7 @@ describe('Compare', () => {
 
   it('groups the choices under each experiment, newest first, as short name and setup', async () => {
     serveTwoExperiments()
-    open('/compare')
+    openAt('/compare')
 
     expect(await choiceGroups()).toEqual(['Tools trial', 'Baseline'])
     const toolsTrialChoices = within(
@@ -165,13 +158,13 @@ describe('Compare', () => {
   it('keeps the chosen agents in the address, so a reload shows them again', async () => {
     serveTwoExperiments()
     const user = userEvent.setup()
-    const { unmount } = open('/compare')
+    const { unmount } = openAt('/compare')
 
     await user.click(await choice('Baseline', 'gpt-test, baseline v1'))
     await user.click(await choice('Tools trial', 'gpt-test, tools v2'))
     const address = window.location.pathname + window.location.search
     unmount()
-    open(address)
+    openAt(address)
 
     const pressed = async (experiment: string, name: string) =>
       (await choice(experiment, name)).getAttribute('aria-pressed')
@@ -188,7 +181,7 @@ describe('Compare', () => {
   it('explains that one choice is not enough to compare', async () => {
     serveTwoExperiments()
     const user = userEvent.setup()
-    open('/compare')
+    openAt('/compare')
 
     await user.click(await choice('Tools trial', 'gpt-test, tools v2'))
 
@@ -200,7 +193,7 @@ describe('Compare', () => {
 
   it('says so in a sentence when the page opens with fewer than two', async () => {
     serveTwoExperiments()
-    open(`/compare?agent=${toolsTrial.id}.${GPT_TOOLS.id}`)
+    openAt(`/compare?agent=${toolsTrial.id}.${GPT_TOOLS.id}`)
 
     await screen.findByRole('group', { name: CHOOSE })
     expect(within(screen.getByRole('main')).getByRole('status')).toHaveTextContent(
@@ -211,7 +204,7 @@ describe('Compare', () => {
   it('refuses to remove the second-to-last choice with a toast, and keeps both', async () => {
     serveTwoExperiments()
     const user = userEvent.setup()
-    open(TWO)
+    openAt(TWO)
 
     await user.click(await choice('Tools trial', 'gpt-test, tools v2'))
 
@@ -226,7 +219,7 @@ describe('Compare', () => {
   it('explains that a fifth choice cannot be added, and keeps the four', async () => {
     serveExperimentsWith(PLAYED_FRESH)
     const user = userEvent.setup()
-    open('/compare')
+    openAt('/compare')
     for (const [experiment, name] of [
       ['Baseline', 'gpt-test, baseline v1'],
       ['Baseline', 'claude-test, baseline v1'],
@@ -251,7 +244,7 @@ describe('Compare', () => {
 
   it('names a choice with its experiment where two would otherwise read the same', async () => {
     serveTwoExperiments()
-    open(`/compare?agent=${baseline.id}.${BLACK.id}&agent=${toolsTrial.id}.${BLACK.id}`)
+    openAt(`/compare?agent=${baseline.id}.${BLACK.id}&agent=${toolsTrial.id}.${BLACK.id}`)
 
     const setup = await screen.findByRole('table', { name: 'What differs' })
     expect(
@@ -268,7 +261,7 @@ describe('Compare', () => {
   it('says so when the address names an agent it cannot find, and compares the rest', async () => {
     serveTwoExperiments()
     const unknown = `${baseline.id}.00000000-0000-4000-8000-00000000dead`
-    open(
+    openAt(
       `/compare?agent=${baseline.id}.${WHITE.id}&agent=${unknown}&agent=${toolsTrial.id}.${GPT_TOOLS.id}`,
     )
 
@@ -281,7 +274,7 @@ describe('Compare', () => {
 
   it('shows the five plain rows and counts the things that differ', async () => {
     serveTwoExperiments()
-    open(TWO)
+    openAt(TWO)
 
     expect(await settingRows()).toEqual([
       'Model',
@@ -296,7 +289,7 @@ describe('Compare', () => {
 
   it('names a differing row for a screen reader with a pause before "differs"', async () => {
     serveTwoExperiments()
-    open(TWO)
+    openAt(TWO)
 
     const setup = await screen.findByRole('table', { name: 'What differs' })
 
@@ -306,7 +299,7 @@ describe('Compare', () => {
   it('says the Tools in one phrase, with the full list in a tooltip', async () => {
     serveTwoExperiments()
     const user = userEvent.setup()
-    open(TWO)
+    openAt(TWO)
 
     const cells = await settingCells(/^Tools/)
     expect(cells.map((cell) => cell.textContent)).toEqual([
@@ -322,7 +315,7 @@ describe('Compare', () => {
   it('names the preset of a setup whose Tools are one', async () => {
     serveTwoExperiments()
     const user = userEvent.setup()
-    open(TWO)
+    openAt(TWO)
 
     const baselineTools = nth(await settingCells(/^Tools/), 0)
     await user.hover(within(baselineTools).getByRole('button'))
@@ -331,7 +324,7 @@ describe('Compare', () => {
 
   it('says "Play a move only" for a setup with no other Tool', async () => {
     serveExperimentsWith(withGptToolsHarness({ tools: ['submit_move'], tool_set: 'bare' }))
-    open(TWO)
+    openAt(TWO)
 
     const [, toolsCell] = await settingCells(/^Tools/)
     expect(toolsCell).toHaveTextContent(/^Play a move only$/)
@@ -339,7 +332,7 @@ describe('Compare', () => {
 
   it('shows the prompt in full and marks the lines the others lack', async () => {
     serveTwoExperiments()
-    open(TWO)
+    openAt(TWO)
 
     const [baselinePrompt, toolsPrompt] = await settingCells(/^Prompt/)
     expect(baselinePrompt).toHaveTextContent(/^You are playing chess\.$/)
@@ -352,7 +345,7 @@ describe('Compare', () => {
     serveExperimentsWith(
       withGptToolsHarness({ turn_message_template: 'FEN: {fen}', reasoning_effort: 'low' }),
     )
-    open(TWO)
+    openAt(TWO)
 
     expect(
       await screen.findByRole('button', { name: 'Technical details, 2 differ' }),
@@ -362,7 +355,7 @@ describe('Compare', () => {
   it('keeps the other settings under a closed "Technical details" and counts them', async () => {
     serveExperimentsWith(withGptToolsHarness({ turn_message_template: 'FEN: {fen}' }))
     const user = userEvent.setup()
-    open(TWO)
+    openAt(TWO)
 
     expect(await screen.findByRole('heading', { name: '5 things differ' })).toBeInTheDocument()
     const details = screen.getByRole('button', { name: 'Technical details, 1 differs' })
@@ -395,7 +388,7 @@ describe('Compare', () => {
 
   it('shows how they played as bars, measure by measure, without a rating', async () => {
     serveTwoExperiments()
-    open(TWO)
+    openAt(TWO)
 
     expect(await measures()).toEqual([
       ['Finished games', 'gpt-test, baseline v1: 3', 'gpt-test, tools v2: 6'],
@@ -425,7 +418,7 @@ describe('Compare', () => {
         }),
       ),
     )
-    open(TWO)
+    openAt(TWO)
 
     const times = (await measures()).find(([label]) => label === 'Average time per move')
     expect(times).toContain('gpt-test, tools v2: 1.0 s')
@@ -434,7 +427,7 @@ describe('Compare', () => {
   it('names the exact term where a plain word replaces it', async () => {
     serveTwoExperiments()
     const user = userEvent.setup()
-    open(TWO)
+    openAt(TWO)
 
     const pane = await screen.findByRole('region', { name: 'How they played' })
     await user.hover(within(pane).getByRole('button', { name: 'Illegal moves tried' }))
@@ -458,7 +451,7 @@ describe('Compare', () => {
         }),
       ),
     )
-    open(TWO)
+    openAt(TWO)
 
     const rows = await measures()
     expect(rows.slice(1, 3)).toEqual([
@@ -473,7 +466,7 @@ describe('Compare', () => {
 
   it('warns under the table when a choice has played fewer than 5 games', async () => {
     serveTwoExperiments()
-    open(TWO)
+    openAt(TWO)
 
     const pane = await screen.findByRole('region', { name: '4 things differ' })
     expect(await within(pane).findByRole('note')).toHaveTextContent(
@@ -483,7 +476,7 @@ describe('Compare', () => {
 
   it('warns when the choices faced different opponents', async () => {
     serveTwoExperiments()
-    open(OTHER_OPPONENTS)
+    openAt(OTHER_OPPONENTS)
 
     expect(await screen.findByRole('note')).toHaveTextContent(
       /These setups faced different opponents, so treat small gaps with care\.$/,
@@ -492,7 +485,7 @@ describe('Compare', () => {
 
   it('keeps the title neutral when the choices faced different opponents', async () => {
     serveTwoExperiments()
-    open(OTHER_OPPONENTS)
+    openAt(OTHER_OPPONENTS)
 
     await screen.findByRole('note')
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Compare$/)
@@ -500,7 +493,7 @@ describe('Compare', () => {
 
   it('does not warn about opponents for two agents that played each other', async () => {
     serveTwoExperiments()
-    open(EACH_OTHER)
+    openAt(EACH_OTHER)
 
     await screen.findByRole('region', { name: 'How they played' })
     expect(screen.queryByRole('note')).not.toBeInTheDocument()
@@ -508,7 +501,7 @@ describe('Compare', () => {
 
   it('titles the page with who plays more accurately, from 5 finished games on', async () => {
     serveTwoExperiments()
-    open(EACH_OTHER)
+    openAt(EACH_OTHER)
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'gpt-test plays more accurately' }),
@@ -517,7 +510,7 @@ describe('Compare', () => {
 
   it('says "so far" in the title while a choice has fewer than 5 finished games', async () => {
     serveTwoExperiments()
-    open(TWO)
+    openAt(TWO)
 
     expect(
       await screen.findByRole('heading', {
@@ -537,7 +530,7 @@ describe('Compare', () => {
         }),
       ),
     )
-    open(EACH_OTHER)
+    openAt(EACH_OTHER)
 
     await screen.findByRole('region', { name: 'How they played' })
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Compare$/)
@@ -552,7 +545,7 @@ describe('Compare', () => {
       `${toolsTrial.id}.${BLACK.id}`,
       `${fresh.id}.${WHITE.id}`,
     ]
-    open(`/compare?${keys.map((key) => `agent=${key}`).join('&')}`)
+    openAt(`/compare?${keys.map((key) => `agent=${key}`).join('&')}`)
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'The address names 5 agents; only the first 4 are compared.',

@@ -1,3 +1,4 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { stepAt, type TourAction } from './tour.ts'

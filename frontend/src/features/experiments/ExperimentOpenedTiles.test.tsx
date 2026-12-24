@@ -1,9 +1,10 @@
 import { screen, within } from '@testing-library/react'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { openAt, serveGames } from './testHelpers.tsx'
+import { openAt } from '@/test/openAt.tsx'
+import { serveGames } from './testHelpers.tsx'
 import { baseline, experimentGame } from '@/test/fixtures/experiments.ts'
 import { BLACK, WHITE } from '@/test/fixtures/game.ts'
-import { nth } from '@/test/nth.ts'
+import { nth } from '@/shared/lib/nth.ts'
 import type { ExperimentGame } from './api.ts'
 
 // Each opened tile in Final mix's look and order, with every built ability after it (#258, research

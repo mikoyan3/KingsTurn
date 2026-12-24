@@ -1,20 +1,14 @@
-import { QueryClient } from '@tanstack/react-query'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { setPrefersDark } from '@/test/matchMedia.ts'
 import { server } from '@/test/server.ts'
 import { App } from './App.tsx'
+import { openAt } from '@/test/openAt.tsx'
 
-/** Renders the app at `path`; `Root` is the App of another module registry, when a test needs one. */
-function renderApp(path = '/', Root = App) {
-  // The app uses the browser's URL, which jsdom keeps between tests: start every test at home.
-  window.history.pushState({}, '', path)
-  // No retries in tests: a failed health check should show its error at once.
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(<Root queryClient={queryClient} />)
-}
+/** Opens the app on its start screen, or at `path`; `Root` as `openAt` takes it. */
+const renderApp = (path = '/', Root = App) => openAt(path, Root)
 
 /**
  * The App from a fresh module registry: its lazily loaded screens have not been loaded yet, whatever

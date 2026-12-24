@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react'
 import { DRAW_COLOUR, type Pairing } from '../pairings.ts'
+import { nounFor } from '@/shared/lib/format.ts'
 
 /**
  * Each pairing as one bar split into the first Agent's wins, the draws and the second Agent's wins,
@@ -43,5 +44,5 @@ function Segment({ share, colour }: Readonly<{ share: number; colour: string }>)
 
 /** `1 win`, `0 draws`. */
 function counted(count: number, what: string): string {
-  return `${String(count)} ${what}${count === 1 ? '' : 's'}`
+  return `${String(count)} ${nounFor(count, what)}`
 }

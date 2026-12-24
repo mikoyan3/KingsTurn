@@ -1,22 +1,21 @@
-import { QueryClient } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { App } from '@/app/App.tsx'
 import type { GameResponse as Game, QueueStatusResponse } from '@/shared/api/contract.ts'
 import { baseline } from '@/test/fixtures/experiments.ts'
 import { latestEvaluationSet, type EvaluationSet } from '@/test/fixtures/evaluation.ts'
-import { recordedGame } from '@/test/fixtures/game.ts'
+import { recordedGame, runningAfter } from '@/test/fixtures/game.ts'
 import { idleQueue } from '@/test/fixtures/queue.ts'
 import { setPrefersReducedMotion } from '@/test/matchMedia.ts'
+import { openAt } from '@/test/openAt.tsx'
 import { server } from '@/test/server.ts'
 
-// Final mix's motion (#263, research design §33.16, §33.22; review rows T7–T11): the glows lean
-// toward the thinking side, blocks fade in from below, lines draw themselves and the verdict's
-// Accuracies count up, and none of it moves under reduced motion. The motion itself runs in CSS,
-// which jsdom does not play, so these tests read what the screen asks for: the glows' lean and the
-// classes that animate.
+// Final mix's motion (#263, research design §33.16, §33.22; Final mix comparison rows T7–T11): the
+// glows lean toward the thinking side, blocks fade in from below, lines draw themselves and the
+// verdict's Accuracies count up, and none of it moves under reduced motion. The motion itself runs
+// in CSS, which jsdom does not play, so these tests read what the screen asks for: the glows' lean
+// and the classes that animate.
 
 beforeAll(() =>
   Promise.all([
@@ -25,26 +24,6 @@ beforeAll(() =>
     import('@/features/experiments/components/MiniMatches.tsx'),
   ]),
 )
-
-function open(path: string) {
-  window.history.pushState({}, '', path)
-  render(<App queryClient={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
-}
-
-/** The recorded Game while it is played, after its first `turns` Turns. */
-function running(turns: number): Game {
-  return {
-    ...recordedGame,
-    status: 'running',
-    result: null,
-    termination: null,
-    forfeit_reason: null,
-    pgn: null,
-    finished_at: null,
-    cost_usd: null,
-    turns: recordedGame.turns.slice(0, turns),
-  }
-}
 
 function serveGame(game: Game, evaluations: readonly EvaluationSet[] = []) {
   server.use(
@@ -55,7 +34,7 @@ function serveGame(game: Game, evaluations: readonly EvaluationSet[] = []) {
 
 async function openGame(game: Game, evaluations: readonly EvaluationSet[] = []) {
   serveGame(game, evaluations)
-  open(`/games/${game.id}`)
+  openAt(`/games/${game.id}`)
   await screen.findByRole('region', { name: 'Scoreboard' })
 }
 
@@ -79,11 +58,11 @@ const runningQueue: QueueStatusResponse = {
   },
 }
 
-describe('The glows (T7)', () => {
+describe('The glows (Final mix comparison T7)', () => {
   it('lean toward the side of the Game viewer whose Model is thinking', async () => {
     setPrefersReducedMotion(false)
     // After two Turns White thinks; its panel is at the left, under the blue glow.
-    await openGame(running(2))
+    await openGame(runningAfter(2))
 
     expect(glows()).toHaveAttribute('aria-hidden', 'true')
     expect(glows()).toHaveAttribute('data-lean', 'start')
@@ -91,7 +70,7 @@ describe('The glows (T7)', () => {
 
   it('lean toward the right when Black is thinking', async () => {
     setPrefersReducedMotion(false)
-    await openGame(running(1))
+    await openGame(runningAfter(1))
 
     expect(glows()).toHaveAttribute('data-lean', 'end')
   })
@@ -106,24 +85,24 @@ describe('The glows (T7)', () => {
   it("lean toward the thinking side of Home's live Game", async () => {
     setPrefersReducedMotion(false)
     server.use(http.get('/api/queue', () => HttpResponse.json(runningQueue)))
-    serveGame(running(1))
-    open('/')
+    serveGame(runningAfter(1))
+    openAt('/')
 
     await screen.findByRole('heading', { level: 1, name: /is thinking$/ })
     expect(glows()).toHaveAttribute('data-lean', 'end')
   })
 
   it('stay still under reduced motion', async () => {
-    await openGame(running(2))
+    await openGame(runningAfter(2))
 
     expect(glows()).not.toHaveAttribute('data-lean')
   })
 })
 
-describe('The entrance (T9)', () => {
+describe('The entrance (Final mix comparison T9)', () => {
   it("fades a page's top-level blocks in from below, one after another", async () => {
     setPrefersReducedMotion(false)
-    open('/experiments')
+    openAt('/experiments')
 
     const heading = await screen.findByRole('heading', { level: 1, name: 'Experiments' })
     expect(heading.closest('section')).toHaveClass('rise-in-children')
@@ -131,7 +110,7 @@ describe('The entrance (T9)', () => {
 
   it("fades in the Experiment's blocks and its tiles", async () => {
     setPrefersReducedMotion(false)
-    open(`/experiments/${baseline.id}`)
+    openAt(`/experiments/${baseline.id}`)
 
     const tiles = await screen.findByRole('list', { name: 'Overview' })
     expect(tiles).toHaveClass('rise-in-children')
@@ -141,7 +120,7 @@ describe('The entrance (T9)', () => {
   it('does not fade the tiles in again when one is opened and closed', async () => {
     setPrefersReducedMotion(false)
     const user = userEvent.setup()
-    open(`/experiments/${baseline.id}`)
+    openAt(`/experiments/${baseline.id}`)
     const games = within(await screen.findByRole('group', { name: 'Games' }))
 
     await user.click(games.getByRole('link'))
@@ -154,7 +133,7 @@ describe('The entrance (T9)', () => {
 
   it("fades in Home's blocks and its Experiment cards", async () => {
     setPrefersReducedMotion(false)
-    open('/')
+    openAt('/')
 
     const heading = await screen.findByRole('heading', { level: 2, name: 'Your experiments' })
     const section = heading.closest('section')
@@ -175,7 +154,7 @@ describe('The entrance (T9)', () => {
   })
 
   it('shows everything at once under reduced motion', async () => {
-    open(`/experiments/${baseline.id}`)
+    openAt(`/experiments/${baseline.id}`)
 
     const tiles = await screen.findByRole('list', { name: 'Overview' })
     expect(tiles).not.toHaveClass('rise-in-children')
@@ -184,11 +163,11 @@ describe('The entrance (T9)', () => {
   })
 })
 
-describe('Lines that draw themselves (T10)', () => {
+describe('Lines that draw themselves (Final mix comparison T10)', () => {
   it('draws the advantage line of each Game', async () => {
     setPrefersReducedMotion(false)
     // The Experiment's one judged Game.
-    open(`/experiments/${baseline.id}/games`)
+    openAt(`/experiments/${baseline.id}/games`)
 
     expect(await screen.findByRole('img', { name: /^Who was ahead/ })).toHaveClass('draw-in')
   })
@@ -209,7 +188,7 @@ describe('Lines that draw themselves (T10)', () => {
   })
 })
 
-describe("The verdict's Accuracies (T11)", () => {
+describe("The verdict's Accuracies (Final mix comparison T11)", () => {
   it('count up for the eye while a screen reader has the final words from the start', async () => {
     setPrefersReducedMotion(false)
     await openGame(recordedGame, [latestEvaluationSet])

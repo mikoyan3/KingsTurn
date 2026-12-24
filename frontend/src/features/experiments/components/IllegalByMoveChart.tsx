@@ -4,7 +4,6 @@ import { AXIS_TITLE, CHART_HEIGHT_PX, CHART_MARGIN } from '../agentChart.ts'
 import type { AgentRow } from '../agentRows.ts'
 import type { LeaderboardRow } from '../api.ts'
 import { attemptRate } from '../findings.ts'
-import { formatDecimal } from '../resultsFormat.ts'
 import { ChartFigure } from './ChartFigure.tsx'
 import {
   ChartContainer,
@@ -12,6 +11,7 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from '@/shared/ui/chart.tsx'
+import { formatDecimal } from '@/shared/lib/format.ts'
 
 type MoveNumber = LeaderboardRow['illegal_move_attempts_by_move_number'][number]
 

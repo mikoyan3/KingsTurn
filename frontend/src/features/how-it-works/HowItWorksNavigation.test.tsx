@@ -1,9 +1,10 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // How the reader gets around the "How it works" page (design 3.1, 3.2, 3.4, 4.2, 5 and 18, #293):
 // the address, the keys, the map and Reset, rendered through the whole App, in the text-only layout.
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { panel, renderAt, shownStep } from './renderedPage.tsx'
+import { panel, renderAt, shownStep } from './testHelpers.tsx'
 import { STEPS } from './tour.ts'
 
 beforeAll(() => import('.'))

@@ -9,15 +9,16 @@ import {
   Scoreboard,
   type ScoreboardSide,
 } from '@/shared/components/Scoreboard.tsx'
+import { nounFor } from '@/shared/lib/format.ts'
 import { agentFill } from '@/shared/lib/modelColours.ts'
 import { agentName, modelName } from '@/shared/lib/modelNames.ts'
 
 type Agent = Experiment['agents'][number]
 
 /**
- * The score between an Experiment's two Agents (#215), in Final mix's words (E1, #257): each one's
- * accuracy under its name, and the games played under the score. The setup is named too when both
- * Agents play the same Model, since only it tells them apart.
+ * The score between an Experiment's two Agents (#215), in Final mix's words (Final mix comparison
+ * E1, #257): each one's accuracy under its name, and the games played under the score. The setup is
+ * named too when both Agents play the same Model, since only it tells them apart.
  */
 export function ExperimentScoreboard({
   first,
@@ -80,7 +81,7 @@ function Score({
     <>
       <CountedMatchScore record={record} className={SCOREBOARD_SCORE_CLASS} />
       <p className="text-xs text-muted-foreground">
-        {games === 1 ? '1 game played' : `${String(games)} games played`}
+        {`${String(games)} ${nounFor(games, 'game')} played`}
       </p>
     </>
   )

@@ -1,6 +1,7 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 import { exampleTurn, type Evaluation } from '../facts'
 import { UI } from '../words.ts'
-import { nth } from './nth.ts'
+import { nth } from '@/shared/lib/nth.ts'
 
 // The referee's judgements of the example game, as the page writes them (design 6.7): the move with
 // its number, the Evaluation from White's side, the cost. Every value comes from the facts.

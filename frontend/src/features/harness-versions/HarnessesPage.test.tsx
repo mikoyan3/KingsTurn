@@ -3,9 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { delay } from 'msw'
 import { http, HttpResponse } from 'msw/http'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { openAt, stubResizeObserver } from './testHelpers.tsx'
+import { openAt } from '@/test/openAt.tsx'
+import { stubResizeObserver } from './testHelpers.tsx'
 import { v1, v2 } from '@/test/fixtures/harnessVersions.ts'
-import { nth } from '@/test/nth.ts'
+import { nth } from '@/shared/lib/nth.ts'
 import { server } from '@/test/server.ts'
 
 // The AI setups page at `/harnesses` (research design §33.10): the list and the comparison. The form

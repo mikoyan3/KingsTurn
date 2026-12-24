@@ -1,14 +1,14 @@
-import { QueryClient } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http } from 'msw/http'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { baseline, baselineGames, fresh } from '@/test/fixtures/experiments.ts'
 import { BLACK, WHITE } from '@/test/fixtures/game.ts'
 import { problem } from '@/test/fixtures/problems.ts'
-import { nth } from '@/test/nth.ts'
+import { nth } from '@/shared/lib/nth.ts'
 import { server } from '@/test/server.ts'
-import { openAt, serveExperiment, serveResults } from './testHelpers.tsx'
+import { openAt } from '@/test/openAt.tsx'
+import { serveExperiment, serveResults } from './testHelpers.tsx'
 
 const OVERVIEW = `/experiments/${baseline.id}`
 
@@ -114,9 +114,7 @@ describe('the overview of an Experiment', () => {
     onTestFinished(() => vi.doUnmock('react-chessboard'))
     vi.resetModules()
     const { App: FreshApp } = await import('@/app/App.tsx')
-    window.history.pushState({}, '', OVERVIEW)
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(<FreshApp queryClient={queryClient} />)
+    openAt(OVERVIEW, FreshApp)
 
     expect(await screen.findByRole('img', { name: 'Game 1: final position' })).toBeInTheDocument()
     expect(loaded).toEqual([])

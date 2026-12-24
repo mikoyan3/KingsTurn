@@ -32,7 +32,8 @@ export function OverviewTiles({
   return (
     <ul
       aria-label="Overview"
-      // Final mix's grid (E3): twelve columns, who is ahead down both rows at the left.
+      // Final mix's grid (Final mix comparison E3): twelve columns, who is ahead down both rows at
+      // the left.
       className={cn(
         'grid gap-5 md:grid-cols-2 lg:grid-cols-12 lg:grid-rows-[minmax(280px,calc(52svh-187px))_minmax(245px,calc(48svh-187px))] lg:[@media(max-height:800px)]:grid-rows-[290px_280px]',
         shouldRiseIn && 'rise-in-children',
@@ -47,7 +48,8 @@ export function OverviewTiles({
               className="glass-panel panel-hover relative flex h-full flex-col gap-3 overflow-hidden p-5.5 has-[h2_a:focus-visible]:outline-3 has-[h2_a:focus-visible]:outline-offset-2 has-[h2_a:focus-visible]:outline-focus"
             >
               <div className="flex items-start gap-2.5">
-                {/* The finding alone (E4); the topic names the tile for assistive technology. */}
+                {/* The finding alone (Final mix comparison E4); the topic names the tile for
+                    assistive technology. */}
                 <h2 className="min-w-0 flex-1 text-xl font-semibold wrap-anywhere">
                   {/* Covers the whole tile, so it is one large link named by its finding. */}
                   <OpenTileLink
@@ -64,7 +66,8 @@ export function OverviewTiles({
                   className="mt-0.5 size-[19px] shrink-0 opacity-60"
                 />
               </div>
-              {/* Final mix's `.fill`: the body centred in the space the heading leaves (E5). */}
+              {/* Final mix's `.fill`: the body centred in the space the heading leaves (Final mix
+                  comparison E5). */}
               <div
                 className={cn(
                   'flex min-h-0 flex-1 flex-col',
@@ -81,7 +84,10 @@ export function OverviewTiles({
   )
 }
 
-/** Where each tile sits in Final mix's twelve columns (E3); two columns on a tablet. */
+/**
+ * Where each tile sits in Final mix's twelve columns (Final mix comparison E3); two columns on a
+ * tablet.
+ */
 const AREAS: Readonly<Record<TileSlug, string>> = {
   ahead: 'md:row-span-2 lg:col-span-4 lg:row-span-2',
   games: 'lg:col-span-4',

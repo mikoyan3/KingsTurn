@@ -1,3 +1,4 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The functions given to `page.evaluate` run in the browser, so they use the DOM's types.
 /// <reference lib="dom" />
 import { expect, test, type Page } from '@playwright/test'

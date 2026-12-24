@@ -1,15 +1,23 @@
 import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
-import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { fakePollTimers } from '@/test/fakeTimers.ts'
 import type { GameResponse as Game } from '@/shared/api/contract.ts'
 import { GAME_POLL_INTERVAL_MS } from './api/games.ts'
 import { latestEvaluationSet, olderEvaluationSet } from '@/test/fixtures/evaluation.ts'
 import { baseline } from '@/test/fixtures/experiments.ts'
-import { AFTER_E5, BLACK, START_FEN, WHITE, recordedGame } from '@/test/fixtures/game.ts'
+import {
+  AFTER_E5,
+  BLACK,
+  START_FEN,
+  WHITE,
+  recordedGame,
+  runningAfter,
+} from '@/test/fixtures/game.ts'
 import { problem } from '@/test/fixtures/problems.ts'
 import { baselineResults } from '@/test/fixtures/results.ts'
-import { nth } from '@/test/nth.ts'
+import { nth } from '@/shared/lib/nth.ts'
 import { server } from '@/test/server.ts'
 import { openScoreboard, preloadViewer, serveGame } from './testHelpers.tsx'
 
@@ -35,17 +43,7 @@ function serveGameInTurn(snapshots: Game[]) {
 
 /** The recorded Game while it could still change, after its first `turns` Turns. */
 function live(status: 'queued' | 'running', turns: number): Game {
-  return {
-    ...recordedGame,
-    status,
-    result: null,
-    termination: null,
-    forfeit_reason: null,
-    pgn: null,
-    finished_at: null,
-    cost_usd: null,
-    turns: recordedGame.turns.slice(0, turns),
-  }
+  return { ...runningAfter(turns), status }
 }
 
 /** The results with WHITE's record against BLACK as given, and BLACK's as its mirror. */
@@ -176,10 +174,7 @@ describe('Game viewer scoreboard', () => {
   })
 
   it('counts the Game being watched once it ends, and reads no score in between', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
-    onTestFinished(() => {
-      vi.useRealTimers()
-    })
+    fakePollTimers()
     let reads = 0
     server.use(
       http.get(RESULTS_PATH, () => {

@@ -5,6 +5,7 @@
  * Agents each choice finished a Game against; an Agent reused across Experiments is the same one.
  */
 import { FEW_GAMES } from '@/features/experiments'
+import { countOf } from '@/shared/lib/format.ts'
 import type { PlayedChoice } from './play.ts'
 import { choiceLabel } from './selection.ts'
 
@@ -45,6 +46,6 @@ function fewGames(played: readonly PlayedChoice[]): string[] {
     if (games >= FEW_GAMES) return []
     const name = choiceLabel(choice, choices)
     if (games === 0) return [`${name} has not finished a game yet.`]
-    return [`${name} has played only ${games === 1 ? '1 game' : `${String(games)} games`}.`]
+    return [`${name} has played only ${countOf(games, 'game')}.`]
   })
 }

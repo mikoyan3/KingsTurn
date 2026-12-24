@@ -1,3 +1,4 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The "How it works" page with its picture (design 3.3 to 3.5, 4.4, 11.4, 14.3, 17.2 and 19.1,
 // #296), rendered through the whole App at an address. Only the scene's factory is replaced, by a
 // fake that records what the page asks of it. jsdom has no WebGL 2, so without the fake the real
@@ -8,7 +9,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeAll, describe, expect, it, vi, type Mock } from 'vitest'
 import { setPrefersReducedMotion, setWindowSize } from '@/test/matchMedia.ts'
 import { loadScene } from './loadScene.ts'
-import { renderAt } from './renderedPage.tsx'
+import { renderAt } from './testHelpers.tsx'
 import {
   SceneUnsupportedError,
   type CreateScene,

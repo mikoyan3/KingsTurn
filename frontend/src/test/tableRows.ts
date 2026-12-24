@@ -1,5 +1,5 @@
 import { screen, within } from '@testing-library/react'
-import { nth } from './nth.ts'
+import { nth } from '@/shared/lib/nth.ts'
 
 /**
  * Each body row of the table named `name` (a `DataTable` with a row-header column), as its

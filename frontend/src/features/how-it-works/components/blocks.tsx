@@ -1,3 +1,4 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 import type { ReactElement, ReactNode } from 'react'
 import { cn } from '@/shared/lib/utils.ts'
 import {

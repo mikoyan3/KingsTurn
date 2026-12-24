@@ -1,8 +1,9 @@
 /** The Accuracy of every judged Game of an Experiment, per Agent (#218). */
 import type { AgentRow } from './agentRows.ts'
 import type { Experiment, ExperimentGame } from './api.ts'
-import { accuracyOf, agentOn, matchGames, otherSide } from './miniMatches.ts'
-import { formatDecimal } from './resultsFormat.ts'
+import { accuracyOf, agentOn, matchGames } from './miniMatches.ts'
+import { otherSide } from '@/shared/lib/side.ts'
+import { formatDecimal } from '@/shared/lib/format.ts'
 
 /** One Agent's Accuracy in one Game. */
 export interface GameAccuracy {

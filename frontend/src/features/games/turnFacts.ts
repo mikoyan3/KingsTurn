@@ -1,14 +1,12 @@
 import type { GlowLean } from '@/shared/lib/glowLean.ts'
-import { formatWords } from '@/shared/lib/format.ts'
+import type { Side } from '@/shared/lib/side.ts'
+import { capitalised, formatWords } from '@/shared/lib/format.ts'
 import { agentColour as colourAmong } from '@/shared/lib/modelColours.ts'
 import { unreachable } from '@/shared/lib/unreachable.ts'
 import type { Game, ToolCall, Turn } from './api/game.ts'
 import { agentName, modelShortName } from '@/shared/lib/modelNames.ts'
 
 type GameAgent = Game['white_agent']
-
-/** A side of the board, as a Turn names it in `color`. */
-export type Side = 'white' | 'black'
 
 /** The side a Turn's `color` names. */
 export function sideOf(color: string): Side {
@@ -117,8 +115,6 @@ export function ending(game: Game): string {
       return unreachable(game)
   }
 }
-
-const capitalised = (value: string): string => value.charAt(0).toUpperCase() + value.slice(1)
 
 /** How the Game stands, in one line: waiting, in progress, or its result and how it ended. */
 export function gameState(game: Game): string {

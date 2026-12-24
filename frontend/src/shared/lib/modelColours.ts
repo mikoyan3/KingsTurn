@@ -48,6 +48,11 @@ export function agentFill(agent: ColouredAgent, others: readonly ColouredAgent[]
   return { fill: `var(${token})`, text: `var(${token}-text)` }
 }
 
+/** The solid fill of what stands for a Model alone, with no second Agent to tell from it. */
+export function modelFill(model: string): ModelFill {
+  return agentFill({ id: model, model }, [])
+}
+
 function isSecond(agent: ColouredAgent, others: readonly ColouredAgent[]): boolean {
   return others.some(({ id, model }) => model === agent.model && id < agent.id)
 }

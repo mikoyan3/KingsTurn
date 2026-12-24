@@ -1,6 +1,6 @@
 /**
- * Item `index` (0-based) of `list`. Throws rather than return `undefined`, so a test reads an item
- * it expects to exist without a cast (CODING_STANDARDS TS-3).
+ * Item `index` (0-based) of `list`, where the item is expected to exist: throws rather than return
+ * `undefined`, so no caller needs a cast (CODING_STANDARDS TS-3) or shows a made-up value.
  */
 export function nth<T>(list: ArrayLike<T>, index: number): T {
   const item: T | undefined = index >= 0 ? list[index] : undefined

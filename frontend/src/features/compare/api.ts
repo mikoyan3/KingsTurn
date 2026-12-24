@@ -1,7 +1,9 @@
 import { useQueries } from '@tanstack/react-query'
-import type { Experiment, ExperimentResults } from '@/features/experiments'
-import { getJson } from '@/shared/api/client.ts'
-import { zExperimentResultsResponse } from '@/shared/api/contract.ts'
+import {
+  experimentResultsQuery,
+  type Experiment,
+  type ExperimentResults,
+} from '@/features/experiments'
 
 /** What the results of the chosen Agents' Experiments have reached. */
 export type ResultsByExperiment =
@@ -16,15 +18,7 @@ export type ResultsByExperiment =
  */
 export function useResultsOf(experiments: readonly Experiment[]): ResultsByExperiment {
   return useQueries({
-    queries: experiments.map(({ id, games }) => ({
-      queryKey: ['experiments', id, 'results', games.finished],
-      queryFn: ({ signal }: { signal: AbortSignal }) =>
-        getJson(
-          `/api/experiments/${encodeURIComponent(id)}/results`,
-          zExperimentResultsResponse,
-          signal,
-        ),
-    })),
+    queries: experiments.map(({ id, games }) => experimentResultsQuery(id, games.finished)),
     combine: (queries): ResultsByExperiment => {
       const failed = queries.find((query) => query.isError)
       if (failed?.error) return { status: 'error', message: failed.error.message }

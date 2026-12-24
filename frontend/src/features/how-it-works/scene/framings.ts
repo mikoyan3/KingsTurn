@@ -1,3 +1,4 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // Where the six pieces stand (design 8.1) and the camera's framings (design 10.2): plain numbers,
 // tested on their own (design 19.3). Each framing names its target, the box the reader must see and
 // the direction to look from; the fit rule turns the box into a distance for the window.

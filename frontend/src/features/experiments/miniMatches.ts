@@ -7,16 +7,10 @@ import { briefAgentName } from './findings.ts'
 import { formatMatchScore, gamesIn } from './resultsFormat.ts'
 import { agentColour } from '@/shared/lib/modelColours.ts'
 import { formatWords } from '@/shared/lib/format.ts'
+import { otherSide, type Side } from '@/shared/lib/side.ts'
 import { unreachable } from '@/shared/lib/unreachable.ts'
 
 type Agents = Experiment['agents']
-/** The colour a Player has in a Game. */
-export type Side = 'white' | 'black'
-
-export function otherSide(side: Side): Side {
-  return side === 'white' ? 'black' : 'white'
-}
-
 /** An Agent as a mini match shows it. */
 export interface MatchAgent {
   readonly id: string

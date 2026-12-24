@@ -4,7 +4,8 @@ import type { Game } from '../api/game.ts'
 import { formatNumber } from '@/shared/lib/format.ts'
 import { MOVE_CLASSES } from '@/shared/lib/moveClasses.ts'
 import { MARKED_CLASSES } from '../markedClasses.ts'
-import { ending, sideLabel, type Side } from '../turnFacts.ts'
+import { ending, sideLabel } from '../turnFacts.ts'
+import type { Side } from '@/shared/lib/side.ts'
 import { Term } from '@/shared/components/Term.tsx'
 
 /**

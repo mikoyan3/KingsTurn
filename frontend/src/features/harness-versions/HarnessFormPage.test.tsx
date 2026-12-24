@@ -2,11 +2,11 @@ import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http } from 'msw/http'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { openAt } from '@/test/openAt.tsx'
 import {
   captureSave,
   explanationSwitch,
   note,
-  openAt,
   openForm,
   openTechnical,
   save,

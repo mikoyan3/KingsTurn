@@ -1,3 +1,4 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // How things move on the scene's own clock (design 10.3): a tween from one value to another, the
 // film ease, and the arithmetic between two values.
 

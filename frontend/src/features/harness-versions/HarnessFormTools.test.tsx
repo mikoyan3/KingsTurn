@@ -2,11 +2,11 @@ import { screen, within } from '@testing-library/react'
 import { delay } from 'msw'
 import { http, HttpResponse } from 'msw/http'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { openAt } from '@/test/openAt.tsx'
 import {
   captureSave,
   labels,
   note,
-  openAt,
   openForm,
   save,
   stubResizeObserver,

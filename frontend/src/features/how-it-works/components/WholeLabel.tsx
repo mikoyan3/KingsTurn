@@ -1,3 +1,4 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 import type { ReactElement } from 'react'
 import type { WholeId } from '../tour.ts'
 import { WHOLES } from '../words.ts'

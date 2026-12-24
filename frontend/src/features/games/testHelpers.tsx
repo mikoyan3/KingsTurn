@@ -1,12 +1,12 @@
 // Shared by the Game viewer tests: serving a Game, and opening its screen and its drawer.
-import { QueryClient } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import type { QueryClient } from '@tanstack/react-query'
+import { screen } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
-import { App } from '@/app/App.tsx'
 import type { GameResponse as Game } from '@/shared/api/contract.ts'
 import type { EvaluationSet } from '@/test/fixtures/evaluation.ts'
 import { recordedGame } from '@/test/fixtures/game.ts'
+import { openAt } from '@/test/openAt.tsx'
 import { server } from '@/test/server.ts'
 
 /**
@@ -32,10 +32,7 @@ export function serveGame(game: Game = recordedGame, evaluations: EvaluationSet[
 
 /** Renders the app at a Game's page; returns its query client, to read a query's state. */
 export function openGame(gameId: string = recordedGame.id): QueryClient {
-  window.history.pushState({}, '', `/games/${gameId}`)
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(<App queryClient={queryClient} />)
-  return queryClient
+  return openAt(`/games/${gameId}`).queryClient
 }
 
 /** Opens the recorded Game and waits for its scoreboard, which it returns. */

@@ -1,3 +1,4 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The labels beside the pieces (design 4.5, 17.2): the page writes them, the scene places and fades
 // them.
 import * as THREE from 'three'

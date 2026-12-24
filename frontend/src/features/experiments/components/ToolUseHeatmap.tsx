@@ -1,7 +1,6 @@
 import type { ReactElement } from 'react'
 import type { AgentRow } from '../agentRows.ts'
 import type { OfferedTools } from '../offeredTools.ts'
-import { formatDecimal } from '../resultsFormat.ts'
 import { AgentDot } from './AgentMark.tsx'
 import { toolName } from '@/shared/lib/toolNames.ts'
 import { callRate } from '../toolUse.ts'
@@ -14,10 +13,11 @@ import {
   TableHeader,
   TableRow,
 } from '@/shared/ui/table.tsx'
+import { formatDecimal } from '@/shared/lib/format.ts'
 
 /**
- * Final mix's one blue hue (E9, research design §33.15): every offered cell at least this faint,
- * the most calls per Turn this much stronger (`rgba(95,130,245, .1 + v × .4)`).
+ * Final mix's one blue hue (Final mix comparison E9, research design §33.15): every offered cell at
+ * least this faint, the most calls per Turn this much stronger (`rgba(95,130,245, .1 + v × .4)`).
  */
 const TINT_PERCENT = { least: 10, range: 40 } as const
 

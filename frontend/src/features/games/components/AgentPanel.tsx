@@ -1,7 +1,8 @@
 import { useEffect, useRef, type ReactElement, type ReactNode } from 'react'
 import { cn } from '@/shared/lib/utils.ts'
 import type { Game } from '../api/game.ts'
-import { agentColour, sideLabel, type Side } from '../turnFacts.ts'
+import { agentColour, sideLabel } from '../turnFacts.ts'
+import type { Side } from '@/shared/lib/side.ts'
 
 /**
  * One Agent's side of the board (product design §11, #212): what it is thinking, or its last Turn

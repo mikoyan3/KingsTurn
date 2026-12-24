@@ -5,13 +5,9 @@ import { baseline, experimentGame } from '@/test/fixtures/experiments.ts'
 import { BLACK, WHITE } from '@/test/fixtures/game.ts'
 import { tableRows } from '@/test/tableRows.ts'
 import { EXPERIMENT_POLL_MS, RESULTS_POLL_MS, type ExperimentGame } from './api.ts'
-import {
-  fakePollTimers,
-  offLineupAgent,
-  openAt,
-  serveExperiment,
-  serveGames,
-} from './testHelpers.tsx'
+import { fakePollTimers } from '@/test/fakeTimers.ts'
+import { openAt } from '@/test/openAt.tsx'
+import { offLineupAgent, serveExperiment, serveGames } from './testHelpers.tsx'
 
 // Loaded on demand by the tile; loading it here keeps the first test within its time.
 beforeAll(() => import('./components/MiniMatches.tsx'))

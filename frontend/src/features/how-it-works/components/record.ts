@@ -1,5 +1,6 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 import { exampleTurn, type ExampleTurn } from '../facts'
-import { nth } from './nth.ts'
+import { nth } from '@/shared/lib/nth.ts'
 
 // What the page works out from the example turn's tool calls (design 6.6, steps 5.0 to 5.4).
 

@@ -1,19 +1,12 @@
-// Shared by the AI setup tests: opening a screen, and reading and driving the form.
-import { QueryClient } from '@tanstack/react-query'
-import { render, screen, within, type RenderResult } from '@testing-library/react'
+// Shared by the AI setup tests: opening the form, and reading and driving it.
+import { screen, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import type { JsonBodyType } from 'msw'
 import { http, HttpResponse } from 'msw/http'
 import { vi } from 'vitest'
-import { App } from '@/app/App.tsx'
 import { v2 } from '@/test/fixtures/harnessVersions.ts'
+import { openAt } from '@/test/openAt.tsx'
 import { server } from '@/test/server.ts'
-
-export function openAt(address: string): RenderResult {
-  window.history.pushState({}, '', address)
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(<App queryClient={queryClient} />)
-}
 
 /**
  * For `beforeEach`: a Radix Switch in a form watches its size, which jsdom cannot. Not set for every

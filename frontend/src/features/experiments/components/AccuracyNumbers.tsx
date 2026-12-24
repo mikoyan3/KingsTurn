@@ -2,8 +2,8 @@ import type { ReactElement } from 'react'
 import { Link } from 'react-router'
 import { judgedGames, type AgentAccuracies } from '../accuracies.ts'
 import { FEW_GAMES } from '../findings.ts'
-import { formatDecimal } from '../resultsFormat.ts'
 import { AgentDot } from './AgentMark.tsx'
+import { formatDecimal } from '@/shared/lib/format.ts'
 
 const TITLE_ID = 'accuracy-numbers-title'
 

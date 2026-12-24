@@ -4,9 +4,11 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { baseline, experimentGame } from '@/test/fixtures/experiments.ts'
 import { BLACK, WHITE } from '@/test/fixtures/game.ts'
 import { baselineResults } from '@/test/fixtures/results.ts'
-import { nth } from '@/test/nth.ts'
+import { nth } from '@/shared/lib/nth.ts'
 import { EXPERIMENT_POLL_MS, type ExperimentGame } from './api.ts'
-import { fakePollTimers, openAt, serveGames, serveResults } from './testHelpers.tsx'
+import { fakePollTimers } from '@/test/fakeTimers.ts'
+import { openAt } from '@/test/openAt.tsx'
+import { serveGames, serveResults } from './testHelpers.tsx'
 
 // The results tiles draw their charts behind `lazy()` (#214). Load them up front (#270), so the first
 // test that opens a tile does not transform Recharts inside its `findBy…` budget under a busy run.

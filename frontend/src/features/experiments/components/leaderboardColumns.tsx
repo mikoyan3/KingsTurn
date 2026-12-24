@@ -1,8 +1,8 @@
 import { createColumnHelper } from '@tanstack/react-table'
 import type { LeaderboardRow } from '../api.ts'
-import { formatDecimal, formatRating, formatRecord } from '../resultsFormat.ts'
+import { formatRating, formatRecord } from '../resultsFormat.ts'
 import type { DataTableColumns, DataTableFeatures } from '@/shared/components/dataTableFeatures.ts'
-import { formatTurnCost } from '@/shared/lib/format.ts'
+import { formatDecimal, formatTurnCost } from '@/shared/lib/format.ts'
 import { agentName } from '@/shared/lib/modelNames.ts'
 
 const column = createColumnHelper<DataTableFeatures, LeaderboardRow>()

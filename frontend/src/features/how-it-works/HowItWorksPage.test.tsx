@@ -1,3 +1,4 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The "How it works" page in words, step by step (design 4, 6 and 19.1, #293 to #295), rendered
 // through the whole App at an address. jsdom draws no WebGL, so the page is in its text-only layout:
 // these tests read the words.
@@ -5,9 +6,9 @@ import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { setPrefersReducedMotion } from '@/test/matchMedia.ts'
-import { nth } from '@/test/nth.ts'
+import { nth } from '@/shared/lib/nth.ts'
 import { EXPECTED_STEPS } from './expectedSteps.ts'
-import { pairs, panel, renderAt, shownStep, tableRows } from './renderedPage.tsx'
+import { pairs, panel, renderAt, shownStep, tableRows } from './testHelpers.tsx'
 
 // The App loads the page on demand: load it once up front, so no test spends its `findBy…` budget
 // transforming it.
