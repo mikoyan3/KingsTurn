@@ -1,12 +1,13 @@
 import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
-import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { fakePollTimers } from '@/test/fakeTimers.ts'
 import type { GameResponse as Game } from '@/shared/api/contract.ts'
 import { latestEvaluationSet, type EvaluationSet } from '@/test/fixtures/evaluation.ts'
 import { AFTER_E5, recordedGame } from '@/test/fixtures/game.ts'
 import { problem } from '@/test/fixtures/problems.ts'
-import { nth } from '@/test/nth.ts'
+import { nth } from '@/shared/lib/nth.ts'
 import { server } from '@/test/server.ts'
 import { EVALUATION_POLL_INTERVAL_MS } from './api/evaluations.ts'
 import { openGame, preloadViewer, serveGame } from './testHelpers.tsx'
@@ -36,10 +37,7 @@ async function openVerdict() {
 
 describe('Game viewer verdict', () => {
   it('says the referee is reviewing, then shows the verdict without a reload', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
-    onTestFinished(() => {
-      vi.useRealTimers()
-    })
+    fakePollTimers()
     serveEvaluationSetsInTurn([], [latestEvaluationSet])
     const verdict = await openVerdict()
     expect(await verdict.findByText('The referee is reviewing the game')).toBeInTheDocument()

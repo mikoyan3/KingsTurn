@@ -1,14 +1,12 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
 import { exampleTokens, exampleTurn } from './facts'
 import { freeArea } from './fit.ts'
 import { loadScene } from './loadScene.ts'
-import {
-  SceneUnsupportedError,
-  type HowItWorksScene,
-  type Insets,
-  type Theme,
-} from './sceneContract.ts'
+import { SceneUnsupportedError, type HowItWorksScene, type Insets } from './sceneContract.ts'
 import type { How, StepId } from './tour.ts'
+import type { Theme } from '@/shared/lib/theme.ts'
+import { useMediaQuery } from '@/shared/lib/useMediaQuery.ts'
 
 /**
  * The smallest window that shows the picture: the app's own `fit` size, 1024 × 640 (design 3.5). The
@@ -185,19 +183,6 @@ export function usePicture({ step, how, cardOpen, reducedMotion }: Wanted): Pict
 /** The free area of design 10.1 and 7.1 in the window as it is now. */
 function insetsFor(cardOpen: boolean): Insets {
   return freeArea({ width: window.innerWidth, height: window.innerHeight }, cardOpen)
-}
-
-function useMediaQuery(query: string): boolean {
-  return useSyncExternalStore(
-    (onChange) => {
-      const list = window.matchMedia(query)
-      list.addEventListener('change', onChange)
-      return () => {
-        list.removeEventListener('change', onChange)
-      }
-    },
-    () => window.matchMedia(query).matches,
-  )
 }
 
 /**

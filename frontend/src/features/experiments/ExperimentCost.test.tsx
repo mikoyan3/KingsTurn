@@ -3,17 +3,18 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
 import { describe, expect, it } from 'vitest'
 import type { ExperimentCost } from './api.ts'
-import { openAt, serveExperiment } from './testHelpers.tsx'
+import { openAt } from '@/test/openAt.tsx'
+import { serveExperiment } from './testHelpers.tsx'
 import { baseline, baselineGames } from '@/test/fixtures/experiments.ts'
 import { problem } from '@/test/fixtures/problems.ts'
 import { baselineCost } from '@/test/fixtures/spending.ts'
-import { nth } from '@/test/nth.ts'
+import { nth } from '@/shared/lib/nth.ts'
 import { server } from '@/test/server.ts'
 import { tableRows } from '@/test/tableRows.ts'
 
 // The default handlers (`@/test/server.ts`) serve `baselineCost` for `baseline`.
 async function openCost() {
-  const queryClient = openAt(`/experiments/${baseline.id}/cost`)
+  const { queryClient } = openAt(`/experiments/${baseline.id}/cost`)
   await screen.findByRole('heading', { level: 2 })
   return queryClient
 }

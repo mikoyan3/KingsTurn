@@ -15,7 +15,7 @@ import {
 import { baseline, fresh } from '@/test/fixtures/experiments.ts'
 import { BLACK, WHITE } from '@/test/fixtures/game.ts'
 import { baselineResults } from '@/test/fixtures/results.ts'
-import { nth } from '@/test/nth.ts'
+import { nth } from '@/shared/lib/nth.ts'
 
 type Row = ExperimentResults['leaderboard'][number]
 

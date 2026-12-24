@@ -1,3 +1,4 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // A giant chess piece (design 8.2, 8.3): a lathe of its profile, cut into slices at its cuts, with a
 // thin ring of light in every cut, an entry gate on the foot and an exit on top. Matte black in both
 // themes. So far it stays closed: the slices lie 0.026 apart, so the seams show between them; the

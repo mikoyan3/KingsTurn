@@ -1,3 +1,4 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The scene (design 17.2): everything three.js, behind the one interface the page knows. It draws
 // the space (sky, ground, dust, light and film in both themes) and the pieces that are built so far:
 // the Queen, closed. A step whose piece is not built yet shows the empty space, framed where its

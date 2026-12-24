@@ -6,16 +6,12 @@ import { baseline } from '@/test/fixtures/experiments.ts'
 import { BLACK, WHITE } from '@/test/fixtures/game.ts'
 import { problem } from '@/test/fixtures/problems.ts'
 import { baselineResults } from '@/test/fixtures/results.ts'
-import { nth } from '@/test/nth.ts'
+import { nth } from '@/shared/lib/nth.ts'
 import { recordRequests, server } from '@/test/server.ts'
 import { EXPERIMENT_POLL_MS, RESULTS_POLL_MS } from './api.ts'
-import {
-  fakePollTimers,
-  offLineupAgent,
-  openAt,
-  serveExperiment,
-  serveResults,
-} from './testHelpers.tsx'
+import { fakePollTimers } from '@/test/fakeTimers.ts'
+import { openAt } from '@/test/openAt.tsx'
+import { offLineupAgent, serveExperiment, serveResults } from './testHelpers.tsx'
 
 // The results tiles draw their charts behind `lazy()` (#214). Load them up front (#270), so the first
 // test that opens a tile does not transform Recharts inside its `findBy…` budget under a busy run.

@@ -1,3 +1,4 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 import { useReducer, useState, type ReactElement } from 'react'
 import { useParams } from 'react-router'
 import { useReducedMotion } from '@/shared/lib/useReducedMotion.ts'

@@ -38,8 +38,9 @@ export function CostDetails({ experiment }: Readonly<{ experiment: Experiment }>
 }
 
 /**
- * Final mix's part first (E11, research design §33.15): what the rest costs at this pace, the 16px
- * meter and a bar per Agent; then the numbers and tables of research design §20.
+ * Final mix's part first (Final mix comparison E11, research design §33.15): what the rest costs at
+ * this pace, the 16px meter and a bar per Agent; then the numbers and tables of
+ * research design §20.
  */
 function CostBreakdown({
   experiment,
@@ -92,7 +93,10 @@ function CostBreakdown({
   )
 }
 
-/** Final mix's bar per Model (E11): each Agent's spend against the largest, in its colour. */
+/**
+ * Final mix's bar per Model (Final mix comparison E11): each Agent's spend against the largest, in
+ * its colour.
+ */
 function AgentSpendBars({
   agents,
   cost,

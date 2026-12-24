@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
+  capitalised,
+  countOf,
   formatDate,
   formatDateTime,
+  formatDecimal,
   formatWords,
   formatNumber,
+  nounFor,
   formatPricePerMillion,
   formatShare,
   formatSpend,
@@ -100,5 +104,46 @@ describe('formatShare', () => {
 
   it('shows a dash when the whole is zero, never a division by zero', () => {
     expect(formatShare(0, 0)).toBe('—')
+  })
+})
+
+describe('countOf', () => {
+  it('writes the noun for one and for any other number, which is grouped', () => {
+    expect([0, 1, 2, 1200].map((count) => countOf(count, 'game'))).toEqual([
+      '0 games',
+      '1 game',
+      '2 games',
+      '1,200 games',
+    ])
+  })
+
+  it('takes the word for many when adding an s does not make it', () => {
+    expect(countOf(2, 'reply', 'replies')).toBe('2 replies')
+  })
+})
+
+describe('nounFor', () => {
+  it('gives the noun alone, for a count the caller writes itself', () => {
+    expect([nounFor(1, 'turn'), nounFor(1200, 'turn')]).toEqual(['turn', 'turns'])
+  })
+})
+
+describe('formatDecimal', () => {
+  it('shows a number to the digits asked for, grouped', () => {
+    expect([formatDecimal(64.25, 1), formatDecimal(1234, 1), formatDecimal(0.5, 2)]).toEqual([
+      '64.3',
+      '1,234.0',
+      '0.50',
+    ])
+  })
+
+  it('shows a dash when there is no number', () => {
+    expect([formatDecimal(null, 1), formatDecimal(undefined, 1)]).toEqual(['—', '—'])
+  })
+})
+
+describe('capitalised', () => {
+  it('raises the first letter and leaves the rest', () => {
+    expect([capitalised('test a move'), capitalised('')]).toEqual(['Test a move', ''])
   })
 })

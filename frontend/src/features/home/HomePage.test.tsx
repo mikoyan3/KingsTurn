@@ -1,8 +1,6 @@
-import { QueryClient } from '@tanstack/react-query'
-import { act, render, screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw/http'
 import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { App } from '@/app/App.tsx'
 import type { GameResponse as Game, QueueStatusResponse } from '@/shared/api/contract.ts'
 import { baseline, baselineGames, experiments, fresh } from '@/test/fixtures/experiments.ts'
 import {
@@ -10,41 +8,26 @@ import {
   EXPERIMENT_ID,
   recordedGame,
   recordedTurn,
+  runningAfter,
   START_FEN,
   WHITE,
 } from '@/test/fixtures/game.ts'
 import { problem } from '@/test/fixtures/problems.ts'
 import { idleQueue } from '@/test/fixtures/queue.ts'
 import { baselineResults } from '@/test/fixtures/results.ts'
-import { nth } from '@/test/nth.ts'
+import { nth } from '@/shared/lib/nth.ts'
+import { fakePlaybackTimers } from '@/test/fakeTimers.ts'
+import { openAt } from '@/test/openAt.tsx'
 import { recordRequests, server } from '@/test/server.ts'
 
 // The board's code loads on demand: import it once here, so no test waits for its transform.
 beforeAll(() => import('@/features/games'))
 
-function openHome() {
-  window.history.pushState({}, '', '/')
-  render(<App queryClient={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
-}
+const openHome = () => openAt('/')
 
 const runningQueue: QueueStatusResponse = {
   ...idleQueue,
   running: { id: recordedGame.id, white_agent: WHITE.name, black_agent: BLACK.name },
-}
-
-/** The recorded Game as it looked while running, after its first `turns` Turns. */
-function runningAfter(turns: number): Game {
-  return {
-    ...recordedGame,
-    status: 'running',
-    result: null,
-    termination: null,
-    forfeit_reason: null,
-    pgn: null,
-    finished_at: null,
-    cost_usd: null,
-    turns: recordedGame.turns.slice(0, turns),
-  }
 }
 
 const serveQueue = (queue: QueueStatusResponse) =>
@@ -139,12 +122,7 @@ describe('Home: the running Game', () => {
 
 describe('Home: the running Game, live', () => {
   it('plays new Turns one Move at a time, then keeps the ended Game as the latest result', async () => {
-    vi.useFakeTimers({
-      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
-    })
-    onTestFinished(() => {
-      vi.useRealTimers()
-    })
+    fakePlaybackTimers()
     let queue = runningQueue
     let game = runningAfter(1)
     server.use(
@@ -214,10 +192,7 @@ describe('Home: no running Game', () => {
     const { App: FreshApp } = await import('@/app/App.tsx')
     serveLatest()
     serveGame(recordedGame)
-    window.history.pushState({}, '', '/')
-    render(
-      <FreshApp queryClient={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />,
-    )
+    openAt('/', FreshApp)
 
     const game = await currentGame()
     expect(
@@ -307,12 +282,7 @@ describe('Home: Experiments', () => {
 
 describe('Home: the Experiments when a Game ends', () => {
   it('never goes back to the counts from before the Game', async () => {
-    vi.useFakeTimers({
-      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
-    })
-    onTestFinished(() => {
-      vi.useRealTimers()
-    })
+    fakePlaybackTimers()
     // One queued Game is polled for until it runs.
     let queue: QueueStatusResponse = { ...idleQueue, queued: 1 }
     let finished = 1

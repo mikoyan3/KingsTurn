@@ -3,6 +3,7 @@ import type { AgentRow } from '../agentRows.ts'
 import { CLASS_ORDER, classMark, moveShares } from '../moveShares.ts'
 import type { MoveClass } from '@/shared/api/contract.ts'
 import { Term } from '@/shared/components/Term.tsx'
+import { capitalised } from '@/shared/lib/format.ts'
 import { MOVE_CLASSES } from '@/shared/lib/moveClasses.ts'
 
 /** A part of the bar narrower than this, in percent, has no room for its mark. */
@@ -10,10 +11,10 @@ const MARKED_FROM = { symbol: 5, word: 14 }
 
 /**
  * Each Agent's Moves by class as one bar, best play on the left, for the closed tile (#218), in
- * Final mix's shape (E8, research design §33.16): the name, a 24px bar of parts 2px apart with 3px
- * corners, and a key under them. The class symbols stay on the parts and in the key, so a class is
- * never told by its colour alone. Drawn without the chart library, which the overview must not
- * download (#214).
+ * Final mix's shape (Final mix comparison E8, research design §33.16): the name, a 24px bar of
+ * parts 2px apart with 3px corners, and a key under them. The class symbols stay on the parts and
+ * in the key, so a class is never told by its colour alone. Drawn without the chart library, which
+ * the overview must not download (#214).
  */
 export function MoveClassBars({ rows }: Readonly<{ rows: readonly AgentRow[] }>): ReactElement {
   return (
@@ -45,7 +46,7 @@ export function MoveClassBars({ rows }: Readonly<{ rows: readonly AgentRow[] }>)
             <span
               aria-hidden="true"
               className="mr-1.5 size-2.5 rounded-[3px]"
-              style={{ backgroundColor: `var(--move-${moveClass})` }}
+              style={{ backgroundColor: MOVE_CLASSES[moveClass].colour }}
             />
             <KeyWord moveClass={moveClass} />
           </li>
@@ -61,7 +62,7 @@ export function MoveClassBars({ rows }: Readonly<{ rows: readonly AgentRow[] }>)
  */
 function KeyWord({ moveClass }: Readonly<{ moveClass: MoveClass }>): ReactElement {
   const { symbol, name, word } = MOVE_CLASSES[moveClass]
-  const shown = word.charAt(0).toUpperCase() + word.slice(1)
+  const shown = capitalised(word)
   return (
     <>
       {name.toLowerCase().startsWith(word) ? shown : <Term exact={name}>{shown}</Term>}
@@ -88,8 +89,8 @@ function Bar({ shares }: Readonly<{ shares: Record<MoveClass, number> }>): React
             className="flex min-w-0.5 items-center justify-center overflow-hidden rounded-[3px] text-xs leading-none font-bold"
             style={{
               flex: `${String(shares[moveClass])} 1 0`,
-              backgroundColor: `var(--move-${moveClass})`,
-              color: `var(--on-move-${moveClass})`,
+              backgroundColor: MOVE_CLASSES[moveClass].colour,
+              color: MOVE_CLASSES[moveClass].onColour,
             }}
           >
             {shares[moveClass] >= room && classMark(moveClass)}

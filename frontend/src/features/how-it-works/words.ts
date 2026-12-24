@@ -1,3 +1,4 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // Every word of the "How it works" page (design 17.1), copied exactly from the reference words
 // (docs/thesis/prototypes/how-it-works/reference/content.mjs; design 4 to 7). It is one file, however
 // long, so that a Serbian version can be added beside it. Numbers typed here are compared with the

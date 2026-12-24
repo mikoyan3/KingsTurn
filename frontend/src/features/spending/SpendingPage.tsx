@@ -5,7 +5,7 @@ import { LoadError } from '@/shared/components/LoadError.tsx'
 import { Page } from '@/shared/components/Page.tsx'
 import { SpendMeter } from '@/shared/components/SpendMeter.tsx'
 import { Warning } from '@/shared/components/Warning.tsx'
-import { formatNumber, formatShare, formatSpend, formatUsd } from '@/shared/lib/format.ts'
+import { countOf, formatShare, formatSpend, formatUsd } from '@/shared/lib/format.ts'
 import { modelName } from '@/shared/lib/modelNames.ts'
 
 /**
@@ -46,8 +46,7 @@ function SpendingBreakdown({ spending }: Readonly<{ spending: Spending }>): Reac
           <Warning>
             {unpriced.map((model) => (
               <p key={model.model}>
-                {`${formatNumber(model.unpriced_model_calls)} ` +
-                  `${model.unpriced_model_calls === 1 ? 'model call' : 'model calls'} of ${modelName(model)} had ` +
+                {`${countOf(model.unpriced_model_calls, 'model call')} of ${modelName(model)} had ` +
                   'no price: their cost is not counted.'}
               </p>
             ))}

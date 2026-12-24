@@ -1,8 +1,8 @@
 /** The Game board's geometry and timing. */
 
 /**
- * How long a piece slides at 1×, in milliseconds (Final mix's C8): inside the playback's `move`
- * phase at every speed, since both are divided by the speed.
+ * How long a piece slides at 1×, in milliseconds (Final mix comparison C8): inside the playback's
+ * `move` phase at every speed, since both are divided by the speed.
  */
 const MOVE_SLIDE_MS = 550
 

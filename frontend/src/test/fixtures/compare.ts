@@ -1,5 +1,5 @@
 import type { Experiment, ExperimentResults } from '@/features/experiments'
-import { nth } from '../nth.ts'
+import { nth } from '@/shared/lib/nth.ts'
 import { baseline, experiments } from './experiments.ts'
 import { BLACK } from './game.ts'
 import { baselineResults } from './results.ts'

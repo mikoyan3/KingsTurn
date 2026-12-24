@@ -14,7 +14,7 @@ import {
   recordedTurn,
 } from '@/test/fixtures/game.ts'
 import { problem } from '@/test/fixtures/problems.ts'
-import { nth } from '@/test/nth.ts'
+import { nth } from '@/shared/lib/nth.ts'
 import { server } from '@/test/server.ts'
 import { openDetails, openGame, preloadViewer, serveGame } from './testHelpers.tsx'
 

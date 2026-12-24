@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { agentFill, modelColour } from './modelColours.ts'
+import { agentFill, modelColour, modelFill } from './modelColours.ts'
 
 describe('modelColour', () => {
   it('gives each Lineup Model its own token, and any other Model the neutral one', () => {
@@ -29,6 +29,15 @@ describe('agentFill', () => {
     expect(agentFill(gpt, [{ id: 'a', model: 'gpt-4.1-mini' }])).toEqual({
       fill: 'var(--model-gpt-tint-fill)',
       text: 'var(--model-gpt-tint-fill-text)',
+    })
+  })
+})
+
+describe('modelFill', () => {
+  it('fills what stands for a Model alone with its solid fill, never the tint', () => {
+    expect(modelFill('gpt-oss-120b')).toEqual({
+      fill: 'var(--model-oss-fill)',
+      text: 'var(--model-oss-fill-text)',
     })
   })
 })

@@ -1,9 +1,10 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The scene's colours and light (design 13): the accepted look of the prototype. Both themes are
 // designed on their own: dark is light on deep purple-blue, light is ink on off-white without any
 // glow. The app's rule "tokens only, no raw colours" holds for the React parts; the scene keeps its
 // colours here, in one file (design 17.3). The chips and plates add theirs with the tickets that
 // draw them.
-import type { Theme } from '../sceneContract.ts'
+import type { Theme } from '@/shared/lib/theme.ts'
 
 export interface Look {
   sky: {

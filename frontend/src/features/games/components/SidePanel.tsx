@@ -2,15 +2,10 @@ import type { ReactElement } from 'react'
 import type { Game } from '../api/game.ts'
 import { lastShownTurn, turnBeingPlayed, type Phase, type Playback } from '../playback.ts'
 import { turnWords } from '../steps.ts'
-import {
-  agentColour,
-  asksForExplanation,
-  thinkingMs,
-  type liveTurn,
-  type Side,
-} from '../turnFacts.ts'
+import { agentColour, asksForExplanation, thinkingMs, type liveTurn } from '../turnFacts.ts'
 import { AgentPanel } from './AgentPanel.tsx'
 import { PlayedTurn, ThinkingStatus } from './TurnStatus.tsx'
+import type { Side } from '@/shared/lib/side.ts'
 
 /**
  * One side's Agent panel at the playback's point in the Game: the Turn it is thinking about, else

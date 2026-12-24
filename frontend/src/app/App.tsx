@@ -19,7 +19,7 @@ const GameViewerPage = lazy(() =>
   import('@/features/games').then((module) => ({ default: module.GameViewerPage })),
 )
 
-// "How it works" is loaded on demand too (design 3.4), so no other screen downloads it.
+// "How it works" is loaded on demand too (How it works design 3.4), so no other screen downloads it.
 const HowItWorksPage = lazy(() =>
   import('@/features/how-it-works').then((module) => ({ default: module.HowItWorksPage })),
 )
@@ -63,7 +63,7 @@ export function App({ queryClient }: Readonly<{ queryClient: QueryClient }>): Re
                   </ScreenErrorBoundary>
                 }
               />
-              {/* One route for the page and its steps' addresses (design 3.1). */}
+              {/* One route for the page and its steps' addresses (How it works design 3.1). */}
               <Route
                 path="how-it-works/:step?"
                 element={
@@ -74,7 +74,7 @@ export function App({ queryClient }: Readonly<{ queryClient: QueryClient }>): Re
                   </ScreenErrorBoundary>
                 }
               />
-              {/* Any deeper address under the page opens its first step (design 3.1). */}
+              {/* Any deeper address under the page opens its first step (How it works design 3.1). */}
               <Route path="how-it-works/*" element={<Navigate to="/how-it-works" replace />} />
             </Route>
           </Routes>

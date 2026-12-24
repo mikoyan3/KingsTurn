@@ -7,29 +7,14 @@ import {
   olderEvaluationSet,
   type EvaluationSet,
 } from '@/test/fixtures/evaluation.ts'
-import { recordedGame, recordedTurn, toolCall } from '@/test/fixtures/game.ts'
-import { nth } from '@/test/nth.ts'
+import { recordedGame, recordedTurn, runningAfter, toolCall } from '@/test/fixtures/game.ts'
+import { nth } from '@/shared/lib/nth.ts'
 import { openScoreboard, preloadViewer, serveGame } from './testHelpers.tsx'
 
 // The Game viewer in Final mix's look (#254, research design §33): the scoreboard in solid Model
 // fills, the Agent panels with their timeline of steps, the dock, the strip and the verdict.
 
 beforeAll(preloadViewer)
-
-/** The recorded Game while it is played, after its first `turns` Turns. */
-function running(turns: number): Game {
-  return {
-    ...recordedGame,
-    status: 'running',
-    result: null,
-    termination: null,
-    forfeit_reason: null,
-    pgn: null,
-    finished_at: null,
-    cost_usd: null,
-    turns: recordedGame.turns.slice(0, turns),
-  }
-}
 
 /** The recorded Game with Lineup names: GPT-4.1 mini plays White, Llama 3.3 Black. */
 const named: Game = {
@@ -86,7 +71,7 @@ describe("Final mix's scoreboard", () => {
 
   it('dims the side that is not thinking', async () => {
     serveGame({
-      ...running(2),
+      ...runningAfter(2),
       white_agent: named.white_agent,
       black_agent: named.black_agent,
     })
@@ -148,7 +133,7 @@ describe("Final mix's Agent panels", () => {
   })
 
   it('heads the thinking Agent "Move n, thinking"', async () => {
-    serveGame(running(2))
+    serveGame(runningAfter(2))
     await openScoreboard()
 
     expect(
@@ -158,7 +143,7 @@ describe("Final mix's Agent panels", () => {
   })
 
   it('says an Agent is waiting for its first turn', async () => {
-    serveGame({ ...running(0), status: 'queued' })
+    serveGame({ ...runningAfter(0), status: 'queued' })
     await openScoreboard()
 
     expect(panel(/\(White\)$/)).toHaveTextContent('Waiting for its first turn')
@@ -179,7 +164,7 @@ describe("Final mix's dock", () => {
   })
 
   it('says the viewer is live once it has caught up with a running Game', async () => {
-    serveGame(running(2))
+    serveGame(runningAfter(2))
     await openScoreboard()
 
     expect(screen.getByText('Live')).toBeInTheDocument()

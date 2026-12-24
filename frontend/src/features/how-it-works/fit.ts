@@ -1,3 +1,4 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The camera's fit rule (design 10.1): a framing names the box the reader must see, and the distance
 // follows from the window, so the same table of framings works on every screen. Pure numbers, no
 // three.js: the page computes the free area with it and the scene the camera's distance.

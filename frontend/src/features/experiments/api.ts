@@ -1,6 +1,5 @@
 import {
   keepPreviousData,
-  queryOptions,
   useMutation,
   useQuery,
   useQueryClient,
@@ -135,19 +134,24 @@ export function awaitsReferee({ status, winning_chances }: ExperimentGame): bool
  */
 export const RESULTS_POLL_MS = 10_000
 
+type ResultsQuery = Readonly<{
+  queryKey: readonly (string | number | boolean)[]
+  queryFn: (context: Readonly<{ signal: AbortSignal }>) => Promise<ExperimentResults>
+}>
+
 /**
  * The read of an Experiment's results (`GET /api/experiments/{id}/results`, #31), under a key that
  * ends in `readAgainOn`: what makes them be read again.
  */
-function resultsQuery(
+export function experimentResultsQuery(
   experimentId: string,
   ...readAgainOn: readonly (string | number | boolean)[]
-) {
-  return queryOptions({
+): ResultsQuery {
+  return {
     queryKey: [...EXPERIMENTS_KEY, experimentId, 'results', ...readAgainOn],
     queryFn: ({ signal }) =>
       getJson(`${experimentPath(experimentId)}/results`, zExperimentResultsResponse, signal),
-  })
+  }
 }
 
 /**
@@ -159,7 +163,7 @@ function resultsQuery(
  */
 export function useExperimentResults({ id, games }: Experiment): UseQueryResult<ExperimentResults> {
   return useQuery({
-    ...resultsQuery(id, games.finished),
+    ...experimentResultsQuery(id, games.finished),
     enabled: games.finished > 0,
     placeholderData: keepPreviousData,
     refetchInterval: ({ state }) =>
@@ -187,7 +191,7 @@ export function useHeadToHead(
   hasGameEnded: boolean,
 ): UseQueryResult<HeadToHead | null> {
   return useQuery({
-    ...resultsQuery(experimentId, 'head-to-head', hasGameEnded),
+    ...experimentResultsQuery(experimentId, 'head-to-head', hasGameEnded),
     select: (results) =>
       results.head_to_head.find(
         (cell) => cell.agent_id === agentId && cell.opponent_id === opponentId,
@@ -203,7 +207,7 @@ export function useHeadToHead(
  */
 export function useStanding({ id, games }: Experiment): UseQueryResult<ExperimentResults> {
   return useQuery({
-    ...resultsQuery(id, games.finished),
+    ...experimentResultsQuery(id, games.finished),
     enabled: games.finished > 0,
     placeholderData: keepPreviousData,
   })

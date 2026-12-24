@@ -1,3 +1,4 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 import { useEffect, useRef, type RefObject } from 'react'
 import type { CardId } from './tour.ts'
 

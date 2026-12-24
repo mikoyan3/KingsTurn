@@ -1,3 +1,4 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
 import { exampleTokens, exampleTurn, type ExampleTurn } from '../facts'
 import type { Colour, StepId } from '../tour.ts'
@@ -8,7 +9,7 @@ import { FactsTable, Folded, Message, Moves, New, Pairs, Text } from './blocks.t
 import { Chips } from './Chips.tsx'
 import { classCell, moveCell, positionCells } from './judgedCells.tsx'
 import { cost, JUDGED } from './judgement.ts'
-import { nth } from './nth.ts'
+import { nth } from '@/shared/lib/nth.ts'
 import { illegalTries, submittedCall, unreadableRequests } from './record.ts'
 
 // Longer than a file should be: it is one switch over every step, so that the compiler checks that

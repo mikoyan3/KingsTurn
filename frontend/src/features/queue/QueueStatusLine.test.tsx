@@ -1,15 +1,16 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
 import { MemoryRouter } from 'react-router'
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
-import { App } from '@/app/App.tsx'
+import { describe, expect, it, vi } from 'vitest'
 import { problem } from '@/test/fixtures/problems.ts'
 import { idleQueue } from '@/test/fixtures/queue.ts'
 import { recordRequests, server } from '@/test/server.ts'
 import { QUEUE_POLL_MS, type QueueStatus } from './api.ts'
 import { QueueStatusLine } from './QueueStatusLine.tsx'
+import { fakePollTimers } from '@/test/fakeTimers.ts'
+import { openAt, testQueryClient } from '@/test/openAt.tsx'
 
 const RUNNING_GAME_ID = '7acd8aa7-192a-42f2-8490-11110714eb34'
 
@@ -49,13 +50,6 @@ function serveQueue(initial: QueueStatus) {
   )
 }
 
-/** The whole app on its start screen, the status line in its shell. */
-function openApp() {
-  window.history.pushState({}, '', '/')
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(<App queryClient={queryClient} />)
-}
-
 /** Opens the Game queue from the top bar, as on any page, and returns the status it shows. */
 async function openQueueFromBar(user: ReturnType<typeof userEvent.setup>) {
   const bar = screen.getByRole('banner')
@@ -64,25 +58,13 @@ async function openQueueFromBar(user: ReturnType<typeof userEvent.setup>) {
 }
 
 function renderStatusLine() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
-    <QueryClientProvider client={queryClient}>
+    <QueryClientProvider client={testQueryClient()}>
       <MemoryRouter>
         <QueueStatusLine />
       </MemoryRouter>
     </QueryClientProvider>,
   )
-}
-
-/**
- * Only the polling interval runs on fake time; promises, React and TanStack's notifications keep
- * real timers, so the screen is awaited with `findBy…` after each poll.
- */
-function fakePollingClock() {
-  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
-  onTestFinished(() => {
-    vi.useRealTimers()
-  })
 }
 
 async function poll(ms: number) {
@@ -91,7 +73,7 @@ async function poll(ms: number) {
 
 describe('the Game queue status line', () => {
   it('re-reads the status every poll while a Game runs', async () => {
-    fakePollingClock()
+    fakePollTimers()
     serveQueue(busy)
     renderStatusLine()
     await screen.findByText('3 queued')
@@ -103,7 +85,7 @@ describe('the Game queue status line', () => {
   })
 
   it('stops re-reading once the queue is stopped and no Game runs', async () => {
-    fakePollingClock()
+    fakePollTimers()
     serveQueue(busy)
     renderStatusLine()
     await screen.findByText('3 queued')
@@ -174,7 +156,7 @@ describe('the Game queue status line', () => {
   })
 
   it('does not re-read a queue held at a Spending cap: nothing changes while it waits', async () => {
-    fakePollingClock()
+    fakePollTimers()
     serveQueue(held)
     renderStatusLine()
     await screen.findByText('2 queued')
@@ -193,7 +175,7 @@ describe('the Game queue status line', () => {
       ),
     )
     const user = userEvent.setup()
-    openApp()
+    openAt('/')
     const queue = await openQueueFromBar(user)
 
     await user.click(within(queue).getByRole('button', { name: 'Stop after the current game' }))
@@ -209,7 +191,7 @@ describe('the Game queue status line', () => {
       http.post('/api/queue/resume', () => problem(500, 'internal_error', 'Unexpected error')),
     )
     const user = userEvent.setup()
-    openApp()
+    openAt('/')
     const queue = await openQueueFromBar(user)
 
     await user.click(within(queue).getByRole('button', { name: 'Resume queue' }))

@@ -24,7 +24,10 @@ import { formatNumber, formatShare, formatUsd } from '@/shared/lib/format.ts'
 
 /** An Experiment can have 16 Agents; a tile shows the first few and says how many it leaves out. */
 const SHOWN = 4
-/** A mini match needs its pictures, so the Games tile shows Final mix's two (E7). */
+/**
+ * A mini match needs its pictures, so the Games tile shows Final mix's two (Final mix comparison
+ * E7).
+ */
 const SHOWN_MATCHES = 2
 /** The columns of Tools that leave a tile room for long Agent names; there are nine Tools. */
 const SHOWN_TOOLS = 3
@@ -150,7 +153,8 @@ export function GamesBody({
                 </span>
               )}
             </p>
-            {/* Final mix's two columns (E7): a 52px final position beside the ending and its line. */}
+            {/* Final mix's two columns (Final mix comparison E7): a 52px final position beside the
+                ending and its line. */}
             <div className="mt-1 grid grid-cols-[52px_minmax(0,1fr)_52px_minmax(0,1fr)] items-center gap-2.5">
               {match.games.map((matchGame) => (
                 <Fragment key={matchGame.game.id}>

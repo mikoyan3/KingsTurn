@@ -1,3 +1,4 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The tour (design 17.1): the steps in order, and one pure function from the tour's state and an
 // action to its next state. It knows nothing about React, addresses or the keyboard.
 

@@ -7,6 +7,8 @@
  * script against these functions, so the two cannot drift apart.
  */
 
+import type { Theme } from '@/shared/lib/theme.ts'
+
 /** The key the choice is stored under; `index.html` reads the same key. */
 export const THEME_STORAGE_KEY = 'kingsturn-theme'
 
@@ -15,9 +17,6 @@ export const THEME_CHOICES = ['light', 'dark', 'system'] as const
 
 /** What the reader chose in the theme switch. */
 export type ThemeChoice = (typeof THEME_CHOICES)[number]
-
-/** The theme on screen. */
-export type Theme = 'light' | 'dark'
 
 /** The media query that says the operating system is in dark mode. */
 export const SYSTEM_DARK_QUERY = '(prefers-color-scheme: dark)'

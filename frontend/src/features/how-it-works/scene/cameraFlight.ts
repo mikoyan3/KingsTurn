@@ -1,3 +1,4 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The camera's path (design 10): the framing it rests at or its flight to the next one, and the
 // pose that puts on the three.js camera.
 import * as THREE from 'three'

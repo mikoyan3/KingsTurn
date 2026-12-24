@@ -79,8 +79,8 @@ export function GameBoard({
   /** Names the board where a page has several. */
   label?: string
   /**
-   * Final mix's frame round the board: `viewer` for the Game viewer (C5), the larger `home` for
-   * Home (C9), `none` where the board sits in a card.
+   * Final mix's frame round the board: `viewer` for the Game viewer (Final mix comparison C5), the
+   * larger `home` for Home (Final mix comparison C9), `none` where the board sits in a card.
    */
   frame?: BoardFrame
   /** The last move, for the screen-reader caption; the picture shows it as the `moveMark`. */

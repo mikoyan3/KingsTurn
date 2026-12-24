@@ -1,3 +1,4 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The shapes of the pieces (design 8.1 to 8.3), copied from the reference geometry
 // (docs/thesis/prototypes/how-it-works/reference/geometry.mjs). A profile is radius against height,
 // drawn from the floor to the top; the lathe turns it into a piece. Plain numbers, no three.js. Each

@@ -4,8 +4,8 @@ import type { ReactElement } from 'react'
 export type NavIcon = (props: Readonly<{ className?: string }>) => ReactElement
 
 /**
- * Final mix's line icons for the pages (research design §33.4, review S8): its own 24-unit paths
- * with a 1.8 stroke, drawn at the app's 16px.
+ * Final mix's line icons for the pages (research design §33.4, Final mix comparison S8): its own
+ * 24-unit paths with a 1.8 stroke, drawn at the app's 16px.
  */
 function lineIcon(path: string): NavIcon {
   return function LineIcon({ className }) {

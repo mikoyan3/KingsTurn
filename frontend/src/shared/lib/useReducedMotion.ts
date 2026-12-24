@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useMediaQuery } from './useMediaQuery.ts'
 
 export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
 
@@ -8,17 +8,5 @@ export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)'
  * variant cannot switch off react-chessboard's own slide.
  */
 export function useReducedMotion(): boolean {
-  return useSyncExternalStore(subscribe, prefersReducedMotion)
-}
-
-function subscribe(onChange: () => void): () => void {
-  const query = window.matchMedia(REDUCED_MOTION_QUERY)
-  query.addEventListener('change', onChange)
-  return () => {
-    query.removeEventListener('change', onChange)
-  }
-}
-
-function prefersReducedMotion(): boolean {
-  return window.matchMedia(REDUCED_MOTION_QUERY).matches
+  return useMediaQuery(REDUCED_MOTION_QUERY)
 }

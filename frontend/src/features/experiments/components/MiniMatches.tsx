@@ -6,18 +6,17 @@ import {
   agentOn,
   endingWords,
   matchScore,
-  otherSide,
   pointsOf,
   positionLabel,
   type MatchGame,
   type MiniMatch,
-  type Side,
 } from '../miniMatches.ts'
-import { formatDecimal } from '../resultsFormat.ts'
 import { AdvantageLine } from './AdvantageLine.tsx'
 import { AgentMark } from './AgentMark.tsx'
 import { GameBoard } from '@/shared/components/GameBoard.tsx'
+import { otherSide, type Side } from '@/shared/lib/side.ts'
 import { cn } from '@/shared/lib/utils.ts'
+import { formatDecimal } from '@/shared/lib/format.ts'
 
 /**
  * Each Game pair as one small match (#217): its score, both final positions, how each Game ended and
@@ -95,8 +94,9 @@ function MiniMatchCard({
 }
 
 /**
- * One Game of a mini match as Final mix's card (E11): the Agent playing Black, its piece and points
- * above the board, White's below, then how it ended. The whole cell is a link to the Game viewer.
+ * One Game of a mini match as Final mix's card (Final mix comparison E11): the Agent playing Black,
+ * its piece and points above the board, White's below, then how it ended. The whole cell is a link
+ * to the Game viewer.
  */
 function GameCell({ matchGame }: Readonly<{ matchGame: MatchGame }>): ReactElement {
   const { game, number, top, bottom, topSide } = matchGame

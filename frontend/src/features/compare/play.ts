@@ -4,8 +4,8 @@
  * Rating: one is fitted within one Experiment, so two from different Experiments share no scale
  * (research design §12, §26).
  */
-import type { ExperimentResults } from '@/features/experiments'
-import { formatNumber, formatTurnCost } from '@/shared/lib/format.ts'
+import { bestOrGreatShare, type ExperimentResults } from '@/features/experiments'
+import { formatDecimal, formatNumber, formatTurnCost } from '@/shared/lib/format.ts'
 import type { Choice } from './selection.ts'
 
 type LeaderboardRow = ExperimentResults['leaderboard'][number]
@@ -72,15 +72,7 @@ function unjudged({ row, awaitingReferee }: PlayedChoice): Shown {
   return row && row.games > 0 && awaitingReferee > 0 ? { missing: 'not judged yet' } : NOT_MEASURED
 }
 
-const oneDecimal = (value: number) =>
-  value.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
-
-/** The share of judged Moves that were best or great; `null` before a Move is judged. */
-function bestOrGreatShare({ move_classes }: LeaderboardRow): number | null {
-  const judged = Object.values(move_classes).reduce((sum, count) => sum + count, 0)
-  if (judged === 0) return null
-  return (100 * ((move_classes.best ?? 0) + (move_classes.great ?? 0))) / judged
-}
+const oneDecimal = (value: number) => formatDecimal(value, 1)
 
 /** Model time in a Turn: milliseconds below a second, then seconds to one decimal. */
 function duration(ms: number): string {

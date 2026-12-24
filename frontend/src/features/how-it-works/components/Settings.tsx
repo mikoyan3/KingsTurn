@@ -1,3 +1,4 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 import type { ReactElement } from 'react'
 import { Button } from '@/shared/ui/button.tsx'
 import { UI } from '../words.ts'

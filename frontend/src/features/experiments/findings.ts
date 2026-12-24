@@ -9,11 +9,11 @@
 import type { Experiment, ExperimentResults, HeadToHead, LeaderboardRow } from './api.ts'
 import { bestOrGreatShare } from './moveShares.ts'
 import { couldOnlyPlay } from './offeredTools.ts'
-import { countOf, gamesIn } from './resultsFormat.ts'
+import { gamesIn } from './resultsFormat.ts'
 import { gameCount } from './status.ts'
 import type { TileSlug } from './tiles.ts'
 import { EVEN_ACCURACY_GAP } from '@/shared/lib/evenlyMatched.ts'
-import { formatNumber, formatSpend, formatUsd } from '@/shared/lib/format.ts'
+import { countOf, formatNumber, formatSpend, formatUsd } from '@/shared/lib/format.ts'
 import { unreachable } from '@/shared/lib/unreachable.ts'
 import { agentName, modelName, type AgentNaming } from '@/shared/lib/modelNames.ts'
 
@@ -152,9 +152,9 @@ const REASONS: readonly {
 ]
 
 /**
- * The sentence under the opened "who is ahead" of two Agents (E11, research design §33.11): which
- * measures the leader by score leads, and how much the score rests on. `null` before the two have
- * finished a Game, and for any other number of Agents.
+ * The sentence under the opened "who is ahead" of two Agents (Final mix comparison E11, research
+ * design §33.11): which measures the leader by score leads, and how much the score rests on. `null`
+ * before the two have finished a Game, and for any other number of Agents.
  */
 export function aheadSentence({ agents }: Experiment, results: ExperimentResults): string | null {
   const [first, second, ...others] = agents
@@ -338,8 +338,9 @@ export function costTitle({ games, spend_usd }: Experiment): string {
 }
 
 /**
- * The sentence under the opened "Cost" (E11): what the Games still queued or running will cost at the
- * average of those paid for so far, finished or aborted. `null` with nothing to go on or to play.
+ * The sentence under the opened "Cost" (Final mix comparison E11): what the Games still queued or
+ * running will cost at the average of those paid for so far, finished or aborted. `null` with
+ * nothing to go on or to play.
  */
 export function costPace({ games, spend_usd }: Experiment): string | null {
   const spend = Number(spend_usd)

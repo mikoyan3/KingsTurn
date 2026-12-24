@@ -19,14 +19,15 @@ const GLYPH: Readonly<Record<string, string>> = {
  * centre, since the glyphs stand on a base), and the dark edge round White's pieces.
  */
 const GLYPH_BOX = { size: 0.9, baseline: 0.56, edge: 0.06 } as const
-/** Final mix's thumbnail corners (C10): 5px at 52px. */
+/** Final mix's thumbnail corners (Final mix comparison C10): 5px at 52px. */
 const CORNER_PX = 5
 
 /**
- * A small picture of a position (Final mix's C10, research design §33.17): 64 squares in the
- * board's blues and the pieces as Unicode chess glyphs, drawn from the FEN by our own code. It needs
- * no board library, so the closed Games tile stays light (ADR-0014). White pieces are white with a
- * dark edge, Black's are dark, so the two sides differ in shape and lightness, not hue alone.
+ * A small picture of a position (Final mix comparison C10, research design §33.17): 64 squares in
+ * the board's blues and the pieces as Unicode chess glyphs, drawn from the FEN by our own code. It
+ * needs no board library, so the closed Games tile stays light (ADR-0014). White pieces are white
+ * with a dark edge, Black's are dark, so the two sides differ in shape and lightness, not hue
+ * alone.
  */
 export function BoardThumbnail({
   fen,

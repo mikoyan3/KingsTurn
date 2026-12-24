@@ -1,3 +1,4 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The space the pieces float in (design 8.5, 13): sky, fog, the light rig, the ground and the dust.
 // As in the prototype; no light shaft, no stars, no real shadow on the ground (all three were tried
 // and rejected). A pool of light and a contact shadow lie under the visible piece. The shaders stay

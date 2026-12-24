@@ -2,7 +2,7 @@ import type { ReactElement, ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useGlowLean } from '@/shared/lib/glowLean.ts'
 import { ModelName } from '@/shared/components/ModelName.tsx'
-import { formatDateTime, formatWords } from '@/shared/lib/format.ts'
+import { formatDateTime, formatWords, nounFor } from '@/shared/lib/format.ts'
 import { modelName } from '@/shared/lib/modelNames.ts'
 import { cn } from '@/shared/lib/utils.ts'
 import { Button, buttonVariants } from '@/shared/ui/button.tsx'
@@ -72,7 +72,7 @@ function Preview({ game }: Readonly<{ game: Game }>): ReactElement {
   const words = shown && turnWords(shown, asksForExplanation(game, shown.color)).at(-1)
   const over = !live && behind === 0
   useGlowLean(glowToward(over ? null : leaningColor(game, playback, behind)))
-  const behindText = `${behind} ${behind === 1 ? 'turn' : 'turns'} behind the real game`
+  const behindText = `${behind} ${nounFor(behind, 'turn')} behind the real game`
 
   return (
     <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_min(46vh,430px)] lg:gap-[7vw]">

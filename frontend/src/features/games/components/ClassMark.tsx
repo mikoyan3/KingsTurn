@@ -11,7 +11,7 @@ export function ClassMark({
   moveClass,
 }: Readonly<{ moveClass: MoveClass | undefined }>): ReactElement | null {
   if (!moveClass) return null
-  const { symbol, name } = MOVE_CLASSES[moveClass]
+  const { symbol, name, colour } = MOVE_CLASSES[moveClass]
   if (!symbol) return null
   return (
     <>
@@ -19,7 +19,7 @@ export function ClassMark({
       <span
         aria-hidden="true"
         className="inline-block border-b-3 leading-tight font-semibold"
-        style={{ borderColor: `var(--move-${moveClass})` }}
+        style={{ borderColor: colour }}
       >
         {symbol}
       </span>

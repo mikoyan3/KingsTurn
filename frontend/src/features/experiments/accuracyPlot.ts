@@ -1,7 +1,7 @@
 /** Where the dots of the Accuracy graph go (#218). */
 import type { AgentAccuracies, GameAccuracy } from './accuracies.ts'
 import { MARK_OFFSET_PX, rowHeight as rowHeightOf, rowsChartHeight } from './agentChart.ts'
-import { formatDecimal } from './resultsFormat.ts'
+import { formatDecimal } from '@/shared/lib/format.ts'
 
 const BEST = 100
 const TICK = 10

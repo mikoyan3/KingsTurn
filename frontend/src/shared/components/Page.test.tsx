@@ -9,7 +9,8 @@ describe('page', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Spending' })).toBeInTheDocument()
   })
 
-  // Research design §33, review S2: each block stands on the background as its own panel.
+  // Research design §33, Final mix comparison S2: each block stands on the background as its own
+  // panel.
   it('puts its content straight on the page, with no panel around the whole page', () => {
     const { container } = render(
       <Page title="Spending">

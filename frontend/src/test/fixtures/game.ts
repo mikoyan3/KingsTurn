@@ -6,7 +6,7 @@ import type {
   ToolCallResponse as ToolCall,
   TurnResponse as Turn,
 } from '@/shared/api/contract.ts'
-import { nth } from '../nth.ts'
+import { nth } from '@/shared/lib/nth.ts'
 
 /**
  * A recorded Game, shaped like `GET /api/games/{id}`: 1. e4 e5 2. Nf3, then Black forfeits by
@@ -238,6 +238,21 @@ export const gameWithNotes: Game = {
     }
     return played
   }),
+}
+
+/** `game` as it looks while it is played, after its first `turns` Turns. */
+export function runningAfter(turns: number, game: Game = recordedGame): Game {
+  return {
+    ...game,
+    status: 'running',
+    result: null,
+    termination: null,
+    forfeit_reason: null,
+    pgn: null,
+    finished_at: null,
+    cost_usd: null,
+    turns: game.turns.slice(0, turns),
+  }
 }
 
 /** Turn `index` (0-based) of the recorded Game; throws rather than return `undefined`. */

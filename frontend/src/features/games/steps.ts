@@ -1,3 +1,4 @@
+import { capitalised, countOf, nounFor } from '@/shared/lib/format.ts'
 import { SUBMIT_MOVE } from '@/shared/lib/toolNames.ts'
 import type { ModelCall, ToolCall } from './api/game.ts'
 import { stringArgument } from './replay.ts'
@@ -154,7 +155,10 @@ const STEP_BY_TOOL: Readonly<Partial<Record<string, DescribeStep>>> = {
   get_move_history: (result) => {
     if (result.startsWith('No moves')) return answered('Read the moves so far', 'none yet')
     const moves = result.split(/\s+/).filter((token) => token && !/^\d+\.+$/.test(token))
-    return answered('Read the moves so far', plural(moves.length, 'move'))
+    return answered(
+      'Read the moves so far',
+      `${String(moves.length)} ${nounFor(moves.length, 'move')}`,
+    )
   },
   get_game_state: (result) => {
     const check = /^In check: (yes|no)$/m.exec(result)?.[1]
@@ -181,7 +185,7 @@ const STEP_BY_TOOL: Readonly<Partial<Record<string, DescribeStep>>> = {
     const check = /^Status: .*, in check\.$/m.test(result) ? 'check, ' : ''
     return answered(
       tested,
-      `${check}the opponent has ${plural(Number(replies), 'reply', 'replies')}`,
+      `${check}the opponent has ${countOf(Number(replies), 'reply', 'replies')}`,
     )
   },
   get_square_info: (result) => {
@@ -193,7 +197,7 @@ const STEP_BY_TOOL: Readonly<Partial<Record<string, DescribeStep>>> = {
     if (content === 'empty') {
       return answered(
         looked,
-        `White controls it ${plural(pieceCount(first), 'time')}, Black ${plural(pieceCount(second), 'time')}`,
+        `White controls it ${countOf(pieceCount(first), 'time')}, Black ${countOf(pieceCount(second), 'time')}`,
       )
     }
     return answered(
@@ -215,7 +219,7 @@ const STEP_BY_TOOL: Readonly<Partial<Record<string, DescribeStep>>> = {
     const moves = /^Book moves: none/m.test(result) ? 'no book moves' : count(result)
     return answered(
       'Looked up the opening',
-      [name, typeof moves === 'number' ? plural(moves, 'book move') : moves]
+      [name, typeof moves === 'number' ? countOf(moves, 'book move') : moves]
         .filter(Boolean)
         .join(', '),
     )
@@ -227,7 +231,7 @@ function answered(subject: string, answer: string | null | undefined, separator 
   if (!answer) return { text: subject, answer: null, sentence: subject }
   return {
     text: subject,
-    answer: answer.charAt(0).toUpperCase() + answer.slice(1),
+    answer: capitalised(answer),
     sentence: `${subject}${separator}${answer}`,
   }
 }
@@ -241,10 +245,6 @@ function count(result: string): number | undefined {
 /** How many pieces a `… (n): piece square, …` or `…: none` line names. */
 function pieceCount(line: string): number {
   return count(line) ?? 0
-}
-
-function plural(n: number, one: string, many = `${one}s`): string {
-  return `${String(n)} ${n === 1 ? one : many}`
 }
 
 function withoutPrefix(text: string, prefix: string): string {

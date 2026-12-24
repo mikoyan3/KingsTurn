@@ -23,7 +23,7 @@ The aim is code that a person or an agent can find by searching, understand from
 
 ## 1. General principles (all code)
 
-- **GEN-1 (MUST)** Code reads top to bottom without comments that explain *what* it does. A comment gives the *why*: a constraint, a trade-off, a link to an issue. A reference names its document (`research design §33.15`, `ADR-0009`), not a bare number.
+- **GEN-1 (MUST)** Code reads top to bottom without comments that explain *what* it does. A comment gives the *why*: a constraint, a trade-off, a link to an issue. A reference names its document (`research design §33.15`, `ADR-0009`), not a bare number; a file may say once at its top which document its bare section numbers belong to.
 - **GEN-2 (MUST)** Names say what a thing is or does in domain language. No `data`, `info`, `temp`, `handleStuff`, `utils2`. Booleans read as questions: `isLoading`, `has_access`, `canEdit`.
 - **GEN-3 (SHOULD)** A function does one thing at one level of abstraction. If it needs "and" to describe it, split it.
 - **GEN-4 (SHOULD) [tool]** Return early and guard at the top. No block sits deeper than 3 levels inside its function. By hand: the early returns, and the depth outside TypeScript.
@@ -64,7 +64,7 @@ The aim is code that a person or an agent can find by searching, understand from
 
 - **TS-1 (MUST) [tool]** `strict: true`, plus `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes` in `tsconfig`. Don't loosen them.
 - **TS-2 (MUST) [tool]** No `any`. Use `unknown` and narrow it. Exception: a typed wrapper around an untyped library, with a comment.
-- **TS-3 (MUST) [tool]** No `as` type assertions and no non-null `!`. Narrow with a type guard, validate, or annotate the value; `satisfies` checks a literal without widening it. `as const` is fine. In tests, `nth(list, i)` (`src/test/nth.ts`) and `instanceof` replace a cast. Where a library's or a JSON import's types leave no honest way, one line is disabled with its reason. By hand: a library's `any` given a type by an annotation, and a type predicate that doesn't check what it claims.
+- **TS-3 (MUST) [tool]** No `as` type assertions and no non-null `!`. Narrow with a type guard, validate, or annotate the value; `satisfies` checks a literal without widening it. `as const` is fine. In tests, `nth(list, i)` (`@/shared/lib/nth.ts`) and `instanceof` replace a cast. Where a library's or a JSON import's types leave no honest way, one line is disabled with its reason. By hand: a library's `any` given a type by an annotation, and a type predicate that doesn't check what it claims.
 - **TS-4 (MUST) [tool]** No `@ts-ignore`. `@ts-expect-error` only with a comment explaining why.
 - **TS-5 (SHOULD)** Model states with **discriminated unions**, not a bag of optional fields. Make impossible states unrepresentable.
 

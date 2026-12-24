@@ -71,9 +71,9 @@ const MEASURES: readonly Measure[] = [
 ]
 
 /**
- * Final mix's measures of two Agents in the closed "who is ahead" tile (E6, research design
- * §33.11): a legend, then per measure two bars growing outwards from the centre with the numbers
- * at their outer ends. Each Agent keeps its side of the scoreboard above.
+ * Final mix's measures of two Agents in the closed "who is ahead" tile (Final mix comparison E6,
+ * research design §33.11): a legend, then per measure two bars growing outwards from the centre
+ * with the numbers at their outer ends. Each Agent keeps its side of the scoreboard above.
  */
 export function MeasureBars({
   left,

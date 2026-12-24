@@ -3,8 +3,9 @@ import { act, screen, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw/http'
 import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { GameResponse as Game } from '@/shared/api/contract.ts'
-import { recordedGame, toolCall } from '@/test/fixtures/game.ts'
-import { nth } from '@/test/nth.ts'
+import { fakePollTimers } from '@/test/fakeTimers.ts'
+import { recordedGame, runningAfter, toolCall } from '@/test/fixtures/game.ts'
+import { nth } from '@/shared/lib/nth.ts'
 import { server } from '@/test/server.ts'
 import { GAME_POLL_INTERVAL_MS } from './api/games.ts'
 import { openDetails, openGame, preloadViewer, serveGame } from './testHelpers.tsx'
@@ -14,35 +15,9 @@ import { openDetails, openGame, preloadViewer, serveGame } from './testHelpers.t
 beforeAll(preloadViewer)
 
 describe('Game viewer polling', () => {
-  /**
-   * Only the polling interval runs on fake time; promises, React and TanStack's notifications keep
-   * real timers, so the screen is awaited with `findBy…` after each poll.
-   */
-  function fakePollingClock() {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
-    onTestFinished(() => {
-      vi.useRealTimers()
-    })
-  }
-
   /** Lets `polls` polling intervals pass. */
   async function poll(polls = 1) {
     await act(() => vi.advanceTimersByTimeAsync(GAME_POLL_INTERVAL_MS * polls))
-  }
-
-  /** The recorded Game as it looked while running, after its first `turns` Turns. */
-  function runningAfter(turns: number): Game {
-    return {
-      ...recordedGame,
-      status: 'running',
-      result: null,
-      termination: null,
-      forfeit_reason: null,
-      pgn: null,
-      finished_at: null,
-      cost_usd: null,
-      turns: recordedGame.turns.slice(0, turns),
-    }
   }
 
   /**
@@ -65,7 +40,7 @@ describe('Game viewer polling', () => {
   }
 
   it('re-fetches a running Game every poll interval, following its newest move', async () => {
-    fakePollingClock()
+    fakePollTimers()
     const gameRequests = serveSnapshots(runningAfter(2), runningAfter(3))
     openGame()
     await openDetails()
@@ -84,7 +59,7 @@ describe('Game viewer polling', () => {
   })
 
   it('stops polling a running Game once it ends', async () => {
-    fakePollingClock()
+    fakePollTimers()
     const gameRequests = serveSnapshots(runningAfter(3), recordedGame)
     openGame()
     await openDetails()
@@ -138,7 +113,7 @@ describe('Game viewer polling', () => {
   })
 
   it('does not poll a Game that has already ended', async () => {
-    fakePollingClock()
+    fakePollTimers()
     const gameRequests = serveSnapshots(recordedGame)
     openGame()
     await openDetails()
@@ -151,7 +126,7 @@ describe('Game viewer polling', () => {
   })
 
   it('keeps showing the Game when one poll fails, and polls on', async () => {
-    fakePollingClock()
+    fakePollTimers()
     // TanStack Query tells React about a change on a later macrotask by default. On a microtask,
     // the render that follows the failed poll happens inside the `act` that waits for it below.
     notifyManager.setScheduler(queueMicrotask)
@@ -180,7 +155,7 @@ describe('Game viewer polling', () => {
   })
 
   it('stops polling a Game it could not load', async () => {
-    fakePollingClock()
+    fakePollTimers()
     const gameRequests = serveSnapshots(404)
     openGame()
     expect(await screen.findByText(/Could not load the game: .*404/)).toBeInTheDocument()

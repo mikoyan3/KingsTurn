@@ -9,9 +9,9 @@ import { cn } from '@/shared/lib/utils.ts'
 type Routine = LeaderboardRow['tool_sequences'][number]
 
 /**
- * How each Agent goes about a Turn (product design §11.11), in Final mix's look (E11): its usual
- * routine as chips joined by "then" with its share of the turns, then its other common routines as
- * smaller rows of chips.
+ * How each Agent goes about a Turn (product design §11.11), in Final mix's look (Final mix
+ * comparison E11): its usual routine as chips joined by "then" with its share of the turns, then
+ * its other common routines as smaller rows of chips.
  */
 export function ToolRoutines({ rows }: Readonly<{ rows: readonly AgentRow[] }>): ReactElement {
   return (

@@ -1,8 +1,7 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { ReactElement } from 'react'
 import type { SpendEstimate } from '../api.ts'
-import { countOf } from '../resultsFormat.ts'
-import { formatSpend, formatUsd } from '@/shared/lib/format.ts'
+import { countOf, formatSpend, formatUsd } from '@/shared/lib/format.ts'
 
 /**
  * The pre-start estimate (#27) of the Game pairs a form would queue, against the Experiment's and

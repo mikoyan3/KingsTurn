@@ -661,6 +661,26 @@ fill them in.
 
 ---
 
+## 2026-12-24 — The frontend's patterns that cross areas are decided (#375)
+
+**Built:** what the area reviews could not settle alone. Small helpers that existed two to four times are one each in `shared/`
+(a count with its noun, one decimal, a Model's fill, a side of the board, a media query, the move classes' colours). The page
+tests share one way to open the app and to fake timers. A bare "design N" now has a line at the top of its file that says which document it means.
+
+**Why this way:** GEN-1 asked every reference to name its document, but "How it works" cites one document in 49 files, hundreds of
+times. Naming it each time would bury the comments, so the rule now allows one line at the top of the file instead.
+
+**Surprises / problems:** two copies of "best or great" had drifted: one added two rounded shares, the other divided once. At a
+gap of exactly one point the first could drop a reason from the "who is ahead" sentence. The copies looked the same on screen.
+
+**AI-assisted development notes:** Claude Sonnet 5.6 made the change, Opus 5.6 judged it. The standards review found one MUST
+rule broken (GEN-1: a docstring above the wrong function).
+
+**Open questions:** counts of turns and moves are not grouped from 1,000 up, though the UI skill asks for it (#381). The list of
+Tools in the frontend is compared with a recorded backend file, so a Tool added only in the backend is not noticed.
+
+---
+
 ## 2026-12-23 — The instructions Claude Code reads, checked for Opus 5.6 (#317)
 
 **Built:** an audit of everything that steers Claude Code in this repository (`CLAUDE.md`, the coding standards,

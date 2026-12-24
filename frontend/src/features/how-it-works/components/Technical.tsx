@@ -1,10 +1,11 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 import type { ReactElement, ReactNode } from 'react'
 import { exampleTokens, exampleTurn } from '../facts'
 import type { CardId } from '../tour.ts'
 import { TECHNICAL, UI } from '../words.ts'
 import { formatNumber } from '@/shared/lib/format.ts'
 import { Code, FactsTable, Moves, Pairs } from './blocks.tsx'
-import { nth } from './nth.ts'
+import { nth } from '@/shared/lib/nth.ts'
 import { Chips } from './Chips.tsx'
 import { classCell, moveCell, positionCells } from './judgedCells.tsx'
 import { cost, JUDGED, secondBest, signed } from './judgement.ts'

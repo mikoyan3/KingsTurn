@@ -1,9 +1,9 @@
 import { createColumnHelper } from '@tanstack/react-table'
 import { Link } from 'react-router'
 import { accuracyOf, agentOn, endingWords, type MatchGame } from '../miniMatches.ts'
-import { formatDecimal } from '../resultsFormat.ts'
 import { AdvantageLine } from './AdvantageLine.tsx'
 import type { DataTableColumns, DataTableFeatures } from '@/shared/components/dataTableFeatures.ts'
+import { formatDecimal } from '@/shared/lib/format.ts'
 
 const column = createColumnHelper<DataTableFeatures, MatchGame>()
 const NUMBER = { cellClassName: 'tabular-nums' }

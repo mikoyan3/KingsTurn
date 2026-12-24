@@ -1,9 +1,10 @@
+import { capitalised } from '@/shared/lib/format.ts'
 import { isKnownTool, SUBMIT_MOVE, toolName } from '@/shared/lib/toolNames.ts'
 
 /**
- * One Turn's tool calls as steps, each one a chip on screen joined by "then" (E11): "Check a square",
- * "Test a move 2 times", "Play". A legal move ends the Turn, so a submitted move with a call after it
- * was rejected. A Turn without a call is one step that says so.
+ * One Turn's tool calls as steps, each one a chip on screen joined by "then" (Final mix comparison
+ * E11): "Check a square", "Test a move 2 times", "Play". A legal move ends the Turn, so a submitted
+ * move with a call after it was rejected. A Turn without a call is one step that says so.
  */
 export function routineSteps(calls: readonly string[]): readonly string[] {
   const steps: { text: string; times: number }[] = []
@@ -16,7 +17,7 @@ export function routineSteps(calls: readonly string[]): readonly string[] {
   if (steps.length === 0) return ['Answer without a tool call']
   return steps.map(({ text, times }) => {
     const step = times > 1 ? `${text} ${String(times)} times` : text
-    return step.charAt(0).toUpperCase() + step.slice(1)
+    return capitalised(step)
   })
 }
 

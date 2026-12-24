@@ -1,6 +1,6 @@
 import type { EvaluationSet } from './api/evaluations.ts'
-import type { Side } from './turnFacts.ts'
 import { EVEN_ACCURACY_GAP } from '@/shared/lib/evenlyMatched.ts'
+import type { Side } from '@/shared/lib/side.ts'
 
 /** The Inaccuracy threshold: a smaller loss of Winning chances is no turning point. */
 const TURNING_POINT_LOSS = 0.1

@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react'
-import { agentFill } from '@/shared/lib/modelColours.ts'
+import { modelFill } from '@/shared/lib/modelColours.ts'
 import { modelShortName, type ModelNaming } from '@/shared/lib/modelNames.ts'
 import { cn } from '@/shared/lib/utils.ts'
 
@@ -11,7 +11,7 @@ export function ModelBadge({
   model,
   className,
 }: Readonly<{ model: ModelNaming; className?: string }>): ReactElement {
-  const fill = agentFill({ id: model.model, model: model.model }, [])
+  const fill = modelFill(model.model)
   return (
     <span
       aria-hidden="true"

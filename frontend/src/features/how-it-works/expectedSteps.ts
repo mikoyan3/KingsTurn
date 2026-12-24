@@ -1,3 +1,4 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // Every step (design 6.2 to 6.7) with its words, and a piece of what the point carries that comes
 // from the facts.
 export const EXPECTED_STEPS = [

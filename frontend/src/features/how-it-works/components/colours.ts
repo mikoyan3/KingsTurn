@@ -1,3 +1,4 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 import type { Colour } from '../tour.ts'
 
 /** The colours of text that is cut into tokens: the referee writes none (design 6.1). */

@@ -1,3 +1,4 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The shapes of the "How it works" page's two generated facts files (design 16.2 and 16.3, #292).
 // Both files are written by `npm run generate:facts` from KingsTurn's own code; never edit them by
 // hand. A change here goes with a change of the generator, and the reverse.

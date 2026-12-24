@@ -1,12 +1,17 @@
-import { QueryClient } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw/http'
 import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
-import { App } from '@/app/App.tsx'
 import type { GameResponse as Game, QueueStatusResponse } from '@/shared/api/contract.ts'
 import { baseline } from '@/test/fixtures/experiments.ts'
-import { BLACK, EXPERIMENT_ID, recordedGame, recordedTurn } from '@/test/fixtures/game.ts'
+import {
+  BLACK,
+  EXPERIMENT_ID,
+  recordedGame,
+  recordedTurn,
+  runningAfter,
+} from '@/test/fixtures/game.ts'
 import { idleQueue } from '@/test/fixtures/queue.ts'
+import { openAt } from '@/test/openAt.tsx'
 import { server } from '@/test/server.ts'
 
 // Home in Final mix's look (#256, research design §33.3, §33.4, §33.14; rows H of docs/reviews/2026-12-13-final-mix-diff.md).
@@ -30,29 +35,12 @@ const LLAMA = {
 }
 const named: Game = { ...recordedGame, white_agent: GPT, black_agent: LLAMA }
 
-function runningAfter(turns: number, game: Game = named): Game {
-  return {
-    ...game,
-    status: 'running',
-    result: null,
-    termination: null,
-    forfeit_reason: null,
-    pgn: null,
-    finished_at: null,
-    cost_usd: null,
-    turns: game.turns.slice(0, turns),
-  }
-}
-
 const runningQueue: QueueStatusResponse = {
   ...idleQueue,
   running: { id: recordedGame.id, white_agent: GPT.name, black_agent: LLAMA.name },
 }
 
-function openHome() {
-  window.history.pushState({}, '', '/')
-  render(<App queryClient={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />)
-}
+const openHome = () => openAt('/')
 
 const serveRunning = (game: Game) =>
   server.use(
@@ -69,14 +57,14 @@ const currentGame = () => screen.findByRole('region', { name: 'Current game' })
 
 describe('Home in Final mix: the result', () => {
   it('stands on the background, not in a panel', async () => {
-    serveRunning(runningAfter(1))
+    serveRunning(runningAfter(1, named))
     openHome()
 
     expect(await currentGame()).not.toHaveClass('glass-panel')
   })
 
   it('says who is thinking in a 30px h1, by the Model’s name, under a pulsing "Live now"', async () => {
-    serveRunning(runningAfter(1))
+    serveRunning(runningAfter(1, named))
     openHome()
 
     const game = await currentGame()
@@ -92,7 +80,7 @@ describe('Home in Final mix: the result', () => {
   it('quotes the words of the last Move under the headline', async () => {
     const first = recordedTurn(0)
     serveRunning({
-      ...runningAfter(1),
+      ...runningAfter(1, named),
       turns: [
         {
           ...first,
@@ -111,7 +99,7 @@ describe('Home in Final mix: the result', () => {
   })
 
   it('offers "Watch the game" as the main button and "See the match" beside it', async () => {
-    serveRunning(runningAfter(1))
+    serveRunning(runningAfter(1, named))
     openHome()
 
     const game = await currentGame()
@@ -125,7 +113,7 @@ describe('Home in Final mix: the result', () => {
   })
 
   it('shows the board in the larger frame at Final mix’s size', async () => {
-    serveRunning(runningAfter(1))
+    serveRunning(runningAfter(1, named))
     openHome()
 
     const board = await within(await currentGame()).findByRole('figure', { name: 'Board' })
@@ -163,11 +151,8 @@ describe('Home in Final mix: the result', () => {
     })
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const { App: FreshApp } = await import('@/app/App.tsx')
-    serveRunning(runningAfter(1))
-    window.history.pushState({}, '', '/')
-    render(
-      <FreshApp queryClient={new QueryClient({ defaultOptions: { queries: { retry: false } } })} />,
-    )
+    serveRunning(runningAfter(1, named))
+    openAt('/', FreshApp)
 
     const game = await currentGame()
     expect(await within(game).findByRole('alert')).toHaveTextContent('Could not load the game.')

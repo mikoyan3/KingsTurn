@@ -1,21 +1,16 @@
-import { QueryClient } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
 import { describe, expect, it } from 'vitest'
-import { App } from '@/app/App.tsx'
 import { lineup } from '@/test/fixtures/models.ts'
 import { problem } from '@/test/fixtures/problems.ts'
-import { nth } from '@/test/nth.ts'
+import { nth } from '@/shared/lib/nth.ts'
 import { server } from '@/test/server.ts'
 import type { Model } from './api.ts'
+import { openAt } from '@/test/openAt.tsx'
 
 // The default handlers (`@/test/server.ts`) serve `lineup` as `GET /api/models`.
-function openModels() {
-  window.history.pushState({}, '', '/models')
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(<App queryClient={queryClient} />)
-}
+const openModels = () => openAt('/models')
 
 /** The card of the Model shown as `name` (research design §33.18). */
 async function cardOf(name: string): Promise<HTMLElement> {

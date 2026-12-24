@@ -1,6 +1,7 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The "How it works" page's words against its facts (design 16.4 and 16.5, #293).
 import { describe, expect, it } from 'vitest'
-import { nth } from '@/test/nth.ts'
+import { nth } from '@/shared/lib/nth.ts'
 import { exampleTokens, exampleTurn, type ExampleTokens, type ExampleTurn } from './facts'
 import { CARDS, STEP_WORDS, TECHNICAL, UI } from './words.ts'
 

@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw/http'
-import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GameResponse as Game, TurnResponse as Turn } from '@/shared/api/contract.ts'
 import { GAME_POLL_INTERVAL_MS } from './api/games.ts'
 import { PHASE_MS } from './playback.ts'
@@ -11,9 +11,11 @@ import {
   START_FEN,
   recordedGame,
   recordedTurn,
+  runningAfter,
 } from '@/test/fixtures/game.ts'
+import { fakePlaybackTimers } from '@/test/fakeTimers.ts'
 import { setPrefersReducedMotion } from '@/test/matchMedia.ts'
-import { nth } from '@/test/nth.ts'
+import { nth } from '@/shared/lib/nth.ts'
 import { server } from '@/test/server.ts'
 import { openGame } from './testHelpers.tsx'
 
@@ -22,29 +24,7 @@ import { openGame } from './testHelpers.tsx'
 
 beforeAll(() => import('@/features/games'))
 
-beforeEach(() => {
-  vi.useFakeTimers({
-    toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
-  })
-  onTestFinished(() => {
-    vi.useRealTimers()
-  })
-})
-
-/** The recorded Game as it looked while running, after its first `turns` Turns. */
-function runningAfter(turns: number): Game {
-  return {
-    ...recordedGame,
-    status: 'running',
-    result: null,
-    termination: null,
-    forfeit_reason: null,
-    pgn: null,
-    finished_at: null,
-    cost_usd: null,
-    turns: recordedGame.turns.slice(0, turns),
-  }
-}
+beforeEach(fakePlaybackTimers)
 
 /** Serves `GET /api/games/{id}` as `snapshots` in turn, then the last; the Game has no Evaluations. */
 function serveSnapshots(...snapshots: Game[]) {

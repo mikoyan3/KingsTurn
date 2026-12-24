@@ -1,3 +1,4 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 import type { ReactElement } from 'react'
 import type { MoveClass } from '@/shared/api/contract.ts'
 import { MOVE_CLASSES } from '@/shared/lib/moveClasses.ts'
@@ -9,14 +10,11 @@ import { MOVE_CLASSES } from '@/shared/lib/moveClasses.ts'
  */
 export function ClassBadge({ moveClass }: Readonly<{ moveClass: string }>): ReactElement {
   if (!isMoveClass(moveClass)) throw new RangeError(`No move class ${moveClass}`)
-  const { symbol, word } = MOVE_CLASSES[moveClass]
+  const { symbol, word, colour, onColour } = MOVE_CLASSES[moveClass]
   return (
     <span
       className="inline-block rounded-full px-2 py-0.5 text-[11.5px] leading-tight font-semibold whitespace-nowrap"
-      style={{
-        backgroundColor: `var(--move-${moveClass})`,
-        color: `var(--on-move-${moveClass})`,
-      }}
+      style={{ backgroundColor: colour, color: onColour }}
     >
       {symbol === null ? word : `${symbol} ${word}`}
     </span>
