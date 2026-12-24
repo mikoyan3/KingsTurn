@@ -5,7 +5,6 @@ from kingsturn.application.ports.harness_versions import HarnessVersionEntry
 from kingsturn.domain.harness import (
     Agent,
     HarnessVersion,
-    ReasoningEffort,
     ToolCallProtocol,
     TurnBudget,
 )
@@ -33,8 +32,6 @@ class NulSafe:
 
 
 def harness_from_row(row: HarnessVersionRow) -> HarnessVersion:
-    # The column is a plain string; it is only ever written from a validated ReasoningEffort.
-    effort: ReasoningEffort | None = row.reasoning_effort  # type: ignore[assignment]
     return HarnessVersion(
         id=row.id,
         name=row.name,
@@ -45,7 +42,7 @@ def harness_from_row(row: HarnessVersionRow) -> HarnessVersion:
         tools=TOOL_PRESETS[row.tool_set] if row.tools is None else tuple(row.tools),
         tool_call_protocol=ToolCallProtocol(row.tool_call_protocol),
         temperature=row.temperature,
-        reasoning_effort=effort,
+        reasoning_effort=row.reasoning_effort,
         turn_budget=TurnBudget(
             max_model_calls=row.max_model_calls,
             max_output_tokens=row.max_output_tokens,

@@ -3,17 +3,15 @@
 One endpoint serves every deployment on the Foundry resource (OpenAI, Microsoft, Meta Models);
 the deployment name goes in the ``model`` field. Authentication is a Microsoft Entra token by
 default (``DefaultAzureCredential``: Azure CLI locally, managed identity in Azure), or an API key.
+What goes over the wire, and how an answer is read, is in ``foundry_wire.py``.
 """
 
 import json
 import logging
-import math
 import random
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
-from http import HTTPStatus
-from typing import Annotated, Any
 
 import anyio
 import httpx
@@ -22,44 +20,26 @@ from azure.core.exceptions import (
     ServiceRequestError,
     ServiceResponseError,
 )
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError
+from pydantic import SecretStr
 
+from kingsturn.adapters.providers.foundry_wire import CREDENTIAL_HINT, read_reply, request_body
 from kingsturn.application.ports.model_client import (
-    AssistantMessage,
-    MalformedResponse,
-    Message,
     ModelClientNotConfigured,
     ModelRequest,
-    ModelRequestRejected,
     ModelResponse,
     ProviderUnavailable,
-    SystemMessage,
-    TokenUsage,
-    ToolCall,
-    ToolResultMessage,
     TransientFailure,
-    UserMessage,
 )
 
 logger = logging.getLogger(__name__)
 
 COGNITIVE_SERVICES_SCOPE = "https://cognitiveservices.azure.com/.default"
 DEFAULT_TIMEOUT_SECONDS = 300.0
-RETRYABLE_STATUS = frozenset({408, 429, 500, 502, 503, 504})
-# KingsTurn's own faults (credentials, role assignment, deployment name), never the Model's.
-CONFIGURATION_STATUS = frozenset({401, 403, 404})
-CREDENTIAL_HINT = (
-    "Locally: sign in with `az login` or set KINGSTURN_FOUNDRY_API_KEY. In Azure: check that the "
-    "managed identity has the 'Cognitive Services OpenAI User' role on the Foundry resource."
-)
 # Retry policy (docs/thesis/experiments.md): a Provider may ask for at most this long a wait; a
 # longer Retry-After means the quota is exhausted, so the call fails instead of stalling the Turn.
 MAX_RETRY_AFTER_SECONDS = 120.0
 MAX_BACKOFF_SECONDS = 60.0
 DEFAULT_DEADLINE_SECONDS = 600.0
-# How much of a failed response body an error message quotes; the whole body is kept as the raw
-# response.
-BODY_EXCERPT_CHARS = 200
 
 TokenProvider = Callable[[], str]
 AsyncSleep = Callable[[float], Awaitable[None]]
@@ -127,8 +107,7 @@ class FoundryModelClient:
         past ``deadline_seconds`` from the start of the call, or at once when the Provider asks for
         a wait above ``MAX_RETRY_AFTER_SECONDS`` (``quota_exhausted``).
         """
-        body = _request_body(request)
-        raw_request = json.dumps(body, ensure_ascii=False)
+        raw_request = json.dumps(request_body(request), ensure_ascii=False)
         failures: list[TransientFailure] = []
         started = self._clock()
         for attempt in range(1, self._max_attempts + 1):
@@ -142,8 +121,7 @@ class FoundryModelClient:
                     or wait is None
                     or elapsed + wait > self._deadline_seconds
                 ):
-                    failure.earlier_failures = tuple(failures)
-                    failure.retries = attempt - 1
+                    _give_up(failure, request.model, failures, retries=attempt - 1)
                     raise
                 logger.warning(
                     "Model call failed; retrying",
@@ -155,16 +133,7 @@ class FoundryModelClient:
                         "error": str(failure),
                     },
                 )
-                failures.append(
-                    TransientFailure(
-                        message=str(failure),
-                        status_code=failure.status_code,
-                        retry_after_seconds=failure.retry_after_seconds,
-                        latency_ms=failure.latency_ms,
-                        raw_response=failure.raw_response,
-                        possibly_billed=failure.possibly_billed,
-                    )
-                )
+                failures.append(_transient_failure(failure))
                 await self._sleep(wait)
             else:
                 return replace(response, transient_failures=tuple(failures))
@@ -199,50 +168,7 @@ class FoundryModelClient:
                 f"connection failed: {error}", raw_request=raw_request
             ) from error
         latency_ms = round((time.perf_counter() - started) * 1000)
-        excerpt = response.text[:BODY_EXCERPT_CHARS]
-
-        if response.status_code in RETRYABLE_STATUS:
-            raise ProviderUnavailable(
-                f"HTTP {response.status_code}: {excerpt}",
-                status_code=response.status_code,
-                retry_after_seconds=_retry_after(response),
-                latency_ms=latency_ms,
-                raw_request=raw_request,
-                raw_response=response.text,
-            )
-        if response.status_code in CONFIGURATION_STATUS:
-            raise ModelClientNotConfigured(
-                f"HTTP {response.status_code}: {excerpt}. {CREDENTIAL_HINT}",
-                status_code=response.status_code,
-                raw_response=response.text,
-            )
-        if response.status_code >= HTTPStatus.BAD_REQUEST:
-            raise ModelRequestRejected(
-                f"HTTP {response.status_code}: {excerpt}",
-                status_code=response.status_code,
-                raw_request=raw_request,
-                raw_response=response.text,
-            )
-        try:
-            completion = _Completion.model_validate_json(response.text)
-        except ValidationError as error:
-            if any(problem["type"] == "json_invalid" for problem in error.errors()):
-                # A 200 that is not JSON comes from a gateway or maintenance page, not the Model.
-                raise ProviderUnavailable(
-                    f"HTTP {response.status_code} with a non-JSON body: {excerpt}",
-                    status_code=response.status_code,
-                    latency_ms=latency_ms,
-                    raw_request=raw_request,
-                    raw_response=response.text,
-                ) from error
-            raise MalformedResponse(
-                f"HTTP {response.status_code} with a body that is not a chat completion "
-                f"({_first_problem(error)}): {excerpt}",
-                status_code=response.status_code,
-                raw_request=raw_request,
-                raw_response=response.text,
-            ) from error
-        return _response(completion, response.text, raw_request, latency_ms, retries)
+        return read_reply(response, raw_request=raw_request, latency_ms=latency_ms, retries=retries)
 
     async def _headers(self, raw_request: str) -> dict[str, str]:
         headers = {"Content-Type": "application/json"}
@@ -269,159 +195,35 @@ class FoundryModelClient:
         return headers
 
 
-SEED_ACCEPTED_BY = frozenset({"gpt-4.1-mini"})
-"""Deployments known to accept ``seed`` (#26): it is in the Azure OpenAI chat-completions
-reference. Any other Model gets no seed, since an unknown parameter could make the Provider reject
-every call. A Game's seed is stored with the Game either way; the raw request shows if it was sent.
-Add a Model here once a check against the real deployment shows it accepts the parameter."""
-
-
-def _request_body(request: ModelRequest) -> dict[str, Any]:
-    body: dict[str, Any] = {
-        "model": request.model,
-        "messages": [_wire_message(message) for message in request.messages],
-    }
-    if request.functions:
-        body["tools"] = [
-            {
-                "type": "function",
-                "function": {
-                    "name": f.name,
-                    "description": f.description,
-                    "parameters": dict(f.parameters),
-                },
-            }
-            for f in request.functions
-        ]
-    optional: dict[str, Any] = {
-        "temperature": request.temperature,
-        "reasoning_effort": request.reasoning_effort,
-        "max_completion_tokens": request.max_output_tokens,
-        "stop": list(request.stop) or None,
-        "seed": request.seed if request.model in SEED_ACCEPTED_BY else None,
-    }
-    body.update({key: value for key, value in optional.items() if value is not None})
-    return body
-
-
-def _wire_message(message: Message) -> dict[str, Any]:
-    """One typed message in the chat-completions shape."""
-    match message:
-        case SystemMessage(content=content):
-            return {"role": "system", "content": content}
-        case UserMessage(content=content):
-            return {"role": "user", "content": content}
-        case AssistantMessage(content=content, tool_calls=tool_calls):
-            # reasoning_content is not sent back: the endpoint does not take it as input.
-            wire: dict[str, Any] = {"role": "assistant", "content": content}
-            if tool_calls:
-                wire["tool_calls"] = [
-                    {
-                        "id": call.id,
-                        "type": "function",
-                        "function": {"name": call.name, "arguments": call.arguments},
-                    }
-                    for call in tool_calls
-                ]
-            return wire
-        case ToolResultMessage(call_id=call_id, content=content):
-            return {"role": "tool", "tool_call_id": call_id, "content": content}
-
-
-class _Reply(BaseModel):
-    """The schema of the part of a chat-completion reply KingsTurn reads.
-
-    Strict: a value of the wrong JSON type is a malformed reply, never coerced (a token count of
-    ``"12"`` or ``true`` is not 12 or 1). Fields KingsTurn does not read are ignored, and an
-    explicit ``null`` is the same as a missing field.
-    """
-
-    model_config = ConfigDict(strict=True, frozen=True, extra="ignore")
-
-
-class _Function(_Reply):
-    name: str
-    arguments: str
-    """The raw JSON text the Model wrote; parsed by the Agent loop, not here."""
-
-
-class _ToolCall(_Reply):
-    id: str
-    function: _Function
-
-
-class _Message(_Reply):
-    content: str | None = None
-    reasoning_content: str | None = None
-    tool_calls: tuple[_ToolCall, ...] | None = None
-
-
-class _Choice(_Reply):
-    message: _Message | None = None
-    finish_reason: str | None = None
-
-
-class _CompletionTokensDetails(_Reply):
-    reasoning_tokens: int | None = None
-
-
-class _Usage(_Reply):
-    prompt_tokens: int | None = None
-    completion_tokens: int | None = None
-    # OpenAI Models nest the reasoning count; gpt-oss puts it at the top level of "usage".
-    completion_tokens_details: _CompletionTokensDetails | None = None
-    reasoning_tokens: int | None = None
-
-
-class _Completion(_Reply):
-    choices: Annotated[tuple[_Choice, ...], Field(min_length=1)]
-    usage: _Usage | None = None
-
-
-def _first_problem(error: ValidationError) -> str:
-    """Where and why a reply failed the schema, e.g. ``choices: Field required``."""
-    problem = error.errors()[0]
-    where = ".".join(str(part) for part in problem["loc"]) or "body"
-    return f"{where}: {problem['msg']}"
-
-
-def _response(
-    completion: _Completion, raw_response: str, raw_request: str, latency_ms: int, retries: int
-) -> ModelResponse:
-    """The port's response for a reply that passed the schema (only the first choice is read)."""
-    choice = completion.choices[0]
-    message = choice.message or _Message()
-    usage = completion.usage or _Usage()
-    details = usage.completion_tokens_details or _CompletionTokensDetails()
-    return ModelResponse(
-        content=message.content,
-        tool_calls=tuple(
-            ToolCall(id=call.id, name=call.function.name, arguments=call.function.arguments)
-            for call in message.tool_calls or ()
-        ),
-        finish_reason=choice.finish_reason,
-        usage=TokenUsage(
-            input_tokens=usage.prompt_tokens or 0,
-            output_tokens=usage.completion_tokens or 0,
-            reasoning_tokens=details.reasoning_tokens or usage.reasoning_tokens or 0,
-        ),
-        latency_ms=latency_ms,
-        raw_request=raw_request,
-        raw_response=raw_response,
-        retries=retries,
-        reasoning_content=message.reasoning_content,
+def _transient_failure(failure: ProviderUnavailable) -> TransientFailure:
+    """The record of a failed attempt that is about to be retried."""
+    return TransientFailure(
+        message=str(failure),
+        status_code=failure.status_code,
+        retry_after_seconds=failure.retry_after_seconds,
+        latency_ms=failure.latency_ms,
+        raw_response=failure.raw_response,
+        possibly_billed=failure.possibly_billed,
     )
 
 
-def _retry_after(response: httpx.Response) -> float | None:
-    """The wait the Provider asked for, in seconds; ``None`` when absent or not a valid number."""
-    for header, scale in (("retry-after-ms", 1000.0), ("retry-after", 1.0)):
-        value = response.headers.get(header)
-        if value is None:
-            continue
-        try:
-            seconds = float(value) / scale
-        except ValueError:
-            return None
-        return seconds if math.isfinite(seconds) and seconds >= 0 else None
-    return None
+def _give_up(
+    failure: ProviderUnavailable,
+    model: str,
+    earlier_failures: list[TransientFailure],
+    *,
+    retries: int,
+) -> None:
+    """Complete the failure that ends a call with the attempts made before it, and log it."""
+    failure.earlier_failures = tuple(earlier_failures)
+    failure.retries = retries
+    logger.error(
+        "Model call failed; giving up",
+        extra={
+            "model": model,
+            "retries": failure.retries,
+            "status_code": failure.status_code,
+            "quota_exhausted": failure.quota_exhausted,
+            "error": str(failure),
+        },
+    )

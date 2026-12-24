@@ -1,24 +1,18 @@
 """Which Evaluation set of a Game counts, in the results and the Games list: its oldest (#31)."""
 
-from sqlalchemy import ColumnElement, Subquery, func, select
+from sqlalchemy import ColumnElement, Subquery, select
+from sqlalchemy.dialects.postgresql import distinct_on
 
 from kingsturn.adapters.persistence.tables import EvaluationRow, GameRow
 
 
 def oldest_evaluations(of_games: ColumnElement[bool]) -> Subquery:
-    """The Evaluation sets of the Games meeting ``of_games``, ``rank`` 1 for each Game's oldest."""
+    """The oldest Evaluation set (``id``, ``game_id``) of each of the Games meeting ``of_games``."""
     return (
-        select(
-            EvaluationRow.id,
-            EvaluationRow.game_id,
-            func.row_number()
-            .over(
-                partition_by=EvaluationRow.game_id,
-                order_by=(EvaluationRow.evaluated_at, EvaluationRow.id),
-            )
-            .label("rank"),
-        )
+        select(EvaluationRow.id, EvaluationRow.game_id)
         .join(GameRow, EvaluationRow.game_id == GameRow.id)
         .where(of_games)
+        .ext(distinct_on(EvaluationRow.game_id))
+        .order_by(EvaluationRow.game_id, EvaluationRow.evaluated_at, EvaluationRow.id)
         .subquery()
     )

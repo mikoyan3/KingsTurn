@@ -13,13 +13,13 @@ Harness version (ADR-0006).
 """
 
 from datetime import UTC, datetime
-from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy.orm import Session
 
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.tables import AgentRow, ExperimentRow, HarnessVersionRow
+from kingsturn.domain.spending import DEFAULT_EXPERIMENT_SPENDING_CAP_USD
 
 EXPERIMENT_ID = UUID("00000000-0000-4000-8000-000000000001")
 HARNESS_VERSION_ID = UUID("00000000-0000-4000-8000-000000000101")
@@ -28,8 +28,6 @@ AGENT_IDS = {
     "Llama-3.3-70B-Instruct": UUID("00000000-0000-4000-8000-000000000202"),
 }
 SEEDED_AT = datetime(2026, 12, 4, tzinfo=UTC)
-# Each seeded Experiment's Spending cap (#27); the same as the column's default.
-EXPERIMENT_SPENDING_CAP_USD = Decimal(10)
 
 V2_EXPERIMENT_ID = UUID("00000000-0000-4000-8000-000000000002")
 V2_HARNESS_VERSION_ID = UUID("00000000-0000-4000-8000-000000000102")
@@ -70,7 +68,7 @@ NO_TOOL_CALL_REMINDER = "You did not call a tool. Submit your move by calling th
 
 def seed_slice_one(database: Database) -> None:
     """Insert the Slice 1 configuration (both Harness versions) where it is missing."""
-    with Session(database.engine) as session, session.begin():
+    with database.sessions() as session, session.begin():
         _seed(
             session,
             experiment_id=EXPERIMENT_ID,
@@ -113,41 +111,22 @@ def _seed(
     change_note: str,
     based_on_id: UUID | None,
 ) -> None:
-    harness = session.get(HarnessVersionRow, harness_id)
-    if harness is None:
-        harness = HarnessVersionRow(
-            id=harness_id,
-            name=harness_name,
-            system_prompt=system_prompt,
-            turn_message_template=TURN_MESSAGE_TEMPLATE,
-            no_tool_call_reminder=NO_TOOL_CALL_REMINDER,
-            tool_set="bare",
-            tools=["submit_move"],
-            tool_call_protocol="native",
-            temperature=1.0,
-            reasoning_effort=None,
-            max_model_calls=15,
-            max_output_tokens=8000,
-            max_illegal_move_attempts=max_illegal_move_attempts,
-            max_malformed_tool_calls=3,
-            max_note_chars=500,
-            created_at=seeded_at,
-            based_on_id=based_on_id,
-            change_note=change_note,
-        )
-        session.add(harness)
-    agents = []
-    for model, agent_id in agent_ids.items():
-        agent = session.get(AgentRow, agent_id)
-        if agent is None:
-            agent = AgentRow(
-                id=agent_id,
-                name=f"{model} · {harness_name}",
-                model=model,
-                harness_version_id=harness_id,
+    if session.get(HarnessVersionRow, harness_id) is None:
+        session.add(
+            _harness_version_row(
+                seeded_at=seeded_at,
+                harness_id=harness_id,
+                harness_name=harness_name,
+                system_prompt=system_prompt,
+                max_illegal_move_attempts=max_illegal_move_attempts,
+                change_note=change_note,
+                based_on_id=based_on_id,
             )
-            session.add(agent)
-        agents.append(agent)
+        )
+    agents = [
+        _agent_row(session, agent_id, model, harness_id, harness_name)
+        for model, agent_id in agent_ids.items()
+    ]
     if session.get(ExperimentRow, experiment_id) is None:
         session.add(
             ExperimentRow(
@@ -155,6 +134,55 @@ def _seed(
                 name=experiment_name,
                 created_at=seeded_at,
                 agents=agents,
-                spending_cap_usd=EXPERIMENT_SPENDING_CAP_USD,
+                spending_cap_usd=DEFAULT_EXPERIMENT_SPENDING_CAP_USD,
             )
         )
+
+
+def _harness_version_row(
+    *,
+    seeded_at: datetime,
+    harness_id: UUID,
+    harness_name: str,
+    system_prompt: str,
+    max_illegal_move_attempts: int,
+    change_note: str,
+    based_on_id: UUID | None,
+) -> HarnessVersionRow:
+    """A seeded Harness version: the two differ only in what the parameters give."""
+    return HarnessVersionRow(
+        id=harness_id,
+        name=harness_name,
+        system_prompt=system_prompt,
+        turn_message_template=TURN_MESSAGE_TEMPLATE,
+        no_tool_call_reminder=NO_TOOL_CALL_REMINDER,
+        tool_set="bare",
+        tools=["submit_move"],
+        tool_call_protocol="native",
+        temperature=1.0,
+        reasoning_effort=None,
+        max_model_calls=15,
+        max_output_tokens=8000,
+        max_illegal_move_attempts=max_illegal_move_attempts,
+        max_malformed_tool_calls=3,
+        max_note_chars=500,
+        created_at=seeded_at,
+        based_on_id=based_on_id,
+        change_note=change_note,
+    )
+
+
+def _agent_row(
+    session: Session, agent_id: UUID, model: str, harness_id: UUID, harness_name: str
+) -> AgentRow:
+    """The seeded Agent, added to ``session`` if the database does not have it yet."""
+    agent = session.get(AgentRow, agent_id)
+    if agent is None:
+        agent = AgentRow(
+            id=agent_id,
+            name=f"{model} · {harness_name}",
+            model=model,
+            harness_version_id=harness_id,
+        )
+        session.add(agent)
+    return agent

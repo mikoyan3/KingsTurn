@@ -19,6 +19,9 @@ from kingsturn.domain.chess_rules import replay
 from kingsturn.domain.games import ListedSeats, game_pair_numbers
 from kingsturn.domain.sides import color_name
 
+# The decimals ``GameJudgement.winning_chances`` are given to.
+_CHANCES_DECIMALS = 4
+
 
 def pairs_by_game(session: Session, experiment_id: UUID) -> dict[UUID, int | None]:
     """The Game pair number of every Game of the Experiment.
@@ -66,14 +69,13 @@ def judgements(session: Session, game_ids: Collection[UUID]) -> dict[UUID, GameJ
         .select_from(oldest)
         # Outer: a Game forfeited before its first Move has a set without Moves.
         .outerjoin(MoveEvaluationRow, MoveEvaluationRow.evaluation_id == oldest.c.id)
-        .where(oldest.c.rank == 1)
         .group_by(oldest.c.game_id)
     )
     return {
         game_id: GameJudgement(
             white_accuracy=white,
             black_accuracy=black,
-            winning_chances=tuple(round(value, 4) for value in chances or ()),
+            winning_chances=tuple(round(value, _CHANCES_DECIMALS) for value in chances or ()),
         )
         for game_id, white, black, chances in rows
     }

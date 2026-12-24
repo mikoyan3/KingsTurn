@@ -1,11 +1,12 @@
 """ORM tables: configuration (Experiments, Harness versions, Agents) and played Games with traces.
 
 Raw model requests and responses are ``Text`` columns, stored exactly as sent and received.
+One module, so that importing it registers every table (``migrations/env.py``).
 """
 
 from datetime import datetime
 from decimal import Decimal
-from typing import Any
+from typing import TypedDict
 from uuid import UUID
 
 from sqlalchemy import (
@@ -29,6 +30,7 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from kingsturn.adapters.persistence.orm import Base
+from kingsturn.domain.harness import MAX_AGENT_NAME_CHARS, ReasoningEffort
 
 experiment_agents = Table(
     "experiment_agents",
@@ -67,7 +69,7 @@ class HarnessVersionRow(Base):
     tools: Mapped[list[str] | None] = mapped_column(ARRAY(Text))
     tool_call_protocol: Mapped[str] = mapped_column(String(16))
     temperature: Mapped[float | None] = mapped_column(Float)
-    reasoning_effort: Mapped[str | None] = mapped_column(String(16))
+    reasoning_effort: Mapped[ReasoningEffort | None] = mapped_column(String(16))
     max_model_calls: Mapped[int] = mapped_column(Integer)
     max_output_tokens: Mapped[int] = mapped_column(Integer)
     max_illegal_move_attempts: Mapped[int] = mapped_column(Integer)
@@ -85,7 +87,7 @@ class AgentRow(Base):
     __tablename__ = "agents"
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(200), unique=True)
+    name: Mapped[str] = mapped_column(String(MAX_AGENT_NAME_CHARS), unique=True)
     model: Mapped[str] = mapped_column(String(200))
     harness_version_id: Mapped[UUID] = mapped_column(ForeignKey("harness_versions.id"))
     harness_version: Mapped[HarnessVersionRow] = relationship(lazy="joined")
@@ -99,8 +101,7 @@ class GameRow(Base):
     white_agent_id: Mapped[UUID] = mapped_column(ForeignKey("agents.id"))
     black_agent_id: Mapped[UUID] = mapped_column(ForeignKey("agents.id"))
     start_fen: Mapped[str] = mapped_column(String(100))
-    # queued | running | finished | aborted. ``started_at`` is when the Game was queued, then
-    # when a worker claimed it.
+    # A GameStatus value. ``started_at`` is when the Game was queued, then when a worker claimed it.
     status: Mapped[str] = mapped_column(String(16))
     result: Mapped[str | None] = mapped_column(String(8))
     termination: Mapped[str | None] = mapped_column(String(32))
@@ -150,6 +151,21 @@ class IdempotencyKeyRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class StoredToolCall(TypedDict):
+    """A tool call of the Turn in progress as its JSON object: the ``ToolCallRow`` fields."""
+
+    sequence: int
+    model_call_sequence: int
+    call_id: str
+    name: str
+    arguments: str
+    result: str
+    validity: str
+    nul_replaced: bool
+    illegal_move_kind: str | None
+    notation_mismatch: bool | None
+
+
 class TurnInProgressRow(Base):
     """The Turn being played in a running Game, as far as it has got (#123).
 
@@ -165,8 +181,8 @@ class TurnInProgressRow(Base):
     color: Mapped[str] = mapped_column(String(5))
     agent_id: Mapped[UUID] = mapped_column(ForeignKey("agents.id"))
     model_call_count: Mapped[int] = mapped_column(Integer)
-    # One object per tool call, with the ToolCallRow fields; text is NUL-replaced (ADR-0017).
-    tool_calls: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    # Text is NUL-replaced (ADR-0017).
+    tool_calls: Mapped[list[StoredToolCall]] = mapped_column(JSONB)
     # The whole Turn record as JSON text, for the stale-Game sweep to store as the aborted Turn
     # (#131). Text, not JSONB: JSON writes NUL as an escape sequence, which text accepts, so NUL
     # survives until the Turn is stored, and is replaced and flagged there (ADR-0017). NULL in rows
@@ -189,7 +205,7 @@ class TurnRow(Base):
     note_received: Mapped[str | None] = mapped_column(Text)
     note_written: Mapped[str | None] = mapped_column(Text)
     note_truncated: Mapped[bool | None] = mapped_column()
-    # move | forfeit | aborted
+    # A TurnOutcome value.
     outcome: Mapped[str] = mapped_column(String(16))
     move_uci: Mapped[str | None] = mapped_column(String(8))
     move_san: Mapped[str | None] = mapped_column(String(16))
@@ -242,7 +258,7 @@ class ToolCallRow(Base):
     name: Mapped[str] = mapped_column(String(200))
     arguments: Mapped[str] = mapped_column(Text)
     result: Mapped[str] = mapped_column(Text)
-    # valid | illegal_move | malformed | skipped
+    # A ToolCallValidity value.
     validity: Mapped[str] = mapped_column(String(16))
     # NUL characters (Postgres text rejects them) were replaced by U+2400 before storage (ADR-0017).
     nul_replaced: Mapped[bool] = mapped_column(server_default=false())

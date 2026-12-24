@@ -159,7 +159,8 @@ backend/src/kingsturn/
                  Handlers are thin: validate, call one application function, respond; the rules
                  (e.g. queue_single_game's Experiment membership) live in the application (#164)
     providers/   Foundry ModelClient (one OpenAI-compatible endpoint for all Models; its HTTP
-                 client is closed by the lifespan at shutdown, #164)
+                 client is closed by the lifespan at shutdown, #164; foundry.py sends and retries,
+                 foundry_wire.py holds the request body and how an answer is read)
                  + model-access check command (check.py)
     mcp/         KingsTurn MCP server (MCP SDK v2), one per Turn, served in-process;
                  also runs standalone over stdio (`python -m kingsturn.adapters.mcp`)
@@ -739,8 +740,8 @@ flowchart LR
 - **The "How it works" page's facts (#292, research design §34.6).** The page's example Turn is
   generated, not typed: `kingsturn.example_turn` (outside the layers, like `composition.py`) plays it
   through `play_turn` with a scripted `ModelClient`, the in-process MCP Tools and the `text` parser,
-  and judges the example Game with the move quality code from the Referee lines recorded in
-  `referee_lines.json` (no Stockfish, no model call). `npm run generate:facts` writes
+  and judges the example Game (`referee_facts.py`) with the move quality code from the Referee lines
+  recorded in `referee_lines.json` (no Stockfish, no model call). `npm run generate:facts` writes
   `frontend/src/features/how-it-works/facts/example-turn.json` and counts its tokens into
   `example-tokens.json` (`scripts/example-tokens.ts`, `gpt-tokenizer`, `o200k_base`). Both are
   committed; `scripts/check_how_it_works_facts.sh` (CI's frontend job and `scripts/check.sh`)
@@ -955,7 +956,7 @@ of a port exception or a failure (checked by grep in the PR).
 `ModelClientNotConfigured`). The loop catches the base class only, so a new failure needs no loop change.
 
 **Provider replies are validated by a schema** (#153). The Foundry adapter reads a 200 reply with a strict
-Pydantic model of the chat-completion fields it uses (`_Completion` in `adapters/providers/foundry.py`):
+Pydantic model of the chat-completion fields it uses (`_Completion` in `adapters/providers/foundry_wire.py`):
 a wrong JSON type is never coerced (a token count of `"12"`, `true` or `3.5`, a `usage` of `0`), unread
 fields are ignored and `null` counts as absent. A body that is not JSON is `ProviderUnavailable` (a
 gateway page); JSON that fails the schema is `MalformedResponse` (`request_rejected`), whose message names

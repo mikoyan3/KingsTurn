@@ -696,7 +696,8 @@ Applied by `kingsturn.domain.chess_rules` since #44 (python-chess underneath).
 ## Provider retry policy
 
 Provider failures are never charged to the Agent (ADR-0010), but how long KingsTurn waits for a Provider
-decides how long a Turn can stall. Policy of the Foundry adapter since #42 (`foundry.py`):
+decides how long a Turn can stall. Policy of the Foundry adapter since #42 (`foundry.py`; which answers count
+as such a failure is in `foundry_wire.py`):
 
 | Setting | Value |
 | --- | --- |

@@ -28,6 +28,7 @@ import json
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from decimal import Decimal
+from itertools import product
 from pathlib import Path
 from statistics import median
 from uuid import uuid4
@@ -215,17 +216,15 @@ async def run_trial(
     """
     turns: list[TrialTurn] = []
     spent = Decimal(0)
-    for model in models:
-        for tool_set in tool_sets:
-            for variant in variants:
-                agent = _agent(model, tool_set, variant)
-                for position in [p for p in positions for _ in range(repeats)]:
-                    if spent >= spending_cap_usd:
-                        return TrialRun(tuple(turns), stopped_at_cap=True)
-                    record = await _play(agent, variant, position, client, tool_server)
-                    turn = _trial_turn(record, model, variant, tool_set, position)
-                    turns.append(turn)
-                    spent += turn.cost_usd
+    for model, tool_set, variant in product(models, tool_sets, variants):
+        agent = _agent(model, tool_set, variant)
+        for position in [p for p in positions for _ in range(repeats)]:
+            if spent >= spending_cap_usd:
+                return TrialRun(tuple(turns), stopped_at_cap=True)
+            record = await _play(agent, variant, position, client, tool_server)
+            turn = _trial_turn(record, model, variant, tool_set, position)
+            turns.append(turn)
+            spent += turn.cost_usd
     return TrialRun(tuple(turns), stopped_at_cap=False)
 
 
@@ -380,7 +379,7 @@ def _write_turns(path: Path, run: TrialRun) -> None:
     path.write_text(json.dumps(turns, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-async def _main() -> int:
+def _argument_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         "--cap", type=Decimal, default=DEFAULT_CAP_USD, help="stop once the run cost this (USD)"
@@ -400,6 +399,11 @@ async def _main() -> int:
         "--models", nargs="+", choices=[model.deployment for model in LINEUP], help="only these"
     )
     parser.add_argument("--tool-sets", nargs="+", choices=TOOL_SETS, help="only these")
+    return parser
+
+
+async def _main() -> int:
+    parser = _argument_parser()
     args = parser.parse_args()
 
     settings = get_settings()

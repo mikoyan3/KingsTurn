@@ -13,6 +13,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, selectinload
 
 from kingsturn.adapters.persistence.database import Database
+from kingsturn.adapters.persistence.repositories.game_queue import next_queued_game
 from kingsturn.adapters.persistence.repositories.game_reads import game_read_model, running_game
 from kingsturn.adapters.persistence.repositories.rows import agent_from_row
 from kingsturn.adapters.persistence.repositories.turn_rows import (
@@ -77,13 +78,7 @@ class SqlGameRepository:
         # FOR UPDATE SKIP LOCKED: a concurrent claimer skips the row this transaction has locked
         # and takes the next one, so no Game is claimed twice and no claimer waits for another.
         # ``of=GameRow`` because the Agents are joined in and only the Game row is to be locked.
-        statement = (
-            select(GameRow)
-            .where(GameRow.status == str(GameStatus.QUEUED))
-            .order_by(GameRow.started_at, GameRow.queue_number)
-            .limit(1)
-            .with_for_update(skip_locked=True, of=GameRow)
-        )
+        statement = next_queued_game().with_for_update(skip_locked=True, of=GameRow)
         with self._sessions() as session, session.begin():
             game = session.scalars(statement).one_or_none()
             if game is None:

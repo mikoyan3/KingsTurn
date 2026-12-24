@@ -6,7 +6,6 @@ The write side of the Games adapter (``games.py``); the read side is ``game_read
 import dataclasses
 import json
 from decimal import Decimal
-from typing import Any
 from uuid import UUID, uuid4
 
 from sqlalchemy import delete, func, select
@@ -17,6 +16,7 @@ from kingsturn.adapters.persistence.tables import (
     GameRow,
     InfrastructureEventRow,
     ModelCallRow,
+    StoredToolCall,
     ToolCallRow,
     TurnInProgressRow,
     TurnRow,
@@ -95,7 +95,7 @@ def turn_in_progress_row(game_id: UUID, turn: TurnRecord) -> TurnInProgressRow:
         color=turn.color,
         agent_id=turn.agent_id,
         model_call_count=len(turn.model_calls),
-        tool_calls=[_tool_call_json(call) for call in turn.tool_calls],
+        tool_calls=[_stored_tool_call(call) for call in turn.tool_calls],
         turn_record=_turn_record_json(turn),
     )
 
@@ -128,25 +128,11 @@ def _model_call_row(turn_id: UUID, call: ModelCallRecord) -> ModelCallRow:
 
 
 def _tool_call_row(turn_id: UUID, call: ToolCallRecord) -> ToolCallRow:
-    safe = NulSafe()
-    return ToolCallRow(
-        id=uuid4(),
-        turn_id=turn_id,
-        sequence=call.sequence,
-        model_call_sequence=call.model_call_sequence,
-        call_id=safe(call.call_id),
-        name=safe(call.name),
-        arguments=safe(call.arguments),
-        result=safe(call.result),
-        validity=str(call.validity),
-        nul_replaced=safe.replaced,
-        illegal_move_kind=None if call.illegal_move_kind is None else str(call.illegal_move_kind),
-        notation_mismatch=call.notation_mismatch,
-    )
+    return ToolCallRow(id=uuid4(), turn_id=turn_id, **_stored_tool_call(call))
 
 
-def _tool_call_json(call: ToolCallRecord) -> dict[str, Any]:
-    """A tool call of the Turn in progress as one JSON object (the ``ToolCallRow`` fields)."""
+def _stored_tool_call(call: ToolCallRecord) -> StoredToolCall:
+    """A tool call's stored values: of its row, or of its object in the Turn in progress."""
     safe = NulSafe()
     return {
         "sequence": call.sequence,

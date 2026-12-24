@@ -1,4 +1,5 @@
-"""Write the "How it works" page's example Turn (#292; design 16.1).
+"""Write the "How it works" page's example Turn (#292;
+``docs/thesis/how-it-works-page.md`` §16.1).
 
 Usage (from backend/, so the kingsturn package is importable)::
 
@@ -14,7 +15,8 @@ from pathlib import Path
 
 import anyio
 
-from kingsturn.example_turn.generate import example_turn, read_recorded_lines
+from kingsturn.example_turn.generate import example_turn
+from kingsturn.example_turn.referee_facts import read_recorded_lines
 
 
 async def write_example_turn(output: Path) -> int:

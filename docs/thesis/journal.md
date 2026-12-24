@@ -19,6 +19,34 @@ rules the standards review found broken.
 
 ---
 
+## 2026-12-24 — Storage, the Provider adapter and the example Turn read against the standards (#328)
+
+**Built:** the fourth area of the codebase review (#322): 32 files, 4,573 lines, and the 17 migrations read but not touched.
+The Foundry adapter is two modules now: `foundry.py` sends and retries, `foundry_wire.py` knows the request body and what
+each answer means. The "How it works" facts are split the same way, the Turn in `generate.py` and the Referee's part in
+`referee_facts.py`. In the storage adapter, "the next queued Game" and "the oldest Evaluation set" are each one query that
+their callers share.
+
+**Why this way:** the next queued Game was written twice, once for the worker that claims it and once for the Spending caps
+that check it. If the two orders had ever differed, the caps would have checked another Game than the one played.
+
+**Surprises / problems:**
+
+- **Two facts were recorded and never read.** The Provider's failure carried `retries` and `quota_exhausted`, and only tests
+  looked at them. A failed Game could not tell from the log whether the quota was used up. They are in the log now, in one
+  new line when a model call is given up.
+- **A tool call's name has room for 200 characters** (#354). A longer one, written by a Model under the `native` protocol,
+  would lose the whole Turn. Found by reading, never seen in a Game.
+
+**How it was checked:** the subagent compared old and new code side by side: 222 answers of a scripted Provider, 4,802 runs
+of the model-access check with a fake client, the seeded rows and the example Turn. All identical.
+
+**AI-assisted development notes:** Claude Sonnet 5.6 read and fixed the area, Opus 5.6 reviewed it. The standards review
+found one MUST rule on the edge (ARCH-8): the recorded Referee lines are read without a schema. They are part of the package
+and compared with the Game, which the docstring now says.
+
+---
+
 ## 2026-12-23 — The setup script reaches the sign-ins (#344)
 
 **Built:** `bootstrap-dev.ps1` no longer stops on a machine that is not signed in to GitHub, Azure or azd, which is every

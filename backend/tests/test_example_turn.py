@@ -1,6 +1,7 @@
-"""The "How it works" page's facts, made by KingsTurn's own code (#292; design 2, 16.1 to 16.3).
+"""The "How it works" page's facts, made by KingsTurn's own code (#292;
+``docs/thesis/how-it-works-page.md`` §16.1 to §16.3).
 
-The expected values are the tables of design section 2: what KingsTurn and its Referee produced on
+The expected values are the tables of that document's §2: what KingsTurn and its Referee produced on
 2026-12-17 and 2026-12-18. The generator makes no model call and needs no Stockfish: the Model's
 three answers are scripted and the Referee's lines are read from the recording.
 """
@@ -13,10 +14,10 @@ from typing import Any
 import pytest
 
 from kingsturn.example_turn.__main__ import write_example_turn
-from kingsturn.example_turn.generate import (
-    ANSWERS,
+from kingsturn.example_turn.generate import ANSWERS, example_turn
+from kingsturn.example_turn.referee_facts import (
+    RecordedLine,
     RecordedLinesMismatch,
-    example_turn,
     read_recorded_lines,
 )
 
@@ -202,7 +203,7 @@ async def test_lines_recorded_for_another_position_are_refused() -> None:
     ],
 )
 async def test_recorded_lines_that_do_not_fit_their_position_are_refused(
-    number: int, lines: list[dict[str, Any]], reason: str
+    number: int, lines: list[RecordedLine], reason: str
 ) -> None:
     recorded = copy.deepcopy(read_recorded_lines())
     recorded["positions"][number - 1]["lines"] = lines

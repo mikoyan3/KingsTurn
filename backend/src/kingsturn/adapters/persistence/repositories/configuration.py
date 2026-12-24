@@ -1,4 +1,8 @@
-"""The configuration port's SQL adapter: Experiments, Agents and Harness versions."""
+"""The configuration port's SQL adapter: Experiments, Agents and Harness versions.
+
+One module for the three ports: an Experiment is made of Agents and Harness versions in one
+transaction, with the same row mapping.
+"""
 
 from collections import defaultdict
 from collections.abc import Sequence
@@ -42,6 +46,9 @@ from kingsturn.application.ports.harness_versions import (
 from kingsturn.domain.experiments import GameCounts
 from kingsturn.domain.games import GameStatus
 from kingsturn.domain.harness import MAX_AGENT_NAME_CHARS, Agent, agent_name
+
+_EXPERIMENT_NAME_CONSTRAINT = "experiments_name_key"
+"""PostgreSQL's name for the unique constraint on ``experiments.name`` (migration 0002)."""
 
 
 class SqlConfigurationRepository:
@@ -229,10 +236,6 @@ def _game_summary(game: GameRow) -> GameSummary:
         result=game.result,
         termination=game.termination,
     )
-
-
-_EXPERIMENT_NAME_CONSTRAINT = "experiments_name_key"
-"""PostgreSQL's name for the unique constraint on ``experiments.name`` (migration 0001)."""
 
 
 def _violated_constraint(error: IntegrityError) -> str | None:
