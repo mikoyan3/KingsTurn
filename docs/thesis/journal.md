@@ -540,7 +540,8 @@ and `Number('')` is 0, so three forms had each guarded against another part of t
 "can it be created" were two checks of the same fields. The generated API schema accepts an empty Model name, so the second said
 yes. What is missing now decides both.
 
-**AI-assisted development notes:** Claude Sonnet 5.6 reproduced each bug with a failing test and fixed it, Opus 5.6 reviewed it.
+**AI-assisted development notes:** Claude Sonnet 5.6 reproduced each bug with a failing test and fixed it, Opus 5.6 reviewed it. The
+standards review found no MUST rule broken.
 
 **Open questions:** the queue's status line and Compare also give way to an error when one later read fails. For the queue that
 may be right, because an old status would be a wrong one.

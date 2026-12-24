@@ -21,11 +21,12 @@ describe('a whole number as typed', () => {
     ['0', 0],
     ['16', 16],
     [' 007 ', 7],
+    ['2.0', 2],
   ])('reads "%s"', (text, value) => {
     expect(typedWholeNumber(text)).toBe(value)
   })
 
-  it.each([...NOT_PLAIN_DIGITS, '1.5', '1.0'])('is none for "%s"', (text) => {
+  it.each([...NOT_PLAIN_DIGITS, '1.5', '1.01'])('is none for "%s"', (text) => {
     expect(typedWholeNumber(text)).toBeUndefined()
   })
 })

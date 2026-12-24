@@ -3,7 +3,8 @@
  * takes `0x10`, `1e1` and an empty text (as `0`), so every number field reads its text here.
  */
 
-const WHOLE = /^\d+$/
+/** `2.0` is a whole number too. */
+const WHOLE = /^\d+(\.0*)?$/
 const DECIMAL = /^(\d+(\.\d*)?|\.\d+)$/
 
 function typed(text: string, notation: RegExp): number | undefined {

@@ -88,7 +88,7 @@ export function checkExperiment({
   // The schema takes an empty Model and Opening suite, so what it creates also has to miss nothing.
   const tooManyAgents = (experiment.error?.issues ?? []).flatMap((issue) =>
     issue.code === 'too_big' && issue.path[0] === 'agents'
-      ? [`at most ${String(issue.maximum)} agents`]
+      ? [`${String(issue.maximum)} agents or fewer`]
       : [],
   )
   const missing = [

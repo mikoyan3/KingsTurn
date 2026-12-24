@@ -159,7 +159,7 @@ describe('the Experiment of the "New experiment" form', () => {
     expect(checkExperiment(fields({ picks: picks(17) }))).toMatchObject({
       draft: null,
       estimatePlan: null,
-      missing: ['at most 16 agents'],
+      missing: ['16 agents or fewer'],
     })
   })
 })
