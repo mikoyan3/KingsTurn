@@ -15,6 +15,7 @@ from typing import Literal
 from kingsturn.domain.harness import HarnessVersion
 from kingsturn.domain.tools import TOOL_ORDER
 
+# Not a ``type`` statement: Pydantic would publish it as a named schema, changing the API.
 DiffKind = Literal["same", "changed", "removed", "added"]
 
 
@@ -49,7 +50,7 @@ def side_by_side(before: str, after: str) -> list[DiffRow]:
 TEXT_FIELDS = ("system_prompt", "turn_message_template", "no_tool_call_reminder")
 """The texts compared line by line, in the order the comparison shows them."""
 
-Setting = str | int | float | None
+type Setting = str | int | float | None
 
 
 @dataclass(frozen=True)

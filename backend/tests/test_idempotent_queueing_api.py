@@ -29,7 +29,7 @@ from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.seed import seed_slice_one
 from kingsturn.application.ports.json_value import JsonObject, JsonValue
 
-Answer = tuple[int, dict[str, Any]]
+type Answer = tuple[int, dict[str, Any]]
 """A response's status code and JSON body."""
 START_TIMEOUT_SECONDS = 10
 """A bound only: a sender that never starts would otherwise leave the others waiting for good."""

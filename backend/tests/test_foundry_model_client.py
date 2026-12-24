@@ -469,7 +469,7 @@ async def test_retry_after_ms_is_read_first() -> None:
     assert clock.slept == [1.5]
 
 
-async def test_a_retry_after_above_the_cap_is_quota_exhausted_and_not_retried() -> None:
+async def test_a_retry_after_above_the_cap_is_not_retried() -> None:
     clock = FakeClock()
     attempts: list[int] = []
     client = retrying_client([429, 200], clock, headers={"retry-after": "3600"}, attempts=attempts)
@@ -477,7 +477,6 @@ async def test_a_retry_after_above_the_cap_is_quota_exhausted_and_not_retried() 
     with pytest.raises(ProviderUnavailable) as raised:
         await client.complete(ModelRequest(model="Phi-4", messages=()))
 
-    assert raised.value.quota_exhausted
     assert raised.value.retry_after_seconds == 3600
     assert len(attempts) == 1
     assert clock.slept == []
@@ -494,7 +493,7 @@ async def test_invalid_retry_after_values_fall_back_to_exponential_backoff(value
     assert response.transient_failures[0].retry_after_seconds is None
 
 
-async def test_exhausted_attempts_report_earlier_failures_and_retries() -> None:
+async def test_exhausted_attempts_report_the_earlier_failures() -> None:
     clock = FakeClock()
     client = retrying_client([503, 502, 504], clock, max_attempts=3)
 
@@ -503,7 +502,6 @@ async def test_exhausted_attempts_report_earlier_failures_and_retries() -> None:
 
     assert raised.value.status_code == 504
     assert [f.status_code for f in raised.value.earlier_failures] == [503, 502]
-    assert raised.value.retries == 2
     assert clock.slept == [2.0, 4.0]
 
 

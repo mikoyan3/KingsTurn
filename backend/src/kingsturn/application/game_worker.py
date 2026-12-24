@@ -48,7 +48,7 @@ only to find the same cap, and each start costs compute time.
 """
 
 # Tags log lines written inside the block with an ID (``observability.bound_request_id``).
-RequestContext = Callable[[str], AbstractContextManager[None]]
+type RequestContext = Callable[[str], AbstractContextManager[None]]
 
 
 def _no_request_context(_: str) -> AbstractContextManager[None]:

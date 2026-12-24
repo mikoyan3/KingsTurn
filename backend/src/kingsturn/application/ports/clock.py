@@ -7,5 +7,5 @@ clock directly, so tests pin time. ``composition.py`` provides the real one (UTC
 from collections.abc import Callable
 from datetime import datetime
 
-Clock = Callable[[], datetime]
+type Clock = Callable[[], datetime]
 """Returns the current time as an aware ``datetime``."""

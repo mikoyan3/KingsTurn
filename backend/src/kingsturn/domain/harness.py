@@ -6,6 +6,7 @@ from string import Formatter
 from typing import Literal
 from uuid import UUID
 
+# Not a ``type`` statement: Pydantic would publish it as a named schema, changing the API.
 ReasoningEffort = Literal["low", "medium", "high"]
 
 

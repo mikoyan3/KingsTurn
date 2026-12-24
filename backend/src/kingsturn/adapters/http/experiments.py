@@ -32,8 +32,12 @@ from kingsturn.application.experiments import (
     create_experiment,
     estimate_new_experiment,
 )
-from kingsturn.application.game_queue import NoSuchExperiment
-from kingsturn.application.ports.experiments import AgentChoice, GameDetails, GameSummary
+from kingsturn.application.ports.experiments import (
+    AgentChoice,
+    GameDetails,
+    GameSummary,
+    NoSuchExperiment,
+)
 from kingsturn.domain.experiments import MAX_EXPERIMENT_NAME_CHARS
 from kingsturn.domain.games import GameStatus
 from kingsturn.domain.lineup import LineupModel

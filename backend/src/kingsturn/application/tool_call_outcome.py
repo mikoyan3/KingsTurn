@@ -57,6 +57,6 @@ class NoteWritten:
     truncated: bool
 
 
-ToolCallOutcome = (
+type ToolCallOutcome = (
     ValidToolCall | IllegalMoveAttempt | AcceptedMove | MalformedToolCall | NoteWritten
 )

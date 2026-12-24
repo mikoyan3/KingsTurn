@@ -73,12 +73,15 @@ class GameDetails:
     """``None`` until the Game has an Evaluation set."""
 
 
+class NoSuchExperiment(LookupError):
+    """No Experiment has this id."""
+
+
 class ExperimentNameTaken(Exception):
     """Another Experiment already has this name."""
 
     def __init__(self, name: str) -> None:
         super().__init__(f"An Experiment named {name!r} already exists")
-        self.name = name
 
 
 class ExperimentRepository(Protocol):

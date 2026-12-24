@@ -46,6 +46,7 @@ from kingsturn.domain.harness import (
 )
 from kingsturn.domain.harness_diff import DiffKind, compare
 
+# Not a ``type`` statement: ``get_args`` reads it, and Pydantic would publish it as a named schema.
 _ExportFormat = Literal["kingsturn.harness-version/3"]
 HARNESS_VERSION_EXPORT_FORMAT: str = get_args(_ExportFormat)[0]
 """The ``format`` field of an exported Harness version: bumped if the export's shape changes."""

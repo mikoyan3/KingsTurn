@@ -15,6 +15,7 @@ from uuid import UUID
 
 import chess
 
+from kingsturn.application.ports.experiments import NoSuchExperiment
 from kingsturn.application.ports.games import (
     ConfigurationRepository,
     ExperimentReadModel,
@@ -24,16 +25,12 @@ from kingsturn.application.ports.games import (
 from kingsturn.domain.games import GameSeats, schedule_round_robin
 from kingsturn.domain.opening_suite import UnknownOpeningSuite, opening_suite
 
-SeedSource = Callable[[], int]
+type SeedSource = Callable[[], int]
 
 
 def draw_seed() -> int:
     """A sampling seed: a random non-negative 31-bit integer, which every Provider API accepts."""
     return secrets.randbelow(2**31)
-
-
-class NoSuchExperiment(LookupError):
-    """The Experiment to queue Games in does not exist."""
 
 
 class NoSuchAgent(LookupError):

@@ -15,7 +15,6 @@ Its wording and rules are part of the protocol's version (docs/thesis/experiment
 import json
 from collections.abc import Sequence
 from dataclasses import dataclass
-from enum import StrEnum
 
 from kingsturn.domain.model_json import MAX_ARGUMENT_NESTING, UnusableJson, read_model_json
 
@@ -43,14 +42,6 @@ class TextToolCall:
     trailing: str
 
 
-class MalformedKind(StrEnum):
-    """Why a block is not a tool call the Turn can run."""
-
-    UNPARSEABLE = "unparseable"
-    UNKNOWN_TOOL = "unknown_tool"
-    BAD_ARGUMENTS = "bad_arguments"
-
-
 @dataclass(frozen=True)
 class MalformedBlock:
     """A block that tried to call a Tool but breaks the protocol: a Malformed tool call.
@@ -60,7 +51,6 @@ class MalformedBlock:
     the raw text between the tags, as the Model wrote it.
     """
 
-    kind: MalformedKind
     reason: str
     name: str
     body: str
@@ -75,7 +65,7 @@ class NoToolCall:
     reply: str
 
 
-ParsedReply = TextToolCall | MalformedBlock | NoToolCall
+type ParsedReply = TextToolCall | MalformedBlock | NoToolCall
 
 
 def parse_reply(text: str, offered: Sequence[str], *, stopped: bool) -> ParsedReply:
@@ -97,29 +87,29 @@ def parse_reply(text: str, offered: Sequence[str], *, stopped: bool) -> ParsedRe
         body = text[start + len(OPEN_TAG) : end]
         reply, trailing = text[: end + len(CLOSE_TAG)], text[end + len(CLOSE_TAG) :]
 
-    def malformed(kind: MalformedKind, reason: str, name: str = "") -> MalformedBlock:
-        return MalformedBlock(kind, reason, name, body, reply, trailing)
+    def malformed(reason: str, name: str = "") -> MalformedBlock:
+        return MalformedBlock(reason, name, body, reply, trailing)
 
     try:
         block = read_model_json(
             body, max_nesting=_MAX_BLOCK_NESTING, object_pairs_hook=_without_duplicates
         )
     except _DuplicateKeyError:
-        return malformed(MalformedKind.UNPARSEABLE, "the tool call block has a duplicate key.")
+        return malformed("the tool call block has a duplicate key.")
     except UnusableJson:
-        return malformed(MalformedKind.UNPARSEABLE, "the tool call block is not valid JSON.")
+        return malformed("the tool call block is not valid JSON.")
     if (
         not isinstance(block, dict)
         or block.keys() != {"name", "arguments"}
         or not isinstance(block["name"], str)
     ):
-        return malformed(MalformedKind.UNPARSEABLE, BAD_SHAPE)
+        return malformed(BAD_SHAPE)
     name = block["name"]
     if name not in offered:
         reason = f"there is no tool named {name}. Available tools: {', '.join(offered)}."
-        return malformed(MalformedKind.UNKNOWN_TOOL, reason)
+        return malformed(reason)
     if not isinstance(block["arguments"], dict):
-        return malformed(MalformedKind.BAD_ARGUMENTS, "the arguments are not a JSON object.", name)
+        return malformed("the arguments are not a JSON object.", name)
     return TextToolCall(
         name=name,
         arguments=json.dumps(block["arguments"]),

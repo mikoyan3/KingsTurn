@@ -6,18 +6,12 @@ compute them. How a Note crosses from one Turn to the next is tested through the
 (``test_games_with_harness_settings_api.py``).
 """
 
-import asyncio
-
-import chess
-
 from fakes import FakeModelClient, Reply, submit_move, tool_call
 from game_seats import START
-from kingsturn.adapters.mcp.server import McpToolServer
-from kingsturn.application.agent_loop import play_turn
 from kingsturn.application.ports.json_value import JsonObject, JsonValue
 from kingsturn.domain.turns import ToolCallValidity, TurnRecord
 from known_games import position
-from tool_turns import CALCULATE_V1, call_tool, make_agent, offered_functions
+from tool_turns import CALCULATE_V1, call_tool, make_agent, offered_functions, play
 
 WRITE_NOTE_V1: JsonObject = {
     "name": "write_note",
@@ -47,9 +41,7 @@ def play_one_turn(tool_set: str, *calls: tuple[str, dict[str, JsonValue]]) -> Tu
             submit_move("e4", "call_move"),
         ]
     )
-    return asyncio.run(
-        play_turn(make_agent(tool_set), chess.Board(), "Your move.", model, McpToolServer())
-    )
+    return play(model, agent=make_agent(tool_set))
 
 
 def test_a_note_is_kept_on_the_turn_that_wrote_it() -> None:

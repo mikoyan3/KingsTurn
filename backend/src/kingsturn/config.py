@@ -12,6 +12,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from kingsturn.domain.spending import DEFAULT_GLOBAL_SPENDING_CAP_USD
 
+# Not a ``type`` statement: Pydantic would publish it as a named schema, changing the API.
 Environment = Literal["local", "test", "dev", "production"]
 
 

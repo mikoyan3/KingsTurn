@@ -34,11 +34,14 @@ from kingsturn.application.export_rows import (
     tool_call_rows,
     turn_rows,
 )
-from kingsturn.application.game_queue import NoSuchExperiment
 from kingsturn.application.game_read_model import GameReadModel
 from kingsturn.application.harness_versions import UnknownHarnessVersion
 from kingsturn.application.ports.evaluations import EvaluationRepository
-from kingsturn.application.ports.experiments import ExperimentRepository, GameSummary
+from kingsturn.application.ports.experiments import (
+    ExperimentRepository,
+    GameSummary,
+    NoSuchExperiment,
+)
 from kingsturn.application.ports.games import ExperimentReadModel, GameRepository, NoSuchGame
 from kingsturn.application.ports.harness_versions import (
     HarnessVersionEntry,

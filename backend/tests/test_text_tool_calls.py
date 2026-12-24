@@ -10,7 +10,6 @@ import pytest
 
 from kingsturn.domain.text_tool_calls import (
     MalformedBlock,
-    MalformedKind,
     NoToolCall,
     TextToolCall,
     parse_reply,
@@ -39,7 +38,6 @@ def test_a_block_that_is_not_json_is_unparseable() -> None:
     parsed = parse_reply(reply, OFFERED, stopped=True)
 
     assert parsed == MalformedBlock(
-        kind=MalformedKind.UNPARSEABLE,
         reason="the tool call block is not valid JSON.",
         name="",
         body='\n{"name": "submit_move", "arguments": {"move": "e4"}\n',
@@ -56,7 +54,6 @@ def test_a_block_naming_a_tool_that_is_not_offered_is_an_unknown_tool_with_no_na
     parsed = parse_reply(reply, OFFERED, stopped=True)
 
     assert parsed == MalformedBlock(
-        kind=MalformedKind.UNKNOWN_TOOL,
         reason="there is no tool named get_evaluation. Available tools: submit_move, get_board.",
         name="",
         body='{"name": "get_evaluation", "arguments": {}}',
@@ -71,7 +68,6 @@ def test_arguments_that_are_not_a_json_object_are_bad_arguments() -> None:
     parsed = parse_reply(reply, OFFERED, stopped=True)
 
     assert parsed == MalformedBlock(
-        kind=MalformedKind.BAD_ARGUMENTS,
         reason="the arguments are not a JSON object.",
         name="submit_move",
         body='{"name": "submit_move", "arguments": "e4"}',
@@ -131,7 +127,6 @@ def test_json_that_is_not_a_name_and_arguments_object_is_unparseable(body: str) 
     parsed = parse_reply(reply, OFFERED, stopped=True)
 
     assert parsed == MalformedBlock(
-        kind=MalformedKind.UNPARSEABLE,
         reason='the tool call block must be a JSON object with exactly two keys: "name", a string, '
         'and "arguments".',
         name="",
@@ -147,7 +142,6 @@ def test_a_block_with_a_duplicate_key_is_unparseable() -> None:
     parsed = parse_reply(f"<tool_call>{body}", OFFERED, stopped=True)
 
     assert parsed == MalformedBlock(
-        kind=MalformedKind.UNPARSEABLE,
         reason="the tool call block has a duplicate key.",
         name="",
         body=body,

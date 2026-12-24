@@ -41,10 +41,10 @@ MAX_RETRY_AFTER_SECONDS = 120.0
 MAX_BACKOFF_SECONDS = 60.0
 DEFAULT_DEADLINE_SECONDS = 600.0
 
-TokenProvider = Callable[[], str]
-AsyncSleep = Callable[[float], Awaitable[None]]
-MonotonicClock = Callable[[], float]
-Jitter = Callable[[], float]
+type TokenProvider = Callable[[], str]
+type AsyncSleep = Callable[[float], Awaitable[None]]
+type MonotonicClock = Callable[[], float]
+type Jitter = Callable[[], float]
 
 
 def entra_token_provider() -> TokenProvider:
@@ -105,7 +105,7 @@ class FoundryModelClient:
 
         Gives up with ``ProviderUnavailable`` after ``max_attempts``, when the next wait would end
         past ``deadline_seconds`` from the start of the call, or at once when the Provider asks for
-        a wait above ``MAX_RETRY_AFTER_SECONDS`` (``quota_exhausted``).
+        a wait above ``MAX_RETRY_AFTER_SECONDS``.
         """
         raw_request = json.dumps(request_body(request), ensure_ascii=False)
         failures: list[TransientFailure] = []
@@ -121,7 +121,7 @@ class FoundryModelClient:
                     or wait is None
                     or elapsed + wait > self._deadline_seconds
                 ):
-                    _give_up(failure, request.model, failures, retries=attempt - 1)
+                    _give_up(failure, request.model, failures, quota_exhausted=wait is None)
                     raise
                 logger.warning(
                     "Model call failed; retrying",
@@ -143,7 +143,6 @@ class FoundryModelClient:
         """Seconds to wait before the next attempt, or ``None`` when retrying is pointless."""
         if failure.retry_after_seconds is not None:
             if failure.retry_after_seconds > MAX_RETRY_AFTER_SECONDS:
-                failure.quota_exhausted = True
                 return None
             return failure.retry_after_seconds
         # Full jitter, so parallel Games do not retry in lockstep.
@@ -212,18 +211,17 @@ def _give_up(
     model: str,
     earlier_failures: list[TransientFailure],
     *,
-    retries: int,
+    quota_exhausted: bool,
 ) -> None:
     """Complete the failure that ends a call with the attempts made before it, and log it."""
     failure.earlier_failures = tuple(earlier_failures)
-    failure.retries = retries
     logger.error(
         "Model call failed; giving up",
         extra={
             "model": model,
-            "retries": failure.retries,
+            "retries": len(earlier_failures),
             "status_code": failure.status_code,
-            "quota_exhausted": failure.quota_exhausted,
+            "quota_exhausted": quota_exhausted,
             "error": str(failure),
         },
     )

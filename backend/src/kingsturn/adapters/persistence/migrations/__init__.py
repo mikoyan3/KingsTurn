@@ -16,7 +16,8 @@ from sqlalchemy.engine import Connection
 _SCRIPT_LOCATION = str(Path(__file__).parent)
 
 
-def _config(url: str | None = None) -> Config:
+def alembic_config(url: str | None = None) -> Config:
+    """Alembic's settings for these migrations; a command on a database needs its ``url``."""
     config = Config()
     config.set_main_option("script_location", _SCRIPT_LOCATION)
     config.attributes["database_url"] = url
@@ -30,24 +31,13 @@ def upgrade_to_head(url: str) -> None:
 
 def upgrade_to(url: str, revision: str) -> None:
     """Migrate the database at ``url`` up to ``revision`` (an id, or ``head``)."""
-    command.upgrade(_config(url), revision)
-
-
-def downgrade_to(url: str, revision: str) -> None:
-    """Migrate the database at ``url`` down to ``revision`` (an id, or relative such as ``-1``)."""
-    command.downgrade(_config(url), revision)
-
-
-def revisions() -> list[str]:
-    """Every migration revision shipped with this code, oldest first."""
-    script = ScriptDirectory.from_config(_config())
-    return [rev.revision for rev in reversed(list(script.walk_revisions()))]
+    command.upgrade(alembic_config(url), revision)
 
 
 @cache
 def head_revision() -> str | None:
     """The newest migration revision shipped with this code (read once per process)."""
-    return ScriptDirectory.from_config(_config()).get_current_head()
+    return ScriptDirectory.from_config(alembic_config()).get_current_head()
 
 
 def current_revision(connection: Connection) -> str | None:
