@@ -99,8 +99,11 @@ export const SHAPES: Partial<Readonly<Record<WholeId, PieceShape>>> = {
 /** A point of a profile: radius and height. */
 export type ProfilePoint = readonly [number, number]
 
-/** How many points a Bézier curve becomes. */
-const CURVE_POINTS = 24
+/** How many straight steps a Bézier curve becomes. */
+const CURVE_STEPS = 24
+/** An arc becomes one straight step for each so many degrees, and never fewer than the least. */
+const ARC_DEGREES_PER_STEP = 10
+const LEAST_ARC_STEPS = 6
 
 /** The points of a profile, bottom to top, without repeats and never inside the axis. */
 export function profilePoints(profile: readonly ProfileStep[]): ProfilePoint[] {
@@ -118,8 +121,8 @@ export function profilePoints(profile: readonly ProfileStep[]): ProfilePoint[] {
         break
       case 'curve': {
         const [, p0, p1, p2, p3] = step
-        for (let i = 0; i <= CURVE_POINTS; i++) {
-          const t = i / CURVE_POINTS
+        for (let i = 0; i <= CURVE_STEPS; i++) {
+          const t = i / CURVE_STEPS
           const u = 1 - t
           const a = u * u * u
           const b = 3 * u * u * t
@@ -134,9 +137,12 @@ export function profilePoints(profile: readonly ProfileStep[]): ProfilePoint[] {
       }
       case 'arc': {
         const [, cr, cy, radius, from, to] = step
-        const count = Math.max(6, Math.ceil(Math.abs(to - from) / 10))
-        for (let i = 0; i <= count; i++) {
-          const angle = ((from + ((to - from) * i) / count) * Math.PI) / 180
+        const steps = Math.max(
+          LEAST_ARC_STEPS,
+          Math.ceil(Math.abs(to - from) / ARC_DEGREES_PER_STEP),
+        )
+        for (let i = 0; i <= steps; i++) {
+          const angle = ((from + ((to - from) * i) / steps) * Math.PI) / 180
           points.push([cr + radius * Math.cos(angle), cy + radius * Math.sin(angle)])
         }
         break

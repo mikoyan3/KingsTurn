@@ -46,14 +46,15 @@ interface Picture {
  * The picture behind the panel (design 3.3 to 3.5, 14.3, 17.2): loads the scene's chunk once the
  * words are on screen, makes a scene on a fresh canvas whenever the window is large enough, tells it
  * the step, the theme, the motion and the free area, and frees it when the window becomes too small
- * or the page is left. A failed load or scene gives the text-only page for good.
+ * or the page is left. A failed load or scene gives the text-only page for good. It stays one hook
+ * because its effects share the scene and the step it last rested at.
  */
 export function usePicture({ step, how, cardOpen, reducedMotion }: Wanted): Picture {
   const fits = useMediaQuery(PICTURE_QUERY)
-  const theme = useTheme()
+  const theme = useShownTheme()
   const [failure, setFailure] = useState<'noWebgl' | 'lost' | null>(null)
   const reason = failure ?? (fits ? null : 'small')
-  const wanted = reason === null
+  const canDraw = reason === null
   const host = useRef<HTMLDivElement>(null)
   const labels = useRef<HTMLDivElement>(null)
   const [scene, setScene] = useState<HowItWorksScene | null>(null)
@@ -69,7 +70,7 @@ export function usePicture({ step, how, cardOpen, reducedMotion }: Wanted): Pict
   useEffect(() => {
     const into = host.current
     const labelLayer = labels.current
-    if (!wanted || into === null || labelLayer === null) return
+    if (!canDraw || into === null || labelLayer === null) return
     // A canvas whose graphics context was freed cannot draw again, and React mounts every effect
     // twice in development: each scene gets a canvas of its own (#296).
     const canvas = document.createElement('canvas')
@@ -133,7 +134,7 @@ export function usePicture({ step, how, cardOpen, reducedMotion }: Wanted): Pict
       canvas.remove()
       setScene(null)
     }
-  }, [wanted])
+  }, [canDraw])
 
   // The step: the first one a scene shows is at once, then as the reader got there; with reduced
   // motion every step appears at once (design 11.4).
@@ -162,8 +163,8 @@ export function usePicture({ step, how, cardOpen, reducedMotion }: Wanted): Pict
   // The free area follows the window and the card (design 10.1).
   useEffect(() => {
     if (scene === null) return
-    function send(): void {
-      scene?.setInsets(insetsFor(cardOpen))
+    const send = (): void => {
+      scene.setInsets(insetsFor(cardOpen))
     }
     send()
     window.addEventListener('resize', send)
@@ -196,7 +197,6 @@ function useMediaQuery(query: string): boolean {
       }
     },
     () => window.matchMedia(query).matches,
-    () => false,
   )
 }
 
@@ -204,7 +204,7 @@ function useMediaQuery(query: string): boolean {
  * The app's theme: the `dark` class on the root element. The theme switch keeps its state to
  * itself, so the page watches the class (design 17.3).
  */
-function useTheme(): Theme {
+function useShownTheme(): Theme {
   return useSyncExternalStore(
     (onChange) => {
       const observer = new MutationObserver(onChange)
@@ -214,6 +214,5 @@ function useTheme(): Theme {
       }
     },
     () => (document.documentElement.classList.contains('dark') ? 'dark' : 'light'),
-    () => 'light',
   )
 }

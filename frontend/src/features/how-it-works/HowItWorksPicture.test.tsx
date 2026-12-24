@@ -1,14 +1,14 @@
 // The "How it works" page with its picture (design 3.3 to 3.5, 4.4, 11.4, 14.3, 17.2 and 19.1,
 // #296), rendered through the whole App at an address. Only the scene's factory is replaced, by a
 // fake that records what the page asks of it. jsdom has no WebGL 2, so without the fake the real
-// factory refuses and the page tells the story in words.
-import { QueryClient } from '@tanstack/react-query'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+// factory refuses and the page tells the story in words. It stays one file because every test here
+// shares that one replaced module and its fake.
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeAll, describe, expect, it, vi, type Mock } from 'vitest'
-import { App } from '@/app/App.tsx'
 import { setPrefersReducedMotion, setWindowSize } from '@/test/matchMedia.ts'
 import { loadScene } from './loadScene.ts'
+import { renderAt } from './renderedPage.tsx'
 import {
   SceneUnsupportedError,
   type CreateScene,
@@ -23,12 +23,6 @@ vi.mock('./loadScene.ts', async (importOriginal) => {
 })
 
 beforeAll(() => import('.'))
-
-function renderAt(path: string) {
-  window.history.pushState({}, '', path)
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(<App queryClient={queryClient} />)
-}
 
 /** A scene whose every method records its calls. */
 type FakeScene = { [Method in keyof HowItWorksScene]: Mock<HowItWorksScene[Method]> }
