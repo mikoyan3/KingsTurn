@@ -528,6 +528,25 @@ the contract stricter, and ADR-0030 left the colour out on purpose.
 
 ---
 
+## 2026-12-24 — Six small bugs of the web app (#374)
+
+**Built:** what the codebase review had turned up in the forms, the Cost tile, Compare, the board and the API client. None was
+visible in a screen's normal state, which is why nobody had reported them.
+
+**Why this way:** a number that a person types is now read in one place (`shared/lib/typedNumber.ts`). `Number('0x10')` is 16
+and `Number('')` is 0, so three forms had each guarded against another part of that.
+
+**Surprises / problems: the form knew that something was missing and let itself be sent all the same.** "Still needed" and
+"can it be created" were two checks of the same fields. The generated API schema accepts an empty Model name, so the second said
+yes. What is missing now decides both.
+
+**AI-assisted development notes:** Claude Sonnet 5.6 reproduced each bug with a failing test and fixed it, Opus 5.6 reviewed it.
+
+**Open questions:** the queue's status line and Compare also give way to an error when one later read fails. For the queue that
+may be right, because an old status would be a wrong one.
+
+---
+
 ## 2026-12-23 — The same audit on the second machine (#319)
 
 **Built:** the audit of #317 repeated where the first one could not look: the second machine's settings and plugins, and
