@@ -1,4 +1,5 @@
-"""Shared fixtures: a real PostgreSQL database per test session, cleaned between tests.
+"""Shared fixtures: a real PostgreSQL database per test session, cleaned between tests, and the
+worker and sweep tests' clock and seeded in-memory Games (``seeded_worker.py``).
 
 The server comes from ``KINGSTURN_TEST_DATABASE_URL`` (CI: a service container; locally: the Compose
 ``db`` service, published on 127.0.0.1). Each session creates its own throwaway database on that
@@ -16,6 +17,7 @@ from sqlalchemy.engine import URL
 
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.migrations import upgrade_to_head
+from seeded_worker import Seeded, Ticks
 
 # Property tests: random locally, a fixed seed in CI so a failure there reproduces exactly.
 settings.register_profile("ci", derandomize=True, max_examples=200)
@@ -104,3 +106,14 @@ def database(migrated_database_url: URL) -> Iterator[Database]:
     _truncate_all_tables(db)
     yield db
     db.dispose()
+
+
+@pytest.fixture
+def now() -> Ticks:
+    """A fresh clock for each test."""
+    return Ticks()
+
+
+@pytest.fixture
+def seeded(now: Ticks) -> Seeded:
+    return Seeded(now)

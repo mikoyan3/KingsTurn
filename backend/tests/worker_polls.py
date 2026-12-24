@@ -26,8 +26,8 @@ class Polls:
             self._count += 1
             self._changed.notify_all()
 
-    def wait_for_more(self, polls: int, timeout: float = POLL_TIMEOUT_SECONDS) -> bool:
-        """Whether the worker polled ``polls`` more times within ``timeout`` seconds."""
+    def wait_for_more(self, polls: int) -> bool:
+        """Whether the worker polled ``polls`` more times within ``POLL_TIMEOUT_SECONDS``."""
         with self._changed:
             target = self._count + polls
-            return self._changed.wait_for(lambda: self._count >= target, timeout)
+            return self._changed.wait_for(lambda: self._count >= target, POLL_TIMEOUT_SECONDS)

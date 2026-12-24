@@ -6,13 +6,15 @@ included (the Game read model, #105). Guarantees that only PostgreSQL can give
 (SKIP LOCKED, row locks against a sweeping worker) are in ``test_game_repository_postgres.py``.
 
 A Game is started only by claiming a queued one (ADR-0019): the ``start`` helper queues and claims.
+
+It is one long module because it is one contract: every adapter must pass the whole of it.
 """
 
 import json
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from typing import Any
+from typing import TypedDict, Unpack
 from uuid import UUID, uuid4
 
 import chess
@@ -22,6 +24,7 @@ from game_seats import START, Seats, in_memory_seats, postgres_seats, queue_one
 from in_memory_games import InMemoryGameRepository
 from kingsturn.adapters.persistence import seed
 from kingsturn.adapters.persistence.database import Database
+from kingsturn.application.game_read_model import GameReadModel
 from kingsturn.application.ports.games import ClaimedGame, GameNoLongerRunning
 from kingsturn.domain.chess_rules import (
     GameOutcome,
@@ -41,7 +44,7 @@ from kingsturn.domain.turns import (
     TurnOutcome,
     TurnRecord,
 )
-from sql_ports import SqlPorts
+from sql_ports import GamePorts, SqlPorts
 from trace_records import read_back, tool_call_record
 
 ADAPTERS = ["in_memory", "postgres"]
@@ -71,7 +74,7 @@ def illegal_e4() -> ToolCallRecord:
 class Store:
     """An adapter under test, with the Experiment and Agents its Games are played by."""
 
-    games: Any
+    games: GamePorts
     seats: Seats
 
 
@@ -84,7 +87,7 @@ def store(request: pytest.FixtureRequest) -> Store:
 
 
 def queue(store: Store, queued_at: datetime = AT0) -> UUID:
-    game_id: UUID = queue_one(
+    return queue_one(
         store.games,
         experiment_id=store.seats.experiment_id,
         white=store.seats.white,
@@ -92,7 +95,6 @@ def queue(store: Store, queued_at: datetime = AT0) -> UUID:
         start_fen=START,
         queued_at=queued_at,
     )
-    return game_id
 
 
 def start(store: Store, started_at: datetime = AT0) -> UUID:
@@ -105,24 +107,47 @@ def start(store: Store, started_at: datetime = AT0) -> UUID:
     return game_id
 
 
-def load(store: Store, game_id: UUID) -> Any:
+def read(store: Store, game_id: UUID) -> GameReadModel:
+    """The Game read model of ``game_id`` (CONTEXT.md: Game read model)."""
     game = store.games.read_game(game_id)
     assert game is not None
     return game
 
 
-def play(store: Store, game_id: UUID, board: chess.Board, san: str) -> None:
-    """Store the Turn in which the side to move on ``board`` plays ``san``."""
+class TurnFields(TypedDict, total=False):
+    """What a test says about a Turn, beside whose it is and where it stands."""
+
+    model_calls: list[ModelCallRecord]
+    tool_calls: list[ToolCallRecord]
+    infrastructure_events: list[InfrastructureEvent]
+    forfeit_reason: ForfeitReason
+    move_uci: str
+    move_san: str
+
+
+def turn_on(
+    store: Store,
+    board: chess.Board,
+    outcome: TurnOutcome | None = TurnOutcome.MOVE,
+    **fields: Unpack[TurnFields],
+) -> TurnRecord:
+    """A Turn of the side to move on ``board``, carrying ``fields`` as the Agent loop records it."""
     white = board.turn == chess.WHITE
     agent = store.seats.white if white else store.seats.black
-    turn = TurnRecord(
+    return TurnRecord(
         ply=len(board.move_stack) + 1,
         color="white" if white else "black",
         agent_id=agent.id,
         fen_before=board.fen(),
         turn_message="your move",
-        outcome=TurnOutcome.MOVE,
+        outcome=outcome,
+        **fields,
     )
+
+
+def play(store: Store, game_id: UUID, board: chess.Board, san: str) -> None:
+    """Store the Turn in which the side to move on ``board`` plays ``san``."""
+    turn = turn_on(store, board)
     move = board.push_san(san)
     turn.move_uci, turn.move_san = move.uci(), san
     store.games.add_turn(game_id, turn)
@@ -130,16 +155,7 @@ def play(store: Store, game_id: UUID, board: chess.Board, san: str) -> None:
 
 def aborted_turn(store: Store, board: chess.Board) -> TurnRecord:
     """A Turn that ended as aborted, carrying the orphaned event (what the sweep stores)."""
-    white = board.turn == chess.WHITE
-    return TurnRecord(
-        ply=len(board.move_stack) + 1,
-        color="white" if white else "black",
-        agent_id=(store.seats.white if white else store.seats.black).id,
-        fen_before=board.fen(),
-        turn_message="",
-        outcome=TurnOutcome.ABORTED,
-        infrastructure_events=[ORPHANED],
-    )
+    return turn_on(store, board, TurnOutcome.ABORTED, infrastructure_events=[ORPHANED])
 
 
 def decisive_outcome() -> GameOutcome:
@@ -156,7 +172,7 @@ def checkmate_outcome() -> GameOutcome:
 
 
 def test_a_queued_game_is_stored_as_queued_with_no_turns(store: Store) -> None:
-    game = load(store, queue(store))
+    game = read(store, queue(store))
 
     assert (game.status, game.result, game.finished_at, game.turns) == ("queued", None, None, ())
 
@@ -184,7 +200,7 @@ def test_claiming_takes_the_oldest_queued_game_and_marks_it_running(store: Store
     assert claimed.white.harness.name == "native-bare-v1"
     assert claimed.experiment_id == store.seats.experiment_id
     assert claimed.start_fen == START
-    assert (load(store, oldest).status, load(store, newest).status) == ("running", "queued")
+    assert (read(store, oldest).status, read(store, newest).status) == ("running", "queued")
 
 
 def test_each_queued_game_is_claimed_exactly_once(store: Store) -> None:
@@ -198,7 +214,9 @@ def test_each_queued_game_is_claimed_exactly_once(store: Store) -> None:
 # --- the Game queue (#26) -----------------------------------------------------------------------
 
 
-def seats_from(store: Store, fen: str, *, swapped: bool = False, seed: int | None = None) -> Any:
+def seats_from(
+    store: Store, fen: str, *, swapped: bool = False, seed: int | None = None
+) -> GameSeats:
     white, black = store.seats.white, store.seats.black
     if swapped:
         white, black = black, white
@@ -211,7 +229,8 @@ def test_games_queued_together_are_claimed_in_the_order_given(store: Store) -> N
 
     ids = store.games.queue_games(batch, queued_at=AT0)
 
-    claims = [store.games.claim_next_queued(claimed_at=at(1)) for _ in batch]
+    taken = [store.games.claim_next_queued(claimed_at=at(1)) for _ in batch]
+    claims = [claim for claim in taken if claim is not None]
     assert [claim.game_id for claim in claims] == ids
     assert [(c.white.id, c.start_fen) for c in claims] == [(s.white.id, s.start_fen) for s in batch]
 
@@ -223,19 +242,23 @@ def test_a_queued_seed_is_carried_by_the_claim_and_read_with_the_game(store: Sto
 
     assert claimed is not None
     assert claimed.seed == 1234
-    assert load(store, game_id).seed == 1234
+    assert read(store, game_id).seed == 1234
 
 
-def test_the_queue_status_names_the_running_game_counts_the_queued_and_sums_spend(
-    store: Store,
-) -> None:
+def test_an_untouched_queue_has_nothing_running_queued_spent_or_stopped(store: Store) -> None:
     idle = store.games.queue_status()
+
     assert (idle.running, idle.queued, idle.spend_usd, idle.stop_requested) == (
         None,
         0,
         Decimal(0),
         False,
     )
+
+
+def test_the_queue_status_names_the_running_game_counts_the_queued_and_sums_spend(
+    store: Store,
+) -> None:
     first = start(store, at(0))
     store.games.add_turn(
         first,
@@ -308,7 +331,9 @@ def test_spend_is_summed_per_experiment_and_over_all_games(store: Store) -> None
     )
     other_experiment = replace(seats_from(store, START), experiment_id=seed.V2_EXPERIMENT_ID)
     [second] = store.games.queue_games([other_experiment], queued_at=at(1))
-    assert store.games.claim_next_queued(claimed_at=at(1)).game_id == second
+    claimed = store.games.claim_next_queued(claimed_at=at(1))
+    assert claimed is not None
+    assert claimed.game_id == second
     store.games.add_turn(
         second, turn_on(store, chess.Board(START), model_calls=[priced_call(1, "0.50", "v1")])
     )
@@ -355,13 +380,16 @@ def test_stop_after_current_is_stored_until_the_queue_is_resumed(store: Store) -
 # --- starting, writing and closing a Game -------------------------------------------------------
 
 
-def test_turns_are_stored_in_ply_order_with_their_moves(store: Store) -> None:
+def test_turns_are_read_back_in_ply_order_with_their_moves(store: Store) -> None:
     game_id = start(store)
     board = chess.Board(START)
-    play(store, game_id, board, "f3")
-    play(store, game_id, board, "e5")
+    first = turn_on(store, board, move_uci="f2f3", move_san="f3")
+    board.push_san("f3")
+    second = turn_on(store, board, move_uci="e7e5", move_san="e5")
+    store.games.add_turn(game_id, second)  # stored first, read back second
+    store.games.add_turn(game_id, first)
 
-    game = load(store, game_id)
+    game = read(store, game_id)
 
     assert [(t.ply, t.color, t.outcome, t.move_san) for t in game.turns] == [
         (1, "white", "move", "f3"),
@@ -382,11 +410,11 @@ def test_closing_a_game_by_forfeit_records_its_result_termination_reason_and_pgn
         finished_at=at(5),
     )
 
-    game = load(store, game_id)
+    game = read(store, game_id)
     assert (game.status, game.result, game.termination, game.forfeit_reason) == (
         "finished",
         "0-1",
-        str(Termination.FORFEIT),
+        "forfeit",
         "illegal_move_limit",
     )
     assert (game.pgn, game.finished_at) == ('[Result "0-1"]\n\n0-1', at(5))
@@ -402,11 +430,11 @@ def test_closing_a_game_by_the_rules_records_its_result_termination_and_pgn(stor
         finished_at=at(5),
     )
 
-    game = load(store, game_id)
+    game = read(store, game_id)
     assert (game.status, game.result, game.termination, game.forfeit_reason) == (
         "finished",
         "0-1",
-        str(Termination.CHECKMATE),
+        "checkmate",
         None,
     )
     assert (game.pgn, game.finished_at) == ('[Result "0-1"]\n\n0-1', at(5))
@@ -417,7 +445,7 @@ def test_aborting_a_game_records_no_result(store: Store) -> None:
 
     store.games.close_game(game_id, AbortedEnding(), pgn="*", finished_at=at(5))
 
-    game = load(store, game_id)
+    game = read(store, game_id)
     assert (game.status, game.result, game.termination, game.pgn, game.finished_at) == (
         "aborted",
         None,
@@ -435,7 +463,7 @@ def test_an_aborted_game_stores_the_turn_under_way_with_its_event(store: Store) 
 
     store.games.close_game(game_id, AbortedEnding(turn=turn_under_way), pgn="*", finished_at=at(5))
 
-    game = load(store, game_id)
+    game = read(store, game_id)
     assert (game.status, len(game.turns)) == ("aborted", 2)
     assert [t.outcome for t in game.turns] == ["move", "aborted"]
     assert [e.kind for e in game.turns[1].infrastructure_events] == ["orphaned"]
@@ -447,7 +475,7 @@ def test_an_aborted_game_adds_its_event_to_the_last_stored_turn(store: Store) ->
 
     store.games.close_game(game_id, AbortedEnding(event=ORPHANED), pgn="*", finished_at=at(5))
 
-    game = load(store, game_id)
+    game = read(store, game_id)
     assert (game.status, len(game.turns)) == ("aborted", 1)
     assert [e.kind for e in game.turns[0].infrastructure_events] == ["orphaned"]
 
@@ -465,7 +493,7 @@ def test_a_game_that_is_not_running_refuses_turns_and_closing_and_keeps_its_stat
     late_turn = aborted_turn(store, chess.Board(START))
 
     for game_id in (queued, finished, aborted):
-        before = load(store, game_id)
+        before = read(store, game_id)
         with pytest.raises(GameNoLongerRunning):
             store.games.add_turn(game_id, late_turn)
         with pytest.raises(GameNoLongerRunning):
@@ -474,7 +502,7 @@ def test_a_game_that_is_not_running_refuses_turns_and_closing_and_keeps_its_stat
             )
         with pytest.raises(GameNoLongerRunning):
             store.games.close_game(game_id, AbortedEnding(), pgn="*", finished_at=at(9))
-        after = load(store, game_id)
+        after = read(store, game_id)
         assert (after.status, after.result, after.pgn, after.finished_at, len(after.turns)) == (
             before.status,
             before.result,
@@ -550,23 +578,9 @@ def test_an_orphaned_game_is_aborted_once_and_the_second_close_is_refused(
             finished_at=at(6),
         )
 
-    game = load(store, game_id)
+    game = read(store, game_id)
     assert (game.status, game.finished_at, len(game.turns)) == ("aborted", at(5), 3)
     assert store.games.running_games() == []
-
-
-def test_an_orphan_abort_without_an_interrupted_turn_adds_the_event_to_the_last_turn(
-    store: Store,
-) -> None:
-    game_id = start(store)
-    play(store, game_id, chess.Board(START), "f3")
-
-    store.games.close_game(game_id, AbortedEnding(event=ORPHANED), pgn="*", finished_at=at(5))
-
-    game = load(store, game_id)
-    assert game.status == "aborted"
-    [turn] = game.turns
-    assert [e.kind for e in turn.infrastructure_events] == ["orphaned"]
 
 
 def test_closing_a_game_that_is_not_running_leaves_it_alone(store: Store) -> None:
@@ -585,35 +599,11 @@ def test_closing_a_game_that_is_not_running_leaves_it_alone(store: Store) -> Non
                 finished_at=at(9),
             )
 
-    assert (load(store, finished).status, load(store, finished).result) == ("finished", "0-1")
-    assert (load(store, queued).status, load(store, queued).turns) == ("queued", ())
+    assert (read(store, finished).status, read(store, finished).result) == ("finished", "0-1")
+    assert (read(store, queued).status, read(store, queued).turns) == ("queued", ())
 
 
 # --- the Game read model (#105): what a Game reads back as, one field family at a time ------------
-
-
-def read(store: Store, game_id: UUID) -> Any:
-    """The Game read model of ``game_id`` (CONTEXT.md: Game read model)."""
-    game = store.games.read_game(game_id)
-    assert game is not None
-    return game
-
-
-def turn_on(
-    store: Store, board: chess.Board, outcome: TurnOutcome | None = TurnOutcome.MOVE, **fields: Any
-) -> TurnRecord:
-    """A Turn of the side to move on ``board``, carrying ``fields`` as the Agent loop records it."""
-    white = board.turn == chess.WHITE
-    agent = store.seats.white if white else store.seats.black
-    return TurnRecord(
-        ply=len(board.move_stack) + 1,
-        color="white" if white else "black",
-        agent_id=agent.id,
-        fen_before=board.fen(),
-        turn_message="your move",
-        outcome=outcome,
-        **fields,
-    )
 
 
 def test_the_read_model_holds_the_game_header_and_both_agents(store: Store) -> None:
@@ -638,22 +628,6 @@ def test_the_read_model_holds_the_game_header_and_both_agents(store: Store) -> N
         None,
     )
     assert header.turns == ()
-
-    store.games.close_game(
-        game_id,
-        DecidedEnding(checkmate_outcome()),
-        pgn='[Result "0-1"]\n\n0-1',
-        finished_at=at(5),
-    )
-
-    closed = read(store, game_id)
-    assert (closed.status, closed.result, closed.termination, closed.forfeit_reason) == (
-        "finished",
-        "0-1",
-        "checkmate",
-        None,
-    )
-    assert (closed.pgn, closed.finished_at) == ('[Result "0-1"]\n\n0-1', at(5))
 
 
 def test_a_running_game_reads_with_the_turns_stored_so_far(store: Store) -> None:
@@ -1107,6 +1081,7 @@ def test_a_running_game_reads_with_the_tool_calls_of_its_turn_in_progress(store:
     game = read(store, game_id)
     assert [t.move_san for t in game.turns] == ["f3"]
     progress = game.turn_in_progress
+    assert progress is not None
     assert (progress.ply, progress.color, progress.agent_id, progress.model_call_count) == (
         2,
         "black",
@@ -1126,6 +1101,7 @@ def test_storing_the_turn_replaces_its_turn_in_progress(store: Store) -> None:
     game_id = start(store)
     board = chess.Board(START)
     store.games.save_turn_in_progress(game_id, turn_on(store, board, outcome=None))
+    assert read(store, game_id).turn_in_progress is not None
 
     play(store, game_id, board, "f3")
 

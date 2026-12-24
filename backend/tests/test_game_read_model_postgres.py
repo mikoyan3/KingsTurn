@@ -6,7 +6,6 @@ The shared read tests are in ``test_game_repository_contract.py``.
 """
 
 from decimal import Decimal
-from typing import Any
 from uuid import UUID
 
 import chess
@@ -19,6 +18,7 @@ from kingsturn.adapters.persistence import seed
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.repositories import SqlGameRepository
 from kingsturn.application.game_lifecycle import GameLifecycle
+from kingsturn.application.game_read_model import TurnReadModel
 from kingsturn.domain.chess_rules import IllegalMoveKind
 from kingsturn.domain.turns import (
     InfrastructureEvent,
@@ -52,7 +52,7 @@ def running_game(database: Database) -> tuple[SqlGameRepository, UUID]:
     return games, game_id
 
 
-def read_one_turn(database: Database, turn: TurnRecord) -> Any:
+def read_one_turn(database: Database, turn: TurnRecord) -> TurnReadModel:
     """Store ``turn`` in a running Game and read that Turn back."""
     games, game_id = running_game(database)
     games.add_turn(game_id, turn)
@@ -83,44 +83,58 @@ def turn_with(
     )
 
 
-def model_call(sequence: int, **text_fields: str) -> ModelCallRecord:
-    fields: dict[str, Any] = {
-        "raw_request": "request",
-        "raw_response": "response",
-        "finish_reason": "stop",
-        **text_fields,
-    }
+def model_call(
+    sequence: int,
+    *,
+    raw_request: str = "request",
+    raw_response: str = "response",
+    finish_reason: str = "stop",
+) -> ModelCallRecord:
     return ModelCallRecord(
         sequence=sequence,
+        raw_request=raw_request,
+        raw_response=raw_response,
         input_tokens=1,
         output_tokens=1,
         reasoning_tokens=0,
         latency_ms=1,
         retries=0,
-        **fields,
+        finish_reason=finish_reason,
     )
 
 
-def tool_call(sequence: int, **text_fields: str) -> ToolCallRecord:
-    fields: dict[str, Any] = {
-        "call_id": "call_1",
-        "name": "submit_move",
-        "arguments": '{"move": "f3"}',
-        "result": "Move accepted: f3.",
-        **text_fields,
-    }
+def tool_call(
+    sequence: int,
+    *,
+    call_id: str = "call_1",
+    name: str = "submit_move",
+    arguments: str = '{"move": "f3"}',
+    result: str = "Move accepted: f3.",
+) -> ToolCallRecord:
     return ToolCallRecord(
         sequence=sequence,
         model_call_sequence=1,
+        call_id=call_id,
+        name=name,
+        arguments=arguments,
+        result=result,
         validity=ToolCallValidity.VALID,
         notation_mismatch=False,
-        **fields,
     )
 
 
-def event(sequence: int, **text_fields: str) -> InfrastructureEvent:
-    fields: dict[str, Any] = {"message": "HTTP 429: rate limited", **text_fields}
-    return InfrastructureEvent(kind=InfrastructureEventKind.TRANSIENT_FAILURE, **fields)
+def event(
+    *,
+    message: str = "HTTP 429: rate limited",
+    raw_request: str | None = None,
+    raw_response: str | None = None,
+) -> InfrastructureEvent:
+    return InfrastructureEvent(
+        kind=InfrastructureEventKind.TRANSIENT_FAILURE,
+        message=message,
+        raw_request=raw_request,
+        raw_response=raw_response,
+    )
 
 
 # --- NUL replacement, per text field (ADR-0017) --------------------------------------------------
@@ -162,8 +176,8 @@ def test_a_nul_in_a_tool_call_text_field_reads_as_the_symbol_and_flags_its_row(
 def test_a_nul_in_an_infrastructure_event_text_field_reads_as_the_symbol_and_flags_its_row(
     database: Database, field: str
 ) -> None:
-    dirty = event(1, **{field: f"a{NUL}b"})
-    clean = event(2, message="clean")
+    dirty = event(**{field: f"a{NUL}b"})
+    clean = event(message="clean")
 
     turn = read_one_turn(database, turn_with(events=[dirty, clean]))
 

@@ -11,7 +11,6 @@ import asyncio
 from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import replace
-from typing import Any
 from uuid import UUID
 
 import pytest
@@ -22,6 +21,7 @@ from game_seats import START, in_memory_seats, queue_one
 from in_memory_games import InMemoryGameRepository
 from kingsturn.adapters.mcp.server import McpToolServer
 from kingsturn.application.game_lifecycle import GameLifecycle
+from kingsturn.application.game_read_model import TurnInProgressReadModel
 from kingsturn.application.game_runner import play_recorded_game
 from kingsturn.application.ports.games import ClaimedGame
 from kingsturn.application.ports.model_client import ModelRequest
@@ -180,7 +180,7 @@ def test_while_a_turn_is_played_the_game_reads_with_its_tool_calls_so_far() -> N
     # ``GET /api/games/{id}`` would see at that moment.
     games = InMemoryGameRepository()
     claimed = queue_and_claim(games)
-    seen: list[Any] = []
+    seen: list[TurnInProgressReadModel | None] = []
 
     def looking(reply: Reply) -> Callable[[ModelRequest], Reply]:
         def answer(request: ModelRequest) -> Reply:
@@ -202,6 +202,7 @@ def test_while_a_turn_is_played_the_game_reads_with_its_tool_calls_so_far() -> N
 
     at_start, after_illegal_attempt, at_blacks_turn = seen[:3]
     assert at_start is None
+    assert after_illegal_attempt is not None
     assert (after_illegal_attempt.ply, after_illegal_attempt.color) == (1, "white")
     assert after_illegal_attempt.model_call_count == 1
     assert [

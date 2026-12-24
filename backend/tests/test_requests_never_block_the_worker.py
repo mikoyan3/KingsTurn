@@ -1,4 +1,4 @@
-"""API requests never block a Game in progress (#148, audit PY-9, seam 1).
+"""API requests never block a Game in progress (#148, audit PY-9).
 
 The Game worker shares the API's event loop. A request that did synchronous database work on that
 loop would stall the worker, and so the Game it plays, for as long as the database call takes.
@@ -16,11 +16,20 @@ has its own repository, so it is never held.
 import threading
 from collections.abc import Callable, Iterator
 from typing import Any
-from uuid import uuid4
 
 import pytest
 
-from app_client import HARNESS_DRAFT_FIELDS, AppClient, app_client, post_game, wait_until_over
+from app_client import (
+    UNKNOWN_ID,
+    AppClient,
+    app_client,
+    draft_from,
+    game_between,
+    post_game,
+    stop_after_current,
+    versions,
+    wait_until_over,
+)
 from fakes import FakeModelClient, FakeReferee, submit_move
 from kingsturn.adapters.http.dependencies import (
     configuration_repository,
@@ -38,14 +47,13 @@ from kingsturn.adapters.persistence.seed import seed_slice_one
 from known_games import FOOLS_MATE, FOOLS_MATE_LINES
 from worker_polls import POLL_TIMEOUT_SECONDS
 
-TIMEOUT_SECONDS = POLL_TIMEOUT_SECONDS
 POLLS_WHILE_HELD = 3
 
 
 class Gated:
     """Wraps a repository; one method waits, wherever it is called from, until ``release()``."""
 
-    def __init__(self, inner: Any, method: str) -> None:
+    def __init__(self, inner: object, method: str) -> None:
         self._inner = inner
         self._method = method
         self.arrived = threading.Event()
@@ -61,7 +69,7 @@ class Gated:
 
         def gated(*args: Any, **kwargs: Any) -> Any:
             self.arrived.set()
-            assert self._released.wait(2 * TIMEOUT_SECONDS), "never released"
+            assert self._released.wait(2 * POLL_TIMEOUT_SECONDS), "never released"
             return attribute(*args, **kwargs)
 
         return gated
@@ -78,11 +86,11 @@ def api(database: Database, model: FakeModelClient) -> Iterator[AppClient]:
     seed_slice_one(database)
     with app_client(database, model, referee=FakeReferee(FOOLS_MATE_LINES)) as client:
         # A stopped queue is still polled, so the worker polls without playing a Game.
-        assert client.post("/api/queue/stop-after-current").status_code == 200
+        stop_after_current(client)
         yield client
 
 
-def gate(api: AppClient, provider: Callable[..., Any], inner: Any, method: str) -> Gated:
+def gate(api: AppClient, provider: Callable[..., object], inner: object, method: str) -> Gated:
     """Serve the routes that ask ``provider`` a gated ``inner`` whose ``method`` waits."""
     gated = Gated(inner, method)
     api.fastapi.dependency_overrides[provider] = lambda: gated
@@ -90,18 +98,18 @@ def gate(api: AppClient, provider: Callable[..., Any], inner: Any, method: str) 
 
 
 def assert_worker_polls_while_held[R](
-    api: AppClient, gate: Gated, send: Callable[[AppClient], R]
+    api: AppClient, held: Gated, send: Callable[[AppClient], R]
 ) -> R:
-    """Send a request that ``gate`` holds; return its response once the worker polled meanwhile."""
+    """Send a request that ``held`` holds; return its response once the worker polled meanwhile."""
     responses: list[R] = []
     request = threading.Thread(target=lambda: responses.append(send(api)))
     request.start()
     try:
-        assert gate.arrived.wait(TIMEOUT_SECONDS), "the request never reached the repository"
+        assert held.arrived.wait(POLL_TIMEOUT_SECONDS), "the request never reached the repository"
         assert api.polls.wait_for_more(POLLS_WHILE_HELD), "the worker stopped polling while held"
     finally:
-        gate.release()
-        request.join(TIMEOUT_SECONDS)
+        held.release()
+        request.join(POLL_TIMEOUT_SECONDS)
     [response] = responses
     return response
 
@@ -121,14 +129,7 @@ def test_the_worker_keeps_polling_while_a_game_is_being_queued(
     response = assert_worker_polls_while_held(
         api,
         held,
-        lambda client: client.post(
-            "/api/games",
-            json={
-                "experiment_id": experiment["id"],
-                "white_agent_id": white,
-                "black_agent_id": black,
-            },
-        ),
+        lambda client: client.post("/api/games", json=game_between(white, black, experiment["id"])),
     )
 
     assert response.status_code == 201, response.text
@@ -137,26 +138,18 @@ def test_the_worker_keeps_polling_while_a_game_is_being_queued(
 def test_the_worker_keeps_polling_while_a_harness_version_is_being_created(
     api: AppClient, database: Database
 ) -> None:
-    [v1, _] = api.get("/api/harness-versions").json()
+    [v1, _] = versions(api)
     held = gate(
         api,
         harness_version_repository,
         SqlConfigurationRepository(database),
         "get_harness_version",
     )
-    draft = {field: v1[field] for field in HARNESS_DRAFT_FIELDS}
-
     response = assert_worker_polls_while_held(
         api,
         held,
         lambda client: client.post(
-            "/api/harness-versions",
-            json={
-                **draft,
-                "name": "native-bare-v3",
-                "based_on_id": v1["id"],
-                "change_note": "A copy, made while the worker plays.",
-            },
+            "/api/harness-versions", json=draft_from(v1, name="native-bare-v3")
         ),
     )
 
@@ -170,7 +163,7 @@ def test_the_worker_keeps_polling_while_an_evaluation_request_looks_up_its_game(
     held = gate(api, game_repository, SqlGameRepository(database), "game_status")
 
     response = assert_worker_polls_while_held(
-        api, held, lambda client: client.post(f"/api/games/{uuid4()}/evaluations")
+        api, held, lambda client: client.post(f"/api/games/{UNKNOWN_ID}/evaluations")
     )
 
     assert response.status_code == 404, response.text

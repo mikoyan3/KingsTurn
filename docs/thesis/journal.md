@@ -110,6 +110,29 @@ found no MUST rule broken.
 
 ---
 
+## 2026-12-24 — The tests of Games, storage and the worker read against the standards (#330)
+
+**Built:** 24 test files, 5,266 lines. `test_game_worker.py` had 1,166 lines about two things, so what the stale-Game sweep
+stores has two files of its own. The contract tests called the storage adapters through an untyped stand-in; mypy checks
+every call now. Four partial fakes of the configuration are one.
+
+**Surprises / problems:**
+
+- **Ten tests could pass for the wrong reason.** "A failing Game does not stop the worker" was satisfied by the line that
+  said the Game had started. "Searches with the settings it is given" gave none. "Turns come back in ply order" stored them
+  in ply order.
+- **A better-looking test was weaker.** The test of a worker that loses its lock counted sweeps by replacing a method. Its
+  new form looked at the result, and then a worker that sweeps while another one plays would have passed. The spec review
+  tried it. The test now also looks at the moment in between.
+
+**AI-assisted development notes:** Claude Sonnet 5.6 read and fixed the area, Opus 5.6 reviewed it. The standards review
+found no MUST rule broken.
+
+**Open questions:** two workers claiming at the same time are tested without forcing the overlap, so that test could pass
+without `SKIP LOCKED`.
+
+---
+
 ## 2026-12-23 — The setup script reaches the sign-ins (#344)
 
 **Built:** `bootstrap-dev.ps1` no longer stops on a machine that is not signed in to GitHub, Azure or azd, which is every

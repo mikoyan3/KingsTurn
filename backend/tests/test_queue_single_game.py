@@ -2,7 +2,7 @@
 
 The application's ``queue_single_game`` checks the request against the Experiment, the way
 ``queue_game_pairs`` does for Game pairs, and raises the application's exceptions; the route only
-calls it (#164). Runs on the in-memory Game repository and a small in-memory configuration.
+calls it (#164). Runs on the in-memory Game repository and configuration.
 """
 
 from datetime import UTC, datetime
@@ -12,6 +12,7 @@ import chess
 import pytest
 
 from game_seats import in_memory_seats
+from in_memory_configuration import InMemoryConfiguration
 from in_memory_games import InMemoryGameRepository
 from kingsturn.application.game_queue import (
     AgentNotInExperiment,
@@ -19,7 +20,6 @@ from kingsturn.application.game_queue import (
     NoSuchExperiment,
     queue_single_game,
 )
-from kingsturn.application.ports.games import ExperimentReadModel
 from kingsturn.domain.games import GameStatus
 from kingsturn.domain.harness import Agent
 
@@ -27,29 +27,6 @@ AT = datetime(2026, 12, 8, 12, 0, tzinfo=UTC)
 SEATS = in_memory_seats()
 WHITE, BLACK = SEATS.white, SEATS.black
 OUTSIDER = Agent(id=uuid4(), name="Outsider", model="m", harness=WHITE.harness)
-
-
-class InMemoryConfiguration:
-    """A ``ConfigurationRepository`` holding one Experiment of two Agents, plus an outsider."""
-
-    def __init__(self) -> None:
-        self.experiment = ExperimentReadModel(SEATS.experiment_id, "v1", (WHITE, BLACK))
-        self._agents = {agent.id: agent for agent in (WHITE, BLACK, OUTSIDER)}
-
-    def get_agent(self, agent_id: UUID) -> Agent | None:
-        return self._agents.get(agent_id)
-
-    def get_experiment(self, experiment_id: UUID) -> ExperimentReadModel | None:
-        return self.experiment if experiment_id == self.experiment.id else None
-
-    def list_experiments(
-        self, *, after: UUID | None = None, limit: int | None = None
-    ) -> list[ExperimentReadModel]:
-        return [self.experiment] if after is None and limit != 0 else []
-
-    def experiment_agent_ids(self, experiment_id: UUID) -> frozenset[UUID] | None:
-        experiment = self.get_experiment(experiment_id)
-        return None if experiment is None else frozenset(a.id for a in experiment.agents)
 
 
 def queue(
@@ -60,7 +37,7 @@ def queue(
     black: UUID = BLACK.id,
 ) -> UUID:
     return queue_single_game(
-        InMemoryConfiguration(),
+        InMemoryConfiguration(outsiders=(OUTSIDER,)),
         games,
         experiment_id=experiment_id,
         white_agent_id=white,

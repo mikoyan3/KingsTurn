@@ -4,9 +4,7 @@ Each test runs once per adapter: the in-memory test double and the PostgreSQL ad
 Evaluation set is read back exactly as it was given, and a new set never changes an older one.
 """
 
-from dataclasses import replace
 from datetime import UTC, datetime, timedelta
-from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
@@ -17,7 +15,7 @@ from kingsturn.adapters.persistence.database import Database
 from kingsturn.domain.evaluations import EvaluatedMove, EvaluationSet
 from kingsturn.domain.move_quality import Evaluation, MoveClass, MoveJudgement
 from kingsturn.domain.referee import REFEREE_SETTINGS_V1, RefereeSettings
-from sql_ports import SqlPorts
+from sql_ports import GamePorts, SqlPorts
 
 AT0 = datetime(2026, 12, 7, 12, 0, tzinfo=UTC)
 
@@ -25,7 +23,7 @@ AT0 = datetime(2026, 12, 7, 12, 0, tzinfo=UTC)
 class Store:
     """An adapter under test, holding Games for its Evaluation sets to belong to."""
 
-    def __init__(self, repository: Any, seats: Seats) -> None:
+    def __init__(self, repository: GamePorts, seats: Seats) -> None:
         self.repository = repository
         self._seats = seats
 
@@ -48,7 +46,13 @@ def store(request: pytest.FixtureRequest) -> Store:
     return Store(SqlPorts(database), postgres_seats(database))
 
 
-def evaluation(game_id: UUID, *, evaluated_at: datetime = AT0, **changes: Any) -> EvaluationSet:
+def evaluation(
+    game_id: UUID,
+    *,
+    evaluated_at: datetime = AT0,
+    engine: str = "Stockfish 17.1",
+    settings: RefereeSettings = REFEREE_SETTINGS_V1,
+) -> EvaluationSet:
     """An Evaluation set with every kind of value a stored set holds."""
     moves = (
         EvaluatedMove(
@@ -88,16 +92,15 @@ def evaluation(game_id: UUID, *, evaluated_at: datetime = AT0, **changes: Any) -
             ),
         ),
     )
-    value = EvaluationSet(
+    return EvaluationSet(
         id=uuid4(),
         game_id=game_id,
-        engine="Stockfish 17.1",
-        settings=REFEREE_SETTINGS_V1,
+        engine=engine,
+        settings=settings,
         metric_definitions_version="v1",
         evaluated_at=evaluated_at,
         moves=moves,
     )
-    return replace(value, **changes)
 
 
 def test_a_game_without_evaluations_has_none(store: Store) -> None:
@@ -142,6 +145,8 @@ def test_sets_are_read_oldest_first(store: Store) -> None:
 
 def test_a_games_sets_are_its_own(store: Store) -> None:
     one, other = store.game(), store.game()
-    store.repository.add_evaluation(one, evaluation(one))
+    stored = evaluation(one)
+    store.repository.add_evaluation(one, stored)
 
+    assert store.repository.evaluations(one) == [stored]
     assert store.repository.evaluations(other) == []

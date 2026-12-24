@@ -7,7 +7,7 @@ revision. ``FakeWorkerLock`` stands for PostgreSQL's lock here; the real one is 
 """
 
 import asyncio
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID
@@ -16,10 +16,10 @@ import pytest
 
 from fakes import FakeModelClient, submit_move
 from game_seats import START, in_memory_seats, queue_one
+from in_memory_configuration import InMemoryConfiguration
 from in_memory_games import InMemoryGameRepository
 from kingsturn.adapters.mcp.server import McpToolServer
 from kingsturn.application.game_worker import HELD_QUEUE_PAUSE, GameWorker
-from kingsturn.application.ports.games import ExperimentReadModel
 from kingsturn.application.spending_guard import SpendingGuard
 from known_games import FOOLS_MATE
 
@@ -38,19 +38,6 @@ class FakeWorkerLock:
 
     def release(self) -> None:
         self.released = True
-
-
-class OneExperiment:
-    """A ``ConfigurationRepository`` holding the v1 Experiment, with the Spending cap given."""
-
-    def __init__(self, cap: str) -> None:
-        seats = in_memory_seats()
-        self._experiment = ExperimentReadModel(
-            seats.experiment_id, "v1", (seats.white, seats.black), spending_cap_usd=Decimal(cap)
-        )
-
-    def get_experiment(self, experiment_id: UUID) -> ExperimentReadModel | None:
-        return self._experiment if experiment_id == self._experiment.id else None
 
 
 class Scenario:
@@ -76,13 +63,25 @@ class Scenario:
         assert self.games.claim_next_queued(claimed_at=NOW) is not None
         return game_id
 
-    def worker(self, lock: FakeWorkerLock, *, polls: int = 1, cap: str | None = None) -> GameWorker:
-        """A worker that is cancelled once it has found nothing to do ``polls`` times."""
+    def worker(
+        self,
+        lock: FakeWorkerLock,
+        *,
+        polls: int = 1,
+        cap: str | None = None,
+        on_idle: Callable[[int], object] | None = None,
+    ) -> GameWorker:
+        """A worker that is cancelled once it has found nothing to do ``polls`` times.
+
+        ``on_idle`` is called after each such poll, with how many there have been.
+        """
         idle = 0
 
         async def stop_when_idle(_: float) -> None:
             nonlocal idle
             idle += 1
+            if on_idle is not None:
+                on_idle(idle)
             if idle == polls:
                 raise asyncio.CancelledError
 
@@ -91,7 +90,7 @@ class Scenario:
             guard = SpendingGuard(
                 self.games,
                 self.games,
-                OneExperiment(cap),  # type: ignore[arg-type]  # a partial fake of the port
+                InMemoryConfiguration(spending_cap_usd=Decimal(cap)),
                 global_cap_usd=Decimal(60),
             )
         return GameWorker(
@@ -138,21 +137,21 @@ def test_a_worker_takes_over_once_the_lock_is_free(scenario: Scenario) -> None:
 
 
 def test_a_worker_that_lost_the_lock_sweeps_again_when_it_has_it_back(scenario: Scenario) -> None:
-    lock = FakeWorkerLock([True, False, True])
-    worker = scenario.worker(lock, polls=3)
-    sweeps = 0
-    running_games = scenario.games.running_games
+    left_running: list[UUID] = []  # by the worker that has the lock in between
+    while_lost: list[str] = []
 
-    def counted() -> object:
-        nonlocal sweeps
-        sweeps += 1
-        return running_games()
+    def another_worker(idle: int) -> None:
+        if idle == 1:  # it takes the lock for the next poll, and is playing a Game
+            left_running.append(scenario.orphan())
+        if idle == 2:  # the poll without the lock is over
+            while_lost.extend(scenario.statuses(*left_running))
 
-    scenario.games.running_games = counted  # type: ignore[method-assign,assignment]  # counts sweeps
+    run_until_idle(
+        scenario.worker(FakeWorkerLock([True, False, True]), polls=3, on_idle=another_worker)
+    )
 
-    run_until_idle(worker)
-
-    assert sweeps == 2
+    assert while_lost == ["running"]
+    assert scenario.statuses(*left_running) == ["aborted"]
 
 
 def test_a_stopped_worker_releases_the_lock(scenario: Scenario) -> None:
@@ -204,8 +203,9 @@ def test_a_queue_held_by_a_spending_cap_pauses_the_runner(scenario: Scenario) ->
 
 
 def test_a_queue_that_is_not_held_does_not_pause_the_runner(scenario: Scenario) -> None:
-    scenario.queue()
+    queued = scenario.queue()
 
-    asyncio.run(scenario.worker(FakeWorkerLock([True]), cap="50").run_one_game())
+    played = asyncio.run(scenario.worker(FakeWorkerLock([True]), cap="50").run_one_game())
 
+    assert played == queued
     assert scenario.games.runner_paused_until is None
