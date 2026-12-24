@@ -9,7 +9,8 @@ import { COLOUR } from './colours.ts'
 
 /**
  * The step panel (design 4.1): number and title, caption, what the point carries, what the step
- * changed, "About this part", and the illustrative note, which is always visible.
+ * changed, "About this part", and the illustrative note, which is always visible. It stays one
+ * component because how much room each part gets depends on all of them being items of one box.
  */
 export function StepPanel({
   step,
