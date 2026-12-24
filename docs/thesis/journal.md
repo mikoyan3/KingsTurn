@@ -19,6 +19,27 @@ rules the standards review found broken.
 
 ---
 
+## 2026-12-24 — The AI setups screens read against the standards (#334)
+
+**Built:** 19 files, 3,087 lines. The form for a new setup was one component of 200 lines in a file of 477. Its state and
+saving are a hook now (`useHarnessVersionForm.ts`), and each pane is a component of its own. Its tests, 892 lines, are four
+files named after what they test.
+
+**Why this way:** the choices of the two selects and the list of Turn budget limits were typed by hand beside a contract that
+already has them. They are read from the generated schema now, so a new reasoning effort in the API appears in the form
+without anyone remembering it.
+
+**How it was checked:** the same 48 tests of the form before and after, and every screen photographed in both themes and three window
+sizes, compared with `main`: the same.
+
+**AI-assisted development notes:** Claude Sonnet 5.6 read and fixed the area, Opus 5.6 reviewed it. In the existing code four
+MUST rules were broken: GEN-2 (names), GEN-6 (an unused export), GEN-8 (a number) and API-1 (two lists typed by hand).
+
+**Open questions:** the `kingsturn-ui` skill asks for `aria-errormessage` at a refused field, and this form uses
+`aria-describedby`. Both are read out; one of the two should win.
+
+---
+
 ## 2026-12-24 — The frontend's shell and shared code read against the standards (#332)
 
 **Built:** 80 files, 6,028 lines: the app frame, the theme, the design tokens, the shared components and helpers, and what
