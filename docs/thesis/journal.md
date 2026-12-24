@@ -37,6 +37,19 @@ MUST rules were broken: GEN-2 (names), GEN-6 (an unused export), GEN-8 (a number
 
 **Open questions:** the `kingsturn-ui` skill asks for `aria-errormessage` at a refused field, and this form uses
 `aria-describedby`. Both are read out; one of the two should win.
+## 2026-12-24 — An error nobody expected can be found by its request ID (#349)
+
+**Built:** the answer 500 carries `X-Request-ID`, and the log line of the error has the same ID and the traceback.
+
+**Why this way:** Starlette runs the handler for `Exception` outside every middleware of the app, so by then the request ID
+was gone, and the CORS headers never came. The answer is given by a middleware of its own now
+(`InternalErrorMiddleware`), inside the other two. It still raises the error on, so the server and the tests see it.
+
+**Surprises / problems:** the module that promises "every line of a request carries its ID" was right for every request but
+the ones where the ID matters most. No test asked (found in the review of #327).
+
+**AI-assisted development notes:** found by a Claude Sonnet 5.6 subagent, fixed test first by Opus 5.6. The standards
+review found no MUST rule broken; two docstrings had become untrue.
 
 ---
 

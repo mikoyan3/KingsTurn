@@ -70,7 +70,7 @@ def create_app(
         version=__version__,
         description="Configure AI chess agents, run games between them, and compare the results.",
     )
-    install_problem_details(app)
+    install_problem_details(app)  # before the middleware below, which goes round its own
     _hand_to_routes(app, settings, dependencies, repositories)
     app.add_middleware(
         CORSMiddleware,
