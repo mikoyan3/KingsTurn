@@ -1,7 +1,7 @@
 import type { ReactElement, ReactNode } from 'react'
 import { cn } from '@/shared/lib/utils.ts'
 import {
-  Table as AppTable,
+  Table,
   TableBody,
   TableCell,
   TableHead,
@@ -99,18 +99,16 @@ export function Folded({
 
 /**
  * Numbered moves, one full move per line. `moves` starts with a White move numbered `from` (1 by
- * default). Lines from `newFrom` on are the ones the step added, in the data's colour.
+ * default). Lines from `newFrom` on are the ones the step added, in orange: the model wrote them.
  */
 export function Moves({
   moves,
   from = 1,
   newFrom,
-  colour = 'orange',
 }: Readonly<{
   moves: readonly string[]
   from?: number
   newFrom?: number
-  colour?: Colour
 }>): ReactElement {
   const lines: string[] = []
   for (let index = 0; index < moves.length; index += 2) {
@@ -125,7 +123,7 @@ export function Moves({
             // A line's move number is its key: a line grows when its Black move appears.
             key={from + index}
             data-new={isNew || undefined}
-            className={cn(isNew && ['border-l-3 pl-2', COLOUR[colour].line, COLOUR[colour].text])}
+            className={cn(isNew && ['border-l-3 pl-2', COLOUR.orange.line, COLOUR.orange.text])}
           >
             {line}
           </li>
@@ -160,7 +158,7 @@ export function FactsTable({
   rows: readonly (readonly ReactNode[])[]
 }>): ReactElement {
   return (
-    <AppTable className="text-[12.5px]">
+    <Table className="text-[12.5px]">
       <TableHeader>
         <TableRow>
           {head.map((cell) => (
@@ -180,7 +178,7 @@ export function FactsTable({
           </TableRow>
         ))}
       </TableBody>
-    </AppTable>
+    </Table>
   )
 }
 

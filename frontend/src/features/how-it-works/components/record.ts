@@ -1,6 +1,12 @@
-import { exampleTurn } from '../facts'
+import { exampleTurn, type ExampleTurn } from '../facts'
+import { nth } from './nth.ts'
 
-// What the record of the example turn counts (design 6.6, step 5.4), worked out from its tool calls.
+// What the page works out from the example turn's tool calls (design 6.6, steps 5.0 to 5.4).
+
+/** The call that submitted the move: the turn's last. */
+export function submittedCall(): ExampleTurn['toolCalls'][number] {
+  return nth(exampleTurn.toolCalls, exampleTurn.toolCalls.length - 1)
+}
 
 /** The moves submitted that the rules refused: every `submit_move` but the accepted one. */
 export function illegalTries(): number {

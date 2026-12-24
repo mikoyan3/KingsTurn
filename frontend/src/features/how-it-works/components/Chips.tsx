@@ -1,8 +1,7 @@
 import type { ReactElement } from 'react'
 import { cn } from '@/shared/lib/utils.ts'
-import type { Colour } from '../tour.ts'
 import { UI } from '../words.ts'
-import { COLOUR } from './colours.ts'
+import { CHIP, type TokenColour } from './colours.ts'
 
 /**
  * Tokens as pills: a space is shown as `·`, a line break as `↵` (design 6.1). Blue or orange edge,
@@ -16,7 +15,7 @@ export function Chips({
   named = true,
 }: Readonly<{
   tokens: readonly string[]
-  colour: Colour
+  colour: TokenColour
   dim?: boolean
   named?: boolean
 }>): ReactElement {
@@ -31,7 +30,7 @@ export function Chips({
           key={index}
           className={cn(
             'rounded-md border px-1.5 py-0.5 font-mono text-xs whitespace-pre text-foreground',
-            COLOUR[colour].chip,
+            CHIP[colour],
           )}
         >
           {token.replaceAll(' ', '·').replaceAll('\n', '↵')}

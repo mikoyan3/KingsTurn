@@ -20,7 +20,6 @@ export interface Judged {
   /** "5. Nxe5" or "5... Bxd1". */
   label: string
   side: string
-  san: string
   judgement: (typeof exampleTurn.referee.moves)[number]
 }
 
@@ -28,7 +27,6 @@ export interface Judged {
 export const JUDGED: readonly Judged[] = exampleTurn.game.moves.map((move, index) => ({
   label: `${String(Math.floor(index / 2) + 1)}${index % 2 === 0 ? '.' : '...'} ${move.san}`,
   side: move.side,
-  san: move.san,
   judgement: nth(exampleTurn.referee.moves, index),
 }))
 

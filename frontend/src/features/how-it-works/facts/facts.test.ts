@@ -1,10 +1,11 @@
 // The generated facts have exactly the shapes of design 16.2 and 16.3 (#292), so the casts in
-// index.ts are true. The values themselves are checked by the backend's test of the generator
-// (backend/tests/test_example_turn.py) and by the CI check that the files are current.
+// index.ts are true: the schemas below check the files, and `tsc` checks that what a schema lets
+// through fits the type in types.ts. The values themselves are checked by the backend's test of the
+// generator (backend/tests/test_example_turn.py) and by the CI check that the files are current.
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 
-import { exampleTokens, exampleTurn } from '.'
+import { exampleTokens, exampleTurn, type ExampleTokens, type ExampleTurn } from '.'
 
 const evaluation = z.union([
   z.strictObject({ centipawns: z.number().int() }),
@@ -13,7 +14,7 @@ const evaluation = z.union([
 const object = z.record(z.string(), z.unknown())
 const side = z.strictObject({ accuracy: z.number(), averageCentipawnLoss: z.number() })
 
-const turnSchema = z.strictObject({
+const turnSchema: z.ZodType<ExampleTurn> = z.strictObject({
   position: z.strictObject({
     movesSoFar: z.array(z.string()),
     fen: z.string(),
@@ -121,7 +122,7 @@ const turnSchema = z.strictObject({
 })
 
 const tokenTexts = z.array(z.string())
-const tokensSchema = z.strictObject({
+const tokensSchema: z.ZodType<ExampleTokens> = z.strictObject({
   tokenizer: z.literal('o200k_base'),
   turnMessage: tokenTexts,
   answers: z.tuple([tokenTexts, tokenTexts, tokenTexts]),

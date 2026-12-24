@@ -1,8 +1,8 @@
 // Every word of the "How it works" page (design 17.1), copied exactly from the reference words
-// (docs/thesis/prototypes/how-it-works/reference/content.mjs; design 4 to 7). A Serbian version can
-// be added beside this file. Numbers typed here are compared with the facts by a test (design 16.4:
-// "the words agree with the facts" in HowItWorksPage.test.tsx); a number that the facts hold and the
-// words do not type is filled in from them.
+// (docs/thesis/prototypes/how-it-works/reference/content.mjs; design 4 to 7). It is one file, however
+// long, so that a Serbian version can be added beside it. Numbers typed here are compared with the
+// facts by a test (design 16.4: "the words agree with the facts" in words.test.ts); a number that the
+// facts hold and the words do not type is filled in from them.
 import type { CardId, StepId, WholeId } from './tour.ts'
 
 /**
@@ -246,7 +246,7 @@ export const STEP_WORDS: Readonly<Record<StepId, StepWords>> = {
   },
 }
 
-/** The explanation of a part (design 4.3, 7.3). `tech` is said in `TECHNICAL` and built from the facts. */
+/** The explanation of a part (design 4.3, 7.3); its technical details are `TECHNICAL` and the facts. */
 export interface CardWords {
   eyebrow: string
   title: string
@@ -571,7 +571,7 @@ export const TECHNICAL = {
     legalMoves: (moves: string) => `The legal moves there are ${moves}.`,
   },
   moves: {
-    over: (over: boolean) => `Game over: ${over ? 'yes' : 'no'}`,
+    notOver: 'Game over: no',
   },
   recorded: {
     ply: 'Ply',
