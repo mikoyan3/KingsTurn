@@ -185,7 +185,7 @@ From top to bottom:
 2. The caption (15.5 px, line height 1.5).
 3. The heading "The point carries" (11.5 px, bold, capitals, muted) with an 8 px dot in the data's colour.
 4. What the point carries: real text, in the blocks of section 6.1. Only this part scrolls when the panel is full. It is
-   never lower than 60 px. In a window too short even for that (most steps at 1024×640, some at 1100×700), everything
+   never lower than 60 px. In a window too short even for that (every step at 1024×640, nine at 1100×700), everything
    above the note scrolls too, so nothing is printed over anything else and the note stays visible; a new step starts
    at the top. [C, #376]
 5. The heading "What this step changed" and one sentence (14.5 px).
