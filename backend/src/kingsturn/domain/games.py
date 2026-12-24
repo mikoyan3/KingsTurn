@@ -149,5 +149,5 @@ class AbortedEnding:
     event: InfrastructureEvent | None = None
 
 
-GameEnding = DecidedEnding | AbortedEnding
+type GameEnding = DecidedEnding | AbortedEnding
 """How a Game ends: the reason it is closed and what is stored with it (CONTEXT.md: Game ending)."""

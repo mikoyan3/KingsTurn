@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from kingsturn.adapters.persistence.migrations import current_revision, head_revision
 
+# Not a ``type`` statement: Pydantic would publish it as a named schema, changing the API.
 DatabaseStatus = Literal["ok", "unreachable", "not-configured"]
 
 CONNECT_TIMEOUT_SECONDS = 3

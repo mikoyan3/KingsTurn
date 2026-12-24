@@ -85,7 +85,6 @@ class IdempotencyKeyReused(Exception):
 
     def __init__(self, key: str) -> None:
         super().__init__(f"The idempotency key {key!r} was first sent with a different request.")
-        self.key = key
 
 
 class GameNoLongerRunning(Exception):
@@ -97,7 +96,6 @@ class GameNoLongerRunning(Exception):
 
     def __init__(self, game_id: UUID) -> None:
         super().__init__(f"Game {game_id} is no longer running")
-        self.game_id = game_id
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -25,7 +25,7 @@ from kingsturn.application.export_bundle import (
     first_evaluation_set,
     write_export_bundle,
 )
-from kingsturn.application.game_queue import NoSuchExperiment
+from kingsturn.application.ports.experiments import NoSuchExperiment
 from kingsturn.application.ports.games import NoSuchGame
 
 router = APIRouter(tags=["exports"])

@@ -179,4 +179,3 @@ async def test_a_final_failure_carries_the_failed_attempts_before_it(scenarios: 
         await scenarios.unavailable_after_a_retry().complete(REQUEST)
 
     assert [failure.status_code for failure in raised.value.earlier_failures] == [429]
-    assert raised.value.retries == 1

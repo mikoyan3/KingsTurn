@@ -6,7 +6,7 @@ from fastapi import Header
 
 from kingsturn.application.ports.games import MAX_IDEMPOTENCY_KEY_CHARS
 
-IdempotencyKeyHeader = Annotated[
+type IdempotencyKeyHeader = Annotated[
     str | None,
     Header(
         alias="Idempotency-Key",

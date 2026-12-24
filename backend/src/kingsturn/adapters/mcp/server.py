@@ -45,10 +45,10 @@ SUBMIT_MOVE_DESCRIPTION = (
     "A legal move ends your turn; an illegal one is explained and you may try again."
 )
 
-Report = Callable[[ToolCallOutcome], str]
+type Report = Callable[[ToolCallOutcome], str]
 """Keeps a Tool call outcome for the session and returns the text the Model is told."""
 
-ServeTool = Callable[[MCPServer, TurnTools, Report], None]
+type ServeTool = Callable[[MCPServer, TurnTools, Report], None]
 """Registers one Tool on a server, bound to one Turn's Tools."""
 
 

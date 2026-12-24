@@ -74,7 +74,7 @@ from kingsturn.domain.turns import (
 
 logger = logging.getLogger(__name__)
 
-TurnProgress = Callable[[TurnRecord], None]
+type TurnProgress = Callable[[TurnRecord], None]
 """Told the Turn as it stands after each model call and tool call. Must not raise."""
 
 

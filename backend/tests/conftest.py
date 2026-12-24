@@ -19,9 +19,13 @@ from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.migrations import upgrade_to_head
 from seeded_worker import Seeded, Ticks
 
-# Property tests: random locally, a fixed seed in CI so a failure there reproduces exactly.
-settings.register_profile("ci", derandomize=True, max_examples=200)
-settings.load_profile("ci" if os.environ.get("CI") else "default")
+# Property tests draw the same examples on every run, on a developer's machine as in CI, so a
+# failure reproduces (TEST-5). The parent is named because Hypothesis picks another default when
+# ``CI`` is set: its "ci" profile has no deadline and keeps no example database.
+settings.register_profile(
+    "repeatable", parent=settings.get_profile("ci"), derandomize=True, max_examples=200
+)
+settings.load_profile("repeatable")
 
 # The Compose `db` service as published on the host; a worktree that moved it (POSTGRES_HOST_PORT)
 # is followed without retyping the URL.

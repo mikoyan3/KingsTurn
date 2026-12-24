@@ -4,22 +4,15 @@ They are the Model's mistake, so they are Malformed tool calls (ADR-0007): count
 followed by another try, where the Game was aborted as KingsTurn's own ``internal_error``.
 """
 
-import asyncio
-from dataclasses import replace
-from uuid import uuid4
-
-import chess
 import pytest
 
 from fakes import FakeModelClient, Reply, submit_move
-from game_seats import in_memory_seats
-from kingsturn.adapters.mcp.server import McpToolServer
 from kingsturn.adapters.providers.reply_texts import NO_TEXT, reply_texts
-from kingsturn.application.agent_loop import play_turn
 from kingsturn.application.ports.model_client import ToolCall
-from kingsturn.domain.harness import Agent, ToolCallProtocol
+from kingsturn.domain.harness import ToolCallProtocol
 from kingsturn.domain.tools import SUBMIT_MOVE, WRITE_NOTE
 from kingsturn.domain.turns import ToolCallValidity, TurnOutcome, TurnRecord
+from tool_turns import make_agent, play
 
 UNUSABLE = [
     # Python refuses to read an integer of more than 4,300 digits.
@@ -31,16 +24,9 @@ UNUSABLE = [
 ]
 
 
-def play(protocol: ToolCallProtocol, *replies: Reply) -> TurnRecord:
+def play_under(protocol: ToolCallProtocol, *replies: Reply) -> TurnRecord:
     """The first Turn of a Game under ``protocol``, with Notes on offer."""
-    seat = in_memory_seats().white
-    harness = replace(
-        seat.harness, id=uuid4(), tool_call_protocol=protocol, tools=(SUBMIT_MOVE, WRITE_NOTE)
-    )
-    agent = Agent(id=seat.id, name=seat.name, model=seat.model, harness=harness)
-    return asyncio.run(
-        play_turn(agent, chess.Board(), "your move", FakeModelClient(replies), McpToolServer())
-    )
+    return play(FakeModelClient(replies), agent=make_agent("bare+memory", protocol=protocol))
 
 
 def assert_answered_as_malformed_and_played_on(turn: TurnRecord, result: str) -> None:
@@ -53,7 +39,7 @@ def assert_answered_as_malformed_and_played_on(turn: TurnRecord, result: str) ->
 
 @pytest.mark.parametrize("arguments", UNUSABLE)
 def test_under_native_unusable_arguments_are_a_malformed_tool_call(arguments: str) -> None:
-    turn = play(
+    turn = play_under(
         ToolCallProtocol.NATIVE,
         Reply(tool_calls=(ToolCall(id="call_1", name=SUBMIT_MOVE, arguments=arguments),)),
         submit_move("e4"),
@@ -67,7 +53,7 @@ def test_under_native_unusable_arguments_are_a_malformed_tool_call(arguments: st
 
 @pytest.mark.parametrize("arguments", UNUSABLE)
 def test_under_text_an_unusable_block_is_a_malformed_tool_call(arguments: str) -> None:
-    turn = play(
+    turn = play_under(
         ToolCallProtocol.TEXT,
         Reply(content=f'<tool_call>\n{{"name": "submit_move", "arguments": {arguments}}}\n'),
         Reply(content='<tool_call>\n{"name": "submit_move", "arguments": {"move": "e4"}}\n'),
@@ -81,7 +67,7 @@ def test_under_text_an_unusable_block_is_a_malformed_tool_call(arguments: str) -
 def test_a_whole_emoji_written_as_two_escapes_is_text_like_any_other() -> None:
     note = ToolCall(id="call_1", name=WRITE_NOTE, arguments='{"text": "\\ud83d\\ude00"}')
 
-    turn = play(ToolCallProtocol.NATIVE, Reply(tool_calls=(note,)), submit_move("e4"))
+    turn = play_under(ToolCallProtocol.NATIVE, Reply(tool_calls=(note,)), submit_move("e4"))
 
     assert turn.note_written == "\N{GRINNING FACE}"
 
@@ -90,7 +76,7 @@ def test_a_whole_emoji_written_as_two_escapes_is_text_like_any_other() -> None:
 def test_nested_arguments_of_any_depth_never_abort_the_turn(depth: int) -> None:
     arguments = '{"move": ' + "[" * depth + "]" * depth + "}"
 
-    turn = play(
+    turn = play_under(
         ToolCallProtocol.NATIVE,
         Reply(tool_calls=(ToolCall(id="call_1", name=SUBMIT_MOVE, arguments=arguments),)),
         submit_move("e4"),
@@ -123,7 +109,7 @@ def test_the_server_refuses_nested_arguments_itself_as_deep_as_it_can_read_them(
         ),
     }
 
-    turn = play(protocol, *replies[protocol])
+    turn = play_under(protocol, *replies[protocol])
 
     assert refusal in turn.tool_calls[0].result
     assert (turn.outcome, turn.malformed_tool_calls) == (TurnOutcome.MOVE, 1)

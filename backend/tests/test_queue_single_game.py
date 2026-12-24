@@ -17,9 +17,9 @@ from in_memory_games import InMemoryGameRepository
 from kingsturn.application.game_queue import (
     AgentNotInExperiment,
     NoSuchAgent,
-    NoSuchExperiment,
     queue_single_game,
 )
+from kingsturn.application.ports.experiments import NoSuchExperiment
 from kingsturn.domain.games import GameStatus
 from kingsturn.domain.harness import Agent
 

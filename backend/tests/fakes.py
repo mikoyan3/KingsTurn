@@ -52,7 +52,7 @@ class Reply:
     finish_reason: str | None = None
 
 
-ScriptItem = Reply | BaseException | Callable[[ModelRequest], "Reply | BaseException"]
+type ScriptItem = Reply | BaseException | Callable[[ModelRequest], "Reply | BaseException"]
 
 
 def _argument_text(arguments: JsonObject | str) -> str:
@@ -105,12 +105,11 @@ def unavailable_after(
 ) -> ProviderUnavailable:
     """A ``ProviderUnavailable`` as the Foundry adapter raises it once its retries ran out.
 
-    It carries the failed attempts before it (``earlier_failures``) and their count (``retries``).
+    It carries the failed attempts before it (``earlier_failures``).
     ``status_code`` and ``latency_ms`` are those of the final failure.
     """
     final = ProviderUnavailable(message, status_code=status_code, latency_ms=latency_ms)
     final.earlier_failures = earlier
-    final.retries = len(earlier)
     return final
 
 

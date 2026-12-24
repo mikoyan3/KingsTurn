@@ -31,10 +31,9 @@ from kingsturn.application.game_queue import (
     AgentNotInExperiment,
     CannotSchedule,
     NoSuchAgent,
-    NoSuchExperiment,
 )
 from kingsturn.application.harness_versions import InvalidHarnessVersion, UnknownHarnessVersion
-from kingsturn.application.ports.experiments import ExperimentNameTaken
+from kingsturn.application.ports.experiments import ExperimentNameTaken, NoSuchExperiment
 from kingsturn.application.ports.games import IdempotencyKeyReused, NoSuchGame
 from kingsturn.application.ports.harness_versions import HarnessVersionNameTaken
 from kingsturn.application.ports.pages import UnknownCursor
@@ -44,6 +43,7 @@ _SCHEMAS = "#/components/schemas/"
 
 logger = logging.getLogger(__name__)
 
+# Not a ``type`` statement: Pydantic would publish it as a named schema, changing the API.
 ProblemCode = Literal[
     "no_database",
     "no_model_client",

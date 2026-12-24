@@ -12,6 +12,7 @@ from pydantic import Field
 
 from kingsturn.domain.lineup import LineupModel, lineup_model
 
+# Not a ``type`` statement: Pydantic would publish it as a named schema, changing the API.
 ModelDisplayName = Annotated[
     str | None,
     Field(
@@ -19,6 +20,7 @@ ModelDisplayName = Annotated[
         "outside the Lineup, which is shown by its deployment name."
     ),
 ]
+# Not a ``type`` statement: Pydantic would publish it as a named schema, changing the API.
 ModelShortName = Annotated[
     str | None,
     Field(

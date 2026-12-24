@@ -28,7 +28,6 @@ class HarnessVersionNameTaken(Exception):
 
     def __init__(self, name: str) -> None:
         super().__init__(f"A Harness version named {name!r} already exists")
-        self.name = name
 
 
 class HarnessVersionRepository(Protocol):

@@ -499,6 +499,26 @@ GEN-6 broken in three places that the author had missed.
 
 ---
 
+## 2026-12-24 — The backend patterns no area could decide (#373)
+
+**Built:** what stood in many areas at once, decided once. Type aliases are `type` statements, "there is no such Experiment"
+lives beside the port of Experiments, and ten fields and names that only tests read are gone.
+
+**Why this way:** eight aliases stay as they were, each with a comment. Pydantic publishes a `type` statement as a named schema, so
+the API contract would have changed for the look of a line.
+
+**Surprises / problems:** a field that only a test reads looks alive, because the test is the proof that it works. `kind` of a
+Malformed block had an enumeration of its own and five assertions, and nothing in the application ever asked for it.
+
+Property tests now draw the same examples on every machine; before, a failure on a developer's machine could not be repeated.
+
+**AI-assisted development notes:** Claude Sonnet 5.6 did the work, Opus 5.6 reviewed it. The standards review found no MUST rule
+broken.
+
+**Open questions:** none.
+
+---
+
 ## 2026-12-23 — Coding standards an agent can follow and a tool can check (#321)
 
 **Built:** a new version of `CODING_STANDARDS.md` and the lint rules that go with it. Each rule was read with two

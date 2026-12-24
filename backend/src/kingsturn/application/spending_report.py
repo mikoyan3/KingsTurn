@@ -10,8 +10,11 @@ from dataclasses import dataclass
 from decimal import Decimal
 from uuid import UUID
 
-from kingsturn.application.game_queue import NoSuchExperiment
-from kingsturn.application.ports.experiments import ExperimentRepository, GameSummary
+from kingsturn.application.ports.experiments import (
+    ExperimentRepository,
+    GameSummary,
+    NoSuchExperiment,
+)
 from kingsturn.application.ports.games import ConfigurationRepository, ExperimentReadModel
 from kingsturn.application.ports.spending import (
     NOTHING_SPENT,

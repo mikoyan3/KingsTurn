@@ -5,20 +5,27 @@ catches a ``downgrade()`` that does not undo its ``upgrade()`` (the re-upgrade t
 was left behind), which matters for rolling back a bad release (ADR-0018).
 """
 
+from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.runtime.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from sqlalchemy import Engine, create_engine, inspect, text
 
 from kingsturn.adapters.persistence import tables  # noqa: F401 - registers the tables
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.migrations import (
+    alembic_config,
     current_revision,
-    downgrade_to,
-    revisions,
     upgrade_to,
 )
 from kingsturn.adapters.persistence.orm import Base
 from kingsturn.adapters.persistence.repositories import SqlConfigurationRepository
+
+
+def revisions() -> list[str]:
+    """Every migration revision shipped with the code, oldest first."""
+    script = ScriptDirectory.from_config(alembic_config())
+    return [rev.revision for rev in reversed(list(script.walk_revisions()))]
 
 
 def test_migrated_schema_matches_the_orm_tables(database: Database) -> None:
@@ -34,7 +41,7 @@ def test_every_migration_can_be_undone_and_redone(empty_database_url: str) -> No
 
     for revision in steps:
         upgrade_to(empty_database_url, revision)
-        downgrade_to(empty_database_url, "-1")
+        command.downgrade(alembic_config(empty_database_url), "-1")
         upgrade_to(empty_database_url, revision)
 
     engine = create_engine(empty_database_url)

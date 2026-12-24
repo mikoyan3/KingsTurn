@@ -15,7 +15,7 @@ from fastapi import Query, Request, Response
 MAX_PAGE_SIZE = 500
 """The largest ``limit`` a request may ask for."""
 
-LimitQuery = Annotated[
+type LimitQuery = Annotated[
     int | None,
     Query(
         ge=1,
@@ -24,7 +24,7 @@ LimitQuery = Annotated[
         'follow, the `Link` header has the URL of the next page (`rel="next"`).',
     ),
 ]
-CursorQuery = Annotated[
+type CursorQuery = Annotated[
     UUID | None,
     Query(
         description="Where the page starts: copied from the previous page's `next` link, never "

@@ -67,7 +67,7 @@ class ToolResultMessage:
     content: str
 
 
-Message = SystemMessage | UserMessage | AssistantMessage | ToolResultMessage
+type Message = SystemMessage | UserMessage | AssistantMessage | ToolResultMessage
 
 
 @dataclass(frozen=True)
@@ -175,11 +175,8 @@ class ProviderUnavailable(ModelCallFailure):
         self.raw_request = raw_request
         self.raw_response = raw_response
         self.possibly_billed = possibly_billed
-        # Set by the client when the Provider asked for a wait longer than it is willing to make.
-        self.quota_exhausted = False
         # Earlier failed attempts of the same call, filled in when the client gives up.
         self.earlier_failures: tuple[TransientFailure, ...] = ()
-        self.retries = 0
 
 
 class ModelClientNotConfigured(ModelCallFailure):
@@ -224,7 +221,7 @@ class ModelClient(Protocol):
 
         Raises:
             ProviderUnavailable: the Provider stayed unavailable after the client's retries, or
-                asked for a longer wait than the client makes (``quota_exhausted``).
+                asked for a longer wait than the client makes.
             ModelRequestRejected: the Provider refused the request (``MalformedResponse`` when it
                 answered success with a body that is not a completion).
             ModelClientNotConfigured: credentials, access or the deployment are missing.

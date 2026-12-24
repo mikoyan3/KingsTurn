@@ -941,8 +941,8 @@ The seam, from the outside in:
   Tools from the session's list (name, description, JSON schema) to the system prompt, and every model
   call carries the stop sequence `</tool_call>`. The reply goes through the pure parser
   `domain/text_tool_calls.py` (`parse_reply`; the JSON of a Model is read by `domain/model_json.py` under both
-  protocols, #350), which returns a `TextToolCall`, a `MalformedBlock` (kind
-  `unparseable`, `unknown_tool` or `bad_arguments`, with its reason) or `NoToolCall`. A `TextToolCall` runs
+  protocols, #350), which returns a `TextToolCall`, a `MalformedBlock` (unparseable, an unknown Tool or
+  bad arguments, told apart by its reason) or `NoToolCall`. A `TextToolCall` runs
   through `run_tool_call` like a native call (so a call the server refuses is Malformed the same way); a
   `MalformedBlock` becomes a `MalformedToolCall` outcome without reaching a Tool; `NoToolCall` (no block,
   or a block cut off at the output-token limit) gets the Harness's reminder, as a native reply without a
@@ -1063,7 +1063,8 @@ failure with the fake Model client. Nothing in the Agent loop, the Game runner o
   Experiment as a `ConfigurationRepository`) and `seeded_worker.py` (that Experiment on the
   in-memory Games, with its clock and Game worker); a contract suite every `ModelClient`
   must pass (`test_model_client_contract.py`), hypothesis property tests for the chess rules
-  (derandomised in CI) and golden PGNs in `tests/fixtures/pgn/`. No backend test sleeps: the app
+  (derandomised: one profile in `conftest.py`, so every run draws the same examples) and golden PGNs in
+  `tests/fixtures/pgn/`. No backend test sleeps: the app
   builder wires a poll counter into the Game worker (`worker_polls.Polls`, as
   `AppDependencies.worker_polled`), so waiting for a Game to end reads it again after each worker
   poll, and a test that shows the worker did *not* claim a Game (a stopped queue, a Spending cap)

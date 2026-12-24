@@ -713,7 +713,7 @@ as such a failure is in `foundry_wire.py`):
 | Retried | timeouts, connection errors, HTTP 408, 429, 500, 502, 503, 504, a 200 with a non-JSON body |
 | Attempts per model call | 5 |
 | Wait the Provider asks for | `retry-after-ms`, else `retry-after` (seconds). Honoured up to **120 s**. Negative, infinite, NaN or unreadable values are ignored. |
-| Above 120 s | quota exhausted: the call fails at once (`ProviderUnavailable.quota_exhausted`), no retry |
+| Above 120 s | quota exhausted: the call fails at once, logged with `quota_exhausted`, no retry |
 | No wait given | exponential backoff with full jitter: uniform in [0, min(2^attempt, 60)] s |
 | Deadline per model call | 600 s from the first attempt; a retry whose wait would end later is not made |
 

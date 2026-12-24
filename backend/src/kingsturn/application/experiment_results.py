@@ -10,7 +10,6 @@ from decimal import Decimal
 from statistics import fmean
 from uuid import UUID
 
-from kingsturn.application.game_queue import NoSuchExperiment
 from kingsturn.application.ports.experiment_results import (
     NO_PLAY,
     AgentPlay,
@@ -19,6 +18,7 @@ from kingsturn.application.ports.experiment_results import (
     MoveNumberPlay,
     ResultsRepository,
 )
+from kingsturn.application.ports.experiments import NoSuchExperiment
 from kingsturn.domain.game_phases import GamePhase, game_phase
 from kingsturn.domain.move_quality import MoveClass, MoveQualityTotals, totals
 from kingsturn.domain.ratings import Rating, ScoredGame, rate
