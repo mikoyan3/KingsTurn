@@ -43,7 +43,11 @@ function line(
   return {
     ...row,
     agent: { id, name, model, model_display_name, model_short_name },
-    ...{ games, wins, draws, losses, score: wins + draws / 2 },
+    games,
+    wins,
+    draws,
+    losses,
+    score: wins + draws / 2,
     rating: { rating, lower, upper, is_provisional: games < 10 },
   }
 }

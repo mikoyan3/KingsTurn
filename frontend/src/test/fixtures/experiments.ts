@@ -1,5 +1,5 @@
 import type { Experiment, ExperimentGame, SpendEstimate } from '@/features/experiments'
-import { BLACK, EXPERIMENT_ID, WHITE } from './game.ts'
+import { BLACK, EXPERIMENT_ID, START_FEN, WHITE } from './game.ts'
 
 /** The Harness version both of the recorded Game's Agents play under, with one Turn budget. */
 const HARNESS_VERSION = {
@@ -47,9 +47,7 @@ export const fresh: Experiment = {
   status: 'new',
 }
 
-export const experiments: Experiment[] = [baseline, fresh]
-
-const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
+export const experiments: readonly Experiment[] = [baseline, fresh]
 
 /** A queued Game of `GET /api/experiments/{id}/games`, `WHITE` against `BLACK`; override the rest. */
 export function experimentGame(
@@ -72,7 +70,7 @@ export function experimentGame(
 }
 
 /** `GET /api/experiments/{EXPERIMENT_ID}/games`: one Game finished, one pair queued behind it. */
-export const baselineGames: ExperimentGame[] = [
+export const baselineGames: readonly ExperimentGame[] = [
   experimentGame({
     id: '00000000-0000-4000-8000-00000000e001',
     status: 'finished',

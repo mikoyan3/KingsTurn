@@ -271,9 +271,9 @@ frontend/src/
                        components/Glows.tsx (the page's two glows behind the shell, #263) ·
                        components/GameBoard.tsx (the only react-chessboard user; on demand only, #217) ·
                        components/Scoreboard.tsx (two Agents side by side: Game viewer, Experiment) ·
-                       components/Page.tsx (the screen layout: the h1, then the content on a
-                       glass panel) · components/ScreenErrorBoundary.tsx (code that could not be
-                       loaded on demand) · components/Term.tsx (a plain word with its exact
+                       components/Page.tsx (the screen layout: the h1, then the screen's
+                       blocks; one that needs glass has a panel of its own) ·
+                       components/ScreenErrorBoundary.tsx (code that could not be loaded on demand) · components/Term.tsx (a plain word with its exact
                        CONTEXT.md term in a keyboard, mouse and touch tooltip, #224) ·
                        components/LoadError.tsx (a screen's error state with what to do next) ·
                        components/DataTable.tsx (the

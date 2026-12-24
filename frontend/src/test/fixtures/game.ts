@@ -6,6 +6,7 @@ import type {
   ToolCallResponse as ToolCall,
   TurnResponse as Turn,
 } from '@/shared/api/contract.ts'
+import { nth } from '../nth.ts'
 
 /**
  * A recorded Game, shaped like `GET /api/games/{id}`: 1. e4 e5 2. Nf3, then Black forfeits by
@@ -241,7 +242,5 @@ export const gameWithNotes: Game = {
 
 /** Turn `index` (0-based) of the recorded Game; throws rather than return `undefined`. */
 export function recordedTurn(index: number): Turn {
-  const turn = recordedGame.turns[index]
-  if (!turn) throw new RangeError(`The recorded Game has no Turn ${index}`)
-  return turn
+  return nth(recordedGame.turns, index)
 }

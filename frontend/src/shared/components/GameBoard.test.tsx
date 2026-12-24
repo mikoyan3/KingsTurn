@@ -20,14 +20,14 @@ const E2E4: MoveMark = {
 
 /** The board's picture: what the library and the overlays draw, without the caption. */
 function picture(): HTMLElement {
-  const inert = screen.getByRole('figure', { name: 'Board' }).querySelector<HTMLElement>('[inert]')
-  if (!inert) throw new Error('The board has no picture')
+  const inert = screen.getByRole('figure', { name: 'Board' }).querySelector('[inert]')
+  if (!(inert instanceof HTMLElement)) throw new Error('The board has no picture')
   return inert
 }
 
 function square(name: string): HTMLElement {
-  const element = picture().querySelector<HTMLElement>(`[data-square="${name}"]`)
-  if (!element) throw new Error(`No square ${name}`)
+  const element = picture().querySelector(`[data-square="${name}"]`)
+  if (!(element instanceof HTMLElement)) throw new Error(`No square ${name}`)
   return element
 }
 

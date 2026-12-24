@@ -11,6 +11,7 @@ export function ToastProvider({ children }: Readonly<{ children: ReactNode }>): 
   const [toast, setToast] = useState<{ words: string; shown: number } | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
+  // Stable, because it is the context's value: a new one would re-render every `useToast` caller.
   const show = useCallback<ShowToast>((words) => {
     clearTimeout(timer.current)
     setToast((current) => ({ words, shown: (current?.shown ?? 0) + 1 }))

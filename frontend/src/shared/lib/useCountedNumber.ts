@@ -18,9 +18,9 @@ export function useCountedNumber(value: number, from = value, durationMs = COUNT
   const current = useRef(from)
 
   useEffect(() => {
-    const from = current.current
+    const countFrom = current.current
     let frame: number
-    if (reducedMotion || from === value) {
+    if (reducedMotion || countFrom === value) {
       current.current = value
       // Shown at once (reduced motion skips the state), kept for when motion comes back.
       frame = requestAnimationFrame(() => {
@@ -37,7 +37,7 @@ export function useCountedNumber(value: number, from = value, durationMs = COUNT
       const progress = Math.min(1, Math.max(0, (now - start) / durationMs))
       // Fast at first, settling at the end.
       const eased = 1 - (1 - progress) ** 3
-      const next = progress === 1 ? value : Math.round(from + (value - from) * eased)
+      const next = progress === 1 ? value : Math.round(countFrom + (value - countFrom) * eased)
       current.current = next
       setShown(next)
       if (progress < 1) frame = requestAnimationFrame(tick)

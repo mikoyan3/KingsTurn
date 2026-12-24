@@ -1,8 +1,8 @@
 /**
  * How a Model and an Agent are named on screen (#252, research design §33.6). The names come from
  * the API, which keeps them with the Lineup: there is no second list of them here. A Model outside
- * the Lineup has none and is shown by its deployment name. The short name is served too; the screens
- * that need it (Final mix's tight places and badges, #256–#259) name with it when they are built.
+ * the Lineup has none and is shown by its deployment name. The short name is for Final mix's tight
+ * places and badges.
  */
 
 /** A Model as an Agent reference names it: its deployment name and, in the Lineup, its names. */
