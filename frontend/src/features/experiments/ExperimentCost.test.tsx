@@ -153,6 +153,27 @@ describe('the opened Cost tile', () => {
   })
 })
 
+describe('when a later read of the cost fails', () => {
+  it('keeps the breakdown it has', async () => {
+    serveExperiment({ status: 'active' })
+    const queryClient = await openCost()
+    expect(await screen.findByText(/^\$0\.4213 of the/)).toBeInTheDocument()
+
+    server.use(
+      http.get('/api/experiments/:id/cost', () => problem(503, 'no_database', 'No database.')),
+    )
+    // The next poll, without waiting for it.
+    const costKey = ['experiments', baseline.id, 'cost']
+    await act(() => queryClient.refetchQueries({ queryKey: costKey }))
+
+    expect(
+      queryClient.getQueryCache().find({ queryKey: costKey, exact: false })?.state.status,
+    ).toBe('error')
+    expect(screen.getByRole('table', { name: 'Cost by agent' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
+
 describe('when the Experiment stops being active', () => {
   it('reads the cost once more, so the last Game’s Turns are counted', async () => {
     const queryClient = await openCost()

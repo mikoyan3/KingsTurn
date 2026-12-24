@@ -412,6 +412,25 @@ describe('Compare', () => {
     expect(screen.queryByText(/rating/i)).not.toBeInTheDocument()
   })
 
+  it('shows a time that rounds to a whole second in seconds', async () => {
+    serveTwoExperiments()
+    server.use(
+      http.get(`/api/experiments/${toolsTrial.id}/results`, () =>
+        HttpResponse.json({
+          ...toolsTrialResults,
+          leaderboard: toolsTrialResults.leaderboard.map((row) => ({
+            ...row,
+            latency_per_turn_ms: 999.5,
+          })),
+        }),
+      ),
+    )
+    open(TWO)
+
+    const times = (await measures()).find(([label]) => label === 'Average time per move')
+    expect(times).toContain('gpt-test, tools v2: 1.0 s')
+  })
+
   it('names the exact term where a plain word replaces it', async () => {
     serveTwoExperiments()
     const user = userEvent.setup()

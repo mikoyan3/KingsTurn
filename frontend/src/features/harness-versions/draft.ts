@@ -1,6 +1,7 @@
 import type { z } from 'zod'
 import { zNewHarnessVersionRequest } from '@/shared/api/contract.ts'
 import { formatNumber } from '@/shared/lib/format.ts'
+import { typedWholeNumber } from '@/shared/lib/typedNumber.ts'
 import type {
   HarnessDraft,
   HarnessVersion,
@@ -202,16 +203,6 @@ export function budgetText(budget: TurnBudget): BudgetText {
   return eachLimit((key) => String(budget[key]))
 }
 
-/**
- * A number field's text as a number: `undefined` when it is empty or not a number, so the schema
- * refuses it instead of reading `0`.
- */
-export function numberIn(text: string): number | undefined {
-  if (text.trim() === '') return undefined
-  const value = Number(text)
-  return Number.isFinite(value) ? value : undefined
-}
-
 /** A new version the API contract accepts, or what is wrong with each refused field, by its path. */
 type CheckedVersion =
   | { readonly ok: true; readonly version: NewHarnessVersion }
@@ -231,7 +222,7 @@ export function checkNewVersion(
   // Without a source (a setup built from zero, §33.20) the version is sent without `based_on_id`.
   const checked = zNewHarnessVersionRequest.safeParse({
     ...draft,
-    turn_budget: eachLimit((key) => numberIn(budget[key])),
+    turn_budget: eachLimit((key) => typedWholeNumber(budget[key])),
     ...(basedOnId === null ? {} : { based_on_id: basedOnId }),
     change_note: changeNote.trim(),
   })

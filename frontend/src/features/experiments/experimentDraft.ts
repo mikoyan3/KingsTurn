@@ -7,6 +7,7 @@ import {
   zNewExperimentRequest,
   zQueueGamePairsRequest,
 } from '@/shared/api/contract.ts'
+import { typedDecimal, typedWholeNumber } from '@/shared/lib/typedNumber.ts'
 import type { NewExperiment, NewExperimentEstimate, QueuePairs } from './api.ts'
 
 const estimateFields = zNewExperimentEstimateRequest.shape
@@ -22,6 +23,10 @@ function declaredLimit(field: string, limit: number | null): number {
 }
 
 export const MAX_NAME_LENGTH = declaredLimit('name', zNewExperimentRequest.shape.name.maxLength)
+export const MAX_SUITE_LENGTH = declaredLimit(
+  'opening_suite',
+  zNewExperimentRequest.shape.opening_suite.unwrap().unwrap().maxLength,
+)
 export const MAX_CAP_USD = declaredLimit(
   'spending_cap_usd',
   // An optional number or decimal string: its first choice is the number.
@@ -68,11 +73,11 @@ export function checkExperiment({
   cap,
   pairs,
 }: ExperimentFields): CheckedExperiment {
-  const capValue = Number(cap)
-  const isCapValid = cap.trim() !== '' && capValue > 0 && capValue <= MAX_CAP_USD
-  const pairsValue = Number(pairs)
+  const capValue = typedDecimal(cap)
+  const isCapValid = capValue !== undefined && capValue > 0 && capValue <= MAX_CAP_USD
+  const pairsValue = typedWholeNumber(pairs)
   const isPairsValid =
-    /^\d+$/.test(pairs.trim()) && pairsValue >= 1 && pairsValue <= MAX_ESTIMATED_PAIRS
+    pairsValue !== undefined && pairsValue >= 1 && pairsValue <= MAX_ESTIMATED_PAIRS
   const plan = {
     agents: picks.map((pick) => ({ model: pick.model, harness_version_id: pick.harnessVersionId })),
     opening_suite: openingSuite.trim(),
@@ -80,22 +85,30 @@ export function checkExperiment({
   }
   const estimate = zNewExperimentEstimateRequest.safeParse({ ...plan, pairs: pairsValue })
   const experiment = zNewExperimentRequest.safeParse({ ...plan, name: name.trim() })
+  // The schema takes an empty Model and Opening suite, so what it creates also has to miss nothing.
+  const tooManyAgents = (experiment.error?.issues ?? []).flatMap((issue) =>
+    issue.code === 'too_big' && issue.path[0] === 'agents'
+      ? [`${String(issue.maximum)} agents or fewer`]
+      : [],
+  )
+  const missing = [
+    ...(name.trim() === '' ? ['a name'] : []),
+    ...(picks.some((pick) => pick.model === '' || pick.harnessVersionId === '')
+      ? ['a model and an AI setup for every agent']
+      : []),
+    ...tooManyAgents,
+    ...(openingSuite.trim() === '' ? ['an opening suite'] : []),
+    ...(isCapValid ? [] : [`a spending cap above $0 and at most $${String(MAX_CAP_USD)}`]),
+  ]
   return {
-    draft: isCapValid && experiment.success ? experiment.data : null,
+    draft: missing.length === 0 && experiment.success ? experiment.data : null,
     estimatePlan:
       isCapValid && picks.length >= PLAYERS_PER_GAME && isPairsValid && estimate.success
         ? estimate.data
         : null,
     isCapValid,
     isPairsValid,
-    missing: [
-      ...(name.trim() === '' ? ['a name'] : []),
-      ...(picks.some((pick) => pick.model === '' || pick.harnessVersionId === '')
-        ? ['a model and an AI setup for every agent']
-        : []),
-      ...(openingSuite.trim() === '' ? ['an opening suite'] : []),
-      ...(isCapValid ? [] : [`a spending cap above $0 and at most $${String(MAX_CAP_USD)}`]),
-    ],
+    missing,
   }
 }
 
@@ -112,11 +125,10 @@ export function queuePairsPlan(
   }: Readonly<{ pairs: string; mode: PairingsMode; first: string; second: string }>,
   agentCount: number,
 ): QueuePairs | null {
+  const count = typedWholeNumber(pairs)
   const parsed = zQueueGamePairsRequest.safeParse(
-    mode === 'two'
-      ? { pairs: Number(pairs), agent_ids: [first, second] }
-      : { pairs: Number(pairs) },
+    mode === 'two' ? { pairs: count, agent_ids: [first, second] } : { pairs: count },
   )
   const hasPairing = mode === 'round-robin' ? agentCount >= PLAYERS_PER_GAME : first !== second
-  return pairs.trim() !== '' && parsed.success && hasPairing ? parsed.data : null
+  return parsed.success && hasPairing ? parsed.data : null
 }

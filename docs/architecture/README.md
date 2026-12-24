@@ -270,7 +270,8 @@ frontend/src/
                        api/contract.ts (the generated API contract's schemas and types; the files
                        themselves are in api/generated/, written by `npm run generate:api`, ADR-0030) ·
                        lib/format.ts (the one display formatter:
-                       DD-MM-YYYY dates, 24 h times, USD, grouped numbers) · lib/unreachable.ts
+                       DD-MM-YYYY dates, 24 h times, USD, grouped numbers) · lib/typedNumber.ts (how
+                       a form reads a typed number: plain decimal digits only) · lib/unreachable.ts
                        (exhaustive switches) · lib/utils.ts · lib/moveClasses.ts (the fixed
                        move-class symbols) · lib/modelColours.ts (an Agent's colour) ·
                        lib/toolNames.ts (the Tools in plain words, and their order) ·

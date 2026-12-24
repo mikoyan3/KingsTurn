@@ -21,6 +21,8 @@ import { modelName } from '@/shared/lib/modelNames.ts'
  */
 export function CostDetails({ experiment }: Readonly<{ experiment: Experiment }>): ReactElement {
   const cost = useExperimentCost(experiment.id, experiment.status === 'active')
+  // A failed poll keeps the data it had: keep showing it, the next poll may succeed.
+  if (cost.data) return <CostBreakdown experiment={experiment} cost={cost.data} />
   if (cost.isError) {
     return (
       <p role="alert" className="text-sm text-destructive">
@@ -28,14 +30,11 @@ export function CostDetails({ experiment }: Readonly<{ experiment: Experiment }>
       </p>
     )
   }
-  if (!cost.data) {
-    return (
-      <p role="status" className="text-sm text-muted-foreground">
-        Loading the cost…
-      </p>
-    )
-  }
-  return <CostBreakdown experiment={experiment} cost={cost.data} />
+  return (
+    <p role="status" className="text-sm text-muted-foreground">
+      Loading the cost…
+    </p>
+  )
 }
 
 /**

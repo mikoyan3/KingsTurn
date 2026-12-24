@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react'
-import { MAX_CAP_USD, MAX_ESTIMATED_PAIRS } from '../experimentDraft.ts'
+import { MAX_CAP_USD, MAX_ESTIMATED_PAIRS, MAX_SUITE_LENGTH } from '../experimentDraft.ts'
 import { Input } from '@/shared/ui/input.tsx'
 import { Label } from '@/shared/ui/label.tsx'
 
@@ -34,6 +34,7 @@ export function ExperimentSettingsFields({
           id="experiment-suite"
           className="w-28"
           value={openingSuite}
+          maxLength={MAX_SUITE_LENGTH}
           onChange={(e) => {
             onOpeningSuiteChange(e.target.value)
           }}
