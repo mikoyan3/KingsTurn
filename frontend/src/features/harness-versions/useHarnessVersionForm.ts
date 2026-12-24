@@ -28,11 +28,11 @@ function isTechnical(path: string): boolean {
  * (`changeCount` is `null`): only its note is needed.
  */
 function saveBlockedBy(changeCount: number | null, note: string): string | null {
-  const noNote = note.trim() === ''
-  if (changeCount === null) return noNote ? 'Write why first.' : null
-  if (changeCount === 0 && noNote) return 'Change something and write why first.'
+  const isNoteMissing = note.trim() === ''
+  if (changeCount === null) return isNoteMissing ? 'Write why first.' : null
+  if (changeCount === 0 && isNoteMissing) return 'Change something and write why first.'
   if (changeCount === 0) return 'Change something first.'
-  if (noNote) return 'Write why first.'
+  if (isNoteMissing) return 'Write why first.'
   return null
 }
 
