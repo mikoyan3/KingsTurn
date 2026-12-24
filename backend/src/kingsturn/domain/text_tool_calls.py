@@ -17,8 +17,12 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
+from kingsturn.domain.model_json import MAX_ARGUMENT_NESTING, UnusableJson, read_model_json
+
 OPEN_TAG = "<tool_call>"
 CLOSE_TAG = "</tool_call>"
+_MAX_BLOCK_NESTING = MAX_ARGUMENT_NESTING + 1
+"""The block is one level around the arguments."""
 BAD_SHAPE = (
     'the tool call block must be a JSON object with exactly two keys: "name", a string, '
     'and "arguments".'
@@ -97,10 +101,12 @@ def parse_reply(text: str, offered: Sequence[str], *, stopped: bool) -> ParsedRe
         return MalformedBlock(kind, reason, name, body, reply, trailing)
 
     try:
-        block = json.loads(body, object_pairs_hook=_without_duplicates)
+        block = read_model_json(
+            body, max_nesting=_MAX_BLOCK_NESTING, object_pairs_hook=_without_duplicates
+        )
     except _DuplicateKeyError:
         return malformed(MalformedKind.UNPARSEABLE, "the tool call block has a duplicate key.")
-    except json.JSONDecodeError:
+    except UnusableJson:
         return malformed(MalformedKind.UNPARSEABLE, "the tool call block is not valid JSON.")
     if (
         not isinstance(block, dict)
@@ -132,7 +138,7 @@ def words_before_block(text: str) -> str:
     return text if start == -1 else text[:start]
 
 
-class _DuplicateKeyError(ValueError):
+class _DuplicateKeyError(Exception):
     """A JSON object in the block names a key twice; ``json`` would silently keep the last."""
 
 

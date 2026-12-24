@@ -37,7 +37,7 @@ def reply_texts(raw_response: str, protocol: ToolCallProtocol) -> ReplyTexts:
     for its Tools by ``protocol``."""
     try:
         body = json.loads(raw_response)
-    except ValueError:
+    except (ValueError, RecursionError):
         return NO_TEXT
     message = _first_message(body)
     if message is None:

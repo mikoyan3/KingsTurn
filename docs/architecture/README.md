@@ -933,7 +933,8 @@ The seam, from the outside in:
   no function definitions. `application/text_protocol.py` appends the protocol's instructions and the
   Tools from the session's list (name, description, JSON schema) to the system prompt, and every model
   call carries the stop sequence `</tool_call>`. The reply goes through the pure parser
-  `domain/text_tool_calls.py` (`parse_reply`), which returns a `TextToolCall`, a `MalformedBlock` (kind
+  `domain/text_tool_calls.py` (`parse_reply`; the JSON of a Model is read by `domain/model_json.py` under both
+  protocols, #350), which returns a `TextToolCall`, a `MalformedBlock` (kind
   `unparseable`, `unknown_tool` or `bad_arguments`, with its reason) or `NoToolCall`. A `TextToolCall` runs
   through `run_tool_call` like a native call (so a call the server refuses is Malformed the same way); a
   `MalformedBlock` becomes a `MalformedToolCall` outcome without reaching a Tool; `NoToolCall` (no block,

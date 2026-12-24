@@ -103,6 +103,30 @@ and nothing compares the two.
 
 ---
 
+## 2026-12-24 — A Model's unusable JSON costs a strike, not the Game (#350)
+
+**Built:** one function reads the JSON a Model writes, under both Tool-call protocols (`domain/model_json.py`). Whatever is
+wrong with it is a Malformed tool call: counted, told to the Model, and it may try again.
+
+**Why this way:** three kinds of arguments aborted the Game as KingsTurn's own `internal_error`, although the mistake is the
+Model's. An aborted Game has no result, so a Model could have escaped a lost Game by writing nonsense, and the Leaderboard
+would not have shown it.
+
+**Surprises / problems: it was easier to hit than the ticket said.** The ticket named integers of 5,000 digits and 100,000
+brackets. Trying smaller numbers showed that 100 nested levels are enough, because the MCP library fails on the call. And
+half an emoji (`"\ud83d"`), which a Model cut off in the middle of a Note can well write, was read and then could not be
+sent or stored. The first version of the fix drew its own line at 64 levels; the spec review showed that 64 to 98 had
+worked before and got another text now. The limit is where the library fails, and a test holds both sides of it. CI found the next one:
+Python on Linux reads 100,000 brackets that Python on Windows gives up on, so the text a Model got depended on the machine.
+
+**AI-assisted development notes:** found by two Claude Sonnet 5.6 subagents in different areas, fixed test first by Opus 5.6.
+The standards review found no MUST rule broken.
+
+**Open questions:** whether a real Game was ever aborted this way was not checked. A search for `RecursionError`,
+`UnicodeEncodeError` or `ExceptionGroup` in the messages of the stored `internal_error` events would show it.
+
+---
+
 ## 2026-12-24 — Storage, the Provider adapter and the example Turn read against the standards (#328)
 
 **Built:** the fourth area of the codebase review (#322): 32 files, 4,573 lines, and the 17 migrations read but not touched.
