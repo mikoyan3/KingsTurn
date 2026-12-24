@@ -339,8 +339,6 @@ describe('stepping', () => {
     ).toBeInTheDocument()
   })
 
-  // A disabled button would drop the focus to the page at the ends; the buttons say they are
-  // disabled and keep it, so the focus stays on Next while the reader steps (design 18).
   it('starts each step at the panel’s top, also after it was scrolled', async () => {
     const user = userEvent.setup()
     renderAt('/how-it-works/model-arrive')
@@ -356,6 +354,8 @@ describe('stepping', () => {
     expect(above.scrollTop).toBe(0)
   })
 
+  // A disabled button would drop the focus to the page at the ends; the buttons say they are
+  // disabled and keep it, so the focus stays on Next while the reader steps (design 18).
   it('goes back with Previous, and disables the buttons at the ends without losing the focus', async () => {
     const user = userEvent.setup()
     renderAt('/how-it-works')
