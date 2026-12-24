@@ -113,6 +113,20 @@ export function presetOf(
   )
 }
 
+/**
+ * The draft with the Explanation asked for or not. Asking also sets the `text` protocol: under
+ * `native` no Model wrote an Explanation beside its tool call (ADR-0037).
+ */
+export function withExplanation(draft: HarnessDraft, isAsked: boolean): HarnessDraft {
+  return isAsked
+    ? {
+        ...draft,
+        explanation_sentence_version: EXPLANATION_SENTENCE_VERSION,
+        tool_call_protocol: 'text',
+      }
+    : { ...draft, explanation_sentence_version: null }
+}
+
 /** The name suggested for a version made from `name`: `…-v2` becomes `…-v3`, else `-v2` is added. */
 function nextVersionName(name: string): string {
   const [, stem, number] = /^(.*-v)(\d+)$/.exec(name) ?? []
@@ -120,7 +134,7 @@ function nextVersionName(name: string): string {
 }
 
 /** The Explanation sentence a version that asks for one is given: the newest the API accepts. */
-export const EXPLANATION_SENTENCE_VERSION = 1 satisfies NonNullable<
+const EXPLANATION_SENTENCE_VERSION = 1 satisfies NonNullable<
   HarnessDraft['explanation_sentence_version']
 >
 
@@ -134,6 +148,9 @@ export const TEMPERATURE_RANGE = (() => {
   const temperature = fields.temperature.unwrap()
   return { min: temperature.minValue ?? 0, max: temperature.maxValue ?? 2 }
 })()
+
+/** The temperature the slider stands at while the provider's default is used. */
+export const MIDDLE_TEMPERATURE = (TEMPERATURE_RANGE.min + TEMPERATURE_RANGE.max) / 2
 
 /**
  * The form's starting point for a setup built from zero (research design §33.20): the starting
@@ -165,14 +182,8 @@ export function draftFrom(version: HarnessVersion): HarnessDraft {
 /** The text of each Turn budget field as typed: an empty field stays empty, never `0`. */
 export type BudgetText = Readonly<Record<keyof TurnBudget, string>>
 
-/** The Turn budget limits, in the order the form shows them. */
-export const BUDGET_KEYS = [
-  'max_model_calls',
-  'max_output_tokens',
-  'max_illegal_move_attempts',
-  'max_malformed_tool_calls',
-  'max_note_chars',
-] as const satisfies readonly (keyof TurnBudget)[]
+/** The Turn budget limits, in the order the form shows them: the API contract's own. */
+export const BUDGET_KEYS = fields.turn_budget.keyof().options
 
 /** `value(key)` for each Turn budget limit. */
 function eachLimit<T>(value: (key: keyof TurnBudget) => T): Record<keyof TurnBudget, T> {
@@ -201,7 +212,7 @@ export function numberIn(text: string): number | undefined {
 }
 
 /** A new version the API contract accepts, or what is wrong with each refused field, by its path. */
-export type CheckedVersion =
+type CheckedVersion =
   | { readonly ok: true; readonly version: NewHarnessVersion }
   | { readonly ok: false; readonly problems: ReadonlyMap<string, string> }
 

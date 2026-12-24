@@ -1,34 +1,18 @@
-import { QueryClient } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { delay } from 'msw'
 import { http, HttpResponse } from 'msw/http'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { App } from '@/app/App.tsx'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { openAt, stubResizeObserver } from './testHelpers.tsx'
 import { v1, v2 } from '@/test/fixtures/harnessVersions.ts'
 import { nth } from '@/test/nth.ts'
 import { server } from '@/test/server.ts'
 
-// A Radix Switch in a form watches its size, which jsdom cannot: one test opens the form.
-beforeEach(() => {
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe = vi.fn()
-      unobserve = vi.fn()
-      disconnect = vi.fn()
-    },
-  )
-  return () => vi.unstubAllGlobals()
-})
-
 // The AI setups page at `/harnesses` (research design §33.10): the list and the comparison. The form
 // has an address of its own (HarnessFormPage.test.tsx). The default handlers serve `v1` and `v2`.
-function openHarnesses() {
-  window.history.pushState({}, '', '/harnesses')
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(<App queryClient={queryClient} />)
-}
+const openHarnesses = () => openAt('/harnesses')
+
+beforeEach(stubResizeObserver) // One test opens the form.
 
 describe('AI setups list', () => {
   it('lists every Harness version with its change note and what it was made from', async () => {

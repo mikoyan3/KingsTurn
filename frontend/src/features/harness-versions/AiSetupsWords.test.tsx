@@ -1,24 +1,22 @@
-import { QueryClient } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { http } from 'msw/http'
 import { describe, expect, it } from 'vitest'
-import { App } from '@/app/App.tsx'
+import { openAt } from './testHelpers.tsx'
 import { v1, v2 } from '@/test/fixtures/harnessVersions.ts'
 import { problem } from '@/test/fixtures/problems.ts'
 import { server } from '@/test/server.ts'
 
 // The words of the AI setups page (#224, product design §11): plain words on screen, the exact
 // term of CONTEXT.md one focus or tap away. The default handlers serve `v1` and `v2`.
-function openSetups() {
-  window.history.pushState({}, '', '/harnesses')
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(<App queryClient={queryClient} />)
-}
+const openSetups = () => openAt('/harnesses')
+
+/** Far more Tab presses than the page has stops before the term. */
+const TAB_LIMIT = 50
 
 /** Presses Tab until `element` has the focus, as a keyboard user reaches it. */
 async function tabTo(user: UserEvent, element: HTMLElement) {
-  for (let i = 0; i < 50 && document.activeElement !== element; i++) await user.tab()
+  for (let i = 0; i < TAB_LIMIT && document.activeElement !== element; i++) await user.tab()
   expect(element).toHaveFocus()
 }
 

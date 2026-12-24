@@ -227,6 +227,8 @@ frontend/src/
                        · components/ (list, form, ToolSwitches, ChangesPanel, SetupSummaryPanel, preview, comparison) · draft.ts (the
                        form's draft, checked with the generated NewHarnessVersionRequest schema, #159) ·
                        changes.ts (what a draft changes from its source, pure, #221) · fieldLabels.ts
+                       · useHarnessVersionForm.ts (the form's state and saving) · testHelpers.tsx
+                       (opening and driving the form in tests)
     queue/             index.ts · QueueMenu (the Game queue in the top bar) · QueueStatusLine (its
                        full status and Stop / Resume, inside the menu) · api.ts
                        (useQueueStatus: polls while a Game is running or queued; useQueueControl)
