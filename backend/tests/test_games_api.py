@@ -17,9 +17,11 @@ scripted per model call; Turns alternate White, Black, so one script serves both
 
 import json
 import logging
+import threading
 from collections.abc import Iterator
 from pathlib import Path
 
+import anyio
 import pytest
 from sqlalchemy import text
 
@@ -27,6 +29,7 @@ from app_client import (
     UNKNOWN_ID,
     AppClient,
     app_client,
+    fast_settings,
     game_between,
     moment,
     post_game,
@@ -41,8 +44,13 @@ from fakes import FakeModelClient, GatedModelClient, Reply, submit_move, tool_ca
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.repositories import SqlGameRepository
 from kingsturn.adapters.persistence.seed import seed_slice_one
-from kingsturn.application.ports.model_client import TransientFailure
+from kingsturn.application.ports.model_client import (
+    ModelRequest,
+    ModelResponse,
+    TransientFailure,
+)
 from known_games import FOOLS_MATE
+from worker_polls import POLL_TIMEOUT_SECONDS
 
 SEED = 7
 """Every Game these tests queue gets this sampling seed, so the served JSON is reproducible."""
@@ -449,6 +457,37 @@ def test_costs_are_served_as_decimal_strings(api: AppClient, fake: FakeModelClie
     assert [t["cost_usd"] for t in game["turns"]] == ["0.0000720000", "0.0000852000"] * 2
     assert game["turns"][0]["model_calls"][0]["cost_usd"] == "0.0000720000"
     assert game["price_table_versions"] == ["v2"]
+
+
+class SilentAfterTheScript:
+    """Answers like ``inner`` until its script is used up; the call after that never returns."""
+
+    def __init__(self, inner: FakeModelClient) -> None:
+        self._inner = inner
+        self.is_waiting = threading.Event()
+
+    async def complete(self, request: ModelRequest) -> ModelResponse:
+        if self._inner.remaining == 0:
+            self.is_waiting.set()
+            await anyio.sleep_forever()
+        return await self._inner.complete(request)
+
+
+def test_an_app_that_closes_leaves_the_game_in_play_running_with_its_turns(
+    database: Database, fake: FakeModelClient
+) -> None:
+    seed_slice_one(database)
+    model = SilentAfterTheScript(fake)
+    fake.add(submit_move("f3"))
+    with app_client(database, model) as api:
+        game_id = post_game(api)["id"]
+        assert model.is_waiting.wait(POLL_TIMEOUT_SECONDS)  # for Black's move: White's is stored
+
+    with app_client(database, settings=fast_settings(game_worker_enabled=False)) as api:
+        game = read_game(api, game_id)
+
+    assert game["status"] == "running"
+    assert [turn["move_san"] for turn in game["turns"]] == ["f3"]
 
 
 def test_a_game_left_running_by_a_dead_process_is_aborted_when_the_app_starts(

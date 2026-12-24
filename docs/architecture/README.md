@@ -602,8 +602,8 @@ Rules it keeps:
   start. While the Game could break the Experiment's or the global cap, nothing is claimed and the
   reason is logged once. The running Game is never interrupted. The Game runner job then also asks for a
   10-minute pause (`GameQueue.pause_runner`), so no execution starts at every poll of a held queue.
-- **Clean shutdown**: the lifespan cancels the worker task. A Game being played is left `running` with
-  its Turns so far.
+- **Clean shutdown**: the lifespan cancels the anyio scope the worker runs in (#368), so a worker that is
+  taking its lock gives it back. A Game being played is left `running` with its Turns so far.
 - **Stale-Game sweep (#68)**: each time it gets the worker lock, before any claim, it calls `sweep()`, which
   asks the lifecycle to close every Game still `running` (`GameLifecycle.sweep_orphaned`; ADR-0016
   amendment). The decision

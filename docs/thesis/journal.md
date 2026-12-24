@@ -408,7 +408,8 @@ of the task. anyio shields a running thread from its own cancellations, and only
 machine. The log showed the worker polling twenty times a second and never claiming, so it was not slow; it was waiting for a
 lock. The test before had closed its app within a few milliseconds.
 
-**AI-assisted development notes:** found while checking #348; the fix was written test first by Opus 5.6.
+**AI-assisted development notes:** found while checking #348; the fix was written test first by Opus 5.6. The standards review
+found no MUST rule broken.
 
 ---
 
