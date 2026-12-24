@@ -348,10 +348,12 @@ describe('stepping', () => {
     const above = carried().parentElement
     if (above === null) throw new Error('The carried block stands on its own')
     above.scrollTop = 40
+    carried().scrollTop = 30
 
     await user.click(screen.getByRole('button', { name: 'Next' }))
 
     expect(above.scrollTop).toBe(0)
+    expect(carried().scrollTop).toBe(0)
   })
 
   // A disabled button would drop the focus to the page at the ends; the buttons say they are

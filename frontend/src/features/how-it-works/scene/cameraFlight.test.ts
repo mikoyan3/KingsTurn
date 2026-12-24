@@ -16,12 +16,16 @@ function restingAt(whole: WholeId): CameraFlight {
   return new CameraFlight(FRAMINGS.closed(whole))
 }
 
-/** Where the camera stands at `clock`, as a frame of the scene finds it. */
-function positionAt(flight: CameraFlight, clock: number): THREE.Vector3 {
+/** Where the camera stands at `clock`, as a frame of the scene finds it, and how far away. */
+function frameAt(flight: CameraFlight, clock: number) {
   const camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, WINDOW.width / WINDOW.height)
   flight.land(clock)
-  flight.place(camera, { ...MOMENT, clock })
-  return camera.position.clone()
+  const { distance } = flight.place(camera, { ...MOMENT, clock })
+  return { position: camera.position.clone(), distance }
+}
+
+function positionAt(flight: CameraFlight, clock: number): THREE.Vector3 {
+  return frameAt(flight, clock).position
 }
 
 /** A camera on its way from the Bishop to the Queen since second 0: it flies from 0.8 to 4.0. */
@@ -56,7 +60,7 @@ describe('the camera on Next', () => {
     const pressed = positionAt(flight, 2.4)
 
     // Half a second later, well inside the 0.8 s a flight from rest waits.
-    expect(positionAt(flight, 2.9).distanceTo(pressed)).toBeGreaterThan(0.1)
+    expect(positionAt(flight, 2.9).distanceTo(pressed)).toBeGreaterThan(0.01)
   })
 
   it('arrives when a flight from rest would', () => {
@@ -68,6 +72,58 @@ describe('the camera on Next', () => {
     const there = positionAt(restingAt('tools'), 0)
     expect(positionAt(flight, 6.3).distanceTo(there)).toBeGreaterThan(0.001)
     expect(positionAt(flight, 6.4).distanceTo(there)).toBeCloseTo(0, 6)
+  })
+})
+
+describe('the camera when Next is pressed again and again', () => {
+  /** Eight presses, `apart` seconds from one to the next, the first at second 0. */
+  const PRESSES = 8
+
+  it('flies as after one press while the presses stay within one piece', () => {
+    const once = onItsWay()
+    const again = onItsWay()
+
+    for (let tenth = 0; tenth <= 45; tenth++) {
+      const clock = tenth / 10
+      const press = tenth / 5
+      if (Number.isInteger(press) && press > 0 && press < PRESSES)
+        again.flyTo(FRAMINGS.closed('model'), 'travel', clock)
+      expect(positionAt(again, clock).distanceTo(positionAt(once, clock))).toBeCloseTo(0, 6)
+    }
+    expect(again.ends).toBe(-Infinity)
+  })
+
+  // Every 0.5 s the camera never gets past its wait; every 1.5 s it is in the air at each press.
+  it.each([0.5, 1.5])(
+    'never jumps and rises no higher than one flight, %s s apart across pieces',
+    (apart) => {
+      const flight = onItsWay()
+      /** The farthest one flight goes: the farther of the two framings and its rise of 12%. */
+      const highest = frameAt(restingAt('model'), 0).distance * 1.12
+
+      for (let tenth = 0; tenth <= PRESSES * apart * 10 + 50; tenth++) {
+        const clock = tenth / 10
+        const press = tenth / (apart * 10)
+        if (Number.isInteger(press) && press > 0 && press < PRESSES) {
+          const before = positionAt(flight, clock)
+          flight.flyTo(FRAMINGS.closed(press % 2 === 0 ? 'model' : 'tools'), 'travel', clock)
+          expect(positionAt(flight, clock).distanceTo(before)).toBeCloseTo(0, 6)
+        }
+        expect(frameAt(flight, clock).distance).toBeLessThanOrEqual(highest)
+      }
+    },
+  )
+
+  it('waits again when Next comes before it has taken off', () => {
+    const flight = onItsWay()
+    positionAt(flight, 0.4)
+
+    flight.flyTo(FRAMINGS.closed('tools'), 'travel', 0.4)
+
+    const rest = positionAt(restingAt('setup'), 0)
+    expect(positionAt(flight, 1.2).distanceTo(rest)).toBeCloseTo(0, 6)
+    const there = positionAt(restingAt('tools'), 0)
+    expect(positionAt(flight, 4.4).distanceTo(there)).toBeCloseTo(0, 6)
   })
 })
 

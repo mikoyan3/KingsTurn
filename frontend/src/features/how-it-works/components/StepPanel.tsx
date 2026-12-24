@@ -35,10 +35,11 @@ export function StepPanel({
   const words = STEP_WORDS[step.id]
   // Reduced motion shows every step at once in its final state (design 11.4).
   const animate = how === 'travel' && !reducedMotion
-  // A new step is read from its title, wherever the one before was scrolled to.
+  // A new step is read from its top, wherever the one before was scrolled to.
   const aboveNote = useRef<HTMLDivElement>(null)
+  const carried = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    if (aboveNote.current !== null) aboveNote.current.scrollTop = 0
+    for (const box of [aboveNote.current, carried.current]) if (box !== null) box.scrollTop = 0
   }, [step.id])
   return (
     <section
@@ -73,6 +74,7 @@ export function StepPanel({
           {UI.panel.carries}
         </h3>
         <div
+          ref={carried}
           role="group"
           aria-labelledby={carriesId}
           className="flex min-h-15 shrink-1000 flex-col gap-2 overflow-y-auto"

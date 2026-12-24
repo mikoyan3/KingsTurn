@@ -64,11 +64,25 @@ function poseOf(framing: Framing, size: Size, free: Insets): Pose {
   }
 }
 
+/** Whether two framings put the camera in the same place, seen the same way. */
+function sameFraming(one: Framing, other: Framing): boolean {
+  return (
+    one.target.x === other.target.x &&
+    one.target.y === other.target.y &&
+    one.target.z === other.target.z &&
+    one.box.width === other.box.width &&
+    one.box.height === other.box.height &&
+    one.azimuth === other.azimuth &&
+    one.polar === other.polar
+  )
+}
+
 /** A flight from one framing to another. */
 interface Flight extends Tween<Framing> {
   /**
    * How much farther away than its first framing the camera was when it set off: the rise of the
    * flight it came out of. It falls away on the way, so that the camera does not jump (design 5).
+   * The flight's own rise only adds what is missing up to it, so presses never stack up rises.
    */
   lift: number
 }
@@ -91,11 +105,13 @@ export class CameraFlight {
 
   /**
    * Sends the camera to `to`: at once, or by a flight. One already under way is not finished first:
-   * the camera flies on from where it is (design 5).
+   * the camera flies on from where it is (design 5), and Next towards the framing it is already on
+   * its way to changes nothing. A flight still waiting to take off counts as a camera at rest.
    */
   flyTo(to: Framing, how: How, clock: number): void {
+    if (how === 'travel' && this.flight !== null && sameFraming(this.flight.to, to)) return
     const from = this.framingAt(clock)
-    const flying = this.flight !== null
+    const flying = this.flight !== null && clock >= this.flight.start
     const samePlace =
       Math.hypot(
         from.target.x - to.target.x,
@@ -168,11 +184,12 @@ export class CameraFlight {
     // Half-way it rises away, like a crane (design 10.3).
     const t = progress(this.flight, seconds)
     const crane = CRANE_RISE * Math.min(from.distance, to.distance) * 4 * t * (1 - t)
+    const rise = Math.max(crane, this.flight.lift * (1 - eased))
     return {
       target: from.target.lerp(to.target, eased),
       azimuth: from.azimuth + shortestTurn(from.azimuth, to.azimuth) * eased,
       polar: between(from.polar, to.polar, eased),
-      distance: between(from.distance, to.distance, eased) + crane + this.flight.lift * (1 - eased),
+      distance: between(from.distance, to.distance, eased) + rise,
     }
   }
 
