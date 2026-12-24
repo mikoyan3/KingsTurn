@@ -16,11 +16,20 @@ has its own repository, so it is never held.
 import threading
 from collections.abc import Callable, Iterator
 from typing import Any
-from uuid import uuid4
 
 import pytest
 
-from app_client import HARNESS_DRAFT_FIELDS, AppClient, app_client, post_game, wait_until_over
+from app_client import (
+    UNKNOWN_ID,
+    AppClient,
+    app_client,
+    draft_from,
+    game_between,
+    post_game,
+    stop_after_current,
+    versions,
+    wait_until_over,
+)
 from fakes import FakeModelClient, FakeReferee, submit_move
 from kingsturn.adapters.http.dependencies import (
     configuration_repository,
@@ -77,7 +86,7 @@ def api(database: Database, model: FakeModelClient) -> Iterator[AppClient]:
     seed_slice_one(database)
     with app_client(database, model, referee=FakeReferee(FOOLS_MATE_LINES)) as client:
         # A stopped queue is still polled, so the worker polls without playing a Game.
-        assert client.post("/api/queue/stop-after-current").status_code == 200
+        stop_after_current(client)
         yield client
 
 
@@ -120,14 +129,7 @@ def test_the_worker_keeps_polling_while_a_game_is_being_queued(
     response = assert_worker_polls_while_held(
         api,
         held,
-        lambda client: client.post(
-            "/api/games",
-            json={
-                "experiment_id": experiment["id"],
-                "white_agent_id": white,
-                "black_agent_id": black,
-            },
-        ),
+        lambda client: client.post("/api/games", json=game_between(white, black, experiment["id"])),
     )
 
     assert response.status_code == 201, response.text
@@ -136,26 +138,18 @@ def test_the_worker_keeps_polling_while_a_game_is_being_queued(
 def test_the_worker_keeps_polling_while_a_harness_version_is_being_created(
     api: AppClient, database: Database
 ) -> None:
-    [v1, _] = api.get("/api/harness-versions").json()
+    [v1, _] = versions(api)
     held = gate(
         api,
         harness_version_repository,
         SqlConfigurationRepository(database),
         "get_harness_version",
     )
-    draft = {field: v1[field] for field in HARNESS_DRAFT_FIELDS}
-
     response = assert_worker_polls_while_held(
         api,
         held,
         lambda client: client.post(
-            "/api/harness-versions",
-            json={
-                **draft,
-                "name": "native-bare-v3",
-                "based_on_id": v1["id"],
-                "change_note": "A copy, made while the worker plays.",
-            },
+            "/api/harness-versions", json=draft_from(v1, name="native-bare-v3")
         ),
     )
 
@@ -169,7 +163,7 @@ def test_the_worker_keeps_polling_while_an_evaluation_request_looks_up_its_game(
     held = gate(api, game_repository, SqlGameRepository(database), "game_status")
 
     response = assert_worker_polls_while_held(
-        api, held, lambda client: client.post(f"/api/games/{uuid4()}/evaluations")
+        api, held, lambda client: client.post(f"/api/games/{UNKNOWN_ID}/evaluations")
     )
 
     assert response.status_code == 404, response.text

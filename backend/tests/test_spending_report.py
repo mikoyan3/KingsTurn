@@ -11,8 +11,8 @@ from decimal import Decimal
 from uuid import UUID, uuid4
 
 from game_seats import in_memory_seats
+from in_memory_configuration import InMemoryConfiguration
 from kingsturn.application.ports.experiments import GameSummary
-from kingsturn.application.ports.games import ExperimentReadModel
 from kingsturn.application.ports.spending import CostTally
 from kingsturn.application.spending_report import experiment_cost
 from kingsturn.domain.games import GameStatus
@@ -47,11 +47,6 @@ def game(game_id: UUID, status: GameStatus) -> GameSummary:
     )
 
 
-class Configuration:
-    def get_experiment(self, experiment_id: UUID) -> ExperimentReadModel | None:
-        return ExperimentReadModel(id=experiment_id, name="E", agents=(WHITE, BLACK))
-
-
 class Experiments:
     def list_games(self, experiment_id: UUID) -> list[GameSummary] | None:
         return [
@@ -72,7 +67,7 @@ class Spend:
 
 def test_agent_game_and_total_rows_are_folded_from_one_tally() -> None:
     cost = experiment_cost(
-        Configuration(),  # type: ignore[arg-type]  # fakes only the one read the fold uses
+        InMemoryConfiguration(),
         Experiments(),  # type: ignore[arg-type]  # fakes only the one read the fold uses
         Spend(),  # type: ignore[arg-type]  # fakes only the one read the fold uses
         SEATS.experiment_id,
