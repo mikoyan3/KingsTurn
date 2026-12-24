@@ -244,7 +244,8 @@ class ModelCallRow(Base):
     reasoning_tokens: Mapped[int] = mapped_column(Integer)
     latency_ms: Mapped[int] = mapped_column(Integer)
     retries: Mapped[int] = mapped_column(Integer)
-    finish_reason: Mapped[str | None] = mapped_column(String(32))
+    # From the Provider, so of any length (#354).
+    finish_reason: Mapped[str | None] = mapped_column(Text)
     # NUL characters (Postgres text rejects them) were replaced by U+2400 before storage (ADR-0017).
     nul_replaced: Mapped[bool] = mapped_column(server_default=false())
     # USD from token counts x Price table; both NULL if the Model had no price (#67).
@@ -260,8 +261,9 @@ class ToolCallRow(Base):
     turn_id: Mapped[UUID] = mapped_column(ForeignKey("turns.id"))
     sequence: Mapped[int] = mapped_column(Integer)
     model_call_sequence: Mapped[int] = mapped_column(Integer)
-    call_id: Mapped[str] = mapped_column(String(200))
-    name: Mapped[str] = mapped_column(String(200))
+    # From the Model and its Provider, so of any length (#354).
+    call_id: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)
     arguments: Mapped[str] = mapped_column(Text)
     result: Mapped[str] = mapped_column(Text)
     # A ToolCallValidity value.

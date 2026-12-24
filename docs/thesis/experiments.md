@@ -731,6 +731,10 @@ forfeited Turn loses the Game (ADR-0010):
 | `MalformedResponse` (a `ModelRequestRejected`) | 200 whose body is not a well-formed completion; raw body kept | decided by the Agent loop (#18) |
 | any other exception (#54) | a KingsTurn bug, an MCP tool-server fault, an unrenderable Turn message template | nobody: `internal_error` event, Game aborted — unless the Turn was already decided: an accepted move stands (#58), and since #370 a Forfeit does too |
 
+Since #354 a tool call's name and id and the finish reason are stored at any length. Before, a name or an id of more than 200
+characters or a finish reason of more than 32 could not be stored, so the Turn's trace was lost and the Game aborted; now an
+overlong name is an unknown Tool like any other, a Malformed tool call. None was ever seen in a Game.
+
 A read timeout is marked `possibly_billed`: the Provider may have run the request, so its tokens may be
 missing from the cost totals. The failed attempts before the final failure of an aborted call are kept
 too, from 2026-12-07 on (see "Earlier attempts of an aborted model call" below).
