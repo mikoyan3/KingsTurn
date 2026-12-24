@@ -45,6 +45,7 @@ forever would hang the Game.
 - Exception (#58): if the Turn's move was already accepted when the error is raised (e.g. the MCP tool
   session fails to close), the move stands and the Game plays on; the error is still logged and stored
   as an `internal_error` event on that Turn. The Agent did its part, so its Turn is not thrown away.
+  Since #370 a Forfeit that was already decided stands in the same way.
 
 ## Alternatives considered
 

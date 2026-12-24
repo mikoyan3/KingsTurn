@@ -107,14 +107,17 @@ async def play_turn(
             await _Turn(agent, record, session, model_client, price_table, on_progress, seed).run()
     except Exception as error:
         event = InfrastructureEvent.internal_error(error)
-        if record.outcome != TurnOutcome.MOVE:
+        if record.outcome is None:
             logger.exception("Turn %d (%s) aborted by an internal error", record.ply, record.color)
             record.abort(event)
             return record
-        # The move was already accepted (e.g. the tool session failed to close): the Agent did
-        # its part, so the move stands and the failure is only recorded (#58).
+        # The Turn was already decided (e.g. the tool session failed to close): an accepted move
+        # (#58) or a Forfeit (#370) stands, and the failure is only recorded.
         logger.exception(
-            "Turn %d (%s) kept its move despite an internal error", record.ply, record.color
+            "Turn %d (%s) kept its outcome (%s) despite an internal error",
+            record.ply,
+            record.color,
+            record.outcome,
         )
         record.infrastructure_events.append(event)
     return record
