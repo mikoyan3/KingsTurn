@@ -26,7 +26,7 @@ from kingsturn.domain.chess_rules import (
     read_move,
     replay,
 )
-from tool_turns import position
+from known_games import position
 
 PGN_FIXTURES = Path(__file__).parent / "fixtures" / "pgn"
 

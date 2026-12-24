@@ -11,7 +11,7 @@ from collections.abc import Iterator, Sequence
 import pytest
 
 from app_client import AppClient, app_client, draft_from, start_game, versions
-from fakes import FakeModelClient, Reply, submit_move, tool_call
+from fakes import FakeModelClient, Reply, submit_move, tool_call, tool_call_block
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.seed import seed_slice_one
 from known_games import FOOLS_MATE
@@ -105,8 +105,8 @@ def test_a_game_is_played_with_tools_chosen_one_by_one(
 
 
 def text_block(name: str, arguments: str) -> Reply:
-    """A reply holding one tool call block, unclosed as a Provider honouring the stop returns it."""
-    return Reply(content=f'<tool_call>\n{{"name": "{name}", "arguments": {arguments}}}\n')
+    """A reply holding one tool call block and nothing else."""
+    return Reply(content=tool_call_block(name, arguments))
 
 
 BROKEN_BLOCK = Reply(content='<tool_call>\n{"name": "submit_move", "arguments": {"move": \n')
@@ -165,10 +165,7 @@ def test_under_the_text_protocol_the_reply_text_is_the_words_before_the_block(
     reply text (#210). A reply that is only a block has none."""
     add_test_experiment(api, "text-bare-words-test", protocol="text")
     fake.add(
-        Reply(
-            content='The f-pawn first.\n<tool_call>\n{"name": "submit_move", "arguments": '
-            '{"move": "f3"}}\n'
-        ),
+        Reply(content="The f-pawn first.\n" + tool_call_block("submit_move", '{"move": "f3"}')),
         *(text_block("submit_move", f'{{"move": "{move}"}}') for move in FOOLS_MATE[1:]),
     )
 

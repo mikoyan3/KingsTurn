@@ -7,6 +7,7 @@ A retried model call and a failed database health check each leave exactly one W
 import json
 import logging
 import logging.config
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
@@ -64,22 +65,28 @@ def test_an_unsafe_incoming_request_id_is_replaced() -> None:
 
     response = client.get("/api/health", headers={"X-Request-ID": 'x"\n{evil}' * 20})
 
-    assert response.headers["x-request-id"].isalnum()
+    assert re.fullmatch(r"[0-9a-f]{32}", response.headers["x-request-id"])
 
 
 # --- database health -----------------------------------------------------------------------------
 
 
-def test_a_database_health_failure_logs_one_warning_with_the_request_id(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
+def check_refusing_database() -> str:
+    """Ask for the health of a database that refuses the connection; returns the status served."""
     # Port 1 refuses at once, so the check fails without waiting for the connect timeout.
     refusing = Database(f"postgresql+psycopg://kingsturn:{PASSWORD}@127.0.0.1:1/none")
     client = TestClient(create_app(Settings(), AppDependencies(database=refusing)))
-
     response = client.get("/api/health/database", headers={"X-Request-ID": "health-1"})
+    status: str = response.json()["status"]
+    return status
 
-    assert response.json()["status"] == "unreachable"
+
+def test_a_database_health_failure_logs_one_warning_with_the_request_id(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    status = check_refusing_database()
+
+    assert status == "unreachable"
     [record] = warnings_from_kingsturn(caplog)
     line = as_json(record)
     assert line["level"] == "WARNING"
@@ -87,16 +94,20 @@ def test_a_database_health_failure_logs_one_warning_with_the_request_id(
     assert line["message"] == "Database health check failed"
     assert line["database"] == "postgresql+psycopg://kingsturn:***@127.0.0.1:1/none"
     assert "OperationalError" in line["exc_info"]
-    assert PASSWORD not in json.dumps(line)
+
+
+def test_a_database_health_failure_logs_no_password(caplog: pytest.LogCaptureFixture) -> None:
+    check_refusing_database()
+
+    [_] = warnings_from_kingsturn(caplog)
+    assert PASSWORD not in json.dumps([as_json(record) for record in caplog.records])
 
 
 # --- model-call retries --------------------------------------------------------------------------
 
 
-@pytest.mark.anyio
-async def test_a_retried_model_call_logs_one_warning_with_the_request_id(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
+async def call_a_model_that_is_rate_limited_once() -> None:
+    """One Foundry call, refused with HTTP 429 and then answered, under the ID ``game-7``."""
     answers = iter(
         [
             httpx.Response(429, headers={"retry-after": "2"}, json={"error": "slow down"}),
@@ -124,13 +135,27 @@ async def test_a_retried_model_call_logs_one_warning_with_the_request_id(
     with bound_request_id("game-7"):
         await client.complete(request)
 
+
+@pytest.mark.anyio
+async def test_a_retried_model_call_logs_one_warning_with_the_request_id(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    await call_a_model_that_is_rate_limited_once()
+
     [record] = warnings_from_kingsturn(caplog)
     line = as_json(record)
     assert line["request_id"] == "game-7"
     assert line["message"] == "Model call failed; retrying"
     assert (line["model"], line["attempt"], line["status_code"]) == ("gpt-4.1-mini", 1, 429)
     assert line["sleep_seconds"] == 2.0
-    assert "test-key" not in json.dumps(line)
+
+
+@pytest.mark.anyio
+async def test_a_retried_model_call_logs_no_api_key(caplog: pytest.LogCaptureFixture) -> None:
+    await call_a_model_that_is_rate_limited_once()
+
+    [_] = warnings_from_kingsturn(caplog)
+    assert "test-key" not in json.dumps([as_json(record) for record in caplog.records])
 
 
 def test_log_lines_outside_a_request_have_no_request_id() -> None:

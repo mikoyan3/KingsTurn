@@ -8,15 +8,25 @@ from kingsturn.application.ports.model_client import ModelRequest, UserMessage
 pytestmark = pytest.mark.anyio
 
 REQUEST = ModelRequest(model="fake", messages=(UserMessage("Your move."),))
+SECOND_REQUEST = ModelRequest(model="fake", messages=(UserMessage("Your move again."),))
 
 
 async def test_requests_are_recorded_in_order() -> None:
     fake = FakeModelClient([Reply(content="a"), Reply(content="b")])
 
     await fake.complete(REQUEST)
-    await fake.complete(REQUEST)
+    await fake.complete(SECOND_REQUEST)
 
-    assert fake.requests == [REQUEST, REQUEST]
+    assert fake.requests == [REQUEST, SECOND_REQUEST]
+
+
+async def test_each_call_takes_the_next_item_of_the_script() -> None:
+    fake = FakeModelClient([Reply(content="a"), Reply(content="b")])
+
+    first = await fake.complete(REQUEST)
+    second = await fake.complete(REQUEST)
+
+    assert (first.content, second.content) == ("a", "b")
     assert fake.remaining == 0
 
 

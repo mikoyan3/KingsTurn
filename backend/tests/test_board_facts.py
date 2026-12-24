@@ -9,7 +9,7 @@ import chess
 from game_seats import START
 from kingsturn.domain.board_facts import Attacker, attackers, material, occurrences
 from kingsturn.domain.sides import color_name, side_name
-from tool_turns import position
+from known_games import position
 
 # Black has just played b7-b5 past White's c5 pawn; White's e2 knight is pinned by the e8 rook.
 PIN_AND_EN_PASSANT = "4r1k1/8/8/1pP5/8/8/4N3/4K3 w - b6 0 1"

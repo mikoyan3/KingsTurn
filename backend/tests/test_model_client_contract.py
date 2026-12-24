@@ -15,9 +15,11 @@ import pytest
 from fakes import FakeModelClient, Reply, rate_limited, tool_call, unavailable_after
 from kingsturn.adapters.providers.foundry import FoundryModelClient
 from kingsturn.application.ports.model_client import (
+    AssistantMessage,
     ModelClient,
     ModelRequest,
     ProviderUnavailable,
+    ToolCall,
     UserMessage,
 )
 
@@ -130,7 +132,8 @@ async def test_a_text_reply_comes_back_with_raw_data_and_usage(scenarios: Scenar
     assert response.content == "I play e4."
     assert response.tool_calls == ()
     assert json.loads(response.raw_request)["model"] == MODEL
-    assert response.raw_response
+    [choice] = json.loads(response.raw_response)["choices"]
+    assert choice["message"]["content"] == "I play e4."
     assert response.usage.input_tokens > 0
     assert response.retries == 0
     assert response.transient_failures == ()
@@ -141,16 +144,21 @@ async def test_a_tool_call_comes_back_with_id_name_and_raw_arguments(scenarios: 
 
     [call] = response.tool_calls
     assert (call.name, call.arguments) == ("submit_move", '{"move": "e4"}')
-    assert call.id
+    assert call.id == "call_1"
     assert response.finish_reason == "tool_calls"
 
 
-async def test_the_reply_becomes_the_message_to_append(scenarios: Scenarios) -> None:
+async def test_a_text_reply_becomes_the_message_to_append(scenarios: Scenarios) -> None:
+    response = await scenarios.text_reply("I play e4.").complete(REQUEST)
+
+    assert response.as_message() == AssistantMessage("I play e4.")
+
+
+async def test_a_tool_call_reply_becomes_the_message_to_append(scenarios: Scenarios) -> None:
     response = await scenarios.tool_call("submit_move", '{"move": "e4"}').complete(REQUEST)
 
-    message = response.as_message()
-    assert message.tool_calls == response.tool_calls
-    assert message.content == response.content
+    call = ToolCall(id="call_1", name="submit_move", arguments='{"move": "e4"}')
+    assert response.as_message() == AssistantMessage(content=None, tool_calls=(call,))
 
 
 async def test_an_unavailable_provider_raises_provider_unavailable(scenarios: Scenarios) -> None:

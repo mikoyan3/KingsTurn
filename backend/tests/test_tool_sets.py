@@ -12,7 +12,8 @@ from game_seats import START
 from kingsturn.adapters.mcp.server import McpToolServer
 from kingsturn.domain.tools import TOOL_ORDER
 from kingsturn.domain.turns import ToolCallValidity
-from tool_turns import CALCULATE_V1, call_tool, offered_functions, position
+from known_games import position
+from tool_turns import CALCULATE_V1, call_tool, offered_functions
 
 # --- Observe -----------------------------------------------------------------------------------
 
