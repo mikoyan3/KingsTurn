@@ -13,9 +13,10 @@ that. The worker lock enforces it. A worker without the lock neither sweeps nor 
 A finished Game is then evaluated by the Referee (#125), when the worker has one, before the next
 Game is claimed: Evaluations are made one at a time, like Games.
 
-Stopping: cancel the task running ``run_forever``. A Game being played is not touched on the way
-out (its Turns so far stay stored, its status stays ``running``); the next worker's start-up sweep
-(#68, ``GameLifecycle.sweep_orphaned``) aborts or finishes it.
+Stopping: cancel an anyio scope around ``run_forever``, not its task: only then does the worker wait
+for a thread it has started, and give back the worker lock (#368). A Game being played is not
+touched on the way out (its Turns so far stay stored, its status stays ``running``); the next
+worker's start-up sweep (#68, ``GameLifecycle.sweep_orphaned``) aborts or finishes it.
 """
 
 import logging

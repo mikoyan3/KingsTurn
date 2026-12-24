@@ -1,10 +1,10 @@
 """ASGI entry point: ``uvicorn kingsturn.main:app``."""
 
 import asyncio
-import contextlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import anyio
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -23,6 +23,7 @@ from kingsturn.adapters.http import (
     tool_sets,
 )
 from kingsturn.adapters.http.problems import install_problem_details
+from kingsturn.application.game_worker import GameWorker
 from kingsturn.composition import (
     AppDependencies,
     SqlRepositories,
@@ -98,15 +99,22 @@ async def _hosting_the_worker(
     worker = (
         game_worker(settings, dependencies, repositories) if settings.game_worker_enabled else None
     )
-    task = asyncio.create_task(worker.run_forever()) if worker else None
+    running = anyio.CancelScope()
+    task = asyncio.create_task(_run_in(running, worker)) if worker else None
     try:
         yield
     finally:
         if task is not None:
-            task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await task
+            # The scope, not the task: ``task.cancel()`` does not wait for the thread that is taking
+            # the worker lock, which would then be taken after the worker released it (#368).
+            running.cancel()
+            await task
         await dependencies.aclose()
+
+
+async def _run_in(scope: anyio.CancelScope, worker: GameWorker) -> None:
+    with scope:
+        await worker.run_forever()
 
 
 def _hand_to_routes(
