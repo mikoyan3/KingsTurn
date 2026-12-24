@@ -6,7 +6,14 @@ import { modelName } from '@/shared/lib/modelNames.ts'
 import { Button } from '@/shared/ui/button.tsx'
 import type { EvaluationSet } from '../api/evaluations.ts'
 import type { Game } from '../api/game.ts'
-import { agentColour, agentsBy, sideShortName, winningSide, type Side } from '../turnFacts.ts'
+import {
+  agentColour,
+  agentsBy,
+  colourName,
+  sideShortName,
+  winningSide,
+  type Side,
+} from '../turnFacts.ts'
 import { moveNumber } from '../replay.ts'
 import { comparePlay, turningPoint, type JudgedMove } from '../verdict.ts'
 
@@ -144,20 +151,26 @@ function Accuracies({ totals }: Readonly<{ totals: EvaluationSet['totals'] }>) {
   const play = comparePlay(totals)
   const first: Side = play.kind === 'better' ? play.side : 'white'
   const second: Side = first === 'white' ? 'black' : 'white'
-  const a = wholeNumber(totals[first].accuracy)
-  const b = wholeNumber(totals[second].accuracy)
+  const firstAccuracy = wholeNumber(totals[first].accuracy)
+  const secondAccuracy = wholeNumber(totals[second].accuracy)
   const percent = (value: number | null) => (value === null ? '–' : `${String(value)}%`)
   return (
     <p className="mt-0.5 text-sm tabular-nums">
       <span aria-hidden="true">
-        <CountedPercent value={a} /> accuracy against <CountedPercent value={b} />
+        <CountedPercent value={firstAccuracy} /> accuracy against{' '}
+        <CountedPercent value={secondAccuracy} />
       </span>
-      <span className="sr-only">{`${percent(a)} accuracy against ${percent(b)}`}</span>
+      <span className="sr-only">
+        {`${percent(firstAccuracy)} accuracy against ${percent(secondAccuracy)}`}
+      </span>
     </p>
   )
 }
 
-/** How long the Accuracies take to count up from 0: Final mix's 1000ms (review row T11, #263). */
+/**
+ * How long the Accuracies take to count up from 0: Final mix's 1000ms (Final mix comparison row
+ * T11, #263).
+ */
 const ACCURACY_COUNT_MS = 1000
 
 const wholeNumber = (accuracy: number | null): number | null =>
@@ -203,7 +216,7 @@ function player(game: Game, side: Side): string {
   const { agent, opponent } = agentsBy(game, side)
   const name = modelName(agent)
   if (agent.model !== opponent.model) return name
-  return `${name} (${side === 'white' ? 'White' : 'Black'})`
+  return `${name} (${colourName(side)})`
 }
 
 const NO_JUDGED_MOVE = {

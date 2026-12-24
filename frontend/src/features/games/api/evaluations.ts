@@ -6,7 +6,6 @@ import {
   zEvaluationSetResponse,
   zPositionEvaluationResponse,
   type MoveClass,
-  type TotalsResponse,
 } from '@/shared/api/contract.ts'
 
 /**
@@ -43,7 +42,6 @@ const zEvaluationSet = zEvaluationSetResponse.extend({ moves: z.array(zEvaluated
 const zEvaluationSets = z.array(zEvaluationSet).readonly()
 
 export type EvaluationSet = z.infer<typeof zEvaluationSet>
-export type MoveQualityTotals = TotalsResponse
 export type { MoveClass }
 
 function fetchEvaluationSets(

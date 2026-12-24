@@ -1,19 +1,17 @@
 import { Fragment, type ReactElement } from 'react'
-import type { MoveClass } from '../api/evaluations.ts'
 import { Term } from '@/shared/components/Term.tsx'
 import { MOVE_CLASSES } from '@/shared/lib/moveClasses.ts'
-
-/** The marked classes, best first; Good has no symbol to explain. */
-const MARKED: readonly MoveClass[] = ['great', 'best', 'inaccuracy', 'mistake', 'blunder']
+import { MARKED_CLASSES } from '../markedClasses.ts'
 
 /**
- * Final mix's key under the drawer's moves (G15, #255): "!! great, ★ best, ?! inaccurate, …". A word
- * that replaces its class's name ("inaccurate" for Inaccuracy) is a `Term` naming the class (§33.3).
+ * Final mix's key under the drawer's moves (Final mix comparison row G15, #255): "!! great, ★ best,
+ * ?! inaccurate, …". A word that replaces its class's name ("inaccurate" for Inaccuracy) is a `Term`
+ * naming the class (research design §33.3).
  */
 export function MoveClassKey(): ReactElement {
   return (
     <p className="text-xs text-muted-foreground">
-      {MARKED.map((moveClass, position) => {
+      {MARKED_CLASSES.map((moveClass, position) => {
         const { symbol, name, word } = MOVE_CLASSES[moveClass]
         return (
           <Fragment key={moveClass}>

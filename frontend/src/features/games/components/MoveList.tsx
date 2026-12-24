@@ -15,13 +15,13 @@ export function MoveList({
   moves,
   selected,
   onSelect,
-  classes = new Map(),
+  classes,
 }: Readonly<{
   moves: readonly ReplayedMove[]
   selected: number
   onSelect: (index: number) => void
   /** The class of each judged move, by ply. */
-  classes?: ReadonlyMap<number, MoveClass>
+  classes: ReadonlyMap<number, MoveClass>
 }>): ReactElement {
   return (
     <ol aria-label="Moves" className="grid grid-cols-[34px_1fr_1fr] gap-1">

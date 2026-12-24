@@ -17,7 +17,7 @@ import {
 } from './playback.ts'
 
 /** The Game viewer's paced playback (#209) and the ways to steer it. */
-export interface PlaybackControls {
+export interface PlaybackController {
   readonly playback: Playback
   /** Stored Turns not shown complete yet; 0 once caught up. */
   readonly behind: number
@@ -39,13 +39,13 @@ const hasReason = (turn: Turn): boolean => turnWords(turn).length > 0
  * Plays `turns` one at a time on a timer, pacing only the viewer: polling and the Game are not
  * touched. A live Game opens at its newest Turn and plays on as Turns arrive; a finished one opens
  * at its end, paused. With `arrowKeys`, ← / → step from anywhere on the screen, except while
- * typing in a field.
+ * typing in a field. One hook, though long: the timer and every control change the one state.
  */
 export function usePlayback(
   turns: readonly Turn[],
   live: boolean,
   { arrowKeys = true }: Readonly<{ arrowKeys?: boolean }> = {},
-): PlaybackControls {
+): PlaybackController {
   const [state, setState] = useState(() => openPlayback(turns.length, live))
   // A Game that can no longer change stops at its end; Play then replays it from the start.
   const settle = (current: Playback): Playback => {
@@ -71,7 +71,7 @@ export function usePlayback(
     }
   }, [state, due])
 
-  const controls: PlaybackControls = {
+  const controls: PlaybackController = {
     playback,
     behind: turnsBehind(playback, turns.length),
     togglePlay: () => {
@@ -95,22 +95,31 @@ export function usePlayback(
     },
   }
 
+  useArrowKeySteps(arrowKeys, turns.length, controls.step)
+
+  return controls
+}
+
+/** While `enabled`, ← / → anywhere on the screen step through the stored Turns. */
+function useArrowKeySteps(
+  enabled: boolean,
+  knownTurns: number,
+  step: PlaybackController['step'],
+): void {
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (event.altKey || event.ctrlKey || event.metaKey || isTextField(event.target)) return
     const by = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0
-    if (by === 0 || turns.length === 0) return
+    if (by === 0 || knownTurns === 0) return
     event.preventDefault()
-    controls.step(by)
+    step(by)
   })
   useEffect(() => {
-    if (!arrowKeys) return
+    if (!enabled) return
     window.addEventListener('keydown', onKeyDown)
     return () => {
       window.removeEventListener('keydown', onKeyDown)
     }
-  }, [arrowKeys])
-
-  return controls
+  }, [enabled])
 }
 
 function isTextField(target: EventTarget | null): boolean {

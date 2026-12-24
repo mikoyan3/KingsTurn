@@ -200,7 +200,7 @@ describe("Final mix's dock", () => {
     expect(play.textContent).toBe('')
   })
 
-  it('says how far behind the real game the viewer is', async () => {
+  it('says the viewer is live once it has caught up with a running Game', async () => {
     serveGame(running(2))
     await openGame()
 

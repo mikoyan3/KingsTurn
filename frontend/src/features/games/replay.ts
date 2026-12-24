@@ -1,4 +1,5 @@
 import { Chess, SQUARES, type Color, type PieceSymbol, type Square } from 'chess.js'
+import { z } from 'zod'
 import { unreachable } from '@/shared/lib/unreachable.ts'
 import type { CapturedPiece, SquarePair } from '@/shared/components/GameBoard.tsx'
 import type { Game, ToolCall, Turn } from './api/game.ts'
@@ -112,6 +113,10 @@ export function submittedMove(rawArguments: string): string | null {
   return stringArgument(rawArguments, 'move')
 }
 
+/** A tool call's arguments: a JSON object. The Model wrote it, so nothing in it is known. */
+const zArguments = z.record(z.string(), z.unknown())
+const zTextArgument = z.string().trim().min(1)
+
 /**
  * The string argument `name` of a tool call's raw JSON arguments, trimmed; `null` when the
  * arguments are not a JSON object with a non-blank string there. Malformed arguments are recorded
@@ -124,9 +129,8 @@ export function stringArgument(rawArguments: string, name: string): string | nul
   } catch {
     return null
   }
-  if (typeof parsed !== 'object' || parsed === null) return null
-  const value: unknown = Object.entries(parsed).find(([key]) => key === name)?.[1]
-  return typeof value === 'string' && value.trim() ? value.trim() : null
+  const value = zArguments.safeParse(parsed).data?.[name]
+  return zTextArgument.safeParse(value).data ?? null
 }
 
 const UCI = /^([a-h][1-8])([a-h][1-8])[qrbn]?$/
@@ -155,7 +159,8 @@ function placeAttempt(board: Chess, color: Color, text: string): SquarePair | nu
   if (castling?.[1]) {
     const [king, ...others] = squaresOf(board, color, 'k')
     if (!king || others.length > 0) return null
-    return { from: king, to: `${castling[1].length > 3 ? 'c' : 'g'}${king.charAt(1)}` }
+    const isQueenside = castling[1].length > 'O-O'.length
+    return { from: king, to: `${isQueenside ? 'c' : 'g'}${king.charAt(1)}` }
   }
 
   const san = SAN.exec(bare)
@@ -184,12 +189,12 @@ function squaresOf(board: Chess, color: Color, type: PieceSymbol): Square[] {
     )
 }
 
-/** `1. e4`, `1… e5`; a Turn without a move shows how it ended (`2… Forfeit`). */
 /** The move number of the Turn at `ply`: 1 for plies 1 and 2, as the move list numbers them. */
 export function moveNumber(ply: number): number {
   return Math.ceil(ply / 2)
 }
 
+/** `1. e4`, `1… e5`; a Turn without a move shows how it ended (`2… Forfeit`). */
 export function moveLabel(turn: Turn): string {
   return `${movePrefix(turn)} ${turnText(turn)}`
 }

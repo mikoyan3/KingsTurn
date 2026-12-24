@@ -1,14 +1,9 @@
 import { formatWords } from '@/shared/lib/format.ts'
+import { SUBMIT_MOVE } from '@/shared/lib/toolNames.ts'
 import type { ToolCall } from './api/game.ts'
 import { submittedMove } from './replay.ts'
 
-/**
- * The Tool that plays a move (backend `application/ports/tools.py`, `SUBMIT_MOVE`). Its `move`
- * argument is shown with the call.
- */
-const SUBMIT_MOVE = 'submit_move'
-
-const VALIDITY: Record<ToolCall['validity'], string> = {
+const VALIDITY: Readonly<Record<ToolCall['validity'], string>> = {
   valid: 'Valid',
   illegal_move: 'Illegal move',
   malformed: 'Malformed',

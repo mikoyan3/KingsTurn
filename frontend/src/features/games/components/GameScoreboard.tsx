@@ -2,12 +2,12 @@ import type { ReactElement } from 'react'
 import { CountedMatchScore, useHeadToHead, type Experiment } from '@/features/experiments'
 import {
   SCOREBOARD_SCORE_CLASS,
-  Scoreboard as TwoSides,
+  Scoreboard,
   type ScoreboardSide,
 } from '@/shared/components/Scoreboard.tsx'
 import { agentFill } from '@/shared/lib/modelColours.ts'
 import { isGameLive, type Game } from '../api/game.ts'
-import { agentsBy, gameState, type Side } from '../turnFacts.ts'
+import { agentsBy, colourName, gameState, type Side } from '../turnFacts.ts'
 import { agentName, agentSetup, modelName } from '@/shared/lib/modelNames.ts'
 
 /**
@@ -16,7 +16,7 @@ import { agentName, agentSetup, modelName } from '@/shared/lib/modelNames.ts'
  * between them the match score of the two in this Experiment, and how this Game stands. `agents`
  * are the Experiment's, once loaded: until then the Agent's own name stands in for its setup.
  */
-export function Scoreboard({
+export function GameScoreboard({
   game,
   agents,
   thinking,
@@ -29,7 +29,7 @@ export function Scoreboard({
   const side = (color: Side) =>
     agentSide(game, color, agents, thinking !== null && thinking !== color)
   return (
-    <TwoSides left={side('white')} right={side('black')}>
+    <Scoreboard left={side('white')} right={side('black')}>
       {game.white_agent.id === game.black_agent.id ? (
         // Self-play: its wins are its losses, so a score would say nothing.
         <p className="text-xs text-muted-foreground">One agent plays both sides</p>
@@ -39,7 +39,7 @@ export function Scoreboard({
       <p role="status" className="text-xs font-medium">
         {gameState(game)}
       </p>
-    </TwoSides>
+    </Scoreboard>
   )
 }
 
@@ -58,7 +58,7 @@ function agentSide(
     agentName: agentName(agent),
     model: modelName(agent),
     fill: agentFill(agent, [opponent]),
-    details: `${side === 'white' ? 'White' : 'Black'}, ${setup}`,
+    details: `${colourName(side)}, ${setup}`,
     dimmed,
   }
 }

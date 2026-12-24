@@ -9,7 +9,7 @@ import { Button, buttonVariants } from '@/shared/ui/button.tsx'
 import { isGameLive, type Game } from './api/game.ts'
 import { useGame } from './api/games.ts'
 import { PlaybackBoard } from './components/PlaybackBoard.tsx'
-import { isTurnComplete, lastShownTurn, nextThinker, type Playback } from './playback.ts'
+import { lastShownTurn, nextThinker, turnBeingPlayed, type Playback } from './playback.ts'
 import { moveLabel, replayGame } from './replay.ts'
 import { turnWords } from './steps.ts'
 import {
@@ -72,7 +72,7 @@ function Preview({ game }: Readonly<{ game: Game }>): ReactElement {
   const words = shown && turnWords(shown, asksForExplanation(game, shown.color)).at(-1)
   const over = !live && behind === 0
   useGlowLean(glowToward(over ? null : leaningColor(game, playback, behind)))
-  const turnsBehind = `${behind} ${behind === 1 ? 'turn' : 'turns'} behind the real game`
+  const behindText = `${behind} ${behind === 1 ? 'turn' : 'turns'} behind the real game`
 
   return (
     <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_min(46vh,430px)] lg:gap-[7vw]">
@@ -83,10 +83,10 @@ function Preview({ game }: Readonly<{ game: Game }>): ReactElement {
           ) : live ? (
             <>
               <span className="live-now">Live now</span>
-              {behind > 0 && ` · ${turnsBehind}`}
+              {behind > 0 && ` · ${behindText}`}
             </>
           ) : (
-            `The game is over · showing its last turns, ${turnsBehind}`
+            `The game is over · showing its last turns, ${behindText}`
           )}
         </p>
         {/* Two lines high during a Game, so the text below does not move as the Agents take turns. */}
@@ -131,7 +131,7 @@ function sideName(game: Game, color: string): string {
 }
 
 /** {@link sideName} with the deployment name in a tooltip, for the headline. */
-function Side({ game, color }: Readonly<{ game: Game; color: string }>): ReactNode {
+function HeadlineSide({ game, color }: Readonly<{ game: Game; color: string }>): ReactNode {
   return colourIfOneModel(game, color) ?? <ModelName model={agentsBy(game, color).agent} />
 }
 
@@ -146,7 +146,7 @@ function resultHeadline(game: Game): ReactNode {
       : formatWords(game.termination)
   return (
     <>
-      <Side game={game} color={winner} />
+      <HeadlineSide game={game} color={winner} />
       {` won by ${how}`}
     </>
   )
@@ -154,8 +154,8 @@ function resultHeadline(game: Game): ReactNode {
 
 /** The colour whose Agent is thinking at this point of the playback, if one is. */
 function thinkingColor(game: Game, playback: Playback, behind: number): string | null {
-  const focus = game.turns[playback.turn]
-  if (focus && !isTurnComplete(playback)) return focus.color
+  const playing = turnBeingPlayed(playback, game.turns)
+  if (playing) return playing.color
   const inProgress = behind === 0 && playback.phase.kind !== 'move' ? liveTurn(game) : null
   return inProgress?.color ?? null
 }
@@ -179,7 +179,7 @@ function liveHeadline(game: Game, playback: Playback, behind: number): ReactNode
   if (!focus) return gameState(game)
   return (
     <>
-      <Side game={game} color={focus.color} />
+      <HeadlineSide game={game} color={focus.color} />
       {focus.outcome === 'move' ? ` played ${focus.move_san}` : ' ended the game without a move'}
     </>
   )
@@ -188,7 +188,7 @@ function liveHeadline(game: Game, playback: Playback, behind: number): ReactNode
 function Thinking({ game, color }: Readonly<{ game: Game; color: string }>): ReactElement {
   return (
     <>
-      <Side game={game} color={color} />
+      <HeadlineSide game={game} color={color} />
       {' is thinking'}
     </>
   )

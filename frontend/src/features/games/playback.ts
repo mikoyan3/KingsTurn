@@ -58,6 +58,11 @@ export function isTurnComplete(playback: Playback): boolean {
   return playback.phase.kind === 'move' || playback.phase.kind === 'complete'
 }
 
+/** The Turn the playback is playing, which it has not shown complete yet. */
+export function turnBeingPlayed(playback: Playback, turns: readonly Turn[]): Turn | undefined {
+  return isTurnComplete(playback) ? undefined : turns[playback.turn]
+}
+
 /**
  * The colour about to think while a playing replay draws a Move: that of the next stored Turn.
  * `null` while paused, in any other phase, or after the last stored Turn. The glows lean toward it
@@ -178,6 +183,8 @@ export function jumpToLive(playback: Playback, knownTurns: number): Playback {
 }
 
 /** 1× → 2× → 4× → 1×. */
+const NEXT_SPEED: Readonly<Record<Speed, Speed>> = { 1: 2, 2: 4, 4: 1 }
+
 export function nextSpeed(speed: Speed): Speed {
-  return speed === 1 ? 2 : speed === 2 ? 4 : 1
+  return NEXT_SPEED[speed]
 }

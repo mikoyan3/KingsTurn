@@ -48,10 +48,13 @@ interface PointContext {
   readonly tabbablePly: number | undefined
   readonly turningPly: number | undefined
   readonly turningColour: string | undefined
-  readonly nameOf: (point: Point) => string
+  readonly nameOf: (point: DotPoint) => string
   readonly onSelect: (ply: number) => void
 }
 const Points = createContext<PointContext | null>(null)
+
+/** What a dot needs of its point. */
+type DotPoint = Pick<Point, 'ply' | 'white'>
 
 /**
  * The story of the Game (#213) in Final mix's look (#254): its Winning chances after each judged
@@ -85,16 +88,9 @@ export function WinningChancesGraph({
   selectedPly: number | undefined
   onSelect: (ply: number) => void
 }>): ReactElement {
-  const data = useMemo<Point[]>(
-    () =>
-      evaluationSet.moves.map(({ ply, color, winning_chances_after: chances }) => {
-        const white = color === 'white' ? chances : -chances
-        return { ply, white, whiteAhead: Math.max(white, 0), blackAhead: Math.min(white, 0) }
-      }),
-    [evaluationSet],
-  )
+  // Memoised for the same reason as the constants above: the chart's data keeps its identity.
+  const data = useMemo(() => storyPoints(evaluationSet.moves), [evaluationSet])
   const labelOf = (ply: number) => labels.get(ply) ?? `Ply ${ply}`
-  const drawIn = useMotionClass('draw-in')
 
   const points: PointContext = {
     radius: data.length > MANY_MOVES ? 2.5 : 4,
@@ -119,56 +115,80 @@ export function WinningChancesGraph({
         <span className="pointer-events-none absolute bottom-0 left-0 text-xs text-muted-foreground">
           {ahead.black}
         </span>
-        {/* The story draws itself from left to right when shown (#263). */}
-        <ChartContainer config={config} className={cn('aspect-auto h-24 w-full', drawIn)}>
-          {/* Recharts' own keyboard layer would add a second Tab stop and answer ← / → too. */}
-          <ComposedChart data={data} accessibilityLayer={false} margin={MARGIN}>
-            <XAxis dataKey="ply" hide padding={X_PADDING} />
-            <YAxis domain={Y_DOMAIN} hide />
-            <Area
-              dataKey="whiteAhead"
-              type="linear"
-              stroke="none"
-              fill={colours.white}
-              fillOpacity={0.35}
-              isAnimationActive={false}
-              activeDot={false}
-            />
-            <Area
-              dataKey="blackAhead"
-              type="linear"
-              stroke="none"
-              fill={colours.black}
-              fillOpacity={0.35}
-              isAnimationActive={false}
-              activeDot={false}
-            />
-            <ReferenceLine y={0} stroke="var(--foreground)" strokeOpacity={0.3} />
-            <ChartTooltip
-              content={
-                <ChartTooltipContent
-                  labelFormatter={(_, payload) => {
-                    // The hovered point is one of `data`: found by identity, it needs no cast.
-                    const hovered: unknown = payload[0]?.payload
-                    const point = data.find((candidate) => candidate === hovered)
-                    return point && labelOf(point.ply)
-                  }}
-                  formatter={(value, name) => (name === 'white' ? signed(Number(value)) : null)}
-                />
-              }
-            />
-            <Line
-              dataKey="white"
-              type="linear"
-              stroke="var(--color-white)"
-              strokeWidth={2}
-              isAnimationActive={false}
-              dot={renderPoint}
-            />
-          </ComposedChart>
-        </ChartContainer>
+        <StoryChart data={data} colours={colours} labelOf={labelOf} />
       </figure>
     </Points>
+  )
+}
+
+/** The chances after each judged Move from White's view, split at the baseline. */
+function storyPoints(moves: EvaluationSet['moves']): Point[] {
+  return moves.map(({ ply, color, winning_chances_after: chances }) => {
+    const white = color === 'white' ? chances : -chances
+    return { ply, white, whiteAhead: Math.max(white, 0), blackAhead: Math.min(white, 0) }
+  })
+}
+
+/** The line, the two areas and the tooltip. */
+function StoryChart({
+  data,
+  colours,
+  labelOf,
+}: Readonly<{
+  data: Point[]
+  colours: Readonly<{ white: string; black: string }>
+  labelOf: (ply: number) => string
+}>) {
+  const drawIn = useMotionClass('draw-in')
+  return (
+    // The story draws itself from left to right when shown (#263).
+    <ChartContainer config={config} className={cn('aspect-auto h-24 w-full', drawIn)}>
+      {/* Recharts' own keyboard layer would add a second Tab stop and answer ← / → too. */}
+      <ComposedChart data={data} accessibilityLayer={false} margin={MARGIN}>
+        <XAxis dataKey="ply" hide padding={X_PADDING} />
+        <YAxis domain={Y_DOMAIN} hide />
+        <Area
+          dataKey="whiteAhead"
+          type="linear"
+          stroke="none"
+          fill={colours.white}
+          fillOpacity={0.35}
+          isAnimationActive={false}
+          activeDot={false}
+        />
+        <Area
+          dataKey="blackAhead"
+          type="linear"
+          stroke="none"
+          fill={colours.black}
+          fillOpacity={0.35}
+          isAnimationActive={false}
+          activeDot={false}
+        />
+        <ReferenceLine y={0} stroke="var(--foreground)" strokeOpacity={0.3} />
+        <ChartTooltip
+          content={
+            <ChartTooltipContent
+              labelFormatter={(_, payload) => {
+                // The hovered point is one of `data`: found by identity, it needs no cast.
+                const hovered: unknown = payload[0]?.payload
+                const point = data.find((candidate) => candidate === hovered)
+                return point && labelOf(point.ply)
+              }}
+              formatter={(value, name) => (name === 'white' ? signed(Number(value)) : null)}
+            />
+          }
+        />
+        <Line
+          dataKey="white"
+          type="linear"
+          stroke="var(--color-white)"
+          strokeWidth={2}
+          isAnimationActive={false}
+          dot={renderPoint}
+        />
+      </ComposedChart>
+    </ChartContainer>
   )
 }
 
@@ -181,14 +201,28 @@ function renderPoint({
   cx?: number
   cy?: number
   index?: number
-  payload?: Point
+  /** The dot's datum, which Recharts types as `any`. */
+  payload?: unknown
 }): ReactElement {
-  if (cx === undefined || cy === undefined || !payload) return <g key={`none-${String(index)}`} />
+  if (cx === undefined || cy === undefined || !isDotPoint(payload)) {
+    return <g key={`none-${String(index)}`} />
+  }
   return <PointButton key={payload.ply} cx={cx} cy={cy} point={payload} />
 }
 
+function isDotPoint(datum: unknown): datum is DotPoint {
+  return (
+    typeof datum === 'object' &&
+    datum !== null &&
+    'ply' in datum &&
+    typeof datum.ply === 'number' &&
+    'white' in datum &&
+    typeof datum.white === 'number'
+  )
+}
+
 /** One point of the graph; when it becomes the selected one it takes the focus from another point. */
-function PointButton({ cx, cy, point }: Readonly<{ cx: number; cy: number; point: Point }>) {
+function PointButton({ cx, cy, point }: Readonly<{ cx: number; cy: number; point: DotPoint }>) {
   const points = useContext(Points)
   const circle = useRef<SVGCircleElement>(null)
   const selected = points?.selectedPly === point.ply
