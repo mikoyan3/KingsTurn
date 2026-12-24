@@ -6,6 +6,7 @@
 import type { Choice } from './selection.ts'
 import { inToolOrder, SUBMIT_MOVE, TOOL_COUNT, toolName } from '@/shared/lib/toolNames.ts'
 import { modelName } from '@/shared/lib/modelNames.ts'
+import { formatNumber } from '@/shared/lib/format.ts'
 
 /** How a setting's value is shown: plain text, a prompt shown in full, or the Tools in a phrase. */
 type SettingKind = 'text' | 'prompt' | 'tools'
@@ -76,7 +77,7 @@ type BudgetField = keyof Choice['agent']['harness_version']['turn_budget']
 
 function budget(label: string, field: BudgetField): Setting {
   return technical(label, 'text', ({ agent }) =>
-    agent.harness_version.turn_budget[field].toLocaleString('en-US'),
+    formatNumber(agent.harness_version.turn_budget[field]),
   )
 }
 

@@ -15,7 +15,7 @@ import { CHOICE_PARAM, MAX_CHOICES, MIN_CHOICES, readChoices, type Choice } from
 import { compareTitle, NEUTRAL_TITLE } from './title.ts'
 
 /** Final mix's refusal when a removal would leave fewer than two to compare (§33.12). */
-const KEEP_TWO = 'Keep at least 2 to compare'
+const KEEP_MINIMUM = `Keep at least ${String(MIN_CHOICES)} to compare`
 
 /**
  * Compare (#223, research design §26, §33.12, §33.21): 2 to 4 Agents from any Experiments, in
@@ -26,7 +26,7 @@ export function ComparePage(): ReactElement {
 
   if (experiments.isPending) {
     return (
-      <Page title="Compare">
+      <Page title={NEUTRAL_TITLE}>
         <p role="status" className="text-sm text-muted-foreground">
           Loading the experiments…
         </p>
@@ -35,14 +35,14 @@ export function ComparePage(): ReactElement {
   }
   if (experiments.isError) {
     return (
-      <Page title="Compare">
+      <Page title={NEUTRAL_TITLE}>
         <LoadError what="The experiments" reason={experiments.error.message} />
       </Page>
     )
   }
-  const played = experiments.data.filter(({ games }) => games.finished > 0)
-  if (played.length === 0) return <NoResults />
-  return <Comparison experiments={played} />
+  const withResults = experiments.data.filter(({ games }) => games.finished > 0)
+  if (withResults.length === 0) return <NoResults />
+  return <Comparison experiments={withResults} />
 }
 
 function Comparison({ experiments }: Readonly<{ experiments: readonly Experiment[] }>) {
@@ -72,7 +72,7 @@ function Comparison({ experiments }: Readonly<{ experiments: readonly Experiment
     }
     // A comparison on screen stays one: the second-to-last choice is not removed (§33.12).
     if (!adding && choices.length === MIN_CHOICES) {
-      showToast(KEEP_TWO)
+      showToast(KEEP_MINIMUM)
       return
     }
     setRefused(false)
@@ -143,7 +143,7 @@ function unknownText(count: number): string {
 
 function NoResults(): ReactElement {
   return (
-    <Page title="Compare">
+    <Page title={NEUTRAL_TITLE}>
       <section aria-labelledby="no-results" className="flex flex-col gap-2">
         <h2 id="no-results" className="text-lg font-semibold">
           No results yet

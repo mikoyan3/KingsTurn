@@ -32,7 +32,7 @@ const count = (text: string): number => encode(text).length
 const pieces = (text: string): string[] => encode(text).map((token) => decode([token]))
 const [first, second, third] = turn.model.answers
 
-const tokens: ExampleTokens = {
+const exampleTokens: ExampleTokens = {
   tokenizer: 'o200k_base',
   turnMessage: pieces(turn.position.turnMessage),
   answers: [pieces(first), pieces(second), pieces(third)],
@@ -49,4 +49,4 @@ const tokens: ExampleTokens = {
   },
 }
 
-writeFileSync(new URL('example-tokens.json', folder), JSON.stringify(tokens, null, 2) + '\n')
+writeFileSync(new URL('example-tokens.json', folder), JSON.stringify(exampleTokens, null, 2) + '\n')

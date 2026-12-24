@@ -2,7 +2,14 @@ import { useId, type ReactElement } from 'react'
 import type { Experiment } from '@/features/experiments'
 import { modelColour } from '@/shared/lib/modelColours.ts'
 import { Button } from '@/shared/ui/button.tsx'
-import { choiceColour, choiceKey, shortLabel, type Choice } from '../selection.ts'
+import {
+  choiceColour,
+  choiceKey,
+  MAX_CHOICES,
+  MIN_CHOICES,
+  shortLabel,
+  type Choice,
+} from '../selection.ts'
 
 /**
  * Final mix's choices (research design §33.21): a button per Agent, with its colour dot and "short
@@ -24,7 +31,7 @@ export function AgentPicker({
   return (
     <div role="group" aria-labelledby={labelId} className="-mt-3.5 flex flex-col gap-4">
       <p id={labelId} className="text-muted-foreground">
-        Choose 2 to 4, from any experiment.
+        {`Choose ${String(MIN_CHOICES)} to ${String(MAX_CHOICES)}, from any experiment.`}
       </p>
       {newestFirst.map((experiment) => (
         <ExperimentChoices

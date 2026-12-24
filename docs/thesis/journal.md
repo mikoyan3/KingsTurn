@@ -72,6 +72,23 @@ and compared with the Game, which the docstring now says.
 
 ---
 
+## 2026-12-24 — Compare, Home, Models, Queue, Spending and the browser tests read against the standards (#333)
+
+**Built:** 39 files, 4,402 lines. Compare's limits ("2 to 4") are written once and its texts are made from them, a few names
+say what they mean ("stop requested" instead of "stopping", which was also true once the queue had stopped), and the
+browser tests share the steps they repeated.
+
+**Why this way:** two browser tests decoded a screenshot in the same way and then counted something else, so the decoding is
+one function and the counting stays with each test.
+
+**How it was checked:** every screen photographed in both themes and three window sizes, 102 pictures, compared pixel by
+pixel with `main`: the same, apart from the few pixels of drawing noise that two runs of `main` show too. The browser tests ran in CI.
+
+**AI-assisted development notes:** Claude Sonnet 5.6 read and fixed the area, Opus 5.6 reviewed it. The standards review
+found no MUST rule broken.
+
+---
+
 ## 2026-12-23 — The setup script reaches the sign-ins (#344)
 
 **Built:** `bootstrap-dev.ps1` no longer stops on a machine that is not signed in to GitHub, Azure or azd, which is every
