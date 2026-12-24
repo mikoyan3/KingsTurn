@@ -39,7 +39,7 @@ const MANY_MOVES = 40
 // through a context.
 const MARGIN = { top: 8, right: 12, bottom: 8, left: 12 }
 const X_PADDING = { left: 8, right: 8 }
-const Y_DOMAIN = [-1, 1]
+const Y_DOMAIN: readonly number[] = [-1, 1]
 
 interface PointContext {
   readonly radius: number
@@ -122,7 +122,7 @@ export function WinningChancesGraph({
 }
 
 /** The chances after each judged Move from White's view, split at the baseline. */
-function storyPoints(moves: EvaluationSet['moves']): Point[] {
+function storyPoints(moves: EvaluationSet['moves']): readonly Point[] {
   return moves.map(({ ply, color, winning_chances_after: chances }) => {
     const white = color === 'white' ? chances : -chances
     return { ply, white, whiteAhead: Math.max(white, 0), blackAhead: Math.min(white, 0) }
@@ -135,7 +135,7 @@ function StoryChart({
   colours,
   labelOf,
 }: Readonly<{
-  data: Point[]
+  data: readonly Point[]
   colours: Readonly<{ white: string; black: string }>
   labelOf: (ply: number) => string
 }>) {
