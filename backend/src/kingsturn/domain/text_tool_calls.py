@@ -17,6 +17,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
+from kingsturn.domain.model_json import UnusableJson, read_model_json
+
 OPEN_TAG = "<tool_call>"
 CLOSE_TAG = "</tool_call>"
 BAD_SHAPE = (
@@ -97,10 +99,10 @@ def parse_reply(text: str, offered: Sequence[str], *, stopped: bool) -> ParsedRe
         return MalformedBlock(kind, reason, name, body, reply, trailing)
 
     try:
-        block = json.loads(body, object_pairs_hook=_without_duplicates)
+        block = read_model_json(body, object_pairs_hook=_without_duplicates)
     except _DuplicateKeyError:
         return malformed(MalformedKind.UNPARSEABLE, "the tool call block has a duplicate key.")
-    except json.JSONDecodeError:
+    except UnusableJson:
         return malformed(MalformedKind.UNPARSEABLE, "the tool call block is not valid JSON.")
     if (
         not isinstance(block, dict)
@@ -132,7 +134,7 @@ def words_before_block(text: str) -> str:
     return text if start == -1 else text[:start]
 
 
-class _DuplicateKeyError(ValueError):
+class _DuplicateKeyError(Exception):
     """A JSON object in the block names a key twice; ``json`` would silently keep the last."""
 
 

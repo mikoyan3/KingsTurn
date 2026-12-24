@@ -12,7 +12,6 @@ Their exact text is part of the Tool set version (docs/thesis/experiments.md), s
 written in this one module.
 """
 
-import json
 from collections.abc import Iterable
 
 import chess
@@ -30,6 +29,7 @@ from kingsturn.application.tool_call_outcome import (
 from kingsturn.domain.board_facts import Attacker, attackers, material, occurrences
 from kingsturn.domain.chess_rules import MoveRejected, Termination, game_outcome, read_move
 from kingsturn.domain.harness import TurnBudget
+from kingsturn.domain.model_json import UnusableJson, read_model_json
 from kingsturn.domain.opening_book import OpeningBook
 from kingsturn.domain.sides import side_name
 
@@ -62,8 +62,8 @@ def _malformed(reason: str) -> MalformedToolCall:
 
 def _json_object(text: str) -> JsonObject | None:
     try:
-        value = json.loads(text)
-    except json.JSONDecodeError:
+        value = read_model_json(text)
+    except UnusableJson:
         return None
     return value if isinstance(value, dict) else None
 
