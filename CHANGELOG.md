@@ -878,6 +878,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   form says how high a limit may be. A placeholder of the Turn message template takes no format (`{fen:>80}`) any more.
 - An app that closes while its Game worker is taking the worker lock no longer leaves the lock behind (#368). A worker
   started meanwhile on the same database waited for it and played nothing.
+- A decided Forfeit stands when closing the Tool session then fails (#370). Before, the Game was aborted and had no result, so a
+  lost Game counted for nobody. An accepted Move was already kept (#58).
 - An answer 500 carries its `X-Request-ID`, and the log line of the error has the same ID and the traceback (#349).
   Before, both were missing for exactly these requests, and so were the answer's CORS headers.
 - A tool call whose arguments Python cannot use is a Malformed tool call and no longer aborts the Game (#350): an integer of

@@ -23,7 +23,12 @@ from kingsturn.application.ports.model_client import (
     TransientFailure,
 )
 from kingsturn.application.ports.tools import ToolSession, TurnTools
-from kingsturn.domain.turns import InfrastructureEvent, InfrastructureEventKind, TurnOutcome
+from kingsturn.domain.turns import (
+    ForfeitReason,
+    InfrastructureEvent,
+    InfrastructureEventKind,
+    TurnOutcome,
+)
 from tool_turns import play
 
 
@@ -215,4 +220,28 @@ def test_a_session_close_error_after_an_accepted_move_keeps_the_move() -> None:
             kind=InfrastructureEventKind.INTERNAL_ERROR,
             message="RuntimeError: session close failed",
         )
+    ]
+
+
+def test_a_session_close_error_after_a_decided_forfeit_keeps_the_forfeit() -> None:
+    model = FakeModelClient([submit_move("e5")] * 3)  # the standard budget's illegal move attempts
+
+    turn = play(model, tool_server=FailingCloseToolServer())
+
+    assert turn.outcome == TurnOutcome.FORFEIT
+    assert turn.forfeit_reason == ForfeitReason.ILLEGAL_MOVE_LIMIT
+    assert [event.message for event in turn.infrastructure_events] == [
+        "RuntimeError: session close failed"
+    ]
+
+
+def test_a_session_close_error_after_an_aborted_turn_adds_its_event() -> None:
+    model = FakeModelClient([ProviderUnavailable("HTTP 503", status_code=503)])
+
+    turn = play(model, tool_server=FailingCloseToolServer())
+
+    assert turn.outcome == TurnOutcome.ABORTED
+    assert [event.kind for event in turn.infrastructure_events] == [
+        InfrastructureEventKind.PROVIDER_UNAVAILABLE,
+        InfrastructureEventKind.INTERNAL_ERROR,
     ]

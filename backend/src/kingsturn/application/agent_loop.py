@@ -5,7 +5,8 @@ loop calls the Model, runs the Tools it asks for and returns their results, unti
 accepted or a Turn budget limit is reached (a Forfeit). Provider failures are retried inside the
 ``ModelClient``; one that still fails aborts the Turn without charging the Agent. So does any other
 error raised while the Turn is played (a KingsTurn bug, a tool server fault): it is logged and
-stored as an ``internal_error`` event on the Turn, keeping the trace up to that point (#54).
+stored as an ``internal_error`` event on the Turn, keeping the trace up to that point (#54). An
+error after the Turn is decided changes nothing but adds its event (#58, #370).
 The Turn's rules and the conversation they drive change together, so both stay in this module.
 
 Under the ``text`` Tool-call protocol (#24, ADR-0007) no function definitions are sent: the Tools
@@ -107,14 +108,17 @@ async def play_turn(
             await _Turn(agent, record, session, model_client, price_table, on_progress, seed).run()
     except Exception as error:
         event = InfrastructureEvent.internal_error(error)
-        if record.outcome != TurnOutcome.MOVE:
+        if record.outcome is None:
             logger.exception("Turn %d (%s) aborted by an internal error", record.ply, record.color)
             record.abort(event)
             return record
-        # The move was already accepted (e.g. the tool session failed to close): the Agent did
-        # its part, so the move stands and the failure is only recorded (#58).
+        # The Turn was already decided (e.g. the tool session failed to close): an accepted move
+        # (#58) or a Forfeit (#370) stands, and the failure is only recorded.
         logger.exception(
-            "Turn %d (%s) kept its move despite an internal error", record.ply, record.color
+            "Turn %d (%s) kept its outcome (%s) despite an internal error",
+            record.ply,
+            record.color,
+            record.outcome,
         )
         record.infrastructure_events.append(event)
     return record

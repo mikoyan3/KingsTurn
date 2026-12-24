@@ -346,7 +346,9 @@ The catalogue is in [`experiments.md`](experiments.md). See
 - There are no wall-clock limits.
 - Provider failures are retried, never charged to the Agent, and logged as infrastructure events.
   A failure that persists, or an internal error in KingsTurn itself, aborts the Game without a
-  result (ADR-0016, amended in #54).
+  result (ADR-0016, amended in #54). A Turn that was already decided stands: the accepted move (#58) or
+  the Forfeit (#370). The Agent has done its part, and a lost Game must not disappear from the results
+  because of a fault that came after it.
 
 See [ADR-0010](../adr/0010-forfeited-turn-loses-the-game.md).
 
