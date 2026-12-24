@@ -8,7 +8,7 @@ fixed node count on one thread that makes every Evaluation repeatable (research 
 """
 
 import asyncio
-import contextlib
+import logging
 import shutil
 from pathlib import Path
 
@@ -28,6 +28,8 @@ QUIT_TIMEOUT_SECONDS = 5.0
 # Where the Debian ``stockfish`` package installs the binary (not on a non-root PATH).
 DEBIAN_STOCKFISH = Path("/usr/games/stockfish")
 
+logger = logging.getLogger(__name__)
+
 
 def find_stockfish() -> str | None:
     """The Stockfish binary when none is configured: on the PATH, else Debian's.
@@ -44,15 +46,15 @@ def find_stockfish() -> str | None:
 class StockfishReferee:
     """A ``Referee`` backed by one Stockfish process."""
 
-    def __init__(self, path: str, *, timeout_seconds: float = SEARCH_TIMEOUT_SECONDS) -> None:
+    def __init__(self, path: str) -> None:
         self._path = path
-        self._timeout_seconds = timeout_seconds
         self._engine: chess.engine.UciProtocol | None = None
         self._configured: tuple[int, int] | None = None
         self._lock: asyncio.Lock | None = None
 
     @property
     def engine(self) -> str:
+        """The Engine's name and version. Raises ``RuntimeError`` before the first search."""
         if self._engine is None:
             raise RuntimeError("the Engine has not been started; search a position first")
         return str(self._engine.id.get("name", "unknown engine"))
@@ -64,9 +66,9 @@ class StockfishReferee:
             self._lock = asyncio.Lock()
         async with self._lock:
             try:
-                async with asyncio.timeout(self._timeout_seconds):
+                async with asyncio.timeout(SEARCH_TIMEOUT_SECONDS):
                     engine = await self._started(settings)
-                    infos = await engine.analyse(
+                    reports = await engine.analyse(
                         board,
                         chess.engine.Limit(nodes=settings.nodes),
                         multipv=settings.multipv,
@@ -76,7 +78,7 @@ class StockfishReferee:
                 # A dead, hung or confused Engine is replaced: the next search starts a new one.
                 await self._discard()
                 raise
-        lines = tuple(_line(info, board.turn) for info in infos if info.get("pv"))
+        lines = tuple(_line(report, board.turn) for report in reports if report.get("pv"))
         if not lines:
             raise RuntimeError(f"the Engine returned no line for {board.fen()}")
         return lines
@@ -91,10 +93,16 @@ class StockfishReferee:
     async def _discard(self) -> None:
         """Forget the Engine process after a failure, stopping it if it still answers."""
         engine, self._engine, self._configured = self._engine, None, None
-        if engine is not None:
-            with contextlib.suppress(Exception):
-                async with asyncio.timeout(QUIT_TIMEOUT_SECONDS):
-                    await engine.quit()
+        if engine is None:
+            return
+        try:
+            async with asyncio.timeout(QUIT_TIMEOUT_SECONDS):
+                await engine.quit()
+        except Exception:
+            # Whatever a broken process raises here must not replace the error that broke it.
+            logger.warning(
+                "A failed Engine did not quit; it is left to the operating system", exc_info=True
+            )
 
     async def _started(self, settings: RefereeSettings) -> chess.engine.UciProtocol:
         if self._engine is None:
@@ -106,8 +114,8 @@ class StockfishReferee:
         return self._engine
 
 
-def _line(info: chess.engine.InfoDict, side_to_move: chess.Color) -> EngineLine:
-    pov = info["score"].pov(side_to_move)
+def _line(report: chess.engine.InfoDict, side_to_move: chess.Color) -> EngineLine:
+    pov = report["score"].pov(side_to_move)
     mate = pov.mate()
     evaluation = Evaluation(mate=mate) if mate is not None else Evaluation(centipawns=pov.score())
-    return EngineLine(info["pv"][0].uci(), evaluation)
+    return EngineLine(report["pv"][0].uci(), evaluation)

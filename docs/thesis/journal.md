@@ -80,9 +80,6 @@ both can be found by a tool. TS-10 went from SHOULD to MUST, since only three pl
 MUST rule broken, TS-3, in five places. Screens were compared with `main` pixel by pixel, in both themes.
 
 **Open questions:** none.
-
----
-
 ## 2026-12-23 — More of the backend's standards are checked by a tool (#323)
 
 **Built:** Ruff and mypy now refuse a broad `except`, an unused argument, an unnamed number in a comparison, `Any` in a
@@ -126,6 +123,32 @@ switched on here; the others follow in the review of the whole codebase, so that
 FastAPI, Pydantic, Ruff and anyio. The five lint tests failed first, each because its rule was off.
 
 **Open questions:** none.
+
+---
+
+## 2026-12-23 — The HTTP adapter and the entry points read against the standards (#327)
+
+**Built:** the second area of the codebase review (#322): 31 files, 4,280 lines, each read in full. Most fixes are about
+facts kept in two places: numbers in API descriptions now come from the constant they repeat, and where that would change
+the contract a test compares them. A setting that makes no sense (a poll interval of zero, a negative Spending cap) stops
+the start and is named, and a failing Engine that will not quit leaves a trace in the log.
+
+**Why this way:** the API contract must not move, so a description may be built from a constant only when the text comes out
+the same. `check_api_contract.sh` proved it for each change.
+
+**Surprises / problems:**
+
+- **Four requests answer 500 that should be refused politely:** a NUL character in a system prompt or an Experiment's name,
+  and a Turn budget of three billion. And no 500 carries a request ID, although the log promises one. Both are bugs, fixed
+  on their own.
+- **Two rules met their exceptions.** GEN-6 calls what only a test uses unused, but an injected dependency exists for tests
+  (PY-11). PY-4 forbids `Any`, but FastAPI's own `responses=` type has it. Both rules now say so.
+
+**AI-assisted development notes:** Claude Sonnet 5.6 read and fixed the area, Opus 5.6 reviewed it. The standards review
+found no MUST rule broken in the new lines that the rule text did not then allow (PY-7, cleanup after a failure).
+
+**Open questions:** eight response fields are typed `str` although only a few values are possible. Typing them would make
+the contract stricter, and ADR-0030 left the colour out on purpose.
 
 ---
 

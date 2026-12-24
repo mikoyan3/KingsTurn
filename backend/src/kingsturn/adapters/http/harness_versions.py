@@ -4,11 +4,14 @@ diff, export.
 A stored Harness version never changes (ADR-0006): there is no update or delete. A change is a new
 version made from an existing one, with a required "what changed and why" note (#28). A version
 built from zero starts from served starting values and is the root of a new lineage (#261).
+
+Longer than ~300 lines on purpose: it is every route of one resource with the request and response
+models only they use, and ``HarnessVersionEntryResponse`` ties the parts together.
 """
 
 import re
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Request, Response, status
@@ -32,10 +35,17 @@ from kingsturn.application.ports.harness_versions import (
     HarnessVersionRepository,
 )
 from kingsturn.application.ports.tools import ToolServer
-from kingsturn.domain.harness import HarnessVersion, ToolCallProtocol, TurnBudget
+from kingsturn.domain.harness import (
+    EXPLANATION_SENTENCES,
+    HarnessVersion,
+    ReasoningEffort,
+    ToolCallProtocol,
+    TurnBudget,
+)
 from kingsturn.domain.harness_diff import DiffKind, compare
 
-EXPORT_FORMAT = "kingsturn.harness-version/3"
+_ExportFormat = Literal["kingsturn.harness-version/3"]
+HARNESS_VERSION_EXPORT_FORMAT: str = get_args(_ExportFormat)[0]
 """The ``format`` field of an exported Harness version: bumped if the export's shape changes."""
 
 MAX_SYSTEM_PROMPT_CHARS = 16_000
@@ -76,9 +86,7 @@ class HarnessVersionEntryResponse(HarnessVersionResponse):
 class HarnessVersionExportResponse(HarnessVersionEntryResponse):
     """An exported Harness version: the version with its lineage, and the export's shape."""
 
-    format: Literal["kingsturn.harness-version/3"] = Field(
-        description="The shape of the export; bumped if it changes."
-    )
+    format: _ExportFormat = Field(description="The shape of the export; bumped if it changes.")
 
 
 @router.get(
@@ -116,7 +124,7 @@ class HarnessDraftResponse(BaseModel):
     tools: list[str]
     tool_call_protocol: Literal["native", "text"]
     temperature: float | None
-    reasoning_effort: Literal["low", "medium", "high"] | None
+    reasoning_effort: ReasoningEffort | None
     turn_budget: TurnBudgetResponse
     explanation_sentence_version: Literal[1] | None
 
@@ -142,7 +150,7 @@ def get_starting_values() -> HarnessDraftResponse:
         temperature=start.temperature,
         reasoning_effort=start.reasoning_effort,
         turn_budget=TurnBudgetResponse.of(start.turn_budget),
-        explanation_sentence_version=None,
+        explanation_sentence_version=start.explanation_sentence_version,
     )
 
 
@@ -175,7 +183,7 @@ def export_harness_version(version_id: UUID, versions: HarnessVersionsDep) -> JS
     entry = HarnessVersionEntryResponse.of_entry(_entry(versions, version_id))
     filename = re.sub(r"[^A-Za-z0-9._-]+", "-", entry.name)
     return JSONResponse(
-        {"format": EXPORT_FORMAT, **entry.model_dump(mode="json")},
+        {"format": HARNESS_VERSION_EXPORT_FORMAT, **entry.model_dump(mode="json")},
         headers={"Content-Disposition": f'attachment; filename="harness-version-{filename}.json"'},
     )
 
@@ -234,17 +242,25 @@ def diff_harness_versions(
             TextDiffResponse(
                 field=text.field,
                 changed=text.changed,
-                rows=[DiffRowResponse(kind=r.kind, left=r.left, right=r.right) for r in text.rows],
+                rows=[
+                    DiffRowResponse(kind=row.kind, left=row.left, right=row.right)
+                    for row in text.rows
+                ],
             )
             for text in comparison.texts
         ],
         tools=[
-            ToolDiffResponse(name=t.name, left=t.left, right=t.right, changed=t.changed)
-            for t in comparison.tools
+            ToolDiffResponse(name=tool.name, left=tool.left, right=tool.right, changed=tool.changed)
+            for tool in comparison.tools
         ],
         settings=[
-            SettingDiffResponse(field=s.field, left=s.left, right=s.right, changed=s.changed)
-            for s in comparison.settings
+            SettingDiffResponse(
+                field=setting.field,
+                left=setting.left,
+                right=setting.right,
+                changed=setting.changed,
+            )
+            for setting in comparison.settings
         ],
     )
 
@@ -281,14 +297,13 @@ class HarnessDraftRequest(BaseModel):
     )
     tool_call_protocol: Literal["native", "text"]
     temperature: float | None = Field(ge=0, le=2)
-    reasoning_effort: Literal["low", "medium", "high"] | None
+    reasoning_effort: ReasoningEffort | None
     turn_budget: TurnBudgetRequest
     explanation_sentence_version: Literal[1] | None = Field(
         default=None,
         description="Ask for an Explanation with every Move by adding this Explanation sentence on "
         "its own line after the system prompt (#222, research design §29); `null` or left out: ask "
-        "for none. Version 1 is `With each move, write one or two sentences explaining why you "
-        "chose it.`",
+        f"for none. Version 1 is `{EXPLANATION_SENTENCES[1]}`",
     )
 
     def to_version(self, tool_server: ToolServer) -> HarnessVersion:

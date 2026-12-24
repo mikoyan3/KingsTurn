@@ -2,7 +2,7 @@
 
 Agents are made here, not on a screen of their own: an Experiment names its Agents as Model x
 Harness version pairs, and each pair reuses the Agent that already plays it or creates one.
-The response models are in ``game_responses.py``.
+The Experiment and Agent response models are in ``game_responses.py``.
 """
 
 from collections.abc import Iterable
@@ -25,7 +25,7 @@ from kingsturn.adapters.http.game_responses import ExperimentResponse, GameAgent
 from kingsturn.adapters.http.model_names import model_names
 from kingsturn.adapters.http.pages import CursorQuery, LimitQuery, fetch_size, page
 from kingsturn.adapters.http.problems import problem_responses
-from kingsturn.adapters.http.queue import MAX_PAIRS, SpendEstimateResponse
+from kingsturn.adapters.http.queue import MAX_AGENTS, MAX_PAIRS, SpendEstimateResponse
 from kingsturn.application.experiments import (
     ExperimentDraft,
     create_experiment,
@@ -40,8 +40,6 @@ from kingsturn.domain.spending import DEFAULT_EXPERIMENT_SPENDING_CAP_USD
 
 router = APIRouter(tags=["experiments"])
 
-MAX_AGENTS = 16
-"""The most Agents an Experiment may include: as many as one queueing request may name (#152)."""
 MAX_SPENDING_CAP_USD = Decimal(1000)
 """The highest Spending cap an Experiment may have: a guard against a typo, not a budget."""
 _CENT = Decimal("0.01")

@@ -39,7 +39,8 @@ _QUEUE_PROBLEMS = problem_responses(problems.NO_DATABASE)
 MAX_PAIRS = 50
 """The most Game pairs per pairing one request may queue: a guard against a typo, not a budget."""
 MAX_AGENTS = 16
-"""The most Agents one request may name: 120 pairings, far above any planned Experiment (#152)."""
+"""The most Agents one request may name, and the most an Experiment may include: 120 pairings, far
+above any planned Experiment (#152)."""
 
 
 class QueueGamePairsRequest(BaseModel):
@@ -49,9 +50,9 @@ class QueueGamePairsRequest(BaseModel):
     agent_ids: list[UUID] | None = Field(
         default=None,
         max_length=MAX_AGENTS,
-        description="At least two Agents of the Experiment, each once, at most 16. Every pairing "
-        "of them gets ``pairs`` Game pairs, pairings in the order the Agents are given. Omitted: "
-        "every Agent of the Experiment (a round-robin).",
+        description=f"At least two Agents of the Experiment, each once, at most {MAX_AGENTS}. "
+        "Every pairing of them gets ``pairs`` Game pairs, pairings in the order the Agents are "
+        "given. Omitted: every Agent of the Experiment (a round-robin).",
     )
 
 
@@ -138,10 +139,12 @@ def queue_pairs(
         seed=seed,
         idempotency_key=idempotency_key,
     )
-    queued = str(GameStatus.QUEUED)
     return QueuedGamesResponse(
-        games=[GameCreatedResponse(id=game_id, status=queued) for game_id in game_ids]
+        games=[GameCreatedResponse(id=game_id, status=GameStatus.QUEUED) for game_id in game_ids]
     )
+
+
+_MICRO_DOLLAR = Decimal("0.000001")
 
 
 class SpendEstimateResponse(BaseModel):
@@ -181,9 +184,6 @@ class SpendEstimateResponse(BaseModel):
             global_cap_usd=estimate.global_cap_usd,
             within_caps=estimate.within_caps,
         )
-
-
-_MICRO_DOLLAR = Decimal("0.000001")
 
 
 @router.post("/experiments/{experiment_id}/game-pairs/estimate", responses=_SCHEDULING_PROBLEMS)

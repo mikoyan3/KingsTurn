@@ -59,9 +59,9 @@ class AppDependencies:
     spending_caps: bool = True
     # Called after every poll of the Game worker, so a test can wait for real polls (#148).
     worker_polled: Callable[[], None] = lambda: None
-    # The Model lineup and the Price table the Models screen lists (#29); tests pass their own to
-    # show a Model without a price or a check result. Only the Models screen reads these: Games
-    # are priced and capped with ``CURRENT_PRICE_TABLE`` whatever is passed here.
+    # The Model lineup and the Price table the API serves (#29); tests pass their own to show a
+    # Model without a price or a check result. Games are priced and capped with
+    # ``CURRENT_PRICE_TABLE`` whatever is passed here.
     lineup: tuple[LineupModel, ...] = LINEUP
     price_table: PriceTable = CURRENT_PRICE_TABLE
 

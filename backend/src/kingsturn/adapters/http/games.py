@@ -1,6 +1,6 @@
 """Games: start a Game, read a Game with its trace. Experiments are in ``experiments.py``.
 
-The response models are in ``game_responses.py``.
+The Game response models are in ``game_responses.py``.
 """
 
 from uuid import UUID

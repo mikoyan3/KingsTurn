@@ -23,7 +23,11 @@ async def run(settings: Settings, dependencies: AppDependencies) -> int:
     worker = game_worker(settings, dependencies, repositories)
     if worker is None:
         logger.error(
-            "The Game runner job needs both KINGSTURN_DATABASE_URL and KINGSTURN_FOUNDRY_ENDPOINT"
+            "The Game runner job needs both KINGSTURN_DATABASE_URL and KINGSTURN_FOUNDRY_ENDPOINT",
+            extra={
+                "database_configured": dependencies.database is not None,
+                "model_client_configured": dependencies.model_client is not None,
+            },
         )
         return 1
     try:
