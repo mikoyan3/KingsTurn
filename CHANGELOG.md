@@ -592,6 +592,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- The frontend's small helpers that existed two to four times are one each in `shared/`, and GEN-1 allows one line at the top of a
+  file that names the document behind its bare section numbers (#375).
+
 - The Foundry adapter is two modules (#328): `foundry.py` signs in, sends and retries, `foundry_wire.py` holds the request
   body and how an answer is read. When a model call is given up, the log says after how many retries and whether the
   Provider's quota is exhausted.
