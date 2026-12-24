@@ -67,6 +67,33 @@ installs programs. TEST-1 is not met: PowerShell has no test home here.
 
 ---
 
+## 2026-12-23 — The tests of the HTTP API read against the standards (#329)
+
+**Built:** 31 test files, 4,902 lines. The helpers that had copies (a Game's request body, a draft made from a version,
+"stop the queue", "wait until it is evaluated") are in `app_client.py` once, tests that checked two things are two tests,
+and the Games under other Harness settings have a file of their own.
+
+**Surprises / problems: six tests could pass while the thing they name was broken.**
+
+- "The health check does not touch the database" passed also when it did, because the failed connection was caught. It
+  counts the attempts now.
+- "Resume lets the worker claim again" looked only at a flag. It now has the worker play a pair.
+- "The latest Game comes from any Experiment" had its latest Game in the first one.
+- The expected Accuracy was the mean that the test computed itself. It is a number now, worked by hand from the formula in
+  `experiments.md`.
+- Two waits took any answer for an answer: a 404 body has a `status` field too, and looked like a finished Game.
+
+**Why this way:** each reworked test was seen failing once, with the code broken on purpose.
+
+**AI-assisted development notes:** Claude Sonnet 5.6 read and fixed the area, Opus 5.6 reviewed it. The standards review
+found no MUST rule broken. The spec review found five places where splitting a test had weakened it, and all five are
+strict again.
+
+**Open questions:** the worker's times come from the real clock, so two tests still depend on it (TEST-5). A clock for the
+worker needs a change in `composition.py`.
+
+---
+
 ## 2026-12-23 — The scripts, hooks and the notebook read against the standards (#340)
 
 **Built:** the first area of the codebase review (#322): 28 files, 1,653 lines, each read in full. A check that did not run
