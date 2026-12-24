@@ -9,7 +9,7 @@ import { type Change, changesFrom } from './changes.ts'
 import { type BudgetText, budgetText, checkNewVersion, numberIn, withExplanation } from './draft.ts'
 import { ApiError } from '@/shared/api/client.ts'
 
-/** The fields under "Technical details": a problem with one of them opens it. */
+/** The fields `TechnicalDetails.tsx` shows: a problem with one of them opens "Technical details". */
 const TECHNICAL_FIELDS: readonly string[] = [
   'turn_message_template',
   'no_tool_call_reminder',

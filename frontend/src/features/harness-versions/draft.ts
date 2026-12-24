@@ -183,7 +183,7 @@ export function draftFrom(version: HarnessVersion): HarnessDraft {
 export type BudgetText = Readonly<Record<keyof TurnBudget, string>>
 
 /** The Turn budget limits, in the order the form shows them: the API contract's own. */
-export const BUDGET_KEYS = fields.turn_budget.keyof().options
+export const BUDGET_KEYS: readonly (keyof TurnBudget)[] = fields.turn_budget.keyof().options
 
 /** `value(key)` for each Turn budget limit. */
 function eachLimit<T>(value: (key: keyof TurnBudget) => T): Record<keyof TurnBudget, T> {
