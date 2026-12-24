@@ -139,7 +139,7 @@ describe('who is ahead', () => {
     )
   })
 
-  it('says why not when the score is level', () => {
+  it('says that the score is level, with the size of the sample', () => {
     expect(aheadSentence(baseline, resultsWith({}, {}, record(0, 1, 0)))).toBe(
       'The score is level. 1 game is a small sample, so this could still change.',
     )

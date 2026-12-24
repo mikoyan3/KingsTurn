@@ -61,12 +61,13 @@ describe('the opened results tiles', () => {
     await openTile('ahead')
 
     const leaderboard = await screen.findByRole('table', { name: 'Leaderboard' })
-    const [, leader, second] = within(leaderboard).getAllByRole('row')
-    expect(leader).toHaveTextContent(BLACK.name)
+    const rows = within(leaderboard).getAllByRole('row')
+    const [leader, second] = [nth(rows, 1), nth(rows, 2)]
+    expect(within(leader).getByRole('rowheader')).toHaveTextContent(BLACK.name)
     expect(leader).toHaveTextContent('2–0–1')
     expect(leader).toHaveTextContent('1551 (1500–1676) provisional')
     expect(leader).toHaveTextContent('$0.0001')
-    expect(second).toHaveTextContent(WHITE.name)
+    expect(within(second).getByRole('rowheader')).toHaveTextContent(WHITE.name)
     expect(second).toHaveTextContent('1–0–2')
     expect(second).toHaveTextContent('1449 (1324–1500) provisional')
     expect(second).toHaveTextContent('$0.0001')
