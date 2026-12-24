@@ -142,6 +142,22 @@ describe('AI setup form', () => {
       expect(requests.filter((request) => request.startsWith('POST '))).toEqual([])
     })
 
+    it('refuses a Turn budget limit above the highest the API accepts, and names it', async () => {
+      const requests = recordRequests()
+      const { user } = await openForm()
+      await openTechnical(user)
+      const outputTokens = screen.getByLabelText('Output tokens per model call')
+
+      await user.clear(outputTokens)
+      await user.type(outputTokens, '3000000000')
+      await user.type(note(), 'No limit.')
+      await user.click(save())
+
+      expect(outputTokens).toBeInvalid()
+      expect(outputTokens).toHaveAccessibleDescription('Enter a whole number of at most 1,000,000.')
+      expect(requests.filter((request) => request.startsWith('POST '))).toEqual([])
+    })
+
     it('shows why the API refused to save', async () => {
       server.use(
         http.post('/api/harness-versions', () =>

@@ -1,7 +1,9 @@
 """Harness versions and Agents: the configuration an Agent plays under (ADR-0006, ADR-0010)."""
 
+import re
 from dataclasses import dataclass
 from enum import StrEnum
+from string import Formatter
 from typing import Literal
 from uuid import UUID
 
@@ -78,6 +80,8 @@ class Agent:
     harness: HarnessVersion
 
 
+MAX_HARNESS_VERSION_NAME_CHARS = 200
+"""The longest name of a Harness version (the stored column's length)."""
 MAX_AGENT_NAME_CHARS = 200
 """The longest Agent name (the stored column's length)."""
 
@@ -115,6 +119,11 @@ class TurnMessageTemplateError(Exception):
     """
 
 
+_ENDLESS_WIDTH = re.compile(r"\d{4}")
+"""Four digits in a placeholder's format spec: a width or precision over 999, which ``str.format``
+would fill with that many characters (#348)."""
+
+
 def render_turn_message(template: str, situation: TurnSituation) -> str:
     """The Turn message for ``situation``: a pure function of the template and the position.
 
@@ -122,9 +131,14 @@ def render_turn_message(template: str, situation: TurnSituation) -> str:
     A Note, if there is one, follows the rendered template after a blank line under
     ``NOTE_HEADING``; its wording is part of the ``+memory`` layer's version (experiments.md).
 
-    Raises ``TurnMessageTemplateError`` for a template ``str.format`` cannot render.
+    Raises ``TurnMessageTemplateError`` for a template ``str.format`` cannot render, or one that
+    would make the message endless.
     """
     try:
+        if any(_ENDLESS_WIDTH.search(spec or "") for _, _, spec, _ in Formatter().parse(template)):
+            raise TurnMessageTemplateError(
+                "The Turn message template pads or cuts a placeholder to more than 999 characters."
+            )
         message = template.format(
             fen=situation.fen,
             side_to_move=situation.side_to_move,

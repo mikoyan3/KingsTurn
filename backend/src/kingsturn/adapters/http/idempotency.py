@@ -4,15 +4,14 @@ from typing import Annotated
 
 from fastapi import Header
 
-MAX_IDEMPOTENCY_KEY_LENGTH = 255
-"""The longest key stored; a UUID, which the web app sends, is 36 characters."""
+from kingsturn.application.ports.games import MAX_IDEMPOTENCY_KEY_CHARS
 
 IdempotencyKeyHeader = Annotated[
     str | None,
     Header(
         alias="Idempotency-Key",
         min_length=1,
-        max_length=MAX_IDEMPOTENCY_KEY_LENGTH,
+        max_length=MAX_IDEMPOTENCY_KEY_CHARS,
         description="Makes the request safe to retry. Sent again with the same key and body, "
         "the request queues nothing and answers what it first answered; with the same key and "
         "another body it is refused (422 `idempotency_key_reused`). One key per user action, "

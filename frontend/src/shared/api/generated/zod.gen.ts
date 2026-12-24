@@ -21,7 +21,7 @@ export type AccessCheckResponse = z.infer<typeof zAccessCheckResponse>
  * One Agent, picked as a Model of the Lineup x a Harness version.
  */
 export const zAgentChoiceRequest = z.object({
-  model: z.string(),
+  model: z.string().max(200),
   harness_version_id: z.uuid(),
 })
 
@@ -436,7 +436,7 @@ export type MoveNumberResponse = z.infer<typeof zMoveNumberResponse>
  */
 export const zNewExperimentEstimateRequest = z.object({
   agents: z.array(zAgentChoiceRequest).min(1).max(16),
-  opening_suite: z.string().optional().default('v1'),
+  opening_suite: z.string().max(200).optional().default('v1'),
   spending_cap_usd: z
     .union([z.number().gt(0).lte(1000), z.string()])
     .optional()
@@ -453,7 +453,7 @@ export type NewExperimentEstimateRequest = z.infer<typeof zNewExperimentEstimate
  */
 export const zNewExperimentRequest = z.object({
   agents: z.array(zAgentChoiceRequest).min(1).max(16),
-  opening_suite: z.string().optional().default('v1'),
+  opening_suite: z.string().max(200).optional().default('v1'),
   spending_cap_usd: z
     .union([z.number().gt(0).lte(1000), z.string()])
     .optional()
@@ -886,14 +886,14 @@ export type EvaluationSetResponse = z.infer<typeof zEvaluationSetResponse>
 /**
  * TurnBudgetRequest
  *
- * The Turn budget of the new version (ADR-0010). Every limit is at least 1.
+ * The Turn budget of the new version (ADR-0010). Every limit is from 1 to a million.
  */
 export const zTurnBudgetRequest = z.object({
-  max_model_calls: z.int().gte(1),
-  max_output_tokens: z.int().gte(1),
-  max_illegal_move_attempts: z.int().gte(1),
-  max_malformed_tool_calls: z.int().gte(1),
-  max_note_chars: z.int().gte(1),
+  max_model_calls: z.int().gte(1).lte(1000000),
+  max_output_tokens: z.int().gte(1).lte(1000000),
+  max_illegal_move_attempts: z.int().gte(1).lte(1000000),
+  max_malformed_tool_calls: z.int().gte(1).lte(1000000),
+  max_note_chars: z.int().gte(1).lte(1000000),
 })
 
 export type TurnBudgetRequest = z.infer<typeof zTurnBudgetRequest>

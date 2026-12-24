@@ -30,7 +30,13 @@ from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from kingsturn.adapters.persistence.orm import Base
-from kingsturn.domain.harness import MAX_AGENT_NAME_CHARS, ReasoningEffort
+from kingsturn.application.ports.games import MAX_IDEMPOTENCY_KEY_CHARS
+from kingsturn.domain.experiments import MAX_EXPERIMENT_NAME_CHARS
+from kingsturn.domain.harness import (
+    MAX_AGENT_NAME_CHARS,
+    MAX_HARNESS_VERSION_NAME_CHARS,
+    ReasoningEffort,
+)
 
 experiment_agents = Table(
     "experiment_agents",
@@ -44,7 +50,7 @@ class ExperimentRow(Base):
     __tablename__ = "experiments"
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(200), unique=True)
+    name: Mapped[str] = mapped_column(String(MAX_EXPERIMENT_NAME_CHARS), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     # The version of the Opening suite its Game pairs start from (#26, domain/opening_suite.py).
     opening_suite: Mapped[str] = mapped_column(String(32), server_default="v1")
@@ -59,7 +65,7 @@ class HarnessVersionRow(Base):
     __tablename__ = "harness_versions"
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(200), unique=True)
+    name: Mapped[str] = mapped_column(String(MAX_HARNESS_VERSION_NAME_CHARS), unique=True)
     system_prompt: Mapped[str] = mapped_column(Text)
     turn_message_template: Mapped[str] = mapped_column(Text)
     no_tool_call_reminder: Mapped[str] = mapped_column(Text)
@@ -144,7 +150,7 @@ class IdempotencyKeyRow(Base):
 
     __tablename__ = "idempotency_keys"
 
-    key: Mapped[str] = mapped_column(String(255), primary_key=True)
+    key: Mapped[str] = mapped_column(String(MAX_IDEMPOTENCY_KEY_CHARS), primary_key=True)
     request_fingerprint: Mapped[str] = mapped_column(String(64))
     # In the order the request queued them: the first response is rebuilt from them.
     game_ids: Mapped[list[UUID]] = mapped_column(ARRAY(Uuid))

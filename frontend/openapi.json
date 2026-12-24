@@ -1980,6 +1980,7 @@
         "properties": {
           "model": {
             "type": "string",
+            "maxLength": 200,
             "title": "Model",
             "description": "A Model of the Lineup, by its deployment name."
           },
@@ -4600,6 +4601,7 @@
           },
           "opening_suite": {
             "type": "string",
+            "maxLength": 200,
             "title": "Opening Suite",
             "description": "The Opening suite's version, e.g. ``v1``.",
             "default": "v1"
@@ -4649,6 +4651,7 @@
           },
           "opening_suite": {
             "type": "string",
+            "maxLength": 200,
             "title": "Opening Suite",
             "description": "The Opening suite's version, e.g. ``v1``.",
             "default": "v1"
@@ -5576,26 +5579,31 @@
         "properties": {
           "max_model_calls": {
             "type": "integer",
+            "maximum": 1000000.0,
             "minimum": 1.0,
             "title": "Max Model Calls"
           },
           "max_output_tokens": {
             "type": "integer",
+            "maximum": 1000000.0,
             "minimum": 1.0,
             "title": "Max Output Tokens"
           },
           "max_illegal_move_attempts": {
             "type": "integer",
+            "maximum": 1000000.0,
             "minimum": 1.0,
             "title": "Max Illegal Move Attempts"
           },
           "max_malformed_tool_calls": {
             "type": "integer",
+            "maximum": 1000000.0,
             "minimum": 1.0,
             "title": "Max Malformed Tool Calls"
           },
           "max_note_chars": {
             "type": "integer",
+            "maximum": 1000000.0,
             "minimum": 1.0,
             "title": "Max Note Chars"
           }
@@ -5609,7 +5617,7 @@
           "max_note_chars"
         ],
         "title": "TurnBudgetRequest",
-        "description": "The Turn budget of the new version (ADR-0010). Every limit is at least 1."
+        "description": "The Turn budget of the new version (ADR-0010). Every limit is from 1 to a million."
       },
       "TurnBudgetResponse": {
         "properties": {

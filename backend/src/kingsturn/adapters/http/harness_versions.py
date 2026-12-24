@@ -23,6 +23,7 @@ from kingsturn.adapters.http.dependencies import ClockDep, HarnessVersionsDep, T
 from kingsturn.adapters.http.game_responses import HarnessVersionResponse, TurnBudgetResponse
 from kingsturn.adapters.http.pages import CursorQuery, LimitQuery, fetch_size, page
 from kingsturn.adapters.http.problems import problem_responses
+from kingsturn.adapters.http.storable_text import WITHOUT_NUL
 from kingsturn.application.harness_versions import (
     UnknownHarnessVersion,
     create_harness_version,
@@ -37,6 +38,7 @@ from kingsturn.application.ports.harness_versions import (
 from kingsturn.application.ports.tools import ToolServer
 from kingsturn.domain.harness import (
     EXPLANATION_SENTENCES,
+    MAX_HARNESS_VERSION_NAME_CHARS,
     HarnessVersion,
     ReasoningEffort,
     ToolCallProtocol,
@@ -56,6 +58,8 @@ MAX_NO_TOOL_CALL_REMINDER_CHARS = 1_000
 """The longest no-tool-call reminder: a nudge back to the Tools, not a second prompt."""
 MAX_CHANGE_NOTE_CHARS = 2_000
 """The longest Change note: a paragraph on what changed and why, quoted in experiments.md."""
+MAX_TURN_BUDGET_LIMIT = 1_000_000
+"""The highest any limit of a Turn budget may be: a guard against a typo, not a budget (#348)."""
 ONE_LINE_TEXT = r"^[^\x00-\x1f\x7f-\x9f]*$"
 """A name is one line of text: no line breaks or control characters (#190). An Agent's name carries
 its Harness version's, and is written into PGN headers. Also the form's check (ADR-0030), so the
@@ -266,13 +270,13 @@ def diff_harness_versions(
 
 
 class TurnBudgetRequest(BaseModel):
-    """The Turn budget of the new version (ADR-0010). Every limit is at least 1."""
+    """The Turn budget of the new version (ADR-0010). Every limit is from 1 to a million."""
 
-    max_model_calls: int = Field(ge=1)
-    max_output_tokens: int = Field(ge=1)
-    max_illegal_move_attempts: int = Field(ge=1)
-    max_malformed_tool_calls: int = Field(ge=1)
-    max_note_chars: int = Field(ge=1)
+    max_model_calls: int = Field(ge=1, le=MAX_TURN_BUDGET_LIMIT)
+    max_output_tokens: int = Field(ge=1, le=MAX_TURN_BUDGET_LIMIT)
+    max_illegal_move_attempts: int = Field(ge=1, le=MAX_TURN_BUDGET_LIMIT)
+    max_malformed_tool_calls: int = Field(ge=1, le=MAX_TURN_BUDGET_LIMIT)
+    max_note_chars: int = Field(ge=1, le=MAX_TURN_BUDGET_LIMIT)
 
 
 class HarnessDraftRequest(BaseModel):
@@ -281,16 +285,27 @@ class HarnessDraftRequest(BaseModel):
     name: Annotated[
         str,
         StringConstraints(
-            strip_whitespace=True, min_length=1, max_length=200, pattern=ONE_LINE_TEXT
+            strip_whitespace=True,
+            min_length=1,
+            max_length=MAX_HARNESS_VERSION_NAME_CHARS,
+            pattern=ONE_LINE_TEXT,
         ),
     ]
-    system_prompt: str = Field(min_length=1, max_length=MAX_SYSTEM_PROMPT_CHARS)
-    turn_message_template: str = Field(
-        min_length=1,
-        max_length=MAX_TURN_MESSAGE_TEMPLATE_CHARS,
-        description="Placeholders: {fen}, {side_to_move}, {move_number}, {opponent_last_move}.",
-    )
-    no_tool_call_reminder: str = Field(min_length=1, max_length=MAX_NO_TOOL_CALL_REMINDER_CHARS)
+    system_prompt: Annotated[
+        str, Field(min_length=1, max_length=MAX_SYSTEM_PROMPT_CHARS), WITHOUT_NUL
+    ]
+    turn_message_template: Annotated[
+        str,
+        Field(
+            min_length=1,
+            max_length=MAX_TURN_MESSAGE_TEMPLATE_CHARS,
+            description="Placeholders: {fen}, {side_to_move}, {move_number}, {opponent_last_move}.",
+        ),
+        WITHOUT_NUL,
+    ]
+    no_tool_call_reminder: Annotated[
+        str, Field(min_length=1, max_length=MAX_NO_TOOL_CALL_REMINDER_CHARS), WITHOUT_NUL
+    ]
     tools: list[Annotated[str, StringConstraints(max_length=64)]] = Field(
         description="The Tools to offer, each once and in any order; `submit_move` is required. "
         "They are stored in the Tool server's fixed order (`GET /api/tools`)."
@@ -336,6 +351,7 @@ class NewHarnessVersionRequest(HarnessDraftRequest):
     change_note: Annotated[
         str,
         StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_CHANGE_NOTE_CHARS),
+        WITHOUT_NUL,
     ] = Field(
         description="What changed and why, or for a setup from zero why it is built this way. "
         "Required, not blank; stored stripped."

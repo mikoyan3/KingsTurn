@@ -1,5 +1,6 @@
 import type { z } from 'zod'
 import { zNewHarnessVersionRequest } from '@/shared/api/contract.ts'
+import { formatNumber } from '@/shared/lib/format.ts'
 import type {
   HarnessDraft,
   HarnessVersion,
@@ -254,7 +255,10 @@ function problemWith({ path, message, code }: z.core.$ZodIssue): string {
   }
   if (field === 'change_note') return 'Write what changed and why before saving.'
   if (field === 'turn_budget' && isLimit(limit)) {
-    const least = budgetFields[limit].minValue
+    const { minValue: least, maxValue: most } = budgetFields[limit]
+    if (code === 'too_big' && most !== null) {
+      return `Enter a whole number of at most ${formatNumber(most)}.`
+    }
     return least === null ? 'Enter a whole number.' : `Enter a whole number of at least ${least}.`
   }
   return message
