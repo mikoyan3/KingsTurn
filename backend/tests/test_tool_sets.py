@@ -1,14 +1,16 @@
 """The Observe and Calculate Tools, as the Model sees them through the Tool sets (#22, ADR-0009).
 
-Every test plays one Turn with the fake Model through the real in-process MCP server: the Model
-calls a Tool, then submits a legal move. The result asserted is the text stored on the tool call,
-which is by construction the text the Model was told. Expected texts are worked out by hand from
-the position, never recomputed the way the Tools compute them.
+Every test but the last plays one Turn with the fake Model through the real in-process MCP server:
+the Model calls a Tool, then submits a legal move. The result asserted is the text stored on the
+tool call, which is by construction the text the Model was told. Expected texts are worked out by
+hand from the position, never recomputed the way the Tools compute them.
 """
 
 import chess
 
 from game_seats import START
+from kingsturn.adapters.mcp.server import McpToolServer
+from kingsturn.domain.tools import TOOL_ORDER
 from kingsturn.domain.turns import ToolCallValidity
 from tool_turns import CALCULATE_V1, call_tool, offered_functions, position
 
@@ -63,6 +65,9 @@ def test_get_move_history_lists_the_moves_played_with_move_numbers() -> None:
     board = position(START, "e4", "e5", "Nf3")
 
     assert call_tool("observe", "get_move_history", {}, board).result == "1. e4 e5 2. Nf3"
+
+
+def test_get_move_history_before_the_first_move_says_none_has_been_played() -> None:
     assert call_tool("observe", "get_move_history", {}).result == "No moves have been played yet."
 
 
@@ -258,6 +263,13 @@ def test_get_legal_moves_reads_a_square_in_any_case_and_names_it_in_lowercase() 
     assert call_tool("observe", "get_legal_moves", {"square": " E2 "}).result == (
         "Legal moves from e2 (2): e3, e4"
     )
+
+
+def test_get_legal_moves_treats_a_blank_square_as_no_square() -> None:
     assert call_tool("observe", "get_legal_moves", {"square": " "}).result.startswith(
         "Legal moves (20): "
     )
+
+
+def test_the_tool_server_serves_every_kingsturn_tool_in_the_fixed_order() -> None:
+    assert McpToolServer().tool_names == TOOL_ORDER

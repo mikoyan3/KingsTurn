@@ -11,6 +11,9 @@ import chess
 PIECE_VALUES = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9}
 """The conventional material values; the king has none."""
 
+# python-chess numbers the squares rank by rank, so one rank is this far.
+_SQUARES_PER_RANK = 8
+
 
 def material(board: chess.Board, color: chess.Color) -> int:
     """``color``'s material by ``PIECE_VALUES``."""
@@ -69,4 +72,5 @@ def _en_passant_victim(board: chess.Board) -> chess.Square | None:
     """The square of the pawn that just moved two squares, if it can be taken en passant."""
     if board.ep_square is None:
         return None
-    return board.ep_square - 8 if board.turn == chess.WHITE else board.ep_square + 8
+    step = -_SQUARES_PER_RANK if board.turn == chess.WHITE else _SQUARES_PER_RANK
+    return board.ep_square + step

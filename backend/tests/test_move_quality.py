@@ -16,6 +16,7 @@ from kingsturn.domain.move_quality import (
     totals,
     winning_chances,
 )
+from known_games import cp
 
 
 @pytest.mark.parametrize(
@@ -68,10 +69,6 @@ def test_a_move_is_classed_by_the_winning_chances_it_loses(
     loss: float, expected: MoveClass
 ) -> None:
     assert class_for_loss(loss) is expected
-
-
-def cp(value: int) -> Evaluation:
-    return Evaluation(centipawns=value)
 
 
 def test_a_move_that_throws_away_a_level_position_is_a_blunder() -> None:

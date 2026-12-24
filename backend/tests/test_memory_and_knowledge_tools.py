@@ -7,7 +7,6 @@ compute them. How a Note crosses from one Turn to the next is tested through the
 """
 
 import asyncio
-from typing import Any
 
 import chess
 
@@ -15,10 +14,11 @@ from fakes import FakeModelClient, Reply, submit_move, tool_call
 from game_seats import START
 from kingsturn.adapters.mcp.server import McpToolServer
 from kingsturn.application.agent_loop import play_turn
+from kingsturn.application.ports.json_value import JsonObject, JsonValue
 from kingsturn.domain.turns import ToolCallValidity, TurnRecord
 from tool_turns import CALCULATE_V1, call_tool, make_agent, offered_functions, position
 
-WRITE_NOTE_V1: dict[str, Any] = {
+WRITE_NOTE_V1: JsonObject = {
     "name": "write_note",
     "description": "Leave a note of at most 500 characters for your next turn: it is shown in "
     "your next turn message, and only there. A later note in the same turn replaces it. Longer "
@@ -35,7 +35,7 @@ def test_the_memory_layer_adds_exactly_write_note_to_a_tool_set() -> None:
     assert offered_functions("bare+memory") == [CALCULATE_V1[0], WRITE_NOTE_V1]
 
 
-def play_one_turn(tool_set: str, *calls: tuple[str, dict[str, Any]]) -> TurnRecord:
+def play_one_turn(tool_set: str, *calls: tuple[str, dict[str, JsonValue]]) -> TurnRecord:
     """Play a Turn from the start position: the Model makes ``calls`` in order, then plays e4."""
     model = FakeModelClient(
         [
@@ -95,7 +95,7 @@ def test_a_turn_without_write_note_leaves_no_note() -> None:
 
 # --- Knowledge: lookup_opening -----------------------------------------------------------------
 
-LOOKUP_OPENING_V1: dict[str, Any] = {
+LOOKUP_OPENING_V1: JsonObject = {
     "name": "lookup_opening",
     "description": "Look up the current position in a fixed, published opening book: the name of "
     "the opening and the book moves from here, or that the position is not in the book.",

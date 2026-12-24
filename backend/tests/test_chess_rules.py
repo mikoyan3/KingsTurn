@@ -2,6 +2,9 @@
 
 Example tests pin the reasons an Agent is told; property tests (hypothesis) check the rules on
 random legal positions; golden PGNs pin every kind of ending and the special moves.
+
+One file although long: it is the whole seam of ``domain.chess_rules``, and most of it is the list
+of rejected inputs with the reason and kind each one gets, which are read against each other.
 """
 
 from pathlib import Path
@@ -12,6 +15,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from game_seats import START
 from kingsturn.domain.chess_rules import (
     GameOutcome,
     GameResult,
@@ -22,6 +26,7 @@ from kingsturn.domain.chess_rules import (
     read_move,
     replay,
 )
+from tool_turns import position
 
 PGN_FIXTURES = Path(__file__).parent / "fixtures" / "pgn"
 
@@ -47,9 +52,7 @@ def test_a_move_is_read_from_san_or_uci(text: str) -> None:
 
 
 def test_san_check_and_mate_marks_are_accepted() -> None:
-    board = chess.Board()
-    for san in ["f3", "e5", "g4"]:
-        board.push_san(san)
+    board = position(START, "f3", "e5", "g4")
 
     assert read_move(board, "Qh4#").move == chess.Move.from_uci("d8h4")
     assert read_move(board, "Qh4+").move == chess.Move.from_uci("d8h4")
@@ -344,10 +347,7 @@ def test_a_move_the_piece_cannot_make_is_kind_piece_cannot_move_there(fen: str, 
 
 def _queens_traded_on_d8() -> chess.Board:
     """White to move after Qxd8+ Kxd8 Ke2 Ke7: the queens went off on d8 and white has none."""
-    board = chess.Board("3qk3/8/8/8/8/8/8/3QK3 w - - 0 1")
-    for san in ["Qxd8+", "Kxd8", "Ke2", "Ke7"]:
-        board.push_san(san)
-    return board
+    return position("3qk3/8/8/8/8/8/8/3QK3 w - - 0 1", "Qxd8+", "Kxd8", "Ke2", "Ke7")
 
 
 @pytest.mark.parametrize("text", ["Qxd8+", "Qxd8", "d1d8"])
@@ -386,9 +386,7 @@ def test_the_reason_says_on_which_move_the_move_was_already_played() -> None:
 
 
 def test_a_castling_already_played_is_recognised_in_any_spelling() -> None:
-    board = chess.Board("4k3/8/8/8/8/8/8/4K2R w K - 0 1")
-    for san in ["O-O", "Kd8", "Rf2", "Ke8"]:
-        board.push_san(san)
+    board = position("4k3/8/8/8/8/8/8/4K2R w K - 0 1", "O-O", "Kd8", "Rf2", "Ke8")
 
     with pytest.raises(MoveRejected) as raised:
         read_move(board, "0-0")
@@ -464,9 +462,7 @@ def test_a_mate_sign_on_a_move_that_only_gives_check_is_a_notation_mismatch() ->
 
 
 def test_a_check_sign_on_a_mating_move_is_not_a_notation_mismatch() -> None:
-    board = chess.Board()
-    for san in ["f3", "e5", "g4"]:
-        board.push_san(san)
+    board = position(START, "f3", "e5", "g4")
 
     read = read_move(board, "Qh4+")  # the move is Qh4#: mate is check
 
@@ -554,9 +550,8 @@ def test_an_outcome_is_reported_exactly_when_the_game_has_ended(board: chess.Boa
 
 
 def test_a_bishop_move_is_not_reported_as_the_pawn_move_with_the_same_letters() -> None:
-    board = chess.Board("4k3/8/8/8/8/2p5/1P6/4K3 w - - 0 1")
-    for san in ["bxc3", "Kd7"]:  # a pawn took on c3; white has no bishop
-        board.push_san(san)
+    # A pawn took on c3; white has no bishop.
+    board = position("4k3/8/8/8/8/2p5/1P6/4K3 w - - 0 1", "bxc3", "Kd7")
 
     with pytest.raises(MoveRejected) as raised:
         read_move(board, "Bxc3")

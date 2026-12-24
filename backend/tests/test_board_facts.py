@@ -6,23 +6,18 @@ here the facts themselves are checked on worked positions.
 
 import chess
 
+from game_seats import START
 from kingsturn.domain.board_facts import Attacker, attackers, material, occurrences
 from kingsturn.domain.sides import color_name, side_name
+from tool_turns import position
 
 # Black has just played b7-b5 past White's c5 pawn; White's e2 knight is pinned by the e8 rook.
 PIN_AND_EN_PASSANT = "4r1k1/8/8/1pP5/8/8/4N3/4K3 w - b6 0 1"
 
 
-def played(*sans: str) -> chess.Board:
-    board = chess.Board()
-    for san in sans:
-        board.push_san(san)
-    return board
-
-
 def test_material_counts_pawn_1_minor_3_rook_5_queen_9_and_no_king() -> None:
     assert material(chess.Board(), chess.WHITE) == 39
-    after_a_capture = played("e4", "d5", "exd5")
+    after_a_capture = position(START, "e4", "d5", "exd5")
     assert material(after_a_capture, chess.WHITE) == 39
     assert material(after_a_capture, chess.BLACK) == 38
 
@@ -30,9 +25,9 @@ def test_material_counts_pawn_1_minor_3_rook_5_queen_9_and_no_king() -> None:
 def test_occurrences_count_the_current_position_and_its_repetitions() -> None:
     assert occurrences(chess.Board()) == 1
     shuffle = ("Nf3", "Nf6", "Ng1", "Ng8")
-    assert occurrences(played(*shuffle)) == 2
-    assert occurrences(played(*shuffle, *shuffle)) == 3
-    assert occurrences(played(*shuffle, "Nf3")) == 2
+    assert occurrences(position(START, *shuffle)) == 2
+    assert occurrences(position(START, *shuffle, *shuffle)) == 3
+    assert occurrences(position(START, *shuffle, "Nf3")) == 2
 
 
 def test_attackers_are_listed_by_square_with_pins_and_en_passant_marked() -> None:

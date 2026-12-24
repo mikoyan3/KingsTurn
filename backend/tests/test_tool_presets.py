@@ -8,11 +8,11 @@ from it is another experiment under an old name.
 
 import json
 from pathlib import Path
-from typing import Any
 
 import pytest
 
 from game_seats import START
+from kingsturn.application.ports.json_value import JsonValue
 from tool_turns import call_tool, offered_functions, position
 
 GOLDEN = json.loads(
@@ -20,7 +20,7 @@ GOLDEN = json.loads(
 )
 MOVES = ("e4", "e5", "Nf3", "Nc6", "Bb5", "d6")
 """The captured position: a pinned knight, a named opening and some history."""
-ARGUMENTS: dict[str, dict[str, Any]] = {
+ARGUMENTS: dict[str, dict[str, JsonValue]] = {
     "submit_move": {"move": "e5"},  # illegal here, so the Turn goes on
     "get_legal_moves": {"square": "f3"},
     "try_move": {"move": "Bxc6+"},
@@ -29,7 +29,7 @@ ARGUMENTS: dict[str, dict[str, Any]] = {
 }
 
 
-def offered(tool_set: str) -> dict[str, Any]:
+def offered(tool_set: str) -> dict[str, object]:
     """What a Model is offered and told under ``tool_set``."""
     functions = offered_functions(tool_set)
     return {

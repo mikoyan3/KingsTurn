@@ -11,7 +11,12 @@ from decimal import ROUND_HALF_UP, Decimal
 from uuid import UUID
 
 from kingsturn.domain.harness import Agent
-from kingsturn.domain.pricing import COST_PRECISION, CURRENT_PRICE_TABLE, PriceTable
+from kingsturn.domain.pricing import (
+    COST_PRECISION,
+    CURRENT_PRICE_TABLE,
+    PriceTable,
+    total_cost,
+)
 
 
 @dataclass(frozen=True)
@@ -39,27 +44,19 @@ def estimate_game_cost(
     *,
     measured_cost_per_turn: Mapping[UUID, Decimal],
     price_table: PriceTable = CURRENT_PRICE_TABLE,
-    assumptions: EstimateAssumptions = ESTIMATE_ASSUMPTIONS_V1,
 ) -> Decimal | None:
     """USD one Game between ``white`` and ``black`` is assumed to cost at most.
 
     ``None`` when a side cannot be estimated (its Model has no price in ``price_table``).
     """
-    sides = [
-        _side_cost(agent, measured_cost_per_turn.get(agent.id), price_table, assumptions)
+    return total_cost(
+        _side_cost(agent, measured_cost_per_turn.get(agent.id), price_table)
         for agent in (white, black)
-    ]
-    if None in sides:
-        return None
-    return sum((side for side in sides if side is not None), Decimal(0))
+    )
 
 
-def _side_cost(
-    agent: Agent,
-    measured: Decimal | None,
-    price_table: PriceTable,
-    assumptions: EstimateAssumptions,
-) -> Decimal | None:
+def _side_cost(agent: Agent, measured: Decimal | None, price_table: PriceTable) -> Decimal | None:
+    assumptions = ESTIMATE_ASSUMPTIONS_V1
     if measured is not None:
         return measured * assumptions.measured_margin * assumptions.turns_per_side
     call = price_table.cost(

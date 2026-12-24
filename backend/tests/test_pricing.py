@@ -4,6 +4,7 @@ from decimal import Decimal
 
 import pytest
 
+from kingsturn.domain.lineup import LINEUP
 from kingsturn.domain.pricing import (
     CURRENT_PRICE_TABLE,
     PRICE_TABLE_V1,
@@ -23,8 +24,12 @@ from kingsturn.domain.pricing import (
         ("gpt-oss-120b", Decimal("0.75")),  # 0.15 + 0.60
     ],
 )
-def test_v1_prices_every_lineup_model(model: str, expected: Decimal) -> None:
+def test_v1_prices_the_models_it_was_written_for(model: str, expected: Decimal) -> None:
     assert PRICE_TABLE_V1.cost(model, 1_000_000, 1_000_000) == expected
+
+
+def test_the_current_price_table_prices_every_lineup_model() -> None:
+    assert {model.deployment for model in LINEUP} <= CURRENT_PRICE_TABLE.prices.keys()
 
 
 def test_cost_scales_with_token_counts_without_float_noise() -> None:
