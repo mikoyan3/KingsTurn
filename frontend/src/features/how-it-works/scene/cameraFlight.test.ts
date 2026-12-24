@@ -50,12 +50,13 @@ describe('the camera on Next', () => {
 
   it('flies on at once when Next comes during a flight', () => {
     const flight = onItsWay()
-    const before = positionAt(flight, 2.4)
+    positionAt(flight, 2.4)
 
     flight.flyTo(FRAMINGS.closed('tools'), 'travel', 2.4)
+    const pressed = positionAt(flight, 2.4)
 
     // Half a second later, well inside the 0.8 s a flight from rest waits.
-    expect(positionAt(flight, 2.9).distanceTo(before)).toBeGreaterThan(0.1)
+    expect(positionAt(flight, 2.9).distanceTo(pressed)).toBeGreaterThan(0.1)
   })
 
   it('arrives when a flight from rest would', () => {
