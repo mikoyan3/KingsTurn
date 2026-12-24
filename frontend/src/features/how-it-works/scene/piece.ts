@@ -16,7 +16,7 @@ import { grainTexture, ringsTexture } from './textures.ts'
 
 /** How high the entry gates sit on the foot, above the floor (design 8.3). */
 const GATE_HEIGHT = 0.155
-/** How far a gate stands off the surface it sits on, so that the two never flicker. */
+/** How far a gate stands off the surface it sits on. */
 const GATE_GAP = 0.005
 /** How far apart the slices of a closed piece lie: the width of a seam (design 8.3). */
 const SEAM = 0.026
