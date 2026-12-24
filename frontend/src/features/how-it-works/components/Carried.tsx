@@ -1,26 +1,28 @@
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
-import { exampleTokens, exampleTurn } from '../facts'
+import { exampleTokens, exampleTurn, type ExampleTurn } from '../facts'
 import type { Colour, StepId } from '../tour.ts'
+import { formatNumber } from '@/shared/lib/format.ts'
 import { toolName } from '@/shared/lib/toolNames.ts'
 import { TECHNICAL, UI } from '../words.ts'
-import { FactsTable, Folded, Message, Moves, New, NoWrap, Pairs, Text } from './blocks.tsx'
+import { FactsTable, Folded, Message, Moves, New, Pairs, Text } from './blocks.tsx'
 import { Chips } from './Chips.tsx'
-import { ClassBadge } from './ClassBadge.tsx'
-import { cost, fromWhite, JUDGED } from './judgement.ts'
+import { classCell, moveCell, positionCells } from './judgedCells.tsx'
+import { cost, JUDGED } from './judgement.ts'
 import { nth } from './nth.ts'
-import { illegalTries, unreadableRequests } from './record.ts'
+import { illegalTries, submittedCall, unreadableRequests } from './record.ts'
 
-const grouped = new Intl.NumberFormat('en')
+// Longer than a file should be: it is one switch over every step, so that the compiler checks that
+// none is missing, and the parts that only this switch draws.
 
 /**
  * What the point carries at a step (design 4.1, 6.1 to 6.7), built from the blocks of design 6.1.
  * Every real text comes from the facts, never from the words. `animate` lets a step that builds up
- * over time do so (step 6.0); without it the step is in its final state.
+ * over time do so (step 6.0); otherwise the step is in its final state.
  */
 export function Carried({
   step,
-  animate = false,
-}: Readonly<{ step: StepId; animate?: boolean }>): ReactElement {
+  animate,
+}: Readonly<{ step: StepId; animate: boolean }>): ReactElement {
   const { position, setup, model, calls, toolCalls, move, refused, referee } = exampleTurn
   const { counts } = exampleTokens
   const [firstAnswer] = exampleTokens.answers
@@ -104,19 +106,19 @@ export function Carried({
       return (
         <>
           <Message
-            role={UI.carries.sized(UI.carries.system, grouped.format(counts.systemMessage))}
+            role={UI.carries.sized(UI.carries.system, formatNumber(counts.systemMessage))}
             colour="blue"
           >
             <Pairs
               rows={[
-                [UI.carries.parts.instructions, grouped.format(counts.instructions)],
-                [UI.carries.parts.asking, grouped.format(counts.asking)],
-                [UI.carries.parts.tools, grouped.format(counts.tools)],
+                [UI.carries.parts.instructions, formatNumber(counts.instructions)],
+                [UI.carries.parts.asking, formatNumber(counts.asking)],
+                [UI.carries.parts.tools, formatNumber(counts.tools)],
               ]}
             />
           </Message>
           <Message
-            role={UI.carries.sized(UI.carries.user, grouped.format(counts.turnMessage))}
+            role={UI.carries.sized(UI.carries.user, formatNumber(counts.turnMessage))}
             colour="blue"
           >
             <Text>{position.turnMessage}</Text>
@@ -232,7 +234,7 @@ export function Carried({
         </>
       )
     case 'rules-arrive': {
-      const { name } = nth(toolCalls, toolCalls.length - 1)
+      const { name } = submittedCall()
       return (
         <New colour="orange">
           <Pairs
@@ -265,7 +267,7 @@ export function Carried({
           <Muted>{UI.carries.example}</Muted>
           <Pairs
             rows={[
-              [UI.carries.toolName, nth(toolCalls, toolCalls.length - 1).name],
+              [UI.carries.toolName, submittedCall().name],
               [UI.carries.move, refused.move],
             ]}
           />
@@ -303,11 +305,7 @@ export function Carried({
       return (
         <FactsTable
           head={[TECHNICAL.columns.move, TECHNICAL.columns.evaluation, TECHNICAL.columns.best]}
-          rows={JUDGED.map((judged) => [
-            <NoWrap key="move">{judged.label}</NoWrap>,
-            fromWhite(judged.judgement.bestEvaluation, judged.side),
-            judged.judgement.best,
-          ])}
+          rows={JUDGED.map(positionCells)}
         />
       )
     case 'referee-costs':
@@ -315,9 +313,9 @@ export function Carried({
         <FactsTable
           head={[TECHNICAL.columns.move, TECHNICAL.columns.cost, TECHNICAL.columns.class]}
           rows={JUDGED.map((judged) => [
-            <NoWrap key="move">{judged.label}</NoWrap>,
+            moveCell(judged),
             cost(judged.judgement.loss),
-            <ClassBadge key="class" moveClass={judged.judgement.class} />,
+            classCell(judged),
           ])}
         />
       )
@@ -445,14 +443,17 @@ function ToolRequest({ call, isNamed = false }: Readonly<{ call: number; isNamed
  * user message is the turn message; every later one brings a tool's answer.
  */
 function speaker(
-  role: 'system' | 'user' | 'assistant',
+  role: ExampleTurn['calls'][number]['messages'][number]['role'],
   index: number,
 ): { role: string; colour: Colour } {
-  if (role === 'system') return { role: UI.carries.system, colour: 'blue' }
-  if (role === 'assistant') return { role: UI.carries.model, colour: 'orange' }
-  return index === 1
-    ? { role: UI.carries.user, colour: 'blue' }
-    : { role: UI.carries.tool, colour: 'blue' }
+  switch (role) {
+    case 'system':
+      return { role: UI.carries.system, colour: 'blue' }
+    case 'assistant':
+      return { role: UI.carries.model, colour: 'orange' }
+    case 'user':
+      return { role: index === 1 ? UI.carries.user : UI.carries.tool, colour: 'blue' }
+  }
 }
 
 /**
@@ -487,7 +488,7 @@ function Conversation({
       </ol>
       {showsTotal && (
         <p className="text-right font-mono text-xs text-muted-foreground">
-          {UI.carries.total(grouped.format(sizes.total))}
+          {UI.carries.total(formatNumber(sizes.total))}
         </p>
       )}
     </div>

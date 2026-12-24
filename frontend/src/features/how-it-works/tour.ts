@@ -85,8 +85,8 @@ export const WHOLE_SPANS: readonly WholeSpan[] = WHOLE_IDS.flatMap((whole) => {
 
 /**
  * How the picture should reach the step (design 17.1, 17.2): `travel` for Next, `settle` for
- * Previous and the map, `jump` for an address. Part of the tour's state by design 17.1; the scene,
- * which comes with a later ticket, is its reader.
+ * Previous and the map, `jump` for an address. Part of the tour's state by design 17.1; the scene
+ * is its reader.
  */
 export type How = 'travel' | 'settle' | 'jump'
 

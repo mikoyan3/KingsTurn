@@ -2,14 +2,16 @@ import type { ReactElement, ReactNode } from 'react'
 import { exampleTokens, exampleTurn } from '../facts'
 import type { CardId } from '../tour.ts'
 import { TECHNICAL, UI } from '../words.ts'
-import { Code, FactsTable, Moves, NoWrap, Pairs } from './blocks.tsx'
+import { formatNumber } from '@/shared/lib/format.ts'
+import { Code, FactsTable, Moves, Pairs } from './blocks.tsx'
 import { nth } from './nth.ts'
 import { Chips } from './Chips.tsx'
-import { ClassBadge } from './ClassBadge.tsx'
-import { cost, fromWhite, JUDGED, secondBest, signed } from './judgement.ts'
-import { illegalTries, unreadableRequests } from './record.ts'
+import { classCell, moveCell, positionCells } from './judgedCells.tsx'
+import { cost, JUDGED, secondBest, signed } from './judgement.ts'
+import { illegalTries, submittedCall, unreadableRequests } from './record.ts'
 
-const grouped = new Intl.NumberFormat('en')
+// Longer than a file should be: it is one switch over every card, so that the compiler checks that
+// none is missing.
 
 /** What "Technical details" holds for a card (design 7.3): real texts from the facts. */
 export function Technical({ card }: Readonly<{ card: CardId }>): ReactElement {
@@ -58,16 +60,13 @@ export function Technical({ card }: Readonly<{ card: CardId }>): ReactElement {
             rows={[
               [TECHNICAL.setup.protocol, setup.protocol],
               [TECHNICAL.setup.tools, setup.tools.map(({ name }) => name).join(', ')],
-              [
-                TECHNICAL.setup.modelCalls,
-                TECHNICAL.setup.atMost(grouped.format(limits.modelCalls)),
-              ],
+              [TECHNICAL.setup.modelCalls, TECHNICAL.setup.atMost(formatNumber(limits.modelCalls))],
               [
                 TECHNICAL.setup.outputTokens,
-                TECHNICAL.setup.atMost(grouped.format(limits.outputTokens)),
+                TECHNICAL.setup.atMost(formatNumber(limits.outputTokens)),
               ],
-              [TECHNICAL.setup.illegalTries, grouped.format(limits.illegalTries)],
-              [TECHNICAL.setup.malformedCalls, grouped.format(limits.malformedCalls)],
+              [TECHNICAL.setup.illegalTries, formatNumber(limits.illegalTries)],
+              [TECHNICAL.setup.malformedCalls, formatNumber(limits.malformedCalls)],
               [TECHNICAL.setup.temperature, TECHNICAL.setup.noTemperature],
               [TECHNICAL.setup.stop, setup.stop],
             ]}
@@ -87,7 +86,7 @@ export function Technical({ card }: Readonly<{ card: CardId }>): ReactElement {
         <>
           <Label>
             {UI.carries.system} ·{' '}
-            {TECHNICAL.prompt.characters(grouped.format(setup.systemMessage.length))}
+            {TECHNICAL.prompt.characters(formatNumber(setup.systemMessage.length))}
           </Label>
           <Code text={setup.systemMessage} />
           <Label>{UI.carries.user}</Label>
@@ -102,8 +101,8 @@ export function Technical({ card }: Readonly<{ card: CardId }>): ReactElement {
           {
             role: 'system',
             content: TECHNICAL.model.systemShortened(
-              grouped.format(setup.systemMessage.length),
-              grouped.format(exampleTokens.counts.systemMessage),
+              formatNumber(setup.systemMessage.length),
+              formatNumber(exampleTokens.counts.systemMessage),
             ),
           },
           { role: 'user', content: position.turnMessage },
@@ -125,8 +124,8 @@ export function Technical({ card }: Readonly<{ card: CardId }>): ReactElement {
           <p>
             {TECHNICAL.tokens.sizes(
               exampleTokens.tokenizer,
-              grouped.format(exampleTokens.counts.systemMessage),
-              grouped.format(exampleTokens.counts.turnMessage),
+              formatNumber(exampleTokens.counts.systemMessage),
+              formatNumber(exampleTokens.counts.turnMessage),
             )}
           </p>
           <Chips tokens={exampleTokens.turnMessage} colour="blue" named={false} />
@@ -173,7 +172,7 @@ export function Technical({ card }: Readonly<{ card: CardId }>): ReactElement {
       return (
         <>
           <Label>{TECHNICAL.which.request}</Label>
-          <Code text={JSON.stringify({ name: first.name, arguments: first.arguments }, null, 2)} />
+          <Code text={requestText(first.name, first.arguments)} />
           <Label>{TECHNICAL.which.offered}</Label>
           <p className="font-mono text-xs">{setup.tools.map(({ name }) => name).join(', ')}</p>
           <Label>{TECHNICAL.which.unknown(exampleTurn.unknownTool.name)}</Label>
@@ -204,7 +203,7 @@ export function Technical({ card }: Readonly<{ card: CardId }>): ReactElement {
             return [
               String(index + 1),
               String(call.messages.length),
-              grouped.format(nth(exampleTokens.counts.calls, index).total),
+              formatNumber(nth(exampleTokens.counts.calls, index).total),
               String(nth(exampleTokens.answers, index).length),
               asked === undefined
                 ? '—'
@@ -214,12 +213,10 @@ export function Technical({ card }: Readonly<{ card: CardId }>): ReactElement {
         />
       )
     case 'rules': {
-      const submitted = nth(toolCalls, toolCalls.length - 1)
+      const submitted = submittedCall()
       return (
         <>
-          <Code
-            text={JSON.stringify({ name: submitted.name, arguments: submitted.arguments }, null, 2)}
-          />
+          <Code text={requestText(submitted.name, submitted.arguments)} />
           <Code text={move.result} />
         </>
       )
@@ -246,16 +243,7 @@ export function Technical({ card }: Readonly<{ card: CardId }>): ReactElement {
           <Label>{UI.carries.example}</Label>
           <Code text={refused.fen} />
           <Label>{TECHNICAL.refused.request}</Label>
-          <Code
-            text={JSON.stringify(
-              {
-                name: nth(toolCalls, toolCalls.length - 1).name,
-                arguments: { move: refused.move },
-              },
-              null,
-              2,
-            )}
-          />
+          <Code text={requestText(submittedCall().name, { move: refused.move })} />
           <Label>{TECHNICAL.refused.answered}</Label>
           <Code text={refused.result} />
           <Label>{TECHNICAL.refused.kind}</Label>
@@ -272,7 +260,7 @@ export function Technical({ card }: Readonly<{ card: CardId }>): ReactElement {
         <>
           <Moves moves={[...position.movesSoFar, move.san]} />
           <Code text={move.fenAfter} />
-          <p>{TECHNICAL.moves.over(false)}</p>
+          <p>{TECHNICAL.moves.notOver}</p>
         </>
       )
     case 'recorded': {
@@ -305,7 +293,7 @@ export function Technical({ card }: Readonly<{ card: CardId }>): ReactElement {
           <Pairs
             rows={[
               [TECHNICAL.referee.engine, referee.engine],
-              [TECHNICAL.referee.nodes, grouped.format(settings.nodes)],
+              [TECHNICAL.referee.nodes, formatNumber(settings.nodes)],
               [TECHNICAL.referee.memory, TECHNICAL.referee.megabytes(String(settings.hashMb))],
               [TECHNICAL.referee.threads, String(settings.threads)],
               [TECHNICAL.referee.lines, String(settings.lines)],
@@ -321,12 +309,10 @@ export function Technical({ card }: Readonly<{ card: CardId }>): ReactElement {
               columns.class,
             ]}
             rows={JUDGED.map((judged) => [
-              <NoWrap key="move">{judged.label}</NoWrap>,
-              fromWhite(judged.judgement.bestEvaluation, judged.side),
-              judged.judgement.best,
+              ...positionCells(judged),
               secondBest(judged),
               cost(judged.judgement.loss),
-              <ClassBadge key="class" moveClass={judged.judgement.class} />,
+              classCell(judged),
             ])}
           />
         </>
@@ -337,12 +323,7 @@ export function Technical({ card }: Readonly<{ card: CardId }>): ReactElement {
       return (
         <FactsTable
           head={[columns.move, columns.evaluation, columns.best, columns.second]}
-          rows={JUDGED.map((judged) => [
-            <NoWrap key="move">{judged.label}</NoWrap>,
-            fromWhite(judged.judgement.bestEvaluation, judged.side),
-            judged.judgement.best,
-            secondBest(judged),
-          ])}
+          rows={JUDGED.map((judged) => [...positionCells(judged), secondBest(judged)])}
         />
       )
     }
@@ -360,11 +341,11 @@ export function Technical({ card }: Readonly<{ card: CardId }>): ReactElement {
               columns.accuracy,
             ]}
             rows={JUDGED.map((judged) => [
-              <NoWrap key="move">{judged.label}</NoWrap>,
+              moveCell(judged),
               signed(judged.judgement.chancesBefore),
               signed(judged.judgement.chancesAfter),
               cost(judged.judgement.loss),
-              <ClassBadge key="class" moveClass={judged.judgement.class} />,
+              classCell(judged),
               judged.judgement.accuracy.toFixed(1),
             ])}
           />
@@ -390,7 +371,7 @@ export function Technical({ card }: Readonly<{ card: CardId }>): ReactElement {
             [
               TECHNICAL.accuracy.settings,
               TECHNICAL.accuracy.settingsOf(
-                grouped.format(settings.nodes),
+                formatNumber(settings.nodes),
                 String(settings.hashMb),
                 String(settings.threads),
                 String(settings.lines),
@@ -401,6 +382,11 @@ export function Technical({ card }: Readonly<{ card: CardId }>): ReactElement {
       )
     }
   }
+}
+
+/** A tool request as a card shows it: the name and the arguments. */
+function requestText(name: string, args: object): string {
+  return JSON.stringify({ name, arguments: args }, null, 2)
 }
 
 /** A small heading over a real text. */

@@ -314,12 +314,15 @@ frontend/src/
   in `App.tsx` (CI checks that `index.html` does not name its chunk). Inside it: `tour.ts` (the steps
   in order and one pure function from state and action to the next state), `words.ts` (every word on
   screen), `facts/` (the generated example Turn), the reading components (panel, transport with its
-  map, card, carried text) and the page, which reads the address (`/how-it-works/:step?`, replaced,
-  never pushed), owns the tour's state and handles the keys. `components/blocks.tsx` holds the blocks
+  map, card, carried text) and the page, which owns the tour's state; its hooks keep the address
+  (`/how-it-works/:step?`, replaced, never pushed) with the step (`useTourAddress.ts`), give the focus
+  back when a card closes (`useCardFocus.ts`) and handle the keys (`useTourKeys.ts`).
+  `components/blocks.tsx` holds the blocks
   of design 6.1 (message, folded message, moves, pairs, table, and the "new" mark, which carries
   `data-new`); what each step carries and each card's technical details are built from them
   (#294: steps 1.0 to 4.7). `components/judgement.ts` writes the Referee's judgements of the example
-  game (move numbers, Evaluations from White's side, costs), `components/ClassBadge.tsx` shows a move
+  game (move numbers, Evaluations from White's side, costs), `components/judgedCells.tsx` holds the
+  table cells that show them, `components/ClassBadge.tsx` shows a move
   class from the shared symbols and class colours, and `components/record.ts` counts the Turn's record
   (#295: steps 5.0 to 6.3, all 31 steps). The 3D picture (#296, ADR-0038) is `scene/`, a second
   chunk (`how-it-works-scene`, at most 220 KB gzipped, checked in CI) and the only place that may
