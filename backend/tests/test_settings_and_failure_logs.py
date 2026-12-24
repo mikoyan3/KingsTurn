@@ -55,20 +55,54 @@ def test_the_runner_says_which_of_its_two_settings_it_lacks(
     assert vars(record)["model_client_configured"] is True
 
 
-def test_an_internal_error_is_logged_with_the_request_it_happened_in(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
+def failing_client(
+    settings: Settings | None = None, *, raise_server_exceptions: bool = False
+) -> TestClient:
+    """A client of an app whose ``GET /api/models`` fails with an error nobody expected."""
+
     def broken() -> None:
         raise RuntimeError("boom")
 
-    app = create_app(Settings(), AppDependencies())
+    app = create_app(settings or Settings(), AppDependencies())
     app.dependency_overrides[lineup] = broken
+    return TestClient(app, raise_server_exceptions=raise_server_exceptions)
 
+
+def test_an_internal_error_is_logged_with_the_request_it_happened_in(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     with caplog.at_level(logging.ERROR):
-        TestClient(app, raise_server_exceptions=False).get("/api/models")
+        failing_client().get("/api/models")
 
     [record] = [r for r in caplog.records if r.name == "kingsturn.adapters.http.problems"]
     assert (vars(record)["method"], vars(record)["path"]) == ("GET", "/api/models")
+
+
+def test_the_answer_to_an_internal_error_and_its_log_line_carry_the_request_id(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.ERROR):
+        response = failing_client().get("/api/models", headers={"X-Request-ID": "req-1"})
+
+    assert (response.status_code, response.json()["code"]) == (500, "internal_error")
+    assert response.headers.get_list("x-request-id") == ["req-1"]
+    [record] = [r for r in caplog.records if r.name == "kingsturn.adapters.http.problems"]
+    assert vars(record)["request_id"] == "req-1"
+
+
+def test_a_frontend_on_another_origin_may_read_the_answer_to_an_internal_error() -> None:
+    origin = "http://localhost:5173"
+    client = failing_client(Settings(cors_origins=[origin]))
+
+    response = client.get("/api/models", headers={"Origin": origin})
+
+    assert response.status_code == 500
+    assert response.headers["access-control-allow-origin"] == origin
+
+
+def test_an_internal_error_still_reaches_the_server_that_logs_its_traceback() -> None:
+    with pytest.raises(RuntimeError, match="boom"):
+        failing_client(raise_server_exceptions=True).get("/api/models")
 
 
 class BrokenEngine:

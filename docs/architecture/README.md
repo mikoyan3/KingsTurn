@@ -1008,7 +1008,8 @@ fake Model client. Nothing in the Agent loop, the Game runner or the HTTP adapte
   `status_code` and `duration_ms` — under the request's ID, so a request can be joined to the lines it
   caused. This is done in `configure_logging`, so it holds however uvicorn is started. `RequestIdMiddleware` (outermost) gives each HTTP request an ID —
   a safe incoming `X-Request-ID` (`[A-Za-z0-9._-]{1,64}`) is kept, otherwise a new UUID — binds it in a
-  contextvar for the request and returns it in the `X-Request-ID` response header. A log-record factory
+  contextvar for the request and returns it in the `X-Request-ID` response header. An error nobody handled is
+  answered inside it (`InternalErrorMiddleware` in `problems.py`, #349), so a 500 and its log line carry the ID too. A log-record factory
   stamps the ID on every record when it is created, so every handler sees it. A Game is played by the
   worker, not inside a request, so its lines carry the ID `game-<game id>` instead. Logged today: a WARNING per Foundry retry
   (`model`, `attempt`, `status_code`, `sleep_seconds`, `error`), a WARNING with traceback when the

@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 from pydantic.json_schema import models_json_schema
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.responses import Response
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from kingsturn.adapters.http.dependencies import NoDatabase, NoModelClient, NoReferee
 from kingsturn.application.experiments import InvalidExperiment
@@ -252,15 +253,39 @@ async def _http_error(_: Request, error: Exception) -> Response:
     return _response(problem, problem.detail or str(error.detail), headers=error.headers)
 
 
-async def _internal_error(request: Request, error: Exception) -> Response:
-    # Starlette's ServerErrorMiddleware calls this, then re-raises ``error`` to the server, which
-    # logs it with its traceback; the client gets no internal detail (ERR-2).
-    logger.error(
-        "Unhandled %s while handling a request",
-        type(error).__name__,
-        extra={"method": request.method, "path": request.url.path},
-    )
-    return _response(INTERNAL_ERROR, INTERNAL_ERROR.detail or "")
+class InternalErrorMiddleware:
+    """Answers an error nobody handled with ``internal_error``, then raises it on to the server,
+    which logs it with its traceback; the client gets no internal detail (ERR-2).
+
+    A middleware and not an exception handler: Starlette runs the handler for ``Exception`` outside
+    every middleware of the app, where the answer would miss its request ID and CORS headers (#349).
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self._app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self._app(scope, receive, send)
+            return
+        answer_started = False
+
+        async def send_and_note(message: Message) -> None:
+            nonlocal answer_started
+            answer_started = answer_started or message["type"] == "http.response.start"
+            await send(message)
+
+        try:
+            await self._app(scope, receive, send_and_note)
+        except Exception as error:
+            logger.exception(
+                "Unhandled %s while handling a request",
+                type(error).__name__,
+                extra={"method": scope["method"], "path": scope["path"]},
+            )
+            if not answer_started:
+                await _response(INTERNAL_ERROR, INTERNAL_ERROR.detail or "")(scope, receive, send)
+            raise
 
 
 def install_problem_details(app: FastAPI) -> None:
@@ -269,7 +294,6 @@ def install_problem_details(app: FastAPI) -> None:
         app.add_exception_handler(exception, _handler(problem))
     app.add_exception_handler(RequestValidationError, _validation_failed)
     app.add_exception_handler(StarletteHTTPException, _http_error)
-    app.add_exception_handler(Exception, _internal_error)
 
     generate = app.openapi
 
