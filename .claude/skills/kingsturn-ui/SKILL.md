@@ -290,6 +290,8 @@ Behaviour follows the docs.
   `draw-in`. A screen that shows a thinking Agent leans the glows with `useGlowLean`
   (`shared/lib/glowLean.ts`). Every animation stops under `prefers-reduced-motion`:
   `motion-reduce:` variants in CSS, `useReducedMotion()` in code, or `useMotionClass(...)`, which leaves a motion class off.
+  The exception is How it works, whose own pill decides over the system's setting: the page hands its answer down as
+  `reducedMotion`, and nothing on it asks the system itself (How it works design 4.4, 11.4).
 - Chart exports always render with the light theme.
 - Keep accent colours apart from move-class and chart series colours, so meaning never depends on the
   theme.

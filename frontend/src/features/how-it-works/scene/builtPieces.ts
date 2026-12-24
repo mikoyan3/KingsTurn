@@ -65,8 +65,13 @@ export class BuiltPieces {
     for (const { piece } of this.pieces.values()) piece.setLook(look)
   }
 
-  /** Only the piece of the step is drawn; the others fade away or stay away (design 9). */
+  /**
+   * Only the piece of the step is drawn; the others fade away or stay away (design 9). A fade still
+   * under way jumps to its end before Next starts the following step, and before a step that is
+   * shown at once (design 5, 11.3); Previous and the map ease on from where things are.
+   */
   show(whole: WholeId, how: How, clock: number): void {
+    if (how !== 'settle') this.finish()
     for (const [id, built] of this.pieces) {
       const target = id === whole ? 1 : 0
       const opacity = opacityAt(built, clock)
@@ -84,6 +89,15 @@ export class BuiltPieces {
         start: clock + fadeDelay(how, appearing),
         duration: FADE_SECONDS,
       }
+    }
+  }
+
+  /** Every fade under way is at its end at once. */
+  finish(): void {
+    for (const built of this.pieces.values()) {
+      if (built.opacity === null) continue
+      built.resting = built.opacity.to
+      built.opacity = null
     }
   }
 

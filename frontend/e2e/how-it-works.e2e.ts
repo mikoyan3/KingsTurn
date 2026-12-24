@@ -1,7 +1,7 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The functions given to `page.evaluate` run in the browser, so they use the DOM's types.
 /// <reference lib="dom" />
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 
 // The top bar with the "How it works" link (design 3.2, #293). With seven links and their names it
 // needs 1,157px while the Game queue is idle and 1,255px with its widest status ("Stopped · 12
@@ -250,6 +250,65 @@ test('steps of other pieces show the empty space, without a label', async ({ pag
   await expect(page.getByRole('button', { name: QUEEN_LABEL })).toHaveCount(0)
   expect(errors).toEqual([])
 })
+
+// The step panel is at most 100vh − 188px high (design 4). In a short window its parts do not fit
+// even with the carried block at its least height; they then scroll above the note, and nothing is
+// printed over anything else (#376). jsdom lays nothing out, so only a browser can tell.
+for (const { width, height } of [
+  { width: 1100, height: 700 },
+  { width: 1024, height: 640 },
+]) {
+  test(`the panel’s parts do not overlap at ${String(width)} × ${String(height)}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height })
+    await page.goto('/how-it-works/model-arrive')
+    const panel = page.getByRole('region', { name: /^3\.0 / })
+    const boxOf = async (part: Locator) => {
+      const box = await part.boundingBox()
+      if (box === null) throw new Error('A part of the panel has no box')
+      return { top: box.y, bottom: box.y + box.height }
+    }
+
+    const carried = await boxOf(panel.getByRole('group', { name: 'The point carries' }))
+    const changed = await boxOf(panel.getByRole('heading', { name: 'What this step changed' }))
+    const note = await boxOf(panel.getByText(/^Illustrative turn/))
+
+    // Never lower than 60px (design 4.1).
+    expect(carried.bottom - carried.top).toBeGreaterThanOrEqual(60)
+    expect(carried.bottom).toBeLessThanOrEqual(changed.top)
+    // The note is always visible (design 4.1).
+    expect(note.bottom).toBeLessThanOrEqual((await boxOf(panel)).bottom)
+  })
+}
+
+// The pill decides over the system's setting (design 4.4, 11.4, #376). Only a browser applies the
+// style sheet, so only here does it show that no media query overrules the page.
+for (const { system, pill, moves } of [
+  { system: 'reduce', pill: 'Reduced motion: on', moves: true },
+  { system: 'no-preference', pill: 'Reduced motion: off', moves: false },
+] as const) {
+  test(`with the system at ${system}, the pill switches the page’s own motion`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: system })
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto('/how-it-works/model-writing')
+    await page.getByRole('button', { name: pill }).click()
+    await page.getByRole('button', { name: 'About this part' }).click()
+
+    const animationOf = (part: Locator) =>
+      part.evaluate((element) => getComputedStyle(element).animationName)
+    const rising = page.getByRole('heading', { level: 2, name: /^3\.3 / }).locator('..')
+    // The caret after what the model has written.
+    const caret = page
+      .getByRole('group', { name: 'The point carries' })
+      .locator('span[aria-hidden="true"]:empty')
+    await expect.poll(() => animationOf(rising)).toBe(moves ? 'step-in' : 'none')
+    await expect.poll(() => animationOf(page.getByRole('dialog'))).toBe(moves ? 'card-in' : 'none')
+    await expect.poll(() => animationOf(caret)).toBe(moves ? 'pulse' : 'none')
+  })
+}
 
 test('one pixel narrower than 1024 the page is text only', async ({ page }) => {
   await page.setViewportSize({ width: 1023, height: 900 })

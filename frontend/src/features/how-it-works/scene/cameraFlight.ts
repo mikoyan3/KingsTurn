@@ -32,8 +32,15 @@ interface Moment {
   reducedMotion: boolean
 }
 
-/** How long the camera takes, and when it starts, for each way of getting there (design 11.3). */
-function cameraTiming(how: How, samePlace: boolean): { delay: number; duration: number } {
+/**
+ * How long the camera takes, and when it starts, for each way of getting there (design 11.3). A
+ * camera that is already flying does not stop for the point: it flies on from where it is (design
+ * 5), and arrives when it would have from rest.
+ */
+function cameraTiming(
+  how: How,
+  { samePlace, flying }: { samePlace: boolean; flying: boolean },
+): { delay: number; duration: number } {
   const atOnce = { delay: 0, duration: 0 }
   if (samePlace) return atOnce
   switch (how) {
@@ -43,7 +50,7 @@ function cameraTiming(how: How, samePlace: boolean): { delay: number; duration: 
       return { delay: 0, duration: 2 }
     case 'travel':
       // Last station → next piece: the camera flies from 0.8 to 4.0.
-      return { delay: 0.8, duration: 3.2 }
+      return flying ? { delay: 0, duration: 4 } : { delay: 0.8, duration: 3.2 }
   }
 }
 
@@ -57,10 +64,21 @@ function poseOf(framing: Framing, size: Size, free: Insets): Pose {
   }
 }
 
+/** A flight from one framing to another. */
+interface Flight extends Tween<Framing> {
+  /**
+   * How much farther away than its first framing the camera was when it set off: the rise of the
+   * flight it came out of. It falls away on the way, so that the camera does not jump (design 5).
+   */
+  lift: number
+}
+
 export class CameraFlight {
   /** Where the camera rests; during a flight, where it took off. */
   private current: Framing
-  private flight: Tween<Framing> | null = null
+  private flight: Flight | null = null
+  /** The window and its free area as the camera was last placed in them. */
+  private view: Pick<Moment, 'size' | 'free'> | null = null
 
   constructor(first: Framing) {
     this.current = first
@@ -77,32 +95,39 @@ export class CameraFlight {
    */
   flyTo(to: Framing, how: How, clock: number): void {
     const from = this.framingAt(clock)
+    const flying = this.flight !== null
     const samePlace =
       Math.hypot(
         from.target.x - to.target.x,
         from.target.y - to.target.y,
         from.target.z - to.target.z,
       ) < 1e-6
-    const { delay, duration } = cameraTiming(how, samePlace)
+    const { delay, duration } = cameraTiming(how, { samePlace, flying })
     if (duration === 0) {
       this.current = to
       this.flight = null
     } else {
+      const lift = this.liftAt(clock, from)
       this.current = from
-      this.flight = { from, to, start: clock + delay, duration }
+      this.flight = { from, to, start: clock + delay, duration, lift }
     }
   }
 
   /** Ends a flight whose time is over. */
   land(clock: number): void {
-    if (this.flight !== null && clock >= ends(this.flight)) {
-      this.current = this.flight.to
-      this.flight = null
-    }
+    if (this.flight !== null && clock >= ends(this.flight)) this.finish()
+  }
+
+  /** Puts the camera at its destination, however far the flight has come (design 11.4). */
+  finish(): void {
+    if (this.flight === null) return
+    this.current = this.flight.to
+    this.flight = null
   }
 
   /** Puts `camera` where the path is at this moment, and says where that is. */
   place(camera: THREE.PerspectiveCamera, { size, free, clock, reducedMotion }: Moment): Pose {
+    this.view = { size, free }
     const pose = this.poseAt(clock, size, free)
     // At rest it drifts a little around and up and down, unless motion is reduced (design 10.3).
     const drift = reducedMotion || this.flight !== null ? 0 : 1
@@ -147,8 +172,15 @@ export class CameraFlight {
       target: from.target.lerp(to.target, eased),
       azimuth: from.azimuth + shortestTurn(from.azimuth, to.azimuth) * eased,
       polar: between(from.polar, to.polar, eased),
-      distance: between(from.distance, to.distance, eased) + crane,
+      distance: between(from.distance, to.distance, eased) + crane + this.flight.lift * (1 - eased),
     }
+  }
+
+  /** How much farther away than `framing` the camera stands now, flying; 0 at rest. */
+  private liftAt(seconds: number, framing: Framing): number {
+    if (this.flight === null || this.view === null) return 0
+    const { size, free } = this.view
+    return this.poseAt(seconds, size, free).distance - poseOf(framing, size, free).distance
   }
 
   /** A framing that the flight passes through now, to fly on from (design 5). */

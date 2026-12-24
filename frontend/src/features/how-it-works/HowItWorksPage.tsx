@@ -40,11 +40,11 @@ export function HowItWorksPage(): ReactElement {
   const [state, dispatch] = useReducer(tour, named, startAt)
   const step = stepAt(state.step)
   // Reduced motion starts from the system's setting; the pill switches it until the page is left
-  // (design 4.4, 11.4).
+  // (design 4.4, 11.4). This one answer goes to everything on the page that moves: none of it asks
+  // the system on its own, in code or in CSS.
   const systemMotion = useReducedMotion()
   const [chosenMotion, setChosenMotion] = useState<boolean | null>(null)
   const reducedMotion = chosenMotion ?? systemMotion
-  const how = reducedMotion ? 'jump' : state.how
   const {
     reason,
     state: pictureState,
@@ -90,7 +90,8 @@ export function HowItWorksPage(): ReactElement {
         {reason !== null && <p className="text-sm text-muted-foreground">{UI.textOnly[reason]}</p>}
         <StepPanel
           step={step}
-          how={how}
+          how={state.how}
+          reducedMotion={reducedMotion}
           aboutRef={about}
           className={
             drawn
@@ -144,6 +145,7 @@ export function HowItWorksPage(): ReactElement {
         {card !== null && (
           <ExplanationCard
             card={card}
+            reducedMotion={reducedMotion}
             onClose={() => {
               dispatch({ type: 'close' })
             }}

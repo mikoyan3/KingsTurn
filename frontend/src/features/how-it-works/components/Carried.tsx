@@ -4,6 +4,7 @@ import { exampleTokens, exampleTurn, type ExampleTurn } from '../facts'
 import type { Colour, StepId } from '../tour.ts'
 import { formatNumber } from '@/shared/lib/format.ts'
 import { toolName } from '@/shared/lib/toolNames.ts'
+import { cn } from '@/shared/lib/utils.ts'
 import { TECHNICAL, UI } from '../words.ts'
 import { FactsTable, Folded, Message, Moves, New, Pairs, Text } from './blocks.tsx'
 import { Chips } from './Chips.tsx'
@@ -18,12 +19,14 @@ import { illegalTries, submittedCall, unreadableRequests } from './record.ts'
 /**
  * What the point carries at a step (design 4.1, 6.1 to 6.7), built from the blocks of design 6.1.
  * Every real text comes from the facts, never from the words. `animate` lets a step that builds up
- * over time do so (step 6.0); otherwise the step is in its final state.
+ * over time do so (step 6.0); otherwise the step is in its final state. With `reducedMotion` no
+ * pulse runs either.
  */
 export function Carried({
   step,
   animate,
-}: Readonly<{ step: StepId; animate: boolean }>): ReactElement {
+  reducedMotion,
+}: Readonly<{ step: StepId; animate: boolean; reducedMotion: boolean }>): ReactElement {
   const { position, setup, model, calls, toolCalls, move, refused, referee } = exampleTurn
   const { counts } = exampleTokens
   const [firstAnswer] = exampleTokens.answers
@@ -162,7 +165,7 @@ export function Carried({
             <Chips tokens={firstAnswer} colour="orange" />
             <span
               aria-hidden="true"
-              className="inline-block h-4 w-0.5 animate-pulse bg-data-by motion-reduce:animate-none"
+              className={cn('inline-block h-4 w-0.5 bg-data-by', !reducedMotion && 'animate-pulse')}
             />
           </div>
         </Message>
@@ -355,6 +358,8 @@ function GameEnd({ animate }: Readonly<{ animate: boolean }>): ReactElement {
   const sans = game.moves.slice(from).map(({ san }) => san)
   // The moves shown, and then the result as one more.
   const [shown, setShown] = useState(animate ? 1 : sans.length + 1)
+  // Reduced motion switched on during the build-up: the rest is there at once, and stays.
+  if (!animate && shown <= sans.length) setShown(sans.length + 1)
   useEffect(() => {
     if (shown > sans.length) return
     const timer = setTimeout(() => {
