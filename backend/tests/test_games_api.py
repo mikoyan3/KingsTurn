@@ -323,6 +323,25 @@ def test_each_model_call_serves_the_models_reply_and_reasoning_text(
     ]
 
 
+def test_a_turn_with_overlong_names_from_the_provider_is_stored_whole(
+    api: AppClient, fake: FakeModelClient
+) -> None:
+    unknown_tool, call_id, finish_reason = "tool" * 100, "call" * 100, "reason" * 10
+    fake.add(
+        Reply(tool_calls=(tool_call(unknown_tool, {}, call_id),), finish_reason=finish_reason),
+        *(submit_move(move) for move in FOOLS_MATE),
+    )
+
+    game = wait_until_over(api, post_game(api)["id"])
+
+    first = game["turns"][0]
+    refused = first["tool_calls"][0]
+    assert (refused["name"], refused["call_id"]) == (unknown_tool, call_id)
+    assert refused["validity"] == "malformed"
+    assert first["model_calls"][0]["finish_reason"] == finish_reason
+    assert game["result"] == "0-1"
+
+
 def test_the_model_is_offered_submit_move_from_the_mcp_server(
     api: AppClient, fake: FakeModelClient
 ) -> None:

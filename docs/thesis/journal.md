@@ -524,6 +524,22 @@ FastAPI, Pydantic, Ruff and anyio. The five lint tests failed first, each becaus
 
 ---
 
+## 2026-12-24 — What a Provider names is stored at any length (#354)
+
+**Built:** migration `0018` turns three columns of the trace into text: a tool call's name, its id, and a model call's finish
+reason. A Turn with a longer one was lost, and its Game aborted.
+
+**Why this way:** the lengths were guesses about texts that others write. Cutting them would keep the Turn but falsify its
+trace, and refusing them would charge KingsTurn's own limit to the Model. PostgreSQL widens such a column without rewriting the
+table. The way back fails, and changes nothing, once a longer value is stored, instead of cutting it.
+
+**Surprises / problems:** the Agent loop handled the call correctly, as an unknown Tool. Only the last step, storing the Turn,
+failed, and that is outside the Turn, so nothing in the trace could have said why.
+
+**AI-assisted development notes:** found by reading by a Claude Sonnet 5.6 subagent (#328); fixed test first by Opus 5.6.
+
+---
+
 ## 2026-12-23 — The HTTP adapter and the entry points read against the standards (#327)
 
 **Built:** the second area of the codebase review (#322): 31 files, 4,280 lines, each read in full. Most fixes are about
