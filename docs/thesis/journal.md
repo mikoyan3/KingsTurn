@@ -510,8 +510,12 @@ the API contract would have changed for the look of a line.
 **Surprises / problems:** a field that only a test reads looks alive, because the test is the proof that it works. `kind` of a
 Malformed block had an enumeration of its own and five assertions, and nothing in the application ever asked for it.
 
-**AI-assisted development notes:** Claude Sonnet 5.6 did the work, Opus 5.6 reviewed it. Property tests now draw the same examples
-on every machine; before, a failure on a developer's machine could not be repeated.
+Property tests now draw the same examples on every machine; before, a failure on a developer's machine could not be repeated.
+
+**AI-assisted development notes:** Claude Sonnet 5.6 did the work, Opus 5.6 reviewed it. The standards review found no MUST rule
+broken.
+
+**Open questions:** none.
 
 ---
 
