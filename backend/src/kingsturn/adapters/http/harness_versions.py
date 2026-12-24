@@ -291,21 +291,19 @@ class HarnessDraftRequest(BaseModel):
             pattern=ONE_LINE_TEXT,
         ),
     ]
-    system_prompt: Annotated[
-        str, Field(min_length=1, max_length=MAX_SYSTEM_PROMPT_CHARS), WITHOUT_NUL
-    ]
-    turn_message_template: Annotated[
-        str,
-        Field(
-            min_length=1,
-            max_length=MAX_TURN_MESSAGE_TEMPLATE_CHARS,
-            description="Placeholders: {fen}, {side_to_move}, {move_number}, {opponent_last_move}.",
-        ),
-        WITHOUT_NUL,
-    ]
-    no_tool_call_reminder: Annotated[
-        str, Field(min_length=1, max_length=MAX_NO_TOOL_CALL_REMINDER_CHARS), WITHOUT_NUL
-    ]
+    system_prompt: str = Field(
+        min_length=1, max_length=MAX_SYSTEM_PROMPT_CHARS, pattern=WITHOUT_NUL
+    )
+    turn_message_template: str = Field(
+        min_length=1,
+        max_length=MAX_TURN_MESSAGE_TEMPLATE_CHARS,
+        pattern=WITHOUT_NUL,
+        description="Placeholders: {fen}, {side_to_move}, {move_number}, {opponent_last_move}, "
+        "each written like this, without a format.",
+    )
+    no_tool_call_reminder: str = Field(
+        min_length=1, max_length=MAX_NO_TOOL_CALL_REMINDER_CHARS, pattern=WITHOUT_NUL
+    )
     tools: list[Annotated[str, StringConstraints(max_length=64)]] = Field(
         description="The Tools to offer, each once and in any order; `submit_move` is required. "
         "They are stored in the Tool server's fixed order (`GET /api/tools`)."
@@ -350,8 +348,12 @@ class NewHarnessVersionRequest(HarnessDraftRequest):
     )
     change_note: Annotated[
         str,
-        StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_CHANGE_NOTE_CHARS),
-        WITHOUT_NUL,
+        StringConstraints(
+            strip_whitespace=True,
+            min_length=1,
+            max_length=MAX_CHANGE_NOTE_CHARS,
+            pattern=WITHOUT_NUL,
+        ),
     ] = Field(
         description="What changed and why, or for a setup from zero why it is built this way. "
         "Required, not blank; stored stripped."

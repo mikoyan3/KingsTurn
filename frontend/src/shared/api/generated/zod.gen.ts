@@ -458,7 +458,11 @@ export const zNewExperimentRequest = z.object({
     .union([z.number().gt(0).lte(1000), z.string()])
     .optional()
     .default('10'),
-  name: z.string().min(1).max(200),
+  name: z
+    .string()
+    .min(1)
+    .max(200)
+    .regex(/^[^\x00]*$/),
 })
 
 export type NewExperimentRequest = z.infer<typeof zNewExperimentRequest>
@@ -909,9 +913,21 @@ export const zHarnessDraftRequest = z.object({
     .min(1)
     .max(200)
     .regex(/^[^\x00-\x1f\x7f-\x9f]*$/),
-  system_prompt: z.string().min(1).max(16000),
-  turn_message_template: z.string().min(1).max(4000),
-  no_tool_call_reminder: z.string().min(1).max(1000),
+  system_prompt: z
+    .string()
+    .min(1)
+    .max(16000)
+    .regex(/^[^\x00]*$/),
+  turn_message_template: z
+    .string()
+    .min(1)
+    .max(4000)
+    .regex(/^[^\x00]*$/),
+  no_tool_call_reminder: z
+    .string()
+    .min(1)
+    .max(1000)
+    .regex(/^[^\x00]*$/),
   tools: z.array(z.string().max(64)),
   tool_call_protocol: z.enum(['native', 'text']),
   temperature: z.number().gte(0).lte(2).nullable(),
@@ -933,9 +949,21 @@ export const zNewHarnessVersionRequest = z.object({
     .min(1)
     .max(200)
     .regex(/^[^\x00-\x1f\x7f-\x9f]*$/),
-  system_prompt: z.string().min(1).max(16000),
-  turn_message_template: z.string().min(1).max(4000),
-  no_tool_call_reminder: z.string().min(1).max(1000),
+  system_prompt: z
+    .string()
+    .min(1)
+    .max(16000)
+    .regex(/^[^\x00]*$/),
+  turn_message_template: z
+    .string()
+    .min(1)
+    .max(4000)
+    .regex(/^[^\x00]*$/),
+  no_tool_call_reminder: z
+    .string()
+    .min(1)
+    .max(1000)
+    .regex(/^[^\x00]*$/),
   tools: z.array(z.string().max(64)),
   tool_call_protocol: z.enum(['native', 'text']),
   temperature: z.number().gte(0).lte(2).nullable(),
@@ -943,7 +971,11 @@ export const zNewHarnessVersionRequest = z.object({
   turn_budget: zTurnBudgetRequest,
   explanation_sentence_version: z.literal(1).nullish(),
   based_on_id: z.uuid().nullish(),
-  change_note: z.string().min(1).max(2000),
+  change_note: z
+    .string()
+    .min(1)
+    .max(2000)
+    .regex(/^[^\x00]*$/),
 })
 
 export type NewHarnessVersionRequest = z.infer<typeof zNewHarnessVersionRequest>

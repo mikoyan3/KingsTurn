@@ -627,8 +627,9 @@ of 6,000 input tokens until an Agent has played, so a version near the limit is 
 first Games. Once it has played, the estimate uses the measured cost.
 
 **Since #348** the API also refuses what it could not store or would not end: a NUL character in any of these texts, a limit
-of the Turn budget above 1,000,000 (no version comes near it), and a Turn message template that pads or cuts a placeholder
-to more than 999 characters (`{move_number:>2000000}`). No stored version has any of the three.
+of the Turn budget above 1,000,000 (no version comes near it), and a format in a placeholder of the Turn message
+template (`{fen:>80}`): Python fills any width it is given, so the message could grow without end. No seeded version has any
+of the three; a version stored before plays on as it is.
 
 ## Turn budget defaults
 

@@ -875,7 +875,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 - A request holding a value the database cannot store is refused with 422 and the field's name, where it was answered with 500
   (#348): a NUL character in a text of an AI setup or in an Experiment's name, or a Turn budget limit above 1,000,000. The
-  form says how high a limit may be.
+  form says how high a limit may be. A placeholder of the Turn message template takes no format (`{fen:>80}`) any more.
 - An answer 500 carries its `X-Request-ID`, and the log line of the error has the same ID and the traceback (#349).
   Before, both were missing for exactly these requests, and so were the answer's CORS headers.
 - A tool call whose arguments Python cannot use is a Malformed tool call and no longer aborts the Game (#350): an integer of

@@ -3261,19 +3261,22 @@
             "type": "string",
             "maxLength": 16000,
             "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "System Prompt"
           },
           "turn_message_template": {
             "type": "string",
             "maxLength": 4000,
             "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "Turn Message Template",
-            "description": "Placeholders: {fen}, {side_to_move}, {move_number}, {opponent_last_move}."
+            "description": "Placeholders: {fen}, {side_to_move}, {move_number}, {opponent_last_move}, each written like this, without a format."
           },
           "no_tool_call_reminder": {
             "type": "string",
             "maxLength": 1000,
             "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "No Tool Call Reminder"
           },
           "tools": {
@@ -4675,6 +4678,7 @@
             "type": "string",
             "maxLength": 200,
             "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "Name"
           }
         },
@@ -4699,19 +4703,22 @@
             "type": "string",
             "maxLength": 16000,
             "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "System Prompt"
           },
           "turn_message_template": {
             "type": "string",
             "maxLength": 4000,
             "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "Turn Message Template",
-            "description": "Placeholders: {fen}, {side_to_move}, {move_number}, {opponent_last_move}."
+            "description": "Placeholders: {fen}, {side_to_move}, {move_number}, {opponent_last_move}, each written like this, without a format."
           },
           "no_tool_call_reminder": {
             "type": "string",
             "maxLength": 1000,
             "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "No Tool Call Reminder"
           },
           "tools": {
@@ -4793,6 +4800,7 @@
             "type": "string",
             "maxLength": 2000,
             "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "Change Note",
             "description": "What changed and why, or for a setup from zero why it is built this way. Required, not blank; stored stripped."
           }

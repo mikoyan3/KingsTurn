@@ -311,19 +311,21 @@ worker needs a change in `composition.py`.
 
 ## 2026-12-24 — What cannot be stored is refused at the door (#348)
 
-**Built:** five requests that were answered with "Something went wrong on the server" are now refused with the name of the
-field: a NUL character in a prompt or a name, a Turn budget limit of three billion, a Model name without end, and a template
-that pads the move number to two million characters.
+**Built:** requests that were answered with "Something went wrong on the server" are now refused with the name of the field:
+a NUL character in a prompt or a name, and a Turn budget limit of three billion. A template that pads a placeholder is
+refused as well.
 
 **Why this way:** a Model's text is stored with its NUL characters replaced and flagged (ADR-0017), because a Turn must not be
 lost over one. A researcher's prompt is refused instead: it has to be stored exactly as it was written, or the thesis would
 quote a prompt that no Model received.
 
 **Surprises / problems:** `str.format` does what it is told. `{move_number:>2000000}` is a valid placeholder, and the preview
-rendered it. The same template in a Game would have been sent, and paid for, with every model call.
+rendered it. The same template in a Game would have been sent, and paid for, with every model call. My first check looked for
+a width of four digits; the review went around it with `{fen:{move_number}{move_number}}`, which is small in the preview and
+endless later in the Game. No format at all is the rule that cannot be gone around.
 
 **AI-assisted development notes:** the 500s were found by a Claude Sonnet 5.6 subagent that tried odd requests against the
-API (#327); fixed test first by Opus 5.6.
+API (#327); fixed test first by Opus 5.6. The standards review found no MUST rule broken.
 
 ---
 

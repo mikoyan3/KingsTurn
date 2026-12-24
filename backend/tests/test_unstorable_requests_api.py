@@ -11,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app_client import HARNESS_DRAFT_FIELDS, app_client
-from kingsturn.adapters.http.harness_versions import MAX_TURN_BUDGET_LIMIT
+from kingsturn.adapters.http.harness_versions import MAX_TURN_BUDGET_LIMIT, TurnBudgetRequest
 from kingsturn.adapters.persistence.database import Database
 from kingsturn.adapters.persistence.seed import HARNESS_VERSION_ID, seed_slice_one
 
@@ -66,13 +66,7 @@ def test_a_nul_in_an_experiments_name_is_refused(api: TestClient) -> None:
     assert refused_field(api, "/api/experiments", body) == ["body", "name"]
 
 
-LIMITS = [
-    "max_model_calls",
-    "max_output_tokens",
-    "max_illegal_move_attempts",
-    "max_malformed_tool_calls",
-    "max_note_chars",
-]
+LIMITS = list(TurnBudgetRequest.model_fields)
 
 
 @pytest.mark.parametrize("limit", LIMITS)
@@ -110,24 +104,22 @@ def test_an_endless_name_in_a_new_experiment_is_refused(
 
 
 @pytest.mark.parametrize("path", ["/api/harness-versions", "/api/harness-versions/preview"])
-def test_a_template_that_pads_a_placeholder_without_end_is_refused(
-    api: TestClient, path: str
+@pytest.mark.parametrize(
+    ("placeholder", "reason"),
+    [
+        # Wide enough to show that it is not rendered, and still small if it were.
+        ("{move_number:>2000000}", "has a format in {move_number:>2000000}. Write {move_number}."),
+        # A width made of the move number: small in the preview, endless at move 100.
+        (
+            "{fen:{move_number}{move_number}}",
+            "has a format in {fen:{move_number}{move_number}}. Write {fen}.",
+        ),
+    ],
+)
+def test_a_template_with_a_format_in_a_placeholder_is_refused(
+    api: TestClient, path: str, placeholder: str, reason: str
 ) -> None:
-    # A width that could still be rendered here, but not a thousand times as wide.
-    body = draft(api, turn_message_template="Move {move_number:>2000000}")
-
-    response = api.post(path, json=body)
+    response = api.post(path, json=draft(api, turn_message_template=f"Move {placeholder}"))
 
     assert (response.status_code, response.json()["code"]) == (422, "invalid_harness_version")
-    assert response.json()["detail"] == (
-        "The Turn message template pads or cuts a placeholder to more than 999 characters."
-    )
-
-
-def test_a_template_may_pad_a_placeholder(api: TestClient) -> None:
-    body = draft(api, turn_message_template="Move {move_number:>5}")
-
-    response = api.post("/api/harness-versions/preview", json=body)
-
-    assert response.status_code == 200, response.text
-    assert response.json()["turn_message"] == "Move     2"
+    assert response.json()["detail"] == f"The Turn message template {reason}"

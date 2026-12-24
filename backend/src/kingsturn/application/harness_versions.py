@@ -30,6 +30,7 @@ from kingsturn.domain.harness import (
     TurnBudget,
     TurnMessageTemplateError,
     TurnSituation,
+    refuse_formatted_placeholders,
     render_turn_message,
     system_prompt_of,
 )
@@ -153,6 +154,7 @@ async def preview_harness_version(draft: HarnessVersion, tool_server: ToolServer
 
 def _render(template: str, situation: TurnSituation) -> str:
     try:
+        refuse_formatted_placeholders(template)
         return render_turn_message(template, situation)
     except TurnMessageTemplateError as error:
         raise InvalidHarnessVersion(str(error)) from error

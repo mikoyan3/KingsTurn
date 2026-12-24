@@ -98,7 +98,8 @@ class NewExperimentRequest(ExperimentPlanRequest):
     """A new Experiment: its name, Agents, Opening suite and Spending cap."""
 
     name: Annotated[
-        str, StringConstraints(min_length=1, max_length=MAX_EXPERIMENT_NAME_CHARS), WITHOUT_NUL
+        str,
+        StringConstraints(min_length=1, max_length=MAX_EXPERIMENT_NAME_CHARS, pattern=WITHOUT_NUL),
     ]
 
 
