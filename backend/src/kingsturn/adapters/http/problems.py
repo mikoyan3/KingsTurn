@@ -254,8 +254,8 @@ async def _http_error(_: Request, error: Exception) -> Response:
 
 
 class InternalErrorMiddleware:
-    """Answers an error nobody handled with ``internal_error``, then raises it on to the server,
-    which logs it with its traceback; the client gets no internal detail (ERR-2).
+    """Answers an error nobody handled with ``internal_error`` and logs its traceback, then raises
+    it on to the server; the client gets no internal detail (ERR-2).
 
     A middleware and not an exception handler: Starlette runs the handler for ``Exception`` outside
     every middleware of the app, where the answer would miss its request ID and CORS headers (#349).
@@ -289,11 +289,15 @@ class InternalErrorMiddleware:
 
 
 def install_problem_details(app: FastAPI) -> None:
-    """Answer every error of ``app`` as Problem Details, and document the shape in its OpenAPI."""
+    """Answer every error of ``app`` as Problem Details, and document the shape in its OpenAPI.
+
+    Call it before adding middleware: an unhandled error is answered inside what is added later.
+    """
     for exception, problem in _EXCEPTIONS.items():
         app.add_exception_handler(exception, _handler(problem))
     app.add_exception_handler(RequestValidationError, _validation_failed)
     app.add_exception_handler(StarletteHTTPException, _http_error)
+    app.add_middleware(InternalErrorMiddleware)
 
     generate = app.openapi
 

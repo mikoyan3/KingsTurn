@@ -78,7 +78,7 @@ def test_an_internal_error_is_logged_with_the_request_it_happened_in(
     assert (vars(record)["method"], vars(record)["path"]) == ("GET", "/api/models")
 
 
-def test_the_answer_to_an_internal_error_and_its_log_line_carry_the_request_id(
+def test_an_internal_errors_answer_and_its_log_line_with_the_traceback_carry_the_request_id(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     with caplog.at_level(logging.ERROR):
@@ -88,6 +88,8 @@ def test_the_answer_to_an_internal_error_and_its_log_line_carry_the_request_id(
     assert response.headers.get_list("x-request-id") == ["req-1"]
     [record] = [r for r in caplog.records if r.name == "kingsturn.adapters.http.problems"]
     assert vars(record)["request_id"] == "req-1"
+    assert record.exc_info is not None
+    assert str(record.exc_info[1]) == "boom"
 
 
 def test_a_frontend_on_another_origin_may_read_the_answer_to_an_internal_error() -> None:

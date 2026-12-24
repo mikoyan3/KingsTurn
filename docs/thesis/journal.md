@@ -48,7 +48,8 @@ was gone, and the CORS headers never came. The answer is given by a middleware o
 **Surprises / problems:** the module that promises "every line of a request carries its ID" was right for every request but
 the ones where the ID matters most. No test asked (found in the review of #327).
 
-**AI-assisted development notes:** found by a Claude Sonnet 5.6 subagent, fixed test first by Opus 5.6.
+**AI-assisted development notes:** found by a Claude Sonnet 5.6 subagent, fixed test first by Opus 5.6. The standards
+review found no MUST rule broken; two docstrings had become untrue.
 
 ---
 
