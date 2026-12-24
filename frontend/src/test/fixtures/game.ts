@@ -240,7 +240,6 @@ export const gameWithNotes: Game = {
   }),
 }
 
-/** Turn `index` (0-based) of the recorded Game; throws rather than return `undefined`. */
 /** `game` as it looks while it is played, after its first `turns` Turns. */
 export function runningAfter(turns: number, game: Game = recordedGame): Game {
   return {
@@ -256,6 +255,7 @@ export function runningAfter(turns: number, game: Game = recordedGame): Game {
   }
 }
 
+/** Turn `index` (0-based) of the recorded Game; throws rather than return `undefined`. */
 export function recordedTurn(index: number): Turn {
   return nth(recordedGame.turns, index)
 }

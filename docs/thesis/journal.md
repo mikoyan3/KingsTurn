@@ -673,8 +673,8 @@ times. Naming it each time would bury the comments, so the rule now allows one l
 **Surprises / problems:** two copies of "best or great" had drifted: one added two rounded shares, the other divided once. At a
 gap of exactly one point the first could drop a reason from the "who is ahead" sentence. The copies looked the same on screen.
 
-**AI-assisted development notes:** Claude Sonnet 5.6 made the change, Opus 5.6 judged it. The standards review found no MUST rule
-broken.
+**AI-assisted development notes:** Claude Sonnet 5.6 made the change, Opus 5.6 judged it. The standards review found one MUST
+rule broken (GEN-1: a docstring above the wrong function).
 
 **Open questions:** counts of turns and moves are not grouped from 1,000 up, though the UI skill asks for it (#381). The list of
 Tools in the frontend is compared with a recorded backend file, so a Tool added only in the backend is not noticed.
