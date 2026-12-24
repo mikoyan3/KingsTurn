@@ -20,9 +20,9 @@ from app_client import (
     UNKNOWN_ID,
     AppClient,
     app_client,
+    evaluation_sets,
     refused_fields,
     start_game,
-    wait_until_evaluated,
 )
 from fakes import FakeModelClient, submit_move
 from kingsturn.adapters.engine.stockfish import StockfishReferee, find_stockfish
@@ -60,13 +60,6 @@ def evaluate(api: AppClient, game_id: str, settings: dict[str, int]) -> dict[str
     assert response.status_code == 201, response.text
     evaluation: dict[str, Any] = response.json()
     return evaluation
-
-
-def evaluations(api: AppClient, game_id: str) -> list[dict[str, Any]]:
-    response = api.get(f"/api/games/{game_id}/evaluations")
-    assert response.status_code == 200, response.text
-    sets: list[dict[str, Any]] = response.json()
-    return sets
 
 
 def judged_moves(evaluation: dict[str, Any]) -> list[dict[str, Any]]:
@@ -128,7 +121,7 @@ def test_re_evaluating_with_other_settings_stores_a_second_set_and_keeps_the_fir
 
     second = evaluate(api, game["id"], {"nodes": 40_000, "hash_mb": 32})
 
-    stored = evaluations(api, game["id"])
+    stored = evaluation_sets(api, game["id"])
     assert first in stored
     assert second in stored
     assert stored.index(first) < stored.index(second)
@@ -138,8 +131,12 @@ def test_re_evaluating_with_other_settings_stores_a_second_set_and_keeps_the_fir
 def test_the_worker_evaluates_every_finished_game(api: AppClient) -> None:
     game = start_game(api)
 
-    wait_until_evaluated(api, game["id"])
-    [automatic] = evaluations(api, game["id"])
+    # Within two more polls, not just some time later, which is why this is not
+    # ``wait_until_evaluated``: the worker evaluates a Game it played before it announces the poll
+    # that played it, and of two more polls the second began after this wait did (#162).
+    if not evaluation_sets(api, game["id"]):
+        assert api.polls.wait_for_more(2), "the worker stopped polling"
+    [automatic] = evaluation_sets(api, game["id"])
 
     assert automatic["settings"]["nodes"] == FEW_NODES["nodes"]
 

@@ -21,6 +21,7 @@ from app_client import (
     UNKNOWN_ID,
     AppClient,
     app_client,
+    moment,
     post_game,
     queue_pairs,
     queue_status,
@@ -159,11 +160,6 @@ def test_queueing_in_an_unknown_experiment_is_404(api: AppClient) -> None:
     response = api.post(f"/api/experiments/{UNKNOWN_ID}/game-pairs", json={"pairs": 1})
 
     assert (response.status_code, response.json()["code"]) == (404, "no_such_experiment")
-
-
-def moment(served: str) -> datetime:
-    """A served time, to compare as a time: as text, "26.5Z" sorts before "26Z"."""
-    return datetime.fromisoformat(served)
 
 
 FORFEIT_IN_ANY_POSITION = [submit_move("Ke8")] * 3

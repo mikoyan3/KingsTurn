@@ -13,6 +13,7 @@ polls or on state the API serves, never on the clock (#160, #162):
 
 import time
 from collections.abc import Mapping
+from datetime import datetime
 from decimal import Decimal
 from typing import Any, Protocol, TypedDict, Unpack
 from uuid import UUID
@@ -166,6 +167,11 @@ def queue_game_in_database(database: Database) -> UUID:
     )
 
 
+def moment(served: str) -> datetime:
+    """A served time, to compare as a time: as text, "26.5Z" sorts before "26Z"."""
+    return datetime.fromisoformat(served)
+
+
 def read_game(api: TestClient, game_id: str) -> dict[str, Any]:
     response = api.get(f"/api/games/{game_id}")
     assert response.status_code == 200, response.text
@@ -184,10 +190,18 @@ def wait_until_over(api: AppClient, game_id: str) -> dict[str, Any]:
     return game
 
 
+def evaluation_sets(api: TestClient, game_id: str) -> list[dict[str, Any]]:
+    """The Game's stored Evaluation sets as served."""
+    response = api.get(f"/api/games/{game_id}/evaluations")
+    assert response.status_code == 200, response.text
+    sets: list[dict[str, Any]] = response.json()
+    return sets
+
+
 def wait_until_evaluated(api: AppClient, game_id: str) -> None:
     """Wait until the worker has stored the Game's Evaluation set."""
     deadline = time.monotonic() + EVALUATION_TIMEOUT_SECONDS
-    while not api.get(f"/api/games/{game_id}/evaluations").json():
+    while not evaluation_sets(api, game_id):
         assert api.polls.wait_for_more(1), "the worker stopped polling"
         assert time.monotonic() < deadline, "the Game was never evaluated"
 

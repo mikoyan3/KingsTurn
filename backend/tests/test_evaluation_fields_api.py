@@ -17,7 +17,7 @@ from typing import Any
 
 import pytest
 
-from app_client import AppClient, start_game, wait_until_evaluated
+from app_client import AppClient, evaluation_sets, start_game, wait_until_evaluated
 from kingsturn.adapters.persistence.database import Database
 from played_experiment import fools_mate_client
 
@@ -33,9 +33,7 @@ def api(database: Database) -> Iterator[AppClient]:
 def evaluated_moves(api: AppClient, game_id: str) -> list[dict[str, Any]]:
     """The judged Moves of the Game's Evaluation set, once the worker has stored it."""
     wait_until_evaluated(api, game_id)
-    response = api.get(f"/api/games/{game_id}/evaluations")
-    assert response.status_code == 200, response.text
-    [evaluation_set] = response.json()
+    [evaluation_set] = evaluation_sets(api, game_id)
     moves: list[dict[str, Any]] = evaluation_set["moves"]
     return moves
 

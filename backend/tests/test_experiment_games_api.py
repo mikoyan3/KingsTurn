@@ -83,7 +83,11 @@ def test_the_games_are_listed_in_play_order_with_agents_status_and_result(
     assert second["white_agent"]["id"] == third["black_agent"]["id"]  # a Game pair
 
 
-def test_an_experiment_does_not_list_the_games_of_another(api: AppClient) -> None:
+def test_an_experiment_does_not_list_the_games_of_another(
+    api: AppClient, fake: FakeModelClient
+) -> None:
+    fake.add(*(submit_move(move) for move in FOOLS_MATE))
+    start_game(api)
     stop_after_current(api)
     queue_pairs(api, 1)
 

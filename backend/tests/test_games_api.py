@@ -18,7 +18,6 @@ scripted per model call; Turns alternate White, Black, so one script serves both
 import json
 import logging
 from collections.abc import Iterator
-from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -29,6 +28,7 @@ from app_client import (
     AppClient,
     app_client,
     game_between,
+    moment,
     post_game,
     queue_game_in_database,
     read_game,
@@ -265,13 +265,8 @@ def test_two_games_are_played_one_after_the_other(api: AppClient, fake: FakeMode
     games = [wait_until_over(api, created["id"]) for created in (first, second)]
 
     assert [(g["status"], g["result"]) for g in games] == [("finished", "0-1")] * 2
-    # As times, not as text: "26.5Z" sorts before "26Z".
-    first_started, first_finished, second_started = (
-        datetime.fromisoformat(served)
-        for served in (games[0]["started_at"], games[0]["finished_at"], games[1]["started_at"])
-    )
-    assert first_started <= second_started
-    assert first_finished <= second_started  # never two at once
+    assert moment(games[0]["started_at"]) <= moment(games[1]["started_at"])
+    assert moment(games[0]["finished_at"]) <= moment(games[1]["started_at"])  # never two at once
     assert fake.remaining == 0
 
 

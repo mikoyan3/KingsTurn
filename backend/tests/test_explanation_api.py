@@ -64,6 +64,16 @@ def test_a_new_version_can_ask_for_an_explanation(api: TestClient) -> None:
     assert versions(api)[2]["explanation_sentence_version"] == 1
 
 
+def test_a_draft_without_the_setting_does_not_ask_for_an_explanation(api: TestClient) -> None:
+    draft = draft_from(versions(api)[0], name="native-bare-v3")
+    del draft["explanation_sentence_version"]
+
+    response = api.post("/api/harness-versions", json=draft)
+
+    assert response.status_code == 201, response.text
+    assert response.json()["explanation_sentence_version"] is None
+
+
 def test_preview_under_native_shows_the_sentence_on_its_own_line_after_the_system_prompt(
     api: TestClient,
 ) -> None:

@@ -1033,7 +1033,8 @@ fake Model client. Nothing in the Agent loop, the Game runner or the HTTP adapte
   Shared support in `backend/tests/` (support modules; no test module imports another, #162): `fakes.py` (`FakeModelClient`, `GatedModelClient`,
   `FakeClock`, `FakeReferee`), `app_client.py` (the one builder of the app under test, and the
   requests the API tests share), `known_games.py` (Fool's mate and its Referee lines),
-  `played_experiment.py` (three known Games, played and evaluated),
+  `played_experiment.py` (the seeded Experiment's three known Games or one Fool's mate, played and
+  evaluated),
   `trace_records.py` (typed builders of trace records), `tool_turns.py` (one Turn through a Tool
   set), `clocks.py`, `game_seats.py` and `in_memory_games.py`; a contract suite every `ModelClient`
   must pass (`test_model_client_contract.py`), hypothesis property tests for the chess rules

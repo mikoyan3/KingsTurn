@@ -109,20 +109,25 @@ def text_block(name: str, arguments: str) -> Reply:
     return Reply(content=f'<tool_call>\n{{"name": "{name}", "arguments": {arguments}}}\n')
 
 
+BROKEN_BLOCK = Reply(content='<tool_call>\n{"name": "submit_move", "arguments": {"move": \n')
+THREE_MALFORMED_CALLS_FORFEIT = (
+    BROKEN_BLOCK,
+    text_block("submit_move", '{"move": "f3"}'),
+    text_block("submit_move", '{"move": "e5"}'),
+    text_block("submit_move", '{"move": "g4"}'),
+    BROKEN_BLOCK,
+    text_block("get_board", "{}"),
+    text_block("submit_move", '"Qh4#"'),
+)
+"""White's first block is broken and then retried; Black's second Turn makes three Malformed calls
+and forfeits."""
+
+
 def test_a_game_plays_under_the_text_protocol_and_three_malformed_calls_forfeit_it(
     api: AppClient, fake: FakeModelClient
 ) -> None:
     add_test_experiment(api, "text-bare-test", protocol="text")
-    broken = Reply(content='<tool_call>\n{"name": "submit_move", "arguments": {"move": \n')
-    fake.add(
-        broken,
-        text_block("submit_move", '{"move": "f3"}'),
-        text_block("submit_move", '{"move": "e5"}'),
-        text_block("submit_move", '{"move": "g4"}'),
-        broken,
-        text_block("get_board", "{}"),
-        text_block("submit_move", '"Qh4#"'),
-    )
+    fake.add(*THREE_MALFORMED_CALLS_FORFEIT)
 
     game = start_game(api, harness="text-bare-test")
 
@@ -144,13 +149,13 @@ def test_under_the_text_protocol_no_function_is_offered_and_generation_stops_at_
     api: AppClient, fake: FakeModelClient
 ) -> None:
     add_test_experiment(api, "text-bare-request-test", protocol="text")
-    fake.add(*(text_block("submit_move", f'{{"move": "{move}"}}') for move in FOOLS_MATE))
+    fake.add(*THREE_MALFORMED_CALLS_FORFEIT)
 
     start_game(api, harness="text-bare-request-test")
 
     assert [(request.functions, request.stop) for request in fake.requests] == [
         ((), ("</tool_call>",))
-    ] * len(FOOLS_MATE)
+    ] * len(THREE_MALFORMED_CALLS_FORFEIT)
 
 
 def test_under_the_text_protocol_the_reply_text_is_the_words_before_the_block(

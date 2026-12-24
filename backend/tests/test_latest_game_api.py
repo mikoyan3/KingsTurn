@@ -33,17 +33,24 @@ def test_without_a_finished_game_it_says_there_is_none(api: AppClient) -> None:
     assert (response.status_code, response.json()) == (200, {"game": None})
 
 
+@pytest.mark.parametrize(
+    ("earlier_harness", "latest_harness"),
+    [
+        pytest.param("native-bare-v1", "native-bare-v2", id="from-the-newer-experiment"),
+        pytest.param("native-bare-v2", "native-bare-v1", id="from-the-older-experiment"),
+    ],
+)
 def test_the_latest_finished_game_comes_from_any_experiment(
-    api: AppClient, fake: FakeModelClient
+    api: AppClient, fake: FakeModelClient, earlier_harness: str, latest_harness: str
 ) -> None:
     fake.add(*(submit_move(move) for move in FOOLS_MATE * 2))
-    start_game(api, harness="native-bare-v1")
-    latest = start_game(api, white=1, black=0, harness="native-bare-v2")
+    start_game(api, harness=earlier_harness)
+    latest = start_game(api, white=1, black=0, harness=latest_harness)
 
     game = api.get("/api/games/latest").json()["game"]
 
     assert game["id"] == latest["id"]
-    assert game["white_agent"]["name"] == "Llama-3.3-70B-Instruct · native-bare-v2"
+    assert game["white_agent"]["name"] == f"Llama-3.3-70B-Instruct · {latest_harness}"
     assert (game["status"], game["result"], game["termination"]) == (
         "finished",
         "0-1",
