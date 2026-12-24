@@ -1,6 +1,13 @@
 import { memo, useMemo, useState, type KeyboardEvent, type ReactElement } from 'react'
 import { Link } from 'react-router'
-import { CartesianGrid, Scatter, ScatterChart, XAxis, YAxis } from 'recharts'
+import {
+  CartesianGrid,
+  Scatter,
+  ScatterChart,
+  XAxis,
+  YAxis,
+  type ScatterShapeProps,
+} from 'recharts'
 import type { AgentAccuracies } from '../accuracies.ts'
 import {
   accuracyPlot,
@@ -21,6 +28,12 @@ const config = {
 
 /** A dot answers to the pointer this far beyond its edge. */
 const HIT_AREA_PX = 3
+/** Half the tooltip's width (`w-48`), which keeps it inside the graph. */
+const TOOLTIP_HALF_WIDTH = '6rem'
+/** The tooltip's distance above the middle of its dot. */
+const TOOLTIP_GAP_PX = 10
+/** The room above the first Agent's row and below the last, in rows. */
+const HALF_ROW = 0.5
 
 interface NamedDot {
   readonly dot: Dot
@@ -37,6 +50,7 @@ export function AccuracyDots({
   accuracies,
   className,
 }: Readonly<{ accuracies: readonly AgentAccuracies[]; className: string }>): ReactElement {
+  // Kept, because `DotsPlot` draws again when the plot changes identity.
   const plot = useMemo(() => accuracyPlot(accuracies), [accuracies])
   const [hovered, setHovered] = useState<NamedDot | null>(null)
   const [focused, setFocused] = useState<NamedDot | null>(null)
@@ -67,8 +81,8 @@ export function AccuracyDots({
             role="tooltip"
             className="pointer-events-none absolute z-10 w-48 -translate-x-1/2 -translate-y-full rounded-lg border bg-popover/95 px-2.5 py-1.5 text-xs wrap-anywhere text-popover-foreground shadow-xl"
             style={{
-              left: `clamp(6rem, ${String(named.cx)}px, 100% - 6rem)`,
-              top: `${String(named.cy - 10)}px`,
+              left: `clamp(${TOOLTIP_HALF_WIDTH}, ${String(named.cx)}px, 100% - ${TOOLTIP_HALF_WIDTH})`,
+              top: `${String(named.cy - TOOLTIP_GAP_PX)}px`,
             }}
           >
             {named.dot.label}
@@ -109,7 +123,7 @@ const DotsPlot = memo(function DotsPlot({
           type="number"
           dataKey="row"
           reversed
-          domain={[-0.5, names.length - 0.5]}
+          domain={[-HALF_ROW, names.length - HALF_ROW]}
           ticks={names.map((_, row) => row)}
           width={1}
           interval={0}
@@ -119,45 +133,47 @@ const DotsPlot = memo(function DotsPlot({
             <AgentTick y={y} rowHeight={rowHeight} name={names[index]} />
           )}
         />
-        <Scatter data={averages} isAnimationActive={false} shape={renderAverage} />
+        <Scatter
+          data={averages}
+          isAnimationActive={false}
+          shape={({ cx, cy, index }: ScatterShapeProps) => renderAverage(cx, cy, averages[index])}
+        />
         <Scatter
           data={dots}
           isAnimationActive={false}
-          shape={({ cx, cy, payload }: PointProps<Dot>) =>
-            cx === undefined || cy === undefined || !payload ? (
+          shape={({ cx, cy, index }: ScatterShapeProps) => {
+            const dot = dots[index]
+            return cx === undefined || cy === undefined || !dot ? (
               <g />
             ) : (
               <GameDot
                 cx={cx}
-                cy={cy + MARK_OFFSET_PX + payload.offset}
-                dot={payload}
+                cy={cy + MARK_OFFSET_PX + dot.offset}
+                dot={dot}
                 onHover={onHover}
                 onFocus={onFocus}
               />
             )
-          }
+          }}
         />
       </ScatterChart>
     </ChartContainer>
   )
 })
 
-/** What Recharts gives the shape of a point. */
-interface PointProps<Point> {
-  cx?: number | undefined
-  cy?: number | undefined
-  payload?: Point
-}
-
-function renderAverage({ cx, cy, payload }: PointProps<Average>): ReactElement {
-  if (cx === undefined || cy === undefined || !payload) return <g />
+function renderAverage(
+  cx: number | undefined,
+  cy: number | undefined,
+  average: Average | undefined,
+): ReactElement {
+  if (cx === undefined || cy === undefined || !average) return <g />
   const middle = cy + MARK_OFFSET_PX
   return (
     <line
       x1={cx}
       x2={cx}
-      y1={middle - payload.halfHeight}
-      y2={middle + payload.halfHeight}
+      y1={middle - average.halfHeight}
+      y2={middle + average.halfHeight}
       stroke="var(--foreground)"
       strokeWidth={2}
     />
@@ -226,6 +242,7 @@ function moveFocus(event: KeyboardEvent): void {
   if (step === undefined) return
   event.preventDefault()
   const figure = currentTarget.closest('figure')
-  const dots = [...(figure?.querySelectorAll<SVGElement>('[data-dot]') ?? [])]
-  dots[dots.findIndex((dot) => dot === currentTarget) + step]?.focus()
+  const dots = [...(figure?.querySelectorAll('[data-dot]') ?? [])]
+  const next = dots[dots.findIndex((dot) => dot === currentTarget) + step]
+  if (next instanceof SVGElement) next.focus()
 }

@@ -10,9 +10,10 @@ import { Leaderboard } from './Leaderboard.tsx'
 import { MeasureBars } from './MeasureBars.tsx'
 
 /**
- * The opened "Who is ahead" tile. Between two Agents, Final mix's part first (E11, §33.11): a sentence
- * saying why, the score at 100px and the measure bars; then the win/draw/loss bar with its data and
- * downloads, and the full leaderboard. Among more, the leaderboard and every pairing's record (§11.8).
+ * The opened "Who is ahead" tile. Between two Agents, Final mix's part first (E11, research design
+ * §33.11): a sentence saying why, the score at 100px and the measure bars; then the win/draw/loss bar
+ * with its data and downloads, and the full leaderboard. Among more, the leaderboard and every
+ * pairing's record (product design §11.8).
  */
 export function WhoIsAhead({
   experiment,

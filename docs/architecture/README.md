@@ -241,16 +241,20 @@ frontend/src/
                        · api.ts (an Experiment, its Games, create, the two pre-start estimates,
                        queue Game pairs, its results, its cost) · status.ts (Experiment and Game
                        status labels, Game count, progress) · standing.ts (the score or leader in
-                       words) · components/ExperimentTiles (the Experiments on Home, #214) ·
-                       components/ (experiment, Agent and Game columns; QueuePairsForm;
+                       words) · experimentDraft.ts (the New experiment and Queue game pairs forms, checked
+                       with the generated request schemas, pure) · gamePages.ts (the Games list's pages) ·
+                       components/ExperimentTiles (the Experiments on Home, #214) ·
+                       components/ (experiment, Agent and Game columns; QueuePairsForm; the New experiment
+                       form's AgentPickFields and ExperimentSettingsFields;
                        EstimateLine, the pre-start estimate against the caps, #27; OverviewTiles with
                        TileBodies, what each tile shows closed; OpenTile, the full-size frame, with
                        WhoIsAhead, GamesDetails (MiniMatches or rows, with AdvantageLine, #217), PlayQuality, ToolUse (ToolUseHeatmap and
                        ToolRoutines, #219), and CostDetails; ExperimentScoreboard for two Agents,
                        RankedScoreboard for more, #216; AgentsDrawer, NextStep, #215; each chart in a ChartFigure with its data table and
                        downloads, #32) · resultsFormat.ts (how results are written) · countedScore.tsx (a match score that
-                       counts to its new value, #225) · routineText.ts
-                       (Tool sequences in plain words) · offeredTools.ts (the Tools each Agent was offered) · chartExport.ts (a chart as a light-theme SVG or PNG)
+                       counts to its new value, #225) · routineSteps.ts
+                       (Tool sequences in plain words) · offeredTools.ts (the Tools each Agent was offered) · chartExport.ts (a chart as a light-theme SVG) ·
+                       chartDownload.ts (saving it as an SVG or PNG file)
     spending/          index.ts · SpendingPage (/spending: the global spend on a meter against the
                        global cap, by Experiment and by Model, #33, #262) · api.ts (useSpending) ·
                        components/ (SpendPanes: "By experiment" meters and "By model" bar rows)

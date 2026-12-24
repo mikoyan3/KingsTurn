@@ -2,7 +2,8 @@ import type { UseQueryResult } from '@tanstack/react-query'
 import { lazy, Suspense, useState, type ReactElement } from 'react'
 import { useLocation, useSearchParams, type Location } from 'react-router'
 import type { Experiment, ExperimentGame } from '../api.ts'
-import { matchGames, miniMatches } from '../miniMatches.ts'
+import { gamesPage, type GamesView } from '../gamePages.ts'
+import { matchGames, type MatchGame } from '../miniMatches.ts'
 import { gameColumns } from './gameColumns.tsx'
 import { QueuePairsForm } from './QueuePairsForm.tsx'
 import { DataTable } from '@/shared/components/DataTable.tsx'
@@ -17,14 +18,10 @@ const MiniMatches = lazy(() =>
 
 type Games = UseQueryResult<readonly ExperimentGame[]>
 
-const VIEWS = [
+const VIEWS: readonly { readonly view: GamesView; readonly label: string }[] = [
   { view: 'matches', label: 'Mini matches' },
   { view: 'rows', label: 'One row per game' },
-] as const
-type View = (typeof VIEWS)[number]['view']
-
-/** How many mini matches, or Games as rows, a page shows: up to 24 boards, or a table to scan. */
-const PER_PAGE = { matches: 12, rows: 50 } as const
+]
 
 /** The opened "Games" tile: queueing Game pairs, and every Game with a link to the Game viewer. */
 export function GamesDetails({
@@ -76,24 +73,18 @@ function PagedGames({
 }>): ReactElement {
   const [params, setParams] = useSearchParams()
   const location: Location<unknown> = useLocation()
-  const view: View = params.get('view') === 'rows' ? 'rows' : 'matches'
+  const view: GamesView = params.get('view') === 'rows' ? 'rows' : 'matches'
 
   // Settled once: the page must not turn by itself when the next Game starts.
   const [firstShown] = useState(() => games.findIndex(({ status }) => status === 'running') + 1)
-  const all = matchGames(games, agents)
-  // Both views page over groups of Games: a pair is never split over two pages of mini matches.
-  const matches = view === 'matches' ? miniMatches(all) : []
-  const groups =
-    view === 'matches' ? matches.map((match) => match.games) : all.map((game) => [game])
-  const perPage = PER_PAGE[view]
-  const pages = Math.ceil(groups.length / perPage)
-  const first = groups.findIndex((group) => group.some(({ number }) => number === firstShown))
-  const asked = Number(params.get('page') ?? Math.floor(Math.max(first, 0) / perPage) + 1)
-  const page = Number.isInteger(asked) ? Math.min(Math.max(asked, 1), pages) : 1
-  const from = (page - 1) * perPage
-  const shown = groups.slice(from, from + perPage).flat()
+  const {
+    page,
+    pages,
+    games: shown,
+    matches,
+  } = gamesPage(matchGames(games, agents), view, params.get('page'), firstShown)
 
-  function show(next: Readonly<{ view: View; page?: number }>): void {
+  function show(next: Readonly<{ view: GamesView; page?: number }>): void {
     setParams(
       {
         ...(next.view === 'rows' && { view: next.view }),
@@ -128,36 +119,63 @@ function PagedGames({
         </div>
       </div>
       {pages > 1 && (
-        <nav aria-label="Pages of games" className="flex flex-wrap items-center gap-3">
-          <PageButton
-            label="Previous"
-            disabled={page === 1}
-            onClick={() => {
-              show({ view, page: page - 1 })
-            }}
-          />
-          <p role="status" aria-label="Page" className="text-sm tabular-nums">
-            {`Games ${formatNumber(shown.at(0)?.number ?? 0)}–${formatNumber(shown.at(-1)?.number ?? 0)} of ${formatNumber(games.length)}`}
-          </p>
-          <PageButton
-            label="Next"
-            disabled={page === pages}
-            onClick={() => {
-              show({ view, page: page + 1 })
-            }}
-          />
-        </nav>
+        <Pager
+          page={page}
+          pages={pages}
+          shown={shown}
+          total={games.length}
+          onTurn={(next) => {
+            show({ view, page: next })
+          }}
+        />
       )}
       {view === 'rows' ? (
         <DataTable label="Games" columns={gameColumns} data={shown} />
       ) : (
         <ScreenErrorBoundary what="the mini matches">
           <Suspense fallback={<Loading />}>
-            <MiniMatches matches={matches.slice(from, from + perPage)} agents={agents} />
+            <MiniMatches matches={matches} agents={agents} />
           </Suspense>
         </ScreenErrorBoundary>
       )}
     </div>
+  )
+}
+
+/** Which of the `total` Games the page shows, between the buttons to the other pages. */
+function Pager({
+  page,
+  pages,
+  shown,
+  total,
+  onTurn,
+}: Readonly<{
+  page: number
+  pages: number
+  shown: readonly MatchGame[]
+  total: number
+  onTurn: (page: number) => void
+}>): ReactElement {
+  return (
+    <nav aria-label="Pages of games" className="flex flex-wrap items-center gap-3">
+      <PageButton
+        label="Previous"
+        disabled={page === 1}
+        onClick={() => {
+          onTurn(page - 1)
+        }}
+      />
+      <p role="status" aria-label="Page" className="text-sm tabular-nums">
+        {`Games ${formatNumber(shown.at(0)?.number ?? 0)}–${formatNumber(shown.at(-1)?.number ?? 0)} of ${formatNumber(total)}`}
+      </p>
+      <PageButton
+        label="Next"
+        disabled={page === pages}
+        onClick={() => {
+          onTurn(page + 1)
+        }}
+      />
+    </nav>
   )
 }
 

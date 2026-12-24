@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 import { useCountedNumber } from '@/shared/lib/useCountedNumber.ts'
-import { formatPointsPair } from './resultsFormat.ts'
+import { formatPointsPair, type WinDrawLoss } from './resultsFormat.ts'
 
 /**
  * A match score as it is shown: at once when it appears, and when a finished Game changes it, each
@@ -11,7 +11,7 @@ export function CountedMatchScore({
   record,
   className,
 }: Readonly<{
-  record: Readonly<{ wins: number; draws: number; losses: number }>
+  record: WinDrawLoss
   className: string
 }>): ReactElement {
   const left = useCountedNumber(record.wins + record.draws / 2)

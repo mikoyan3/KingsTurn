@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react'
-import type { Pairing } from '../pairings.ts'
+import { DRAW_COLOUR, type Pairing } from '../pairings.ts'
 
 /**
  * Each pairing as one bar split into the first Agent's wins, the draws and the second Agent's wins,
@@ -22,7 +22,7 @@ export function HeadToHeadBars({
             className="flex h-5 origin-left animate-grow-x gap-0.5 overflow-hidden rounded-full motion-reduce:animate-none"
           >
             <Segment share={record.wins} colour={first.colour} />
-            <Segment share={record.draws} colour="var(--chart-5)" />
+            <Segment share={record.draws} colour={DRAW_COLOUR} />
             <Segment share={record.losses} colour={second.colour} />
           </div>
           <p className="flex justify-between gap-2 text-sm text-muted-foreground tabular-nums">

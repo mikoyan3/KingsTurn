@@ -1,11 +1,11 @@
 import type { Experiment, ExperimentResults, LeaderboardRow } from './api.ts'
-import { shortName } from './findings.ts'
+import { briefAgentName } from './findings.ts'
 import { agentColour } from '@/shared/lib/modelColours.ts'
 
 /** An Agent of the results as a tile or a graph shows it. */
 export interface AgentRow {
   readonly row: LeaderboardRow
-  /** In few words; see {@link shortName}. */
+  /** In few words; see {@link briefAgentName}. */
   readonly name: string
   readonly colour: string
 }
@@ -21,7 +21,7 @@ export function agentRows(
       : leaderboard
   return rows.map((row) => ({
     row,
-    name: shortName(row.agent, agents),
+    name: briefAgentName(row.agent, agents),
     colour: agentColour(row.agent, agents),
   }))
 }

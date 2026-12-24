@@ -20,13 +20,13 @@ export function OpenTileLink({
 }>): ReactElement {
   const { experimentId = '', tile } = useParams()
   const location: Location<unknown> = useLocation()
-  const inTile = tile !== undefined
+  const isInTile = tile !== undefined
   return (
     <Link
       id={id}
       to={`/experiments/${experimentId}/${slug}`}
-      replace={inTile}
-      state={inTile ? location.state : FROM_OVERVIEW}
+      replace={isInTile}
+      state={isInTile ? location.state : FROM_OVERVIEW}
       className={className}
     >
       {children}

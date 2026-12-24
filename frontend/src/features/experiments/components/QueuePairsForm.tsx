@@ -1,14 +1,12 @@
 import { useState, type ReactElement } from 'react'
-import { usePairsEstimate, useQueuePairs, type Experiment, type QueuePairs } from '../api.ts'
+import { usePairsEstimate, useQueuePairs, type Experiment } from '../api.ts'
+import { MAX_QUEUED_PAIRS, queuePairsPlan, type PairingsMode } from '../experimentDraft.ts'
 import { EstimateLine } from './EstimateLine.tsx'
-import { zQueueGamePairsRequest } from '@/shared/api/contract.ts'
 import { Button } from '@/shared/ui/button.tsx'
 import { Input } from '@/shared/ui/input.tsx'
 import { Label } from '@/shared/ui/label.tsx'
 import { NativeSelect, NativeSelectOption } from '@/shared/ui/native-select.tsx'
 import { agentName } from '@/shared/lib/modelNames.ts'
-
-type Mode = 'round-robin' | 'two'
 
 /**
  * Queue N Game pairs from the Experiment detail screen (#30): a round-robin among every Agent of
@@ -19,19 +17,11 @@ export function QueuePairsForm({ experiment }: Readonly<{ experiment: Experiment
   const queue = useQueuePairs(experiment.id)
   const agents = experiment.agents
   const [pairs, setPairs] = useState('1')
-  const [mode, setMode] = useState<Mode>('round-robin')
+  const [mode, setMode] = useState<PairingsMode>('round-robin')
   const [first, setFirst] = useState(agents[0]?.id ?? '')
   const [second, setSecond] = useState(agents[1]?.id ?? '')
 
-  const body =
-    mode === 'two' ? { pairs: Number(pairs), agent_ids: [first, second] } : { pairs: Number(pairs) }
-  const parsed = zQueueGamePairsRequest.safeParse(body)
-  const plan: QueuePairs | null =
-    pairs.trim() !== '' &&
-    parsed.success &&
-    (mode === 'round-robin' ? agents.length >= 2 : first !== second)
-      ? parsed.data
-      : null
+  const plan = queuePairsPlan({ pairs, mode, first, second }, agents.length)
   const estimate = usePairsEstimate(experiment.id, plan)
 
   return (
@@ -96,20 +86,28 @@ export function QueuePairsForm({ experiment }: Readonly<{ experiment: Experiment
         estimate={estimate}
         hint={
           plan === null
-            ? 'Game pairs need two different agents and 1 to 50 pairs per pairing.'
+            ? `Game pairs need two different agents and 1 to ${String(MAX_QUEUED_PAIRS)} pairs per pairing.`
             : null
         }
       />
-      {queue.isSuccess && (
-        <p role="status" className="text-sm">{`Queued ${queue.data.games.length} games.`}</p>
-      )}
-      {queue.isError && (
-        <p role="alert" className="text-sm text-destructive">
-          {queue.error.message}
-        </p>
-      )}
+      <QueueOutcome queue={queue} />
     </form>
   )
+}
+
+/** What queueing did: how many Games, or why none. */
+function QueueOutcome({
+  queue,
+}: Readonly<{ queue: ReturnType<typeof useQueuePairs> }>): ReactElement | null {
+  if (queue.isError) {
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        {queue.error.message}
+      </p>
+    )
+  }
+  if (!queue.isSuccess) return null
+  return <p role="status" className="text-sm">{`Queued ${queue.data.games.length} games.`}</p>
 }
 
 function AgentSelect({

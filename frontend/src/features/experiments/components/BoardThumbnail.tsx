@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react'
-import { piecesOf } from '../positionPieces.ts'
+import { BOARD_SIZE, piecesOf } from '../positionPieces.ts'
 
 /**
  * Each piece's Unicode chess glyph, the filled set for both sides (coloured below), each followed by
@@ -37,14 +37,13 @@ export function BoardThumbnail({
     <svg
       role="img"
       aria-label={label}
-      viewBox="0 0 8 8"
+      viewBox={`0 0 ${String(BOARD_SIZE)} ${String(BOARD_SIZE)}`}
       className={className}
-
       style={{ borderRadius: CORNER_PX }}
     >
-      {Array.from({ length: 64 }, (_, index) => {
-        const [x, y] = [index % 8, Math.floor(index / 8)]
-        const light = (x + y) % 2 === 0
+      {Array.from({ length: BOARD_SIZE * BOARD_SIZE }, (_, index) => {
+        const [x, y] = [index % BOARD_SIZE, Math.floor(index / BOARD_SIZE)]
+        const isLight = (x + y) % 2 === 0
         return (
           <rect
             key={index}
@@ -52,13 +51,13 @@ export function BoardThumbnail({
             y={y}
             width={1}
             height={1}
-            data-square-colour={light ? 'light' : 'dark'}
-            style={{ fill: light ? 'var(--board-square-light)' : 'var(--board-square-dark)' }}
+            data-square-colour={isLight ? 'light' : 'dark'}
+            style={{ fill: isLight ? 'var(--board-square-light)' : 'var(--board-square-dark)' }}
           />
         )
       })}
       {piecesOf(fen).map(({ letter, x, y, square }) => {
-        const white = letter === letter.toUpperCase()
+        const isWhite = letter === letter.toUpperCase()
         return (
           <text
             key={square}
@@ -72,7 +71,7 @@ export function BoardThumbnail({
             strokeWidth={GLYPH_BOX.edge}
             paintOrder="stroke"
             style={{
-              fill: white ? 'var(--board-piece-white)' : 'var(--board-piece-black)',
+              fill: isWhite ? 'var(--board-piece-white)' : 'var(--board-piece-black)',
               stroke: 'var(--board-piece-black)',
             }}
           >

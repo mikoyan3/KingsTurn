@@ -1,5 +1,6 @@
 import { formatNumber } from '@/shared/lib/format.ts'
 import type { Experiment, ExperimentGame } from './api.ts'
+import { countOf } from './resultsFormat.ts'
 
 /** How many Games an Experiment has, whatever their status. */
 export function gameCount(games: Experiment['games']): number {
@@ -19,7 +20,7 @@ export function progressText(experiment: Pick<Experiment, 'games' | 'status'>): 
   const played = games.finished + games.aborted
   const count =
     played === total
-      ? `${formatNumber(games.finished)} ${games.finished === 1 ? 'game' : 'games'}`
+      ? countOf(games.finished, 'game')
       : `${formatNumber(games.finished)} of ${formatNumber(total)} games`
   const aborted = games.aborted === 0 ? '' : `, ${formatNumber(games.aborted)} aborted`
   return `${state}. ${count} played${aborted}`

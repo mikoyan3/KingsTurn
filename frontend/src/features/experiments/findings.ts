@@ -2,10 +2,14 @@
  * The titles of an Experiment's tiles (#215, product design §11) and of the graphs about play
  * quality (#218): each states the main finding, written by fixed rules from the served numbers, never by a Model. Below
  * {@link FEW_GAMES} Games a title says "so far"; where a number it needs is missing, it is neutral.
+ *
+ * One file although it is long: every title and sentence that an Experiment's tiles and graphs make from the numbers is here,
+ * under the same rules of care and evenness, so a reader can check them against each other.
  */
 import type { Experiment, ExperimentResults, HeadToHead, LeaderboardRow } from './api.ts'
 import { bestOrGreatShare } from './moveShares.ts'
 import { couldOnlyPlay } from './offeredTools.ts'
+import { countOf, gamesIn } from './resultsFormat.ts'
 import { gameCount } from './status.ts'
 import type { TileSlug } from './tiles.ts'
 import { EVEN_ACCURACY_GAP } from '@/shared/lib/evenlyMatched.ts'
@@ -31,9 +35,9 @@ const EARLY_MOVES = 10
 type NamedAgent = AgentNaming & Readonly<{ id: string }>
 
 /** An Agent in few words: its Model, or its Model and setup when another of the Agents has that Model. */
-export function shortName(agent: NamedAgent, agents: readonly NamedAgent[]): string {
-  const shared = agents.some(({ id, model }) => model === agent.model && id !== agent.id)
-  return shared ? agentName(agent) : modelName(agent)
+export function briefAgentName(agent: NamedAgent, agents: readonly NamedAgent[]): string {
+  const isModelShared = agents.some(({ id, model }) => model === agent.model && id !== agent.id)
+  return isModelShared ? agentName(agent) : modelName(agent)
 }
 
 /** `finding`, marked as early while it rests on few Games. */
@@ -105,16 +109,16 @@ export function aheadTitle({ agents }: Experiment, results: ExperimentResults | 
   if (others.length === 0) {
     const record = recordBetween(results, first.id, second.id)
     if (!record) return neutral
-    const games = record.wins + record.draws + record.losses
+    const games = gamesIn(record)
     if (record.wins === record.losses) return withCare('The score is level', games)
     const leader = record.wins > record.losses ? first : second
-    return withCare(`${shortName(leader, agents)} is ahead`, games)
+    return withCare(`${briefAgentName(leader, agents)} is ahead`, games)
   }
   const ratings = ratingComparison(results)
   if (!ratings) return neutral
   return withCare(
     ratings.leader
-      ? `${shortName(ratings.leader.agent, agents)} is ahead`
+      ? `${briefAgentName(ratings.leader.agent, agents)} is ahead`
       : 'The top ratings are level',
     ratings.games,
   )
@@ -123,7 +127,10 @@ export function aheadTitle({ agents }: Experiment, results: ExperimentResults | 
 /** Shares of best or great Moves closer than this, in percentage points, count as even. */
 const EVEN_SHARE_GAP = 1
 
-/** The measures of §33.11 that can say why the leader of two is ahead, in the words of a sentence. */
+/**
+ * The measures of research design §33.11 that can say why the leader of two is ahead, in the words
+ * of a sentence.
+ */
 const REASONS: readonly {
   readonly words: string
   readonly value: (row: LeaderboardRow) => number | null
@@ -145,16 +152,16 @@ const REASONS: readonly {
 ]
 
 /**
- * The sentence under the opened "who is ahead" of two Agents (E11, §33.11): which measures the leader
- * by score leads, and how much the score rests on. `null` before the two have finished a Game, and
- * for any other number of Agents.
+ * The sentence under the opened "who is ahead" of two Agents (E11, research design §33.11): which
+ * measures the leader by score leads, and how much the score rests on. `null` before the two have
+ * finished a Game, and for any other number of Agents.
  */
 export function aheadSentence({ agents }: Experiment, results: ExperimentResults): string | null {
   const [first, second, ...others] = agents
   if (!first || !second || others.length > 0) return null
   const record = recordBetween(results, first.id, second.id)
   if (!record) return null
-  const games = record.wins + record.draws + record.losses
+  const games = gamesIn(record)
   const sample =
     games < FEW_GAMES
       ? `${countOf(games, 'game')} is a small sample, so this could still change.`
@@ -171,17 +178,12 @@ export function aheadSentence({ agents }: Experiment, results: ExperimentResults
     const lead = lowerIsBetter ? theirs - own : own - theirs
     return lead > 0 && lead >= evenGap
   }).map(({ words }) => words)
-  const name = shortName(leader, agents)
+  const name = briefAgentName(leader, agents)
   const why =
     reasons.length === 0
       ? `${name} wins more games, though not on these measures.`
       : `${name} ${listed(reasons)}.`
   return `${why} ${sample}`
-}
-
-/** "1 game", "3 games". */
-function countOf(count: number, noun: string): string {
-  return `${formatNumber(count)} ${noun}${count === 1 ? '' : 's'}`
 }
 
 /** "a", "a and b", "a, b and c". */
@@ -212,7 +214,7 @@ export function qualityTitle(
   const judged = accuracy.games - results.games_awaiting_evaluation
   return withCare(
     accuracy.leader
-      ? `${shortName(accuracy.leader.agent, agents)} plays ${more(results)} accurately`
+      ? `${briefAgentName(accuracy.leader.agent, agents)} plays ${more(results)} accurately`
       : 'Play is evenly matched',
     judged,
   )
@@ -230,7 +232,7 @@ export function blundersTitle({ agents }: Experiment, results: ExperimentResults
   }
   return withCare(
     blunders.leader
-      ? `${shortName(blunders.leader.agent, agents)} blunders ${more(results)} often`
+      ? `${briefAgentName(blunders.leader.agent, agents)} blunders ${more(results)} often`
       : 'Blunders are about equally frequent',
     judged,
   )
@@ -278,7 +280,7 @@ export function illegalMovesTitle({ agents }: Experiment, results: ExperimentRes
   const most = leaderboard.length > 2 ? 'the most' : 'more'
   return (
     withCare(
-      `${shortName(attempts.leader.agent, agents)} tries ${most} illegal moves`,
+      `${briefAgentName(attempts.leader.agent, agents)} tries ${most} illegal moves`,
       attempts.games,
     ) + earlyOrLate(attempts.leader)
   )
@@ -322,7 +324,7 @@ export function toolsTitle(experiment: Experiment, results: ExperimentResults | 
   if (!calls) return neutral
   return withCare(
     calls.leader
-      ? `${shortName(calls.leader.agent, agents)} makes ${more(results)} tool calls per turn`
+      ? `${briefAgentName(calls.leader.agent, agents)} makes ${more(results)} tool calls per turn`
       : 'Tool calls per turn are about even',
     calls.games,
   )

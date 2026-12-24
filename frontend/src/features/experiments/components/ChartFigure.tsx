@@ -1,5 +1,6 @@
-import { useId, useRef, useState, type ReactElement, type ReactNode } from 'react'
-import { chartSvg, downloadPng, downloadSvg, fileName, type LegendItem } from '../chartExport.ts'
+import { useId, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react'
+import { downloadPng, downloadSvg, fileName } from '../chartDownload.ts'
+import { chartSvg, LINE_SWATCH_PX, type ChartExport, type LegendItem } from '../chartExport.ts'
 import { cn } from '@/shared/lib/utils.ts'
 import { Button } from '@/shared/ui/button.tsx'
 import type { ChartConfig } from '@/shared/ui/chart.tsx'
@@ -11,6 +12,9 @@ import {
   TableHeader,
   TableRow,
 } from '@/shared/ui/table.tsx'
+
+/** The height of the piece of line that stands for a series in the legend. */
+const LINE_BOX_PX = 4
 
 /** A chart's numbers as a table: one row per Agent (or series), one column per category. */
 export interface ChartTable {
@@ -52,22 +56,6 @@ export function ChartFigure({
   const titleId = useId()
   const findingId = useId()
   const chart = useRef<HTMLDivElement>(null)
-  const [exportError, setExportError] = useState<string>()
-
-  function exported(): string | undefined {
-    const svg = chart.current?.querySelector<SVGSVGElement>('svg.recharts-surface')
-    if (!svg) {
-      setExportError('The chart is not drawn yet.')
-      return undefined
-    }
-    setExportError(undefined)
-    return chartSvg(
-      svg,
-      finding === undefined
-        ? { title, config, legend }
-        : { title: finding, subject: title, config, legend },
-    )
-  }
 
   return (
     <figure
@@ -107,68 +95,113 @@ export function ChartFigure({
         )}
       </div>
       <div className="flex min-w-0 flex-col gap-2">
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              const svg = exported()
-              if (svg) downloadSvg(svg, fileName(title))
-            }}
-          >
-            Download SVG
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              const svg = exported()
-              if (svg) {
-                downloadPng(svg, fileName(title)).catch((error: unknown) => {
-                  setExportError(error instanceof Error ? error.message : String(error))
-                })
-              }
-            }}
-          >
-            Download PNG
-          </Button>
-        </div>
-        {exportError && (
-          <p role="alert" className="text-sm text-destructive">
-            {exportError}
-          </p>
-        )}
-        <details className="text-sm">
-          <summary className="cursor-pointer text-muted-foreground">Show the data</summary>
-          <Table aria-label={title} className="mt-2">
-            <TableHeader>
-              <TableRow>
-                <TableHead scope="col">{table.rowLabel}</TableHead>
-                {table.columns.map((column) => (
-                  <TableHead key={column} scope="col" className="text-right">
-                    {column}
-                  </TableHead>
-                ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {table.rows.map((row) => (
-                <TableRow key={row.header}>
-                  <th scope="row" className="p-2 text-left font-medium">
-                    {row.header}
-                  </th>
-                  {row.cells.map((cell, index) => (
-                    <TableCell key={table.columns[index]} className="text-right tabular-nums">
-                      {cell}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </details>
+        <ChartDownloads
+          chart={chart}
+          name={fileName(title)}
+          contents={
+            finding === undefined
+              ? { title, config, legend }
+              : { title: finding, subject: title, config, legend }
+          }
+        />
+        <ChartData title={title} table={table} />
       </div>
     </figure>
+  )
+}
+
+/** The SVG and PNG buttons of the chart drawn inside `chart`, and why a download failed. */
+function ChartDownloads({
+  chart,
+  name,
+  contents,
+}: Readonly<{
+  chart: RefObject<HTMLDivElement | null>
+  /** The files' name, without its ending. */
+  name: string
+  contents: ChartExport
+}>): ReactElement {
+  const [exportError, setExportError] = useState<string>()
+
+  function exportedSvg(): string | undefined {
+    const svg = chart.current?.querySelector('svg.recharts-surface')
+    if (!(svg instanceof SVGSVGElement)) {
+      setExportError('The chart is not drawn yet.')
+      return undefined
+    }
+    setExportError(undefined)
+    return chartSvg(svg, contents)
+  }
+
+  return (
+    <>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            const svg = exportedSvg()
+            if (svg) downloadSvg(svg, name)
+          }}
+        >
+          Download SVG
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            const svg = exportedSvg()
+            if (svg) {
+              downloadPng(svg, name).catch((error: unknown) => {
+                setExportError(error instanceof Error ? error.message : String(error))
+              })
+            }
+          }}
+        >
+          Download PNG
+        </Button>
+      </div>
+      {exportError && (
+        <p role="alert" className="text-sm text-destructive">
+          {exportError}
+        </p>
+      )}
+    </>
+  )
+}
+
+/** The chart's numbers, under "Show the data". */
+function ChartData({ title, table }: Readonly<{ title: string; table: ChartTable }>): ReactElement {
+  return (
+    <details className="text-sm">
+      <summary className="cursor-pointer text-muted-foreground">Show the data</summary>
+      <Table aria-label={title} className="mt-2">
+        <TableHeader>
+          <TableRow>
+            <TableHead scope="col">{table.rowLabel}</TableHead>
+            {table.columns.map((column) => (
+              <TableHead key={column} scope="col" className="text-right">
+                {column}
+              </TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {table.rows.map((row) => (
+            <TableRow key={row.header}>
+              <th scope="row" className="p-2 text-left font-medium">
+                {row.header}
+              </th>
+              {row.cells.map((cell, index) => (
+                <TableCell key={table.columns[index]} className="text-right tabular-nums">
+                  {cell}
+                </TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </details>
   )
 }
 
@@ -180,8 +213,15 @@ function Swatch({ item }: Readonly<{ item: LegendItem }>): ReactElement {
     )
   }
   return (
-    <svg aria-hidden="true" width={24} height={4}>
-      <line x2={24} y1={2} y2={2} stroke={item.color} strokeWidth={2} strokeDasharray={item.dash} />
+    <svg aria-hidden="true" width={LINE_SWATCH_PX} height={LINE_BOX_PX}>
+      <line
+        x2={LINE_SWATCH_PX}
+        y1={LINE_BOX_PX / 2}
+        y2={LINE_BOX_PX / 2}
+        stroke={item.color}
+        strokeWidth={2}
+        strokeDasharray={item.dash}
+      />
     </svg>
   )
 }

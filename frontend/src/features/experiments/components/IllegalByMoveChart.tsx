@@ -44,13 +44,13 @@ export function IllegalByMoveChart({
   const playing = rows.filter(({ row }) => row.turns > 0)
   const bands = bandsOf(playing.flatMap(({ row }) => row.illegal_move_attempts_by_move_number))
   const series = seriesOf(playing)
-  const config = Object.fromEntries(
-    series.map(({ key, label, color }) => [key, { label, color }]),
-  ) satisfies ChartConfig
-  const data = bands.map((band) => ({
+  const bandRates = bands.map((band) => ({
     band: bandLabel(band),
     ...Object.fromEntries(series.map(({ key, plays }) => [key, rateIn(plays, band)])),
   }))
+  const config = Object.fromEntries(
+    series.map(({ key, label, color }) => [key, { label, color }]),
+  ) satisfies ChartConfig
 
   return (
     <ChartFigure
@@ -71,60 +71,75 @@ export function IllegalByMoveChart({
         })),
       }}
     >
-      <ChartContainer
-        config={config}
-        className="aspect-auto w-full"
-        style={{ height: `${String(CHART_HEIGHT_PX)}px` }}
-      >
-        <LineChart data={data} margin={CHART_MARGIN}>
-          <CartesianGrid vertical={false} />
-          <XAxis
-            dataKey="band"
-            tickLine={false}
-            padding={{ left: 12, right: 12 }}
-            label={{ ...AXIS_TITLE, value: 'Move number' }}
-          />
-          <YAxis
-            tickLine={false}
-            width={48}
-            label={{
-              value: 'Illegal attempts / 100 turns',
-              angle: -90,
-              position: 'insideLeft',
-              fill: AXIS_TITLE.fill,
-              style: { textAnchor: 'middle' },
-            }}
-          />
-          <ChartTooltip
-            content={
-              <ChartTooltipContent
-                labelFormatter={(band) => `Moves ${String(band)}`}
-                formatter={(value, name) => `${String(name)}: ${Number(value).toFixed(1)}`}
-              />
-            }
-          />
-          {series.map(({ key, label, dash }) => (
-            <Line
-              key={key}
-              dataKey={key}
-              name={label}
-              stroke={`var(--color-${key})`}
-              strokeWidth={2}
-              strokeDasharray={dash}
-              dot={{
-                r: 4,
-                fill: `var(--color-${key})`,
-                stroke: 'var(--background)',
-                strokeWidth: 2,
-                strokeDasharray: 'none',
-              }}
-              connectNulls={false}
-              isAnimationActive={false}
-            />
-          ))}
-        </LineChart>
-      </ChartContainer>
+      <BandLines bandRates={bandRates} series={series} config={config} />
     </ChartFigure>
+  )
+}
+
+/** The graph itself: one line per series over the bands. */
+function BandLines({
+  bandRates,
+  series,
+  config,
+}: Readonly<{
+  bandRates: readonly Readonly<Record<string, string | number | null>>[]
+  series: readonly Series[]
+  config: ChartConfig
+}>): ReactElement {
+  return (
+    <ChartContainer
+      config={config}
+      className="aspect-auto w-full"
+      style={{ height: `${String(CHART_HEIGHT_PX)}px` }}
+    >
+      <LineChart data={bandRates} margin={CHART_MARGIN}>
+        <CartesianGrid vertical={false} />
+        <XAxis
+          dataKey="band"
+          tickLine={false}
+          padding={{ left: 12, right: 12 }}
+          label={{ ...AXIS_TITLE, value: 'Move number' }}
+        />
+        <YAxis
+          tickLine={false}
+          width={48}
+          label={{
+            value: 'Illegal attempts / 100 turns',
+            angle: -90,
+            position: 'insideLeft',
+            fill: AXIS_TITLE.fill,
+            style: { textAnchor: 'middle' },
+          }}
+        />
+        <ChartTooltip
+          content={
+            <ChartTooltipContent
+              labelFormatter={(band) => `Moves ${String(band)}`}
+              formatter={(value, name) => `${String(name)}: ${Number(value).toFixed(1)}`}
+            />
+          }
+        />
+        {series.map(({ key, label, dash }) => (
+          <Line
+            key={key}
+            dataKey={key}
+            name={label}
+            stroke={`var(--color-${key})`}
+            strokeWidth={2}
+            strokeDasharray={dash}
+            dot={{
+              r: 4,
+              fill: `var(--color-${key})`,
+              stroke: 'var(--background)',
+              strokeWidth: 2,
+              strokeDasharray: 'none',
+            }}
+            connectNulls={false}
+            isAnimationActive={false}
+          />
+        ))}
+      </LineChart>
+    </ChartContainer>
   )
 }
 

@@ -53,16 +53,10 @@ function ExperimentScreen({ experiment }: Readonly<{ experiment: Experiment }>):
   // Kept here, so that the choice is still there after a tile was open.
   const [chosen, setChosen] = useState<ChosenAgents>([])
   useFocusOnOpenAndClose(tile?.slug)
-  // The screen's blocks and tiles rise in when it opens (#263), not when a tile opens or closes,
-  // which the tile's own transition shows.
-  const [firstSlug] = useState(slug)
-  const [tileToggled, setTileToggled] = useState(false)
-  if (!tileToggled && slug !== firstSlug) setTileToggled(true)
-  const motion = useMotionClass('rise-in-children')
-  const riseIn = tileToggled ? undefined : motion
+  const riseIn = useRiseInUntilTileToggled(slug)
 
   const [first, second, ...others] = experiment.agents
-  // The Game being played now, which "Watch game N" opens (§33.9).
+  // The Game being played now, which "Watch game N" opens (research design §33.9).
   const live = matchGames(games.data ?? [], experiment.agents).find(
     ({ game }) => game.status === 'running',
   )
@@ -72,7 +66,7 @@ function ExperimentScreen({ experiment }: Readonly<{ experiment: Experiment }>):
         <ExperimentScoreboard
           first={first}
           second={second}
-          played={experiment.games.finished > 0}
+          hasPlayed={experiment.games.finished > 0}
           results={results}
         />
       )}
@@ -125,11 +119,23 @@ function ExperimentScreen({ experiment }: Readonly<{ experiment: Experiment }>):
           experiment={experiment}
           results={results}
           games={games}
-          riseIn={riseIn !== undefined}
+          shouldRiseIn={riseIn !== undefined}
         />
       )}
     </section>
   )
+}
+
+/**
+ * The class that makes the screen's blocks and tiles rise in when it opens (#263); none once a tile
+ * was opened or closed, which the tile's own transition shows.
+ */
+function useRiseInUntilTileToggled(slug: string | undefined): string | undefined {
+  const [firstSlug] = useState(slug)
+  const [hasToggledTile, setHasToggledTile] = useState(false)
+  if (!hasToggledTile && slug !== firstSlug) setHasToggledTile(true)
+  const motion = useMotionClass('rise-in-children')
+  return hasToggledTile ? undefined : motion
 }
 
 /**

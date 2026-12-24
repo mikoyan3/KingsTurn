@@ -1,17 +1,10 @@
 /** How an Agent's judged Moves divide into the move classes (#218). */
 import type { LeaderboardRow } from './api.ts'
-import type { MoveClass } from '@/shared/api/contract.ts'
+import { zMoveClass, type MoveClass } from '@/shared/api/contract.ts'
 import { MOVE_CLASSES } from '@/shared/lib/moveClasses.ts'
 
-/** Best play first, so a bar reads from good to bad, left to right. */
-export const CLASS_ORDER: readonly MoveClass[] = [
-  'great',
-  'best',
-  'good',
-  'inaccuracy',
-  'mistake',
-  'blunder',
-]
+/** Best play first, so a bar reads from good to bad, left to right: the API lists them worst first. */
+export const CLASS_ORDER: readonly MoveClass[] = zMoveClass.options.toReversed()
 
 /** The percentage of `row`'s judged Moves in each class; `null` before one is judged. */
 export function moveShares({ move_classes }: LeaderboardRow): Record<MoveClass, number> | null {

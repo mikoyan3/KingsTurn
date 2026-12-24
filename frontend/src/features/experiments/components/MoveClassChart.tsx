@@ -56,7 +56,7 @@ export function MoveClassChart({
   className,
 }: Readonly<{ finding: string; rows: readonly AgentRow[]; className: string }>): ReactElement {
   const rowHeight = rowHeightOf(rows.length)
-  const data = rows.map(({ row, name }) => ({ id: row.agent.id, name, ...moveShares(row) }))
+  const shareBars = rows.map(({ row, name }) => ({ id: row.agent.id, name, ...moveShares(row) }))
 
   return (
     <ChartFigure
@@ -82,7 +82,7 @@ export function MoveClassChart({
         className="aspect-auto w-full"
         style={{ height: `${String(rowsChartHeight(rows.length))}px` }}
       >
-        <BarChart data={data} layout="vertical" margin={CHART_MARGIN}>
+        <BarChart data={shareBars} layout="vertical" margin={CHART_MARGIN}>
           <CartesianGrid horizontal={false} />
           <XAxis
             type="number"
@@ -105,7 +105,7 @@ export function MoveClassChart({
           <ChartTooltip
             content={
               <ChartTooltipContent
-                labelFormatter={(id) => data.find((row) => row.id === id)?.name}
+                labelFormatter={(id) => shareBars.find((bar) => bar.id === id)?.name}
                 formatter={(value, name) => `${String(name)}: ${Number(value).toFixed(1)}%`}
               />
             }

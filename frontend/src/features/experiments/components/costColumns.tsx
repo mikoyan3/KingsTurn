@@ -13,6 +13,13 @@ function formatCostPerMove(costPerMoveUsd: string | null): string {
   return costPerMoveUsd === null ? '—' : formatTurnCost(Number(costPerMoveUsd))
 }
 
+/** A number column that sorts, its largest value on top at the first click. */
+const LARGEST_FIRST = {
+  sortFn: 'basic',
+  sortDescFirst: true,
+  meta: { cellClassName: 'tabular-nums' },
+} as const
+
 /** A cost per Move as a number to sort by; unknown is `undefined`, which sorts last either way. */
 const costPerMove = (row: AgentCost | GameCost): number | undefined =>
   row.cost_per_move_usd === null ? undefined : Number(row.cost_per_move_usd)
@@ -45,32 +52,24 @@ export function agentCostColumns(agents: Experiment['agents']): DataTableColumns
     agent.accessor((row) => Number(row.spend_usd), {
       id: 'spend',
       header: 'Spend',
-      sortFn: 'basic',
-      sortDescFirst: true,
-      meta: { cellClassName: 'tabular-nums' },
+      ...LARGEST_FIRST,
       cell: (info) => formatSpend(info.getValue()),
     }),
     agent.accessor('turns', {
       header: 'Turns',
-      sortFn: 'basic',
-      sortDescFirst: true,
-      meta: { cellClassName: 'tabular-nums' },
+      ...LARGEST_FIRST,
       cell: (info) => formatNumber(info.getValue()),
     }),
     agent.accessor('moves', {
       header: 'Moves',
-      sortFn: 'basic',
-      sortDescFirst: true,
-      meta: { cellClassName: 'tabular-nums' },
+      ...LARGEST_FIRST,
       cell: (info) => formatNumber(info.getValue()),
     }),
     agent.accessor(costPerMove, {
       id: 'cost_per_move',
       header: 'Cost per move',
-      sortFn: 'basic',
-      sortDescFirst: true,
+      ...LARGEST_FIRST,
       sortUndefined: 'last',
-      meta: { cellClassName: 'tabular-nums' },
       cell: (info) => formatCostPerMove(info.row.original.cost_per_move_usd),
     }),
   ])
@@ -121,25 +120,19 @@ export function gameCostColumns(agents: Experiment['agents']): DataTableColumns<
     game.accessor((row) => Number(row.spend_usd), {
       id: 'spend',
       header: 'Spend',
-      sortFn: 'basic',
-      sortDescFirst: true,
-      meta: { cellClassName: 'tabular-nums' },
+      ...LARGEST_FIRST,
       cell: (info) => formatSpend(info.getValue()),
     }),
     game.accessor('moves', {
       header: 'Moves',
-      sortFn: 'basic',
-      sortDescFirst: true,
-      meta: { cellClassName: 'tabular-nums' },
+      ...LARGEST_FIRST,
       cell: (info) => formatNumber(info.getValue()),
     }),
     game.accessor(costPerMove, {
       id: 'cost_per_move',
       header: 'Cost per move',
-      sortFn: 'basic',
-      sortDescFirst: true,
+      ...LARGEST_FIRST,
       sortUndefined: 'last',
-      meta: { cellClassName: 'tabular-nums' },
       cell: (info) => formatCostPerMove(info.row.original.cost_per_move_usd),
     }),
   ])

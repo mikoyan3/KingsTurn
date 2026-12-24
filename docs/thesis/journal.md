@@ -19,6 +19,31 @@ rules the standards review found broken.
 
 ---
 
+## 2026-12-24 — The Experiments screens read against the standards (#336)
+
+**Built:** 63 files, 6,288 lines, the largest feature. The form for a new Experiment was one component of 246 lines; what it
+accepts is a pure module now (`experimentDraft.ts`), and so are the pages of the Games list (`gamePages.ts`). The results of
+an Experiment were read by three hooks with three copies of the query; they share one.
+
+**Why this way:** the form's limits (a Spending cap of $1,000, 50 Game pairs, 200 characters for a name) were written by hand
+with a comment naming the backend's constant. They come from the generated schema now, so the form cannot promise what the
+API refuses.
+
+**Surprises / problems:**
+
+- **Recharts gives its marks an untyped payload,** and a hand-written type had been put on it. The dots are now looked up by
+  their index in our own list, which the compiler can check.
+- **My own review reported a problem that is none:** two equal React keys when an Agent plays itself. The spec review
+  showed that the name then carries "(White)" or "(Black)". Two reviews that disagree are worth the second look.
+
+**How it was checked:** every screen photographed in both themes and three window sizes: 102 pictures, all the same as on
+`main`.
+
+**AI-assisted development notes:** Claude Sonnet 5.6 read and fixed the area, Opus 5.6 reviewed it. The standards review
+found no MUST rule broken in the new lines.
+
+---
+
 ## 2026-12-24 — The AI setups screens read against the standards (#334)
 
 **Built:** 19 files, 3,087 lines. The form for a new setup was one component of 200 lines in a file of 477. Its state and

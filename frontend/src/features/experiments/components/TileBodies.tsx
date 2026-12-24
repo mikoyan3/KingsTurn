@@ -30,8 +30,8 @@ const SHOWN_MATCHES = 2
 const SHOWN_TOOLS = 3
 
 /**
- * Two Agents: Final mix's measure bars (§33.11), as the scoreboard above already gives the score.
- * More: the head-to-head bars, then each Agent's Rating (§11.8).
+ * Two Agents: Final mix's measure bars (research design §33.11), as the scoreboard above already
+ * gives the score. More: the head-to-head bars, then each Agent's Rating (product design §11.8).
  */
 export function AheadBody({
   experiment,

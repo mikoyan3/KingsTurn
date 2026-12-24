@@ -2,6 +2,7 @@ import type { ReactElement } from 'react'
 import type { AgentRow } from '../agentRows.ts'
 import type { OfferedTools } from '../offeredTools.ts'
 import { formatDecimal } from '../resultsFormat.ts'
+import { AgentDot } from './AgentMark.tsx'
 import { toolName } from '@/shared/lib/toolNames.ts'
 import { callRate } from '../toolUse.ts'
 import { cn } from '@/shared/lib/utils.ts'
@@ -50,8 +51,8 @@ export function ToolUseHeatmap({
   const largest = Math.max(
     ...rows.flatMap(({ row }) => tools.map((tool) => callRate(row, tool) ?? 0)),
   )
-  const cell = size === 'tile' ? 'px-1 py-3.5' : 'px-1.5 py-2'
-  const head = cn(
+  const cellClassName = size === 'tile' ? 'px-1 py-3.5' : 'px-1.5 py-2'
+  const headClassName = cn(
     size === 'tile' ? 'px-1 py-0.5 text-sm' : 'px-1.5 py-2 text-sm',
     'h-auto text-center align-bottom font-normal whitespace-normal',
   )
@@ -71,13 +72,13 @@ export function ToolUseHeatmap({
               key={tool}
               scope="col"
               title={tool}
-              className={cn(head, 'text-muted-foreground')}
+              className={cn(headClassName, 'text-muted-foreground')}
             >
               {toolName(tool)}
             </TableHead>
           ))}
           {size === 'full' && (
-            <TableHead scope="col" className={head}>
+            <TableHead scope="col" className={headClassName}>
               All tools
             </TableHead>
           )}
@@ -86,46 +87,23 @@ export function ToolUseHeatmap({
       <TableBody>
         {rows.map(({ row, name, colour }) => (
           <TableRow key={row.agent.id}>
-            <th scope="row" className={cn('text-left font-normal', cell, 'pl-0')}>
+            <th scope="row" className={cn('text-left font-normal', cellClassName, 'pl-0')}>
               <span className="flex items-baseline gap-2">
-                <span
-                  aria-hidden="true"
-                  className="size-2.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: colour }}
-                />
+                <AgentDot colour={colour} />
                 <span className="wrap-anywhere">{name}</span>
               </span>
             </th>
-            {tools.map((tool) => {
-              const rate = callRate(row, tool)
-              const isMissing = offered.get(row.agent.id)?.includes(tool) === false
-              const share = rate && largest ? rate / largest : 0
-              const tint = Math.round(TINT_PERCENT.least + share * TINT_PERCENT.range)
-              return (
-                <TableCell
-                  key={tool}
-                  className={cn(
-                    cell,
-                    'rounded-md text-center font-semibold whitespace-normal tabular-nums',
-                  )}
-                  style={{
-                    backgroundColor:
-                      isMissing && !rate
-                        ? undefined
-                        : `color-mix(in oklab, var(--heatmap) ${String(tint)}%, transparent)`,
-                  }}
-                >
-                  {(!isMissing || rate !== 0) && formatRate(rate)}
-                  {isMissing && (
-                    <span className="block text-xs leading-tight text-muted-foreground">
-                      not offered
-                    </span>
-                  )}
-                </TableCell>
-              )
-            })}
+            {tools.map((tool) => (
+              <RateCell
+                key={tool}
+                rate={callRate(row, tool)}
+                largest={largest}
+                isOffered={offered.get(row.agent.id)?.includes(tool) !== false}
+                className={cellClassName}
+              />
+            ))}
             {size === 'full' && (
-              <TableCell className={cn(cell, 'text-center font-semibold tabular-nums')}>
+              <TableCell className={cn(cellClassName, 'text-center font-semibold tabular-nums')}>
                 {formatRate(row.tool_calls_per_turn)}
               </TableCell>
             )}
@@ -133,6 +111,41 @@ export function ToolUseHeatmap({
         ))}
       </TableBody>
     </Table>
+  )
+}
+
+/** An Agent's calls of one Tool per Turn, tinted by their share of the `largest` rate. */
+function RateCell({
+  rate,
+  largest,
+  isOffered,
+  className,
+}: Readonly<{
+  rate: number | null
+  largest: number
+  isOffered: boolean
+  className: string
+}>): ReactElement {
+  const share = rate && largest ? rate / largest : 0
+  const tint = Math.round(TINT_PERCENT.least + share * TINT_PERCENT.range)
+  return (
+    <TableCell
+      className={cn(
+        className,
+        'rounded-md text-center font-semibold whitespace-normal tabular-nums',
+      )}
+      style={{
+        backgroundColor:
+          !isOffered && !rate
+            ? undefined
+            : `color-mix(in oklab, var(--heatmap) ${String(tint)}%, transparent)`,
+      }}
+    >
+      {(isOffered || rate !== 0) && formatRate(rate)}
+      {!isOffered && (
+        <span className="block text-xs leading-tight text-muted-foreground">not offered</span>
+      )}
+    </TableCell>
   )
 }
 

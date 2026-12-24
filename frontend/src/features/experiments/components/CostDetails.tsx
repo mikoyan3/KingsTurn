@@ -1,6 +1,6 @@
 import { useMemo, type ReactElement } from 'react'
 import { useExperimentCost, type Experiment, type ExperimentCost } from '../api.ts'
-import { costPace, shortName } from '../findings.ts'
+import { briefAgentName, costPace } from '../findings.ts'
 import { agentCostColumns, gameCostColumns } from './costColumns.tsx'
 import { SpendMeter } from '@/shared/components/SpendMeter.tsx'
 import { DataTable } from '@/shared/components/DataTable.tsx'
@@ -39,14 +39,15 @@ export function CostDetails({ experiment }: Readonly<{ experiment: Experiment }>
 }
 
 /**
- * Final mix's part first (E11, §33.15): what the rest costs at this pace, the 16px meter and a bar per
- * Agent; then the numbers and tables of research design §20.
+ * Final mix's part first (E11, research design §33.15): what the rest costs at this pace, the 16px
+ * meter and a bar per Agent; then the numbers and tables of research design §20.
  */
 function CostBreakdown({
   experiment,
   cost,
 }: Readonly<{ experiment: Experiment; cost: ExperimentCost }>): ReactElement {
   const { agents } = experiment
+  // TanStack Table needs the same columns from one render to the next.
   const agentColumns = useMemo(() => agentCostColumns(agents), [agents])
   const gameColumns = useMemo(() => gameCostColumns(agents), [agents])
   const spend = Number(cost.spend_usd)
@@ -110,7 +111,7 @@ function AgentSpendBars({
         return (
           <li key={row.agent.id} className="col-span-3 grid grid-cols-subgrid items-center">
             <span className="truncate text-sm text-muted-foreground">
-              {agent ? shortName(agent, agents) : modelName(row)}
+              {agent ? briefAgentName(agent, agents) : modelName(row)}
             </span>
             <span
               aria-hidden="true"

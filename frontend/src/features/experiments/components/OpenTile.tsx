@@ -1,18 +1,10 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import { X } from 'lucide-react'
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useEffectEvent,
-  ViewTransition,
-  type ReactElement,
-  type ReactNode,
-} from 'react'
+import { lazy, Suspense, useEffect, useEffectEvent, ViewTransition, type ReactElement } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import type { Experiment, ExperimentGame, ExperimentResults } from '../api.ts'
 import { tileTitle } from '../findings.ts'
-import { isFromOverview, OPEN_TILE_TITLE_ID, type Tile } from '../tiles.ts'
+import { isFromOverview, OPEN_TILE_TITLE_ID, type Tile, type TileSlug } from '../tiles.ts'
 import { CostDetails } from './CostDetails.tsx'
 import { GamesDetails } from './GamesDetails.tsx'
 import { NextStep } from './NextStep.tsx'
@@ -109,10 +101,31 @@ export function OpenTile({
   )
 }
 
-function TileDetails({ tile, experiment, results, games }: Readonly<TileContent>): ReactNode {
+function TileDetails({ tile, experiment, results, games }: Readonly<TileContent>): ReactElement {
   const { slug } = tile
-  if (slug === 'games') return <GamesDetails experiment={experiment} games={games} />
-  if (slug === 'cost') return <CostDetails experiment={experiment} />
+  switch (slug) {
+    case 'games':
+      return <GamesDetails experiment={experiment} games={games} />
+    case 'cost':
+      return <CostDetails experiment={experiment} />
+    case 'ahead':
+    case 'quality':
+    case 'tools':
+      return <ResultsDetails slug={slug} experiment={experiment} results={results} games={games} />
+    default:
+      return unreachable(slug)
+  }
+}
+
+/** The opened tile that is about results, or why there is none to show. */
+function ResultsDetails({
+  slug,
+  experiment,
+  results,
+  games,
+}: Readonly<
+  Omit<TileContent, 'tile'> & { slug: Exclude<TileSlug, 'games' | 'cost'> }
+>): ReactElement | null {
   if (experiment.games.finished === 0) return <NextStep experiment={experiment} />
   // The page says why the results could not be loaded.
   if (!results.data) return results.isError ? null : <Loading />
