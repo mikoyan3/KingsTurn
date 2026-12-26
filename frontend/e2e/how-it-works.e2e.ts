@@ -431,10 +431,10 @@ for (const { width, height } of [
 // The point, and the scene the reader can touch (design 5, 7.2, 11, #299). With reduced motion the
 // picture stands still between two frames, dust and grain too, so two pictures can be compared.
 
-/** At 1440 × 900: a closed piece's body, or a plate, and a stretch of sky that is empty also beside a card. */
+/** At 1440 × 900: a closed piece’s body, or a plate, and sky between it and its channel, also beside a card. */
 const ON_THE_PIECE = { x: 944, y: 427 }
 const ON_THE_PIECE_BESIDE_A_CARD = { x: 710, y: 427 }
-const ON_NOTHING = { x: 500, y: 250 }
+const ON_NOTHING = { x: 585, y: 427 }
 /** Over the panel: the pointer is on no part of the picture, and no tip shows. */
 const OFF_THE_PICTURE = { x: 200, y: 740 }
 
