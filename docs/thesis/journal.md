@@ -19,18 +19,6 @@ rules the standards review found broken.
 
 ---
 
-## 2026-12-26 — A FEN that ran out of its box (#401)
-
-**Built:** a long text without spaces breaks inside its box on "How it works", in the panel and in the cards.
-
-**Why this way:** design 6.1 asks for wrapped text, and a FEN has no space to wrap at. Breaking anywhere keeps all of it in
-sight; a scroll bar inside a block would hide the end of the very text the step is about.
-
-**Surprises / problems:** it was seen at step 3.0 only, and a browser test that walks all 31 steps found it in seven. jsdom
-lays nothing out, so no earlier test could see it, and the pictures were looked at for the scene beside the panel.
-
-**AI-assisted development notes:** Claude Opus 5.6 built it test-first. The standards review found no
-MUST rule broken. The spec review found that the test could not see a table that scrolls by itself.
 ## 2026-12-26 — The Pawn, and the first plates (#300)
 
 **Built:** the picture begins at step 1.0. The Pawn stands there with the point at its gate, opens, and shows the board, the
@@ -49,7 +37,27 @@ way and the stations were written for the Queen and now read the piece's shape. 
   graphics memory); only measuring each fix alone showed it. Drawing the plates once while the scene loads halves it.
 
 **AI-assisted development notes:** Claude Opus 5.6 built it test-first, in a worktree, because another session worked on #401
-in the main folder.
+in the main folder. The standards review found four MUST rules broken, all fixed: GEN-6 (a return value nobody used), GEN-1
+(a comment that was no longer true), GEN-8 (numbers of the drawing without a name) and GEN-2 (a test clicked the Pawn "on the Queen"). It also found that the app already had a reader of FENs and the signs of the
+pieces, which the plates had written a second time. Two reviews saw that the plates drawn ahead were thrown away once the
+fonts arrived, and that the test for "no en passant" could never fail.
+
+**Open questions:** none.
+
+---
+
+## 2026-12-26 — A FEN that ran out of its box (#401)
+
+**Built:** a long text without spaces breaks inside its box on "How it works", in the panel and in the cards.
+
+**Why this way:** design 6.1 asks for wrapped text, and a FEN has no space to wrap at. Breaking anywhere keeps all of it in
+sight; a scroll bar inside a block would hide the end of the very text the step is about.
+
+**Surprises / problems:** it was seen at step 3.0 only, and a browser test that walks all 31 steps found it in seven. jsdom
+lays nothing out, so no earlier test could see it, and the pictures were looked at for the scene beside the panel.
+
+**AI-assisted development notes:** Claude Opus 5.6 built it test-first. The standards review found no
+MUST rule broken. The spec review found that the test could not see a table that scrolls by itself.
 
 **Open questions:** none.
 

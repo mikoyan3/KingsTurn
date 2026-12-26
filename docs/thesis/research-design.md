@@ -2630,8 +2630,9 @@ appear. It leaves open how a flat drawing appears part by part, and which text o
 **Why:** the next four pieces bring fourteen more plates, so what they share has to be right before they are built.
 
 **Rejected:** one layer for each part (up to eight textures of the full size for a plate, for a fade of 0.3 s); a canvas kept
-in the computer's own memory, which was tried and made every frame of a moving plate five times slower (7 ms); chess pieces
-drawn as in the app's board instead of the signs of the reference drawing, which the owner accepted.
+in the computer's own memory, which was tried and made every frame of a moving plate five times slower (7 ms); the pieces of
+the app's playing board, which needs its library. The plates use the signs of the reference drawing, which the app's small
+pictures of positions already had; both now read a FEN with the same code.
 
 ## 35. How Claude Code builds a ticket
 
