@@ -896,7 +896,7 @@ versioned, so every Model gets the same words).
   running, then reload the page." (`LoadError`). Empty states say where to start: Spending links to "Create an
   Experiment"; the comparison asks for two setups and says what it will show.
 - **Form errors stand at their field:** the Spending cap and the Game pairs of the new-Experiment form show what is
-  wrong under the field and announce it as the field's error message; "Still needed" stays at the Create button.
+  wrong under the field and announce it as part of the field's description (#381); "Still needed" stays at the Create button.
 - **The estimate names both Spending caps and their spend** before anything is created or queued, in the foreground
   colour, on the new-Experiment form and the "Queue Game pairs" form alike.
 

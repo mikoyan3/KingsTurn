@@ -1,7 +1,9 @@
 import type { Dispatch, ReactElement, SetStateAction } from 'react'
+import { Link } from 'react-router'
 import type { AgentPick } from '../experimentDraft.ts'
 import { useHarnessVersions } from '@/features/harness-versions'
 import { useModels } from '@/features/models'
+import { LoadError } from '@/shared/components/LoadError.tsx'
 import { Term } from '@/shared/components/Term.tsx'
 import { Button } from '@/shared/ui/button.tsx'
 import { Label } from '@/shared/ui/label.tsx'
@@ -77,13 +79,49 @@ export function AgentPickFields({
           Add agent
         </Button>
       </div>
-      {(models.isError || versions.isError) && (
-        <p role="alert" className="text-sm text-destructive">
-          The models or AI setups could not be loaded, so no agent can be picked. Check that the API
-          is running, then reload the page.
+      <PickOptionsState models={models} versions={versions} />
+    </fieldset>
+  )
+}
+
+/** Why there is nothing to pick from: still loading, failed to load, or none exists. */
+function PickOptionsState({
+  models,
+  versions,
+}: Readonly<{
+  models: ReturnType<typeof useModels>
+  versions: ReturnType<typeof useHarnessVersions>
+}>): ReactElement {
+  return (
+    <>
+      {(models.isPending || versions.isPending) && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Loading the models and AI setups…
         </p>
       )}
-    </fieldset>
+      {models.isError && !models.data && (
+        <LoadError what="The models" reason={models.error.message} />
+      )}
+      {versions.isError && !versions.data && (
+        <LoadError what="The AI setups" reason={versions.error.message} />
+      )}
+      {models.data?.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          The model lineup is empty, so no agent can be picked.
+        </p>
+      )}
+      {versions.data?.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          There are no AI setups yet. Make one first:{' '}
+          <Link
+            to="/harnesses/new"
+            className="font-medium text-foreground underline underline-offset-4"
+          >
+            New AI setup
+          </Link>
+        </p>
+      )}
+    </>
   )
 }
 

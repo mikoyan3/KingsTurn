@@ -33,7 +33,8 @@ export function ComparePage(): ReactElement {
       </Page>
     )
   }
-  if (experiments.isError) {
+  // A failed re-read keeps the list it had.
+  if (!experiments.data) {
     return (
       <Page title={NEUTRAL_TITLE}>
         <LoadError what="The experiments" reason={experiments.error.message} />

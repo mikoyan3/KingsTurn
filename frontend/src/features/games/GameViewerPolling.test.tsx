@@ -147,7 +147,7 @@ describe('Game viewer polling', () => {
     )
 
     expect(screen.getByRole('button', { name: '1… e5' })).toBeInTheDocument()
-    expect(screen.queryByText(/Could not load the game/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/The game could not be loaded/)).not.toBeInTheDocument()
 
     await poll()
 
@@ -158,7 +158,7 @@ describe('Game viewer polling', () => {
     fakePollTimers()
     const gameRequests = serveSnapshots(404)
     openGame()
-    expect(await screen.findByText(/Could not load the game: .*404/)).toBeInTheDocument()
+    expect(await screen.findByText(/The game could not be loaded: .*404/)).toBeInTheDocument()
 
     await poll(4)
 

@@ -2634,3 +2634,32 @@ repeats the name); forbidding unnamed numbers in the frontend by lint (about 260
 the How it works scene).
 
 **What to watch:** the number of MUST rules the standards review finds per ticket (§35).
+
+## 37. What a screen says while it has no answer, or only an old one
+
+**Status:** built on 2026-12-26 (#381). The review of the whole codebase (#322) had left eleven points open, because each
+fix changes a screen.
+
+**Question:** what does a screen show while data loads, when there is none, and when a read fails, now or after an earlier
+one succeeded?
+
+**Decision:**
+
+- **The last answer stays.** When a later read fails, the queue's status, Compare and the Cost tile keep what they had, as
+  the Game viewer already did. An error takes its place only when nothing was ever read. The Cost tile's last read, after an
+  Experiment has ended, is repeated every 10 seconds until it succeeds: nothing else would repeat it, and a cost without
+  the last Turns would look final.
+- **One sentence of ours for a lost connection:** "The connection to the API failed." The browser's own words differ per
+  browser. The API client makes it, so every screen says the same; the browser's error stays as its cause.
+- **Seven load errors use `LoadError`.** Those that offer something better than reloading keep their own: "Try again" on
+  Home and in the verdict, and the Tools pane, which says which Tools the setup keeps.
+- **A Tool's real name is a `Term` in the opened heatmap only.** In the overview's tile the whole tile is one link, and
+  three more stops for the keyboard would stand in its way.
+- **The estimate waits for a complete form.** It is not asked for while a Model, an AI setup or the Opening suite is missing,
+  since the API would only refuse it.
+
+**Rejected:** a note such as "this may be out of date" beside kept data. A failed poll is usually followed by a good one
+seconds later, so the note would flicker. A stop or a resume of the queue that fails is still said at once.
+
+**Known limit:** `LoadError` always ends with "Check that the API is running, then reload the page", also when the API did
+answer, for example that there is no such Game.

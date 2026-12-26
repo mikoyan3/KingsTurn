@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 import { useParams } from 'react-router'
 import { useExperiments } from '@/features/experiments'
+import { LoadError } from '@/shared/components/LoadError.tsx'
 import { Page } from '@/shared/components/Page.tsx'
 import { useGlowLean } from '@/shared/lib/glowLean.ts'
 import { agentName } from '@/shared/lib/modelNames.ts'
@@ -26,7 +27,13 @@ export function GameViewerPage(): ReactElement {
 
   // A failed poll keeps the data it had: keep showing it, the next poll may succeed.
   if (game.data) return <GameViewer key={game.data.id} game={game.data} />
-  if (game.isError) return <Page title="Game">Could not load the game: {game.error.message}</Page>
+  if (game.isError) {
+    return (
+      <Page title="Game">
+        <LoadError what="The game" reason={game.error.message} />
+      </Page>
+    )
+  }
   return <Page title="Game">Loading the game…</Page>
 }
 

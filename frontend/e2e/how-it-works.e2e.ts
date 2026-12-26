@@ -236,6 +236,10 @@ test('the Queen’s label stands beside her inside the window and opens her card
   expect(box.y).toBeGreaterThan(72)
   expect(box.y + box.height).toBeLessThan(782)
 
+  // The focus every control of the app has (`focus-outline`).
+  await label.focus()
+  await expect(label).toHaveCSS('outline', /solid 3px/)
+
   await label.click()
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'The model' })).toBeVisible()
 })

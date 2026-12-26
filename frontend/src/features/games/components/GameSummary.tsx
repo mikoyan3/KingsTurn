@@ -6,6 +6,7 @@ import { MOVE_CLASSES } from '@/shared/lib/moveClasses.ts'
 import { MARKED_CLASSES } from '../markedClasses.ts'
 import { ending, sideLabel } from '../turnFacts.ts'
 import type { Side } from '@/shared/lib/side.ts'
+import { LoadError } from '@/shared/components/LoadError.tsx'
 import { Term } from '@/shared/components/Term.tsx'
 
 /**
@@ -35,9 +36,7 @@ export function GameSummary({
       {evaluationSet ? (
         <MoveQualityTable game={game} evaluationSet={evaluationSet} />
       ) : evaluationSetsError ? (
-        <p role="alert" className="text-sm text-destructive">
-          {`The referee's evaluation sets could not be loaded: ${evaluationSetsError.message}`}
-        </p>
+        <LoadError what="The referee's evaluation sets" reason={evaluationSetsError.message} />
       ) : (
         <p className="text-sm text-muted-foreground">The referee has not reviewed this game yet.</p>
       )}

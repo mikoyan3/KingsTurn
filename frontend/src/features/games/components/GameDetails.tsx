@@ -3,9 +3,11 @@ import type { Experiment } from '@/features/experiments'
 import { formatDateTime, formatNumber } from '@/shared/lib/format.ts'
 import { cn } from '@/shared/lib/utils.ts'
 import { buttonVariants } from '@/shared/ui/button.tsx'
+import { Label } from '@/shared/ui/label.tsx'
+import { NativeSelect, NativeSelectOption } from '@/shared/ui/native-select.tsx'
 import { Switch } from '@/shared/ui/switch.tsx'
 import type { EvaluationSet } from '../api/evaluations.ts'
-import type { Game } from '../api/game.ts'
+import { isGameLive, type Game } from '../api/game.ts'
 import { gamePgnUrl } from '../api/games.ts'
 import { lastShownTurn } from '../playback.ts'
 import { turnText, type ReplayedMove } from '../replay.ts'
@@ -45,12 +47,20 @@ export function GameDetails({
   return (
     <DetailsDrawer>
       <div className="flex flex-col gap-3">
-        <MoveList
-          moves={moves}
-          selected={controls.playback.turn}
-          onSelect={controls.choose}
-          classes={classes}
-        />
+        {moves.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {isGameLive(game)
+              ? 'No moves yet. They appear here as they are played.'
+              : 'No move was played in this game.'}
+          </p>
+        ) : (
+          <MoveList
+            moves={moves}
+            selected={controls.playback.turn}
+            onSelect={controls.choose}
+            classes={classes}
+          />
+        )}
         {evaluationSet ? (
           <MoveClassKey />
         ) : (
@@ -99,6 +109,7 @@ function RefereeControls({
 }: Readonly<{ referee: RefereeView; evaluationSet: EvaluationSet }>) {
   const bestMoveSwitchId = useId()
   const headingId = useId()
+  const evaluationSetId = useId()
   return (
     <div role="group" aria-labelledby={headingId} className="flex flex-col gap-3">
       <h3 id={headingId} className="text-sm font-medium text-muted-foreground">
@@ -111,21 +122,22 @@ function RefereeControls({
       {/* Most Games have one Evaluation set: a choice of one would be noise (research design
           §33.8). */}
       {sets.length > 1 && (
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="text-muted-foreground">Evaluation set</span>
-          <select
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={evaluationSetId}>Evaluation set</Label>
+          <NativeSelect
+            id={evaluationSetId}
             value={evaluationSet.id}
             onChange={(event) => chooseSet(event.target.value)}
-            className="h-8 rounded-md border bg-background px-2 focus-outline"
+            className="w-full"
           >
             {[...sets].reverse().map((set) => (
-              <option key={set.id} value={set.id}>
+              <NativeSelectOption key={set.id} value={set.id}>
                 {formatDateTime(set.evaluated_at)} · {set.engine} ·{' '}
                 {formatNumber(set.settings.nodes)} nodes
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
-        </label>
+          </NativeSelect>
+        </div>
       )}
     </div>
   )

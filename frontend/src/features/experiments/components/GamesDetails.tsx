@@ -7,6 +7,7 @@ import { matchGames, type MatchGame } from '../miniMatches.ts'
 import { gameColumns } from './gameColumns.tsx'
 import { QueuePairsForm } from './QueuePairsForm.tsx'
 import { DataTable } from '@/shared/components/DataTable.tsx'
+import { LoadError } from '@/shared/components/LoadError.tsx'
 import { ScreenErrorBoundary } from '@/shared/components/ScreenErrorBoundary.tsx'
 import { formatNumber } from '@/shared/lib/format.ts'
 import { Button } from '@/shared/ui/button.tsx'
@@ -41,13 +42,7 @@ function GamesList({
   games,
 }: Readonly<{ experiment: Experiment; games: Games }>): ReactElement {
   if (!games.data) {
-    return games.isError ? (
-      <p role="alert" className="text-sm text-destructive">
-        {`The games could not be loaded: ${games.error.message}`}
-      </p>
-    ) : (
-      <Loading />
-    )
+    return games.isError ? <LoadError what="The games" reason={games.error.message} /> : <Loading />
   }
   if (games.data.length === 0) {
     return (

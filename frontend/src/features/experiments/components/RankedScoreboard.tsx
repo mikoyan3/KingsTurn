@@ -127,7 +127,7 @@ function RankedRow({
         <span className="font-scoreboard text-xl wrap-anywhere">{modelName(agent)}</span>{' '}
         <span className="text-sm wrap-anywhere">{setup}</span>
       </span>{' '}
-      <span className="w-16 shrink-0 text-sm whitespace-nowrap tabular-nums">
+      <span className="min-w-16 shrink-0 text-sm whitespace-nowrap tabular-nums">
         <span className="sr-only">wins, draws, losses: </span>
         {formatRecord(record)}
       </span>{' '}

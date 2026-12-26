@@ -19,7 +19,7 @@ import { problem } from '@/test/fixtures/problems.ts'
 import { baselineResults } from '@/test/fixtures/results.ts'
 import { nth } from '@/shared/lib/nth.ts'
 import { server } from '@/test/server.ts'
-import { openScoreboard, preloadViewer, serveGame } from './testHelpers.tsx'
+import { openDetails, openGame, openScoreboard, preloadViewer, serveGame } from './testHelpers.tsx'
 
 // The composition of the Game viewer (#212): the scoreboard, the two Agents face to face, the strip
 // of Turns and the drawer.
@@ -255,6 +255,32 @@ describe('Game viewer Agent panels', () => {
     expect(panel('Claude baseline (Black)')).toHaveTextContent('Waiting for its first turn')
     expect(screen.getByRole('figure', { name: 'Board' })).toHaveTextContent(`FEN: ${START_FEN}`)
     expect(screen.getByText('No turn has been played yet.')).toBeInTheDocument()
+  })
+
+  it('says that the moves of a queued Game appear as they are played', async () => {
+    serveGame(live('queued', 0))
+    openGame()
+    await openDetails()
+
+    expect(
+      await screen.findByText('No moves yet. They appear here as they are played.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Moves' })).not.toBeInTheDocument()
+  })
+
+  it('says that a Game that ended without a Turn has no moves', async () => {
+    serveGame({
+      ...recordedGame,
+      status: 'aborted',
+      result: null,
+      termination: null,
+      forfeit_reason: null,
+      turns: [],
+    })
+    openGame()
+    await openDetails()
+
+    expect(await screen.findByText('No move was played in this game.')).toBeInTheDocument()
   })
 
   it("shows the board in Final mix's frame", async () => {

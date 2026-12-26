@@ -6,6 +6,7 @@ import { Button } from '@/shared/ui/button.tsx'
 import { Input } from '@/shared/ui/input.tsx'
 import { Label } from '@/shared/ui/label.tsx'
 import { NativeSelect, NativeSelectOption } from '@/shared/ui/native-select.tsx'
+import { countOf } from '@/shared/lib/format.ts'
 import { agentName } from '@/shared/lib/modelNames.ts'
 
 /**
@@ -107,7 +108,9 @@ function QueueOutcome({
     )
   }
   if (!queue.isSuccess) return null
-  return <p role="status" className="text-sm">{`Queued ${queue.data.games.length} games.`}</p>
+  return (
+    <p role="status" className="text-sm">{`Queued ${countOf(queue.data.games.length, 'game')}.`}</p>
+  )
 }
 
 function AgentSelect({
