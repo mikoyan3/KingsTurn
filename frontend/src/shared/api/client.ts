@@ -74,7 +74,7 @@ class ContractError extends Error {
  * browser: "Failed to fetch", "network error") fails in our own words. Anything else, such as a
  * cancelled request, fails as it did.
  */
-function failInOurWords(error: unknown): never {
+function rethrowConnectionError(error: unknown): never {
   if (error instanceof TypeError) {
     throw new Error('The connection to the API failed.', { cause: error })
   }
@@ -83,7 +83,7 @@ function failInOurWords(error: unknown): never {
 
 /** Sends a request to the API; every helper below goes through it. */
 function send(path: string, init: RequestInit): Promise<Response> {
-  return fetch(`${API_BASE_URL}${path}`, init).catch(failInOurWords)
+  return fetch(`${API_BASE_URL}${path}`, init).catch(rethrowConnectionError)
 }
 
 /** GET `path` and parse the JSON body with `schema`. */
@@ -120,13 +120,13 @@ export async function sendJson<T>(
 /**
  * The body of a 2xx `response` as `schema` parses it. Throws an `ApiError` on any other status and
  * a `ContractError` when the body is not JSON or breaks the schema. A body that cannot be read (the
- * connection dropped, the request was cancelled) throws what {@link failInOurWords} makes of it.
+ * connection dropped, the request was cancelled) throws what {@link rethrowConnectionError} makes of it.
  */
 async function parse<T>(response: Response, request: string, schema: z.ZodType<T>): Promise<T> {
   if (!response.ok) throw await apiError(response, request)
   const payload: unknown = await response.json().catch((error: unknown) => {
     if (error instanceof SyntaxError) return undefined
-    return failInOurWords(error)
+    return rethrowConnectionError(error)
   })
   const parsed = schema.safeParse(payload)
   if (!parsed.success) throw new ContractError(request, parsed.error.issues.map(describeIssue))

@@ -238,8 +238,12 @@ describe('New experiment', () => {
     openNewExperiment()
 
     expect(
-      await screen.findByText('The model lineup is empty, so no agent can be picked.'),
+      await screen.findByText(/^The model lineup is empty, so no agent can be picked\./),
     ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'How to add a model' })).toHaveAttribute(
+      'href',
+      '/models',
+    )
   })
 
   it.each([

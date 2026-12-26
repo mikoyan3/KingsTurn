@@ -84,6 +84,8 @@ export function AgentPickFields({
   )
 }
 
+const EMPTY_LINK_CLASS = 'font-medium text-foreground underline underline-offset-4'
+
 /** Why there is nothing to pick from: still loading, failed to load, or none exists. */
 function PickOptionsState({
   models,
@@ -107,16 +109,16 @@ function PickOptionsState({
       )}
       {models.data?.length === 0 && (
         <p className="text-sm text-muted-foreground">
-          The model lineup is empty, so no agent can be picked.
+          The model lineup is empty, so no agent can be picked.{' '}
+          <Link to="/models" className={EMPTY_LINK_CLASS}>
+            How to add a model
+          </Link>
         </p>
       )}
       {versions.data?.length === 0 && (
         <p className="text-sm text-muted-foreground">
           There are no AI setups yet. Make one first:{' '}
-          <Link
-            to="/harnesses/new"
-            className="font-medium text-foreground underline underline-offset-4"
-          >
+          <Link to="/harnesses/new" className={EMPTY_LINK_CLASS}>
             New AI setup
           </Link>
         </p>

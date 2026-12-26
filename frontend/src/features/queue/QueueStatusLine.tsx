@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 import { Link } from 'react-router'
 import { useQueueControl, useQueueStatus } from './api.ts'
+import { LoadError } from '@/shared/components/LoadError.tsx'
 import { Button } from '@/shared/ui/button.tsx'
 import { formatNumber, formatSpend } from '@/shared/lib/format.ts'
 
@@ -16,7 +17,7 @@ export function QueueStatusLine(): ReactElement {
   // A failed poll keeps the answer it had: keep showing it, the next poll may succeed.
   if (!status.data) {
     return status.isError ? (
-      <p className="text-xs text-muted-foreground">Queue status unavailable</p>
+      <LoadError what="The game queue" reason={status.error.message} />
     ) : (
       <p role="status" className="text-sm text-muted-foreground">
         Loading the game queue…

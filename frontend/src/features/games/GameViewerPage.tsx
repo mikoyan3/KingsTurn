@@ -34,7 +34,13 @@ export function GameViewerPage(): ReactElement {
       </Page>
     )
   }
-  return <Page title="Game">Loading the game…</Page>
+  return (
+    <Page title="Game">
+      <p role="status" className="text-sm text-muted-foreground">
+        Loading the game…
+      </p>
+    </Page>
+  )
 }
 
 function GameViewer({ game }: Readonly<{ game: Game }>) {

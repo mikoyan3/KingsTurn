@@ -81,7 +81,7 @@ export function NewExperimentPage(): ReactElement {
           estimate={estimate}
           hint={
             estimatePlan === null
-              ? 'Pick a model and an AI setup for at least two agents, an opening suite, and a valid cap and number of pairs to see the pre-start estimate of a round-robin.'
+              ? 'To see the pre-start estimate of a round-robin, have at least two agents, pick a model and an AI setup for each of them, and give an opening suite, a valid cap and a valid number of pairs.'
               : null
           }
         />

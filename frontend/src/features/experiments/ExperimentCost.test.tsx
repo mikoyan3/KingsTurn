@@ -194,7 +194,7 @@ describe('when the Experiment stops being active', () => {
     expect(await screen.findByText(/^\$0\.5000 of the/)).toBeInTheDocument()
   })
 
-  it('keeps the last cost when that read fails, and asks again until it has the final one', async () => {
+  it('keeps the last cost when that read fails, and asks again only until it has the final one', async () => {
     fakePollTimers()
     serveExperiment({ status: 'active' })
     const queryClient = await openCost()

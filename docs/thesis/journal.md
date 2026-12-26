@@ -32,7 +32,9 @@ live is part of the query's key, so its last read is a new query with no data of
 the moment that read fails. The new key now starts from the old one's data. The Experiment's Games list and results have the
 same shape and were left alone, as the ticket names only the Cost tile.
 
-**AI-assisted development notes:** Claude Opus 5.6 built it test-first. The reviews: see the pull request.
+**AI-assisted development notes:** Claude Opus 5.6 built it test-first. The standards review found one MUST
+rule broken (ERR-2): the hint under the form asked for two complete agents while the estimate needed every row complete. The
+bug review found that Compare still lost its results when a game ended while it was open.
 
 **Open questions:** `LoadError` advises checking the API even when the API answered "there is no such game".
 

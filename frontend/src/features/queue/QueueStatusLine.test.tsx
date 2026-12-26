@@ -173,7 +173,7 @@ describe('the Game queue status line', () => {
     await poll(QUEUE_POLL_MS)
     expect(requests).toEqual(['GET /api/queue', 'GET /api/queue'])
     expect(screen.getByText('3 queued')).toBeInTheDocument()
-    expect(screen.queryByText('Queue status unavailable')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('resumes a queue that was asked to stop', async () => {
@@ -250,6 +250,8 @@ describe('the Game queue status line', () => {
 
     renderStatusLine()
 
-    expect(await screen.findByText('Queue status unavailable')).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /^The game queue could not be loaded: .* Check that the API is running, then reload the page\.$/,
+    )
   })
 })

@@ -2645,14 +2645,16 @@ one succeeded?
 
 **Decision:**
 
-- **The last answer stays.** When a later read fails, the queue's status, Compare and the Cost tile keep what they had, as
-  the Game viewer already did. An error takes its place only when nothing was ever read. The Cost tile's last read, after an
-  Experiment has ended, is repeated every 10 seconds until it succeeds: nothing else would repeat it, and a cost without
-  the last Turns would look final.
+- **The last answer stays.** When a later read fails, the queue's status, Compare and the Cost tile keep what they
+  had, as the Game viewer already did, also when another Game has finished and the results are asked for anew. An
+  error takes its place only when nothing was ever read. The Cost tile's last read, after an Experiment has ended, is
+  repeated every 10 seconds until it succeeds: nothing else would repeat it, and a cost without the last Turns would
+  look final.
 - **One sentence of ours for a lost connection:** "The connection to the API failed." The browser's own words differ per
   browser. The API client makes it, so every screen says the same; the browser's error stays as its cause.
-- **Seven load errors use `LoadError`.** Those that offer something better than reloading keep their own: "Try again" on
-  Home and in the verdict, and the Tools pane, which says which Tools the setup keeps.
+- **Seven load errors use `LoadError`,** and the queue's popover does too. Those that offer something better than
+  reloading keep their own: "Try again" on Home and in the verdict, and the Tools pane, which says which Tools the setup
+  keeps. A tile of the overview says it in one muted line, as it has no room.
 - **A Tool's real name is a `Term` in the opened heatmap only.** In the overview's tile the whole tile is one link, and
   three more stops for the keyboard would stand in its way.
 - **The estimate waits for a complete form.** It is not asked for while a Model, an AI setup or the Opening suite is missing,
