@@ -411,7 +411,7 @@ def test_the_full_text_of_a_long_internal_error_is_logged_though_the_trace_keeps
     start_game(api)
 
     [logged] = [r for r in caplog.records if r.exc_info and r.name.startswith("kingsturn")]
-    assert logged.exc_info is not None
+    assert logged.exc_info
     assert "RuntimeError: " + "x" * 5000 in logging.Formatter().formatException(logged.exc_info)
 
 

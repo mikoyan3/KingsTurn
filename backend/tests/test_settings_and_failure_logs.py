@@ -88,7 +88,7 @@ def test_an_internal_errors_answer_and_its_log_line_with_the_traceback_carry_the
     assert response.headers.get_list("x-request-id") == ["req-1"]
     [record] = [r for r in caplog.records if r.name == "kingsturn.adapters.http.problems"]
     assert vars(record)["request_id"] == "req-1"
-    assert record.exc_info is not None
+    assert record.exc_info
     assert str(record.exc_info[1]) == "boom"
 
 
@@ -136,5 +136,5 @@ def test_an_engine_that_cannot_quit_is_logged_and_the_search_error_stays(
         asyncio.run(referee.analyse(chess.Board(), REFEREE_SETTINGS_V1))
 
     [record] = [r for r in caplog.records if r.name == "kingsturn.adapters.engine.stockfish"]
-    assert record.exc_info is not None
+    assert record.exc_info
     assert record.exc_info[0] is OSError
