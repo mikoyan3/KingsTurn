@@ -88,8 +88,8 @@ def test_nested_arguments_of_any_depth_never_abort_the_turn(depth: int) -> None:
 @pytest.mark.parametrize(
     ("protocol", "lists", "refusal"),
     [
-        (ToolCallProtocol.NATIVE, 98, "Input should be a valid string"),
-        (ToolCallProtocol.TEXT, 98, "Input should be a valid string"),
+        (ToolCallProtocol.NATIVE, 98, '"move" must be a string.'),
+        (ToolCallProtocol.TEXT, 98, '"move" must be a string.'),
         (ToolCallProtocol.NATIVE, 99, "the arguments are not a JSON object."),
         (ToolCallProtocol.TEXT, 99, "the tool call block is not valid JSON."),
     ],

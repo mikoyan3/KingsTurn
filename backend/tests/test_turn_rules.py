@@ -271,28 +271,10 @@ def test_malformed_tool_calls_are_recorded_with_their_reasons() -> None:
         "Malformed tool call: there is no tool named get_board. Available tools: submit_move."
     )
     assert not_json == "Malformed tool call: the arguments are not a JSON object."
-    assert refused.startswith("Malformed tool call: ")
-    assert "Field required" in refused  # the server's own reason: ``move`` is missing
-
-
-def test_a_refused_tool_call_tells_the_model_what_it_sent() -> None:
-    # The MCP SDK writes this text, and Models read it: a new version must not change it unnoticed
-    # (#390). The last line is left out, because the link in it names Pydantic's version.
-    model = FakeModelClient(
-        [Reply(tool_calls=(tool_call("submit_move", {"move": 5}),)), submit_move("e4")]
+    assert refused == (
+        'Malformed tool call: the arguments do not fit submit_move: "move" is missing. '
+        'You sent {"square": "e4"}.'
     )
-
-    turn = play(model)
-
-    first, *reason, _link = turn.tool_calls[0].result.splitlines()
-    assert first == (
-        "Malformed tool call: Error executing tool submit_move: "
-        "1 validation error for submit_moveArguments"
-    )
-    assert reason == [
-        "move",
-        "  Input should be a valid string [type=string_type, input_value=5, input_type=int]",
-    ]
 
 
 # --- skipped tool calls ------------------------------------------------------------------------

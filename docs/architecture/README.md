@@ -666,7 +666,7 @@ sequenceDiagram
                 L->>S: run_tool_call(name, raw arguments): unknown tool or arguments not JSON<br/>→ Malformed tool call, nothing runs
                 S->>T: submit_move(move)
                 T-->>S: Tool call outcome: accepted move, Illegal move attempt<br/>(kind) — its result text is what the Model reads
-                S-->>L: outcome (server refusal → Malformed tool call, in run_tool_call)
+                S-->>L: outcome (server refusal → Malformed tool call, or an internal error if the arguments fit, in run_tool_call)
                 L->>L: record the outcome; append tool result; count Illegal / Malformed;<br/>count = limit → Forfeit; accepted → Turn ends
             end
         end
@@ -898,8 +898,10 @@ with the result text the Model is told (#101, spec #90). The stored `validity` h
 `skipped`, that is not an outcome: the loop gives it to a call asked for after the Turn had ended.
 The Malformed classification is made by `run_tool_call` in `application/turn_tools.py`, once for every
 session: a call to a Tool that is not offered, arguments that are not a JSON object, and a call the server
-refuses (`ServerRefusal`, mapped to the same variant). None of these calls reaches a Tool. The message texts
-are unchanged, and the `MALFORMED` prefix lives next to `run_tool_call`.
+refuses because its arguments do not fit. None of these calls reaches a Tool. `run_tool_call` writes every text itself. For a
+refused call it compares the arguments with the schema the Model was offered; the server's own words are only for
+developers (#390, research design §38). A refusal of arguments that fit, such as a crash inside a Tool, raises
+and aborts the Game as an `internal_error`.
 
 The seam, from the outside in:
 
@@ -909,7 +911,8 @@ The seam, from the outside in:
   a Protocol listing the Turn's Tool functions, one per Tool name. The port does not name the concrete
   `BoardTurnTools` (#169 renamed the port from `Toolbox`, a word the glossary avoids, and the class
   after what it is: the Turn's Tools computed from its board).
-  `ToolSession.call` returns a `ToolCallOutcome`, or a `ServerRefusal` when the server refused the call.
+  `ToolSession.call` returns a `ToolCallOutcome`, or a `ServerRefusal` when the server refused the call
+  or the Tool crashed.
 - **Tools (`application/turn_tools.py`):** `BoardTurnTools` holds the Turn's position and nothing else. It has
   no flags; each call's outcome is its return value. `run_tool_call(session, name, raw_arguments)` is the
   one entry point the loop uses: it classifies the calls that never reach a Tool as Malformed tool calls

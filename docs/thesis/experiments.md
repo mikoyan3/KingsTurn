@@ -360,7 +360,8 @@ A Harness version stores its own list of Tools; the twelve Tool sets above are p
 ### Tool set version 1: what the Model is offered and told (#22)
 
 A Tool set's version covers the Tool names, descriptions and argument schemas the Model is offered **and**
-the exact text each Tool returns. Changing any of them makes a new version. The function definitions are
+the exact text each Tool returns. Changing any of them makes a new version. The text of a Malformed tool call is
+not part of it, as no Tool ran; its changes are dated under *Turn budget defaults*. The function definitions are
 pinned word for word by `backend/tests/test_tool_sets.py` (`CALCULATE_V1`; `observe` v1 is its first five
 entries, `bare` v1 is the first) and `test_turn_rules.py` (`bare`). Tools are offered in this order:
 
@@ -496,6 +497,7 @@ Pinned word for word by `backend/tests/test_memory_and_knowledge_tools.py` (`WRI
 
 A Harness version names its protocol; the version of the protocol is fixed by the code, like a Tool set's.
 Any change to the wording, block format or parser rules below makes `text` version 2, a new protocol value.
+The text for arguments a Tool refuses is the same under both protocols and is dated under *Turn budget defaults*.
 
 ### `text` version 1 (#24, ADR-0007)
 
@@ -536,7 +538,7 @@ stopped at it), as the assistant message; then the tool result as a user message
 | JSON that is not an object with exactly the keys `name` (a string) and `arguments` | Malformed: `the tool call block must be a JSON object with exactly two keys: "name", a string, and "arguments".` | yes |
 | `name` not in the Tool set | Malformed: `there is no tool named <name>. Available tools: <names>.` | yes |
 | `arguments` not a JSON object | Malformed: `the arguments are not a JSON object.` | yes |
-| Arguments the server refuses (e.g. `move` missing) | Malformed: the server's refusal, as under `native` | yes |
+| Arguments the server refuses (e.g. `move` missing) | Malformed: KingsTurn's text for *Refused arguments*, as under `native` (see *Turn budget defaults*) | yes |
 | Text after the first `</tool_call>` (incl. a second block) | cut off and logged; kept only in the raw response | — |
 
 A Malformed text is told to the Model with the prefix `Malformed tool call: `, as under `native`. The
@@ -654,9 +656,25 @@ includes JSON that KingsTurn cannot use: an integer of more than 4,300 digits, 1
 of a surrogate pair (`"\ud83d"` alone). Before, these aborted the Game as an `internal_error`. One case was accepted
 before: a move with half a surrogate pair in an argument the Tool does not have. No text was added or reworded
 (under `text` a block that cannot be read gets `the tool call block is not valid JSON.`). The Agent is told
-`Malformed tool call: …` with the reason. When the arguments don't fit the schema, the MCP SDK writes that reason, with what
-the Agent sent (`input_value=5, input_type=int`). Version 2.4 leaves that part out, so the SDK stays at 2.3 (#390). Tool calls that come after an accepted move in the same reply
-are recorded as `skipped` and not run.
+`Malformed tool call: …` with the reason, which KingsTurn writes itself (see *Refused arguments* below). Tool calls that
+come after an accepted move in the same reply are recorded as `skipped` and not run.
+
+**Refused arguments (2026-12-26, #390, research design §38).** When the arguments don't fit the Tool's schema, the
+Agent is told what is wrong with each and what it sent:
+
+- `Malformed tool call: the arguments do not fit submit_move: "move" is missing. You sent {"square": "e4"}.`
+- `Malformed tool call: the arguments do not fit submit_move: "move" must be a string. You sent {"move": 5}.`
+
+More than one problem is joined by `; `. What was sent is shown as JSON and cut after 200 characters, with `…`. Until this
+change the MCP SDK (2.3) and Pydantic wrote the text: `Error executing tool submit_move: 1 validation error for
+submit_moveArguments …`, over four lines with a link. Which calls are refused has not changed, nor has the count toward
+the Turn budget. No version changes, neither of a Tool set nor of the `text` protocol: this date is the record, and the
+thesis cites no Experiment from before it. A Game in which an Agent read the old text is found by
+`tool_calls.result LIKE 'Malformed tool call: Error executing tool%'` (which also finds a Tool that crashed); do not pool
+such a Game with later ones. The local development database had none on 2026-12-26; the deployed one was not checked.
+
+A Tool that crashes used to give a Malformed tool call too. It now aborts the Game as an `internal_error` (ADR-0016),
+because the fault is KingsTurn's and not the Agent's.
 
 **Empty replies (#55).** A reply with neither content nor a tool call (typically a reasoning Model that
 spent the whole output budget on reasoning) counts as a model call and is stored with its raw response,
