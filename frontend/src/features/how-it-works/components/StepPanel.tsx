@@ -15,6 +15,7 @@ import { COLOUR } from './colours.ts'
 export function StepPanel({
   step,
   how,
+  written,
   reducedMotion,
   onAbout,
   aboutRef,
@@ -23,6 +24,8 @@ export function StepPanel({
   step: Step
   /** How the reader reached the step: only Next lets it build up over time (design 11.3). */
   how: How
+  /** Step 3.3: how many tokens of the answer the picture has written; `null` for all of them. */
+  written: number | null
   /** The page's own answer, not the system's: nothing then moves (design 11.4). */
   reducedMotion: boolean
   onAbout: () => void
@@ -79,7 +82,12 @@ export function StepPanel({
           aria-labelledby={carriesId}
           className="flex min-h-15 shrink-1000 flex-col gap-2 overflow-y-auto"
         >
-          <Carried step={step.id} animate={animate} reducedMotion={reducedMotion} />
+          <Carried
+            step={step.id}
+            animate={animate}
+            written={written}
+            reducedMotion={reducedMotion}
+          />
         </div>
         {/* The 16px under the block, in an element of its own because a gap cannot shrink: once the
           block is down to 60px, this gives way, to 2px, before anything scrolls. Its margins take

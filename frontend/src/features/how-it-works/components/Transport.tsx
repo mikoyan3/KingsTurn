@@ -1,23 +1,36 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 import { ArrowLeft, ArrowRight } from 'lucide-react'
-import type { ReactElement, ReactNode } from 'react'
+import type { ReactElement, ReactNode, Ref } from 'react'
 import { cn } from '@/shared/lib/utils.ts'
 import { Button } from '@/shared/ui/button.tsx'
 import { stepAt, STEPS, WHOLE_SPANS, type WholeId } from '../tour.ts'
 import { UI, WHOLES } from '../words.ts'
 
+/** The "Look inside" button of the transport. */
+interface LookInside {
+  /** Whether the piece is opened now: the button then closes it (design 4.2). */
+  isOpen: boolean
+  onToggle: () => void
+}
+
 /**
- * The transport (design 4.2): Previous, the map, Next, then Reset, with the keys under the pill.
- * "Look inside" and "All six pieces" come with the tickets that make them work.
+ * The transport (design 4.2): Previous, the map, Next, then "Look inside" and Reset, with the keys
+ * under the pill. "All six pieces" comes with the ticket that makes it work.
  */
 export function Transport({
   step,
+  lookInside,
+  lookInsideRef,
   onPrevious,
   onNext,
   onWhole,
   onReset,
 }: Readonly<{
   step: number
+  /** `null` in the text-only layout, where there is no piece to look into (design 3.5). */
+  lookInside: LookInside | null
+  /** The "Look inside" button, for the focus of a pill that goes when the piece closes. */
+  lookInsideRef: Ref<HTMLButtonElement>
   onPrevious: () => void
   onNext: () => void
   onWhole: (whole: WholeId) => void
@@ -36,6 +49,11 @@ export function Transport({
           <ArrowRight aria-hidden="true" />
         </StepButton>
         <span aria-hidden="true" className="h-6 w-px bg-glass-border" />
+        {lookInside !== null && (
+          <Button ref={lookInsideRef} variant="outline" onClick={lookInside.onToggle}>
+            {lookInside.isOpen ? UI.controls.closeInside : UI.controls.lookInside}
+          </Button>
+        )}
         <Button variant="outline" onClick={onReset}>
           {UI.controls.reset}
         </Button>

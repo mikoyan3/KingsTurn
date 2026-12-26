@@ -6,16 +6,12 @@
 // shares that one replaced module and its fake.
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeAll, describe, expect, it, onTestFinished, vi, type Mock } from 'vitest'
+import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { setPrefersReducedMotion, setWindowSize } from '@/test/matchMedia.ts'
+import { fakeFactory, LARGE, type FakeScene } from './fakeScene.ts'
 import { loadScene } from './loadScene.ts'
 import { panel, renderAt } from './testHelpers.tsx'
-import {
-  SceneUnsupportedError,
-  type CreateScene,
-  type HowItWorksScene,
-  type SceneOptions,
-} from './sceneContract.ts'
+import { SceneUnsupportedError, type CreateScene } from './sceneContract.ts'
 import { UI } from './words.ts'
 
 vi.mock('./loadScene.ts', async (importOriginal) => {
@@ -24,35 +20,6 @@ vi.mock('./loadScene.ts', async (importOriginal) => {
 })
 
 beforeAll(() => import('.'))
-
-/** A scene whose every method records its calls. */
-type FakeScene = { [Method in keyof HowItWorksScene]: Mock<HowItWorksScene[Method]> }
-
-/** A fake scene factory: every scene it makes, and the options each was made with. */
-function fakeFactory() {
-  const scenes: { options: SceneOptions; scene: FakeScene }[] = []
-  const create = vi.fn<CreateScene>((options) => {
-    const scene: FakeScene = {
-      show: vi.fn(),
-      open: vi.fn(() => () => {}),
-      setTheme: vi.fn(),
-      setQuality: vi.fn(),
-      setReducedMotion: vi.fn(),
-      setInsets: vi.fn(),
-      dispose: vi.fn(),
-    }
-    scenes.push({ options, scene })
-    return scene
-  })
-  vi.mocked(loadScene).mockResolvedValue(create)
-  /** The latest scene, once the page has made it. */
-  const latest = () => {
-    const last = scenes.at(-1)
-    if (last === undefined) throw new Error('No scene was made')
-    return last
-  }
-  return { create, scenes, latest }
-}
 
 /** What the latest scene was asked to show, in order: `[step id, how]`. */
 function shown(scene: FakeScene) {
@@ -65,8 +32,6 @@ function page() {
   if (!(root instanceof HTMLElement)) throw new Error('No How it works page')
   return root
 }
-
-const LARGE = { width: 1440, height: 900 }
 
 describe('the picture', () => {
   it('fills the window behind the panel, hidden from assistive technology', async () => {

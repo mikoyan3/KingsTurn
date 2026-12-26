@@ -21,10 +21,34 @@ export interface SceneView {
   mode: 'step' | 'inside' | 'all'
 }
 
+/**
+ * The work shown in the gaps of an opened piece: so far the Queen's three (design 12.2), each named
+ * as the card that explains it. A label element in the scene's layer names its station with
+ * `data-station`, as `data-whole` names a piece.
+ */
+export const STATION_IDS = ['tokens', 'weights', 'writing'] as const
+export type StationId = (typeof STATION_IDS)[number]
+
 type Quality = 'full' | 'light'
 
-/** The words on plates and stations; none yet, the pieces bring theirs (design 17.1). */
-type SceneWords = Readonly<Record<string, never>>
+/** A title and the note under it, on a plate. */
+interface PlateWords {
+  title: string
+  note: string
+}
+
+/** The words on plates and stations; each piece brings its own (design 12, 17.1). */
+export interface SceneWords {
+  /** The Queen's weights station (design 12.2). */
+  weights: {
+    numbers: PlateWords
+    /** `layer` counts up as the new numbers become the next layer's input. */
+    weights: { title: (layer: number) => string; note: string }
+    result: PlateWords
+    /** The line under the three plates, and the muted one below it. */
+    footer: PlateWords
+  }
+}
 
 export interface SceneOptions {
   canvas: HTMLCanvasElement

@@ -3,8 +3,14 @@ import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } fro
 import { exampleTokens, exampleTurn } from './facts'
 import { freeArea } from './fit.ts'
 import { loadScene } from './loadScene.ts'
-import { SceneUnsupportedError, type HowItWorksScene, type Insets } from './sceneContract.ts'
+import {
+  SceneUnsupportedError,
+  type HowItWorksScene,
+  type Insets,
+  type SceneView,
+} from './sceneContract.ts'
 import type { How, StepId } from './tour.ts'
+import { SCENE_WORDS } from './words.ts'
 import type { Theme } from '@/shared/lib/theme.ts'
 import { useMediaQuery } from '@/shared/lib/useMediaQuery.ts'
 
@@ -25,6 +31,8 @@ type PictureState = 'loading' | 'moving' | 'still'
 
 interface Wanted {
   step: StepId
+  /** Whether the reader looks inside the piece of the step (design 5). */
+  inside: boolean
   how: How
   cardOpen: boolean
   reducedMotion: boolean
@@ -34,6 +42,11 @@ interface Picture {
   /** Why there is no picture, or `null` while there is one. */
   reason: TextOnlyReason | null
   state: PictureState
+  /**
+   * Step 3.3: how many tokens of the answer are on the scene's ribbon now, so that the panel writes
+   * in step with it (design 6.4). `null` when nothing is being written: the answer is all there.
+   */
+  written: number | null
   /** Where the page puts the scene's canvas. */
   host: RefObject<HTMLDivElement | null>
   /** Where the page writes the labels the scene places (design 17.2). */
@@ -45,9 +58,9 @@ interface Picture {
  * words are on screen, makes a scene on a fresh canvas whenever the window is large enough, tells it
  * the step, the theme, the motion and the free area, and frees it when the window becomes too small
  * or the page is left. A failed load or scene gives the text-only page for good. It stays one hook
- * because its effects share the scene and the step it last rested at.
+ * because its effects share the scene and the view it last rested at.
  */
-export function usePicture({ step, how, cardOpen, reducedMotion }: Wanted): Picture {
+export function usePicture({ step, inside, how, cardOpen, reducedMotion }: Wanted): Picture {
   const fits = useMediaQuery(PICTURE_QUERY)
   const theme = useShownTheme()
   const [failure, setFailure] = useState<'noWebgl' | 'lost' | null>(null)
@@ -56,8 +69,11 @@ export function usePicture({ step, how, cardOpen, reducedMotion }: Wanted): Pict
   const host = useRef<HTMLDivElement>(null)
   const labels = useRef<HTMLDivElement>(null)
   const [scene, setScene] = useState<HowItWorksScene | null>(null)
-  /** The step the scene last came to rest at, and which scene. */
-  const [rested, setRested] = useState<{ scene: HowItWorksScene; step: StepId } | null>(null)
+  const mode = inside ? 'inside' : 'step'
+  /** The view the scene last came to rest at, and which scene. */
+  const [rested, setRested] = useState<{ scene: HowItWorksScene; view: SceneView } | null>(null)
+  /** What the scene last reported written at this step, or `null` before its first report. */
+  const [reported, setReported] = useState<number | null>(null)
 
   // What a new scene starts with: the page's state when the chunk arrives, not when it was asked for.
   const start = useRef({ theme, reducedMotion, cardOpen })
@@ -96,7 +112,7 @@ export function usePicture({ step, how, cardOpen, reducedMotion }: Wanted): Pict
             labels: labelLayer,
             facts: exampleTurn,
             tokens: exampleTokens,
-            words: {},
+            words: SCENE_WORDS,
             theme: start.current.theme,
             quality: 'full',
             reducedMotion: start.current.reducedMotion,
@@ -105,9 +121,9 @@ export function usePicture({ step, how, cardOpen, reducedMotion }: Wanted): Pict
               pick: () => {},
               enter: () => {},
               hover: () => {},
-              written: () => {},
+              written: setReported,
               rest: (view) => {
-                setRested({ scene, step: view.step })
+                setRested({ scene, view })
               },
               slow: () => {},
               lost: () => {
@@ -117,6 +133,8 @@ export function usePicture({ step, how, cardOpen, reducedMotion }: Wanted): Pict
           })
           made = scene
           setScene(scene)
+          // The first view of a scene is at once: the whole answer stands, also after a Next.
+          setReported(exampleTokens.answers[0].length)
         } catch (error) {
           fail(error)
         }
@@ -134,20 +152,22 @@ export function usePicture({ step, how, cardOpen, reducedMotion }: Wanted): Pict
     }
   }, [canDraw])
 
-  // The step: the first one a scene shows is at once, then as the reader got there; with reduced
-  // motion every step appears at once (design 11.4).
-  const shownTo = useRef<{ scene: HowItWorksScene; step: StepId } | null>(null)
+  // The view: the first one a scene shows is at once, then as the reader got there; with reduced
+  // motion every view appears at once (design 11.4).
+  const shownTo = useRef<{ scene: HowItWorksScene; view: SceneView } | null>(null)
   useEffect(() => {
     if (scene === null) return
-    const before = shownTo.current
-    if (before?.scene === scene && before.step === step) return
-    const first = before?.scene !== scene
-    shownTo.current = { scene, step }
+    const before = shownTo.current?.scene === scene ? shownTo.current.view : null
+    const view: SceneView = { step, mode }
+    if (before !== null && sameView(before, view)) return
+    shownTo.current = { scene, view }
     // A rest from before this show says nothing about it: the picture is moving until the scene
-    // rests again, also on a step it rested at before.
+    // rests again, also on a view it rested at before.
     setRested(null)
-    scene.show({ step, mode: 'step' }, first || reducedMotion ? 'jump' : how)
-  }, [scene, step, how, reducedMotion])
+    // So does what was written before, once the step changes.
+    if (before !== null && before.step !== step) setReported(null)
+    scene.show(view, before === null || reducedMotion ? 'jump' : how)
+  }, [scene, step, mode, how, reducedMotion])
 
   // The theme changes the scene in place: the step and an open card stay (design 5).
   useEffect(() => {
@@ -174,10 +194,17 @@ export function usePicture({ step, how, cardOpen, reducedMotion }: Wanted): Pict
   const state: PictureState =
     scene === null
       ? 'loading'
-      : rested?.scene === scene && rested.step === step
+      : rested?.scene === scene && sameView(rested.view, { step, mode })
         ? 'still'
         : 'moving'
-  return { reason, state, host, labels }
+  // Only Next writes the answer piece by piece. Until the scene's first report nothing is written,
+  // so that the whole answer does not flash up before it.
+  const writing = scene !== null && !reducedMotion && how === 'travel'
+  return { reason, state, written: writing ? (reported ?? 0) : null, host, labels }
+}
+
+function sameView(one: SceneView, other: SceneView): boolean {
+  return one.step === other.step && one.mode === other.mode
 }
 
 /** The free area of design 10.1 and 7.1 in the window as it is now. */

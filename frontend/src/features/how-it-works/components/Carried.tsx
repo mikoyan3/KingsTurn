@@ -25,8 +25,15 @@ import { illegalTries, submittedCall, unreadableRequests } from './record.ts'
 export function Carried({
   step,
   animate,
+  written,
   reducedMotion,
-}: Readonly<{ step: StepId; animate: boolean; reducedMotion: boolean }>): ReactElement {
+}: Readonly<{
+  step: StepId
+  animate: boolean
+  /** Step 3.3: how many tokens of the answer the scene has written; `null` for all of them. */
+  written: number | null
+  reducedMotion: boolean
+}>): ReactElement {
   const { position, setup, model, calls, toolCalls, move, refused, referee } = exampleTurn
   const { counts } = exampleTokens
   const [firstAnswer] = exampleTokens.answers
@@ -162,7 +169,11 @@ export function Carried({
       return (
         <Message role={UI.carries.model} colour="orange" isNew>
           <div className="flex flex-wrap items-center gap-1">
-            <Chips tokens={firstAnswer} colour="orange" />
+            <Chips
+              tokens={firstAnswer.slice(0, written ?? firstAnswer.length)}
+              colour="orange"
+              inline
+            />
             <span
               aria-hidden="true"
               className={cn('inline-block h-4 w-0.5 bg-data-by', !reducedMotion && 'animate-pulse')}
@@ -174,7 +185,7 @@ export function Carried({
       return (
         <Message role={UI.carries.model} colour="orange">
           <div className="flex flex-wrap items-center gap-1">
-            <Chips tokens={firstAnswer} colour="orange" />
+            <Chips tokens={firstAnswer} colour="orange" inline />
             <New colour="orange" inline>
               <span className="rounded-md border border-dashed border-chip-by-edge px-1.5 py-0.5 font-mono text-xs">
                 {setup.stop}

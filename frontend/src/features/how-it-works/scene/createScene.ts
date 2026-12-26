@@ -1,11 +1,13 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The scene (design 17.2): everything three.js, behind the one interface the page knows. It draws
 // the space (sky, ground, dust, light and film in both themes) and the pieces that are built so far:
-// the Queen, closed. A step whose piece is not built yet shows the empty space, framed where its
-// piece will stand, so the page can grow piece by piece. The camera frames the box of each view by
-// the fit rule of design 10.1, in the free area the page gives it. This module owns the renderer,
-// the scene's clock, the frame loop and the listeners; the camera's path, the built pieces and their
-// labels each have a module of their own.
+// the Queen, closed and open with the work in her gaps. A step whose piece is not built yet shows the
+// empty space, framed where its piece will stand, so the page can grow piece by piece. The camera
+// frames the box of each view by the fit rule of design 10.1, in the free area the page gives it.
+// This module owns the renderer, the scene's clock, the frame loop and the listeners; what a view
+// shows (`views.ts`), the times of a movement (`movement.ts`), the camera's path, the built pieces,
+// the Queen's stations and the labels each have a module of their own. What is left stays one file,
+// because all of it reads and changes the same clock.
 import * as THREE from 'three'
 import { FIELD_OF_VIEW, type Size } from '../fit.ts'
 import {
@@ -16,15 +18,16 @@ import {
   type SceneOptions,
   type SceneView,
 } from '../sceneContract.ts'
-import { stepIndex, stepAt, type WholeId } from '../tour.ts'
 import { BuiltPieces } from './builtPieces.ts'
 import { CameraFlight } from './cameraFlight.ts'
 import { LOOKS } from './colours.ts'
 import { Film } from './film.ts'
-import { FRAMINGS, type Framing } from './framings.ts'
 import { Labels } from './labels.ts'
 import { between, ends, filmEase, progress, type Tween } from './motion.ts'
+import { movementOf } from './movement.ts'
+import { QueenStations } from './queenStations.ts'
 import { Space } from './space.ts'
+import { restingOf } from './views.ts'
 
 /** The pixel ratio of full quality (design 14.1). */
 const MAX_PIXEL_RATIO = 2
@@ -37,15 +40,6 @@ const CAMERA_FAR = 400
 const CARD_SECONDS = 0.52
 /** The most one frame moves the scene's clock on, so that nothing jumps after a stall. */
 const LONGEST_FRAME_SECONDS = 0.1
-
-function wholeOf(view: SceneView): WholeId {
-  return stepAt(stepIndex(view.step) ?? 0).whole
-}
-
-/** The framing of a view: so far every step of a piece shows it closed (design 10.2). */
-function framingOf(view: SceneView): Framing {
-  return FRAMINGS.closed(wholeOf(view))
-}
 
 export const createScene: CreateScene = (options: SceneOptions): HowItWorksScene => {
   const { canvas } = options
@@ -101,6 +95,8 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
   const film = new Film(renderer, scene, camera)
   film.setSize(window.innerWidth, window.innerHeight)
   const pieces = new BuiltPieces(scene)
+  let look = LOOKS[options.theme]
+  const stations = new QueenStations(scene, options, look)
   const labels = new Labels(options.labels)
 
   let reducedMotion = options.reducedMotion
@@ -123,20 +119,21 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
   }
   let insetsFor: Size = size
 
-  const flight = new CameraFlight(framingOf({ step: 'position-start', mode: 'step' }))
+  const flight = new CameraFlight(restingOf({ step: 'position-start', mode: 'step' }).framing)
   /** The view the picture is heading to; it is announced once the picture rests. */
   let heading: SceneView | null = null
   /** Whether the page has yet to hear that the picture rests at `heading`. */
   let restPending = false
+  /** How many tokens of the answer the page was last told of in this view, or `null` for none yet. */
+  let toldWritten: number | null = null
 
-  function setTheme(theme: SceneOptions['theme']): void {
-    const look = LOOKS[theme]
+  function applyLook(): void {
     space.setLook(look)
     film.setLook(look)
     pieces.setLook(look)
     dirty = true
   }
-  setTheme(options.theme)
+  applyLook()
 
   /** The free area at this moment: it eases over as a card opens or closes. */
   function insetsAt(seconds: number): Insets {
@@ -152,7 +149,16 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
 
   /** Whether anything is still on its way at `seconds`. */
   function busy(seconds: number): boolean {
-    return seconds < Math.max(flight.ends, ends(insets), pieces.ends)
+    return seconds < Math.max(flight.ends, ends(insets), pieces.ends, stations.ends)
+  }
+
+  /** Step 3.3: tells the page how much of the answer is written, so that it writes along. */
+  function tellWritten(): void {
+    if (heading?.step !== 'model-writing') return
+    const written = stations.writtenAt(clock)
+    if (written === toldWritten) return
+    toldWritten = written
+    on.written(written)
   }
 
   /** Draws the picture as it is at this moment. */
@@ -161,9 +167,15 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
     const piece = pieces.draw(clock)
     // The pool of light and the contact shadow lie under the most visible piece.
     if (piece !== null) space.setPiece(piece.x, piece.z, piece.opacity)
+    const queenOpenness = pieces.opennessOf('model', clock)
+    stations.draw(clock, queenOpenness, { reducedMotion })
     const pose = flight.place(camera, { size, free: freeArea, clock, reducedMotion })
     space.follow(pose.target, pose.azimuth, pose.distance)
-    labels.place(camera, size, (whole) => pieces.opacityOf(whole, clock))
+    labels.place(camera, size, {
+      opacityOf: (whole) => pieces.opacityOf(whole, clock),
+      opennessOf: (whole) => pieces.opennessOf(whole, clock),
+      heightOf: (station) => stations.heightOf(station, queenOpenness),
+    })
     space.setTime(reducedMotion ? 0 : clock)
     film.render(reducedMotion ? 0 : clock)
   }
@@ -184,6 +196,7 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
     if (moving || !reducedMotion || dirty) {
       draw()
       dirty = false
+      tellWritten()
       if (restPending && !moving && heading !== null) {
         restPending = false
         on.rest(heading)
@@ -221,9 +234,12 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
     schedule()
   }
 
-  // Fonts arrive late (design 22): the labels are measured again once they are there.
+  // Fonts arrive late (design 22): the labels are measured and the stations drawn again once they are
+  // there.
   void document.fonts.ready.then(() => {
+    if (disposed) return
     labels.remeasure()
+    stations.redraw(look)
     dirty = true
     schedule()
   })
@@ -234,10 +250,14 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
 
   return {
     show(view, how) {
+      const movement = movementOf(heading, view, how)
+      const resting = restingOf(view)
+      if (heading?.step !== view.step) toldWritten = null
       heading = view
       restPending = true
-      flight.flyTo(framingOf(view), how, clock)
-      pieces.show(wholeOf(view), how, clock)
+      flight.flyTo(resting.framing, movement, clock)
+      pieces.show(resting, movement, clock)
+      stations.show(resting, movement, clock)
       dirty = true
       schedule()
     },
@@ -246,7 +266,14 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
       done()
       return () => {}
     },
-    setTheme,
+    setTheme(theme) {
+      // The page also sends the theme the scene was made with: its words are drawn already.
+      if (look === LOOKS[theme]) return
+      look = LOOKS[theme]
+      applyLook()
+      stations.redraw(look)
+      schedule()
+    },
     setQuality() {
       // The lighter mode comes with its own ticket (design 14.1).
     },
@@ -256,6 +283,7 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
       if (reduced) {
         flight.finish()
         pieces.finish()
+        stations.finish()
         insets = { ...insets, duration: 0 }
       }
       dirty = true
@@ -290,6 +318,7 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
       film.dispose()
       space.dispose()
       pieces.dispose()
+      stations.dispose()
       scene.traverse((object) => {
         if (object instanceof THREE.Mesh || object instanceof THREE.Points) disposeDrawn(object)
       })

@@ -4,6 +4,7 @@
 // the direction to look from; the fit rule turns the box into a distance for the window.
 import type { Size } from '../fit.ts'
 import type { WholeId } from '../tour.ts'
+import { gapMiddle, QUEEN, SHAPES, sliceLift } from './profiles.ts'
 
 export interface Place {
   x: number
@@ -33,6 +34,17 @@ export interface Framing {
   polar: number
 }
 
+/** A framing whose target is given from the Queen's axis and the middle of one of her open gaps. */
+function atQueenGap(
+  gap: number,
+  { x, y, z }: Framing['target'],
+  view: Omit<Framing, 'target'>,
+): Framing {
+  const place = PLACES.model
+  const middle = gapMiddle(QUEEN, gap, 1)
+  return { ...view, target: { x: place.x + x, y: middle + y, z: place.z + z } }
+}
+
 /** The framings of design 10.2 that are built so far; each later ticket adds its rows. */
 export const FRAMINGS = {
   /** A closed piece (x.0): seen a little from the left, at half its height. */
@@ -43,6 +55,38 @@ export const FRAMINGS = {
       box: { width: 5, height: 1.4 * height },
       azimuth: -0.5,
       polar: 1.6,
+    }
+  },
+  /** Step 3.1: the ribbon of the turn message's tokens, in the Queen's first gap. */
+  tokens(): Framing {
+    const view = { box: { width: 5.4, height: 3.9 }, azimuth: -0.18, polar: 1.47 }
+    return atQueenGap(0, { x: -0.21, y: -0.05, z: 1.18 }, view)
+  },
+  /** Step 3.2: the three plates of the weights station, in the second gap. */
+  weights(): Framing {
+    const view = { box: { width: 4.4, height: 2.9 }, azimuth: 0, polar: 1.5 }
+    return atQueenGap(1, { x: 0, y: -0.12, z: 1.6 }, view)
+  },
+  /** Step 3.3: the ribbon of the answer's tokens, in the third gap. */
+  writing(): Framing {
+    const view = { box: { width: 5.1, height: 3.7 }, azimuth: 0.24, polar: 1.47 }
+    return atQueenGap(2, { x: 0.29, y: -0.05, z: 1.17 }, view)
+  },
+  /** Step 3.4: the same ribbon with the upper half of the Queen. */
+  request(): Framing {
+    const view = { box: { width: 6.4, height: 4.6 }, azimuth: 0.42, polar: 1.45 }
+    return atQueenGap(2, { x: 0, y: 0.9, z: 0 }, view)
+  },
+  /** "Look inside": the whole opened piece, seen a little from above. */
+  inside(whole: WholeId): Framing {
+    const { x, z, height } = PLACES[whole]
+    const shape = SHAPES[whole]
+    const open = height + (shape === undefined ? 0 : sliceLift(shape, shape.cuts.length, 1))
+    return {
+      target: { x, y: 0.5 * open, z },
+      box: { width: 6.4, height: 1.1 * open },
+      azimuth: -0.38,
+      polar: 1.36,
     }
   },
 } as const satisfies Readonly<Record<string, (whole: WholeId) => Framing>>

@@ -62,6 +62,25 @@ describe('the fit rule', () => {
   }
 })
 
+describe('the framings of the opened Queen', () => {
+  // Design 10.2, with the middles of her gaps while open worked out by hand from design 8.1 and 8.3:
+  // the slices stand 1.9 apart, so gap 1 is at 0.92 + 0.95, gap 2 at 3.5 + 2.85, gap 3 at 4.12 + 4.75.
+  it.each([
+    ['tokens', { x: -2.91, y: 1.82, z: 1.18 }],
+    ['weights', { x: -2.7, y: 6.23, z: 1.6 }],
+    ['writing', { x: -2.41, y: 8.82, z: 1.17 }],
+    ['request', { x: -2.7, y: 9.77, z: 0 }],
+    // Half her open height: 5.83 and three gaps of 1.9.
+    ['inside', { x: -2.7, y: 5.765, z: 0 }],
+  ] as const)('%s looks at the work in its gap', (name, { x, y, z }) => {
+    const { target } = FRAMINGS[name]('model')
+
+    expect(target.x).toBeCloseTo(x, 6)
+    expect(target.y).toBeCloseTo(y, 6)
+    expect(target.z).toBeCloseTo(z, 6)
+  })
+})
+
 describe('the free area', () => {
   it('is the window minus the panel, the top bar and the transport (design 10.1)', () => {
     // At 1440 wide the panel is min(420, 31vw) = 420px.

@@ -4,9 +4,9 @@
 import * as THREE from 'three'
 import { fit, type Size } from '../fit.ts'
 import type { Insets } from '../sceneContract.ts'
-import type { How } from '../tour.ts'
 import type { Framing } from './framings.ts'
-import { between, ends, filmEase, progress, shortestTurn, type Tween } from './motion.ts'
+import { between, ends, filmEase, progress, shortestTurn, type Span, type Tween } from './motion.ts'
+import { TIMES, travels, type Movement } from './movement.ts'
 
 /** How far the resting camera drifts each way, in radians, and how long one round takes (design 10.3). */
 const DRIFT = { azimuth: 0.012, azimuthSeconds: 57, polar: 0.006, polarSeconds: 37 }
@@ -33,25 +33,17 @@ interface Moment {
 }
 
 /**
- * How long the camera takes, and when it starts, for each way of getting there (design 11.3). A
- * camera that is already flying does not stop for the point: it flies on from where it is (design
- * 5), and arrives when it would have from rest.
+ * How long the camera takes, and when it starts, for each movement (design 11.3). A camera that is
+ * already flying does not stop for the point: it flies on from where it is (design 5), and arrives
+ * when it would have from rest.
  */
 function cameraTiming(
-  how: How,
+  movement: Movement,
   { samePlace, flying }: { samePlace: boolean; flying: boolean },
-): { delay: number; duration: number } {
-  const atOnce = { delay: 0, duration: 0 }
-  if (samePlace) return atOnce
-  switch (how) {
-    case 'jump':
-      return atOnce
-    case 'settle':
-      return { delay: 0, duration: 2 }
-    case 'travel':
-      // Last station → next piece: the camera flies from 0.8 to 4.0.
-      return flying ? { delay: 0, duration: 4 } : { delay: 0.8, duration: 3.2 }
-  }
+): Span {
+  if (samePlace) return { delay: 0, duration: 0 }
+  const { delay, duration } = TIMES[movement].camera
+  return flying ? { delay: 0, duration: delay + duration } : { delay, duration }
 }
 
 function poseOf(framing: Framing, size: Size, free: Insets): Pose {
@@ -108,17 +100,14 @@ export class CameraFlight {
    * the camera flies on from where it is (design 5), and Next towards the framing it is already on
    * its way to changes nothing. A flight still waiting to take off counts as a camera at rest.
    */
-  flyTo(to: Framing, how: How, clock: number): void {
-    if (how === 'travel' && this.flight !== null && sameFraming(this.flight.to, to)) return
+  flyTo(to: Framing, movement: Movement, clock: number): void {
+    if (travels(movement) && this.flight !== null && sameFraming(this.flight.to, to)) return
     const from = this.framingAt(clock)
     const flying = this.flight !== null && clock >= this.flight.start
-    const samePlace =
-      Math.hypot(
-        from.target.x - to.target.x,
-        from.target.y - to.target.y,
-        from.target.z - to.target.z,
-      ) < 1e-6
-    const { delay, duration } = cameraTiming(how, { samePlace, flying })
+    const { delay, duration } = cameraTiming(movement, {
+      samePlace: sameFraming(from, to),
+      flying,
+    })
     if (duration === 0) {
       this.current = to
       this.flight = null

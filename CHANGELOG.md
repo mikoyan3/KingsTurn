@@ -7,6 +7,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- The Queen opens in the "How it works" picture (#298, design 4.5, 5, 6.4, 8.3, 10 to 12, research design §34.12): from
+  step 3.1 her slices stand apart and show the model's work in her gaps: the turn message cut into 83 tokens, weighed in
+  layers, and the answer written token by token, in step with the panel. "Look inside" opens the current piece with all its
+  stations at once, with a pill beside each of the Queen's that opens its card; a second press or Esc closes it. The
+  caret of step 3.3 now stands right after the last token.
+
 - The "How it works" picture has its first piece (#297, design 4.5, 8, 10, 13, research design §34.11): the matte black
   Queen stands in the space at the model's steps, closed, with light in her seams, her entry gate and exit, a pool of
   light and a contact shadow. The camera frames her by the fit rule of design 10.1 in any window and moves her over when

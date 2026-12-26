@@ -4,6 +4,7 @@
 // long, so that a Serbian version can be added beside it. Numbers typed here are compared with the
 // facts by a test (design 16.4: "the words agree with the facts" in words.test.ts); a number that the
 // facts hold and the words do not type is filled in from them.
+import type { SceneWords } from './sceneContract.ts'
 import type { CardId, StepId, WholeId } from './tour.ts'
 
 /**
@@ -619,6 +620,22 @@ export const TECHNICAL = {
   },
 } as const
 
+/** The words the scene draws on its plates and stations (design 12). */
+export const SCENE_WORDS: SceneWords = {
+  weights: {
+    numbers: { title: 'Token numbers', note: 'the last 6 tokens, 8 numbers each' },
+    weights: {
+      title: (layer) => `Weights · layer ${String(layer)}`,
+      note: 'learned in training, never changed',
+    },
+    result: { title: 'New numbers', note: 'numbers × weights, added up' },
+    footer: {
+      title: 'Then the next layer, with its own weights, and the next.',
+      note: 'Shades, not real values: KingsTurn cannot see GPT-4.1 mini’s weights.',
+    },
+  },
+}
+
 /** Words of the page itself: controls, headings, notes and messages. */
 export const UI = {
   page: 'How it works',
@@ -631,6 +648,8 @@ export const UI = {
   controls: {
     previous: 'Previous',
     next: 'Next',
+    lookInside: 'Look inside',
+    closeInside: 'Close the piece',
     reset: 'Reset',
     map: 'The six pieces',
     keys: '← → move the point · Esc closes',
