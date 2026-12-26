@@ -19,6 +19,22 @@ rules the standards review found broken.
 
 ---
 
+## 2026-12-26 — The UI skill for all frontend work, and less noise in each session (#388)
+
+**Built:** three decisions of the owner after the audit of the second machine. Frontend work starts with the `kingsturn-ui`
+skill. The warning about edits by inline script is gone. The account's plugins vercel, csharp-lsp and jdtls-lsp are off.
+
+**Why this way:** half of the 14 audited sessions changed the frontend without the skill, so its description alone doesn't load it.
+The reasons and what was rejected are in research design §35.
+
+**Surprises / problems:** a warning that fires 59 times and stops nobody is only noise, although each one was right.
+
+**AI-assisted development notes:** Claude Opus 5.6 made the change. It has no code of ours, only a hook that was removed.
+
+**Open questions:** the skill rule is a sentence, and a sentence can be ignored. The next frontend tickets will show it.
+
+---
+
 ## 2026-12-24 — The Experiments screens read against the standards (#336)
 
 **Built:** 63 files, 6,288 lines, the largest feature. The form for a new Experiment was one component of 246 lines; what it

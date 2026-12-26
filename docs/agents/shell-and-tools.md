@@ -7,8 +7,8 @@ environment does not tell you by itself.
 
 - Edit source and docs with the Edit and Write tools. Inline `python - <<EOF`, `python -c` and
   `node -e` edits have written real NUL bytes, turned `\n` escapes into line breaks, run backticks as
-  commands and dropped `\` line continuations. A PreToolUse hook reminds you when a command looks like
-  one; `scripts/check_text_hygiene.py` (also in CI) fails on NUL bytes.
+  commands and dropped `\` line continuations. `scripts/check_text_hygiene.py` (also in CI) fails on NUL
+  bytes; the rest only shows in the diff, so read it.
 - Keep scripts for bulk mechanical changes over many files. Open files with `newline=""` there:
   Windows Python otherwise writes CRLF (`.gitattributes` normalises it on commit, but the diff is noisy).
 - Golden JSON fixtures are single-line, so line-based `sed` silently matches nothing in them.
