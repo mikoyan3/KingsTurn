@@ -2591,6 +2591,15 @@ one line says they are the same).
 review should have less to report. In #293 it found three MUST rules broken, in six places. Each ticket's journal entry
 now notes its number, so the next ones can be compared with that.
 
+**Changed on 2026-12-26 (#388),** after an audit of 14 ticket sessions on the owner's second machine:
+
+- **Frontend work starts with the `kingsturn-ui` skill** (rule 13). All 14 sessions changed the frontend, and 7 never loaded it.
+  Rejected: importing it into `CLAUDE.md` like the standards, because every backend session would pay for it too. The rule is
+  a sentence, with the weakness described above, so the next frontend tickets have to show whether it is followed.
+- **The warning about edits by inline script is gone.** It fired 59 times in 11 of the 14 sessions, no damaged file was found, and
+  the edits went on. The advice stays in `CLAUDE.md`, and CI still fails on NUL bytes.
+- **Three more plugins are off:** vercel, csharp-lsp and jdtls-lsp, which no session used.
+
 ## 36. Coding standards that an agent can follow and a tool can check
 
 **Status:** decided on 2026-12-23 (#321). The rules are in [`CODING_STANDARDS.md`](../../CODING_STANDARDS.md); this section

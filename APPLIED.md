@@ -22,14 +22,15 @@ They are done. This file replaces that report. It says what the first machine no
 | **More rules are checked by tools** (#323, #324): more of Ruff and mypy, more of ESLint, and knip, which finds unused exports. | `backend/pyproject.toml`, `scripts/ruff.toml`, `frontend/eslint.config.js`, `scripts/check.sh` |
 | **The whole codebase follows them** (#322): 529 files read, about 900 problems fixed. What was left has a reason. | `docs/reviews/2026-12-24-codebase-review.md` |
 | **superpowers and design stay off also when they come from the claude.ai account** (#319). They are listed a second time, as `@synced`. | `.claude/settings.json`, `docs/guides/new-machine-setup.md` §5 |
-| **Bugs fixed on the way:** #344, #348, #349, #350, #354, #368, #370, #374. The ones that matter for research data: nonsense from a Model counts as a Malformed tool call and no longer aborts the Game (#350), a long name from a Provider no longer loses the Turn (#354), and a decided Forfeit stands (#370). | `CHANGELOG.md`, `docs/thesis/experiments.md` |
+| **Three changes to the setup** (#388, 2026-12-26): frontend work starts with the `kingsturn-ui` skill (rule 13), the warning about edits by script is gone, and the account's plugins vercel, csharp-lsp and jdtls-lsp are off here. | `CLAUDE.md`, `.claude/settings.json`, research design §35 |
+| **Bugs fixed on the way:** #344, #348, #349, #350, #354, #368, #370, #374, #376. The ones that matter for research data: nonsense from a Model counts as a Malformed tool call and no longer aborts the Game (#350), a long name from a Provider no longer loses the Turn (#354), and a decided Forfeit stands (#370). | `CHANGELOG.md`, `docs/thesis/experiments.md` |
 | **A new migration, 0018** (#354): three columns take text of any length. | `backend/src/kingsturn/adapters/persistence/migrations/` |
 | **Three ADRs have amendments:** the Game worker gives its lock back when the app closes (0015), a Forfeit stands when closing the Tool session fails (0016), and widening a column takes one release (0018). | `docs/adr/` |
 | **Helpers have moved.** In the frontend, look in `src/shared/lib/` and `src/test/` before you write one. | `docs/architecture/README.md` |
 
 ## Part 2: the owner's decisions
 
-The first nine are from 2026-12-23. The tenth came with the jobs for this machine.
+The first nine are from 2026-12-23. The tenth came with the jobs for the second machine, the eleventh is from 2026-12-26.
 
 1. Claude merges when every check is green, without asking, except when a ticket changes how a screen looks.
 2. Both reviews (`mattpocock-skills:code-review` and `/code-review high`), one round of fixes, one full check, then the
@@ -43,6 +44,8 @@ The first nine are from 2026-12-23. The tenth came with the jobs for this machin
 8. SEC-1 describes the sign-in that exists, instead of asking every endpoint to check it.
 9. "Please make sure the model uses coding standards!!!" This one matters most to the owner.
 10. Claude may change `CODING_STANDARDS.md`. It stays under 200 lines, the rule numbers stay, and every rule can be checked.
+11. The `kingsturn-ui` skill is required for all frontend work, the warning about edits by script goes, and vercel, csharp-lsp
+    and jdtls-lsp are off for this project.
 
 ## Part 3: to do on this machine
 
@@ -74,15 +77,15 @@ Do these in order. Say what you found at each step, also when nothing was needed
    git config core.hooksPath
    ```
 
-5. **Check that the standards load and the two plugins stay off.** This needs a new session. In a terminal, in the repository
+5. **Check that the standards load and the plugins stay off.** This needs a new session. In a terminal, in the repository
    root:
 
    ```powershell
    claude -p "/context all"
    ```
 
-   "Memory Files" must list both `CLAUDE.md` and `CODING_STANDARDS.md`, and no skill may start with `superpowers:` or
-   `design:`. The desktop app is worth its own look: open a new session there, type `/` and search for `superpowers`.
+   "Memory Files" must list both `CLAUDE.md` and `CODING_STANDARDS.md`, and no skill may start with `superpowers:`,
+   `design:` or `vercel:`. The desktop app is worth its own look: open a new session there, type `/` and search for `superpowers`.
 
 6. **Check your sign-in in the terminal.** On the second machine the CLI's sign-in ends around the turn of the year. The date
    here may be another one. If `claude` asks for it:
@@ -107,8 +110,6 @@ Do these in order. Say what you found at each step, also when nothing was needed
 - **Doubled connections.** Azure is connected twice on both machines: once by the plugin and once by a desktop app
   extension. The extensions also serve the owner's other chats, so switching them off is the owner's choice (desktop app,
   Settings, Extensions).
-- **Plugins of the claude.ai account that this project never uses:** vercel, csharp-lsp and jdtls-lsp. They load in every session.
-  The owner was asked.
 - **`CONTEXT.md` keeps its name,** although the Matt Pocock skills look for `GLOSSARY.md`. Rule 6 says they are the same.
 - **The prompts and Harness versions that KingsTurn sends to Models.** They are experiment data.
 - **Six warnings of `npm audit`,** three of them critical. They are in the tool that generates the API types, on the developer's

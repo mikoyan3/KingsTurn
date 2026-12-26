@@ -2,7 +2,7 @@
 
 **Dates:** 2026-12-23 and 24 · **Parent issue:** #322 · **Measured against:** `CODING_STANDARDS.md` as rewritten in #321 ·
 **Kind:** read and fix. Sixteen areas, one pull request each, all merged on green checks.
-One bug fix, #376, changes a screen and waits for the owner.
+One bug fix, #376, changes a screen. The owner approved its pictures on 2026-12-24.
 
 ## In short
 
@@ -126,7 +126,7 @@ Each was fixed in a pull request of its own.
 | #368 | An app that closed at the wrong moment left the worker lock behind. | a test that failed once in many runs |
 | #370 | A decided Forfeit was lost when closing the Tool session failed. | reading |
 | #374 | Six small bugs of the web app: forms, the Cost tile, Compare, the board, the API client. | reading, then confirmed |
-| #376 | "How it works": the Reduced motion switch, overlapping text, Next during a movement. | reading, and pictures. Its pull request waits for the owner. |
+| #376 | "How it works": the Reduced motion switch, overlapping text, Next during a movement. | reading, and pictures |
 
 Whether #350, #354 or #370 ever happened in a stored Game was not checked. An aborted Game with an `internal_error` event would show it.
 

@@ -106,7 +106,7 @@ already done.)
 
 ## Plugins switched off for this project
 
-`.claude/settings.json` turns these off. Each has two entries, because a plugin's ID ends in where it came from:
+`.claude/settings.json` turns these off. The first two have two entries each, because a plugin's ID ends in where it came from:
 `superpowers@claude-plugins-official` is the copy from the marketplace, and `superpowers@synced` is the copy that comes
 with the claude.ai account ([setup guide, step 5](new-machine-setup.md)). Turning off one leaves the other on. To get a
 plugin back, set the marketplace entry to `true`.
@@ -115,3 +115,5 @@ plugin back, set the marketplace entry to `true`.
   planning, TDD and debugging skills double the Matt Pocock ones that are the default here.
 - **design**: `kingsturn-ui` holds this project's own rules for words, contrast and keyboard use, and the
   plugin's seven servers each ask for a sign-in.
+- **vercel**, **csharp-lsp** and **jdtls-lsp**: they come only with the claude.ai account, so each has one entry, `@synced`.
+  KingsTurn runs on Azure and has no C# or Java, and no session used them.

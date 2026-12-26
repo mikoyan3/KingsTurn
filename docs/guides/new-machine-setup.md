@@ -12,7 +12,7 @@ MCP servers. Plan on about 30–45 minutes. Most of that is installers and sign-
 | Permissions (no reading `.env` or key files; `gh pr create/checks/view` and the CI monitor allowed without a prompt) and "no AI attribution" in commits/PRs | `.claude/settings.json` | `git clone` |
 | Plugins (Matt Pocock skills, grill, Docker, Azure, UI/UX, Playwright, LSPs…) and their marketplaces | `.claude/settings.json` (`enabledPlugins`, `extraKnownMarketplaces`) | bootstrap script, or the trust prompt |
 | Project skill `kingsturn-ui` | `.claude/skills/` | `git clone` |
-| Hooks: ruff on every edited backend file, a warning on inline-script file edits | `.claude/settings.json` (`hooks`), `.claude/hooks/` | `git clone` (they run through `uv`, so no system Python is needed) |
+| Hook: ruff on every edited backend file | `.claude/settings.json` (`hooks`), `.claude/hooks/` | `git clone` (it runs through `uv`, so no system Python is needed) |
 | Preview launch configurations for the browser pane | `.claude/launch.json` | `git clone` |
 | Project MCP server `shadcn` | `.mcp.json` | `git clone` + approve once |
 | Recommended user preferences (theme, update channel, auto-compact window) | `scripts/claude/user-settings.json` | bootstrap script (adds only keys you have not set) |
@@ -102,7 +102,7 @@ loads twice; for the desktop app the Claude Code documentation doesn't say. `cla
 comes from. Two consequences:
 
 - Switching a plugin off for the project takes `"<name>@synced": false` in `.claude/settings.json` as well as the
-  marketplace entry.
+  marketplace entry, if it has one.
 - When `claude` says that a plugin "is enabled in project settings but isn't installed", the account's copy may
   already be doing the job. The bootstrap script with `-ClaudeOnly` installs the project's own.
 

@@ -34,7 +34,8 @@ it green. A slice whose test never failed is not a slice. In the PR body, list t
 first under "Red runs": one line each, with the failure's own message.
 
 **Coding standards.** Every line of your code follows `CODING_STANDARDS.md`. It loads with `CLAUDE.md`; if
-you don't see its rules in your context, read the file before you write code.
+you don't see its rules in your context, read the file before you write code. If the ticket touches `frontend/`,
+load the `kingsturn-ui` skill first (`CLAUDE.md` rule 13), and say in your first report that you did.
 
 **First report, before any push:** the ticket is built, you went through the checklist at the end of
 `CODING_STANDARDS.md` against your own diff, CHANGELOG, journal and docs follow the Definition of Done in

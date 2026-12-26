@@ -595,6 +595,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 - The frontend's small helpers that existed two to four times are one each in `shared/`, and GEN-1 allows one line at the top of a
   file that names the document behind its bare section numbers (#375).
 
+- Claude Code starts frontend work with the `kingsturn-ui` skill, no longer warns about edits by inline script, and leaves the
+  plugins vercel, csharp-lsp and jdtls-lsp off for this project (#388).
+
 - The Foundry adapter is two modules (#328): `foundry.py` signs in, sends and retries, `foundry_wire.py` holds the request
   body and how an answer is read. When a model call is given up, the log says after how many retries and whether the
   Provider's quota is exhausted.

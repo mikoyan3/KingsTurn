@@ -64,6 +64,8 @@ Shell, Docker, gh/az and CI-watching gotchas on these Windows machines: `docs/ag
     applies. Do not batch them up for later.
 12. **Coding standards:** every line of code follows `CODING_STANDARDS.md`, which loads with this file (last
     section). Keep to its rules from the first line you write; the review only confirms it.
+13. **Frontend work starts with the `kingsturn-ui` skill:** load it with the Skill tool before you plan or change
+    anything in `frontend/`, a test or a small fix included. It does not load by itself.
 
 ## How much to check
 
