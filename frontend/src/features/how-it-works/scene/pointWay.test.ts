@@ -251,6 +251,19 @@ describe('the point on the way to the next piece', () => {
     expect(at(way, 2.75).y).toBeCloseTo(4.341, 6)
   })
 
+  it('goes out in the channel when the map leads back on the way, and is at that gate again', () => {
+    const { way, show } = pointAt('position-message')
+    show('setup-arrive', 'travel', 0)
+    const before = at(way, 2.35)
+
+    show('position-start', 'settle', 2.35)
+
+    const pawnGate = at(pointAt('position-start').way, 0)
+    expect(at(way, 2.5).distanceTo(before)).toBeCloseTo(0, 6)
+    for (const clock of [2.75, 5]) expect(at(way, clock).distanceTo(pawnGate)).toBeCloseTo(0, 6)
+    expect(way.presenceAt(5)).toBe(1)
+  })
+
   it('goes out in the channel when the reader looks inside on the way', () => {
     const { way } = crossing()
     const before = at(way, 2.35)

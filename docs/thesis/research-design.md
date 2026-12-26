@@ -2651,6 +2651,8 @@ gives its times as starting values. Do they work on screen, and what do two visi
   area on its whole way.
 - **The point and the tube follow one curve,** so the point runs inside its channel. Only at the two ends it leaves the
   middle line a little, to start above the crown and to stop outside the gate, where it also waits after an address.
+- **In the light theme a channel is plain ink.** Its pulses are light, and nothing glows there (design 13). The prototype
+  did the same.
 - **The label comes when the point has arrived.** Design 9 allows none on the way; without this rule the label of the old
   piece came back as it closed.
 - **Every visible piece has its own shadow and pool of light** (design 8.5). Before, the most visible piece had the only one.

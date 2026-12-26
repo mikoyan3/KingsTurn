@@ -650,6 +650,9 @@ const SYSTEM_PARTS = {
   tools: 'Seven tools',
 } as const
 
+/** A number of tokens, in the panel and on the plate `prompt`. */
+const tokensOf = (count: number): string => `${String(count)} tokens`
+
 /** The words the scene draws on its plates and stations (design 12). */
 export const SCENE_WORDS: SceneWords = {
   plates: {
@@ -698,7 +701,7 @@ export const SCENE_WORDS: SceneWords = {
       user: 'Turn message',
       parts: SYSTEM_PARTS,
       position: 'The position',
-      tokens: (count) => `${String(count)} tokens`,
+      tokens: tokensOf,
       sum: '711 tokens: everything the model gets',
       foot: 'What is not in the prompt does not exist for the model.',
     },
@@ -780,7 +783,7 @@ export const UI = {
     tokensBefore: '+ 628 tokens of instructions and tools before these',
     stopped: 'stopped here',
     /** The name of a row of token chips, for screen readers. */
-    tokens: (count: number) => `${String(count)} tokens`,
+    tokens: tokensOf,
     notSent: 'The turn ends here, so the model never reads this.',
     example: 'An example from Black’s 6th move',
     move: 'Move',

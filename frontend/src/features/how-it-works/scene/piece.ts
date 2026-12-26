@@ -2,9 +2,11 @@
 // A giant chess piece (design 8.2, 8.3): a lathe of its profile, cut into slices at its cuts, with a
 // thin ring of light in every cut, an entry gate on the foot and an exit on top. Matte black in both
 // themes. Closed, the slices lie a seam apart and the light shows between them; open, they stand
-// apart like an exploded view, and `gapLights.ts` lights the faces of the cuts. It stays one file, a little long, because all of it is the building of one object.
+// apart like an exploded view, and `gapLights.ts` lights the faces of the cuts. It stays
+// one file, a little long, because all of it is the building of one object.
 import * as THREE from 'three'
 import type { Look } from './colours.ts'
+import { drawAlways } from './drawAlways.ts'
 import { between } from './motion.ts'
 import { hitArea } from './picking.ts'
 import {
@@ -74,10 +76,7 @@ export class Piece {
     this.seams = this.addSeams(shape.cuts, points)
     this.addEntryGates(shape.foot, entries)
     this.addExit(shape.exit, this.slices.at(-1))
-    // Also drawn where the camera does not look, so that the graphics card has it from the start.
-    this.group.traverse((part) => {
-      part.frustumCulled = false
-    })
+    drawAlways(this.group)
   }
 
   /**

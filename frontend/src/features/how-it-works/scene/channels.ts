@@ -6,7 +6,8 @@ import * as THREE from 'three'
 import type { CardId } from '../tour.ts'
 import { CHANNEL_IDS, CHANNELS, channelCurve, type ChannelId } from './channelWays.ts'
 import type { Look } from './colours.ts'
-import { LEAST_PRESENCE, MovingNumber } from './motion.ts'
+import { drawAlways } from './drawAlways.ts'
+import { fade, LEAST_PRESENCE, MovingNumber } from './motion.ts'
 import { finishesFirst, TIMES, type Movement } from './movement.ts'
 import { hitMesh } from './picking.ts'
 import { setColour, setNumber } from './uniforms.ts'
@@ -80,8 +81,7 @@ class Channel {
       }),
     )
     this.tube.renderOrder = RENDER_ORDER
-    // Also drawn where the camera does not look, so that the graphics card has it from the start.
-    this.tube.frustumCulled = false
+    drawAlways(this.tube)
     const seen = new THREE.CatmullRomCurve3(curve.getSpacedPoints(HIT.along).slice(HIT_FROM))
     this.hit = hitMesh(new THREE.TubeGeometry(seen, HIT.along, HIT.radius, HIT.around))
     this.group.add(this.tube, this.hit)
@@ -148,10 +148,8 @@ export class Channels {
     if (finishesFirst(movement)) this.finish()
     const { channelIn, channelOut, channelStartOut } = TIMES[movement]
     for (const [id, { presence, wholeness }] of this.all) {
-      const visible = id === channel ? 1 : 0
-      if (presence.heading !== visible)
-        presence.move(clock, { to: visible, ...(visible === 1 ? channelIn : channelOut) })
-      if (movement === 'next-piece' && visible === 1)
+      fade(presence, id === channel, { clock, comes: channelIn, goes: channelOut })
+      if (movement === 'next-piece' && id === channel)
         wholeness.move(clock, { to: 1, delay: 0, duration: 0 }, { to: 0, ...channelStartOut })
     }
   }

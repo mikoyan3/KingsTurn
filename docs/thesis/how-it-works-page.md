@@ -1000,7 +1000,8 @@ Six, each with one direction and one colour:
 
 The exact curve is `channelPoints` in the reference geometry: out of the top of one piece, over, straight down in the space
 between the two, and a short turn into the gate of the next. Tube radius 0.035. Light pulses run along it in the direction
-of travel, as in the prototype; in the light theme it is ink of one strength, without pulses. The two channels between the Queen and the Knight cross each other, the orange one in front.
+of travel, as in the prototype; in the light theme it is ink of one strength, without pulses.
+[C, #301, research design §34.15] The two channels between the Queen and the Knight cross each other, the orange one in front.
 
 ### 8.5 The space
 
@@ -1065,7 +1066,7 @@ stations are too small to read there; the pills name them. [C, #298, research de
 ### 10.3 How it moves
 
 - Between two framings it flies: target, azimuth (the shorter way round), polar and distance together, with the film ease
-  (smoothstep applied twice). Half-way it rises away by 12% of the smaller of the two distances, like a crane.
+  (smoothstep applied twice). On the way to the next piece the target's height and the distance go ahead (11.3). Half-way it rises away by 12% of the smaller of the two distances, like a crane.
 - At rest it drifts: ±0.012 rad around, ±0.006 rad up and down, with periods of about 57 s and 37 s.
 - The three lights turn with the camera's azimuth and stand at its target, so a black piece is lit the same way from every
   side. Fog is thinned by `min(1, 24 / distance)`, so the view of all six stays clear.

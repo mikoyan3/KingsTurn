@@ -85,6 +85,11 @@ const STATION_FADE = 0.4
 const CHANNEL_FADE = 0.4
 /** An open piece closes on the way to the next one. */
 const CLOSING: Span = { delay: 0, duration: 1.6 }
+/** The point goes up to the top of the old piece. */
+const TO_THE_TOP: Span = { delay: 0.4, duration: 0.9 }
+const AT_THE_TOP = TO_THE_TOP.delay + TO_THE_TOP.duration
+/** The camera sets off to the side. */
+const FLIES_FROM = 0.8
 /** The point is at the gate of the next piece: the old one goes, and what is at rest comes. */
 const ARRIVED = 3.4
 /** Without travel the point goes out where it is and comes back where it belongs. */
@@ -94,8 +99,8 @@ const POINT_FADE = 0.4
 const SETTLING = {
   pieceIn: { delay: 0.8, duration: PIECE_FADE },
   pieceOut: { delay: 0, duration: PIECE_FADE },
-  // The label comes and goes with its piece.
-  labelIn: AT_ONCE,
+  // The label comes with its piece, and goes with it or as it opens.
+  labelIn: { delay: 0.8, duration: PIECE_FADE },
   labelOut: { delay: PIECE_FADE, duration: 0 },
   channelIn: { delay: 1, duration: CHANNEL_FADE },
   channelOut: { delay: 0, duration: CHANNEL_FADE },
@@ -113,7 +118,8 @@ const TRAVELLING = {
   pieceOut: { delay: ARRIVED, duration: PIECE_FADE },
   // On the way from one piece to the next there are no labels (design 9).
   labelIn: { delay: ARRIVED, duration: PIECE_FADE },
-  labelOut: AT_ONCE,
+  // It goes as its piece opens.
+  labelOut: { delay: PIECE_FADE, duration: 0 },
   // The old piece is as good as closed by then: the channel starts at its top.
   channelIn: { delay: 1.2, duration: CHANNEL_FADE },
   channelOut: { delay: 0, duration: CHANNEL_FADE },
@@ -180,18 +186,18 @@ export const TIMES: Readonly<Record<Movement, Times>> = {
   },
   'next-piece': {
     ...TRAVELLING,
-    camera: { delay: 0.8, duration: ARRIVED + PIECE_FADE - 0.8 },
+    camera: { delay: FLIES_FROM, duration: ARRIVED + PIECE_FADE - FLIES_FROM },
     // The top of the old piece comes down with its slices, up to 8 units: the camera goes along, or the
     // reader would look at an empty sky.
     cameraHeight: CLOSING,
     slices: CLOSING,
     stationOut: { delay: 0, duration: 0.5 },
-    point: { delay: 0.4, duration: 0.9 },
+    point: TO_THE_TOP,
   },
 }
 
 /** On Next to another piece the point goes on from the top, through the channel (design 11.3). */
-export const POINT_CROSSING: Span = { delay: 1.3, duration: ARRIVED - 1.3 }
+export const POINT_CROSSING: Span = { delay: AT_THE_TOP, duration: ARRIVED - AT_THE_TOP }
 
 /** The Queen's own animations on the way to their station: the prototype's times (design 11.3). */
 export const STATION_WORK: Readonly<Record<QueenStationId, Span>> = {

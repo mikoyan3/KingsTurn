@@ -30,8 +30,8 @@ function knotOf(whole: WholeId, stop: PointStop): number {
 const FADE_NEAR_GAP = 2.5
 
 /**
- * How far outside the gate and above the crown it waits, in scene units. The gate faces the Bishop,
- * a little towards the reader: nearer to it, the point would lie over the foot and its ring.
+ * How far outside the gate and above the crown it waits, in scene units. A gate faces the piece before
+ * it, a little towards the reader: nearer to it, the point would lie over the foot and its ring.
  */
 const OUTSIDE = { gate: 0.35, crown: 0.12 }
 /** Inside the foot, on its way from the gate up to the axis: how far from the axis, and how high. */
@@ -84,8 +84,8 @@ function placeOn(whole: WholeId, along: number, openness: number): THREE.Vector3
   return new THREE.CatmullRomCurve3(knots).getPoint(along / (knots.length - 1))
 }
 
-/** How soon after an end of the channel the point is in its middle: the higher, the sooner. */
-const JOIN = 8
+/** How soon after an end of the channel the point is in its middle: the higher this power, the sooner. */
+const JOIN_POWER = 8
 
 /** The point's way through a channel, from above the crown of one piece to outside the next one's gate. */
 class Crossing {
@@ -114,8 +114,8 @@ class Crossing {
     const offEnd = outsideGate(this.to).sub(curve.getPointAt(end))
     return curve
       .getPointAt(between(start, end, share))
-      .addScaledVector(offStart, (1 - share) ** JOIN)
-      .addScaledVector(offEnd, share ** JOIN)
+      .addScaledVector(offStart, (1 - share) ** JOIN_POWER)
+      .addScaledVector(offEnd, share ** JOIN_POWER)
   }
 }
 
@@ -155,7 +155,8 @@ export class PointWay {
       this.cross(channel, clock)
       return
     }
-    const isThere = isShown && before === whole
+    // On its way through a channel it is still at the piece it left, but does not stay there.
+    const isThere = isShown && before === whole && this.whole === whole
     const stop = knotOf(whole, point)
     if (isThere && this.along.heading === stop) return
     if (isThere && travels(movement)) {

@@ -323,11 +323,11 @@ for (const { piece, all } of [
 }
 
 // Between two pieces (design 8.4, 9, 11.3, #301).
-for (const { from, n, to, next } of [
-  { from: 'position-message', n: '1.3', to: 'the Bishop', next: '2.0' },
-  { from: 'setup-prompt', n: '2.4', to: 'the Queen', next: '3.0' },
+for (const { from, n, piece, next } of [
+  { from: 'position-message', n: '1.3', piece: 'the Bishop', next: '2.0' },
+  { from: 'setup-prompt', n: '2.4', piece: 'the Queen', next: '3.0' },
 ]) {
-  test(`the way to ${to} and back comes to rest, and no error is logged`, async ({ page }) => {
+  test(`the way to ${piece} and back comes to rest, and no error is logged`, async ({ page }) => {
     test.slow()
     const errors = errorsOf(page)
     await page.setViewportSize(SMALLEST)

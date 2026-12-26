@@ -124,6 +124,15 @@ describe('the label of a piece', () => {
     expect(pieces.labelOpacityOf('setup', 2)).toBe(0)
   })
 
+  it('stays away when Previous comes on the way to the next piece', () => {
+    const { pieces, show } = queenComing()
+
+    show('setup-prompt', 'settle', 2)
+
+    for (const clock of [2, 2.3, 2.7, 4])
+      expect(pieces.labelOpacityOf('setup', clock)).toBeCloseTo(0, 6)
+  })
+
   it('fades with its piece on the way to another from the map', () => {
     const { pieces, show } = pictureAt('model-arrive')
 

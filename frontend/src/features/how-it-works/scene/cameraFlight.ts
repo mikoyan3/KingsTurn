@@ -240,7 +240,7 @@ export class CameraFlight {
   private poseAt(seconds: number, size: Size, free: Insets): Pose {
     if (this.flight === null) return poseOf(this.current, size, free)
     const eased = filmEase(progress(this.flight, seconds))
-    const high = filmEase(progress(this.flight.height, seconds))
+    const easedHeight = filmEase(progress(this.flight.height, seconds))
     const from = poseOf(this.flight.from, size, free)
     const to = poseOf(this.flight.to, size, free)
     // Half-way it rises away, like a crane (design 10.3).
@@ -249,10 +249,10 @@ export class CameraFlight {
     const rise = Math.max(crane, this.flight.lift * (1 - eased))
     const { y } = from.target
     return {
-      target: from.target.lerp(to.target, eased).setY(between(y, to.target.y, high)),
+      target: from.target.lerp(to.target, eased).setY(between(y, to.target.y, easedHeight)),
       azimuth: from.azimuth + shortestTurn(from.azimuth, to.azimuth) * eased,
       polar: between(from.polar, to.polar, eased),
-      distance: between(from.distance, to.distance, high) + rise,
+      distance: between(from.distance, to.distance, easedHeight) + rise,
     }
   }
 
@@ -268,16 +268,16 @@ export class CameraFlight {
     if (this.flight === null) return this.current
     const { from, to, height } = this.flight
     const eased = filmEase(progress(this.flight, seconds))
-    const high = filmEase(progress(height, seconds))
+    const easedHeight = filmEase(progress(height, seconds))
     return {
       target: {
         x: between(from.target.x, to.target.x, eased),
-        y: between(from.target.y, to.target.y, high),
+        y: between(from.target.y, to.target.y, easedHeight),
         z: between(from.target.z, to.target.z, eased),
       },
       box: {
-        width: between(from.box.width, to.box.width, high),
-        height: between(from.box.height, to.box.height, high),
+        width: between(from.box.width, to.box.width, easedHeight),
+        height: between(from.box.height, to.box.height, easedHeight),
       },
       azimuth: from.azimuth + shortestTurn(from.azimuth, to.azimuth) * eased,
       polar: between(from.polar, to.polar, eased),

@@ -8,7 +8,8 @@ import { FIELD_OF_VIEW, freeArea } from '../fit.ts'
 import type { WholeId } from '../tour.ts'
 import { CameraFlight } from './cameraFlight.ts'
 import { FRAMINGS } from './framings.ts'
-import { filmEase } from './motion.ts'
+import { filmEase, MovingNumber } from './motion.ts'
+import { TIMES } from './movement.ts'
 import { PointWay } from './pointWay.ts'
 import { restingOf } from './views.ts'
 
@@ -282,9 +283,11 @@ describe('the camera on the way to the next piece', () => {
     frameAt(flight, 0)
     flight.flyTo(next.framing, 'next-piece', 0)
     way.show(next, 'next-piece', 0)
-    /** The old piece closes from 0 to 1.6 (design 11.3); the next one is closed. */
+    const closing = new MovingNumber(1, filmEase)
+    closing.move(0, { to: 0, ...TIMES['next-piece'].slices })
+    /** The old piece closes; the next one is closed. */
     const opennessAt = (clock: number, whole: WholeId) =>
-      whole === first.whole ? filmEase(Math.max(0, 1 - clock / 1.6)) : 0
+      whole === first.whole ? closing.at(clock) : 0
 
     for (let clock = 0.4; clock <= 4; clock += 0.1) {
       const { x, y } = seenAt(flight, way.placeAt(clock, opennessAt), clock)

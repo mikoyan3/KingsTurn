@@ -6,7 +6,7 @@ import { cardOfWhole, WHOLE_IDS, type CardId, type WholeId } from '../tour.ts'
 import type { Look } from './colours.ts'
 import { gateDirection, PLACES } from './framings.ts'
 import { gapGlow, GapLights } from './gapLights.ts'
-import { filmEase, MovingNumber } from './motion.ts'
+import { fade, filmEase, MovingNumber } from './motion.ts'
 import { finishesFirst, TIMES, type Movement } from './movement.ts'
 import { Piece } from './piece.ts'
 import { SHAPES, type PieceShape } from './profiles.ts'
@@ -104,11 +104,10 @@ export class BuiltPieces {
     if (finishesFirst(movement)) this.finish()
     const times = TIMES[movement]
     for (const [id, { opacity, openness, label }] of this.pieces) {
-      const visible = id === whole ? 1 : 0
-      if (opacity.heading !== visible)
-        opacity.move(clock, { to: visible, ...(visible === 1 ? times.pieceIn : times.pieceOut) })
-      if (label.heading !== visible)
-        label.move(clock, { to: visible, ...(visible === 1 ? times.labelIn : times.labelOut) })
+      fade(opacity, id === whole, { clock, comes: times.pieceIn, goes: times.pieceOut })
+      // A label stands only beside a closed piece (design 9).
+      const isLabelled = id === whole && !open
+      fade(label, isLabelled, { clock, comes: times.labelIn, goes: times.labelOut })
       const apart = id === whole && open ? 1 : 0
       if (openness.heading !== apart) openness.move(clock, { to: apart, ...times.slices })
     }

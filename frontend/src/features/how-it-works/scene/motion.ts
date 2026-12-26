@@ -47,7 +47,7 @@ export function shortestTurn(from: number, to: number): number {
   return turn - Math.PI
 }
 
-/** Below this opacity a station is not drawn at all. */
+/** Below this opacity a thing is not drawn at all. */
 export const LEAST_PRESENCE = 0.01
 
 /** When something moves, in seconds from the key press (design 11.3). */
@@ -104,4 +104,14 @@ export class MovingNumber {
     this.resting = this.heading
     this.legs = []
   }
+}
+
+/** Fades a thing in or out, unless it is there, or on its way there, already. */
+export function fade(
+  presence: MovingNumber,
+  isShown: boolean,
+  { clock, comes, goes }: { clock: number; comes: Span; goes: Span },
+): void {
+  const to = isShown ? 1 : 0
+  if (presence.heading !== to) presence.move(clock, { to, ...(isShown ? comes : goes) })
 }

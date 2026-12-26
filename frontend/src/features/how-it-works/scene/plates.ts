@@ -7,6 +7,7 @@ import { PLATE_IDS, type PlateId, type SceneOptions } from '../sceneContract.ts'
 import type { WholeId } from '../tour.ts'
 import { askingPlate, instructionsPlate, promptPlate, toolsOfferedPlate } from './bishopPlates.ts'
 import type { Look } from './colours.ts'
+import { drawAlways } from './drawAlways.ts'
 import { PLACES, PLATE_FRONT } from './framings.ts'
 import { LEAST_PRESENCE } from './motion.ts'
 import { plateWork, type Movement } from './movement.ts'
@@ -60,8 +61,7 @@ class Plate {
     this.length = lengthOf(script)
     this.mesh.renderOrder = RENDER_ORDER
     this.mesh.visible = false
-    // Also drawn where the camera does not look, so that the graphics card has it from the start.
-    this.mesh.frustumCulled = false
+    drawAlways(this.mesh)
   }
 
   stateAt(clock: number): PlateState {
