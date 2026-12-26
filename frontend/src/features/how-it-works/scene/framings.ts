@@ -4,7 +4,7 @@
 // the direction to look from; the fit rule turns the box into a distance for the window.
 import type { Size } from '../fit.ts'
 import type { WholeId } from '../tour.ts'
-import { gapMiddle, QUEEN, SHAPES, sliceLift } from './profiles.ts'
+import { gapMiddle, QUEEN, SHAPES, sliceLift, type Direction } from './profiles.ts'
 
 export interface Place {
   x: number
@@ -21,6 +21,11 @@ export const PLACES: Readonly<Record<WholeId, Place>> = {
   tools: { x: 2.7, z: 0, height: 4.75 },
   rules: { x: 8.1, z: 0.7, height: 4.5 },
   referee: { x: 13.5, z: 2, height: 6.62 },
+}
+
+/** From one piece towards another, on the floor: where a channel comes from (design 8.3). */
+export function directionTo(whole: WholeId, other: WholeId): Direction {
+  return { x: PLACES[other].x - PLACES[whole].x, z: PLACES[other].z - PLACES[whole].z }
 }
 
 export interface Framing {

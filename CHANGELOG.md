@@ -7,6 +7,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- The point of light, and a picture the reader can touch, on "How it works" (#299, design 4, 5, 7, 11, research design
+  §34.13): the point waits at the Queen's gate at step 3.0, travels up through her on Next, turns from blue to orange, and
+  stands above her crown at 3.4; at a station it is not shown. A click on a part opens its card and a click on nothing
+  closes it; the part under the pointer is named; a drag turns the piece and the wheel comes closer, until the next step
+  straightens the camera. Two new cards explain a channel and the point.
+
 - The Queen opens in the "How it works" picture (#298, design 4.5, 5, 6.4, 8.3, 10 to 12, research design §34.12): from
   step 3.1 her slices stand apart and show the model's work in her gaps: the turn message cut into 83 tokens, weighed in
   layers, and the answer written token by token, in step with the panel. "Look inside" opens the current piece with all its

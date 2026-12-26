@@ -3,7 +3,7 @@ import { X } from 'lucide-react'
 import { useEffect, useId, useRef, type ReactElement } from 'react'
 import { cn } from '@/shared/lib/utils.ts'
 import { Button } from '@/shared/ui/button.tsx'
-import type { CardId } from '../tour.ts'
+import type { CardId, StepId } from '../tour.ts'
 import { CARDS, UI } from '../words.ts'
 import { Technical } from './Technical.tsx'
 
@@ -14,9 +14,16 @@ import { Technical } from './Technical.tsx'
  */
 export function ExplanationCard({
   card,
+  step,
   reducedMotion,
   onClose,
-}: Readonly<{ card: CardId; reducedMotion: boolean; onClose: () => void }>): ReactElement {
+}: Readonly<{
+  card: CardId
+  /** The current step: the point's card lists the steps up to it. */
+  step: StepId
+  reducedMotion: boolean
+  onClose: () => void
+}>): ReactElement {
   const titleId = useId()
   const close = useRef<HTMLButtonElement>(null)
   const words = CARDS[card]
@@ -57,12 +64,13 @@ export function ExplanationCard({
       <Part heading={UI.card.what} text={words.what} />
       <Part heading={UI.card.why} text={words.why} />
       <Part heading={UI.card.how} text={words.how} />
-      <details className="group">
+      {/* The key closes it again when a click in the picture opens another card in this one's place. */}
+      <details key={card} className="group">
         <summary className="cursor-pointer rounded-md text-sm font-medium outline-none focus-outline">
           {UI.card.technical}
         </summary>
         <div className="flex flex-col gap-2 pt-3 text-sm">
-          <Technical card={card} />
+          <Technical card={card} step={step} />
         </div>
       </details>
     </aside>

@@ -257,7 +257,7 @@ Never more labels than these are on screen. [O: no clutter]
 | Reset | Step 1.0: card closed, camera straight, no opening sequence. |
 | Esc | Closes the first of these that is open: the card, "Look inside", the view of all six. |
 | Drags on the picture | Turns the camera around the piece: 0.005 rad per px sideways; up and down 0.004, limited to −0.75 and +0.45 rad. |
-| Mouse wheel on the picture | Closer or farther, 0.55 to 1.8 times the distance. |
+| Mouse wheel on the picture | Closer or farther, 0.55 to 1.8 times the distance. With Ctrl it stays the browser's own zoom. [C, #299] |
 | Any step change | A card closes, and the dragged or zoomed camera eases back to the step's own framing. [C] |
 | Switches the theme | The scene changes at once, in place; the step, the camera and any open card stay. |
 | Presses Next while something still moves | The running step jumps to its final state and the next one starts. Only the camera does not jump: it flies on from where it is. [C] |
@@ -1074,6 +1074,9 @@ As in the prototype: a small bright ball with a halo, a short trail and its own 
 station it is not shown [O]:** the plate is its work. It fades out as it reaches the middle of a gap and comes back as it
 leaves. Nothing ever glows over text.
 
+It waits 0.35 outside the entry gate and 0.12 above the crown, so that it covers neither the gate's ring nor the foot.
+"Look inside" leaves it in its place, and at a piece that is not built yet there is none. [C, #299, research design §34.13]
+
 ### 11.2 Its way through a piece
 
 Entry gate, up inside the foot to the axis, the middle of each gap from the bottom to the top, the top, the exit, the channel.
@@ -1091,7 +1094,7 @@ Entry gate, up inside the foot to the axis, the middle of each gap from the bott
 | **4.5, 4.6, 4.7** | Point through the closed piece 0.2 to 1.6; each seam flares for 0.5 as the point passes it. Out of the top and through the channel 1.6 to 3.6. The camera stays. |
 | **Into step 5.0** | Point through the Knight 0.2 to 1.4, channel 1.4 to 3.5. Rook appears 1.0 to 1.6. Camera 0.8 to 4.0. Queen and Knight go 3.4 to 4.0. |
 | **3.3 → 3.4** | The hollow chip 0.2 to 1.2. Point up to the crown 0.9 to 2.7. Camera 0 to 2.4. |
-| **Previous** | Everything goes to the final state of the step in 1.4, the camera in 2.0. No travel. |
+| **Previous** | Everything goes to the final state of the step in 1.4, the camera in 2.0. No travel: the point goes out where it is (0 to 0.4) and comes back in its place (1.0 to 1.4). |
 | **The map, an address** | The map: as Previous. An address: at once. |
 | **Look inside / back** | Opens 0 to 2.0, camera 2.6 / closes 1.8, camera 2.4. |
 | **All six / entering one** | Closes 1.6, others appear 0.6, camera 3.0 / camera 2.6, others go in the last 0.6, the point appears at the gate in 0.8. |

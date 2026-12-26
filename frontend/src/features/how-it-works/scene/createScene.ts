@@ -4,10 +4,11 @@
 // the Queen, closed and open with the work in her gaps. A step whose piece is not built yet shows the
 // empty space, framed where its piece will stand, so the page can grow piece by piece. The camera
 // frames the box of each view by the fit rule of design 10.1, in the free area the page gives it.
-// This module owns the renderer, the scene's clock, the frame loop and the listeners; what a view
-// shows (`views.ts`), the times of a movement (`movement.ts`), the camera's path, the built pieces,
-// the Queen's stations and the labels each have a module of their own. What is left stays one file,
-// because all of it reads and changes the same clock.
+// This module owns the renderer, the scene's clock, the frame loop and the window's listeners; what a
+// view shows (`views.ts`), the times of a movement (`movement.ts`), the camera's path, the built
+// pieces, the Queen's stations, the point, the labels and what the reader does on the picture
+// (`touch.ts`) each have a module of their own. What is left stays one file, because all of it reads
+// and changes the same clock.
 import * as THREE from 'three'
 import { FIELD_OF_VIEW, type Size } from '../fit.ts'
 import {
@@ -23,10 +24,14 @@ import { CameraFlight } from './cameraFlight.ts'
 import { LOOKS } from './colours.ts'
 import { Film } from './film.ts'
 import { Labels } from './labels.ts'
+import { LightPoint } from './lightPoint.ts'
 import { between, ends, filmEase, progress, type Tween } from './motion.ts'
 import { movementOf } from './movement.ts'
+import { partAt, type Parts } from './picking.ts'
+import { PointWay } from './pointWay.ts'
 import { QueenStations } from './queenStations.ts'
 import { Space } from './space.ts'
+import { Touch } from './touch.ts'
 import { restingOf } from './views.ts'
 
 /** The pixel ratio of full quality (design 14.1). */
@@ -98,6 +103,10 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
   let look = LOOKS[options.theme]
   const stations = new QueenStations(scene, options, look)
   const labels = new Labels(options.labels)
+  const point = new LightPoint(scene, look, renderer.getPixelRatio())
+  const pointWay = new PointWay()
+  /** What a click can hit, each with the card it opens (design 7.2). */
+  const parts: Parts = new Map([...pieces.parts, ...stations.parts, [point.hit, 'point']])
 
   let reducedMotion = options.reducedMotion
   /** The scene's clock in seconds; it stands still under reduced motion and in a hidden tab. */
@@ -127,10 +136,33 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
   /** How many tokens of the answer the page was last told of in this view, or `null` for none yet. */
   let toldWritten: number | null = null
 
+  const touch = new Touch({
+    canvas: options.canvas,
+    partAt: (place) => partAt(parts, place, { camera, size }),
+    on: {
+      turn: (across, down) => {
+        flight.turn(across, down, clock)
+        dirty = true
+      },
+      zoom: (down) => {
+        flight.zoom(down, clock)
+        touch.lookAgain()
+        dirty = true
+      },
+      pick: (card) => {
+        on.pick(card)
+      },
+      hover: (card, x, y) => {
+        on.hover(card, x, y)
+      },
+    },
+  })
+
   function applyLook(): void {
     space.setLook(look)
     film.setLook(look)
     pieces.setLook(look)
+    point.setLook(look)
     dirty = true
   }
   applyLook()
@@ -149,7 +181,7 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
 
   /** Whether anything is still on its way at `seconds`. */
   function busy(seconds: number): boolean {
-    return seconds < Math.max(flight.ends, ends(insets), pieces.ends, stations.ends)
+    return seconds < Math.max(flight.ends, ends(insets), pieces.ends, stations.ends, pointWay.ends)
   }
 
   /** Step 3.3: tells the page how much of the answer is written, so that it writes along. */
@@ -169,6 +201,13 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
     if (piece !== null) space.setPiece(piece.x, piece.z, piece.opacity)
     const queenOpenness = pieces.opennessOf('model', clock)
     stations.draw(clock, queenOpenness, { reducedMotion })
+    point.draw({
+      trail: pointWay.trailAt(clock, (seconds) => pieces.opennessOf('model', seconds)),
+      presence: pointWay.presenceAt(clock),
+      colour: pieces.stepColour,
+      clock,
+      reducedMotion,
+    })
     const pose = flight.place(camera, { size, free: freeArea, clock, reducedMotion })
     space.follow(pose.target, pose.azimuth, pose.distance)
     labels.place(camera, size, {
@@ -191,7 +230,10 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
     flight.land(clock)
     const moving = busy(clock)
     // The last frame of a movement is drawn too, in its final state.
-    if (wasBusy && !moving) dirty = true
+    if (wasBusy && !moving) {
+      dirty = true
+      touch.lookAgain()
+    }
     wasBusy = moving
     if (moving || !reducedMotion || dirty) {
       draw()
@@ -199,9 +241,11 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
       tellWritten()
       if (restPending && !moving && heading !== null) {
         restPending = false
+        touch.lookAgain()
         on.rest(heading)
       }
     }
+    touch.update()
     schedule()
   }
 
@@ -229,6 +273,7 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
     renderer.setSize(size.width, size.height, false)
     film.setSize(size.width, size.height)
     space.setPixelRatio(renderer.getPixelRatio())
+    point.setPixelRatio(renderer.getPixelRatio())
     labels.remeasure()
     dirty = true
     schedule()
@@ -258,6 +303,8 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
       flight.flyTo(resting.framing, movement, clock)
       pieces.show(resting, movement, clock)
       stations.show(resting, movement, clock)
+      pointWay.show(resting, movement, clock)
+      touch.leavePart()
       dirty = true
       schedule()
     },
@@ -284,6 +331,7 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
         flight.finish()
         pieces.finish()
         stations.finish()
+        pointWay.finish()
         insets = { ...insets, duration: 0 }
       }
       dirty = true
@@ -315,10 +363,12 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
       cancelAnimationFrame(frame)
       window.removeEventListener('resize', onResize)
       document.removeEventListener('visibilitychange', onVisibility)
+      touch.dispose()
       film.dispose()
       space.dispose()
       pieces.dispose()
       stations.dispose()
+      point.dispose()
       scene.traverse((object) => {
         if (object instanceof THREE.Mesh || object instanceof THREE.Points) disposeDrawn(object)
       })

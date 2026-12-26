@@ -7,22 +7,24 @@
 import * as THREE from 'three'
 import type { Look } from './colours.ts'
 import { between } from './motion.ts'
+import { hitArea } from './picking.ts'
 import {
   clip,
+  GATE_GAP,
   gapMiddle,
+  gatePlace,
   profilePoints,
   radiusAt,
   sliceLift,
   type Crown,
+  type Direction,
   type PieceShape,
   type ProfilePoint,
 } from './profiles.ts'
 import { grainTexture, ringsTexture } from './textures.ts'
 
-/** How high the entry gates sit on the foot, above the floor (design 8.3). */
-const GATE_HEIGHT = 0.155
-/** How far a gate stands off the surface it sits on. */
-const GATE_GAP = 0.005
+/** The gates are only a few pixels wide: a click this close to one counts too. */
+const GATE_HIT_RADIUS = { entry: 0.16, exit: 0.12 }
 /** How far each slice turns past the one below it while the piece opens, in radians (design 8.3). */
 const SLICE_TURN = 0.16
 /** The seams' light fades out in the first third of the opening (design 8.3). */
@@ -33,12 +35,6 @@ const CUT_GLOW = { closed: 0.2, open: 0.7 }
 const GAP_LIGHT = { intensity: 3.2, reach: 5.5, decay: 1.6, front: 0.2 }
 /** Lathe segments in full quality (design 14.1). */
 const SEGMENTS = 180
-
-/** A direction on the floor, from the piece's axis. */
-interface Direction {
-  x: number
-  z: number
-}
 
 export interface PieceOptions {
   shape: PieceShape
@@ -57,6 +53,8 @@ type Seam = THREE.Mesh<THREE.TorusGeometry, THREE.MeshBasicMaterial>
 
 export class Piece {
   readonly group = new THREE.Group()
+  /** The entry gates and the exit, each a part of its own to a click (design 7.2). */
+  readonly gates: THREE.Group[] = []
   private readonly sides: THREE.MeshPhysicalMaterial[] = []
   private readonly cutFaces: THREE.MeshStandardMaterial[] = []
   private readonly shape: PieceShape
@@ -168,10 +166,10 @@ export class Piece {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.022, 12, 40), glow)
       const stopper = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.05, 32), plug)
       stopper.rotation.x = Math.PI / 2
-      gate.add(ring, stopper)
-      const length = Math.hypot(direction.x, direction.z)
-      const reach = foot + GATE_GAP
-      gate.position.set((direction.x / length) * reach, GATE_HEIGHT, (direction.z / length) * reach)
+      gate.add(ring, stopper, hitArea(GATE_HIT_RADIUS.entry))
+      this.gates.push(gate)
+      const { x, y, z } = gatePlace(foot, direction)
+      gate.position.set(x, y, z)
       // The ring faces along the channel, outward.
       gate.rotation.y = Math.atan2(direction.x, direction.z)
       this.group.add(gate)
@@ -186,8 +184,11 @@ export class Piece {
     this.fade(glow)
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.016, 12, 40), glow)
     ring.rotation.x = Math.PI / 2
-    ring.position.y = exit + GATE_GAP
-    last.add(ring)
+    const gate = new THREE.Group()
+    gate.add(ring, hitArea(GATE_HIT_RADIUS.exit))
+    gate.position.y = exit + GATE_GAP
+    this.gates.push(gate)
+    last.add(gate)
   }
 
   setLook(look: Look): void {

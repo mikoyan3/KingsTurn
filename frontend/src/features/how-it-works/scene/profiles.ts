@@ -115,6 +115,27 @@ export function gapMiddle(shape: PieceShape, gap: number, openness: number): num
   return (shape.cuts[gap] ?? 0) + lifts / 2
 }
 
+/** How high the entry gates sit on the foot, above the floor (design 8.3). */
+const GATE_HEIGHT = 0.155
+/** How far a gate stands off the surface it sits on. */
+export const GATE_GAP = 0.005
+
+/** A direction on the floor, from the piece's axis; its length does not matter. */
+export interface Direction {
+  x: number
+  z: number
+}
+
+/** The place of an entry gate from the piece's axis and floor, or `beyond` it, further outside. */
+export function gatePlace(
+  foot: number,
+  { x, z }: Direction,
+  beyond = 0,
+): { x: number; y: number; z: number } {
+  const reach = (foot + GATE_GAP + beyond) / Math.hypot(x, z)
+  return { x: x * reach, y: GATE_HEIGHT, z: z * reach }
+}
+
 /** A point of a profile: radius and height. */
 export type ProfilePoint = readonly [number, number]
 

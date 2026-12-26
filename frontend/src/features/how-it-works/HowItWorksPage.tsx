@@ -7,20 +7,16 @@ import { ExplanationCard } from './components/ExplanationCard.tsx'
 import { Settings } from './components/Settings.tsx'
 import { StationPills } from './components/StationPills.tsx'
 import { StepPanel } from './components/StepPanel.tsx'
+import { Tip } from './components/Tip.tsx'
 import { Transport } from './components/Transport.tsx'
 import { WholeLabel } from './components/WholeLabel.tsx'
-import { startAt, stepAt, stepIndex, tour, WHOLE_SPANS, type CardId, type WholeId } from './tour.ts'
+import { cardOfWhole, startAt, stepAt, stepIndex, tour } from './tour.ts'
 import { useCardFocus } from './useCardFocus.ts'
 import { usePicture } from './usePicture.ts'
+import { useTip } from './useTip.ts'
 import { useTourAddress } from './useTourAddress.ts'
 import { useTourKeys } from './useTourKeys.ts'
 import { UI } from './words.ts'
-
-/** A piece's own card: the card of its first step (design 7.2). */
-function cardOf(whole: WholeId): CardId {
-  const span = WHOLE_SPANS.find((candidate) => candidate.whole === whole)
-  return stepAt(span?.first ?? 0).card
-}
 
 /** The step an address names; an unknown id, or none, is the first step (design 3.1). */
 function stepOf(id: string | undefined): number {
@@ -46,6 +42,8 @@ export function HowItWorksPage(): ReactElement {
   const systemMotion = useReducedMotion()
   const [chosenMotion, setChosenMotion] = useState<boolean | null>(null)
   const reducedMotion = chosenMotion ?? systemMotion
+  const { about, rememberOpener } = useCardFocus(state.card)
+  const tip = useTip()
   const {
     reason,
     state: pictureState,
@@ -56,13 +54,18 @@ export function HowItWorksPage(): ReactElement {
     step: step.id,
     inside: state.inside,
     how: state.how,
+    resets: state.resets,
     cardOpen: state.card !== null,
     reducedMotion,
+    onPick: (picked) => {
+      rememberOpener(null)
+      dispatch({ type: 'pick', card: picked })
+    },
+    onHover: tip.onHover,
   })
   const drawn = reason === null
   const announced = useTourAddress(state.step, named, dispatch)
   const card = state.card
-  const { about, rememberOpener } = useCardFocus(card)
   const lookInsideButton = useRef<HTMLButtonElement>(null)
   useTourKeys(dispatch)
 
@@ -81,6 +84,7 @@ export function HowItWorksPage(): ReactElement {
     >
       {drawn && (
         <>
+          <Tip place={tip.place} card={tip.hovered} />
           {/* The picture fills the window, also behind the glass top bar; everything it shows is
             said in the panel, so assistive technology skips it (design 3.3, 18). While the scene
             loads, the area shows the theme's background colour (design 3.4). */}
@@ -117,7 +121,7 @@ export function HowItWorksPage(): ReactElement {
               whole={step.whole}
               onOpen={(button) => {
                 rememberOpener(button)
-                dispatch({ type: 'open', card: cardOf(step.whole) })
+                dispatch({ type: 'open', card: cardOfWhole(step.whole) })
               }}
             />
             {state.inside && step.whole === 'model' && (
@@ -171,6 +175,7 @@ export function HowItWorksPage(): ReactElement {
         {card !== null && (
           <ExplanationCard
             card={card}
+            step={step.id}
             reducedMotion={reducedMotion}
             onClose={() => {
               dispatch({ type: 'close' })

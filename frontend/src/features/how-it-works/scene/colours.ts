@@ -58,6 +58,18 @@ export interface Look {
     /** The frame around the numbers being worked on. */
     mark: string
   }
+  /**
+   * The point (design 11.1): how far its ball leans to white, how much brighter than their colour its
+   * parts are, their sizes, and the strength of its own light. In the dark theme it adds light to
+   * what is behind it; in the light one it is ink.
+   */
+  point: {
+    ball: { whiteness: number; glow: number; size: number }
+    halo: { glow: number; opacity: number; size: number }
+    trail: { glow: number; opacity: number }
+    light: number
+    additive: boolean
+  }
   dust: { colour: string; opacity: number; additive: boolean }
   film: { grain: number; vignette: number; vignetteColour: string; fringe: number }
 }
@@ -112,6 +124,13 @@ export const LOOKS: Readonly<Record<Theme, Look>> = {
       highest: '#8ea4ff',
       mark: '#ffffff',
     },
+    point: {
+      ball: { whiteness: 0.55, glow: 7, size: 1 },
+      halo: { glow: 2.2, opacity: 0.95, size: 1.1 },
+      trail: { glow: 2.5, opacity: 0.75 },
+      light: 3.2,
+      additive: true,
+    },
     dust: { colour: '#cfd8ff', opacity: 0.22, additive: true },
     film: { grain: 0.045, vignette: 0.62, vignetteColour: '#04050d', fringe: 0.0035 },
   },
@@ -157,6 +176,13 @@ export const LOOKS: Readonly<Record<Theme, Look>> = {
       lowest: '#e9ecf6',
       highest: '#2f55d4',
       mark: '#111114',
+    },
+    point: {
+      ball: { whiteness: 0, glow: 1, size: 1.3 },
+      halo: { glow: 1, opacity: 0.6, size: 1.35 },
+      trail: { glow: 1, opacity: 0.5 },
+      light: 2.2,
+      additive: false,
     },
     dust: { colour: '#3b3d4a', opacity: 0.22, additive: false },
     film: { grain: 0.028, vignette: 0.28, vignetteColour: '#c9c6bd', fringe: 0.0018 },

@@ -365,6 +365,110 @@ for (const { width, height } of [
   })
 }
 
+// The point, and the scene the reader can touch (design 5, 7.2, 11, #299). With reduced motion the
+// picture stands still between two frames, dust and grain too, so two pictures can be compared.
+
+/** At 1440 × 900: the closed Queen's body, and a stretch of sky that is empty also beside a card. */
+const ON_THE_QUEEN = { x: 944, y: 427 }
+const ON_NOTHING = { x: 500, y: 250 }
+/** Over the panel: the pointer is on no part of the picture, and no tip shows. */
+const OFF_THE_PICTURE = { x: 200, y: 740 }
+
+/** Opens a step at 1440 × 900 in the dark theme, with reduced motion, and waits for its picture. */
+async function openStill(page: Page, id: string, n: string): Promise<void> {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await keepTheme(page, 'dark')
+  await page.goto(`/how-it-works/${id}`)
+  await restsAt(page, n)
+}
+
+test('a click on the Queen opens her card, and a click on the empty space closes it', async ({
+  page,
+}) => {
+  const errors = errorsOf(page)
+  await openStill(page, 'model-arrive', '3.0')
+
+  await page.mouse.move(ON_THE_QUEEN.x, ON_THE_QUEEN.y)
+  await expect(page.getByRole('tooltip')).toHaveText('The model')
+  await page.mouse.click(ON_THE_QUEEN.x, ON_THE_QUEEN.y)
+  await expect(page.getByRole('dialog', { name: 'The model' })).toBeVisible()
+
+  await page.mouse.move(ON_NOTHING.x, ON_NOTHING.y)
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
+  await page.mouse.click(ON_NOTHING.x, ON_NOTHING.y)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'About this part' })).toBeFocused()
+  expect(errors).toEqual([])
+})
+
+test('a drag and the wheel change the picture, and the next step brings the framing back', async ({
+  page,
+}) => {
+  /** The picture right of the panel, without a tip in it. */
+  const shot = async () => {
+    await page.mouse.move(OFF_THE_PICTURE.x, OFF_THE_PICTURE.y)
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
+    return pixelsOf(page, { x: 560, y: 120, width: 640, height: 640 })
+  }
+  /** The share of pixels that differ clearly in green between two pictures. */
+  const changed = (one: number[], other: number[]) => {
+    const green = (rgb: number) => (rgb >> 8) & 0xff
+    const differ = one.filter((rgb, i) => Math.abs(green(rgb) - green(other[i] ?? 0)) > 12)
+    return differ.length / one.length
+  }
+  await openStill(page, 'model-tokens', '3.1')
+  const tokens = await shot()
+  await page.getByRole('button', { name: /^Previous/ }).click()
+  await restsAt(page, '3.0')
+  const closed = await shot()
+
+  await page.mouse.move(ON_THE_QUEEN.x, ON_THE_QUEEN.y)
+  await page.mouse.down()
+  await page.mouse.move(ON_THE_QUEEN.x + 200, ON_THE_QUEEN.y + 90, { steps: 4 })
+  await page.mouse.up()
+  await expect.poll(async () => changed(closed, await shot())).toBeGreaterThan(0.02)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const dragged = await shot()
+
+  await page.mouse.move(ON_THE_QUEEN.x, ON_THE_QUEEN.y)
+  await page.mouse.wheel(0, 400)
+  await expect.poll(async () => changed(dragged, await shot())).toBeGreaterThan(0.02)
+
+  await page.getByRole('button', { name: /^Next/ }).click()
+  await restsAt(page, '3.1')
+  expect(changed(tokens, await shot())).toBeLessThan(0.002)
+})
+
+for (const { from, n, place, where } of [
+  { from: 'setup-prompt', n: '2.4', place: { x: 798, y: 680 }, where: 'the gate at step 3.0' },
+  { from: 'model-writing', n: '3.3', place: { x: 944, y: 150 }, where: 'the crown at step 3.4' },
+]) {
+  test(`with reduced motion the point is at ${where} at once`, async ({ page }) => {
+    await openStill(page, from, n)
+    /** How many pixels around its place are as bright as only the point is. */
+    const bright = async () => {
+      const clip = { x: place.x - 15, y: place.y - 15, width: 30, height: 30 }
+      return (await pixelsOf(page, clip)).filter((rgb) => ((rgb >> 8) & 0xff) > 180).length
+    }
+    expect(await bright()).toBe(0)
+
+    // The scene's clock moves at most 0.1 s per frame, so in ten frames no movement could be over: the
+    // shortest way of the point takes 1.4 s (design 11.3).
+    const picture = await page.evaluate(async () => {
+      const next = [...document.querySelectorAll('button')].find((button) =>
+        button.textContent.includes('Next'),
+      )
+      next?.click()
+      for (let i = 0; i < 10; i++) await new Promise(requestAnimationFrame)
+      return document.querySelector('[data-how-it-works]')?.getAttribute('data-picture')
+    })
+
+    expect(picture).toBe('still')
+    expect(await bright()).toBeGreaterThan(60)
+  })
+}
+
 test('steps of other pieces show the empty space, without a label', async ({ page }) => {
   const errors = errorsOf(page)
   await page.setViewportSize({ width: 1440, height: 900 })

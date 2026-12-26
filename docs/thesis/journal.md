@@ -19,6 +19,29 @@ rules the standards review found broken.
 
 ---
 
+## 2026-12-26 — The point, and a scene the reader can touch (#299)
+
+**Built:** the point of light travels through the Queen from gate to crown and changes from blue to orange. The reader can
+click a part for its card, see its name under the pointer, turn the piece and come closer.
+
+**Why this way:** where the point is follows from the scene's clock alone, like everything else in the scene, so its way is
+tested as plain numbers and only the drawing needs a browser. Research design §34.13 has the choices.
+
+**Surprises / problems:**
+
+- **Reset did nothing on step 1.0.** The page asks the scene for a view only when the view changes, and there it does not.
+  That was invisible until the camera could be turned.
+- **The prototype's distance to the gate was wrong here.** The Bishop now stands a little in front of the Queen, so her gate
+  turned towards the reader and the point lay over it. Only the picture showed it.
+- **Reduced motion makes pictures comparable.** Dust, grain and drift stand still, so a browser test can say that the framing
+  after a drag and Next is the framing before, pixel by pixel.
+
+**AI-assisted development notes:** Claude Opus 5.6 built it test-first. The reviews are noted below.
+
+**Open questions:** the cards about the channel and the point cannot be opened by keyboard.
+
+---
+
 ## 2026-12-26 — The Queen opens (#298)
 
 **Built:** from step 3.1 the Queen's slices stand apart and the model's work shows in her gaps: 83 blue chips, the weights

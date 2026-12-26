@@ -58,6 +58,15 @@ export class QueenStations {
     }
   }
 
+  /** What a click can hit: each station opens its own card (design 7.2). */
+  get parts(): (readonly [THREE.Object3D, StationId])[] {
+    return [
+      [this.tokens.group, 'tokens'],
+      [this.weights.group, 'weights'],
+      [this.writing.group, 'writing'],
+    ]
+  }
+
   private get moving(): MovingNumber[] {
     return [
       this.stop,

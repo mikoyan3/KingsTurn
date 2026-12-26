@@ -475,6 +475,22 @@ export const CARDS: Readonly<Record<CardId, CardWords>> = {
     why: 'It makes games, models and AI setups comparable.',
     how: 'A judgement is stored with the engine’s name and settings and is never changed. Judging a game again adds a second one.',
   },
+  channel: {
+    eyebrow: 'Between the pieces',
+    title: 'A channel',
+    runs: 'Inside the game runner, or over HTTPS between KingsTurn and Microsoft Foundry.',
+    what: 'The way a text takes from one part of the system to the next.',
+    why: 'It shows the order in which things happen.',
+    how: 'The colour says who wrote the text: blue is text on its way to the model, orange is text the model wrote, green belongs to the referee.',
+  },
+  point: {
+    eyebrow: 'The point of light',
+    title: 'One decision',
+    runs: 'Wherever it is right now.',
+    what: 'The text of this one turn, followed from the board to the referee.',
+    why: 'Following one thing from start to finish is the simplest way to see how the parts work together.',
+    how: 'What it carries is always shown as real text in the panel on the left.',
+  },
 }
 
 /** The words around the real texts in "Technical details" (design 7.3). */
@@ -617,6 +633,12 @@ export const TECHNICAL = {
     settings: 'Settings',
     settingsOf: (nodes: string, memory: string, threads: string, lines: string) =>
       `${nodes} positions, ${memory} MB, ${threads} thread${threads === '1' ? '' : 's'}, ${lines} best lines`,
+  },
+  /** What each colour of the data means. */
+  channel: {
+    blue: 'text on its way to the model',
+    orange: 'text the model wrote',
+    green: 'the referee',
   },
 } as const
 

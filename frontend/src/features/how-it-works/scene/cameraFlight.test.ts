@@ -166,3 +166,90 @@ describe('the camera when motion is reduced during a flight', () => {
     expect(flight.ends).toBe(-Infinity)
   })
 })
+
+describe('the camera the reader turned', () => {
+  /** The camera at the Queen, dragged 200px to the left and 50px down and zoomed out at second 0. */
+  function turned(): CameraFlight {
+    const flight = restingAt('model')
+    flight.turn(-200, 50, 0)
+    flight.zoom(300, 0)
+    return flight
+  }
+
+  /** The camera's direction from its target, and its distance. */
+  function poseAt(flight: CameraFlight, clock: number) {
+    const camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, WINDOW.width / WINDOW.height)
+    return flight.place(camera, { ...MOMENT, clock })
+  }
+
+  it('turns 0.005 rad per pixel sideways and 0.004 up and down (design 5)', () => {
+    const before = poseAt(restingAt('model'), 0)
+
+    const after = poseAt(turned(), 0)
+
+    expect(after.azimuth - before.azimuth).toBeCloseTo(1, 6)
+    expect(after.polar - before.polar).toBeCloseTo(-0.2, 6)
+  })
+
+  it.each([
+    ['down', 9999, -0.75],
+    ['up', -9999, 0.45],
+  ])('stops turning %s at its limit', (_, pixels, limit) => {
+    const flight = restingAt('model')
+    const before = poseAt(flight, 0)
+
+    flight.turn(0, pixels, 0)
+
+    expect(poseAt(flight, 0).polar - before.polar).toBeCloseTo(limit, 6)
+  })
+
+  it.each([
+    ['closer', -9999, 0.55],
+    ['farther', 9999, 1.8],
+  ])('stops coming %s at its limit', (_, wheel, limit) => {
+    const flight = restingAt('model')
+    const before = poseAt(flight, 0)
+
+    flight.zoom(wheel, 0)
+
+    expect(poseAt(flight, 0).distance / before.distance).toBeCloseTo(limit, 6)
+  })
+
+  it('stays turned while the step stays', () => {
+    const flight = turned()
+
+    expect(positionAt(flight, 30).distanceTo(positionAt(flight, 0))).toBeCloseTo(0, 6)
+    expect(flight.ends).toBeLessThanOrEqual(0)
+  })
+
+  it('eases back to the next step’s own framing, without a jump', () => {
+    const flight = turned()
+    const before = positionAt(flight, 1)
+
+    flight.flyTo(FRAMINGS.tokens(), 'open', 1)
+
+    expect(positionAt(flight, 1).distanceTo(before)).toBeCloseTo(0, 6)
+    expect(flight.ends).toBeCloseTo(3.8, 6)
+    const there = positionAt(new CameraFlight(FRAMINGS.tokens()), 0)
+    expect(positionAt(flight, 3.8).distanceTo(there)).toBeCloseTo(0, 6)
+  })
+
+  it('eases back when it is turned during a flight and Next keeps the framing', () => {
+    const flight = onItsWay()
+    positionAt(flight, 2)
+    flight.turn(100, 0, 2)
+
+    flight.flyTo(FRAMINGS.closed('model'), 'station', 2)
+
+    const there = positionAt(restingAt('model'), 0)
+    expect(positionAt(flight, flight.ends).distanceTo(there)).toBeCloseTo(0, 6)
+  })
+
+  it('is straight at once when a step is shown at once', () => {
+    const flight = turned()
+
+    flight.flyTo(FRAMINGS.closed('model'), 'jump', 1)
+
+    expect(positionAt(flight, 1).distanceTo(positionAt(restingAt('model'), 0))).toBeCloseTo(0, 6)
+  })
+})

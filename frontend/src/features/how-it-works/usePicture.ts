@@ -1,5 +1,12 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
-import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type RefObject,
+} from 'react'
 import { exampleTokens, exampleTurn } from './facts'
 import { freeArea } from './fit.ts'
 import { loadScene } from './loadScene.ts'
@@ -9,7 +16,7 @@ import {
   type Insets,
   type SceneView,
 } from './sceneContract.ts'
-import type { How, StepId } from './tour.ts'
+import type { CardId, How, StepId } from './tour.ts'
 import { SCENE_WORDS } from './words.ts'
 import type { Theme } from '@/shared/lib/theme.ts'
 import { useMediaQuery } from '@/shared/lib/useMediaQuery.ts'
@@ -34,8 +41,14 @@ interface Wanted {
   /** Whether the reader looks inside the piece of the step (design 5). */
   inside: boolean
   how: How
+  /** How many times the reader pressed Reset: each shows the view anew, with a straight camera. */
+  resets: number
   cardOpen: boolean
   reducedMotion: boolean
+  /** The reader clicked a part of the picture, or nothing. */
+  onPick: (card: CardId | null) => void
+  /** The pointer is over a part of the picture, at this place in the window, or over none. */
+  onHover: (card: CardId | null, x: number, y: number) => void
 }
 
 interface Picture {
@@ -60,7 +73,16 @@ interface Picture {
  * or the page is left. A failed load or scene gives the text-only page for good. It stays one hook
  * because its effects share the scene and the view it last rested at.
  */
-export function usePicture({ step, inside, how, cardOpen, reducedMotion }: Wanted): Picture {
+export function usePicture({
+  step,
+  inside,
+  how,
+  resets,
+  cardOpen,
+  reducedMotion,
+  onPick,
+  onHover,
+}: Wanted): Picture {
   const fits = useMediaQuery(PICTURE_QUERY)
   const theme = useShownTheme()
   const [failure, setFailure] = useState<'noWebgl' | 'lost' | null>(null)
@@ -80,6 +102,10 @@ export function usePicture({ step, inside, how, cardOpen, reducedMotion }: Wante
   useEffect(() => {
     start.current = { theme, reducedMotion, cardOpen }
   }, [theme, reducedMotion, cardOpen])
+
+  // What the scene calls back lives as long as the scene; these reach the page as it is by then.
+  const pick = useEffectEvent(onPick)
+  const hover = useEffectEvent(onHover)
 
   useEffect(() => {
     const into = host.current
@@ -118,9 +144,13 @@ export function usePicture({ step, inside, how, cardOpen, reducedMotion }: Wante
             reducedMotion: start.current.reducedMotion,
             insets: insetsFor(start.current.cardOpen),
             on: {
-              pick: () => {},
+              pick: (card) => {
+                pick(card)
+              },
               enter: () => {},
-              hover: () => {},
+              hover: (card, x, y) => {
+                hover(card, x, y)
+              },
               written: setReported,
               rest: (view) => {
                 setRested({ scene, view })
@@ -149,25 +179,27 @@ export function usePicture({ step, inside, how, cardOpen, reducedMotion }: Wante
       made?.dispose()
       canvas.remove()
       setScene(null)
+      hover(null, 0, 0)
     }
   }, [canDraw])
 
   // The view: the first one a scene shows is at once, then as the reader got there; with reduced
   // motion every view appears at once (design 11.4).
-  const shownTo = useRef<{ scene: HowItWorksScene; view: SceneView } | null>(null)
+  const shownTo = useRef<{ scene: HowItWorksScene; view: SceneView; resets: number } | null>(null)
   useEffect(() => {
     if (scene === null) return
-    const before = shownTo.current?.scene === scene ? shownTo.current.view : null
+    const shown = shownTo.current?.scene === scene ? shownTo.current : null
+    const before = shown?.view ?? null
     const view: SceneView = { step, mode }
-    if (before !== null && sameView(before, view)) return
-    shownTo.current = { scene, view }
+    if (shown !== null && sameView(shown.view, view) && shown.resets === resets) return
+    shownTo.current = { scene, view, resets }
     // A rest from before this show says nothing about it: the picture is moving until the scene
     // rests again, also on a view it rested at before.
     setRested(null)
     // So does what was written before, once the step changes.
     if (before !== null && before.step !== step) setReported(null)
     scene.show(view, before === null || reducedMotion ? 'jump' : how)
-  }, [scene, step, mode, how, reducedMotion])
+  }, [scene, step, mode, how, resets, reducedMotion])
 
   // The theme changes the scene in place: the step and an open card stay (design 5).
   useEffect(() => {
