@@ -9,6 +9,8 @@ import json
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 
+from mcp.server.mcpserver import MCPServer
+
 from fakes import (
     FakeModelClient,
     Reply,
@@ -16,7 +18,7 @@ from fakes import (
     submit_move,
     unavailable_after,
 )
-from kingsturn.adapters.mcp.server import McpToolServer
+from kingsturn.adapters.mcp.server import McpToolServer, Report
 from kingsturn.application.ports.model_client import (
     ModelRequestRejected,
     ProviderUnavailable,
@@ -190,6 +192,25 @@ def test_a_long_internal_error_message_is_stored_bounded() -> None:
     [event] = turn.infrastructure_events
     assert event.message == (
         "RuntimeError: " + "x" * 500 + " … [truncated: 5000 characters in all]"
+    )
+
+
+def serve_crashing_submit_move(server: MCPServer, _: TurnTools, __: Report) -> None:
+    @server.tool(name="submit_move", description="Crashes on every move.")
+    def submit_move(move: str) -> str:
+        raise ValueError(f"cannot read {move}")
+
+
+def test_a_tool_that_crashes_aborts_the_turn_and_is_not_the_models_malformed_call() -> None:
+    server = McpToolServer({"submit_move": serve_crashing_submit_move})
+
+    turn = play(FakeModelClient([submit_move("e4")]), tool_server=server)
+
+    assert (turn.outcome, turn.malformed_tool_calls) == (TurnOutcome.ABORTED, 0)
+    [event] = turn.infrastructure_events
+    assert event.kind == InfrastructureEventKind.INTERNAL_ERROR
+    assert event.message.startswith(
+        "RuntimeError: The Tool submit_move failed although its arguments fit"
     )
 
 

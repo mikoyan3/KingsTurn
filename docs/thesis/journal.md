@@ -33,7 +33,9 @@ to change the text, and afterwards no library can. The reasons and what was reje
 - **A crash inside a Tool counted against the Model.** The server reports a crash and a wrong argument in the same way, so
   both became a Malformed tool call. A crash now aborts the Game, as any other fault of KingsTurn does.
 
-**AI-assisted development notes:** Claude Opus 5.6 built it test-first; the new tests pass under both SDK versions.
+**AI-assisted development notes:** Claude Opus 5.6 built it test-first; the new tests pass under both SDK versions. The
+standards review found no MUST rule broken. The bug review found a test elsewhere that still expected Pydantic's words, and the
+spec review a version rule of the `text` protocol that the change had not answered.
 
 **Open questions:** whether the deployed database holds Games with the old text. `experiments.md` has the query.
 

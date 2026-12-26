@@ -1,7 +1,7 @@
 """Which tool calls never reach a Tool, tested at the ``run_tool_call`` seam (#101).
 
-A scripted session stands for the Tools of the Turn, so each test sees whether anything ran. The
-last test uses the real MCP server: every call it refuses must be one KingsTurn can explain (#390).
+A scripted session stands for the Tools of the Turn, so each test sees whether anything ran. One
+test uses the real MCP server: KingsTurn must be able to explain every call it refuses (#390).
 """
 
 import asyncio
@@ -120,10 +120,13 @@ def test_every_value_the_mcp_server_refuses_is_explained_for_every_argument(
     async def outcomes() -> list[tuple[str, str, ToolCallOutcome]]:
         async with McpToolServer().open(BoardTurnTools(chess.Board()), TOOL_ORDER) as session:
             return [
-                (tool.name, argument, await run_tool_call(session, tool.name, arguments))
+                (
+                    tool.name,
+                    argument,
+                    await run_tool_call(session, tool.name, json.dumps({argument: value})),
+                )
                 for tool in session.functions
                 for argument in cast(JsonObject, tool.parameters["properties"])
-                for arguments in [json.dumps({argument: value})]
             ]
 
     called = asyncio.run(outcomes())

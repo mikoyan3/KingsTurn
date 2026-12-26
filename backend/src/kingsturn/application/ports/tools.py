@@ -78,7 +78,8 @@ class ToolSession(Protocol):
         ...
 
     async def call(self, name: str, arguments: JsonObject) -> ToolCallOutcome | ServerRefusal:
-        """Run one Tool and return its outcome, or the refusal if the server refused the call."""
+        """Run one Tool and return its outcome, or a ``ServerRefusal`` if the server refused the
+        call or the Tool crashed."""
         ...
 
 

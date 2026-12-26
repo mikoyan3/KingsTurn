@@ -37,7 +37,7 @@ from kingsturn.domain.sides import side_name
 
 MALFORMED = "Malformed tool call: "
 MAX_SENT_CHARS = 200
-"""How much of the arguments that did not fit the Model is shown again."""
+"""How many characters of refused arguments are shown back to the Model."""
 NOTE_SHOWN = "It will be shown in your next turn message."
 
 
@@ -62,7 +62,8 @@ async def run_tool_call(session: ToolSession, name: str, raw_arguments: str) -> 
         misfits = _misfits(offered[name], arguments)
         if not misfits:
             raise RuntimeError(
-                f"The Tool server refused {name} although its arguments fit: {outcome.content}"
+                f"The Tool {name} failed although its arguments fit (the log has the cause): "
+                f"{outcome.content}"
             )
         return _malformed(
             f"the arguments do not fit {name}: {'; '.join(misfits)}. You sent {_sent(arguments)}."

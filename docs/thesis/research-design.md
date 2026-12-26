@@ -2653,8 +2653,11 @@ KingsTurn then says why, from the schema the Model was offered and the arguments
   one belonged to two libraries: Pydantic wrote the reason, with its own version number in a link.
 - **It costs nothing now.** The text changes once, and the thesis cites no Experiment yet. Later, the same change would
   separate the Games before it from those after.
-- **The new text is better for the Model:** one sentence in place of four lines with the name of an internal class and a
+- **The new text is better for the Model:** two short sentences in place of four lines with the name of an internal class and a
   link that no Agent can open. It keeps what 2.4 dropped, which is what the Model sent.
+
+**No version changes.** The Tool set version covers what a Tool returns, and here no Tool ran. The `text` protocol's version
+covers its block and its parser, and neither changed. The date in `experiments.md` separates old Games from new ones.
 
 **Rejected:**
 
