@@ -23,10 +23,14 @@ export const PLACES: Readonly<Record<WholeId, Place>> = {
   referee: { x: 13.5, z: 2, height: 6.62 },
 }
 
-/** From one piece towards another, on the floor: where a channel comes from (design 8.3). */
-export function directionTo(whole: WholeId, other: WholeId): Direction {
-  return { x: PLACES[other].x - PLACES[whole].x, z: PLACES[other].z - PLACES[whole].z }
+/** Where an entry gate of a piece faces, on the floor: another piece, or a direction (design 8.3). */
+export function gateDirection(whole: WholeId, from: WholeId | Direction): Direction {
+  if (typeof from !== 'string') return from
+  return { x: PLACES[from].x - PLACES[whole].x, z: PLACES[from].z - PLACES[whole].z }
 }
+
+/** How far in front of its piece's axis a plate stands (design 12.1). */
+export const PLATE_FRONT = 2.1
 
 export interface Framing {
   /** The point the camera looks at, in the world. */
@@ -62,6 +66,17 @@ export const FRAMINGS = {
       polar: 1.6,
     }
   },
+  /** A station with a plate, in gap `gap`, counted from 0: straight at the plate's middle. */
+  plate(whole: WholeId, gap: number): Framing {
+    const { x, z } = PLACES[whole]
+    const shape = SHAPES[whole]
+    return {
+      target: { x, y: shape === undefined ? 0 : gapMiddle(shape, gap, 1), z: z + PLATE_FRONT },
+      box: { width: 4.07, height: 2.8 },
+      azimuth: 0,
+      polar: 1.5,
+    }
+  },
   /** Step 3.1: the ribbon of the turn message's tokens, in the Queen's first gap. */
   tokens(): Framing {
     const view = { box: { width: 5.4, height: 3.9 }, azimuth: -0.18, polar: 1.47 }
@@ -94,4 +109,4 @@ export const FRAMINGS = {
       polar: 1.36,
     }
   },
-} as const satisfies Readonly<Record<string, (whole: WholeId) => Framing>>
+} as const satisfies Readonly<Record<string, (whole: WholeId, gap: number) => Framing>>

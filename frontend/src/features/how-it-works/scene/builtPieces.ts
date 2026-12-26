@@ -4,7 +4,7 @@
 import * as THREE from 'three'
 import { cardOfWhole, WHOLE_IDS, type CardId, type WholeId } from '../tour.ts'
 import type { Look } from './colours.ts'
-import { directionTo, PLACES } from './framings.ts'
+import { gateDirection, PLACES } from './framings.ts'
 import { filmEase, MovingNumber } from './motion.ts'
 import { finishesFirst, TIMES, type Movement } from './movement.ts'
 import { Piece } from './piece.ts'
@@ -27,14 +27,13 @@ export class BuiltPieces {
   /** The colour between the two as it was last drawn, for the light in the gaps and the point. */
   readonly stepColour = new THREE.Color()
 
-  /** Builds the pieces that have a shape, only the Queen so far. None is drawn until shown. */
+  /** Builds the pieces that have a shape. None is drawn until shown. */
   constructor(scene: THREE.Scene) {
     for (const whole of WHOLE_IDS) {
       const shape = SHAPES[whole]
       if (shape === undefined) continue
       const place = PLACES[whole]
-      // Each entry gate faces the piece its channel comes from (design 8.3).
-      const entries = shape.entriesFrom.map((from) => directionTo(whole, from))
+      const entries = shape.entriesFrom.map((from) => gateDirection(whole, from))
       const piece = new Piece({ shape, entries })
       piece.group.position.set(place.x, 0, place.z)
       piece.setOpacity(0)

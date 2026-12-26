@@ -7,6 +7,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- The "How it works" picture begins where its story does (#300, design 6.2, 8, 10.2, 12, research design §34.14): the Pawn
+  stands at step 1.0 with the point at its gate, opens, and shows the board, the one line of text and the turn message on
+  three plates whose parts appear one after another. A click on a plate opens its card, and "Look inside" shows all three.
+
 - The "How it works" cards about the point and a channel can be opened by keyboard and in the text-only layout (#399, design
   4.1, 4.3): the panel's heading "The point carries" opens the point's card, which has a button to the channel's.
 

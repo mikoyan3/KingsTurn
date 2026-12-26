@@ -80,6 +80,17 @@ describe('"Look inside"', () => {
     expect(lastShown(scene)).toEqual(['model-weights', 'step', 'settle'])
   })
 
+  it('opens the Pawn, whose plates carry their own titles', async () => {
+    const { user, scene, options } = await openWithScene('/how-it-works/position-board')
+
+    await user.click(lookInside())
+
+    expect(lastShown(scene)).toEqual(['position-board', 'inside', 'settle'])
+    expect(options.words.plates.message.title).toBe('The turn message')
+    // No small pills beside them (design 4.5).
+    expect(screen.queryAllByRole('button', { name: /^1\.\d / })).toHaveLength(0)
+  })
+
   it('ends when the reader goes to another step', async () => {
     const { user, scene } = await openWithScene('/how-it-works/model-tokens')
     await user.click(lookInside())

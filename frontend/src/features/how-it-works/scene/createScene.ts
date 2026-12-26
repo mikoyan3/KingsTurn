@@ -1,12 +1,12 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The scene (design 17.2): everything three.js, behind the one interface the page knows. It draws
 // the space (sky, ground, dust, light and film in both themes) and the pieces that are built so far:
-// the Queen, closed and open with the work in her gaps. A step whose piece is not built yet shows the
+// the Pawn and the Queen, closed and open with the work in their gaps. A step whose piece is not built yet shows the
 // empty space, framed where its piece will stand, so the page can grow piece by piece. The camera
 // frames the box of each view by the fit rule of design 10.1, in the free area the page gives it.
 // This module owns the renderer, the scene's clock, the frame loop and the window's listeners; what a
 // view shows (`views.ts`), the times of a movement (`movement.ts`), the camera's path, the built
-// pieces, the Queen's stations, the point, the labels and what the reader does on the picture
+// pieces, the plates, the Queen's stations, the point, the labels and what the reader does on the picture
 // (`touch.ts`) each have a module of their own. What is left stays one file, because all of it reads
 // and changes the same clock.
 import * as THREE from 'three'
@@ -28,9 +28,11 @@ import { LightPoint } from './lightPoint.ts'
 import { between, ends, filmEase, progress, type Tween } from './motion.ts'
 import { movementOf } from './movement.ts'
 import { partAt, type Parts } from './picking.ts'
+import { Plates } from './plates.ts'
 import { PointWay } from './pointWay.ts'
 import { QueenStations } from './queenStations.ts'
 import { Space } from './space.ts'
+import { stationHeight } from './stations.ts'
 import { Touch } from './touch.ts'
 import { restingOf } from './views.ts'
 
@@ -102,11 +104,18 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
   const pieces = new BuiltPieces(scene)
   let look = LOOKS[options.theme]
   const stations = new QueenStations(scene, options, look)
+  const plates = new Plates(scene, options, look)
+  let quality = options.quality
   const labels = new Labels(options.labels)
   const point = new LightPoint(scene, look, renderer.getPixelRatio())
   const pointWay = new PointWay()
   /** What a click can hit, each with the card it opens (design 7.2). */
-  const parts: Parts = new Map([...pieces.parts, ...stations.parts, [point.hit, 'point']])
+  const parts: Parts = new Map([
+    ...pieces.parts,
+    ...stations.parts,
+    ...plates.parts,
+    [point.hit, 'point'],
+  ])
 
   let reducedMotion = options.reducedMotion
   /** The scene's clock in seconds; it stands still under reduced motion and in a hidden tab. */
@@ -166,6 +175,8 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
     dirty = true
   }
   applyLook()
+  plates.prepare()
+  film.render(0)
 
   /** The free area at this moment: it eases over as a card opens or closes. */
   function insetsAt(seconds: number): Insets {
@@ -181,7 +192,8 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
 
   /** Whether anything is still on its way at `seconds`. */
   function busy(seconds: number): boolean {
-    return seconds < Math.max(flight.ends, ends(insets), pieces.ends, stations.ends, pointWay.ends)
+    const movers = [flight, pieces, stations, plates, pointWay]
+    return seconds < Math.max(ends(insets), ...movers.map((mover) => mover.ends))
   }
 
   /** Step 3.3: tells the page how much of the answer is written, so that it writes along. */
@@ -201,8 +213,9 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
     if (piece !== null) space.setPiece(piece.x, piece.z, piece.opacity)
     const queenOpenness = pieces.opennessOf('model', clock)
     stations.draw(clock, queenOpenness, { reducedMotion })
+    plates.draw(clock, (whole) => pieces.opennessOf(whole, clock))
     point.draw({
-      trail: pointWay.trailAt(clock, (seconds) => pieces.opennessOf('model', seconds)),
+      trail: pointWay.trailAt(clock, (seconds, whole) => pieces.opennessOf(whole, seconds)),
       presence: pointWay.presenceAt(clock),
       colour: pieces.stepColour,
       clock,
@@ -213,7 +226,7 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
     labels.place(camera, size, {
       opacityOf: (whole) => pieces.opacityOf(whole, clock),
       opennessOf: (whole) => pieces.opennessOf(whole, clock),
-      heightOf: (station) => stations.heightOf(station, queenOpenness),
+      heightOf: (station) => stationHeight('model', station, queenOpenness),
     })
     space.setTime(reducedMotion ? 0 : clock)
     film.render(reducedMotion ? 0 : clock)
@@ -279,12 +292,18 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
     schedule()
   }
 
-  // Fonts arrive late (design 22): the labels are measured and the stations drawn again once they are
+  /** Draws every word in the scene again: another theme or quality, or the fonts have arrived. */
+  function redrawWords(): void {
+    stations.redraw(look)
+    plates.redraw(look, quality)
+  }
+
+  // Fonts arrive late (design 22): the labels are measured and the words drawn again once they are
   // there.
   void document.fonts.ready.then(() => {
     if (disposed) return
     labels.remeasure()
-    stations.redraw(look)
+    redrawWords()
     dirty = true
     schedule()
   })
@@ -303,6 +322,7 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
       flight.flyTo(resting.framing, movement, clock)
       pieces.show(resting, movement, clock)
       stations.show(resting, movement, clock)
+      plates.show(resting, movement, clock)
       pointWay.show(resting, movement, clock)
       touch.leavePart()
       dirty = true
@@ -318,11 +338,15 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
       if (look === LOOKS[theme]) return
       look = LOOKS[theme]
       applyLook()
-      stations.redraw(look)
+      redrawWords()
       schedule()
     },
-    setQuality() {
-      // The lighter mode comes with its own ticket (design 14.1).
+    setQuality(next) {
+      // Only the plates have a lighter form yet; the rest comes with its own ticket (design 14.1).
+      quality = next
+      plates.redraw(look, quality)
+      dirty = true
+      schedule()
     },
     setReducedMotion(reduced) {
       reducedMotion = reduced
@@ -331,6 +355,7 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
         flight.finish()
         pieces.finish()
         stations.finish()
+        plates.finish()
         pointWay.finish()
         insets = { ...insets, duration: 0 }
       }
@@ -368,6 +393,7 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
       space.dispose()
       pieces.dispose()
       stations.dispose()
+      plates.dispose()
       point.dispose()
       scene.traverse((object) => {
         if (object instanceof THREE.Mesh || object instanceof THREE.Points) disposeDrawn(object)

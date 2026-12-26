@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { nth } from '@/shared/lib/nth.ts'
 import { exampleTokens, exampleTurn, type ExampleTokens, type ExampleTurn } from './facts'
-import { CARDS, STEP_WORDS, TECHNICAL, UI } from './words.ts'
+import { CARDS, SCENE_WORDS, STEP_WORDS, TECHNICAL, UI } from './words.ts'
 
 // Design 16.4: every number typed in the words is compared with the facts. When the facts change,
 // the failure names the text to edit and what it should say.
@@ -60,6 +60,7 @@ function checks(turn: ExampleTurn, tokens: ExampleTokens): [string, string, stri
   const tools = setup.tools.length
   const looking = setup.tools.filter(({ name }) => name !== 'submit_move').length
   const blanks = position.template.match(/\{\w+\}/g)?.length ?? 0
+  const enPassant = nth(position.fen.split(' '), 3)
   const sentences = setup.instructions.split(/(?<=\.)\s+/).length
   /** The number of legal moves a tool's answer lists. */
   const listed = (result: string) => Number(/\((\d+)\)/.exec(result)?.[1])
@@ -107,6 +108,21 @@ function checks(turn: ExampleTurn, tokens: ExampleTokens): [string, string, stri
       'words.ts STEP_WORDS["position-fen"].changed',
       STEP_WORDS['position-fen'].changed,
       [`${String(position.fen.length)} characters`],
+    ],
+    [
+      'words.ts SCENE_WORDS.plates.board.toMove',
+      SCENE_WORDS.plates.board.toMove,
+      [`${position.sideToMove} to move`],
+    ],
+    [
+      'words.ts SCENE_WORDS.plates.fen.fields',
+      SCENE_WORDS.plates.fen.fields.join('; '),
+      [`${position.sideToMove} to move`, enPassant === '-' ? 'no en passant' : `en passant`],
+    ],
+    [
+      'words.ts SCENE_WORDS.plates.message.note',
+      SCENE_WORDS.plates.message.note,
+      [`${nth(NUMBER_WORDS, blanks)} blanks`],
     ],
     ['words.ts CARDS.fen.why', CARDS.fen.why, [`${String(position.fen.length)} characters`]],
     [

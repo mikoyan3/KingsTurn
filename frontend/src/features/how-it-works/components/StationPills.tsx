@@ -1,12 +1,12 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 import { useLayoutEffect, useRef, type ReactElement, type RefObject } from 'react'
 import { cn } from '@/shared/lib/utils.ts'
-import { STATION_IDS } from '../sceneContract.ts'
+import { QUEEN_STATION_IDS } from '../sceneContract.ts'
 import { STEPS, type CardId, type Step } from '../tour.ts'
 import { STEP_WORDS } from '../words.ts'
 
 /** The first step at each of the Queen's stations: the one with the station's card (design 6.4). */
-const STATION_STEPS = STATION_IDS.map((station) =>
+const STATION_STEPS = QUEEN_STATION_IDS.map((station) =>
   STEPS.find(({ card }) => card === station),
 ).filter((step) => step !== undefined)
 

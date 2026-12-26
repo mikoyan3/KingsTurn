@@ -74,6 +74,16 @@ export interface Look {
   film: { grain: number; vignette: number; vignetteColour: string; fringe: number }
 }
 
+/** The board on a plate, the same in both themes: the app's own squares, and the pieces on them. */
+export const BOARD = {
+  light: '#aab4ea',
+  dark: '#4c5aa8',
+  white: '#ffffff',
+  black: '#141833',
+  /** The thin edge of a black piece; a white one has the black. */
+  blackEdge: '#e8ebf7',
+}
+
 export interface ChipLook {
   fill: string
   edge: string

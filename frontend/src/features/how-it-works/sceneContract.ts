@@ -22,12 +22,18 @@ export interface SceneView {
 }
 
 /**
- * The work shown in the gaps of an opened piece: so far the Queen's three (design 12.2), each named
- * as the card that explains it. A label element in the scene's layer names its station with
- * `data-station`, as `data-whole` names a piece.
+ * The Queen's three stations (design 12.2), each named as the card that explains it. They have small
+ * pills beside them: a label element in the scene's layer names its station with `data-station`, as
+ * `data-whole` names a piece.
  */
-export const STATION_IDS = ['tokens', 'weights', 'writing'] as const
-export type StationId = (typeof STATION_IDS)[number]
+export const QUEEN_STATION_IDS = ['tokens', 'weights', 'writing'] as const
+export type QueenStationId = (typeof QUEEN_STATION_IDS)[number]
+
+/** Every other station is a plate, which carries its own title (design 12.3). */
+export type PlateId = keyof SceneWords['plates']
+
+/** The work shown in the gaps of an opened piece. */
+export type StationId = QueenStationId | PlateId
 
 type Quality = 'full' | 'light'
 
@@ -47,6 +53,13 @@ export interface SceneWords {
     result: PlateWords
     /** The line under the three plates, and the muted one below it. */
     footer: PlateWords
+  }
+  /** The plates (design 12.3). Real texts on them come from the facts. */
+  plates: {
+    board: PlateWords & { movesLabel: string; toMove: string; foot: string }
+    /** `fields`: what the five parts of the FEN after the pieces mean, in their order. */
+    fen: PlateWords & { fields: readonly [string, string, string, string, string] }
+    message: PlateWords & { foot: string }
   }
 }
 

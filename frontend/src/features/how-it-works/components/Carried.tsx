@@ -1,6 +1,7 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react'
 import { exampleTokens, exampleTurn, type ExampleTurn } from '../facts'
+import { messageParts } from '../positionTexts.ts'
 import type { Colour, StepId } from '../tour.ts'
 import { formatNumber } from '@/shared/lib/format.ts'
 import { toolName } from '@/shared/lib/toolNames.ts'
@@ -390,19 +391,10 @@ function GameEnd({ animate }: Readonly<{ animate: boolean }>): ReactElement {
 
 /** The turn message as the template made it: the four filled blanks in bold (design 6.2). */
 function FilledTemplate(): ReactElement {
-  const { position } = exampleTurn
-  const values: Readonly<Record<string, string>> = {
-    fen: position.fen,
-    side_to_move: position.sideToMove,
-    move_number: String(position.moveNumber),
-    opponent_last_move: position.opponentLastMove,
-  }
-  const parts: ReactNode[] = position.template.split(/(\{\w+\})/).map((part, index) => {
-    const blank = /^\{(\w+)\}$/.exec(part)?.[1]
-    const value = blank === undefined ? undefined : values[blank]
+  const parts: ReactNode[] = messageParts(exampleTurn.position).map(({ text, isBlank }, index) =>
     // The template never changes order, so a part's place is its key.
-    return value === undefined ? part : <strong key={index}>{value}</strong>
-  })
+    isBlank ? <strong key={index}>{text}</strong> : text,
+  )
   return <>{parts}</>
 }
 

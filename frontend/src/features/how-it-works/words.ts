@@ -644,6 +644,31 @@ export const TECHNICAL = {
 
 /** The words the scene draws on its plates and stations (design 12). */
 export const SCENE_WORDS: SceneWords = {
+  plates: {
+    board: {
+      title: 'The board',
+      note: 'as the game runner holds it',
+      movesLabel: 'Moves so far',
+      toMove: 'White to move',
+      foot: 'The model never sees this board. It gets text only.',
+    },
+    fen: {
+      title: 'The board as one line of text',
+      note: 'rank by rank, from Black’s side down',
+      fields: [
+        'White to move',
+        'who may still castle',
+        'no en passant',
+        'moves since a capture or pawn move',
+        'move number',
+      ],
+    },
+    message: {
+      title: 'The turn message',
+      note: 'a template with four blanks, filled in',
+      foot: 'Another AI setup may say the same thing in other words.',
+    },
+  },
   weights: {
     numbers: { title: 'Token numbers', note: 'the last 6 tokens, 8 numbers each' },
     weights: {

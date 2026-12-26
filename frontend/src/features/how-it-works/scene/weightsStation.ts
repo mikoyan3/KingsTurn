@@ -8,6 +8,7 @@ import type { SceneWords } from '../sceneContract.ts'
 import { shownToken } from '../shownToken.ts'
 import type { Look } from './colours.ts'
 import { LEAST_PRESENCE } from './motion.ts'
+import { drawFrame, EDGE } from './plateDrawing.ts'
 import { drawnTexture, HEADING, SANS } from './textures.ts'
 import { setNumber, setTexture } from './uniforms.ts'
 import { CELLS, COLUMNS, ROWS, weighingAt } from './weighing.ts'
@@ -40,11 +41,8 @@ const CANVAS = {
   token: { width: 132, space: 14, font: `600 40px ${SANS}` },
   gridTop: 190,
   gridBottom: 24,
-  corner: 34,
+  corner: 31,
 }
-/** The thin edge of every plate, in canvas pixels. */
-const EDGE = 3
-
 /** What a plate shows, as the shader knows it. */
 const KIND = { numbers: 0, weights: 1, result: 2 }
 /** Keeps the shades of the weights apart from those of the tokens' numbers. */
@@ -307,7 +305,7 @@ export class WeightsStation {
     const { plate } = this.look
     const canvas = canvasOf(size)
     return this.drawn(canvas, (context) => {
-      frame(context, canvas, CANVAS.corner, this.look)
+      drawFrame({ context, look: this.look }, canvas, CANVAS.corner)
       context.fillStyle = plate.text
       context.font = CANVAS.title.font
       context.fillText(words.title, CANVAS.margin, CANVAS.title.y)
@@ -339,7 +337,7 @@ export class WeightsStation {
   private blankTexture(size: PlateSize): THREE.Texture {
     const canvas = canvasOf(size)
     return this.drawn(canvas, (context) => {
-      frame(context, canvas, CANVAS.corner, this.look)
+      drawFrame({ context, look: this.look }, canvas, CANVAS.corner)
     })
   }
 
@@ -360,7 +358,7 @@ export class WeightsStation {
     const { width } = FOOTER_CANVAS
     const height = Math.round((width * FOOTER.height) / FOOTER.width)
     return this.drawn({ width, height }, (context) => {
-      frame(context, { width, height }, height / 2, this.look)
+      drawFrame({ context, look: this.look }, { width, height }, height / 2 - EDGE)
       context.textAlign = 'center'
       context.textBaseline = 'middle'
       context.fillStyle = plate.text
@@ -382,20 +380,4 @@ interface PlateSize {
 /** The canvas of a plate: always equally wide, so its words are equally large on their plate. */
 function canvasOf({ width, height }: PlateSize): PlateSize {
   return { width: CANVAS.width, height: Math.round((CANVAS.width * height) / width) }
-}
-
-/** A solid plate with a thin edge. */
-function frame(
-  context: CanvasRenderingContext2D,
-  { width, height }: PlateSize,
-  corner: number,
-  { plate }: Look,
-): void {
-  context.beginPath()
-  context.roundRect(EDGE, EDGE, width - 2 * EDGE, height - 2 * EDGE, corner - EDGE)
-  context.fillStyle = plate.fill
-  context.fill()
-  context.lineWidth = EDGE
-  context.strokeStyle = plate.edge
-  context.stroke()
 }

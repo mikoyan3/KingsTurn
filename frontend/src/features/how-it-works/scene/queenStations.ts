@@ -3,12 +3,13 @@
 // the answer written token by token. This module says which of them show and how far each has got;
 // the ribbons and the weights station draw themselves.
 import type * as THREE from 'three'
-import { STATION_IDS, type SceneOptions, type StationId } from '../sceneContract.ts'
+import { QUEEN_STATION_IDS, type QueenStationId, type SceneOptions } from '../sceneContract.ts'
 import type { Look } from './colours.ts'
 import { PLACES } from './framings.ts'
 import { MovingNumber } from './motion.ts'
-import { finishesFirst, STATION_WORK, TIMES, travels, type Movement } from './movement.ts'
-import { gapMiddle, QUEEN } from './profiles.ts'
+import { finishesFirst, STATION_WORK, TIMES, type Movement } from './movement.ts'
+import { StationProgress } from './stationProgress.ts'
+import { stationHeight } from './stations.ts'
 import { TokenRibbon } from './tokenRibbon.ts'
 import type { Resting } from './views.ts'
 import { WeightsStation } from './weightsStation.ts'
@@ -20,22 +21,14 @@ const WRITING = { rowLength: 3.7, chipHeight: 0.21, rowSpace: 0.08, turn: 0.24 }
 /** What the stations show: from the page's facts and words. */
 type Shown = Pick<SceneOptions, 'facts' | 'tokens' | 'words'>
 
-/** How visible a station is and how much of its work is done, both from 0 to 1. */
-interface Progress {
-  presence: MovingNumber
-  work: MovingNumber
-}
-
 export class QueenStations {
-  private readonly progress: Readonly<Record<StationId, Progress>> = {
-    tokens: { presence: new MovingNumber(0), work: new MovingNumber(1) },
-    weights: { presence: new MovingNumber(0), work: new MovingNumber(1) },
-    writing: { presence: new MovingNumber(0), work: new MovingNumber(1) },
+  private readonly progress: Readonly<Record<QueenStationId, StationProgress>> = {
+    tokens: new StationProgress(),
+    weights: new StationProgress(),
+    writing: new StationProgress(),
   }
   /** The hollow chip of the stop sequence. */
   private readonly stop = new MovingNumber(0)
-  /** When the answer last started to be written, on the scene's clock. */
-  private writesFrom = -Infinity
   private readonly answerLength: number
   private readonly tokens: TokenRibbon
   private readonly weights: WeightsStation
@@ -59,7 +52,7 @@ export class QueenStations {
   }
 
   /** What a click can hit: each station opens its own card (design 7.2). */
-  get parts(): (readonly [THREE.Object3D, StationId])[] {
+  get parts(): (readonly [THREE.Object3D, QueenStationId])[] {
     return [
       [this.tokens.group, 'tokens'],
       [this.weights.group, 'weights'],
@@ -67,16 +60,9 @@ export class QueenStations {
     ]
   }
 
-  private get moving(): MovingNumber[] {
-    return [
-      this.stop,
-      ...Object.values(this.progress).flatMap(({ presence, work }) => [presence, work]),
-    ]
-  }
-
   /** When the last movement is over, on the scene's clock; `-Infinity` while none runs. */
   get ends(): number {
-    return Math.max(...this.moving.map((number) => number.ends))
+    return Math.max(this.stop.ends, ...Object.values(this.progress).map(({ ends }) => ends))
   }
 
   /** Draws every word and chip again: another theme, or the fonts have arrived (design 22). */
@@ -89,78 +75,46 @@ export class QueenStations {
    * in every other case a station comes with its work done (design 11.3).
    */
   show({ stations, stopped }: Resting, movement: Movement, clock: number): void {
-    if (finishesFirst(movement)) this.finish()
-    const plays = travels(movement) && movement !== 'request'
-    for (const id of STATION_IDS) {
-      if (!stations.includes(id)) this.hide(id, movement, clock)
-      else if (plays) this.play(id, movement, clock)
-      else this.showDone(id, movement, clock)
-    }
+    for (const id of QUEEN_STATION_IDS)
+      this.progress[id].show(stations.includes(id), movement, clock, STATION_WORK[id])
+    if (finishesFirst(movement)) this.stop.finish()
     const stop = stopped ? 1 : 0
     if (this.stop.heading !== stop) this.stop.move(clock, { to: stop, ...TIMES[movement].stopChip })
   }
 
   /** Every movement under way is at its end at once. */
   finish(): void {
-    for (const number of this.moving) number.finish()
-    this.writesFrom = -Infinity
+    this.stop.finish()
+    for (const progress of Object.values(this.progress)) progress.finish()
   }
 
   /** How many tokens of the answer are on the ribbon at `clock` (step 3.3). */
   writtenAt(clock: number): number {
-    if (clock < this.writesFrom) return 0
-    return Math.round(this.progress.writing.work.at(clock) * this.answerLength)
-  }
-
-  /** The height of the middle of a station's gap, in the world, while the Queen is `openness` open. */
-  heightOf(station: StationId, openness: number): number {
-    return gapMiddle(QUEEN, STATION_IDS.indexOf(station), openness)
+    const { writing } = this.progress
+    return writing.isEmptyAt(clock) ? 0 : Math.round(writing.workAt(clock) * this.answerLength)
   }
 
   /** Sets every station as it is at `clock`; each rides in the middle of its gap. */
   draw(clock: number, openness: number, options: { reducedMotion: boolean }): void {
     const { tokens, weights, writing } = this.progress
-    this.tokens.group.position.y = this.heightOf('tokens', openness)
-    this.weights.group.position.y = this.heightOf('weights', openness)
-    this.writing.group.position.y = this.heightOf('writing', openness)
-    this.tokens.draw({ work: tokens.work.at(clock), stop: 0, presence: tokens.presence.at(clock) })
+    this.tokens.group.position.y = stationHeight('model', 'tokens', openness)
+    this.weights.group.position.y = stationHeight('model', 'weights', openness)
+    this.writing.group.position.y = stationHeight('model', 'writing', openness)
+    this.tokens.draw({ work: tokens.workAt(clock), stop: 0, presence: tokens.presenceAt(clock) })
     this.weights.draw({
-      work: weights.work.at(clock),
-      presence: weights.presence.at(clock),
+      work: weights.workAt(clock),
+      presence: weights.presenceAt(clock),
       clock,
       repeats: !options.reducedMotion,
     })
     this.writing.draw({
-      work: writing.work.at(clock),
+      work: writing.workAt(clock),
       stop: this.stop.at(clock),
-      presence: writing.presence.at(clock),
+      presence: writing.presenceAt(clock),
     })
   }
 
   dispose(): void {
     for (const station of [this.tokens, this.weights, this.writing]) station.dispose()
-  }
-
-  private hide(id: StationId, movement: Movement, clock: number): void {
-    const { presence } = this.progress[id]
-    if (presence.heading !== 0) presence.move(clock, { to: 0, ...TIMES[movement].stationOut })
-  }
-
-  /** The station's work from its start. One that "Look inside" left there fades out first. */
-  private play(id: StationId, movement: Movement, clock: number): void {
-    const { presence, work } = this.progress[id]
-    const { stationIn, stationOut } = TIMES[movement]
-    presence.move(clock, { to: 0, ...stationOut }, { to: 1, ...stationIn })
-    const emptied = stationOut.delay + stationOut.duration
-    work.move(clock, { to: 0, delay: emptied, duration: 0 }, { to: 1, ...STATION_WORK[id] })
-    if (id === 'writing') this.writesFrom = clock + emptied
-  }
-
-  /** The station with its work done; work still under way hurries to its end. */
-  private showDone(id: StationId, movement: Movement, clock: number): void {
-    const { presence, work } = this.progress[id]
-    const { stationIn, stationOut } = TIMES[movement]
-    if (work.heading !== 1 || work.ends > clock) work.move(clock, { to: 1, ...stationOut })
-    if (presence.heading !== 1) presence.move(clock, { to: 1, ...stationIn })
   }
 }
