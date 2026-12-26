@@ -2634,3 +2634,41 @@ repeats the name); forbidding unnamed numbers in the frontend by lint (about 260
 the How it works scene).
 
 **What to watch:** the number of MUST rules the standards review finds per ticket (§35).
+
+## 38. KingsTurn writes everything a Model reads about a wrong tool call
+
+**Status:** decided and built on 2026-12-26 (#390). The owner left the choice between the three options to Claude.
+
+**Question:** when a Model calls a Tool with arguments that don't fit, the MCP Python SDK wrote the reason. Version 2.4 no
+longer shows what the Model sent. A Model can use that to correct itself, so Games before and after the update would not be
+played under the same conditions. When does KingsTurn take the update?
+
+**Decision:** at once, because KingsTurn writes the text itself now. The MCP server still decides whether a call is refused.
+KingsTurn then says why, from the schema the Model was offered and the arguments it sent. The exact text is in
+[`experiments.md`](experiments.md), *Refused arguments*.
+
+**Why:**
+
+- **What a Model reads is part of the experiment.** Every other text of a Tool is KingsTurn's own and pinned by a test. This
+  one belonged to two libraries: Pydantic wrote the reason, with its own version number in a link.
+- **It costs nothing now.** The text changes once, and the thesis cites no Experiment yet. Later, the same change would
+  separate the Games before it from those after.
+- **The new text is better for the Model:** two short sentences in place of four lines with the name of an internal class and a
+  link that no Agent can open. It keeps what 2.4 dropped, which is what the Model sent.
+
+**No version changes.** The Tool set version covers what a Tool returns, and here no Tool ran. The `text` protocol's version
+covers its block and its parser, and neither changed. The date in `experiments.md` separates old Games from new ones.
+
+**Rejected:**
+
+- *Staying on 2.3* while Experiments are compared. Security fixes for 2.3 may stop, and an update of Pydantic could still
+  change the text.
+- *Upgrading between two series of Experiments.* The same question would return with every later version.
+- *Checking the arguments before the server sees them.* Two checks could disagree about which calls count as Malformed.
+
+**Consequence:** if the server refuses arguments that fit, KingsTurn has no reason to give. Then the fault is its own, so the
+Game is aborted (ADR-0016) and the Agent gets no Strike. A test sends every kind of wrong value to every argument of every
+Tool and checks that each refusal is explained.
+
+**Not covered:** the standalone MCP server (`python -m kingsturn.adapters.mcp`) answers an external client in the SDK's
+words. No Game is played through it.

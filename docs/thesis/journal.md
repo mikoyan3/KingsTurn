@@ -19,6 +19,28 @@ rules the standards review found broken.
 
 ---
 
+## 2026-12-26 — KingsTurn writes the last text a library wrote for it (#390)
+
+**Built:** when a Model's arguments don't fit a Tool, KingsTurn says so in its own sentence. The MCP SDK is at 2.4.1, and
+Dependabot may update it again.
+
+**Why this way:** the owner left the choice to Claude. The thesis cites no Experiment yet, so this is the cheapest moment
+to change the text, and afterwards no library can. The reasons and what was rejected are in research design §38.
+
+**Surprises / problems:**
+
+- **Staying on 2.3 would not have kept the text fixed.** Pydantic writes most of it, and its version number is in the link.
+- **A crash inside a Tool counted against the Model.** The server reports a crash and a wrong argument in the same way, so
+  both became a Malformed tool call. A crash now aborts the Game, as any other fault of KingsTurn does.
+
+**AI-assisted development notes:** Claude Opus 5.6 built it test-first; the new tests pass under both SDK versions. The
+standards review found no MUST rule broken. The bug review found a test elsewhere that still expected Pydantic's words, and the
+spec review a version rule of the `text` protocol that the change had not answered.
+
+**Open questions:** whether the deployed database holds Games with the old text. `experiments.md` has the query.
+
+---
+
 ## 2026-12-26 — The UI skill for all frontend work, and less noise in each session (#388)
 
 **Built:** three decisions of the owner after the audit of the second machine. Frontend work starts with the `kingsturn-ui`

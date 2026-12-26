@@ -15,8 +15,7 @@ dependencies = [
     "psycopg[binary]>=3.2",
     "anyio>=4.6",
     "chess>=2.0",
-    # 2.4 leaves out what the Model sent when it refuses a tool call: a text Models read (#390).
-    "mcp>=2.3,<2.4",
+    "mcp>=2.4",
 ]
 
 [dependency-groups]

@@ -18,7 +18,10 @@ from kingsturn.domain.opening_book import OpeningBook
 
 @dataclass(frozen=True)
 class ServerRefusal:
-    """The server refused the call itself (e.g. a missing argument); no Tool ran."""
+    """The server refused the call itself (e.g. a missing argument), or the Tool crashed.
+
+    ``content`` is the server's own text. It is for a developer: the Model never reads it (#390).
+    """
 
     content: str
 
@@ -75,7 +78,8 @@ class ToolSession(Protocol):
         ...
 
     async def call(self, name: str, arguments: JsonObject) -> ToolCallOutcome | ServerRefusal:
-        """Run one Tool and return its outcome, or the refusal if the server refused the call."""
+        """Run one Tool and return its outcome, or a ``ServerRefusal`` if the server refused the
+        call or the Tool crashed."""
         ...
 
 
