@@ -5,13 +5,27 @@ import * as THREE from 'three'
 import { fit, type Size } from '../fit.ts'
 import type { Insets } from '../sceneContract.ts'
 import type { Framing } from './framings.ts'
-import { between, ends, filmEase, progress, shortestTurn, type Span, type Tween } from './motion.ts'
+import {
+  between,
+  ends,
+  filmEase,
+  MovingNumber,
+  progress,
+  shortestTurn,
+  type Span,
+  type Tween,
+} from './motion.ts'
 import { TIMES, travels, type Movement } from './movement.ts'
 
 /** How far the resting camera drifts each way, in radians, and how long one round takes (design 10.3). */
 const DRIFT = { azimuth: 0.012, azimuthSeconds: 57, polar: 0.006, polarSeconds: 37 }
 /** How high the camera rises half-way through a flight, as a share of the smaller distance. */
 const CRANE_RISE = 0.12
+
+/** How far a drag turns the camera, in radians per CSS pixel, and how far up and down (design 5). */
+const DRAG = { azimuth: 0.005, polar: 0.004, lowest: -0.75, highest: 0.45 }
+/** How much each CSS pixel of the wheel changes the distance, and the limits of it (design 5). */
+const WHEEL = { perPixel: 0.0012, closest: 0.55, farthest: 1.8 }
 
 /** Where the camera is: what it looks at, from which direction, and how far away. */
 interface Pose {
@@ -69,6 +83,11 @@ function sameFraming(one: Framing, other: Framing): boolean {
   )
 }
 
+/** Puts a number somewhere at once, whatever it was doing. */
+function put(number: MovingNumber, to: number, clock: number): void {
+  number.move(clock, { to, delay: 0, duration: 0 })
+}
+
 /** A flight from one framing to another. */
 interface Flight extends Tween<Framing> {
   /**
@@ -85,14 +104,36 @@ export class CameraFlight {
   private flight: Flight | null = null
   /** The window and its free area as the camera was last placed in them. */
   private view: Pick<Moment, 'size' | 'free'> | null = null
+  /** How the reader has turned the camera away from the path, and how much farther it stands. */
+  private readonly turned = {
+    azimuth: new MovingNumber(0, filmEase),
+    polar: new MovingNumber(0, filmEase),
+    distance: new MovingNumber(1, filmEase),
+  }
 
   constructor(first: Framing) {
     this.current = first
   }
 
-  /** When the flight under way is over, on the scene's clock; `-Infinity` while it rests. */
+  /** When the camera is at its framing, on the scene's clock; `-Infinity` while it rests. */
   get ends(): number {
-    return ends(this.flight)
+    const { azimuth, polar, distance } = this.turned
+    return Math.max(ends(this.flight), azimuth.ends, polar.ends, distance.ends)
+  }
+
+  /** The reader drags the picture by so many CSS pixels: the camera turns around the piece. */
+  turn(across: number, down: number, clock: number): void {
+    const { azimuth, polar } = this.turned
+    const up = polar.at(clock) - down * DRAG.polar
+    put(azimuth, azimuth.at(clock) - across * DRAG.azimuth, clock)
+    put(polar, THREE.MathUtils.clamp(up, DRAG.lowest, DRAG.highest), clock)
+  }
+
+  /** The reader turns the wheel by so many CSS pixels: down goes farther away. */
+  zoom(down: number, clock: number): void {
+    const { distance } = this.turned
+    const times = distance.at(clock) * Math.exp(down * WHEEL.perPixel)
+    put(distance, THREE.MathUtils.clamp(times, WHEEL.closest, WHEEL.farthest), clock)
   }
 
   /**
@@ -101,9 +142,10 @@ export class CameraFlight {
    * its way to changes nothing. A flight still waiting to take off counts as a camera at rest.
    */
   flyTo(to: Framing, movement: Movement, clock: number): void {
+    const flying = this.flight !== null && clock >= this.flight.start
+    this.straighten(cameraTiming(movement, { samePlace: false, flying }), clock)
     if (travels(movement) && this.flight !== null && sameFraming(this.flight.to, to)) return
     const from = this.framingAt(clock)
-    const flying = this.flight !== null && clock >= this.flight.start
     const { delay, duration } = cameraTiming(movement, {
       samePlace: sameFraming(from, to),
       flying,
@@ -120,11 +162,16 @@ export class CameraFlight {
 
   /** Ends a flight whose time is over. */
   land(clock: number): void {
-    if (this.flight !== null && clock >= ends(this.flight)) this.finish()
+    if (this.flight !== null && clock >= ends(this.flight)) this.arrive()
   }
 
   /** Puts the camera at its destination, however far the flight has come (design 11.4). */
   finish(): void {
+    this.arrive()
+    for (const number of Object.values(this.turned)) number.finish()
+  }
+
+  private arrive(): void {
     if (this.flight === null) return
     this.current = this.flight.to
     this.flight = null
@@ -137,10 +184,15 @@ export class CameraFlight {
     // At rest it drifts a little around and up and down, unless motion is reduced (design 10.3).
     const drift = reducedMotion || this.flight !== null ? 0 : 1
     const azimuth =
-      pose.azimuth + drift * DRIFT.azimuth * Math.sin((clock * Math.PI * 2) / DRIFT.azimuthSeconds)
+      pose.azimuth +
+      this.turned.azimuth.at(clock) +
+      drift * DRIFT.azimuth * Math.sin((clock * Math.PI * 2) / DRIFT.azimuthSeconds)
     const polar =
-      pose.polar + drift * DRIFT.polar * Math.sin((clock * Math.PI * 2) / DRIFT.polarSeconds)
-    const { target, distance } = pose
+      pose.polar +
+      this.turned.polar.at(clock) +
+      drift * DRIFT.polar * Math.sin((clock * Math.PI * 2) / DRIFT.polarSeconds)
+    const { target } = pose
+    const distance = pose.distance * this.turned.distance.at(clock)
     camera.position.set(
       target.x + distance * Math.sin(polar) * Math.sin(azimuth),
       target.y + distance * Math.cos(polar),
@@ -162,6 +214,17 @@ export class CameraFlight {
     )
     camera.updateMatrixWorld()
     return { target, azimuth, polar, distance }
+  }
+
+  /** Every change of view brings the camera back to the path as it moves (design 5). */
+  private straighten(span: Span, clock: number): void {
+    const { azimuth, polar, distance } = this.turned
+    for (const [number, straight] of [
+      [azimuth, 0],
+      [polar, 0],
+      [distance, 1],
+    ] as const)
+      if (number.heading !== straight) number.move(clock, { to: straight, ...span })
   }
 
   /** Where the camera is now: the flight's point at this moment, or where it rests. */

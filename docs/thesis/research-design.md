@@ -2568,6 +2568,39 @@ changed.
 **Rejected:** a wider free area at small windows (the panel needs its width); shorter notes (the words are final, design 6);
 skipping the work of a station the reader saw in "Look inside" (step 3.3 would then show nothing being written).
 
+### 34.13 The point, and a scene the reader can touch
+
+**Status:** decided on 2026-12-26 while building them (#299). Design 5, 11.1 and 11.3 of
+[`how-it-works-page.md`](how-it-works-page.md) point here.
+
+**Question:** the design says what a click, a drag and the point do. It leaves open what "without travel" looks like for the
+point, what a click hits when a part is a few pixels wide, and what a turned camera means for the views.
+
+**Decision:**
+
+- **Without travel the point goes out and comes back.** On Previous and the map it fades where it is and appears at its new
+  place. In the prototype it flew backwards through the Queen, which tells the story in the wrong direction.
+- **It waits 0.35 outside the gate, not 0.12.** The gate faces the Bishop, who stands a little nearer to the reader than in
+  the prototype. At the prototype's distance the point lay over the foot and hid the gate's ring.
+- **The trail follows the clock, not the frames.** It shows where the point was during the last 0.8 s, so it is as long on a
+  slow machine, and after a jump there is none.
+- **Small parts have a larger area to hit.** The point and the gates are 7 to 10 px wide; an invisible ball around each
+  catches a click close to it.
+- **Every change of view straightens the camera**, "Look inside" and Reset too. A turned camera would show the opened piece
+  from a side that no framing was tried from. Reset now also works on step 1.0, where nothing else changes.
+- **A press that moves less than 6 px is a click,** anything longer a drag, which never opens a card. The wheel with Ctrl
+  stays the browser's zoom, which a reader with weak sight needs.
+- **The tip is for the mouse only.** The canvas is hidden from screen readers, and the panel and the cards say the same.
+
+**Why:** the reader follows one direction, from the board to the referee, and what they do on the picture must never lose
+their place in it.
+
+**Rejected:** a highlight on the part under the pointer, as the prototype had (the design asks only for the tip, and a
+lighter Queen reads as another step); keeping the reader's turn across steps (design 5 rules it out).
+
+**Open:** the cards `channel` and `point` open only with a pointer. Every other card can be reached by keyboard through
+"About this part" or a label.
+
 ## 35. How Claude Code builds a ticket
 
 **Status:** decided on 2026-12-23 (#317), after an audit of the instructions Claude Code reads in this repository. The

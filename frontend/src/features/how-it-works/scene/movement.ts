@@ -1,6 +1,6 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The movements between two views and their times (design 11.3), in one table: the camera, the
-// pieces and the stations each read their own column.
+// pieces, the stations and the point each read their own columns.
 import type { SceneView, StationId } from '../sceneContract.ts'
 import type { How } from '../tour.ts'
 import type { Span } from './motion.ts'
@@ -59,14 +59,21 @@ export interface Times {
   stationOut: Span
   /** The hollow chip of step 3.4 comes or goes. */
   stopChip: Span
-  /** The light in the gaps takes the colour of the step. */
+  /** The light in the gaps and the point take the colour of the step. */
   colour: Span
+  /** The point travels to its next stop. */
+  point: Span
+  /** The point fades in, or out. */
+  pointIn: Span
+  pointOut: Span
 }
 
 const AT_ONCE: Span = { delay: 0, duration: 0 }
 /** Pieces come and go in 0.6 s, stations in 0.4 s (design 9). */
 const PIECE_FADE = 0.6
 const STATION_FADE = 0.4
+/** Without travel the point goes out where it is and comes back where it belongs. */
+const POINT_FADE = 0.4
 
 /** A piece that comes while the view settles is there by 1.4, one that goes starts at once. */
 const SETTLING = {
@@ -75,6 +82,9 @@ const SETTLING = {
   stationOut: { delay: 0, duration: STATION_FADE },
   stopChip: { delay: 0, duration: 0.5 },
   colour: { delay: 0, duration: 0.9 },
+  point: AT_ONCE,
+  pointIn: { delay: 1, duration: POINT_FADE },
+  pointOut: { delay: 0, duration: POINT_FADE },
 }
 
 const TRAVELLING = {
@@ -85,6 +95,10 @@ const TRAVELLING = {
   stationOut: { delay: 0, duration: STATION_FADE },
   stopChip: { delay: 0.2, duration: 1 },
   colour: { delay: 0.3, duration: 0.9 },
+  point: { delay: 0.2, duration: 1.2 },
+  // It comes with the piece it waits at.
+  pointIn: { delay: 1, duration: PIECE_FADE },
+  pointOut: { delay: 0, duration: POINT_FADE },
 }
 
 export const TIMES: Readonly<Record<Movement, Times>> = {
@@ -97,6 +111,9 @@ export const TIMES: Readonly<Record<Movement, Times>> = {
     stationOut: AT_ONCE,
     stopChip: AT_ONCE,
     colour: AT_ONCE,
+    point: AT_ONCE,
+    pointIn: AT_ONCE,
+    pointOut: AT_ONCE,
   },
   settle: {
     ...SETTLING,
@@ -120,9 +137,14 @@ export const TIMES: Readonly<Record<Movement, Times>> = {
     ...TRAVELLING,
     camera: { delay: 0, duration: 2.8 },
     stationIn: { delay: 2, duration: STATION_FADE },
+    point: { delay: 0.5, duration: 1.6 },
   },
   station: { ...TRAVELLING, camera: { delay: 0, duration: 2.3 } },
-  request: { ...TRAVELLING, camera: { delay: 0, duration: 2.4 } },
+  request: {
+    ...TRAVELLING,
+    camera: { delay: 0, duration: 2.4 },
+    point: { delay: 0.9, duration: 1.8 },
+  },
   'next-piece': {
     ...TRAVELLING,
     camera: { delay: 0.8, duration: 3.2 },

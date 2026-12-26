@@ -222,8 +222,12 @@ export class TokenRibbon {
         : THREE.MathUtils.clamp((work * (tokens.length + inTheAir) - index) / inTheAir, 0, 1)
       const eased = isStop ? 1 : THREE.MathUtils.smoothstep(flown, 0, 1)
       const overshoot = isStop ? OVERSHOOT.stop : OVERSHOOT.landing
+      // A chip that has not come yet has no size, so that the pointer does not find it either.
       const scale =
-        between(START.scale, 1, eased) * (1 + overshoot * Math.max(0, Math.sin(flown * Math.PI)))
+        flown === 0
+          ? 0
+          : between(START.scale, 1, eased) *
+            (1 + overshoot * Math.max(0, Math.sin(flown * Math.PI)))
       place.set(
         home.x * between(START.across, 1, eased),
         home.y * between(START.up, 1, eased),
@@ -235,6 +239,8 @@ export class TokenRibbon {
       opacities.setX(index, isStop ? stop : eased)
     })
     mesh.instanceMatrix.needsUpdate = true
+    // Where the pointer looks for the chips: worked out anew when it is next asked for.
+    mesh.boundingSphere = null
     opacities.needsUpdate = true
   }
 }

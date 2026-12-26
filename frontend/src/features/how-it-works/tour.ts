@@ -7,7 +7,8 @@ export const WHOLE_IDS = ['position', 'setup', 'model', 'tools', 'rules', 'refer
 export type WholeId = (typeof WHOLE_IDS)[number]
 
 /** blue: text on its way to the model; orange: text the model wrote; green: the referee (design 6). */
-export type Colour = 'blue' | 'orange' | 'green'
+export const COLOURS = ['blue', 'orange', 'green'] as const
+export type Colour = (typeof COLOURS)[number]
 
 /** The 31 steps, in order (design 6). Their id is their address (design 3.1). */
 const STEP_LIST = [
@@ -52,7 +53,8 @@ const STEP_LIST = [
 
 export type Step = (typeof STEP_LIST)[number]
 export type StepId = Step['id']
-export type CardId = Step['card']
+/** The cards: one for each step's part, and two that only a click in the picture opens (design 7.2). */
+export type CardId = Step['card'] | 'channel' | 'point'
 
 export const STEPS: readonly Step[] = STEP_LIST
 
@@ -84,6 +86,12 @@ export const WHOLE_SPANS: readonly WholeSpan[] = WHOLE_IDS.flatMap((whole) => {
   return [{ whole, first, last }]
 })
 
+/** A piece's own card: the card of its first step (design 7.2). */
+export function cardOfWhole(whole: WholeId): CardId {
+  const span = WHOLE_SPANS.find((candidate) => candidate.whole === whole)
+  return stepAt(span?.first ?? 0).card
+}
+
 /**
  * How the picture should reach the step (design 17.1, 17.2): `travel` for Next, `settle` for
  * Previous and the map, `jump` for an address. Part of the tour's state by design 17.1; the scene
@@ -99,6 +107,11 @@ export interface TourState {
   /** Whether "Look inside" has opened the current piece and shows all its stations (design 5). */
   inside: boolean
   how: How
+  /**
+   * How many times the reader has pressed Reset: each time the picture shows the first step anew, with
+   * the camera straight, also when the reader is there already (design 5).
+   */
+  resets: number
 }
 
 export type TourAction =
@@ -110,13 +123,15 @@ export type TourAction =
   /** The address names this step. */
   | { type: 'address'; step: number }
   | { type: 'open'; card: CardId }
+  /** A click in the picture: on a part, or on nothing, which closes an open card (design 5). */
+  | { type: 'pick'; card: CardId | null }
   /** "Look inside", or "Close the piece" while it is open. */
   | { type: 'inside' }
   /** Closes the first of these that is open: the card, "Look inside" (design 5, Esc). */
   | { type: 'close' }
 
 export function startAt(step: number): TourState {
-  return { step, card: null, inside: false, how: 'jump' }
+  return { step, card: null, inside: false, how: 'jump', resets: 0 }
 }
 
 /** The tour's next state. A step change closes the card (design 5). */
@@ -134,10 +149,11 @@ export function tour(state: TourState, action: TourAction): TourState {
     }
     case 'reset':
       // Step 1.0 with everything closed, also when the reader is already there (design 5).
-      return { step: 0, card: null, inside: false, how: 'jump' }
+      return { ...startAt(0), resets: state.resets + 1 }
     case 'address':
       return go(state, action.step, 'jump')
     case 'open':
+    case 'pick':
       return { ...state, card: action.card }
     case 'inside':
       return toggleInside(state)
@@ -153,7 +169,7 @@ export function tour(state: TourState, action: TourAction): TourState {
  */
 function go(state: TourState, step: number, how: How): TourState {
   if (step === state.step) return state
-  return { step, card: null, inside: false, how }
+  return { ...state, step, card: null, inside: false, how }
 }
 
 /** Opens the current piece, or closes it again: views ease to their final state (design 17.2). */

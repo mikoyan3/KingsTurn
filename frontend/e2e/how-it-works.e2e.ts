@@ -1,5 +1,7 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The functions given to `page.evaluate` run in the browser, so they use the DOM's types.
+// It stays one file, over the usual length, because its tests share the helpers that open the picture,
+// wait for it to rest and read its pixels.
 /// <reference lib="dom" />
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
@@ -362,6 +364,124 @@ for (const { width, height } of [
     await expect(pills).toHaveCount(0)
     await expect(page.getByRole('button', { name: QUEEN_LABEL })).toBeVisible()
     expect(errors).toEqual([])
+  })
+}
+
+// The point, and the scene the reader can touch (design 5, 7.2, 11, #299). With reduced motion the
+// picture stands still between two frames, dust and grain too, so two pictures can be compared.
+
+/** At 1440 × 900: the closed Queen's body, and a stretch of sky that is empty also beside a card. */
+const ON_THE_QUEEN = { x: 944, y: 427 }
+const ON_THE_QUEEN_BESIDE_A_CARD = { x: 710, y: 427 }
+const ON_NOTHING = { x: 500, y: 250 }
+/** Over the panel: the pointer is on no part of the picture, and no tip shows. */
+const OFF_THE_PICTURE = { x: 200, y: 740 }
+
+/** Opens a step at 1440 × 900 in the dark theme, with reduced motion, and waits for its picture. */
+async function openStill(page: Page, id: string, n: string): Promise<void> {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await keepTheme(page, 'dark')
+  await page.goto(`/how-it-works/${id}`)
+  await restsAt(page, n)
+}
+
+test('a click on the Queen opens her card, and a click on the empty space closes it', async ({
+  page,
+}) => {
+  const errors = errorsOf(page)
+  await openStill(page, 'model-arrive', '3.0')
+
+  await page.mouse.move(ON_THE_QUEEN.x, ON_THE_QUEEN.y)
+  await expect(page.getByRole('tooltip')).toHaveText('The model')
+  await page.mouse.click(ON_THE_QUEEN.x, ON_THE_QUEEN.y)
+  const card = page.getByRole('dialog', { name: 'The model' })
+  await expect(card).toBeVisible()
+  // A click on the Queen beside her own card changes nothing, and the focus stays in it.
+  await page.mouse.click(ON_THE_QUEEN_BESIDE_A_CARD.x, ON_THE_QUEEN_BESIDE_A_CARD.y)
+  await expect(card.getByRole('button', { name: 'Close' })).toBeFocused()
+
+  await page.mouse.move(ON_NOTHING.x, ON_NOTHING.y)
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
+  await page.mouse.click(ON_NOTHING.x, ON_NOTHING.y)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'About this part' })).toBeFocused()
+  expect(errors).toEqual([])
+})
+
+test('a drag and the wheel change the picture, and the next step brings the framing back', async ({
+  page,
+}) => {
+  const side = 640
+  const tile = 80
+  /** The mean green of each of the 8 × 8 tiles right of the panel, without a tip among them. */
+  const shot = async () => {
+    await page.mouse.move(OFF_THE_PICTURE.x, OFF_THE_PICTURE.y)
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
+    const pixels = await pixelsOf(page, { x: 560, y: 120, width: side, height: side })
+    const sums = new Array<number>((side / tile) ** 2).fill(0)
+    pixels.forEach((rgb, i) => {
+      const column = Math.floor((i % side) / tile)
+      const row = Math.floor(i / side / tile)
+      const index = row * (side / tile) + column
+      sums[index] = (sums[index] ?? 0) + ((rgb >> 8) & 0xff)
+    })
+    return sums.map((sum) => sum / tile ** 2)
+  }
+  /** How much the tile that changed most is brighter or darker. */
+  const changed = (one: number[], other: number[]) =>
+    Math.max(...one.map((mean, i) => Math.abs(mean - (other[i] ?? 0))))
+  await openStill(page, 'model-tokens', '3.1')
+  const tokens = await shot()
+  await page.getByRole('button', { name: /^Previous/ }).click()
+  await restsAt(page, '3.0')
+  const closed = await shot()
+
+  await page.mouse.move(ON_THE_QUEEN.x, ON_THE_QUEEN.y)
+  await page.mouse.down()
+  await page.mouse.move(ON_THE_QUEEN.x + 200, ON_THE_QUEEN.y + 90, { steps: 4 })
+  await page.mouse.up()
+  // Measured with software WebGL: the drag changes a tile by 58, the wheel by 39 (of 255), and the
+  // next step then looks as it did before both, to 0.
+  await expect.poll(async () => changed(closed, await shot())).toBeGreaterThan(5)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const dragged = await shot()
+
+  await page.mouse.move(ON_THE_QUEEN.x, ON_THE_QUEEN.y)
+  await page.mouse.wheel(0, 400)
+  await expect.poll(async () => changed(dragged, await shot())).toBeGreaterThan(5)
+
+  await page.getByRole('button', { name: /^Next/ }).click()
+  await restsAt(page, '3.1')
+  expect(changed(tokens, await shot())).toBeLessThan(0.5)
+})
+
+for (const { from, n, place, where } of [
+  { from: 'setup-prompt', n: '2.4', place: { x: 798, y: 680 }, where: 'the gate at step 3.0' },
+  { from: 'model-writing', n: '3.3', place: { x: 944, y: 150 }, where: 'the crown at step 3.4' },
+]) {
+  test(`with reduced motion the point is at ${where} at once`, async ({ page }) => {
+    await openStill(page, from, n)
+    /** How many pixels around its place are as bright as only the point is. */
+    const bright = async () => {
+      const clip = { x: place.x - 15, y: place.y - 15, width: 30, height: 30 }
+      return (await pixelsOf(page, clip)).filter((rgb) => ((rgb >> 8) & 0xff) > 180).length
+    }
+    expect(await bright()).toBe(0)
+
+    // The scene's clock moves at most 0.1 s per frame, so in ten frames no movement could be over: the
+    // shortest way of the point takes 1.4 s (design 11.3).
+    const picture = await page.evaluate(async () => {
+      const next = [...document.querySelectorAll('button')].find((button) =>
+        button.textContent.includes('Next'),
+      )
+      next?.click()
+      for (let i = 0; i < 10; i++) await new Promise(requestAnimationFrame)
+      return document.querySelector('[data-how-it-works]')?.getAttribute('data-picture')
+    })
+
+    expect(picture).toBe('still')
+    expect(await bright()).toBeGreaterThan(60)
   })
 }
 

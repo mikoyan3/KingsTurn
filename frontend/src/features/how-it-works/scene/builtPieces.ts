@@ -2,10 +2,9 @@
 // The pieces that are built (design 8, 9): where each stands, and how visible and how far open it is
 // at a moment.
 import * as THREE from 'three'
-import type { WholeId } from '../tour.ts'
-import { WHOLE_IDS } from '../tour.ts'
+import { cardOfWhole, WHOLE_IDS, type CardId, type WholeId } from '../tour.ts'
 import type { Look } from './colours.ts'
-import { PLACES } from './framings.ts'
+import { directionTo, PLACES } from './framings.ts'
 import { filmEase, MovingNumber } from './motion.ts'
 import { finishesFirst, TIMES, type Movement } from './movement.ts'
 import { Piece } from './piece.ts'
@@ -25,7 +24,8 @@ export class BuiltPieces {
   private readonly colour = new MovingNumber(0)
   private readonly blue = new THREE.Color()
   private readonly orange = new THREE.Color()
-  private readonly gapLight = new THREE.Color()
+  /** The colour between the two as it was last drawn, for the light in the gaps and the point. */
+  readonly stepColour = new THREE.Color()
 
   /** Builds the pieces that have a shape, only the Queen so far. None is drawn until shown. */
   constructor(scene: THREE.Scene) {
@@ -34,10 +34,7 @@ export class BuiltPieces {
       if (shape === undefined) continue
       const place = PLACES[whole]
       // Each entry gate faces the piece its channel comes from (design 8.3).
-      const entries = shape.entriesFrom.map((from) => ({
-        x: PLACES[from].x - place.x,
-        z: PLACES[from].z - place.z,
-      }))
+      const entries = shape.entriesFrom.map((from) => directionTo(whole, from))
       const piece = new Piece({ shape, entries })
       piece.group.position.set(place.x, 0, place.z)
       piece.setOpacity(0)
@@ -45,6 +42,14 @@ export class BuiltPieces {
       const openness = new MovingNumber(0, filmEase)
       this.pieces.set(whole, { piece, opacity: new MovingNumber(0), openness })
     }
+  }
+
+  /** What a click can hit: every piece opens its own card, and its gates the channel's (design 7.2). */
+  get parts(): (readonly [THREE.Object3D, CardId])[] {
+    return [...this.pieces].flatMap(([whole, { piece }]) => [
+      [piece.group, cardOfWhole(whole)] as const,
+      ...piece.gates.map((gate) => [gate, 'channel'] as const),
+    ])
   }
 
   private get moving(): MovingNumber[] {
@@ -103,12 +108,12 @@ export class BuiltPieces {
 
   /** Sets every piece as it is at `clock`, and says where the most visible one stands. */
   draw(clock: number): { x: number; z: number; opacity: number } | null {
-    this.gapLight.lerpColors(this.blue, this.orange, this.colour.at(clock))
+    this.stepColour.lerpColors(this.blue, this.orange, this.colour.at(clock))
     let strongest: { x: number; z: number; opacity: number } | null = null
     for (const [whole, built] of this.pieces) {
       const opacity = built.opacity.at(clock)
       built.piece.setOpacity(opacity)
-      built.piece.setOpenness(built.openness.at(clock), this.gapLight)
+      built.piece.setOpenness(built.openness.at(clock), this.stepColour)
       if (strongest === null || opacity > strongest.opacity) {
         const { x, z } = PLACES[whole]
         strongest = { x, z, opacity }

@@ -1,9 +1,12 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // What the picture shows at rest in each view (design 6.4, 9 and 10.2): plain data, so that one place
-// says it for the camera, the pieces, the stations and their labels.
+// says it for the camera, the pieces, the stations, their labels and the point.
 import { STATION_IDS, type SceneView, type StationId } from '../sceneContract.ts'
 import { stepAt, stepIndex, type Colour, type StepId, type WholeId } from '../tour.ts'
 import { FRAMINGS, type Framing } from './framings.ts'
+
+/** Where the point can be: at the entry gate, at a station, whose work it then is, or above the crown. */
+export type PointStop = 'gate' | StationId | 'crown'
 
 export interface Resting {
   /** The one piece that is drawn. */
@@ -15,8 +18,10 @@ export interface Resting {
   stations: readonly StationId[]
   /** Whether the hollow chip of the stop sequence stands at the end of the answer (step 3.4). */
   stopped: boolean
-  /** The colour of the step, which the light in the gaps takes (design 8.3). */
+  /** The colour of the step, which the light in the gaps and the point take (design 8.3, 11.1). */
   colour: Colour
+  /** Where the point is; `null` at a piece that is not built. "Look inside" leaves it in its place. */
+  point: PointStop | null
 }
 
 /** The steps at a station, with their framings. Every other step so far shows its piece closed. */
@@ -31,7 +36,7 @@ const AT_STATIONS: Partial<
 
 export function restingOf({ step, mode }: SceneView): Resting {
   const { whole, colour } = stepAt(stepIndex(step) ?? 0)
-  const always = { whole, colour, stopped: step === 'model-request' }
+  const always = { whole, colour, stopped: step === 'model-request', point: pointStopOf(step) }
   if (mode === 'inside') {
     const stations = whole === 'model' ? STATION_IDS : []
     return { ...always, open: true, framing: FRAMINGS.inside(whole), stations }
@@ -40,4 +45,11 @@ export function restingOf({ step, mode }: SceneView): Resting {
   if (at === undefined)
     return { ...always, open: false, framing: FRAMINGS.closed(whole), stations: [] }
   return { ...always, open: true, framing: FRAMINGS[at.framing](whole), stations: [at.station] }
+}
+
+function pointStopOf(step: StepId): PointStop | null {
+  if (step === 'model-arrive') return 'gate'
+  // The answer is written: the point has left the station and waits to go on (design 6.4).
+  if (step === 'model-request') return 'crown'
+  return AT_STATIONS[step]?.station ?? null
 }

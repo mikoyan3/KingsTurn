@@ -54,6 +54,21 @@ export function grainTexture(): THREE.CanvasTexture {
   return texture
 }
 
+/** The point's halo: bright in the middle, gone at the edge (design 11.1). */
+export function haloTexture(): THREE.CanvasTexture {
+  const size = 128
+  const half = size / 2
+  return drawnTexture({ width: size, height: size }, (context) => {
+    const glow = context.createRadialGradient(half, half, 0, half, half, half)
+    glow.addColorStop(0, 'rgba(255,255,255,1)')
+    glow.addColorStop(0.18, 'rgba(255,255,255,0.55)')
+    glow.addColorStop(0.45, 'rgba(255,255,255,0.12)')
+    glow.addColorStop(1, 'rgba(255,255,255,0)')
+    context.fillStyle = glow
+    context.fillRect(0, 0, size, size)
+  })
+}
+
 /** A machined cut face: fine concentric grooves, a few of them lit (design 8.3). */
 export function ringsTexture(): THREE.CanvasTexture {
   const size = 512

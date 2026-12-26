@@ -28,6 +28,11 @@ export function filmEase(t: number): number {
   return once * once * (3 - 2 * once)
 }
 
+/** Cubic in and out: the point's ease (design 11.3). */
+export function cubicInOut(t: number): number {
+  return t < 0.5 ? 4 * t * t * t : 1 - (2 - 2 * t) ** 3 / 2
+}
+
 /** The number the fraction `t` of the way from `from` to `to`. */
 export function between(from: number, to: number, t: number): number {
   return from + (to - from) * t

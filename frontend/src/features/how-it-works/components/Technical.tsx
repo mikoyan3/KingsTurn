@@ -1,12 +1,14 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 import type { ReactElement, ReactNode } from 'react'
 import { exampleTokens, exampleTurn } from '../facts'
-import type { CardId } from '../tour.ts'
-import { TECHNICAL, UI } from '../words.ts'
+import { COLOURS, stepIndex, STEPS, type CardId, type StepId } from '../tour.ts'
+import { STEP_WORDS, TECHNICAL, UI } from '../words.ts'
 import { formatNumber } from '@/shared/lib/format.ts'
+import { cn } from '@/shared/lib/utils.ts'
 import { Code, FactsTable, Moves, Pairs } from './blocks.tsx'
 import { nth } from '@/shared/lib/nth.ts'
 import { Chips } from './Chips.tsx'
+import { COLOUR } from './colours.ts'
 import { classCell, moveCell, positionCells } from './judgedCells.tsx'
 import { cost, JUDGED, secondBest, signed } from './judgement.ts'
 import { illegalTries, submittedCall, unreadableRequests } from './record.ts'
@@ -14,8 +16,11 @@ import { illegalTries, submittedCall, unreadableRequests } from './record.ts'
 // Longer than a file should be: it is one switch over every card, so that the compiler checks that
 // none is missing.
 
-/** What "Technical details" holds for a card (design 7.3): real texts from the facts. */
-export function Technical({ card }: Readonly<{ card: CardId }>): ReactElement {
+/**
+ * What "Technical details" holds for a card (design 7.3): real texts from the facts. The point's card
+ * lists the steps up to `step`, the current one.
+ */
+export function Technical({ card, step }: Readonly<{ card: CardId; step: StepId }>): ReactElement {
   const { setup, position, model, toolCalls, calls, move, tried, refused, referee } = exampleTurn
   switch (card) {
     case 'position':
@@ -382,6 +387,27 @@ export function Technical({ card }: Readonly<{ card: CardId }>): ReactElement {
         />
       )
     }
+    case 'channel':
+      return (
+        <ul className="flex flex-col gap-1.5">
+          {COLOURS.map((colour) => (
+            <li key={colour} className="flex items-center gap-2">
+              <span aria-hidden="true" className={cn('size-2 rounded-full', COLOUR[colour].dot)} />
+              {TECHNICAL.channel[colour]}
+            </li>
+          ))}
+        </ul>
+      )
+    case 'point':
+      return (
+        <ol className="flex flex-col gap-1">
+          {STEPS.slice(0, (stepIndex(step) ?? 0) + 1).map(({ id, n }) => (
+            <li key={id} className="flex gap-2 tabular-nums">
+              <span className="text-muted-foreground">{n}</span> {STEP_WORDS[id].title}
+            </li>
+          ))}
+        </ol>
+      )
   }
 }
 

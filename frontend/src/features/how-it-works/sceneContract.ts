@@ -3,7 +3,7 @@
 // behind it, in the scene's own chunk (`scene/`), which the page loads through `loadScene.ts`. This
 // file holds no three.js object, so the page can import it up front. It is the whole interface of
 // design 17.2 (ADR-0038), agreed before the scene was built: today's scene does not read or call all
-// of it yet, and the tickets of design 20 fill it in.
+// of it yet (`enter`, `slow`, `lost`, `open`, `setQuality`), and the tickets of design 20 fill it in.
 import type { ExampleTokens, ExampleTurn } from './facts'
 import type { Theme } from '@/shared/lib/theme.ts'
 import type { CardId, How, StepId, WholeId } from './tour.ts'
@@ -66,6 +66,7 @@ export interface SceneOptions {
     pick(card: CardId | null): void
     /** A click on a piece in the view of all six. */
     enter(whole: WholeId): void
+    /** The part under the pointer and the pointer's place in the window, or `null` once it left. */
     hover(card: CardId | null, x: number, y: number): void
     /** Step 3.3: how many tokens are on the ribbon now. */
     written(tokens: number): void
