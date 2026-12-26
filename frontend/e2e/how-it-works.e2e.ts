@@ -451,7 +451,7 @@ test('a plate is drawn again when the theme changes', async ({ page }) => {
   }
   expect(await plate()).toBeLessThan(60)
 
-  await page.getByRole('radio', { name: 'Light' }).click()
+  await page.getByRole('button', { name: 'Light', exact: true }).click()
 
   await expect.poll(plate).toBeGreaterThan(200)
   expect(errors).toEqual([])
