@@ -218,19 +218,25 @@ export function useStanding({ id, games }: Experiment): UseQueryResult<Experimen
  * (`GET /api/experiments/{id}/cost`, #33). Re-read every {@link EXPERIMENT_POLL_MS} while `isLive`
  * (the Experiment is `active`), as the Games list is: each stored Turn adds to it. `isLive` is part
  * of the key, so the cost is read once more when the Experiment stops being active: the read that
- * ran alongside that change may have missed the last Game's final Turns. The last cost stays shown
- * while that read loads.
+ * ran alongside that change may have missed the last Game's final Turns. The new key starts with the
+ * last cost, which stays shown while that read loads and when it fails; after a failure it is tried
+ * again every {@link RESULTS_POLL_MS}, so that a cost without the last Turns does not stay.
  */
 export function useExperimentCost(
   experimentId: string,
   isLive: boolean,
 ): UseQueryResult<ExperimentCost> {
+  const queryClient = useQueryClient()
+  const costKey = (whileLive: boolean) => [...EXPERIMENTS_KEY, experimentId, 'cost', whileLive]
   return useQuery({
-    queryKey: [...EXPERIMENTS_KEY, experimentId, 'cost', isLive],
+    queryKey: costKey(isLive),
     queryFn: ({ signal }) =>
       getJson(`${experimentPath(experimentId)}/cost`, zExperimentCostResponse, signal),
-    refetchInterval: isLive ? EXPERIMENT_POLL_MS : false,
-    placeholderData: keepPreviousData,
+    refetchInterval: ({ state }) => {
+      if (isLive) return EXPERIMENT_POLL_MS
+      return state.status === 'error' && state.data !== undefined ? RESULTS_POLL_MS : false
+    },
+    initialData: () => queryClient.getQueryData<ExperimentCost>(costKey(!isLive)),
   })
 }
 

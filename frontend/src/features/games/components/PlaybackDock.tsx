@@ -1,5 +1,5 @@
 import { useState, type ReactElement, type ReactNode } from 'react'
-import { nounFor } from '@/shared/lib/format.ts'
+import { countOf } from '@/shared/lib/format.ts'
 import { unreachable } from '@/shared/lib/unreachable.ts'
 import { Button } from '@/shared/ui/button.tsx'
 import { isGameLive, type Game, type Turn } from '../api/game.ts'
@@ -103,5 +103,5 @@ function callLine(game: Game, turn: Turn | undefined): string {
 function lag(live: boolean, behind: number): string {
   if (!live) return 'Game over'
   if (behind === 0) return 'Live'
-  return `${String(behind)} ${nounFor(behind, 'turn')} behind the real game`
+  return `${countOf(behind, 'turn')} behind the real game`
 }

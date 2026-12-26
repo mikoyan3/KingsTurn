@@ -340,7 +340,9 @@ describe('Home: one part fails', () => {
       await screen.findByRole('heading', { name: 'gpt-test won by forfeit (illegal move limit)' }),
     ).toBeInTheDocument()
     const section = screen.getByRole('region', { name: 'Your experiments' })
-    expect(await within(section).findByRole('alert')).toHaveTextContent(/could not be loaded/)
+    expect(await within(section).findByRole('alert')).toHaveTextContent(
+      /^The experiments could not be loaded: .* Check that the API is running, then reload the page\.$/,
+    )
   })
 
   it('keeps the latest result when the Game queue cannot be read, and says so', async () => {

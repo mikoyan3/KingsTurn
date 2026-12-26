@@ -1,15 +1,16 @@
 import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
-import { describe, expect, it } from 'vitest'
-import type { ExperimentCost } from './api.ts'
+import { describe, expect, it, vi } from 'vitest'
+import { RESULTS_POLL_MS, type ExperimentCost } from './api.ts'
 import { openAt } from '@/test/openAt.tsx'
 import { serveExperiment } from './testHelpers.tsx'
 import { baseline, baselineGames } from '@/test/fixtures/experiments.ts'
 import { problem } from '@/test/fixtures/problems.ts'
 import { baselineCost } from '@/test/fixtures/spending.ts'
 import { nth } from '@/shared/lib/nth.ts'
-import { server } from '@/test/server.ts'
+import { fakePollTimers } from '@/test/fakeTimers.ts'
+import { recordRequests, server } from '@/test/server.ts'
 import { tableRows } from '@/test/tableRows.ts'
 
 // The default handlers (`@/test/server.ts`) serve `baselineCost` for `baseline`.
@@ -150,7 +151,9 @@ describe('the opened Cost tile', () => {
     )
     await openCost()
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('The cost could not be loaded')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /^The cost could not be loaded: .* Check that the API is running, then reload the page\.$/,
+    )
   })
 })
 
@@ -189,5 +192,40 @@ describe('when the Experiment stops being active', () => {
     )
 
     expect(await screen.findByText(/^\$0\.5000 of the/)).toBeInTheDocument()
+  })
+
+  it('keeps the last cost when that read fails, and asks again only until it has the final one', async () => {
+    fakePollTimers()
+    serveExperiment({ status: 'active' })
+    const queryClient = await openCost()
+    expect(await screen.findByText(/^\$0\.4213 of the/)).toBeInTheDocument()
+
+    serveExperiment({ status: 'idle' })
+    let reads = 0
+    server.use(
+      http.get('/api/experiments/:id/cost', () => {
+        reads += 1
+        return problem(503, 'no_database', 'No database.')
+      }),
+    )
+    await act(() =>
+      queryClient.refetchQueries({ queryKey: ['experiments', baseline.id], exact: true }),
+    )
+    await vi.waitFor(() => {
+      expect(reads).toBe(1)
+      expect(queryClient.isFetching()).toBe(0)
+    })
+
+    expect(screen.getByText(/^\$0\.4213 of the/)).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
+    serveCost({ spend_usd: '0.5000000000' })
+    await act(() => vi.advanceTimersByTimeAsync(RESULTS_POLL_MS))
+    expect(await screen.findByText(/^\$0\.5000 of the/)).toBeInTheDocument()
+
+    // Once it has the final cost it is quiet, so the scale-to-zero API can sleep.
+    const requests = recordRequests()
+    await act(() => vi.advanceTimersByTimeAsync(RESULTS_POLL_MS * 3))
+    expect(requests).toEqual([])
   })
 })

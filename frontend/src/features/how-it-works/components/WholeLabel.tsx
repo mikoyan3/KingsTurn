@@ -21,7 +21,7 @@ export function WholeLabel({
       onClick={(event) => {
         onOpen(event.currentTarget)
       }}
-      className="pointer-events-auto invisible absolute top-0 left-0 -mt-10 grid cursor-pointer justify-items-start gap-0.5 rounded-md pl-9.5 text-left whitespace-nowrap opacity-0 outline-none will-change-transform before:absolute before:top-10 before:left-0 before:h-px before:w-7 before:bg-foreground/45 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="pointer-events-auto invisible absolute top-0 left-0 -mt-10 grid cursor-pointer justify-items-start gap-0.5 rounded-md pl-9.5 text-left whitespace-nowrap opacity-0 outline-none will-change-transform before:absolute before:top-10 before:left-0 before:h-px before:w-7 before:bg-foreground/45 focus-outline"
     >
       <span className="text-[11px] font-bold tracking-[0.22em] text-muted-foreground uppercase">
         {words.piece}

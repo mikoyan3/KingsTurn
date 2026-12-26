@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react'
 import { DRAW_COLOUR, type Pairing } from '../pairings.ts'
-import { nounFor } from '@/shared/lib/format.ts'
+import { countOf } from '@/shared/lib/format.ts'
 
 /**
  * Each pairing as one bar split into the first Agent's wins, the draws and the second Agent's wins,
@@ -27,9 +27,9 @@ export function HeadToHeadBars({
             <Segment share={record.losses} colour={second.colour} />
           </div>
           <p className="flex justify-between gap-2 text-sm text-muted-foreground tabular-nums">
-            <span>{counted(record.wins, 'win')}</span>
-            <span>{counted(record.draws, 'draw')}</span>
-            <span>{counted(record.losses, 'win')}</span>
+            <span>{countOf(record.wins, 'win')}</span>
+            <span>{countOf(record.draws, 'draw')}</span>
+            <span>{countOf(record.losses, 'win')}</span>
           </p>
         </li>
       ))}
@@ -40,9 +40,4 @@ export function HeadToHeadBars({
 function Segment({ share, colour }: Readonly<{ share: number; colour: string }>) {
   if (share === 0) return null
   return <span style={{ flexGrow: share, backgroundColor: colour }} />
-}
-
-/** `1 win`, `0 draws`. */
-function counted(count: number, what: string): string {
-  return `${String(count)} ${nounFor(count, what)}`
 }

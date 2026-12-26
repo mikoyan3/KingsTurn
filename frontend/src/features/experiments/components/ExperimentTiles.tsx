@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react'
 import { Link } from 'react-router'
+import { LoadError } from '@/shared/components/LoadError.tsx'
 import { agentFill } from '@/shared/lib/modelColours.ts'
 import { agentName, modelShortName } from '@/shared/lib/modelNames.ts'
 import { useMotionClass } from '@/shared/lib/useMotionClass.ts'
@@ -27,11 +28,7 @@ export function ExperimentTiles({
 
   // A failed re-read keeps the list it had.
   if (experiments.isError && !experiments.data) {
-    return (
-      <p role="alert" className="text-sm text-destructive">
-        {`The experiments could not be loaded: ${experiments.error.message}`}
-      </p>
-    )
+    return <LoadError what="The experiments" reason={experiments.error.message} />
   }
   if (!experiments.data) {
     return (

@@ -7,6 +7,7 @@ import { fakePollTimers } from '@/test/fakeTimers.ts'
 import { openAt } from '@/test/openAt.tsx'
 import { baseline, baselineGames, estimate, fresh } from '@/test/fixtures/experiments.ts'
 import { BLACK, WHITE } from '@/test/fixtures/game.ts'
+import { problem } from '@/test/fixtures/problems.ts'
 import { recordRequests, server } from '@/test/server.ts'
 
 // Loaded on demand by the Games tile; loading it here keeps the first test within its time (#270).
@@ -40,6 +41,18 @@ describe('Experiment detail', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Baseline' })).toBeInTheDocument()
     expect(screen.getByText('4.2% of the $10.00 spending cap')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['', '/api/experiments/:id', 'The experiment could not be loaded: '],
+    ['/games', '/api/experiments/:id/games', 'The games could not be loaded: '],
+  ] as const)('says what to do when "%s" cannot read %s', async (tile, path, words) => {
+    server.use(http.get(path, () => problem(503, 'no_database', 'No database.')))
+    openBaseline(tile)
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(words)
+    expect(alert).toHaveTextContent(/Check that the API is running, then reload the page\.$/)
   })
 
   it('downloads the Export bundle from the "Agents and setups" drawer', async () => {

@@ -48,8 +48,9 @@ export function ExperimentSettingsFields({
           inputMode="decimal"
           value={cap}
           aria-invalid={!isCapValid}
-          aria-describedby="experiment-cap-hint"
-          aria-errormessage={isCapValid ? undefined : 'experiment-cap-error'}
+          aria-describedby={
+            isCapValid ? 'experiment-cap-hint' : 'experiment-cap-hint experiment-cap-error'
+          }
           onChange={(e) => {
             onCapChange(e.target.value)
           }}
@@ -71,7 +72,7 @@ export function ExperimentSettingsFields({
           inputMode="numeric"
           value={pairs}
           aria-invalid={!isPairsValid}
-          aria-errormessage={isPairsValid ? undefined : 'experiment-pairs-error'}
+          aria-describedby={isPairsValid ? undefined : 'experiment-pairs-error'}
           onChange={(e) => {
             onPairsChange(e.target.value)
           }}

@@ -1,7 +1,7 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Experiment } from '@/features/experiments'
 import {
   compareExperiments,
@@ -11,6 +11,7 @@ import {
 } from '@/test/fixtures/compare.ts'
 import { baseline, fresh } from '@/test/fixtures/experiments.ts'
 import { BLACK, WHITE } from '@/test/fixtures/game.ts'
+import { problem } from '@/test/fixtures/problems.ts'
 import { nth } from '@/shared/lib/nth.ts'
 import { server } from '@/test/server.ts'
 import { openAt } from '@/test/openAt.tsx'
@@ -534,6 +535,48 @@ describe('Compare', () => {
 
     await screen.findByRole('region', { name: 'How they played' })
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Compare$/)
+  })
+
+  it.each([
+    ['results', '/api/experiments/:id/results', ['experiments', toolsTrial.id, 'results']],
+    ['experiments', '/api/experiments', ['experiments']],
+  ])('keeps the comparison when a later read of the %s fails', async (_what, path, queryKey) => {
+    serveTwoExperiments()
+    const { queryClient } = openAt(EACH_OTHER)
+    await screen.findByRole('region', { name: 'How they played' })
+    server.use(http.get(path, () => problem(500, 'internal_error', 'Unexpected error')))
+
+    await act(() => queryClient.refetchQueries({ queryKey }))
+
+    expect(queryClient.getQueryCache().find({ queryKey, exact: false })?.state.status).toBe('error')
+    expect(screen.getByRole('region', { name: 'How they played' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('keeps the comparison when the results cannot be read after another game has finished', async () => {
+    serveTwoExperiments()
+    const { queryClient } = openAt(EACH_OTHER)
+    await screen.findByRole('region', { name: 'How they played' })
+    serveExperimentsWith({
+      ...toolsTrial,
+      games: { ...toolsTrial.games, finished: toolsTrial.games.finished + 1 },
+    })
+    let reads = 0
+    server.use(
+      http.get('/api/experiments/:id/results', () => {
+        reads += 1
+        return problem(500, 'internal_error', 'Unexpected error')
+      }),
+    )
+
+    await act(() => queryClient.refetchQueries({ queryKey: ['experiments'], exact: true }))
+    await vi.waitFor(() => {
+      expect(reads).toBe(1)
+      expect(queryClient.isFetching()).toBe(0)
+    })
+
+    expect(screen.getByRole('region', { name: 'How they played' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('compares the first four when the address names more, and says so', async () => {

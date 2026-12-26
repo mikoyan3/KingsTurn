@@ -31,13 +31,14 @@ The reader has basic chess and AI knowledge. Plain words come first; the exact t
   "illegal try" opens "Exact term: Illegal move attempt". A lower-cased term ("game" for Game) needs none.
   The tooltip opens on keyboard focus, mouse hover and tap; never use a hover-only tooltip or a `title` for a
   term. A sorting column heading is a button already, so it cannot hold a `Term`.
+- **An answer that is there stays.** When a later read fails, keep showing the last data; show the error only when
+  there is none (`if (!query.data) …`, never `isError` first). See research design §37.
 - **States say what to do next.** Loading: `role="status"`, "Loading the …". Error: `LoadError`
   (`shared/components/LoadError.tsx`): "… could not be loaded[: reason]. Check that the API is running, then
   reload the page." Empty: what is missing and where to start (a link when there is a page for it).
 - **Form errors stand at their field:** a visible message under the field, `aria-invalid`, and the field
-  pointing at the message: with `aria-describedby`, as `Field` (`features/harness-versions`) does and a new
-  form should, since screen readers support it more widely; the New experiment form's two number fields use
-  `aria-errormessage`. A summary ("Still needed: …") may sit at the submit button as well.
+  pointing at the message with `aria-describedby`, as `Field` (`features/harness-versions`) does. Not with
+  `aria-errormessage`, which some screen readers don't read out. A summary ("Still needed: …") may sit at the submit button as well.
 - **Money before spending:** any form that creates or queues Games shows the estimate against both Spending
   caps and what each has spent (`EstimateLine`) before its button is pressed.
 - Raw data and real names (Tools, deployments, JSON) sit behind "Technical details" or in a `Term`.

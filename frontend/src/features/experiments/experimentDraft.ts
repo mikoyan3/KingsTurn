@@ -85,27 +85,32 @@ export function checkExperiment({
   }
   const estimate = zNewExperimentEstimateRequest.safeParse({ ...plan, pairs: pairsValue })
   const experiment = zNewExperimentRequest.safeParse({ ...plan, name: name.trim() })
-  // The schema takes an empty Model and Opening suite, so what it creates also has to miss nothing.
+  // The schemas take an empty Model and Opening suite, which the API refuses: both are checked here.
   const tooManyAgents = (experiment.error?.issues ?? []).flatMap((issue) =>
     issue.code === 'too_big' && issue.path[0] === 'agents'
       ? [`${String(issue.maximum)} agents or fewer`]
       : [],
   )
+  const hasEveryAgentPicked = picks.every(
+    (pick) => pick.model !== '' && pick.harnessVersionId !== '',
+  )
+  const hasOpeningSuite = openingSuite.trim() !== ''
   const missing = [
     ...(name.trim() === '' ? ['a name'] : []),
-    ...(picks.some((pick) => pick.model === '' || pick.harnessVersionId === '')
-      ? ['a model and an AI setup for every agent']
-      : []),
+    ...(hasEveryAgentPicked ? [] : ['a model and an AI setup for every agent']),
     ...tooManyAgents,
-    ...(openingSuite.trim() === '' ? ['an opening suite'] : []),
+    ...(hasOpeningSuite ? [] : ['an opening suite']),
     ...(isCapValid ? [] : [`a spending cap above $0 and at most $${String(MAX_CAP_USD)}`]),
   ]
+  const canEstimate =
+    hasEveryAgentPicked &&
+    picks.length >= PLAYERS_PER_GAME &&
+    hasOpeningSuite &&
+    isCapValid &&
+    isPairsValid
   return {
     draft: missing.length === 0 && experiment.success ? experiment.data : null,
-    estimatePlan:
-      isCapValid && picks.length >= PLAYERS_PER_GAME && isPairsValid && estimate.success
-        ? estimate.data
-        : null,
+    estimatePlan: canEstimate && estimate.success ? estimate.data : null,
     isCapValid,
     isPairsValid,
     missing,

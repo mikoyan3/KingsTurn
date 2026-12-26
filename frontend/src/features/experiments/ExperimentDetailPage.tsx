@@ -9,6 +9,7 @@ import { OverviewTiles } from './components/OverviewTiles.tsx'
 import { RankedScoreboard, type ChosenAgents } from './components/RankedScoreboard.tsx'
 import { matchGames } from './miniMatches.ts'
 import { OPEN_TILE_TITLE_ID, tileLinkId, TILES, type TileSlug } from './tiles.ts'
+import { LoadError } from '@/shared/components/LoadError.tsx'
 import { Page } from '@/shared/components/Page.tsx'
 import { useMotionClass } from '@/shared/lib/useMotionClass.ts'
 import { cn } from '@/shared/lib/utils.ts'
@@ -29,9 +30,7 @@ export function ExperimentDetailPage(): ReactElement {
     return (
       <Page title="Experiment">
         {experiment.isError ? (
-          <p role="alert" className="text-sm text-destructive">
-            {`The experiment could not be loaded: ${experiment.error.message}`}
-          </p>
+          <LoadError what="The experiment" reason={experiment.error.message} />
         ) : (
           <p role="status" className="text-sm text-muted-foreground">
             Loading the experiment…
@@ -101,9 +100,7 @@ function ExperimentScreen({ experiment }: Readonly<{ experiment: Experiment }>):
         </div>
       </div>
       {results.isError && !results.data && (
-        <p role="alert" className="text-sm text-destructive">
-          {`The results could not be loaded: ${results.error.message}`}
-        </p>
+        <LoadError what="The results" reason={results.error.message} />
       )}
       {tile ? (
         <OpenTile

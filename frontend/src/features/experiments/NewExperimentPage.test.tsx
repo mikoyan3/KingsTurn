@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { delay } from 'msw'
 import { http, HttpResponse } from 'msw/http'
 import { describe, expect, it } from 'vitest'
 import { openAt } from '@/test/openAt.tsx'
@@ -187,17 +188,72 @@ describe('New experiment', () => {
     openNewExperiment()
     const cap = await screen.findByLabelText('Spending cap (USD)')
     const pairs = screen.getByLabelText('Game pairs per pairing (estimate)')
-    expect(cap).not.toHaveAccessibleErrorMessage()
+    expect(cap).toHaveAccessibleDescription('More than $0, at most $1000.')
+    expect(pairs).not.toHaveAccessibleDescription()
 
     await user.clear(cap)
     await user.type(cap, '2000')
     await user.clear(pairs)
     await user.type(pairs, '0')
 
-    expect(cap).toHaveAccessibleErrorMessage('Enter an amount above $0 and at most $1000.')
-    expect(pairs).toHaveAccessibleErrorMessage(
+    expect(cap).toBeInvalid()
+    expect(cap).toHaveAccessibleDescription(
+      'More than $0, at most $1000. Enter an amount above $0 and at most $1000.',
+    )
+    expect(pairs).toBeInvalid()
+    expect(pairs).toHaveAccessibleDescription(
       'No estimate until this is a whole number from 1 to 50.',
     )
+  })
+
+  it('says that the models and AI setups are loading', async () => {
+    server.use(http.get('/api/models', () => delay('infinite')))
+    openNewExperiment()
+
+    expect(await screen.findByText('Loading the models and AI setups…')).toHaveRole('status')
+  })
+
+  it('no longer says so once both have loaded', async () => {
+    openNewExperiment()
+
+    await screen.findByRole('option', { name: 'GPT-4.1 mini' })
+    await screen.findByRole('option', { name: v1.name })
+
+    expect(screen.queryByText('Loading the models and AI setups…')).not.toBeInTheDocument()
+  })
+
+  it('says where to make an AI setup when there is none', async () => {
+    server.use(http.get('/api/harness-versions', () => HttpResponse.json([])))
+    openNewExperiment()
+
+    expect(await screen.findByText(/^There are no AI setups yet\./)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'New AI setup' })).toHaveAttribute(
+      'href',
+      '/harnesses/new',
+    )
+  })
+
+  it('says so when there is no model to pick', async () => {
+    server.use(http.get('/api/models', () => HttpResponse.json([])))
+    openNewExperiment()
+
+    expect(
+      await screen.findByText(/^The model lineup is empty, so no agent can be picked\./),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'How to add a model' })).toHaveAttribute(
+      'href',
+      '/models',
+    )
+  })
+
+  it.each([
+    ['/api/models', 'The models could not be loaded: '],
+    ['/api/harness-versions', 'The AI setups could not be loaded: '],
+  ])('names what could not be loaded when %s fails', async (path, words) => {
+    server.use(http.get(path, () => problem(500, 'internal_error', 'Unexpected error')))
+    openNewExperiment()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(words)
   })
 
   it('creates the Experiment while the Game pairs are wrong, since they only feed the estimate', async () => {
@@ -210,7 +266,7 @@ describe('New experiment', () => {
     await user.clear(pairs)
     await user.type(pairs, '0')
 
-    expect(pairs).toHaveAccessibleErrorMessage(
+    expect(pairs).toHaveAccessibleDescription(
       'No estimate until this is a whole number from 1 to 50.',
     )
     await user.click(screen.getByRole('button', { name: 'Create experiment' }))

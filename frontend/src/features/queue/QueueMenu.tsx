@@ -10,6 +10,7 @@ import type { ReactElement } from 'react'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { buttonVariants } from '@/shared/ui/button.tsx'
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/ui/popover.tsx'
+import { formatNumber } from '@/shared/lib/format.ts'
 import { cn } from '@/shared/lib/utils.ts'
 import { useQueueStatus, type QueueStatus } from './api.ts'
 import { QueueStatusLine } from './QueueStatusLine.tsx'
@@ -23,10 +24,14 @@ interface QueueBadge {
 
 /** The queue in a word or two. A held queue says so before anything else. */
 function badge(status: UseQueryResult<QueueStatus>): QueueBadge {
-  if (status.isError) return { text: 'Unavailable', Icon: CircleAlert, needsAttention: true }
-  if (!status.isSuccess) return { text: '…', Icon: ListOrdered, needsAttention: false }
+  // A failed poll keeps the answer it had: keep showing it, the next poll may succeed.
+  if (!status.data) {
+    return status.isError
+      ? { text: 'Unavailable', Icon: CircleAlert, needsAttention: true }
+      : { text: '…', Icon: ListOrdered, needsAttention: false }
+  }
   const { held_reason: heldReason, stop_requested: stopRequested, running, queued } = status.data
-  const waiting = `${String(queued)} queued`
+  const waiting = `${formatNumber(queued)} queued`
   if (heldReason !== null)
     return { text: `Held · ${waiting}`, Icon: CircleAlert, needsAttention: true }
   if (stopRequested && running)

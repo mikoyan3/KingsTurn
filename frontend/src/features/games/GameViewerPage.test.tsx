@@ -368,11 +368,9 @@ describe('Game viewer', () => {
 
     openGame()
 
-    expect(
-      await screen.findByText(
-        'Could not load the game: There is no game with this ID. Check the link.',
-      ),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The game could not be loaded: There is no game with this ID. Check the link.',
+    )
   })
 
   it('refuses a Game that breaks the API contract, naming the field that is wrong', async () => {
@@ -385,11 +383,11 @@ describe('Game viewer', () => {
 
     openGame()
 
-    const message = await screen.findByText(/^Could not load the game: /)
+    const message = await screen.findByRole('alert')
     expect(message).toHaveTextContent(
-      `Could not load the game: The API's response to GET /api/games/${recordedGame.id} breaks the API contract (status: `,
+      `The game could not be loaded: The API's response to GET /api/games/${recordedGame.id} breaks the API contract (status: `,
     )
-    expect(message.textContent).toMatch(/\(status: .*"queued".*\)\.$/)
+    expect(message.textContent).toMatch(/\(status: .*"queued".*\)\. Check that the API/)
     expect(screen.queryByRole('list', { name: 'Moves' })).not.toBeInTheDocument()
   })
 })

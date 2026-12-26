@@ -592,6 +592,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- What the codebase review left on the screens (#381, research design §37): the queue's popover, a queued game's move
+  list and the New experiment form say when something loads, is missing or failed; seven load errors use `LoadError`; a
+  lost connection reads "The connection to the API failed."; a queue that is stopped with no game running says so instead
+  of "Stopping"; the tool-use heatmap has each tool's real name one focus away; the Evaluation set is picked with the
+  app's own select; the label in the "How it works" picture has the app's focus outline; counts of games, turns and
+  moves are grouped from 1,000 up; the number fields of the New experiment form point at their error with
+  `aria-describedby`.
 - When a Model's arguments do not fit a Tool, KingsTurn tells it why in its own words, no longer in those of the MCP SDK and
   Pydantic, so no library update can change that text (#390, research design §38). A Tool that crashes now aborts the Game
   and no longer counts as the Model's Malformed tool call. The MCP SDK is updated to 2.4.
@@ -883,6 +890,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Fixed
 
+- The queue's status, Compare and the Cost tile no longer give way to an error when a later read fails: the last answer
+  stays, and the Cost tile asks again until it has the final cost (#381).
+- The estimate of a new experiment is no longer asked for while a model, an AI setup or the opening suite is missing
+  (#381).
 - "How it works": the page's own "Reduced motion" switch reaches everything that moves on it, text no longer overlaps in a low
   window, and Next during a movement goes on smoothly (#376).
 - "Create experiment" is off for as long as something is still needed, also when only a Model or the Opening suite is missing,

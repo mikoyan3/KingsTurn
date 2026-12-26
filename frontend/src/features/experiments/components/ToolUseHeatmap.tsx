@@ -2,6 +2,7 @@ import type { ReactElement } from 'react'
 import type { AgentRow } from '../agentRows.ts'
 import type { OfferedTools } from '../offeredTools.ts'
 import { AgentDot } from './AgentMark.tsx'
+import { Term } from '@/shared/components/Term.tsx'
 import { toolName } from '@/shared/lib/toolNames.ts'
 import { callRate } from '../toolUse.ts'
 import { cn } from '@/shared/lib/utils.ts'
@@ -32,7 +33,7 @@ const SMALLEST_SHOWN = 0.005
  * are tinted on one hue by their share of its largest rate. Every cell has its number, or says that
  * the Agent was not offered the Tool. A Tool it was not offered can still have a number: the Model
  * called it, and the call was Malformed. In a `tile` it is dense and leaves the total out, so that the
- * overview fits the screen.
+ * overview fits the screen; the Tools' real names are one focus away in the `full` one only.
  */
 export function ToolUseHeatmap({
   rows,
@@ -71,10 +72,9 @@ export function ToolUseHeatmap({
             <TableHead
               key={tool}
               scope="col"
-              title={tool}
               className={cn(headClassName, 'text-muted-foreground')}
             >
-              {toolName(tool)}
+              {size === 'full' ? <ToolHeading tool={tool} /> : toolName(tool)}
             </TableHead>
           ))}
           {size === 'full' && (
@@ -111,6 +111,17 @@ export function ToolUseHeatmap({
         ))}
       </TableBody>
     </Table>
+  )
+}
+
+/** A Tool by its plain name, its real name one focus away; one without a plain name needs no more. */
+function ToolHeading({ tool }: Readonly<{ tool: string }>): ReactElement {
+  const name = toolName(tool)
+  if (name === tool) return <>{name}</>
+  return (
+    <Term exact={tool} lead="Real name">
+      {name}
+    </Term>
   )
 }
 

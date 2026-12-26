@@ -2,6 +2,7 @@ import { useMemo, type ReactElement } from 'react'
 import { useExperimentCost, type Experiment, type ExperimentCost } from '../api.ts'
 import { briefAgentName, costPace } from '../findings.ts'
 import { agentCostColumns, gameCostColumns } from './costColumns.tsx'
+import { LoadError } from '@/shared/components/LoadError.tsx'
 import { SpendMeter } from '@/shared/components/SpendMeter.tsx'
 import { DataTable } from '@/shared/components/DataTable.tsx'
 import {
@@ -23,13 +24,7 @@ export function CostDetails({ experiment }: Readonly<{ experiment: Experiment }>
   const cost = useExperimentCost(experiment.id, experiment.status === 'active')
   // A failed poll keeps the data it had: keep showing it, the next poll may succeed.
   if (cost.data) return <CostBreakdown experiment={experiment} cost={cost.data} />
-  if (cost.isError) {
-    return (
-      <p role="alert" className="text-sm text-destructive">
-        {`The cost could not be loaded: ${cost.error.message}`}
-      </p>
-    )
-  }
+  if (cost.isError) return <LoadError what="The cost" reason={cost.error.message} />
   return (
     <p role="status" className="text-sm text-muted-foreground">
       Loading the cost…

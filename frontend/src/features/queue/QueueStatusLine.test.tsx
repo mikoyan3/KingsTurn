@@ -1,6 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { delay } from 'msw'
 import { http, HttpResponse } from 'msw/http'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -91,7 +92,7 @@ describe('the Game queue status line', () => {
     await screen.findByText('3 queued')
     serveQueue({ ...busy, running: null, stop_requested: true })
     await poll(QUEUE_POLL_MS)
-    await screen.findByText('Stopping after the current game')
+    await screen.findByText('Queue stopped: no game starts until you resume it')
     const requests = recordRequests()
 
     await poll(QUEUE_POLL_MS * 5)
@@ -132,6 +133,49 @@ describe('the Game queue status line', () => {
     expect(requests).toContain('POST /api/queue/stop-after-current')
   })
 
+  it('says that the queue is stopped, not stopping, when no Game is running', async () => {
+    serveQueue({ ...busy, running: null, stop_requested: true })
+
+    renderStatusLine()
+
+    const stopped = await screen.findByText('Queue stopped: no game starts until you resume it')
+    expect(stopped).toHaveRole('status')
+    expect(screen.queryByText('Stopping after the current game')).not.toBeInTheDocument()
+  })
+
+  it('groups a large number of waiting Games', async () => {
+    serveQueue({ ...busy, queued: 1200 })
+
+    renderStatusLine()
+
+    expect(await screen.findByText('1,200 queued')).toBeInTheDocument()
+  })
+
+  it('says that it is loading', async () => {
+    server.use(http.get('/api/queue', () => delay('infinite')))
+
+    renderStatusLine()
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Loading the game queue…')
+  })
+
+  it('keeps the last answer when a later read fails', async () => {
+    fakePollTimers()
+    serveQueue(busy)
+    renderStatusLine()
+    await screen.findByText('3 queued')
+    server.use(http.get('/api/queue', () => problem(500, 'internal_error', 'Unexpected error')))
+    const requests = recordRequests()
+
+    await poll(QUEUE_POLL_MS)
+
+    // The next poll goes out only once the failed one is over.
+    await poll(QUEUE_POLL_MS)
+    expect(requests).toEqual(['GET /api/queue', 'GET /api/queue'])
+    expect(screen.getByText('3 queued')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('resumes a queue that was asked to stop', async () => {
     serveQueue({ ...busy, stop_requested: true })
     const requests = recordRequests()
@@ -152,7 +196,7 @@ describe('the Game queue status line', () => {
 
     renderStatusLine()
 
-    expect(await screen.findByRole('status')).toHaveTextContent(`Queue held: ${HELD_REASON}`)
+    expect(await screen.findByText(`Queue held: ${HELD_REASON}`)).toHaveRole('status')
   })
 
   it('does not re-read a queue held at a Spending cap: nothing changes while it waits', async () => {
@@ -206,6 +250,8 @@ describe('the Game queue status line', () => {
 
     renderStatusLine()
 
-    expect(await screen.findByText('Queue status unavailable')).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /^The game queue could not be loaded: .* Check that the API is running, then reload the page\.$/,
+    )
   })
 })

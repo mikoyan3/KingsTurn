@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactElement } from 'react'
-import { nounFor } from '@/shared/lib/format.ts'
+import { countOf } from '@/shared/lib/format.ts'
 import { cn } from '@/shared/lib/utils.ts'
 import { otherSide, type Side } from '@/shared/lib/side.ts'
 import { unreachable } from '@/shared/lib/unreachable.ts'
@@ -129,9 +129,7 @@ function Reviewing({ game, loading }: Readonly<{ game: FinishedGame; loading: bo
       ) : (
         <div>
           <h3 className="text-lg leading-tight font-semibold">The referee is reviewing the game</h3>
-          <p className="text-sm text-muted-foreground">
-            {`Checking ${String(moves)} ${nounFor(moves, 'move')}`}
-          </p>
+          <p className="text-sm text-muted-foreground">{`Checking ${countOf(moves, 'move')}`}</p>
         </div>
       )}
     </div>
