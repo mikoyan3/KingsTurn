@@ -1,5 +1,5 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
-import { useCallback, useRef, useState, type RefObject } from 'react'
+import { useRef, useState, type RefObject } from 'react'
 import type { CardId } from './tour.ts'
 
 /** Right of and below the pointer (design 4), in CSS pixels. */
@@ -23,13 +23,13 @@ interface HoverTip {
 export function useTip(): HoverTip {
   const [hovered, setHovered] = useState<CardId | null>(null)
   const place = useRef<HTMLDivElement>(null)
-  const onHover = useCallback((card: CardId | null, x: number, y: number) => {
+  function onHover(card: CardId | null, x: number, y: number): void {
     setHovered(card)
     if (card === null || place.current === null) return
     // A percentage in `translate` is of the tip's own size.
     const across = `min(${String(x + OFFSET.x)}px, calc(100vw - 100% - ${String(MARGIN)}px))`
     const down = `min(${String(y + OFFSET.y)}px, calc(100vh - 100% - ${String(MARGIN)}px))`
     place.current.style.transform = `translate(${across}, ${down})`
-  }, [])
+  }
   return { hovered, place, onHover }
 }

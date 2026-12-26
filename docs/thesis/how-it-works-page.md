@@ -258,7 +258,7 @@ Never more labels than these are on screen. [O: no clutter]
 | Esc | Closes the first of these that is open: the card, "Look inside", the view of all six. |
 | Drags on the picture | Turns the camera around the piece: 0.005 rad per px sideways; up and down 0.004, limited to −0.75 and +0.45 rad. |
 | Mouse wheel on the picture | Closer or farther, 0.55 to 1.8 times the distance. With Ctrl it stays the browser's own zoom. [C, #299] |
-| Any step change | A card closes, and the dragged or zoomed camera eases back to the step's own framing. [C] |
+| Any step change | A card closes, and the dragged or zoomed camera eases back to the step's own framing. [C] The camera also straightens when the reader looks inside a piece or closes it. [C, #299] |
 | Switches the theme | The scene changes at once, in place; the step, the camera and any open card stay. |
 | Presses Next while something still moves | The running step jumps to its final state and the next one starts. Only the camera does not jump: it flies on from where it is. [C] |
 | Hides the browser tab | The scene stops drawing; it goes on when the tab is shown again. |

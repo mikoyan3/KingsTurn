@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import type { Look } from './colours.ts'
 import { LEAST_PRESENCE } from './motion.ts'
 import { hitArea } from './picking.ts'
-import { TRAIL } from './pointWay.ts'
+import { TRAIL_AGES } from './pointWay.ts'
 import { haloTexture } from './textures.ts'
 import { setNumber } from './uniforms.ts'
 
@@ -65,17 +65,19 @@ export class LightPoint {
   )
   /** Not in the group: a light that comes and goes would make three.js build every shader again. */
   private readonly light = new THREE.PointLight(0xffffff, 0, LIGHT.reach, LIGHT.decay)
-  private readonly trailPlaces = new THREE.BufferAttribute(new Float32Array(TRAIL.length * 3), 3)
+  private readonly trailPlaces = new THREE.BufferAttribute(
+    new Float32Array(TRAIL_AGES.length * 3),
+    3,
+  )
   private readonly trailColour = new THREE.Color()
   private readonly trail: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>
   private look: Look['point']
 
   constructor(scene: THREE.Scene, look: Look, pixelRatio: number) {
-    const ages = Array.from({ length: TRAIL.length }, (_, index) => index / (TRAIL.length - 1))
     const geometry = new THREE.BufferGeometry()
     this.trailPlaces.setUsage(THREE.DynamicDrawUsage)
     geometry.setAttribute('position', this.trailPlaces)
-    geometry.setAttribute('aAge', new THREE.BufferAttribute(new Float32Array(ages), 1))
+    geometry.setAttribute('aAge', new THREE.BufferAttribute(new Float32Array(TRAIL_AGES), 1))
     this.trail = new THREE.Points(
       geometry,
       new THREE.ShaderMaterial({

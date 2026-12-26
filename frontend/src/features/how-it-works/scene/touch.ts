@@ -45,9 +45,16 @@ export class Touch {
     const { canvas } = options
     const { signal } = this.listening
     canvas.style.cursor = 'grab'
-    // A finger turns the picture too, and a drag selects no text of the page.
+    // A finger turns the picture too.
     canvas.style.touchAction = 'none'
-    canvas.style.userSelect = 'none'
+    // A press on the picture takes the focus from nothing, and a drag selects no text of the page.
+    canvas.addEventListener(
+      'mousedown',
+      (event) => {
+        event.preventDefault()
+      },
+      { signal },
+    )
     canvas.addEventListener('pointerdown', this.onDown, { signal })
     canvas.addEventListener('pointermove', this.onMove, { signal })
     canvas.addEventListener('pointerup', this.onUp, { signal })

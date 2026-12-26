@@ -18,7 +18,7 @@ const STOPS: Readonly<Record<PointStop, number>> = {
   crown: 5,
 }
 /** The stops where the point is not shown, because the station is its work (design 11.1). */
-const HIDDEN_AT = [STOPS.tokens, STOPS.weights, STOPS.writing]
+const HIDDEN_AT: readonly number[] = [STOPS.tokens, STOPS.weights, STOPS.writing]
 /** It goes out over the last 1 / 2.5 of the way to a gap, and comes back as fast. */
 const FADE_NEAR_GAP = 2.5
 
@@ -30,11 +30,15 @@ const OUTSIDE = { gate: 0.35, crown: 0.12 }
 /** Inside the foot, on its way from the gate up to the axis. */
 const IN_THE_FOOT = { x: -0.55, y: 0.55, z: 0.12 }
 
-/**
- * The trail: how many places it shows, and how long ago the last of them was, in seconds. With the
- * prototype's 48 places a fast stretch between two gaps came apart into beads.
- */
-export const TRAIL = { length: 120, seconds: 0.8 }
+/** How long ago the last place of the trail was, in seconds. */
+const TRAIL_SECONDS = 0.8
+/** How many places the trail shows: with the prototype's 48 a fast stretch came apart into beads. */
+const TRAIL_LENGTH = 120
+/** Those places by their age, from 0 (now) to 1 (the last). */
+export const TRAIL_AGES: readonly number[] = Array.from(
+  { length: TRAIL_LENGTH },
+  (_, index) => index / (TRAIL_LENGTH - 1),
+)
 
 /** How far open the Queen is at a moment of the scene's clock, from 0 to 1. */
 type OpennessAt = (clock: number) => number
@@ -115,9 +119,9 @@ export class PointWay {
    * frames drawn, so the trail is as long on a slow machine.
    */
   trailAt(clock: number, opennessAt: OpennessAt): THREE.Vector3[] {
-    return Array.from({ length: TRAIL.length }, (_, index) => {
-      const ago = (index / (TRAIL.length - 1)) * TRAIL.seconds
-      return this.placeAt(Math.min(clock, Math.max(clock - ago, this.putAt)), opennessAt)
+    return TRAIL_AGES.map((age) => {
+      const then = Math.max(clock - age * TRAIL_SECONDS, this.putAt)
+      return this.placeAt(Math.min(clock, then), opennessAt)
     })
   }
 }

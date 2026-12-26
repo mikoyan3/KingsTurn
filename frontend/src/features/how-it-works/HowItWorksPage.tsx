@@ -58,7 +58,8 @@ export function HowItWorksPage(): ReactElement {
     cardOpen: state.card !== null,
     reducedMotion,
     onPick: (picked) => {
-      rememberOpener(null)
+      // A click on nothing closes a card, and the focus still goes back to what opened it.
+      if (picked !== null) rememberOpener(null)
       dispatch({ type: 'pick', card: picked })
     },
     onHover: tip.onHover,

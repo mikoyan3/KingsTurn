@@ -33,12 +33,15 @@ tested as plain numbers and only the drawing needs a browser. Research design §
   That was invisible until the camera could be turned.
 - **The prototype's distance to the gate was wrong here.** The Bishop now stands a little in front of the Queen, so her gate
   turned towards the reader and the point lay over it. Only the picture showed it.
-- **Reduced motion makes pictures comparable.** Dust, grain and drift stand still, so a browser test can say that the framing
-  after a drag and Next is the framing before, pixel by pixel.
+- **Reduced motion makes pictures comparable.** Dust, grain and drift stand still, so a browser test can say from the
+  brightness of 64 tiles that the framing after a drag and Next is the framing before.
 
-**AI-assisted development notes:** Claude Opus 5.6 built it test-first. The reviews are noted below.
+**AI-assisted development notes:** Claude Opus 5.6 built it test-first. The standards review found two MUST rules broken:
+TEST-1 (clicks, drags and picking had only browser tests; fixed) and R-14 (the open question below). The bug review found
+that a click on the picture took the keyboard focus away, and the spec review a test that compared single pixels.
 
-**Open questions:** the cards about the channel and the point cannot be opened by keyboard.
+**Open questions:** the cards about the channel and the point cannot be opened by keyboard, although design 4.1 says every
+card can. The owner decides.
 
 ---
 

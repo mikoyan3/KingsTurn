@@ -102,6 +102,16 @@ describe('a click in the picture', () => {
     expect(about()).toHaveFocus()
   })
 
+  it('on nothing gives the focus back to the label that opened the card', async () => {
+    const { user, pick } = await openWithScene('/how-it-works/model-arrive')
+    const label = screen.getByRole('button', { name: /^Queen The model/ })
+    await user.click(label)
+
+    pick(null)
+
+    expect(label).toHaveFocus()
+  })
+
   it('on nothing leaves the opened piece open', async () => {
     const { user, pick } = await openWithScene('/how-it-works/model-arrive')
     await user.click(screen.getByRole('button', { name: 'Look inside' }))
