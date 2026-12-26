@@ -18,6 +18,9 @@ const WINDOWS: readonly Size[] = [
 /** Half a pixel: the box's edges are compared in CSS pixels. */
 const PIXEL = 0.5
 
+/** A framing's box is the same at every gap of a piece. */
+const FIRST_GAP = 0
+
 /** Each framing of the table, for each whole piece and window, without a card and with one. */
 const CASES = Object.entries(FRAMINGS).flatMap(([name, framing]) =>
   WHOLE_IDS.flatMap((whole) =>
@@ -36,7 +39,7 @@ describe('the fit rule', () => {
   for (const { where, framing, whole, window, cardOpen } of CASES) {
     it(`puts the box of ${where} inside the free area and fills it`, () => {
       const insets = freeArea(window, cardOpen)
-      const box = framing(whole).box
+      const box = framing(whole, FIRST_GAP).box
       const { scale, centre } = fit(window, insets, box)
 
       const drawn = { width: box.width * scale, height: box.height * scale }
@@ -54,7 +57,11 @@ describe('the fit rule', () => {
     })
 
     it(`gives the camera a distance that matches the scale, for ${where}`, () => {
-      const { scale, distance } = fit(window, freeArea(window, cardOpen), framing(whole).box)
+      const { scale, distance } = fit(
+        window,
+        freeArea(window, cardOpen),
+        framing(whole, FIRST_GAP).box,
+      )
 
       // Field of view 30°: the window's height shows 2 × tan(15°) × distance units.
       expect(window.height / (2 * Math.tan(Math.PI / 12) * distance)).toBeCloseTo(scale, 6)
@@ -78,6 +85,27 @@ describe('the framings of the opened Queen', () => {
     expect(target.x).toBeCloseTo(x, 6)
     expect(target.y).toBeCloseTo(y, 6)
     expect(target.z).toBeCloseTo(z, 6)
+  })
+})
+
+describe('the framings of the opened Pawn', () => {
+  // Worked out by hand from design 8.1, 8.3 and 12.1: it stands at (−13.5, 2), its slices 2.0 apart, so
+  // its gaps are at 0.78 + 1, 1.9 + 3 and 2.35 + 5, and a plate stands 2.1 in front of its axis.
+  it.each([
+    [0, 1.78],
+    [1, 4.9],
+    [2, 7.35],
+  ])('look at the middle of the plate in gap %i', (gap, y) => {
+    const { target } = FRAMINGS.plate('position', gap)
+
+    expect(target.x).toBeCloseTo(-13.5, 6)
+    expect(target.y).toBeCloseTo(y, 6)
+    expect(target.z).toBeCloseTo(4.1, 6)
+  })
+
+  it('look at the middle of the whole piece from "Look inside"', () => {
+    // Half its open height: 3.7 and three gaps of 2.0.
+    expect(FRAMINGS.inside('position').target.y).toBeCloseTo(4.85, 6)
   })
 })
 

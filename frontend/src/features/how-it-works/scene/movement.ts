@@ -1,7 +1,7 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The movements between two views and their times (design 11.3), in one table: the camera, the
 // pieces, the stations and the point each read their own columns.
-import type { SceneView, StationId } from '../sceneContract.ts'
+import type { QueenStationId, SceneView } from '../sceneContract.ts'
 import type { How } from '../tour.ts'
 import type { Span } from './motion.ts'
 import { restingOf } from './views.ts'
@@ -154,10 +154,18 @@ export const TIMES: Readonly<Record<Movement, Times>> = {
 }
 
 /** The Queen's own animations on the way to their station: the prototype's times (design 11.3). */
-export const STATION_WORK: Readonly<Record<StationId, Span>> = {
+export const STATION_WORK: Readonly<Record<QueenStationId, Span>> = {
   tokens: { delay: 2, duration: 1.8 },
   weights: { delay: 1.1, duration: 2.8 },
   writing: { delay: 1.3, duration: 3.4 },
+}
+
+/** A plate's parts begin so long after the plate itself begins to fade in (design 11.3). */
+const PARTS_AFTER_PLATE = 0.2
+
+/** When the parts of a plate appear, which take `duration` in all. */
+export function plateWork(movement: Movement, duration: number): Span {
+  return { delay: TIMES[movement].stationIn.delay + PARTS_AFTER_PLATE, duration }
 }
 
 /** Whether Next, or a view shown at once, first finishes what is still moving (design 5, 11.4). */

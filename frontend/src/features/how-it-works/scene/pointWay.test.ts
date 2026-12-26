@@ -1,14 +1,14 @@
 // @vitest-environment node
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
-// The point's way through the Queen (design 5, 11.1 to 11.3, #299): where it waits, when it travels,
-// and that it is never seen at a station. Pure three.js numbers: nothing is drawn.
+// The point's way through a piece (design 5, 11.1 to 11.3, #299, #300): where it waits, when it
+// travels, and that it is never seen at a station. Pure three.js numbers: nothing is drawn.
 import { describe, expect, it } from 'vitest'
 import type { How, StepId } from '../tour.ts'
 import { movementOf } from './movement.ts'
 import { PointWay } from './pointWay.ts'
 import { restingOf } from './views.ts'
 
-/** The point, shown one step after the other as the scene does it. The Queen stands open. */
+/** The point, shown one step after the other as the scene does it. Every piece stands open. */
 function pointAt(first: StepId) {
   const way = new PointWay()
   let step: StepId | null = null
@@ -124,6 +124,45 @@ describe('the point on Previous', () => {
     const trail = way.trailAt(0.5, () => 1)
 
     for (const { y } of trail) expect(y).toBeCloseTo(GATE, 6)
+  })
+})
+
+describe('the point at the Pawn', () => {
+  /** Its gate faces (−0.93, 0.36), and the point waits 0.35 outside a foot of 1.35 (design 8.3, 11.1). */
+  const PAWN_GATE = { x: -15.09, y: GATE, z: 2.616 }
+
+  it('waits outside the gate no channel comes to at step 1.0', () => {
+    const { way } = pointAt('position-start')
+
+    const place = way.placeAt(0, () => 0)
+
+    expect(way.presenceAt(0)).toBe(1)
+    expect(place.x).toBeCloseTo(PAWN_GATE.x, 2)
+    expect(place.y).toBeCloseTo(PAWN_GATE.y, 6)
+    expect(place.z).toBeCloseTo(PAWN_GATE.z, 2)
+  })
+
+  it.each([
+    ['position-board', 1.78],
+    ['position-fen', 4.9],
+    ['position-message', 7.35],
+  ] as const)('is in its gap and not shown at the plate of %s', (step, height) => {
+    const { way, heightAt } = pointAt(step)
+
+    expect(way.presenceAt(0)).toBe(0)
+    expect(heightAt(0)).toBeCloseTo(height, 6)
+  })
+
+  it('goes out there and comes back at the Queen from the map, without travel', () => {
+    const { way, show } = pointAt('position-start')
+
+    show('model-arrive', 'settle', 0)
+
+    expect(way.placeAt(0.3, () => 0).x).toBeCloseTo(PAWN_GATE.x, 2)
+    expect(way.presenceAt(0.4)).toBe(0)
+    // Left of the Queen, who stands at −2.7 with a foot of 1.6.
+    expect(way.placeAt(0.4, () => 0).x).toBeGreaterThan(-4.8)
+    expect(way.presenceAt(1.4)).toBeCloseTo(1, 6)
   })
 })
 

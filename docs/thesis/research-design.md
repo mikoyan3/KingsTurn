@@ -2604,6 +2604,36 @@ opens the point's card, and that card has a button to the channel's. Both also w
 way to these two cards at all. Rejected: a list of all cards in the panel (it has no room at 1024 × 640), and focusable
 parts in the picture (the canvas is hidden from screen readers, design 18).
 
+### 34.14 The Pawn and its plates
+
+**Status:** decided on 2026-12-26 while building them (#300). Design 8.3 and 12.1 of
+[`how-it-works-page.md`](how-it-works-page.md) point here.
+
+**Question:** seventeen of the twenty stations are plates. The design fixes how each looks and in which order its parts
+appear. It leaves open how a flat drawing appears part by part, and which text on it is a fact and which is a word.
+
+**Decision:**
+
+- **A plate is a list of parts, each with the second it comes at.** The whole plate is drawn again on its canvas while parts
+  still appear, and not at all once it is complete. A new plate is a new list; nothing else changes. On the owner's machine
+  a frame of a moving plate takes the browser about 1.4 ms.
+- **What the game decides comes from the facts, what explains it from the words.** The five fields of the FEN (`w`, `KQkq`,
+  `-`, `0`, `5`) are cut out of the example's FEN; the reference drawing had typed them. Their meanings are words, and the
+  test of design 16.4 compares the ones that say something about this game ("White to move", "no en passant").
+- **The panel and the plate share how a position is written.** The numbered moves and the filled template come from one
+  place, so the two cannot show different texts.
+- **The exit of a piece has the colour of its channel.** It was orange at the Queen, because the model wrote what leaves her.
+  Blue text leaves the Pawn.
+- **Every plate is drawn once while the scene loads.** Drawn for the first time during the camera's flight, the first plate
+  held the picture up for 50 ms; now it is about 25 ms, one or two frames.
+
+**Why:** the next four pieces bring fourteen more plates, so what they share has to be right before they are built.
+
+**Rejected:** one layer for each part (up to eight textures of the full size for a plate, for a fade of 0.3 s); a canvas kept
+in the computer's own memory, which was tried and made every frame of a moving plate five times slower (7 ms); the pieces of
+the app's playing board, which needs its library. The plates use the signs of the reference drawing, which the app's small
+pictures of positions already had; both now read a FEN with the same code.
+
 ## 35. How Claude Code builds a ticket
 
 **Status:** decided on 2026-12-23 (#317), after an audit of the instructions Claude Code reads in this repository. The

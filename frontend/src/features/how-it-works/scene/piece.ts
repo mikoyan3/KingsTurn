@@ -177,7 +177,7 @@ export class Piece {
   }
 
   /** The exit, where the outgoing channel starts: a smaller ring on top of the last slice. */
-  private addExit(exit: number | null, last: THREE.Group | undefined): void {
+  private addExit(exit: PieceShape['exit'], last: THREE.Group | undefined): void {
     if (exit === null || last === undefined) return
     const glow = new THREE.MeshBasicMaterial()
     this.exitGlows.push(glow)
@@ -186,7 +186,7 @@ export class Piece {
     ring.rotation.x = Math.PI / 2
     const gate = new THREE.Group()
     gate.add(ring, hitArea(GATE_HIT_RADIUS.exit))
-    gate.position.y = exit + GATE_GAP
+    gate.position.y = exit.y + GATE_GAP
     this.gates.push(gate)
     last.add(gate)
   }
@@ -206,13 +206,15 @@ export class Piece {
     }
     for (const { material } of this.seams)
       material.color.set(look.seam.colour).multiplyScalar(look.seam.intensity)
-    // The entry glows in the colour of text on its way to the model, the exit in the colour of text
-    // the model wrote.
+    // The entry glows in the colour of text on its way to the model, the exit in its channel's.
     for (const gate of this.entryGlows)
       gate.color.set(look.carried.blue).multiplyScalar(look.gateGlow)
     for (const plug of this.plugs) plug.color.set(look.gatePlug)
-    for (const gate of this.exitGlows)
-      gate.color.set(look.carried.orange).multiplyScalar(look.gateGlow)
+    const { exit } = this.shape
+    if (exit !== null) {
+      for (const gate of this.exitGlows)
+        gate.color.set(look.carried[exit.colour]).multiplyScalar(look.gateGlow)
+    }
   }
 
   /** Fades the whole piece in or out: a plain opacity, never a dithered fade (design 9, 22). */

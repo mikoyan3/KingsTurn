@@ -1,0 +1,172 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
+// What the plates are drawn with (design 12.1): frame, words, pills and a chess board, copied from the
+// reference drawing (docs/thesis/prototypes/how-it-works/reference/plates.mjs). Every place and size is
+// in the pixels of its 1400 × 644 canvas.
+import { BOARD_SIZE, PIECE_GLYPHS, piecesOf } from '@/shared/lib/positionPieces.ts'
+import { BOARD, type Look } from './colours.ts'
+import { HEADING, SANS } from './textures.ts'
+
+/** A plate's canvas in full quality. */
+export const PLATE_CANVAS = { width: 1400, height: 644 }
+/** Where the words of a plate begin and end across it. */
+export const MARGIN = { left: 56, right: 1344 }
+
+/** Real texts on a plate are monospace (design 12.1). */
+export const MONO = "'Cascadia Mono', Consolas, ui-monospace, monospace"
+/** Fonts that draw the chess pieces as plain signs. */
+const PIECES = "'Segoe UI Symbol', 'Noto Sans Symbols 2', 'DejaVu Sans', sans-serif"
+
+/** The thin edge of every plate and pill, in canvas pixels. */
+export const EDGE = 3
+const CORNER = 40
+const TITLE = { y: 92, font: `700 60px ${HEADING}` }
+const NOTE = { y: 140, font: `500 34px ${SANS}` }
+const FOOT_FONT = `500 32px ${SANS}`
+const PILL = { padding: 24, dashes: [10, 8] }
+const FILES = 'abcdefgh'
+/** A chess piece in its square, in squares: its size, how far down its middle is, and its edge. */
+const GLYPH_BOX = { size: 0.84, middle: 0.54, edge: 0.07 }
+const COORDINATE_FONT = `600 26px ${SANS}`
+/** The numbers end so far left of the board; both kinds stand on a line so far below their place. */
+const COORDINATE = { left: 12, numberDrop: 9, letterDrop: 28 }
+
+/** What a part of a plate draws with. */
+export interface Pen {
+  context: CanvasRenderingContext2D
+  look: Look
+}
+
+interface Place {
+  x: number
+  y: number
+}
+
+/** A solid plate with a thin edge that fills its canvas. */
+export function drawFrame(
+  { context, look }: Pen,
+  { width, height }: { width: number; height: number },
+  corner = CORNER,
+): void {
+  context.beginPath()
+  context.roundRect(EDGE, EDGE, width - 2 * EDGE, height - 2 * EDGE, corner)
+  context.fillStyle = look.plate.fill
+  context.fill()
+  context.lineWidth = EDGE
+  context.strokeStyle = look.plate.edge
+  context.stroke()
+}
+
+/** Writes one line; `y` is the line it stands on. */
+export function drawText(
+  { context }: Pen,
+  text: string,
+  { x, y }: Place,
+  { font, colour, align = 'left' }: { font: string; colour: string; align?: CanvasTextAlign },
+): void {
+  context.font = font
+  context.fillStyle = colour
+  context.textAlign = align
+  context.textBaseline = 'alphabetic'
+  context.fillText(text, x, y)
+}
+
+/** The frame of a plate with its title and the note under it. */
+export function drawHead(pen: Pen, { title, note }: { title: string; note: string }): void {
+  const { plate } = pen.look
+  drawFrame(pen, PLATE_CANVAS)
+  drawText(pen, title, { x: MARGIN.left, y: TITLE.y }, { font: TITLE.font, colour: plate.text })
+  drawText(pen, note, { x: MARGIN.left, y: NOTE.y }, { font: NOTE.font, colour: plate.muted })
+}
+
+/** The muted line at the foot of a plate. */
+export function drawFoot({ context, look }: Pen, text: string, { x, y }: Place): void {
+  context.font = FOOT_FONT
+  context.fillStyle = look.plate.muted
+  context.textAlign = 'left'
+  context.textBaseline = 'alphabetic'
+  // Another font than the app's must not push the line over the edge.
+  context.fillText(text, x, y, MARGIN.right - x)
+}
+
+/** A blue pill around `text`: filled with it, or an empty dashed one of the same size. */
+export function drawPill(
+  { context, look }: Pen,
+  text: string,
+  { x, y }: Place,
+  { font, height, isEmpty = false }: { font: string; height: number; isEmpty?: boolean },
+): void {
+  const { blue } = look.chip
+  const width = pillWidth(context, text, font)
+  context.beginPath()
+  context.roundRect(x, y, width, height, height / 2)
+  context.lineWidth = EDGE
+  context.strokeStyle = blue.edge
+  if (isEmpty) {
+    context.setLineDash(PILL.dashes)
+    context.stroke()
+    context.setLineDash([])
+    return
+  }
+  context.fillStyle = blue.fill
+  context.fill()
+  context.stroke()
+  context.fillStyle = blue.text
+  context.textAlign = 'left'
+  context.textBaseline = 'middle'
+  context.fillText(text, x + PILL.padding, y + height / 2 + 2)
+}
+
+export function pillWidth(context: CanvasRenderingContext2D, text: string, font: string): number {
+  context.font = font
+  return context.measureText(text).width + 2 * PILL.padding
+}
+
+/** The position of `fen` on a board of `size`, its top left corner at `x`, `y`. */
+export function drawBoard(
+  { context }: Pen,
+  fen: string,
+  { x, y, size }: Place & { size: number },
+): void {
+  const square = size / BOARD_SIZE
+  for (let rank = 0; rank < BOARD_SIZE; rank++) {
+    for (let file = 0; file < BOARD_SIZE; file++) {
+      context.fillStyle = (rank + file) % 2 === 1 ? BOARD.dark : BOARD.light
+      context.fillRect(x + file * square, y + rank * square, square, square)
+    }
+  }
+  context.font = `${String(Math.round(square * GLYPH_BOX.size))}px ${PIECES}`
+  context.textAlign = 'center'
+  context.textBaseline = 'middle'
+  context.lineWidth = square * GLYPH_BOX.edge
+  context.lineJoin = 'round'
+  for (const { letter, x: file, y: rank } of piecesOf(fen)) {
+    const isWhite = letter === letter.toUpperCase()
+    const sign = PIECE_GLYPHS[letter.toLowerCase()] ?? ''
+    const across = x + (file + 0.5) * square
+    const down = y + (rank + GLYPH_BOX.middle) * square
+    context.strokeStyle = isWhite ? BOARD.black : BOARD.blackEdge
+    context.fillStyle = isWhite ? BOARD.white : BOARD.black
+    context.strokeText(sign, across, down)
+    context.fillText(sign, across, down)
+  }
+}
+
+/** The numbers of the ranks, left of a board. */
+export function drawRankNumbers(pen: Pen, { x, y, size }: Place & { size: number }): void {
+  const square = size / BOARD_SIZE
+  const style = { font: COORDINATE_FONT, colour: pen.look.plate.muted, align: 'right' } as const
+  for (let rank = 0; rank < BOARD_SIZE; rank++) {
+    const down = y + (rank + 0.5) * square + COORDINATE.numberDrop
+    drawText(pen, String(BOARD_SIZE - rank), { x: x - COORDINATE.left, y: down }, style)
+  }
+}
+
+/** The letters of the files, under a board. */
+export function drawFileLetters(pen: Pen, { x, y, size }: Place & { size: number }): void {
+  const square = size / BOARD_SIZE
+  const style = { font: COORDINATE_FONT, colour: pen.look.plate.muted, align: 'center' } as const
+  for (let file = 0; file < BOARD_SIZE; file++) {
+    const across = x + (file + 0.5) * square
+    drawText(pen, FILES.charAt(file), { x: across, y: y + size + COORDINATE.letterDrop }, style)
+  }
+}

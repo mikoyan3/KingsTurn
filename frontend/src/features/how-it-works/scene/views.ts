@@ -1,9 +1,11 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // What the picture shows at rest in each view (design 6.4, 9 and 10.2): plain data, so that one place
 // says it for the camera, the pieces, the stations, their labels and the point.
-import { STATION_IDS, type SceneView, type StationId } from '../sceneContract.ts'
+import type { SceneView, StationId } from '../sceneContract.ts'
 import { stepAt, stepIndex, type Colour, type StepId, type WholeId } from '../tour.ts'
 import { FRAMINGS, type Framing } from './framings.ts'
+import { SHAPES } from './profiles.ts'
+import { gapOf, STATIONS_OF } from './stations.ts'
 
 /** Where the point can be: at the entry gate, at a station, whose work it then is, or above the crown. */
 export type PointStop = 'gate' | StationId | 'crown'
@@ -28,6 +30,9 @@ export interface Resting {
 const AT_STATIONS: Partial<
   Readonly<Record<StepId, { station: StationId; framing: keyof typeof FRAMINGS }>>
 > = {
+  'position-board': { station: 'board', framing: 'plate' },
+  'position-fen': { station: 'fen', framing: 'plate' },
+  'position-message': { station: 'message', framing: 'plate' },
   'model-tokens': { station: 'tokens', framing: 'tokens' },
   'model-weights': { station: 'weights', framing: 'weights' },
   'model-writing': { station: 'writing', framing: 'writing' },
@@ -36,20 +41,26 @@ const AT_STATIONS: Partial<
 
 export function restingOf({ step, mode }: SceneView): Resting {
   const { whole, colour } = stepAt(stepIndex(step) ?? 0)
-  const always = { whole, colour, stopped: step === 'model-request', point: pointStopOf(step) }
+  const always = {
+    whole,
+    colour,
+    stopped: step === 'model-request',
+    point: pointStopOf(step, whole),
+  }
   if (mode === 'inside') {
-    const stations = whole === 'model' ? STATION_IDS : []
+    const stations = STATIONS_OF[whole] ?? []
     return { ...always, open: true, framing: FRAMINGS.inside(whole), stations }
   }
   const at = AT_STATIONS[step]
   if (at === undefined)
     return { ...always, open: false, framing: FRAMINGS.closed(whole), stations: [] }
-  return { ...always, open: true, framing: FRAMINGS[at.framing](whole), stations: [at.station] }
+  const framing = FRAMINGS[at.framing](whole, gapOf(whole, at.station))
+  return { ...always, open: true, framing, stations: [at.station] }
 }
 
-function pointStopOf(step: StepId): PointStop | null {
-  if (step === 'model-arrive') return 'gate'
+function pointStopOf(step: StepId, whole: WholeId): PointStop | null {
+  if (SHAPES[whole] === undefined) return null
   // The answer is written: the point has left the station and waits to go on (design 6.4).
   if (step === 'model-request') return 'crown'
-  return AT_STATIONS[step]?.station ?? null
+  return AT_STATIONS[step]?.station ?? 'gate'
 }

@@ -346,8 +346,12 @@ frontend/src/
   beside them and `motion.ts` the tweens and easing they share. `views.ts` says what each view shows
   at rest and `movement.ts` when everything moves between two views (design 11.3). `framings.ts` holds
   where the pieces stand and the framings, `profiles.ts` their shapes, and `piece.ts` turns a shape
-  into a piece of slices with seams, gates and lights in its gaps (#297: the Queen), textured by
-  `textures.ts`. `queenStations.ts` shows the work in her gaps (#298): two ribbons of token chips
+  into a piece of slices with seams, gates and lights in its gaps (#297: the Queen, #300: the Pawn), textured by
+  `textures.ts`. `stations.ts` lists the stations in each piece's gaps, and `stationProgress.ts` says how visible one is and
+  how much of its work is done. Every station except the Queen's three is a plate (#300): `plates.ts` places the plates,
+  `plateScript.ts` draws one part after another, `plateDrawing.ts` holds what they are drawn with, and `pawnPlates.ts` says
+  what is on the Pawn's. `positionTexts.ts`, outside the scene, writes the moves and the filled turn message for the panel
+  and the plates. `queenStations.ts` shows the work in her gaps (#298): two ribbons of token chips
   (`tokenRibbon.ts`) and the weights (`weightsStation.ts`, paced by `weighing.ts`). It counts the tokens written at step 3.3,
   and the panel writes along. `pointWay.ts` says where the point is and how visible (#299) and `lightPoint.ts` draws it.
   `touch.ts` listens to the pointer on the canvas: a drag and the wheel turn and move the camera (`cameraFlight.ts`

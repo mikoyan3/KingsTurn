@@ -3,7 +3,7 @@
 // stands beside a closed piece, and three small pills beside the stations of the opened Queen.
 import * as THREE from 'three'
 import type { Size } from '../fit.ts'
-import { STATION_IDS, type StationId } from '../sceneContract.ts'
+import { QUEEN_STATION_IDS, type QueenStationId } from '../sceneContract.ts'
 import { WHOLE_IDS, type WholeId } from '../tour.ts'
 import { PLACES } from './framings.ts'
 
@@ -30,7 +30,7 @@ interface PiecesNow {
   /** How far open it is, from 0 to 1. */
   opennessOf: (whole: WholeId) => number
   /** The height of the middle of a station's gap. */
-  heightOf: (station: StationId) => number
+  heightOf: (station: QueenStationId) => number
 }
 
 /** Where a label points, and how visible it is. */
@@ -49,7 +49,7 @@ function within(value: number, low: number, high: number): number {
 
 /** The anchor of a label element, or `undefined` for one whose piece is not built. */
 function anchorOf({ dataset }: HTMLElement, pieces: PiecesNow): Anchor | undefined {
-  const station = STATION_IDS.find((id) => id === dataset.station)
+  const station = QUEEN_STATION_IDS.find((id) => id === dataset.station)
   const whole =
     station === undefined ? WHOLE_IDS.find((id) => id === dataset.whole) : ('model' as const)
   const visible = whole === undefined ? undefined : pieces.opacityOf(whole)

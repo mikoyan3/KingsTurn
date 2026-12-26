@@ -9,6 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/shared/ui/table.tsx'
+import { moveLines } from '../positionTexts.ts'
 import type { Colour } from '../tour.ts'
 import { COLOUR } from './colours.ts'
 
@@ -111,13 +112,9 @@ export function Moves({
   from?: number
   newFrom?: number
 }>): ReactElement {
-  const lines: string[] = []
-  for (let index = 0; index < moves.length; index += 2) {
-    lines.push(`${String(from + index / 2)}. ${moves.slice(index, index + 2).join(' ')}`)
-  }
   return (
     <ol className="font-mono text-[12.5px] leading-relaxed">
-      {lines.map((line, index) => {
+      {moveLines(moves, from).map((line, index) => {
         const isNew = newFrom !== undefined && index * 2 >= newFrom
         return (
           <li

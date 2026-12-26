@@ -246,10 +246,17 @@ test('the Queen’s label stands beside her inside the window and opens her card
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'The model' })).toBeVisible()
 })
 
-// The opened Queen (design 5, 6.4, 11.3, 12.2, #298).
+// The opened pieces (design 5, 6.2, 6.4, 11.3, 12, #298, #300).
 
 /** The smallest window with the picture (design 3.5): software WebGL moves it twice as fast as a large one. */
 const SMALLEST = { width: 1024, height: 640 }
+
+const PAWN_STEPS = [
+  { id: 'position-start', n: '1.0' },
+  { id: 'position-board', n: '1.1' },
+  { id: 'position-fen', n: '1.2' },
+  { id: 'position-message', n: '1.3' },
+]
 
 const QUEEN_STEPS = [
   { id: 'model-arrive', n: '3.0' },
@@ -265,39 +272,46 @@ async function restsAt(page: Page, n: string): Promise<void> {
   await expect(pictureOf(page)).toHaveAttribute('data-picture', 'still')
 }
 
-for (const { direction, button, steps } of [
-  { direction: 'forwards', button: /^Next/, steps: QUEEN_STEPS },
-  { direction: 'backwards', button: /^Previous/, steps: QUEEN_STEPS.toReversed() },
+for (const { piece, all } of [
+  { piece: 'Pawn', all: PAWN_STEPS },
+  { piece: 'Queen', all: QUEEN_STEPS },
 ]) {
-  test(`the Queen’s steps come to rest ${direction}, and no error is logged`, async ({ page }) => {
-    // Four movements, one after the other, each some 40 frames of software WebGL.
-    test.slow()
+  for (const { direction, button, steps } of [
+    { direction: 'forwards', button: /^Next/, steps: all },
+    { direction: 'backwards', button: /^Previous/, steps: all.toReversed() },
+  ]) {
+    test(`the ${piece}’s steps come to rest ${direction}, and no error is logged`, async ({
+      page,
+    }) => {
+      // Several movements, one after the other, each some 40 frames of software WebGL.
+      test.slow()
+      const errors = errorsOf(page)
+      await page.setViewportSize(SMALLEST)
+      const [first, ...others] = steps
+      if (first === undefined) throw new Error(`The ${piece} has no steps`)
+      await page.goto(`/how-it-works/${first.id}`)
+      await restsAt(page, first.n)
+
+      for (const { n } of others) {
+        await page.getByRole('button', { name: button }).click()
+        await restsAt(page, n)
+      }
+      expect(errors).toEqual([])
+    })
+  }
+
+  test(`each of the ${piece}’s steps comes to rest by its address, and no error is logged`, async ({
+    page,
+  }) => {
     const errors = errorsOf(page)
     await page.setViewportSize(SMALLEST)
-    const [first, ...others] = steps
-    if (first === undefined) throw new Error('The Queen has no steps')
-    await page.goto(`/how-it-works/${first.id}`)
-    await restsAt(page, first.n)
-
-    for (const { n } of others) {
-      await page.getByRole('button', { name: button }).click()
+    for (const { id, n } of all) {
+      await page.goto(`/how-it-works/${id}`)
       await restsAt(page, n)
     }
     expect(errors).toEqual([])
   })
 }
-
-test('each of the Queen’s steps comes to rest by its address, and no error is logged', async ({
-  page,
-}) => {
-  const errors = errorsOf(page)
-  await page.setViewportSize(SMALLEST)
-  for (const { id, n } of QUEEN_STEPS) {
-    await page.goto(`/how-it-works/${id}`)
-    await restsAt(page, n)
-  }
-  expect(errors).toEqual([])
-})
 
 test('Next during a movement finishes the step and starts the next one', async ({ page }) => {
   const errors = errorsOf(page)
@@ -370,9 +384,9 @@ for (const { width, height } of [
 // The point, and the scene the reader can touch (design 5, 7.2, 11, #299). With reduced motion the
 // picture stands still between two frames, dust and grain too, so two pictures can be compared.
 
-/** At 1440 × 900: the closed Queen's body, and a stretch of sky that is empty also beside a card. */
-const ON_THE_QUEEN = { x: 944, y: 427 }
-const ON_THE_QUEEN_BESIDE_A_CARD = { x: 710, y: 427 }
+/** At 1440 × 900: a closed piece's body, or a plate, and a stretch of sky that is empty also beside a card. */
+const ON_THE_PIECE = { x: 944, y: 427 }
+const ON_THE_PIECE_BESIDE_A_CARD = { x: 710, y: 427 }
 const ON_NOTHING = { x: 500, y: 250 }
 /** Over the panel: the pointer is on no part of the picture, and no tip shows. */
 const OFF_THE_PICTURE = { x: 200, y: 740 }
@@ -392,13 +406,13 @@ test('a click on the Queen opens her card, and a click on the empty space closes
   const errors = errorsOf(page)
   await openStill(page, 'model-arrive', '3.0')
 
-  await page.mouse.move(ON_THE_QUEEN.x, ON_THE_QUEEN.y)
+  await page.mouse.move(ON_THE_PIECE.x, ON_THE_PIECE.y)
   await expect(page.getByRole('tooltip')).toHaveText('The model')
-  await page.mouse.click(ON_THE_QUEEN.x, ON_THE_QUEEN.y)
+  await page.mouse.click(ON_THE_PIECE.x, ON_THE_PIECE.y)
   const card = page.getByRole('dialog', { name: 'The model' })
   await expect(card).toBeVisible()
   // A click on the Queen beside her own card changes nothing, and the focus stays in it.
-  await page.mouse.click(ON_THE_QUEEN_BESIDE_A_CARD.x, ON_THE_QUEEN_BESIDE_A_CARD.y)
+  await page.mouse.click(ON_THE_PIECE_BESIDE_A_CARD.x, ON_THE_PIECE_BESIDE_A_CARD.y)
   await expect(card.getByRole('button', { name: 'Close' })).toBeFocused()
 
   await page.mouse.move(ON_NOTHING.x, ON_NOTHING.y)
@@ -406,6 +420,40 @@ test('a click on the Queen opens her card, and a click on the empty space closes
   await page.mouse.click(ON_NOTHING.x, ON_NOTHING.y)
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'About this part' })).toBeFocused()
+  expect(errors).toEqual([])
+})
+
+// The Pawn stands and its plates hang in the middle of the free area too (design 10.2, 12.1).
+for (const { what, id, n, card } of [
+  { what: 'the Pawn', id: 'position-start', n: '1.0', card: 'The position' },
+  { what: 'the plate of step 1.1', id: 'position-board', n: '1.1', card: 'The board' },
+  { what: 'the plate of step 1.2', id: 'position-fen', n: '1.2', card: 'One line of text' },
+  { what: 'the plate of step 1.3', id: 'position-message', n: '1.3', card: 'The turn message' },
+]) {
+  test(`a click on ${what} opens its card`, async ({ page }) => {
+    const errors = errorsOf(page)
+    await openStill(page, id, n)
+
+    await page.mouse.click(ON_THE_PIECE.x, ON_THE_PIECE.y)
+
+    await expect(page.getByRole('dialog', { name: card })).toBeVisible()
+    expect(errors).toEqual([])
+  })
+}
+
+test('a plate is drawn again when the theme changes', async ({ page }) => {
+  const errors = errorsOf(page)
+  await openStill(page, 'position-message', '1.3')
+  /** A stretch of the plate without words: the plate's own colour. */
+  const plate = async () => {
+    const pixels = await pixelsOf(page, { x: 1200, y: 470, width: 60, height: 40 })
+    return pixels.reduce((sum, rgb) => sum + ((rgb >> 8) & 0xff), 0) / pixels.length
+  }
+  expect(await plate()).toBeLessThan(60)
+
+  await page.getByRole('button', { name: 'Light', exact: true }).click()
+
+  await expect.poll(plate).toBeGreaterThan(200)
   expect(errors).toEqual([])
 })
 
@@ -437,9 +485,9 @@ test('a drag and the wheel change the picture, and the next step brings the fram
   await restsAt(page, '3.0')
   const closed = await shot()
 
-  await page.mouse.move(ON_THE_QUEEN.x, ON_THE_QUEEN.y)
+  await page.mouse.move(ON_THE_PIECE.x, ON_THE_PIECE.y)
   await page.mouse.down()
-  await page.mouse.move(ON_THE_QUEEN.x + 200, ON_THE_QUEEN.y + 90, { steps: 4 })
+  await page.mouse.move(ON_THE_PIECE.x + 200, ON_THE_PIECE.y + 90, { steps: 4 })
   await page.mouse.up()
   // Measured with software WebGL: the drag changes a tile by 58, the wheel by 39 (of 255), and the
   // next step then looks as it did before both, to 0.
@@ -447,7 +495,7 @@ test('a drag and the wheel change the picture, and the next step brings the fram
   await expect(page.getByRole('dialog')).toHaveCount(0)
   const dragged = await shot()
 
-  await page.mouse.move(ON_THE_QUEEN.x, ON_THE_QUEEN.y)
+  await page.mouse.move(ON_THE_PIECE.x, ON_THE_PIECE.y)
   await page.mouse.wheel(0, 400)
   await expect.poll(async () => changed(dragged, await shot())).toBeGreaterThan(5)
 

@@ -55,14 +55,36 @@ export interface PieceShape {
   cuts: readonly number[]
   /** How far apart the slices stand when the piece is open. */
   gap: number
-  /** Where the outgoing channel starts, or `null` for the King. */
-  exit: number | null
+  /** Where the outgoing channel starts, and its colour (design 8.4), or `null` for the King. */
+  exit: { y: number; colour: 'blue' | 'orange' } | null
   /** The radius of the foot. */
   foot: number
-  /** The pieces whose channels arrive at this one: one entry gate on its foot faces each. */
-  entriesFrom: readonly WholeId[]
+  /**
+   * What the entry gates on its foot face: the pieces whose channels arrive there, or, for the Pawn's
+   * gate without a channel, a direction. The point comes in by the first.
+   */
+  entriesFrom: readonly [WholeId | Direction, ...(WholeId | Direction)[]]
   /** The Queen's crown, which is not turned (design 8.2). */
   crown?: Crown
+}
+
+/** The Pawn: the position. */
+const PAWN: PieceShape = {
+  foot: 1.35,
+  cuts: [0.78, 1.9, 2.35],
+  gap: 2,
+  exit: { y: 3.7, colour: 'blue' },
+  // No channel arrives here: the story begins at this gate (design 8.3).
+  entriesFrom: [{ x: -0.93, z: 0.36 }],
+  profile: [
+    ['foot', 1.35, 0.78],
+    ['curve', [0.92, 0.78], [0.66, 0.92], [0.46, 1.5], [0.42, 2.12]],
+    ['curve', [0.42, 2.12], [0.5, 2.2], [0.74, 2.22], [0.8, 2.27]],
+    ['arc', 0.8, 2.31, 0.04, -90, 90],
+    ['line', 0.5, 2.36],
+    ['line', 0.4, 2.42],
+    ['arc', 0, 3, 0.7, -55, 90],
+  ],
 }
 
 /** The Queen: the model. */
@@ -70,7 +92,7 @@ export const QUEEN: PieceShape = {
   foot: 1.6,
   cuts: [0.92, 3.5, 4.12],
   gap: 1.9,
-  exit: 5.825,
+  exit: { y: 5.825, colour: 'orange' },
   // Her left gate, for the AI setup's channel (design 8.3); the right one comes with the round trip.
   entriesFrom: ['setup'],
   crown: { count: 8, ball: 0.105, radius: 0.97, y: 5.36, firstAngle: 22.5 },
@@ -99,7 +121,18 @@ export const QUEEN: PieceShape = {
 }
 
 /** The pieces that are built so far (design 8.1). */
-export const SHAPES: Partial<Readonly<Record<WholeId, PieceShape>>> = { model: QUEEN }
+export const SHAPES: Partial<Readonly<Record<WholeId, PieceShape>>> = {
+  position: PAWN,
+  model: QUEEN,
+}
+
+/** The shape of a piece the caller knows to be built. */
+export function builtShape(whole: WholeId): PieceShape {
+  const shape = SHAPES[whole]
+  if (shape === undefined)
+    throw new RangeError(`The piece of "${whole}" has no shape in SHAPES yet`)
+  return shape
+}
 
 /** How far apart the slices of a closed piece lie: the width of a seam (design 8.3). */
 const SEAM = 0.026

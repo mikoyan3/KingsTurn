@@ -19,6 +19,33 @@ rules the standards review found broken.
 
 ---
 
+## 2026-12-26 — The Pawn, and the first plates (#300)
+
+**Built:** the picture begins at step 1.0. The Pawn stands there with the point at its gate, opens, and shows the board, the
+FEN and the turn message on three plates whose parts appear in order.
+
+**Why this way:** a plate is a list of parts with their times, so the fourteen plates still to come are lists too. The point's
+way and the stations were written for the Queen and now read the piece's shape. Research design §34.14 has the choices.
+
+**Surprises / problems:**
+
+- **The reference drawing had facts typed into its words.** The five fields of the FEN stood beside their meanings. They are
+  now cut out of the example's own FEN, so a new example cannot leave old ones on the plate.
+- **The exit ring was orange on every piece.** With only the Queen built, nobody could see that this was her colour and not
+  a rule.
+- **The first plate stopped the camera for 50 ms.** The first two explanations were wrong (the shader, then the canvas in
+  graphics memory); only measuring each fix alone showed it. Drawing the plates once while the scene loads halves it.
+
+**AI-assisted development notes:** Claude Opus 5.6 built it test-first, in a worktree, because another session worked on #401
+in the main folder. The standards review found four MUST rules broken, all fixed: GEN-6 (a return value nobody used), GEN-1
+(a comment that was no longer true), GEN-8 (numbers of the drawing without a name) and GEN-2 (a test clicked the Pawn "on the Queen"). It also found that the app already had a reader of FENs and the signs of the
+pieces, which the plates had written a second time. Two reviews saw that the plates drawn ahead were thrown away once the
+fonts arrived, and that the test for "no en passant" could never fail.
+
+**Open questions:** none.
+
+---
+
 ## 2026-12-26 — A FEN that ran out of its box (#401)
 
 **Built:** a long text without spaces breaks inside its box on "How it works", in the panel and in the cards.

@@ -28,7 +28,35 @@ export function drawnTexture(
   size: { width: number; height: number },
   draw: (context: CanvasRenderingContext2D) => void,
 ): THREE.CanvasTexture {
-  const texture = canvasTexture(size, draw)
+  return asSeen(canvasTexture(size, draw))
+}
+
+/** A canvas that is drawn on again and again, as a texture: each drawing replaces the one before. */
+export class CanvasSheet {
+  readonly texture: THREE.CanvasTexture
+  private readonly context: CanvasRenderingContext2D | null
+
+  constructor({ width, height }: { width: number; height: number }) {
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    // `null` only when the browser cannot give one more canvas: the texture then stays blank.
+    this.context = canvas.getContext('2d')
+    this.texture = asSeen(new THREE.CanvasTexture(canvas))
+  }
+
+  draw(how: (context: CanvasRenderingContext2D) => void): void {
+    if (this.context !== null) how(this.context)
+    this.texture.needsUpdate = true
+  }
+
+  dispose(): void {
+    this.texture.dispose()
+  }
+}
+
+/** Shows a texture's colours as they were drawn, and sharp at an angle. */
+function asSeen(texture: THREE.CanvasTexture): THREE.CanvasTexture {
   texture.colorSpace = THREE.SRGBColorSpace
   texture.anisotropy = ANISOTROPY
   return texture

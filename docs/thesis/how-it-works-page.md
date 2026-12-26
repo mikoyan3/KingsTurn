@@ -982,8 +982,8 @@ As in the prototype, for every piece:
 - **Entry gate:** a small glowing ring (radius 0.1, tube 0.022) with a dark plug on the side of the foot, 0.155 above the
   floor, where the channel arrives. The Pawn has one too, facing (−0.93, 0.36) in x and z, with no channel. The Queen has
   **two**: left for the Bishop's channel, right for the Knight's.
-- **Exit:** a smaller ring (radius 0.075, tube 0.016) where the outgoing channel starts (the "exit" height in the table).
-  The King has none.
+- **Exit:** a smaller ring (radius 0.075, tube 0.016) where the outgoing channel starts (the "exit" height in the table),
+  in the colour of that channel (8.4). The King has none. [C, #300]
 
 ### 8.4 Channels
 
@@ -1129,7 +1129,8 @@ every position, size and colour; `reference/pictures/plates-dark.webp` and `plat
 - **Real texts** are monospace, everything else Hanken Grotesk. Nothing on a canvas is smaller than **26 px** (27 px for the
   FEN inside its box); at the smallest window that is 11 px on screen, and the panel always has the same text.
 - Text on a plate is plain and never glows.
-- Plates are drawn again when the theme changes and once when the fonts are ready.
+- Plates are drawn again when the theme changes and once when the fonts are ready. Each is also drawn once while the scene
+  loads, so that the first one does not hold up the camera on its way to it. [C, #300, research design §34.14]
 - In the lighter mode the canvas is 1050 × 483 and the parts appear without a fade.
 
 ### 12.2 The Queen's three stations

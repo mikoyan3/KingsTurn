@@ -80,6 +80,14 @@ describe('"Look inside"', () => {
     expect(lastShown(scene)).toEqual(['model-weights', 'step', 'settle'])
   })
 
+  it('opens the Pawn from one of its steps', async () => {
+    const { user, scene } = await openWithScene('/how-it-works/position-board')
+
+    await user.click(lookInside())
+
+    expect(lastShown(scene)).toEqual(['position-board', 'inside', 'settle'])
+  })
+
   it('ends when the reader goes to another step', async () => {
     const { user, scene } = await openWithScene('/how-it-works/model-tokens')
     await user.click(lookInside())
@@ -191,6 +199,14 @@ describe('the pills beside the Queen’s stations', () => {
     await user.click(lookInside())
 
     expect(pills()).toHaveLength(0)
+  })
+
+  it('are not there for the Pawn, whose plates carry their own titles (design 4.5)', async () => {
+    const { user } = await openWithScene('/how-it-works/position-board')
+
+    await user.click(lookInside())
+
+    expect(screen.queryAllByRole('button', { name: /^1\.\d / })).toHaveLength(0)
   })
 })
 

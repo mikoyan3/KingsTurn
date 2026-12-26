@@ -1,6 +1,6 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The pieces' fades and the opening Queen (design 5, 9 and 11.3): when each moves, and what a running
-// movement does when the reader goes on. The Queen is the only piece built so far; nothing is drawn.
+// movement does when the reader goes on. Nothing is drawn.
 import * as THREE from 'three'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SceneView } from '../sceneContract.ts'
@@ -75,6 +75,19 @@ describe('a fade under way', () => {
 
     expect(pieces.opacityOf('model', 0.5)).toBe(1)
     expect(pieces.ends).toBe(-Infinity)
+  })
+})
+
+describe('the Pawn', () => {
+  it('opens on the way to its first plate, and the Queen stays away', () => {
+    const { pieces, show } = pictureAt('position-start')
+
+    show('position-board', 'travel', 0)
+
+    expect(pieces.opacityOf('position', 0)).toBe(1)
+    expect(pieces.opennessOf('position', 0)).toBe(0)
+    expect(pieces.opennessOf('position', 2)).toBe(1)
+    expect(pieces.opacityOf('model', 2)).toBe(0)
   })
 })
 
