@@ -19,6 +19,24 @@ rules the standards review found broken.
 
 ---
 
+## 2026-12-26 — Every card by keyboard (#399)
+
+**Built:** the heading "The point carries" opens the card about the point, and that card leads to the one about a channel.
+
+**Why this way:** #299 left these two cards to the mouse and wrote that down as an open question. The owner's answer was that
+a rule which is broken is not a question: the change is made to follow it. The words already on screen were enough, so no
+new ones were needed.
+
+**Surprises / problems:** the text-only layout had no way to these cards at all, with or without a mouse. Nobody had noticed,
+because #299 looked only at the picture.
+
+**AI-assisted development notes:** Claude Opus 5.6 built it test-first. The standards review found no
+MUST rule broken. The spec review found that only the text-only layout was tested.
+
+**Open questions:** none.
+
+---
+
 ## 2026-12-26 — The point, and a scene the reader can touch (#299)
 
 **Built:** the point of light travels through the Queen from gate to crown and changes from blue to orange. The reader can

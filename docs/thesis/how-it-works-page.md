@@ -182,13 +182,15 @@ From top to bottom:
 1. The step number (Barlow Condensed 700, 34 px, in the colour of the data: blue, orange or green) and the step title
    (an `h2`, Bricolage 700, 27 px), on one line.
 2. The caption (15.5 px, line height 1.5).
-3. The heading "The point carries" (11.5 px, bold, capitals, muted) with an 8 px dot in the data's colour.
+3. The heading "The point carries" (11.5 px, bold, capitals, muted) with an 8 px dot in the data's colour. It is a button
+   with a small arrow and opens the card `point`. [O, #399]
 4. What the point carries: real text, in the blocks of section 6.1. Only this part scrolls when the panel is full. It is
    never lower than 60 px. In a window too short even for that (every step at 1024×640, nine at 1100×700), everything
    above the note scrolls too, so nothing is printed over anything else and the note stays visible; a new step starts
    at the top. [C, #376]
 5. The heading "What this step changed" and one sentence (14.5 px).
-6. The button "About this part" (opens the card of this step, section 7). It makes every card reachable by keyboard. [C]
+6. The button "About this part" (opens the card of this step, section 7). With it, the heading of 3 and the button "A
+   channel" in the card `point` (4.3), every card is reachable by keyboard. [C, corrected in #399]
 7. A thin line and the note (11.5 px, muted), **always visible** [O]: "Illustrative turn. The model’s words are invented; every prompt, tool answer, limit and number is KingsTurn’s own."
 
 A new step's number, title and caption rise 10 px and fade in over 600 ms. The panel is hidden in the view of all six.
@@ -211,7 +213,7 @@ pieces**, **Reset**. Under the pill, in 12 px muted text: "← → move the poin
 
 A glass card that slides in from the right (520 ms). From top to bottom: a round close button; the small line above the
 title (capitals, primary colour); the title (28 px); then four parts with small headings: **Runs in**, **What it is**, **Why
-it exists**, **Why it is built this way**; then **Technical details**, a `details` element that is **closed at first** [O].
+it exists**, **Why it is built this way**; then, in the card `point` only, a button "A channel" that opens that card [C, #399]; then **Technical details**, a `details` element that is **closed at first** [O].
 Its content is in section 7.3.
 
 ### 4.4 Settings
@@ -609,6 +611,8 @@ this way, technical details closed at first]
 | In steps 4.4 to 4.7: either channel between the Queen and the Knight | `loop` |
 | The point | `point` |
 | "About this part" | The card named in the step |
+| The heading "The point carries" in the panel [#399] | `point` |
+| "A channel" in the card `point` [#399] | `channel` |
 
 ### 7.3 The words, and what "Technical details" holds
 

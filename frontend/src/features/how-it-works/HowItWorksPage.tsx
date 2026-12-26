@@ -10,7 +10,7 @@ import { StepPanel } from './components/StepPanel.tsx'
 import { Tip } from './components/Tip.tsx'
 import { Transport } from './components/Transport.tsx'
 import { WholeLabel } from './components/WholeLabel.tsx'
-import { cardOfWhole, startAt, stepAt, stepIndex, tour } from './tour.ts'
+import { cardOfWhole, startAt, stepAt, stepIndex, tour, type CardId } from './tour.ts'
 import { useCardFocus } from './useCardFocus.ts'
 import { usePicture } from './usePicture.ts'
 import { useTip } from './useTip.ts'
@@ -70,6 +70,12 @@ export function HowItWorksPage(): ReactElement {
   const lookInsideButton = useRef<HTMLButtonElement>(null)
   useTourKeys(dispatch)
 
+  /** Opens a card; the focus goes back to `opener` when it closes (design 7.1). */
+  function openCard(opened: CardId, opener: HTMLButtonElement | null): void {
+    rememberOpener(opener)
+    dispatch({ type: 'open', card: opened })
+  }
+
   return (
     <section
       data-how-it-works=""
@@ -108,9 +114,11 @@ export function HowItWorksPage(): ReactElement {
               ? 'fixed top-19 left-7 z-20 max-h-[calc(100vh-188px)] w-[min(420px,31vw)]'
               : undefined
           }
+          onOpenPoint={(button) => {
+            openCard('point', button)
+          }}
           onAbout={() => {
-            rememberOpener(about.current)
-            dispatch({ type: 'open', card: step.card })
+            openCard(step.card, about.current)
           }}
         />
         {/* The labels the scene places beside its pieces: after the panel and before the transport
@@ -121,8 +129,7 @@ export function HowItWorksPage(): ReactElement {
               key={step.whole}
               whole={step.whole}
               onOpen={(button) => {
-                rememberOpener(button)
-                dispatch({ type: 'open', card: cardOfWhole(step.whole) })
+                openCard(cardOfWhole(step.whole), button)
               }}
             />
             {state.inside && step.whole === 'model' && (
@@ -130,8 +137,7 @@ export function HowItWorksPage(): ReactElement {
                 current={step}
                 focusAfter={lookInsideButton}
                 onOpen={(stationCard, button) => {
-                  rememberOpener(button)
-                  dispatch({ type: 'open', card: stationCard })
+                  openCard(stationCard, button)
                 }}
               />
             )}
@@ -178,6 +184,10 @@ export function HowItWorksPage(): ReactElement {
             card={card}
             step={step.id}
             reducedMotion={reducedMotion}
+            // The focus still goes back to what opened the first card.
+            onOpen={(next) => {
+              dispatch({ type: 'open', card: next })
+            }}
             onClose={() => {
               dispatch({ type: 'close' })
             }}

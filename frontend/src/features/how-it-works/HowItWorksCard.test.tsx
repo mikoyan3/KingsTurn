@@ -337,6 +337,47 @@ describe('the explanation card', () => {
     expect(within(card).getAllByRole('listitem')).toHaveLength(83)
   })
 
+  // The two cards that no step has as its own (design 4.1, 7.2): the text-only layout has no picture
+  // to click, so this is the way in without a pointer.
+  it('about the point opens by keyboard from "The point carries", and gives the focus back', async () => {
+    const user = userEvent.setup()
+    renderAt('/how-it-works/model-tokens')
+    const carries = await screen.findByRole('button', { name: 'The point carries' })
+
+    carries.focus()
+    await user.keyboard('{Enter}')
+    const card = screen.getByRole('dialog', { name: 'One decision' })
+    expect(within(card).getByRole('button', { name: 'Close' })).toHaveFocus()
+
+    await user.keyboard('{Escape}')
+    expect(carries).toHaveFocus()
+  })
+
+  it('about a channel opens by keyboard from the point’s, and gives the focus back', async () => {
+    const user = userEvent.setup()
+    renderAt('/how-it-works/model-tokens')
+    const carries = await screen.findByRole('button', { name: 'The point carries' })
+    await user.click(carries)
+
+    screen.getByRole('button', { name: 'A channel' }).focus()
+    await user.keyboard('{Enter}')
+    const card = screen.getByRole('dialog', { name: 'A channel' })
+    expect(within(card).getByRole('button', { name: 'Close' })).toHaveFocus()
+
+    await user.keyboard('{Escape}')
+    expect(carries).toHaveFocus()
+  })
+
+  it('leads to the channel’s only from the point’s', async () => {
+    const user = userEvent.setup()
+    renderAt('/how-it-works/model-tokens')
+
+    await user.click(await screen.findByRole('button', { name: 'About this part' }))
+
+    const card = screen.getByRole('dialog', { name: 'Cut into tokens' })
+    expect(within(card).queryByRole('button', { name: 'A channel' })).not.toBeInTheDocument()
+  })
+
   it('closes when the step changes', async () => {
     const user = userEvent.setup()
     renderAt('/how-it-works/model-tokens')
