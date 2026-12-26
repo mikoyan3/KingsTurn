@@ -15,3 +15,7 @@ export function setColour(uniform: Uniform, hex: string): void {
 export function setVector(uniform: Uniform, x: number, y: number): void {
   if (uniform?.value instanceof THREE.Vector2) uniform.value.set(x, y)
 }
+
+export function setTexture(uniform: Uniform, texture: THREE.Texture): void {
+  if (uniform !== undefined) uniform.value = texture
+}

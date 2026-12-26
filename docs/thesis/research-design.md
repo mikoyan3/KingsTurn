@@ -2531,6 +2531,41 @@ the scene creating its own label elements (design 17.2 gives the words to the pa
 step (five would always be hidden until the view of all six); comparing screenshots with stored pictures (they differ
 by driver and design 19 forbids it).
 
+### 34.12 The Queen opens
+
+**Status:** decided on 2026-12-26 while opening the first piece (#298). Design 4.5, 10.2, 11.3 and 12.2 of
+[`how-it-works-page.md`](how-it-works-page.md) point here.
+
+**Question:** the design copies the opened Queen from the prototype. Building her raised what the prototype left open: which
+of its framings hold in every window, what "readable at the smallest window" asks of the plates, what "Look inside" does to
+a step whose work has not played yet, and how the panel and the picture write the same answer.
+
+**Decision:**
+
+- **One framing was wrong, the others were right.** "Request" (step 3.4) is now 6.4 × 4.6 instead of 7.1 × 5.2, a little
+  lower: at 1024 × 640 its chips' text was under 10 px high.
+- **The plates' notes are larger and in two lines.** In the prototype's size they were 8 to 9 px high at 1024 × 640; design
+  12.1 asks for 11 px on every other plate. The hollow `</tool_call>` chip got a fill at 75%: from the side it stands before
+  the lit edge of a slice, which ran through its text.
+- **The pills are fully opaque.** The prototype showed the ones of other steps at 60%, which takes their number under the
+  contrast of 4.5:1 (design 18). The current one has a coloured edge and `aria-current` instead.
+- **"Look inside" shows every station with its work done, and Next still plays the next step.** A station that was showing
+  fades out and starts again, so step 3.3 is always written piece by piece when the reader reaches it by Next. The hollow
+  chip belongs to step 3.4 and shows in "Look inside" only there.
+- **"Look inside" works at every piece**, also at those not built yet, where the space stays empty as at their steps.
+- **All gaps are lit in the colour of the step** (design 8.3). The prototype lit only the third gap in orange.
+- **The scene counts, the panel follows.** The scene reports how many tokens are on its ribbon; until its first report after
+  Next the panel shows none, so the whole answer never flashes up first. Without a picture, with reduced motion and on every
+  way but Next the answer is all there.
+- **What a view shows and when things move are two tables** (`scene/views.ts`, `scene/movement.ts`): the camera, the pieces
+  and the stations each read their own column of design 11.3.
+
+**Why:** the owner accepted the look of the prototype, so only what could not be read, or contradicts the design, was
+changed.
+
+**Rejected:** a wider free area at small windows (the panel needs its width); shorter notes (the words are final, design 6);
+skipping the work of a station the reader saw in "Look inside" (step 3.3 would then show nothing being written).
+
 ## 35. How Claude Code builds a ticket
 
 **Status:** decided on 2026-12-23 (#317), after an audit of the instructions Claude Code reads in this repository. The

@@ -1,10 +1,11 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
-import { useReducer, useState, type ReactElement } from 'react'
+import { useReducer, useRef, useState, type ReactElement } from 'react'
 import { useParams } from 'react-router'
 import { useReducedMotion } from '@/shared/lib/useReducedMotion.ts'
 import { cn } from '@/shared/lib/utils.ts'
 import { ExplanationCard } from './components/ExplanationCard.tsx'
 import { Settings } from './components/Settings.tsx'
+import { StationPills } from './components/StationPills.tsx'
 import { StepPanel } from './components/StepPanel.tsx'
 import { Transport } from './components/Transport.tsx'
 import { WholeLabel } from './components/WholeLabel.tsx'
@@ -48,10 +49,12 @@ export function HowItWorksPage(): ReactElement {
   const {
     reason,
     state: pictureState,
+    written,
     host,
     labels,
   } = usePicture({
     step: step.id,
+    inside: state.inside,
     how: state.how,
     cardOpen: state.card !== null,
     reducedMotion,
@@ -60,6 +63,7 @@ export function HowItWorksPage(): ReactElement {
   const announced = useTourAddress(state.step, named, dispatch)
   const card = state.card
   const { about, rememberOpener } = useCardFocus(card)
+  const lookInside = useRef<HTMLButtonElement>(null)
   useTourKeys(dispatch)
 
   return (
@@ -91,6 +95,7 @@ export function HowItWorksPage(): ReactElement {
         <StepPanel
           step={step}
           how={state.how}
+          written={written}
           reducedMotion={reducedMotion}
           aboutRef={about}
           className={
@@ -115,6 +120,16 @@ export function HowItWorksPage(): ReactElement {
                 dispatch({ type: 'open', card: cardOf(step.whole) })
               }}
             />
+            {state.inside && step.whole === 'model' && (
+              <StationPills
+                current={step}
+                focusAfter={lookInside}
+                onOpen={(stationCard, button) => {
+                  rememberOpener(button)
+                  dispatch({ type: 'open', card: stationCard })
+                }}
+              />
+            )}
           </div>
         )}
         <p role="status" aria-live="polite" className="sr-only">
@@ -128,6 +143,17 @@ export function HowItWorksPage(): ReactElement {
         >
           <Transport
             step={state.step}
+            inside={
+              drawn
+                ? {
+                    open: state.inside,
+                    onToggle: () => {
+                      dispatch({ type: 'inside' })
+                    },
+                  }
+                : null
+            }
+            insideRef={lookInside}
             onPrevious={() => {
               dispatch({ type: 'previous' })
             }}

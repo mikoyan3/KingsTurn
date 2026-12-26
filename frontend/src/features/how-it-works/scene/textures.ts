@@ -1,25 +1,43 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
-// The textures of the pieces, drawn on canvases: nothing is loaded from a file.
+// The textures of the pieces and their stations, drawn on canvases: nothing is loaded from a file.
 import * as THREE from 'three'
 
-/** A square canvas with `draw` on it, as a texture. */
+/** The app's fonts, as a canvas names them (`--font-sans` and `--font-heading` in `index.css`). */
+export const SANS = "'Hanken Grotesk Variable', system-ui, sans-serif"
+export const HEADING = "'Bricolage Grotesque Variable', system-ui, sans-serif"
+
+/** How sharp a texture stays when it is seen at an angle. */
+const ANISOTROPY = 8
+
+/** A canvas of `width` by `height` with `draw` on it, as a texture. */
 function canvasTexture(
-  size: number,
+  { width, height }: { width: number; height: number },
   draw: (context: CanvasRenderingContext2D) => void,
 ): THREE.CanvasTexture {
   const canvas = document.createElement('canvas')
-  canvas.width = size
-  canvas.height = size
+  canvas.width = width
+  canvas.height = height
   // `null` only when the browser cannot give one more canvas: the texture then stays blank.
   const context = canvas.getContext('2d')
   if (context !== null) draw(context)
   return new THREE.CanvasTexture(canvas)
 }
 
+/** A canvas with words or colours on it, seen as they were drawn. */
+export function drawnTexture(
+  size: { width: number; height: number },
+  draw: (context: CanvasRenderingContext2D) => void,
+): THREE.CanvasTexture {
+  const texture = canvasTexture(size, draw)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.anisotropy = ANISOTROPY
+  return texture
+}
+
 /** A fine grain, used as roughness and bump map (design 8.2). */
 export function grainTexture(): THREE.CanvasTexture {
   const size = 256
-  const texture = canvasTexture(size, (context) => {
+  const texture = canvasTexture({ width: size, height: size }, (context) => {
     const image = context.createImageData(size, size)
     for (let i = 0; i < image.data.length; i += 4) {
       const value = 150 + Math.random() * 70
@@ -40,7 +58,7 @@ export function grainTexture(): THREE.CanvasTexture {
 export function ringsTexture(): THREE.CanvasTexture {
   const size = 512
   const half = size / 2
-  const texture = canvasTexture(size, (context) => {
+  const texture = canvasTexture({ width: size, height: size }, (context) => {
     context.fillStyle = '#000'
     context.fillRect(0, 0, size, size)
     for (let radius = 6; radius < half; radius += 5) {

@@ -244,6 +244,127 @@ test('the Queen’s label stands beside her inside the window and opens her card
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'The model' })).toBeVisible()
 })
 
+// The opened Queen (design 5, 6.4, 11.3, 12.2, #298).
+
+/** The smallest window with the picture (design 3.5): software WebGL moves it twice as fast as a large one. */
+const SMALLEST = { width: 1024, height: 640 }
+
+const QUEEN_STEPS = [
+  { id: 'model-arrive', n: '3.0' },
+  { id: 'model-tokens', n: '3.1' },
+  { id: 'model-weights', n: '3.2' },
+  { id: 'model-writing', n: '3.3' },
+  { id: 'model-request', n: '3.4' },
+]
+
+/** Waits until the page shows step `n` and its picture rests. */
+async function restsAt(page: Page, n: string): Promise<void> {
+  await expect(page.getByRole('heading', { level: 2, name: new RegExp(`^${n} `) })).toBeVisible()
+  await expect(pictureOf(page)).toHaveAttribute('data-picture', 'still')
+}
+
+for (const { direction, button, steps } of [
+  { direction: 'forwards', button: /^Next/, steps: QUEEN_STEPS },
+  { direction: 'backwards', button: /^Previous/, steps: QUEEN_STEPS.toReversed() },
+]) {
+  test(`the Queen’s steps come to rest ${direction}, and no error is logged`, async ({ page }) => {
+    // Four movements, one after the other, each some 40 frames of software WebGL.
+    test.slow()
+    const errors = errorsOf(page)
+    await page.setViewportSize(SMALLEST)
+    const [first, ...others] = steps
+    if (first === undefined) throw new Error('The Queen has no steps')
+    await page.goto(`/how-it-works/${first.id}`)
+    await restsAt(page, first.n)
+
+    for (const { n } of others) {
+      await page.getByRole('button', { name: button }).click()
+      await restsAt(page, n)
+    }
+    expect(errors).toEqual([])
+  })
+}
+
+test('each of the Queen’s steps comes to rest by its address, and no error is logged', async ({
+  page,
+}) => {
+  const errors = errorsOf(page)
+  await page.setViewportSize(SMALLEST)
+  for (const { id, n } of QUEEN_STEPS) {
+    await page.goto(`/how-it-works/${id}`)
+    await restsAt(page, n)
+  }
+  expect(errors).toEqual([])
+})
+
+test('Next during a movement finishes the step and starts the next one', async ({ page }) => {
+  const errors = errorsOf(page)
+  await page.setViewportSize(SMALLEST)
+  await page.goto('/how-it-works/model-weights')
+  await restsAt(page, '3.2')
+  const chips = page.getByRole('group', { name: 'The point carries' }).getByRole('listitem')
+  const next = page.getByRole('button', { name: /^Next/ })
+
+  await next.click()
+  await expect(page.getByRole('heading', { level: 2, name: /^3\.3 / })).toBeVisible()
+  await expect(pictureOf(page)).toHaveAttribute('data-picture', 'moving')
+  await next.click()
+
+  await restsAt(page, '3.4')
+  await expect(chips).toHaveCount(26)
+  expect(errors).toEqual([])
+})
+
+test('the panel writes the answer of step 3.3 along with the picture', async ({ page }) => {
+  await page.setViewportSize(SMALLEST)
+  await page.goto('/how-it-works/model-weights')
+  await restsAt(page, '3.2')
+  const chips = page.getByRole('group', { name: 'The point carries' }).getByRole('listitem')
+  await expect(chips).toHaveCount(83)
+
+  await page.getByRole('button', { name: /^Next/ }).click()
+
+  await expect(chips).toHaveCount(0)
+  await restsAt(page, '3.3')
+  await expect(chips).toHaveCount(26)
+})
+
+for (const { width, height } of [
+  { width: 1440, height: 900 },
+  { width: 1024, height: 640 },
+]) {
+  test(`"Look inside" shows the Queen’s three pills inside the window at ${String(width)} × ${String(height)}`, async ({
+    page,
+  }) => {
+    const errors = errorsOf(page)
+    await page.setViewportSize({ width, height })
+    await page.goto('/how-it-works/model-arrive')
+    await restsAt(page, '3.0')
+
+    await page.getByRole('button', { name: 'Look inside' }).click()
+    await expect(page.getByRole('button', { name: 'Close the piece' })).toBeVisible()
+    await restsAt(page, '3.0')
+
+    const pills = page.getByRole('button', { name: /^3\.\d / })
+    await expect(pills).toHaveCount(3)
+    for (const pill of await pills.all()) {
+      const box = await pill.boundingBox()
+      if (box === null) throw new Error('A pill has no box')
+      expect(box.x + box.width).toBeLessThanOrEqual(width - 18 + 1)
+      expect(box.y).toBeGreaterThan(72)
+      expect(box.y + box.height).toBeLessThan(height - 118)
+    }
+    // Her own label belongs to the closed piece (design 9).
+    await expect(page.getByRole('button', { name: QUEEN_LABEL })).toBeHidden()
+
+    await page.keyboard.press('Escape')
+    await restsAt(page, '3.0')
+    await expect(pills).toHaveCount(0)
+    await expect(page.getByRole('button', { name: QUEEN_LABEL })).toBeVisible()
+    expect(errors).toEqual([])
+  })
+}
+
 test('steps of other pieces show the empty space, without a label', async ({ page }) => {
   const errors = errorsOf(page)
   await page.setViewportSize({ width: 1440, height: 900 })

@@ -342,13 +342,18 @@ frontend/src/
   `fit.ts` is the fit rule of design 10.1 as pure functions (the free area the page sends, and the
   camera's distance for a framing's box). In `scene/`, `createScene.ts` owns the renderer, the
   scene's clock, the frame loop and the listeners; `cameraFlight.ts` the camera's path,
-  `builtPieces.ts` the built pieces and their fades, `labels.ts` the labels beside them and
-  `motion.ts` the tweens and easing they share. `framings.ts` holds where the pieces stand and the
-  framings, `profiles.ts` their shapes, and `piece.ts` turns a shape into a closed piece with seams
-  and gates (#297: the Queen), textured by `textures.ts`. `space.ts` is the sky, ground, dust and
+  `builtPieces.ts` the built pieces, their fades and how far open they are, `labels.ts` the labels
+  beside them and `motion.ts` the tweens and easing they share. `views.ts` says what each view shows
+  at rest and `movement.ts` when everything moves between two views (design 11.3). `framings.ts` holds
+  where the pieces stand and the framings, `profiles.ts` their shapes, and `piece.ts` turns a shape
+  into a piece of slices with seams, gates and lights in its gaps (#297: the Queen), textured by
+  `textures.ts`. `queenStations.ts` shows the work in her gaps (#298): two ribbons of token chips
+  (`tokenRibbon.ts`) and the weights (`weightsStation.ts`). It counts the tokens written at step 3.3,
+  and the panel writes along. `space.ts` is the sky, ground, dust and
   lights, `film.ts` the film look, `colours.ts` both themes' colours. The page writes the label of
-  the current piece (`components/WholeLabel.tsx`) into the scene's label layer; the scene places,
-  fades and hides it.
+  the current piece (`components/WholeLabel.tsx`) and, while the reader looks inside the Queen, three
+  pills (`components/StationPills.tsx`) into the scene's label layer; the scene places, fades and
+  hides them.
 - **Models screen (#29):** reads `GET /api/models` (`adapters/http/models.py`). The lineup is the
   domain constant `LINEUP` (`domain/lineup.py`): each Model's family, reasoning mode (its Tier
   follows from it), Tool-call protocols, the most Tools it may be offered under `native` when the

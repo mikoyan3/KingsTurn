@@ -1,14 +1,18 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // A giant chess piece (design 8.2, 8.3): a lathe of its profile, cut into slices at its cuts, with a
 // thin ring of light in every cut, an entry gate on the foot and an exit on top. Matte black in both
-// themes. So far it stays closed: the slices lie 0.026 apart, so the seams show between them; the
-// opening comes with the Queen's next ticket.
+// themes. Closed, the slices lie a seam apart and the light shows between them; open, they stand
+// apart like an exploded view, and a light in every gap falls on the faces of the cuts. It stays one
+// file, a little long, because all of it is the building of one object.
 import * as THREE from 'three'
 import type { Look } from './colours.ts'
+import { between } from './motion.ts'
 import {
   clip,
+  gapMiddle,
   profilePoints,
   radiusAt,
+  sliceLift,
   type Crown,
   type PieceShape,
   type ProfilePoint,
@@ -19,8 +23,14 @@ import { grainTexture, ringsTexture } from './textures.ts'
 const GATE_HEIGHT = 0.155
 /** How far a gate stands off the surface it sits on. */
 const GATE_GAP = 0.005
-/** How far apart the slices of a closed piece lie: the width of a seam (design 8.3). */
-const SEAM = 0.026
+/** How far each slice turns past the one below it while the piece opens, in radians (design 8.3). */
+const SLICE_TURN = 0.16
+/** The seams' light fades out in the first third of the opening (design 8.3). */
+const SEAM_FADE = 1 / 3
+/** How brightly the rings of the cut faces shine by themselves, closed and open. */
+const CUT_GLOW = { closed: 0.2, open: 0.7 }
+/** The light in each gap of an open piece: its strength, its reach, and where it stands. */
+const GAP_LIGHT = { intensity: 3.2, reach: 5.5, decay: 1.6, front: 0.2 }
 /** Lathe segments in full quality (design 14.1). */
 const SEGMENTS = 180
 
@@ -40,15 +50,19 @@ export interface PieceOptions {
 interface Fading {
   material: THREE.Material
   full: number
-  /** Always blended (the seams): it stays transparent when the piece is solid. */
-  blended: boolean
 }
+
+/** The ring of light in a cut. */
+type Seam = THREE.Mesh<THREE.TorusGeometry, THREE.MeshBasicMaterial>
 
 export class Piece {
   readonly group = new THREE.Group()
   private readonly sides: THREE.MeshPhysicalMaterial[] = []
   private readonly cutFaces: THREE.MeshStandardMaterial[] = []
-  private readonly seams: THREE.MeshBasicMaterial[] = []
+  private readonly shape: PieceShape
+  private readonly slices: readonly THREE.Group[]
+  private readonly seams: readonly Seam[]
+  private readonly gapLights: readonly THREE.PointLight[]
   private readonly entryGlows: THREE.MeshBasicMaterial[] = []
   private readonly plugs: THREE.MeshStandardMaterial[] = []
   private readonly exitGlows: THREE.MeshBasicMaterial[] = []
@@ -61,15 +75,17 @@ export class Piece {
     const grain = grainTexture()
     const rings = ringsTexture()
     this.textures.push(grain, rings)
-    const slices = this.addSlices(shape, points, grain, rings)
-    this.addSeams(shape.cuts, points)
+    this.shape = shape
+    this.slices = this.addSlices(shape, points, grain, rings)
+    this.seams = this.addSeams(shape.cuts, points)
+    this.gapLights = this.addGapLights(shape.cuts)
     this.addEntryGates(shape.foot, entries)
-    this.addExit(shape.exit, slices.at(-1))
+    this.addExit(shape.exit, this.slices.at(-1))
   }
 
   /**
-   * The lathed slices of the profile, a seam apart, with the faces of their cuts. A little long: it is
-   * one slice after the other, with everything that is on it.
+   * The lathed slices of the profile, with the faces of their cuts. A little long: it is one slice
+   * after the other, with everything that is on it.
    */
   private addSlices(
     shape: PieceShape,
@@ -84,7 +100,6 @@ export class Piece {
       const low = bounds[i] ?? 0
       const high = bounds[i + 1] ?? top
       const slice = new THREE.Group()
-      slice.position.y = i * SEAM
       const side = new THREE.MeshPhysicalMaterial({
         metalness: 0,
         roughnessMap: grain,
@@ -102,12 +117,8 @@ export class Piece {
       lathe.receiveShadow = true
       slice.add(lathe)
 
-      // The faces of the cuts, seen in the seams: dark, with fine rings that catch a little light.
-      const face = new THREE.MeshStandardMaterial({
-        metalness: 0.35,
-        emissiveMap: rings,
-        emissiveIntensity: 0.2,
-      })
+      // The faces of the cuts: dark, with fine rings that catch a little light.
+      const face = new THREE.MeshStandardMaterial({ metalness: 0.35, emissiveMap: rings })
       this.cutFaces.push(face)
       this.fade(face)
       if (i > 0) slice.add(cutFace(radiusAt(points, low), low, 'down', face))
@@ -122,20 +133,25 @@ export class Piece {
   }
 
   /** A thin ring of light in every cut (tube 0.0105, at the cut's own radius). */
-  private addSeams(cuts: readonly number[], points: readonly ProfilePoint[]): void {
-    cuts.forEach((y, i) => {
+  private addSeams(cuts: readonly number[], points: readonly ProfilePoint[]): Seam[] {
+    return cuts.map((y) => {
       const radius = radiusAt(points, y)
-      const glow = new THREE.MeshBasicMaterial({ transparent: true })
-      this.seams.push(glow)
-      this.fade(glow)
       const ring = new THREE.Mesh(
         new THREE.TorusGeometry(Math.max(0.05, radius - 0.006), 0.0105, 8, SEGMENTS),
-        glow,
+        new THREE.MeshBasicMaterial({ transparent: true }),
       )
       ring.rotation.x = Math.PI / 2
-      // In the middle of the seam between slice i and i + 1.
-      ring.position.y = y + (i + 0.5) * SEAM
       this.group.add(ring)
+      return ring
+    })
+  }
+
+  /** A light in the middle of every gap, dark while the piece is closed. */
+  private addGapLights(cuts: readonly number[]): THREE.PointLight[] {
+    return cuts.map(() => {
+      const light = new THREE.PointLight(0xffffff, 0, GAP_LIGHT.reach, GAP_LIGHT.decay)
+      this.group.add(light)
+      return light
     })
   }
 
@@ -187,8 +203,8 @@ export class Piece {
       face.roughness = look.cut.roughness
       face.emissive.set(look.seam.colour)
     }
-    for (const seam of this.seams)
-      seam.color.set(look.seam.colour).multiplyScalar(look.seam.intensity)
+    for (const { material } of this.seams)
+      material.color.set(look.seam.colour).multiplyScalar(look.seam.intensity)
     // The entry glows in the colour of text on its way to the model, the exit in the colour of text
     // the model wrote.
     for (const gate of this.entryGlows)
@@ -205,13 +221,37 @@ export class Piece {
     this.opacity = opacity
     this.group.visible = opacity > 0.001
     const solid = opacity >= 1
-    for (const { material, full, blended } of this.fading) {
+    for (const { material, full } of this.fading) {
       material.opacity = full * opacity
-      if (solid !== wasSolid && !blended) {
+      if (solid !== wasSolid) {
         material.transparent = !solid
         material.needsUpdate = true
       }
     }
+  }
+
+  /**
+   * Slides the slices apart, from 0 (closed) to 1 (open), and lights the gaps in `gapColour`. The
+   * seams and the gap lights are also as strong as the piece is visible, so this comes after
+   * {@link setOpacity}.
+   */
+  setOpenness(openness: number, gapColour: THREE.Color): void {
+    this.slices.forEach((slice, i) => {
+      slice.position.y = sliceLift(this.shape, i, openness)
+      slice.rotation.y = i * SLICE_TURN * openness
+    })
+    for (const face of this.cutFaces)
+      face.emissiveIntensity = between(CUT_GLOW.closed, CUT_GLOW.open, openness)
+    this.seams.forEach((seam, i) => {
+      seam.position.y = gapMiddle(this.shape, i, openness)
+      seam.material.opacity = Math.max(0, 1 - openness / SEAM_FADE) * this.opacity
+      seam.visible = seam.material.opacity > 0
+    })
+    this.gapLights.forEach((light, i) => {
+      light.position.set(0, gapMiddle(this.shape, i, openness), GAP_LIGHT.front)
+      light.color.copy(gapColour)
+      light.intensity = GAP_LIGHT.intensity * openness * openness * this.opacity
+    })
   }
 
   dispose(): void {
@@ -219,7 +259,7 @@ export class Piece {
   }
 
   private fade(material: THREE.Material): void {
-    this.fading.push({ material, full: material.opacity, blended: material.transparent })
+    this.fading.push({ material, full: material.opacity })
   }
 }
 

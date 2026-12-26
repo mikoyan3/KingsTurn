@@ -53,6 +53,8 @@ export interface PieceShape {
   profile: readonly ProfileStep[]
   /** Heights of the cuts, from the bottom up. */
   cuts: readonly number[]
+  /** How far apart the slices stand when the piece is open. */
+  gap: number
   /** Where the outgoing channel starts, or `null` for the King. */
   exit: number | null
   /** The radius of the foot. */
@@ -63,38 +65,54 @@ export interface PieceShape {
   crown?: Crown
 }
 
+/** The Queen: the model. */
+export const QUEEN: PieceShape = {
+  foot: 1.6,
+  cuts: [0.92, 3.5, 4.12],
+  gap: 1.9,
+  exit: 5.825,
+  // Her left gate, for the AI setup's channel (design 8.3); the right one comes with the round trip.
+  entriesFrom: ['setup'],
+  crown: { count: 8, ball: 0.105, radius: 0.97, y: 5.36, firstAngle: 22.5 },
+  profile: [
+    ['foot', 1.6, 0.9],
+    ['curve', [1.06, 0.89], [0.78, 1.05], [0.52, 1.8], [0.46, 3.28]],
+    ['line', 0.47, 3.42],
+    ['curve', [0.47, 3.42], [0.5, 3.58], [0.7, 3.64], [0.86, 3.68]],
+    ['arc', 0.86, 3.74, 0.06, -90, 90],
+    ['line', 0.68, 3.83],
+    ['arc', 0.64, 3.9, 0.07, -90, 90],
+    ['line', 0.54, 4.02],
+    ['line', 0.5, 4.1],
+    ['curve', [0.5, 4.12], [0.5, 4.42], [0.8, 4.82], [1.02, 5.16]],
+    ['line', 1.05, 5.21],
+    ['line', 1.05, 5.26],
+    ['line', 1.01, 5.3],
+    ['line', 0.8, 5.29],
+    ['line', 0.52, 5.255],
+    ['line', 0.3, 5.245],
+    ['line', 0.19, 5.26],
+    ['line', 0.14, 5.31],
+    ['line', 0.13, 5.34],
+    ['arc', 0, 5.58, 0.245, -62, 90],
+  ],
+}
+
 /** The pieces that are built so far (design 8.1). */
-export const SHAPES: Partial<Readonly<Record<WholeId, PieceShape>>> = {
-  model: {
-    foot: 1.6,
-    cuts: [0.92, 3.5, 4.12],
-    exit: 5.825,
-    // Her left gate, for the AI setup's channel (design 8.3); the right one comes with the round trip.
-    entriesFrom: ['setup'],
-    crown: { count: 8, ball: 0.105, radius: 0.97, y: 5.36, firstAngle: 22.5 },
-    profile: [
-      ['foot', 1.6, 0.9],
-      ['curve', [1.06, 0.89], [0.78, 1.05], [0.52, 1.8], [0.46, 3.28]],
-      ['line', 0.47, 3.42],
-      ['curve', [0.47, 3.42], [0.5, 3.58], [0.7, 3.64], [0.86, 3.68]],
-      ['arc', 0.86, 3.74, 0.06, -90, 90],
-      ['line', 0.68, 3.83],
-      ['arc', 0.64, 3.9, 0.07, -90, 90],
-      ['line', 0.54, 4.02],
-      ['line', 0.5, 4.1],
-      ['curve', [0.5, 4.12], [0.5, 4.42], [0.8, 4.82], [1.02, 5.16]],
-      ['line', 1.05, 5.21],
-      ['line', 1.05, 5.26],
-      ['line', 1.01, 5.3],
-      ['line', 0.8, 5.29],
-      ['line', 0.52, 5.255],
-      ['line', 0.3, 5.245],
-      ['line', 0.19, 5.26],
-      ['line', 0.14, 5.31],
-      ['line', 0.13, 5.34],
-      ['arc', 0, 5.58, 0.245, -62, 90],
-    ],
-  },
+export const SHAPES: Partial<Readonly<Record<WholeId, PieceShape>>> = { model: QUEEN }
+
+/** How far apart the slices of a closed piece lie: the width of a seam (design 8.3). */
+const SEAM = 0.026
+
+/** How far slice `slice` has moved up, from 0 (closed) to 1 (open) of `openness` (design 8.3). */
+export function sliceLift({ gap }: PieceShape, slice: number, openness: number): number {
+  return slice * (SEAM + (gap - SEAM) * openness)
+}
+
+/** The height of the middle of gap `gap`, counted from 0, between slice `gap` and the next one. */
+export function gapMiddle(shape: PieceShape, gap: number, openness: number): number {
+  const lifts = sliceLift(shape, gap, openness) + sliceLift(shape, gap + 1, openness)
+  return (shape.cuts[gap] ?? 0) + lifts / 2
 }
 
 /** A point of a profile: radius and height. */

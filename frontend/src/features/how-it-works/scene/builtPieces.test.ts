@@ -1,35 +1,58 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
-// The pieces' fades (design 5, 9 and 11.3): what a running one does when the reader moves on. The
-// Queen is the only piece built so far; nothing is drawn.
+// The pieces' fades and the opening Queen (design 5, 9 and 11.3): when each moves, and what a running
+// movement does when the reader goes on. The Queen is the only piece built so far; nothing is drawn.
 import * as THREE from 'three'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { SceneView } from '../sceneContract.ts'
+import type { How } from '../tour.ts'
 import { BuiltPieces } from './builtPieces.ts'
+import { movementOf } from './movement.ts'
+import { restingOf } from './views.ts'
 
 beforeEach(() => {
   // jsdom draws no canvas: the pieces' textures stay blank.
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
 })
 
-/** The Queen on her way in since second 0: she fades in from 1.0 to 1.6. */
-function queenComing(): BuiltPieces {
+/** The pieces, shown one view after the other as the scene does it. */
+function pictureAt(first: SceneView['step']) {
   const pieces = new BuiltPieces(new THREE.Scene())
-  pieces.show('model', 'travel', 0)
-  return pieces
+  let view: SceneView | null = null
+  function show(
+    step: SceneView['step'],
+    how: How,
+    clock: number,
+    mode: SceneView['mode'] = 'step',
+  ): void {
+    const next = { step, mode }
+    pieces.show(restingOf(next), movementOf(view, next, how), clock)
+    view = next
+  }
+  show(first, 'jump', 0)
+  return { pieces, show }
+}
+
+/** The Queen on her way in since second 0: she fades in from 1.0 to 1.6. */
+function queenComing() {
+  const picture = pictureAt('setup-prompt')
+  picture.show('model-arrive', 'travel', 0)
+  return picture
 }
 
 describe('a fade under way', () => {
   it('jumps to its end when Next goes on within the piece', () => {
-    const pieces = queenComing()
+    const { pieces, show } = queenComing()
 
-    pieces.show('model', 'travel', 0.5)
+    show('model-tokens', 'travel', 0.5)
 
     expect(pieces.opacityOf('model', 0.5)).toBe(1)
   })
 
   it('jumps to its end when Next goes on to another piece, and the next one starts', () => {
-    const pieces = queenComing()
+    const { pieces, show } = pictureAt('model-weights')
+    show('model-request', 'settle', 0)
 
-    pieces.show('tools', 'travel', 0.5)
+    show('tools-arrive', 'travel', 0.5)
 
     // The old piece goes 3.4 to 4.0 after the key press (design 11.3).
     expect(pieces.opacityOf('model', 0.5)).toBe(1)
@@ -38,19 +61,72 @@ describe('a fade under way', () => {
   })
 
   it('jumps to its end when a step is shown at once', () => {
-    const pieces = queenComing()
+    const { pieces, show } = queenComing()
 
-    pieces.show('model', 'jump', 0.5)
+    show('model-arrive', 'jump', 0.5)
 
     expect(pieces.opacityOf('model', 0.5)).toBe(1)
   })
 
   it('jumps to its end when motion is reduced', () => {
-    const pieces = queenComing()
+    const { pieces } = queenComing()
 
     pieces.finish()
 
     expect(pieces.opacityOf('model', 0.5)).toBe(1)
     expect(pieces.ends).toBe(-Infinity)
+  })
+})
+
+describe('the Queen', () => {
+  it('opens from 0 to 2.0 on the way to her first station', () => {
+    const { pieces, show } = pictureAt('model-arrive')
+
+    show('model-tokens', 'travel', 0)
+
+    expect(pieces.opennessOf('model', 0)).toBe(0)
+    expect(pieces.opennessOf('model', 1)).toBeCloseTo(0.5, 6)
+    expect(pieces.opennessOf('model', 1.9)).toBeLessThan(1)
+    expect(pieces.opennessOf('model', 2)).toBe(1)
+  })
+
+  it('is fully open at once when Next comes while she opens', () => {
+    const { pieces, show } = pictureAt('model-arrive')
+    show('model-tokens', 'travel', 0)
+
+    show('model-weights', 'travel', 1)
+
+    expect(pieces.opennessOf('model', 1)).toBe(1)
+  })
+
+  it('closes from where she is when Previous comes while she opens', () => {
+    const { pieces, show } = pictureAt('model-arrive')
+    show('model-tokens', 'travel', 0)
+
+    show('model-arrive', 'settle', 1)
+
+    expect(pieces.opennessOf('model', 1)).toBeCloseTo(0.5, 6)
+    expect(pieces.opennessOf('model', 2.4)).toBe(0)
+  })
+
+  it('opens in 2.0 to be looked into, and closes in 1.8', () => {
+    const { pieces, show } = pictureAt('model-arrive')
+
+    show('model-arrive', 'settle', 0, 'inside')
+    expect(pieces.opennessOf('model', 1.9)).toBeLessThan(1)
+    expect(pieces.opennessOf('model', 2)).toBe(1)
+
+    show('model-arrive', 'settle', 10)
+    expect(pieces.opennessOf('model', 11.7)).toBeGreaterThan(0)
+    expect(pieces.opennessOf('model', 11.8)).toBe(0)
+  })
+
+  it('stays open when the reader looks inside from a station and goes back', () => {
+    const { pieces, show } = pictureAt('model-weights')
+
+    show('model-weights', 'settle', 0, 'inside')
+    show('model-weights', 'settle', 5)
+
+    for (const clock of [0, 1, 5, 6, 10]) expect(pieces.opennessOf('model', clock)).toBe(1)
   })
 })

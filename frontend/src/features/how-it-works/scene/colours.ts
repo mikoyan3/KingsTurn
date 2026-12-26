@@ -2,8 +2,7 @@
 // The scene's colours and light (design 13): the accepted look of the prototype. Both themes are
 // designed on their own: dark is light on deep purple-blue, light is ink on off-white without any
 // glow. The app's rule "tokens only, no raw colours" holds for the React parts; the scene keeps its
-// colours here, in one file (design 17.3). The chips and plates add theirs with the tickets that
-// draw them.
+// colours here, in one file (design 17.3).
 import type { Theme } from '@/shared/lib/theme.ts'
 
 export interface Look {
@@ -46,8 +45,27 @@ export interface Look {
   gateGlow: number
   /** The dark plug inside an entry gate. */
   gatePlug: string
+  /** A token on a ribbon: blue on its way to the model, orange written by it. Plain, no glow. */
+  chip: { blue: ChipLook; orange: ChipLook }
+  /** A plate with words, and the shades of the numbers on the weights station's (design 12.2). */
+  plate: {
+    fill: string
+    edge: string
+    text: string
+    muted: string
+    lowest: string
+    highest: string
+    /** The frame around the numbers being worked on. */
+    mark: string
+  }
   dust: { colour: string; opacity: number; additive: boolean }
   film: { grain: number; vignette: number; vignetteColour: string; fringe: number }
+}
+
+export interface ChipLook {
+  fill: string
+  edge: string
+  text: string
 }
 
 export const LOOKS: Readonly<Record<Theme, Look>> = {
@@ -81,6 +99,19 @@ export const LOOKS: Readonly<Record<Theme, Look>> = {
     carried: { blue: '#6f8cff', orange: '#ff7a1f' },
     gateGlow: 4,
     gatePlug: '#0b0c12',
+    chip: {
+      blue: { fill: '#1b2350', edge: '#6f8cff', text: '#ffffff' },
+      orange: { fill: '#3a1d1f', edge: '#f97316', text: '#ffffff' },
+    },
+    plate: {
+      fill: '#161b3d',
+      edge: 'rgba(255,255,255,0.22)',
+      text: '#ffffff',
+      muted: '#c3c8e6',
+      lowest: '#1f2550',
+      highest: '#8ea4ff',
+      mark: '#ffffff',
+    },
     dust: { colour: '#cfd8ff', opacity: 0.22, additive: true },
     film: { grain: 0.045, vignette: 0.62, vignetteColour: '#04050d', fringe: 0.0035 },
   },
@@ -114,6 +145,19 @@ export const LOOKS: Readonly<Record<Theme, Look>> = {
     carried: { blue: '#2f55d4', orange: '#c4540f' },
     gateGlow: 1,
     gatePlug: '#0b0c12',
+    chip: {
+      blue: { fill: '#ffffff', edge: '#3a5fdc', text: '#111114' },
+      orange: { fill: '#ffffff', edge: '#c4540f', text: '#111114' },
+    },
+    plate: {
+      fill: '#ffffff',
+      edge: 'rgba(0,0,0,0.14)',
+      text: '#111114',
+      muted: '#4a4d5e',
+      lowest: '#e9ecf6',
+      highest: '#2f55d4',
+      mark: '#111114',
+    },
     dust: { colour: '#3b3d4a', opacity: 0.22, additive: false },
     film: { grain: 0.028, vignette: 0.28, vignetteColour: '#c9c6bd', fringe: 0.0018 },
   },

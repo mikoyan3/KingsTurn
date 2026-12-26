@@ -229,7 +229,8 @@ switch). The theme has no pill here: it is the app's own switch in the top bar. 
 - **In the view of all six:** the same words centred under each foot, 14 px below it, at most one sixth of the window wide
   minus 12 px, the name at `clamp(16px, 1.35vw, 21px)`. Pressing one enters that piece.
 - **"Look inside" the Queen** also shows three small pills beside her stations (number and title), as in the prototype. The
-  other pieces' plates carry their own titles.
+  other pieces' plates carry their own titles. Pressing one opens its station's card. All three are fully opaque, and the
+  current step's has its edge in the primary colour. [C, #298, research design §34.12]
 
 Never more labels than these are on screen. [O: no clutter]
 
@@ -1049,10 +1050,13 @@ the piece, except for the last two.
 | Tokens | 3.1 | (−0.21, g(1) − 0.05, 1.18) | 5.4 × 3.9 | −0.18 | 1.47 |
 | Weights | 3.2 | (0, g(2) − 0.12, 1.6) | 4.4 × 2.9 | 0 | 1.50 |
 | Writing | 3.3 | (0.29, g(3) − 0.05, 1.17) | 5.1 × 3.7 | 0.24 | 1.47 |
-| Request | 3.4 | (0, g(3) + 1.1, 0) | 7.1 × 5.2 | 0.42 | 1.45 |
+| Request | 3.4 | (0, g(3) + 0.9, 0) | 6.4 × 4.6 | 0.42 | 1.45 |
 | Look inside | any piece | (0, 0.5 O, 0) | 6.4 × 1.1 O | −0.38 | 1.36 |
 | Pair | 4.4 to 4.7 | world (0, 3.4, 0) | 9.6 × 8.6 | 0 | 1.48 |
 | All six | the view of all six | world (0, 3.2, 0.9) | 31.4 × 9.4 | 0 | 1.42 |
+
+The boxes of 3.1 to 3.3 and of "Look inside" were right on screen. "Request" was 7.1 × 5.2 at g(3) + 1.1, which left the
+chips too small to read in the smallest window. [C, #298, research design §34.12]
 
 ### 10.3 How it moves
 
@@ -1093,6 +1097,8 @@ Entry gate, up inside the foot to the axis, the middle of each gap from the bott
 | **All six / entering one** | Closes 1.6, others appear 0.6, camera 3.0 / camera 2.6, others go in the last 0.6, the point appears at the gate in 0.8. |
 
 - Eases: the film ease for opening and camera, cubic in-out for the point, linear for parts.
+- Next from "Look inside" plays the next station from its start: if it was showing, it fades out first (0 to 0.4). In every
+  other case a station comes with its work done. [C, #298, research design §34.12]
 - The Queen's own animations (chips, weights, writing) keep the prototype's times: chips 1.8 from 2.0, weights 2.8 from 1.1,
   writing 3.4 from 1.3.
 - The orange of step 3.3, the blue of 4.3 and the green of 6.0 are reached between two resting places, in 0.9.
@@ -1128,6 +1134,10 @@ says:
 - Three plates: **Token numbers** (the last 6 tokens, 8 numbers each) × **Weights · layer 1** (learned in training, never changed) = **New numbers** (numbers × weights, added up).
 - Under them: "Then the next layer, with its own weights, and the next." and, muted, "Shades, not real values: KingsTurn cannot see GPT-4.1 mini’s weights."
 - The layer number counts up (2, 3, …) when the new numbers become the next layer’s input.
+
+Two things differ from the prototype so that they can be read in the smallest window: the note on each of the three plates
+is larger and stands in two lines, broken at its comma, and the hollow chip has a fill at 75%, because the piece stands
+right behind it. [C, #298, research design §34.12]
 
 ### 12.3 The 17 plates
 

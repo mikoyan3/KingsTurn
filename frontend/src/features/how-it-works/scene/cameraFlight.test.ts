@@ -33,7 +33,7 @@ function positionAt(flight: CameraFlight, clock: number): THREE.Vector3 {
 function onItsWay(): CameraFlight {
   const flight = restingAt('setup')
   positionAt(flight, 0)
-  flight.flyTo(FRAMINGS.closed('model'), 'travel', 0)
+  flight.flyTo(FRAMINGS.closed('model'), 'next-piece', 0)
   return flight
 }
 
@@ -48,7 +48,7 @@ describe('the camera on Next', () => {
     const flight = onItsWay()
     const before = positionAt(flight, 2.4)
 
-    flight.flyTo(FRAMINGS.closed('tools'), 'travel', 2.4)
+    flight.flyTo(FRAMINGS.closed('tools'), 'next-piece', 2.4)
 
     expect(positionAt(flight, 2.4).distanceTo(before)).toBeCloseTo(0, 6)
   })
@@ -57,7 +57,7 @@ describe('the camera on Next', () => {
     const flight = onItsWay()
     positionAt(flight, 2.4)
 
-    flight.flyTo(FRAMINGS.closed('tools'), 'travel', 2.4)
+    flight.flyTo(FRAMINGS.closed('tools'), 'next-piece', 2.4)
     const pressed = positionAt(flight, 2.4)
 
     // Half a second later, well inside the 0.8 s a flight from rest waits.
@@ -68,7 +68,7 @@ describe('the camera on Next', () => {
     const flight = onItsWay()
     positionAt(flight, 2.4)
 
-    flight.flyTo(FRAMINGS.closed('tools'), 'travel', 2.4)
+    flight.flyTo(FRAMINGS.closed('tools'), 'next-piece', 2.4)
 
     const there = positionAt(restingAt('tools'), 0)
     expect(positionAt(flight, 6.3).distanceTo(there)).toBeGreaterThan(0.001)
@@ -88,7 +88,7 @@ describe('the camera when Next is pressed again and again', () => {
       const clock = tenth / 10
       const press = tenth / 5
       if (Number.isInteger(press) && press > 0 && press < PRESSES)
-        again.flyTo(FRAMINGS.closed('model'), 'travel', clock)
+        again.flyTo(FRAMINGS.closed('model'), 'station', clock)
       expect(positionAt(again, clock).distanceTo(positionAt(once, clock))).toBeCloseTo(0, 6)
     }
     expect(again.ends).toBe(-Infinity)
@@ -107,7 +107,7 @@ describe('the camera when Next is pressed again and again', () => {
         const press = tenth / (apart * 10)
         if (Number.isInteger(press) && press > 0 && press < PRESSES) {
           const before = positionAt(flight, clock)
-          flight.flyTo(FRAMINGS.closed(press % 2 === 0 ? 'model' : 'tools'), 'travel', clock)
+          flight.flyTo(FRAMINGS.closed(press % 2 === 0 ? 'model' : 'tools'), 'next-piece', clock)
           expect(positionAt(flight, clock).distanceTo(before)).toBeCloseTo(0, 6)
         }
         expect(frameAt(flight, clock).distance).toBeLessThanOrEqual(highest)
@@ -119,7 +119,7 @@ describe('the camera when Next is pressed again and again', () => {
     const flight = onItsWay()
     positionAt(flight, 0.4)
 
-    flight.flyTo(FRAMINGS.closed('tools'), 'travel', 0.4)
+    flight.flyTo(FRAMINGS.closed('tools'), 'next-piece', 0.4)
 
     const rest = positionAt(restingAt('setup'), 0)
     expect(positionAt(flight, 1.2).distanceTo(rest)).toBeCloseTo(0, 6)

@@ -96,6 +96,8 @@ export interface TourState {
   step: number
   /** The open explanation card, if any. */
   card: CardId | null
+  /** Whether "Look inside" has opened the current piece and shows all its stations (design 5). */
+  inside: boolean
   how: How
 }
 
@@ -108,10 +110,13 @@ export type TourAction =
   /** The address names this step. */
   | { type: 'address'; step: number }
   | { type: 'open'; card: CardId }
+  /** "Look inside", or "Close the piece" while it is open. */
+  | { type: 'inside' }
+  /** Closes the first of these that is open: the card, "Look inside" (design 5, Esc). */
   | { type: 'close' }
 
 export function startAt(step: number): TourState {
-  return { step, card: null, how: 'jump' }
+  return { step, card: null, inside: false, how: 'jump' }
 }
 
 /** The tour's next state. A step change closes the card (design 5). */
@@ -123,22 +128,35 @@ export function tour(state: TourState, action: TourAction): TourState {
       return go(state, Math.max(state.step - 1, 0), 'settle')
     case 'whole': {
       const span = WHOLE_SPANS.find((candidate) => candidate.whole === action.whole)
-      return span === undefined ? state : go(state, span.first, 'settle')
+      if (span === undefined) return state
+      // The bar of the piece the reader is looking into closes it, also on its first step.
+      return go(state.inside ? toggleInside(state) : state, span.first, 'settle')
     }
     case 'reset':
-      // Step 1.0 with the card closed, also when the reader is already there (design 5).
-      return { ...go(state, 0, 'jump'), card: null }
+      // Step 1.0 with everything closed, also when the reader is already there (design 5).
+      return { step: 0, card: null, inside: false, how: 'jump' }
     case 'address':
       return go(state, action.step, 'jump')
     case 'open':
       return { ...state, card: action.card }
+    case 'inside':
+      return toggleInside(state)
     case 'close':
-      return state.card === null ? state : { ...state, card: null }
+      if (state.card !== null) return { ...state, card: null }
+      return state.inside ? toggleInside(state) : state
   }
 }
 
-/** Goes to `step`. Only a change of step closes the card: an arrow at an end changes nothing. */
+/**
+ * Goes to `step`. Only a change of step closes the card and the opened piece: an arrow at an end
+ * changes nothing.
+ */
 function go(state: TourState, step: number, how: How): TourState {
   if (step === state.step) return state
-  return { step, card: null, how }
+  return { step, card: null, inside: false, how }
+}
+
+/** Opens the current piece, or closes it again: views ease to their final state (design 17.2). */
+function toggleInside(state: TourState): TourState {
+  return { ...state, inside: !state.inside, how: 'settle' }
 }

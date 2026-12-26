@@ -1,0 +1,149 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
+// The movements between two views and their times (design 11.3), in one table: the camera, the
+// pieces and the stations each read their own column.
+import type { SceneView, StationId } from '../sceneContract.ts'
+import type { How } from '../tour.ts'
+import type { Span } from './motion.ts'
+import { restingOf } from './views.ts'
+
+export type Movement =
+  /** At once: an address, Reset, reduced motion. */
+  | 'jump'
+  /** Previous and the map: to the final state, without travel. */
+  | 'settle'
+  /** "Look inside", and back. */
+  | 'look-inside'
+  | 'close-piece'
+  /** Next from a closed piece to its first station. */
+  | 'open'
+  /** Next from one station to the next. */
+  | 'station'
+  /** Next from step 3.3 to 3.4, at the same station. */
+  | 'request'
+  /** Next from the last station to the next piece. */
+  | 'next-piece'
+
+/** Which movement leads from the view the picture was heading to, if any, to the next one. */
+export function movementOf(from: SceneView | null, to: SceneView, how: How): Movement {
+  if (from === null || how === 'jump') return 'jump'
+  if (how === 'settle') {
+    if (from.step !== to.step || from.mode === to.mode) return 'settle'
+    return to.mode === 'inside' ? 'look-inside' : 'close-piece'
+  }
+  const before = restingOf(from)
+  const after = restingOf(to)
+  if (before.whole !== after.whole) return 'next-piece'
+  if (to.step === 'model-request') return 'request'
+  return after.open && !before.open ? 'open' : 'station'
+}
+
+/** What moves in a movement, and when. */
+export interface Times {
+  camera: Span
+  /** The slices move apart or together. */
+  slices: Span
+  /** A piece fades in or out. */
+  pieceIn: Span
+  pieceOut: Span
+  /** A station fades in or out. */
+  stationIn: Span
+  stationOut: Span
+  /** The light in the gaps takes the colour of the step. */
+  colour: Span
+}
+
+const AT_ONCE: Span = { delay: 0, duration: 0 }
+/** Pieces come and go in 0.6 s, stations in 0.4 s (design 9). */
+const PIECE_FADE = 0.6
+const STATION_FADE = 0.4
+
+/** A piece that comes while the view settles is there by 1.4, one that goes starts at once. */
+const SETTLING = {
+  pieceIn: { delay: 0.8, duration: PIECE_FADE },
+  pieceOut: { delay: 0, duration: PIECE_FADE },
+  stationOut: { delay: 0, duration: STATION_FADE },
+  colour: { delay: 0, duration: 0.9 },
+}
+
+const TRAVELLING = {
+  pieceIn: { delay: 1, duration: PIECE_FADE },
+  pieceOut: { delay: 3.4, duration: PIECE_FADE },
+  slices: { delay: 0, duration: 2 },
+  stationIn: { delay: 1.3, duration: STATION_FADE },
+  stationOut: { delay: 0, duration: STATION_FADE },
+  colour: { delay: 0.3, duration: 0.9 },
+}
+
+export const TIMES: Readonly<Record<Movement, Times>> = {
+  jump: {
+    camera: AT_ONCE,
+    slices: AT_ONCE,
+    pieceIn: AT_ONCE,
+    pieceOut: AT_ONCE,
+    stationIn: AT_ONCE,
+    stationOut: AT_ONCE,
+    colour: AT_ONCE,
+  },
+  settle: {
+    ...SETTLING,
+    camera: { delay: 0, duration: 2 },
+    slices: { delay: 0, duration: 1.4 },
+    stationIn: { delay: 1, duration: STATION_FADE },
+  },
+  'look-inside': {
+    ...SETTLING,
+    camera: { delay: 0, duration: 2.6 },
+    slices: { delay: 0, duration: 2 },
+    stationIn: { delay: 1.6, duration: STATION_FADE },
+  },
+  'close-piece': {
+    ...SETTLING,
+    camera: { delay: 0, duration: 2.4 },
+    slices: { delay: 0, duration: 1.8 },
+    stationIn: { delay: 1.4, duration: STATION_FADE },
+  },
+  open: {
+    ...TRAVELLING,
+    camera: { delay: 0, duration: 2.8 },
+    stationIn: { delay: 2, duration: STATION_FADE },
+  },
+  station: { ...TRAVELLING, camera: { delay: 0, duration: 2.3 } },
+  request: { ...TRAVELLING, camera: { delay: 0, duration: 2.4 } },
+  'next-piece': {
+    ...TRAVELLING,
+    camera: { delay: 0.8, duration: 3.2 },
+    slices: { delay: 0, duration: 1.6 },
+    stationOut: { delay: 0, duration: 0.5 },
+  },
+}
+
+/** The Queen's own animations on the way to their station: the prototype's times (design 11.3). */
+export const STATION_WORK: Readonly<Record<StationId, Span>> = {
+  tokens: { delay: 2, duration: 1.8 },
+  weights: { delay: 1.1, duration: 2.8 },
+  writing: { delay: 1.3, duration: 3.4 },
+}
+/** The hollow chip of step 3.4: on Next, and when the view settles. */
+export const STOP_CHIP: Span = { delay: 0.2, duration: 1 }
+export const STOP_CHIP_SETTLING: Span = { delay: 0, duration: 0.5 }
+
+/** Whether Next, or a view shown at once, first finishes what is still moving (design 5, 11.4). */
+export function finishesFirst(movement: Movement): boolean {
+  return movement === 'jump' || travels(movement)
+}
+
+/** Whether the movement is the reader's Next, on which a new station plays its work. */
+export function travels(movement: Movement): boolean {
+  switch (movement) {
+    case 'open':
+    case 'station':
+    case 'request':
+    case 'next-piece':
+      return true
+    case 'jump':
+    case 'settle':
+    case 'look-inside':
+    case 'close-piece':
+      return false
+  }
+}
