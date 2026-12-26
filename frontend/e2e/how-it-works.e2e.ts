@@ -238,7 +238,7 @@ test('the Queen’s label stands beside her inside the window and opens her card
 
   // The focus every control of the app has (`focus-outline`).
   await label.focus()
-  await expect(label).toHaveCSS('outline', /solid 3px/)
+  await expect(label).toHaveCSS('outline', /^3px solid/)
 
   await label.click()
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'The model' })).toBeVisible()
