@@ -32,6 +32,21 @@ The reasons and what was rejected are in research design §35.
 **AI-assisted development notes:** Claude Opus 5.6 made the change. It has no code of ours, only a hook that was removed.
 
 **Open questions:** the skill rule is a sentence, and a sentence can be ignored. The next frontend tickets will show it.
+## 2026-12-26 — A library update that would have changed what Models read (PR #387)
+
+**Built:** the weekly Python updates (FastAPI, Hypothesis, mypy, Ruff) without the fifth: the MCP SDK stays at 2.3.
+
+**Why this way:** when a Model calls a Tool with arguments that don't fit, the SDK writes the reason, and the Model reads it. Version
+2.4 no longer shows what the Model sent. Games before and after would not be played under the same conditions, so the owner
+decides when to upgrade (#390).
+
+**Surprises / problems:** no test noticed. CI had stopped at three type errors, before the tests, and those would have passed as
+well. Printing everything the server tells a Model, under both versions, showed it. A test now holds the text.
+
+**AI-assisted development notes:** Claude Opus 5.6. The release notes said "compact JSON and cleaner schemas"; neither reached a
+Model, and what did was a side effect of another change.
+
+**Open questions:** Pydantic writes part of the same text, and only the version in its link is left out of the test.
 
 ---
 

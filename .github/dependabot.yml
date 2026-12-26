@@ -5,6 +5,13 @@ updates:
     schedule: { interval: weekly }
     groups:
       python: { patterns: ["*"] }
+    ignore:
+      # The MCP SDK writes the text a Model reads after a wrong tool call, and 2.4 changes it (#390).
+      # Remove this when the owner has decided when to upgrade.
+      - dependency-name: mcp
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: mcp-types
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /frontend

@@ -654,7 +654,8 @@ includes JSON that KingsTurn cannot use: an integer of more than 4,300 digits, 1
 of a surrogate pair (`"\ud83d"` alone). Before, these aborted the Game as an `internal_error`. One case was accepted
 before: a move with half a surrogate pair in an argument the Tool does not have. No text was added or reworded
 (under `text` a block that cannot be read gets `the tool call block is not valid JSON.`). The Agent is told
-`Malformed tool call: …` with the reason. Tool calls that come after an accepted move in the same reply
+`Malformed tool call: …` with the reason. When the arguments don't fit the schema, the MCP SDK writes that reason, with what
+the Agent sent (`input_value=5, input_type=int`). Version 2.4 leaves that part out, so the SDK stays at 2.3 (#390). Tool calls that come after an accepted move in the same reply
 are recorded as `skipped` and not run.
 
 **Empty replies (#55).** A reply with neither content nor a tool call (typically a reasoning Model that
