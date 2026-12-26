@@ -29,7 +29,8 @@ sight; a scroll bar inside a block would hide the end of the very text the step 
 **Surprises / problems:** it was seen at step 3.0 only, and a browser test that walks all 31 steps found it in seven. jsdom
 lays nothing out, so no earlier test could see it, and the pictures were looked at for the scene beside the panel.
 
-**AI-assisted development notes:** Claude Opus 5.6 built it test-first. The standards review found RESULT.
+**AI-assisted development notes:** Claude Opus 5.6 built it test-first. The standards review found no
+MUST rule broken. The spec review found that the test could not see a table that scrolls by itself.
 
 **Open questions:** none.
 

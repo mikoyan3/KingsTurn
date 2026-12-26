@@ -527,9 +527,16 @@ for (const { width, height } of [
   })
 }
 
-/** Whether something in `block` is wider than the block, so that its end is out of sight. */
+/**
+ * Whether something in `block` is wider than the block, so that its end is out of sight. A table
+ * scrolls in a container of its own, which is looked at too.
+ */
 function cutsOff(block: Locator): Promise<boolean> {
-  return block.evaluate((element) => element.scrollWidth > element.clientWidth)
+  return block.evaluate((element) =>
+    [element, ...element.querySelectorAll('[data-slot="table-container"]')].some(
+      ({ scrollWidth, clientWidth }) => scrollWidth > clientWidth,
+    ),
+  )
 }
 
 for (const { width, height } of [{ width: 1440, height: 900 }, SMALLEST]) {
