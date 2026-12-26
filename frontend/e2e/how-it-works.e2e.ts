@@ -527,6 +527,50 @@ for (const { width, height } of [
   })
 }
 
+/** Whether something in `block` is wider than the block, so that its end is out of sight. */
+function cutsOff(block: Locator): Promise<boolean> {
+  return block.evaluate((element) => element.scrollWidth > element.clientWidth)
+}
+
+for (const { width, height } of [{ width: 1440, height: 900 }, SMALLEST]) {
+  test(`what the point carries fits the panel in every step at ${String(width)} × ${String(height)}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width, height })
+    await page.goto('/how-it-works')
+    const title = page.getByRole('region', { name: /^\d\.\d / }).getByRole('heading', { level: 2 })
+    const carried = page.getByRole('group', { name: 'The point carries' })
+    const next = page.getByRole('button', { name: /^Next/ })
+
+    const cut: string[] = []
+    let last = ''
+    // Next is marked disabled on the last step, 6.3 (design 4.2).
+    while ((await next.getAttribute('aria-disabled')) !== 'true') {
+      last = await title.innerText()
+      if (await cutsOff(carried)) cut.push(last)
+      await page.keyboard.press('ArrowRight')
+      await expect(title).not.toHaveText(last, { useInnerText: true })
+    }
+    if (await cutsOff(carried)) cut.push(await title.innerText())
+
+    expect(last).toContain('6.2')
+    expect(cut).toEqual([])
+  })
+}
+
+test('a long line in a card’s technical details breaks inside its box', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/how-it-works')
+  await page.getByRole('button', { name: 'About this part' }).click()
+  const card = page.getByRole('dialog', { name: 'The position' })
+  await card.getByText('Technical details').click()
+
+  const texts = card.locator('pre')
+  await expect(texts).toHaveCount(2)
+  for (const text of await texts.all()) expect(await cutsOff(text)).toBe(false)
+})
+
 // The pill decides over the system's setting (design 4.4, 11.4, #376). Only a browser applies the
 // style sheet, so only here does it show that no media query overrules the page.
 for (const { system, pill, moves } of [

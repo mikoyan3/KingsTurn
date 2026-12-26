@@ -19,6 +19,22 @@ rules the standards review found broken.
 
 ---
 
+## 2026-12-26 — A FEN that ran out of its box (#401)
+
+**Built:** a long text without spaces breaks inside its box on "How it works", in the panel and in the cards.
+
+**Why this way:** design 6.1 asks for wrapped text, and a FEN has no space to wrap at. Breaking anywhere keeps all of it in
+sight; a scroll bar inside a block would hide the end of the very text the step is about.
+
+**Surprises / problems:** it was seen at step 3.0 only, and a browser test that walks all 31 steps found it in seven. jsdom
+lays nothing out, so no earlier test could see it, and the pictures were looked at for the scene beside the panel.
+
+**AI-assisted development notes:** Claude Opus 5.6 built it test-first. The standards review found RESULT.
+
+**Open questions:** none.
+
+---
+
 ## 2026-12-26 — Every card by keyboard (#399)
 
 **Built:** the heading "The point carries" opens the card about the point, and that card leads to the one about a channel.
