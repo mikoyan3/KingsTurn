@@ -671,7 +671,7 @@ submit_moveArguments …`, over four lines with a link. Which calls are refused 
 the Turn budget. No version changes, neither of a Tool set nor of the `text` protocol: this date is the record, and the
 thesis cites no Experiment from before it. A Game in which an Agent read the old text is found by
 `tool_calls.result LIKE 'Malformed tool call: Error executing tool%'` (which also finds a Tool that crashed); do not pool
-such a Game with later ones. The local development database had none on 2026-12-26; the deployed one was not checked.
+such a Game with later ones. Neither the local development database nor the deployed one had any on 2026-12-26.
 
 A Tool that crashes used to give a Malformed tool call too. It now aborts the Game as an `internal_error` (ADR-0016),
 because the fault is KingsTurn's and not the Agent's.
