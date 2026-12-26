@@ -53,7 +53,7 @@ const STEP_LIST = [
 
 export type Step = (typeof STEP_LIST)[number]
 export type StepId = Step['id']
-/** The cards: one for each step's part, and two that only a click in the picture opens (design 7.2). */
+/** The cards: one for each step's part, and two that belong to no step (design 7.2). */
 export type CardId = Step['card'] | 'channel' | 'point'
 
 export const STEPS: readonly Step[] = STEP_LIST

@@ -2598,8 +2598,11 @@ their place in it.
 **Rejected:** a highlight on the part under the pointer, as the prototype had (the design asks only for the tip, and a
 lighter Queen reads as another step); keeping the reader's turn across steps (design 5 rules it out).
 
-**Open:** the cards `channel` and `point` open only with a pointer. Every other card can be reached by keyboard through
-"About this part" or a label.
+**Corrected in #399:** the cards `channel` and `point` opened only with a pointer, against design 4.1 and rule R-14 of the
+coding standards. The owner decided that the rule holds without an exception. The panel's heading "The point carries" now
+opens the point's card, and that card has a button to the channel's. Both also work in the text-only layout, which had no
+way to these two cards at all. Rejected: a list of all cards in the panel (it has no room at 1024 × 640), and focusable
+parts in the picture (the canvas is hidden from screen readers, design 18).
 
 ## 35. How Claude Code builds a ticket
 

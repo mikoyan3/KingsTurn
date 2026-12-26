@@ -108,6 +108,10 @@ export function HowItWorksPage(): ReactElement {
               ? 'fixed top-19 left-7 z-20 max-h-[calc(100vh-188px)] w-[min(420px,31vw)]'
               : undefined
           }
+          onPoint={(button) => {
+            rememberOpener(button)
+            dispatch({ type: 'open', card: 'point' })
+          }}
           onAbout={() => {
             rememberOpener(about.current)
             dispatch({ type: 'open', card: step.card })
@@ -178,6 +182,10 @@ export function HowItWorksPage(): ReactElement {
             card={card}
             step={step.id}
             reducedMotion={reducedMotion}
+            // The focus still goes back to what opened the first card.
+            onOpen={(next) => {
+              dispatch({ type: 'open', card: next })
+            }}
             onClose={() => {
               dispatch({ type: 'close' })
             }}

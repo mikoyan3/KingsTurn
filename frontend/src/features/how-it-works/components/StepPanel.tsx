@@ -1,4 +1,5 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
+import { ChevronRight } from 'lucide-react'
 import { useId, useLayoutEffect, useRef, type ReactElement, type Ref } from 'react'
 import { cn } from '@/shared/lib/utils.ts'
 import { Button } from '@/shared/ui/button.tsx'
@@ -17,6 +18,7 @@ export function StepPanel({
   how,
   written,
   reducedMotion,
+  onPoint,
   onAbout,
   aboutRef,
   className,
@@ -28,6 +30,8 @@ export function StepPanel({
   written: number | null
   /** The page's own answer, not the system's: nothing then moves (design 11.4). */
   reducedMotion: boolean
+  /** The heading over what the point carries opens the point's own card (design 4.1). */
+  onPoint: (button: HTMLButtonElement) => void
   onAbout: () => void
   aboutRef: Ref<HTMLButtonElement>
   /** Where the page puts the panel: over the picture it stands at the left (design 4). */
@@ -74,7 +78,17 @@ export function StepPanel({
           className="-mb-2 flex items-center gap-2 text-[11.5px] font-bold tracking-wide text-muted-foreground uppercase"
         >
           <span aria-hidden="true" className={cn('size-2 rounded-full', COLOUR[step.colour].dot)} />
-          {UI.panel.carries}
+          {/* 28px to aim at (design 18); the margins keep the heading as high as its text. */}
+          <button
+            type="button"
+            onClick={(event) => {
+              onPoint(event.currentTarget)
+            }}
+            className="-my-1.5 flex h-7 cursor-pointer items-center gap-0.5 rounded-md font-bold tracking-wide uppercase outline-none hover:text-foreground focus-outline"
+          >
+            {UI.panel.carries}
+            <ChevronRight aria-hidden="true" className="size-3.5" />
+          </button>
         </h3>
         <div
           ref={carried}

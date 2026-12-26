@@ -7,6 +7,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- The "How it works" cards about the point and a channel can be opened by keyboard and in the text-only layout (#399, design
+  4.1, 4.3): the panel's heading "The point carries" opens the point's card, which has a button to the channel's.
+
 - The point of light, and a picture the reader can touch, on "How it works" (#299, design 4, 5, 7, 11, research design
   §34.13): the point waits at the Queen's gate at step 3.0, travels up through her on Next, turns from blue to orange, and
   stands above her crown at 3.4; at a station it is not shown. A click on a part opens its card and a click on nothing
