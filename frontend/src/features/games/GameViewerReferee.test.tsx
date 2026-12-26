@@ -140,7 +140,7 @@ describe('Game viewer with the Referee Evaluations', () => {
 
     const summary = await openSummary()
     expect(await within(summary).findByRole('alert')).toHaveTextContent(
-      "The referee's evaluation sets could not be loaded: Something went wrong on the server.",
+      /^The referee's evaluation sets could not be loaded: Something went wrong on the server\..* Check that the API is running, then reload the page\.$/,
     )
     expect(
       within(summary).queryByText('The referee has not reviewed this game yet.'),

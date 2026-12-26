@@ -120,13 +120,27 @@ describe('the overview of an Experiment', () => {
     expect(loaded).toEqual([])
   })
 
+  it('groups the thousands of the games played under the score', async () => {
+    serveResults({
+      head_to_head: [
+        { agent_id: WHITE.id, opponent_id: BLACK.id, wins: 700, draws: 0, losses: 500 },
+        { agent_id: BLACK.id, opponent_id: WHITE.id, wins: 500, draws: 0, losses: 700 },
+      ],
+    })
+    openAt(OVERVIEW)
+
+    expect(await screen.findByText('1,200 games played')).toBeInTheDocument()
+  })
+
   it('keeps the rest when the results cannot be loaded, and says so once', async () => {
     server.use(
       http.get('/api/experiments/:id/results', () => problem(503, 'no_database', 'No database.')),
     )
     openAt(OVERVIEW)
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('The results could not be loaded')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /^The results could not be loaded: .* Check that the API is running, then reload the page\.$/,
+    )
     expect(within(tile('Who is ahead')).getByRole('heading')).toHaveTextContent('Who is ahead')
     expect(await screen.findByRole('link', { name: /^Game 1:/ })).toBeInTheDocument()
   })

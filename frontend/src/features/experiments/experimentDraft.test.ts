@@ -135,6 +135,20 @@ describe('the Experiment of the "New experiment" form', () => {
   })
 
   it.each([
+    [
+      'an Agent without its Model',
+      { picks: [...picks(1), { key: 1, model: '', harnessVersionId: SETUP_ID }] },
+    ],
+    [
+      'an Agent without its AI setup',
+      { picks: [...picks(1), { key: 1, model: 'gpt-4.1-mini', harnessVersionId: '' }] },
+    ],
+    ['an empty Opening suite', { openingSuite: ' ' }],
+  ])('is not estimated with %s, which the API would refuse', (_what, change) => {
+    expect(checkExperiment(fields(change)).estimatePlan).toBeNull()
+  })
+
+  it.each([
     ['1', 1],
     ['50', 50],
   ])('is estimated with "%s" Game pairs', (pairs, sent) => {

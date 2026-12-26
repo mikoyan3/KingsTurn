@@ -9,7 +9,7 @@ import {
   Scoreboard,
   type ScoreboardSide,
 } from '@/shared/components/Scoreboard.tsx'
-import { nounFor } from '@/shared/lib/format.ts'
+import { countOf } from '@/shared/lib/format.ts'
 import { agentFill } from '@/shared/lib/modelColours.ts'
 import { agentName, modelName } from '@/shared/lib/modelNames.ts'
 
@@ -76,12 +76,11 @@ function Score({
   }
   const record = recordBetween(results.data, first.id, second.id)
   if (!record) return noScore
-  const games = gamesIn(record)
   return (
     <>
       <CountedMatchScore record={record} className={SCOREBOARD_SCORE_CLASS} />
       <p className="text-xs text-muted-foreground">
-        {`${String(games)} ${nounFor(games, 'game')} played`}
+        {`${countOf(gamesIn(record), 'game')} played`}
       </p>
     </>
   )

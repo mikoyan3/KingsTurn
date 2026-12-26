@@ -19,6 +19,27 @@ rules the standards review found broken.
 
 ---
 
+## 2026-12-26 — What the codebase review left on the screens (#381)
+
+**Built:** the eleven points that #322 could not fix without changing a screen: words for loading, missing and failed data,
+one sentence for a lost connection, `LoadError` in seven more places, grouped counts, and three accessibility fixes.
+
+**Why this way:** the choices and what was rejected are in research design §37. The main one: when a later read fails, the
+last answer stays, and an error shows only when there never was one.
+
+**Surprises / problems:** the Cost tile lost its number for a reason that is easy to miss. Whether the Experiment is
+live is part of the query's key, so its last read is a new query with no data of its own, and "keep the previous data" ends
+the moment that read fails. The new key now starts from the old one's data. The Experiment's Games list and results have the
+same shape and were left alone, as the ticket names only the Cost tile.
+
+**AI-assisted development notes:** Claude Opus 5.6 built it test-first. The standards review found one MUST
+rule broken (ERR-2): the hint under the form asked for two complete agents while the estimate needed every row complete. The
+bug review found that Compare still lost its results when a game ended while it was open.
+
+**Open questions:** `LoadError` advises checking the API even when the API answered "there is no such game".
+
+---
+
 ## 2026-12-26 — The UI skill for all frontend work, and less noise in each session (#388)
 
 **Built:** three decisions of the owner after the audit of the second machine. Frontend work starts with the `kingsturn-ui`

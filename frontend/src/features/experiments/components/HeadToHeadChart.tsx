@@ -91,6 +91,7 @@ function PairingBars({
           type="number"
           domain={[0, 'dataMax']}
           allowDecimals={false}
+          tickFormatter={formatNumber}
           tickLine={false}
           label={{ value: 'Games', position: 'insideBottom', offset: -8 }}
         />
@@ -102,7 +103,9 @@ function PairingBars({
         />
         <ChartTooltip
           content={
-            <ChartTooltipContent formatter={(value, name) => `${String(name)}: ${String(value)}`} />
+            <ChartTooltipContent
+              formatter={(value, name) => `${String(name)}: ${formatNumber(Number(value))}`}
+            />
           }
         />
         <Bar

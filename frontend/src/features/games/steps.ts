@@ -1,4 +1,4 @@
-import { capitalised, countOf, nounFor } from '@/shared/lib/format.ts'
+import { capitalised, countOf } from '@/shared/lib/format.ts'
 import { SUBMIT_MOVE } from '@/shared/lib/toolNames.ts'
 import type { ModelCall, ToolCall } from './api/game.ts'
 import { stringArgument } from './replay.ts'
@@ -155,10 +155,7 @@ const STEP_BY_TOOL: Readonly<Partial<Record<string, DescribeStep>>> = {
   get_move_history: (result) => {
     if (result.startsWith('No moves')) return answered('Read the moves so far', 'none yet')
     const moves = result.split(/\s+/).filter((token) => token && !/^\d+\.+$/.test(token))
-    return answered(
-      'Read the moves so far',
-      `${String(moves.length)} ${nounFor(moves.length, 'move')}`,
-    )
+    return answered('Read the moves so far', countOf(moves.length, 'move'))
   },
   get_game_state: (result) => {
     const check = /^In check: (yes|no)$/m.exec(result)?.[1]

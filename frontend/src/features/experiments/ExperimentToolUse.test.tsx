@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { LeaderboardRow } from './api.ts'
 import { openAt } from '@/test/openAt.tsx'
@@ -63,6 +64,28 @@ describe('the heatmap of tool use', () => {
         'All tools': '1.00',
       },
     ])
+  })
+
+  it('has the real name of each Tool one focus away', async () => {
+    const user = userEvent.setup()
+    open('/tools')
+    const table = await screen.findByRole('table', { name: HEATMAP })
+    const name = within(table).getByRole('button', { name: 'See the board' })
+
+    within(table).getByRole('button', { name: 'Play a move' }).focus()
+    await user.tab()
+
+    expect(name).toHaveFocus()
+    expect(name).toHaveAccessibleDescription('Real name: get_board.')
+  })
+
+  it('offers no tooltip for a Tool that is shown by its real name already', async () => {
+    offerTools([...OBSERVE, 'scout_square'], OBSERVE)
+    open('/tools')
+    const table = await screen.findByRole('table', { name: HEATMAP })
+
+    expect(within(table).getByRole('columnheader', { name: 'scout_square' })).toBeInTheDocument()
+    expect(within(table).queryByRole('button', { name: 'scout_square' })).not.toBeInTheDocument()
   })
 
   it('tells a Tool that was not offered from one that was not used', async () => {
