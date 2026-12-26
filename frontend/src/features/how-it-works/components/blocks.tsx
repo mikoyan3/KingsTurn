@@ -36,9 +36,9 @@ export function Message({
   )
 }
 
-/** A real text inside a message, wrapped as it was written. */
+/** A real text inside a message, wrapped as it was written; a FEN has no space to wrap at, so it breaks. */
 export function Text({ children }: Readonly<{ children: ReactNode }>): ReactElement {
-  return <pre className="font-mono whitespace-pre-wrap">{children}</pre>
+  return <pre className="font-mono wrap-anywhere whitespace-pre-wrap">{children}</pre>
 }
 
 /**
@@ -191,7 +191,7 @@ export function NoWrap({ children }: Readonly<{ children: ReactNode }>): ReactEl
 /** A real text in a card's technical details. */
 export function Code({ text }: Readonly<{ text: string }>): ReactElement {
   return (
-    <pre className="overflow-x-auto rounded-xl border border-glass-border bg-glass p-3 font-mono text-xs whitespace-pre-wrap">
+    <pre className="rounded-xl border border-glass-border bg-glass p-3 font-mono text-xs wrap-anywhere whitespace-pre-wrap">
       {text}
     </pre>
   )

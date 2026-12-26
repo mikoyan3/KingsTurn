@@ -905,6 +905,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Fixed
 
+- A FEN on "How it works" is no longer cut off at the edge of its box in seven steps, nor hidden behind a sideways scroll bar
+  in the cards' technical details (#401): a long text without spaces now breaks.
+
 - The queue's status, Compare and the Cost tile no longer give way to an error when a later read fails: the last answer
   stays, and the Cost tile asks again until it has the final cost (#381).
 - The estimate of a new experiment is no longer asked for while a model, an AI setup or the opening suite is missing
