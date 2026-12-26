@@ -1,9 +1,11 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The plates (design 12.1): every station except the Queen's three is one flat panel in front of its
-// gap, whose parts appear in their order. `pawnPlates.ts` says what is on each; this module gives each
-// its place, and draws it again when something on it changed.
+// gap, whose parts appear in their order. `pawnPlates.ts` and `bishopPlates.ts` say what is on
+// each; this module gives each its place, and draws it again when something on it changed.
 import * as THREE from 'three'
-import type { PlateId, SceneOptions } from '../sceneContract.ts'
+import { PLATE_IDS, type PlateId, type SceneOptions } from '../sceneContract.ts'
+import type { WholeId } from '../tour.ts'
+import { askingPlate, instructionsPlate, promptPlate, toolsOfferedPlate } from './bishopPlates.ts'
 import type { Look } from './colours.ts'
 import { PLACES, PLATE_FRONT } from './framings.ts'
 import { LEAST_PRESENCE } from './motion.ts'
@@ -12,7 +14,7 @@ import { boardPlate, fenPlate, messagePlate } from './pawnPlates.ts'
 import { PLATE_CANVAS } from './plateDrawing.ts'
 import { drawPlate, lengthOf, type PlateScript } from './plateScript.ts'
 import { StationProgress } from './stationProgress.ts'
-import { stationHeight } from './stations.ts'
+import { stationHeight, wholeOf } from './stations.ts'
 import { CanvasSheet } from './textures.ts'
 import type { Resting } from './views.ts'
 
@@ -120,14 +122,19 @@ export class Plates {
 
   constructor(
     scene: THREE.Scene,
-    { facts, words, quality }: Pick<SceneOptions, 'facts' | 'words' | 'quality'>,
+    { facts, tokens, words, quality }: Pick<SceneOptions, 'facts' | 'tokens' | 'words' | 'quality'>,
     look: Look,
   ) {
-    const { board, fen, message } = words.plates
+    const { position, setup } = facts
+    const { plates } = words
     this.plates = {
-      board: new Plate(boardPlate(facts.position, board), quality),
-      fen: new Plate(fenPlate(facts.position, fen), quality),
-      message: new Plate(messagePlate(facts.position, message), quality),
+      board: new Plate(boardPlate(position, plates.board), quality),
+      fen: new Plate(fenPlate(position, plates.fen), quality),
+      message: new Plate(messagePlate(position, plates.message), quality),
+      instructions: new Plate(instructionsPlate(setup, plates.instructions), quality),
+      asking: new Plate(askingPlate(setup, plates.asking), quality),
+      toolsOffered: new Plate(toolsOfferedPlate(setup, plates.toolsOffered), quality),
+      prompt: new Plate(promptPlate(tokens.counts, plates.prompt), quality),
     }
     this.quality = quality
     this.look = look
@@ -145,12 +152,7 @@ export class Plates {
   }
 
   private get all(): (readonly [PlateId, Plate])[] {
-    const { board, fen, message } = this.plates
-    return [
-      ['board', board],
-      ['fen', fen],
-      ['message', message],
-    ]
+    return PLATE_IDS.map((id) => [id, this.plates[id]])
   }
 
   stateAt(id: PlateId, clock: number): PlateState {
@@ -180,11 +182,12 @@ export class Plates {
     for (const [, plate] of this.all) plate.clear(quality)
   }
 
-  /** Sets every plate as it is at `clock`; each rides in the middle of its gap of the Pawn. */
-  draw(clock: number, pawnOpenness: number): void {
+  /** Sets every plate as it is at `clock`; each rides in the middle of its gap of its piece. */
+  draw(clock: number, opennessOf: (whole: WholeId) => number): void {
     for (const [id, plate] of this.all) {
-      const { x, z } = PLACES.position
-      const y = stationHeight('position', id, pawnOpenness)
+      const whole = wholeOf(id)
+      const { x, z } = PLACES[whole]
+      const y = stationHeight(whole, id, opennessOf(whole))
       plate.mesh.position.set(x, y, z + PLATE_FRONT)
       plate.draw(this.stateAt(id, clock), this.look, this.quality)
     }

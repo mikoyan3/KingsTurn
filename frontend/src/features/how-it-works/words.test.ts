@@ -127,6 +127,26 @@ function checks(turn: ExampleTurn, tokens: ExampleTokens): [string, string, stri
       SCENE_WORDS.plates.message.note,
       [`${nth(NUMBER_WORDS, blanks)} blanks`],
     ],
+    [
+      'words.ts SCENE_WORDS.plates.toolsOffered.note',
+      SCENE_WORDS.plates.toolsOffered.note,
+      [`${nth(NUMBER_WORDS, tools)} in this AI setup`],
+    ],
+    [
+      'words.ts SCENE_WORDS.plates.prompt.note',
+      SCENE_WORDS.plates.prompt.note,
+      [`${nth(NUMBER_WORDS, nth(calls, 0).messages.length)} messages`],
+    ],
+    [
+      'words.ts SCENE_WORDS.plates.prompt.parts.tools',
+      SCENE_WORDS.plates.prompt.parts.tools,
+      [`${capital(nth(NUMBER_WORDS, tools))} tools`],
+    ],
+    [
+      'words.ts SCENE_WORDS.plates.prompt.sum',
+      SCENE_WORDS.plates.prompt.sum,
+      [`${grouped.format(nth(counts.calls, 0).total)} tokens`],
+    ],
     ['words.ts CARDS.fen.why', CARDS.fen.why, [`${String(position.fen.length)} characters`]],
     [
       'words.ts STEP_WORDS["position-message"].caption',

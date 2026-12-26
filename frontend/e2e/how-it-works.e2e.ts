@@ -204,9 +204,9 @@ for (const theme of ['dark', 'light'] as const) {
     await expect(pictureOf(page)).toHaveAttribute('data-picture', 'still')
     const withQueen = await middleOfFreeArea(page)
 
-    // Step 2.4 is the Bishop's, which is not built yet: the empty space, framed where it will stand.
-    await page.getByRole('button', { name: /^Previous/ }).click()
-    await expect(page.getByRole('heading', { level: 2, name: /^2\.4 / })).toBeVisible()
+    // Step 4.0 is the Knight's, which is not built yet: the empty space, framed where it will stand.
+    await page.goto('/how-it-works/tools-arrive')
+    await expect(page.getByRole('heading', { level: 2, name: /^4\.0 / })).toBeVisible()
     await expect(pictureOf(page)).toHaveAttribute('data-picture', 'still')
     const without = await middleOfFreeArea(page)
 
@@ -258,6 +258,14 @@ const PAWN_STEPS = [
   { id: 'position-message', n: '1.3' },
 ]
 
+const BISHOP_STEPS = [
+  { id: 'setup-arrive', n: '2.0' },
+  { id: 'setup-instructions', n: '2.1' },
+  { id: 'setup-asking', n: '2.2' },
+  { id: 'setup-tools', n: '2.3' },
+  { id: 'setup-prompt', n: '2.4' },
+]
+
 const QUEEN_STEPS = [
   { id: 'model-arrive', n: '3.0' },
   { id: 'model-tokens', n: '3.1' },
@@ -274,6 +282,7 @@ async function restsAt(page: Page, n: string): Promise<void> {
 
 for (const { piece, all } of [
   { piece: 'Pawn', all: PAWN_STEPS },
+  { piece: 'Bishop', all: BISHOP_STEPS },
   { piece: 'Queen', all: QUEEN_STEPS },
 ]) {
   for (const { direction, button, steps } of [
@@ -312,6 +321,44 @@ for (const { piece, all } of [
     expect(errors).toEqual([])
   })
 }
+
+// Between two pieces (design 8.4, 9, 11.3, #301).
+for (const { from, n, to, next } of [
+  { from: 'position-message', n: '1.3', to: 'the Bishop', next: '2.0' },
+  { from: 'setup-prompt', n: '2.4', to: 'the Queen', next: '3.0' },
+]) {
+  test(`the way to ${to} and back comes to rest, and no error is logged`, async ({ page }) => {
+    test.slow()
+    const errors = errorsOf(page)
+    await page.setViewportSize(SMALLEST)
+    await page.goto(`/how-it-works/${from}`)
+    await restsAt(page, n)
+
+    await page.getByRole('button', { name: /^Next/ }).click()
+    await expect(pictureOf(page)).toHaveAttribute('data-picture', 'moving')
+    await restsAt(page, next)
+
+    await page.getByRole('button', { name: /^Previous/ }).click()
+    await restsAt(page, n)
+    expect(errors).toEqual([])
+  })
+}
+
+test('Next on the way to the next piece finishes the way and opens the piece', async ({ page }) => {
+  const errors = errorsOf(page)
+  await page.setViewportSize(SMALLEST)
+  await page.goto('/how-it-works/setup-prompt')
+  await restsAt(page, '2.4')
+  const next = page.getByRole('button', { name: /^Next/ })
+
+  await next.click()
+  await expect(page.getByRole('heading', { level: 2, name: /^3\.0 / })).toBeVisible()
+  await expect(pictureOf(page)).toHaveAttribute('data-picture', 'moving')
+  await next.click()
+
+  await restsAt(page, '3.1')
+  expect(errors).toEqual([])
+})
 
 test('Next during a movement finishes the step and starts the next one', async ({ page }) => {
   const errors = errorsOf(page)
@@ -423,12 +470,17 @@ test('a click on the Queen opens her card, and a click on the empty space closes
   expect(errors).toEqual([])
 })
 
-// The Pawn stands and its plates hang in the middle of the free area too (design 10.2, 12.1).
+// The other pieces stand and their plates hang in the middle of the free area too (design 10.2, 12.1).
 for (const { what, id, n, card } of [
   { what: 'the Pawn', id: 'position-start', n: '1.0', card: 'The position' },
   { what: 'the plate of step 1.1', id: 'position-board', n: '1.1', card: 'The board' },
   { what: 'the plate of step 1.2', id: 'position-fen', n: '1.2', card: 'One line of text' },
   { what: 'the plate of step 1.3', id: 'position-message', n: '1.3', card: 'The turn message' },
+  { what: 'the Bishop', id: 'setup-arrive', n: '2.0', card: 'The AI setup' },
+  { what: 'the plate of step 2.1', id: 'setup-instructions', n: '2.1', card: 'Instructions' },
+  { what: 'the plate of step 2.2', id: 'setup-asking', n: '2.2', card: 'How to ask for a tool' },
+  { what: 'the plate of step 2.3', id: 'setup-tools', n: '2.3', card: 'The tools on offer' },
+  { what: 'the plate of step 2.4', id: 'setup-prompt', n: '2.4', card: 'One prompt' },
 ]) {
   test(`a click on ${what} opens its card`, async ({ page }) => {
     const errors = errorsOf(page)
@@ -437,6 +489,22 @@ for (const { what, id, n, card } of [
     await page.mouse.click(ON_THE_PIECE.x, ON_THE_PIECE.y)
 
     await expect(page.getByRole('dialog', { name: card })).toBeVisible()
+    expect(errors).toEqual([])
+  })
+}
+
+for (const { id, n } of [
+  { id: 'setup-arrive', n: '2.0' },
+  { id: 'model-arrive', n: '3.0' },
+]) {
+  test(`a click on the channel at step ${n} opens the card about channels`, async ({ page }) => {
+    const errors = errorsOf(page)
+    await openStill(page, id, n)
+
+    // Where the channel comes down between the panel and the piece, 3px beside its middle.
+    await page.mouse.click(738, 357)
+
+    await expect(page.getByRole('dialog', { name: 'A channel' })).toBeVisible()
     expect(errors).toEqual([])
   })
 }
@@ -505,6 +573,7 @@ test('a drag and the wheel change the picture, and the next step brings the fram
 })
 
 for (const { from, n, place, where } of [
+  { from: 'position-message', n: '1.3', place: { x: 800, y: 680 }, where: 'the gate at step 2.0' },
   { from: 'setup-prompt', n: '2.4', place: { x: 798, y: 680 }, where: 'the gate at step 3.0' },
   { from: 'model-writing', n: '3.3', place: { x: 944, y: 150 }, where: 'the crown at step 3.4' },
 ]) {

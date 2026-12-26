@@ -1,9 +1,10 @@
 // @vitest-environment node
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
-// The point's way through a piece (design 5, 11.1 to 11.3, #299, #300): where it waits, when it
+// The point's way through a piece and on to the next (design 5, 11.1 to 11.3, #299 to #301): where it waits, when it
 // travels, and that it is never seen at a station. Pure three.js numbers: nothing is drawn.
 import { describe, expect, it } from 'vitest'
 import type { How, StepId } from '../tour.ts'
+import { channelCurve } from './channelWays.ts'
 import { movementOf } from './movement.ts'
 import { PointWay } from './pointWay.ts'
 import { restingOf } from './views.ts'
@@ -56,7 +57,7 @@ describe('the point at rest', () => {
   )
 
   it('is not shown at a piece that is not built', () => {
-    expect(pointAt('setup-arrive').way.presenceAt(0)).toBe(0)
+    expect(pointAt('tools-arrive').way.presenceAt(0)).toBe(0)
   })
 })
 
@@ -163,6 +164,102 @@ describe('the point at the Pawn', () => {
     // Left of the Queen, who stands at −2.7 with a foot of 1.6.
     expect(way.placeAt(0.4, () => 0).x).toBeGreaterThan(-4.8)
     expect(way.presenceAt(1.4)).toBeCloseTo(1, 6)
+  })
+})
+
+describe('the point on the way to the next piece', () => {
+  /** The place at `clock` while both pieces are closed. */
+  const at = (way: PointWay, clock: number) => way.placeAt(clock, () => 0)
+  /** The Bishop closed: his height of 5.12, four seams of 0.026, and 0.12 above. */
+  const ABOVE_BISHOP = { x: -8.1, y: 5.344, z: 0.7 }
+
+  /** The point on its way from the Bishop's last station to the Queen since second 0. */
+  function crossing() {
+    const point = pointAt('setup-prompt')
+    point.show('model-arrive', 'travel', 0)
+    return point
+  }
+
+  it('goes up to the top from 0.4 to 1.3', () => {
+    const { way } = crossing()
+
+    expect(way.presenceAt(0.4)).toBe(0)
+    expect(way.presenceAt(1)).toBe(1)
+    expect(at(way, 1.3).x).toBeCloseTo(ABOVE_BISHOP.x, 6)
+    expect(at(way, 1.3).y).toBeCloseTo(ABOVE_BISHOP.y, 6)
+    expect(at(way, 1.3).z).toBeCloseTo(ABOVE_BISHOP.z, 6)
+  })
+
+  it('is at the gate of the Queen at 3.4, where an address puts it', () => {
+    const { way } = crossing()
+
+    const place = at(way, 3.4)
+
+    expect(place.distanceTo(at(pointAt('model-arrive').way, 0))).toBeCloseTo(0, 6)
+    expect(way.presenceAt(3.4)).toBe(1)
+    expect(way.ends).toBeCloseTo(3.4, 6)
+  })
+
+  it('stays inside the channel between the two', () => {
+    const { way } = crossing()
+    const line = channelCurve('setup-model').getSpacedPoints(2000)
+
+    for (const clock of [1.8, 2, 2.2, 2.35, 2.5, 2.8]) {
+      const place = at(way, clock)
+      // The tube's radius is 0.035 (design 8.4).
+      expect(Math.min(...line.map((point) => point.distanceTo(place)))).toBeLessThan(0.035)
+    }
+  })
+
+  it.each([
+    ['position-message', 'setup-arrive'],
+    ['setup-prompt', 'model-arrive'],
+  ] as const)('never jumps between %s and %s', (from, to) => {
+    const { way, show } = pointAt(from)
+    show(to, 'travel', 0)
+    const step = 0.01
+
+    for (let clock = 0.4; clock < 3.6; clock += step)
+      expect(at(way, clock).distanceTo(at(way, clock + step))).toBeLessThan(0.25)
+  })
+
+  it('draws its trail through the channel also once it has arrived', () => {
+    const { way } = crossing()
+
+    const trail = way.trailAt(3.5, () => 0)
+
+    expect(trail[0]?.distanceTo(at(way, 3.4))).toBeCloseTo(0, 6)
+    expect(trail.at(-1)?.distanceTo(at(way, 2.7))).toBeCloseTo(0, 6)
+  })
+
+  it('is at the gate at once when Next comes on the way', () => {
+    const { way, show } = crossing()
+
+    show('model-tokens', 'travel', 2)
+
+    expect(at(way, 2).distanceTo(at(pointAt('model-arrive').way, 0))).toBeCloseTo(0, 6)
+  })
+
+  it('goes out in the channel when Previous comes on the way, and is back in its gap', () => {
+    const { way, show } = crossing()
+    const before = at(way, 2.35)
+
+    show('setup-prompt', 'settle', 2.35)
+
+    expect(at(way, 2.5).distanceTo(before)).toBeCloseTo(0, 6)
+    // The Bishop's last gap, closed: 4.25 and three and a half seams.
+    expect(at(way, 2.75).y).toBeCloseTo(4.341, 6)
+  })
+
+  it('goes out in the channel when the reader looks inside on the way', () => {
+    const { way } = crossing()
+    const before = at(way, 2.35)
+
+    way.show(restingOf({ step: 'model-arrive', mode: 'inside' }), 'look-inside', 2.35)
+
+    expect(at(way, 2.5).distanceTo(before)).toBeCloseTo(0, 6)
+    expect(way.presenceAt(2.75)).toBeCloseTo(0, 6)
+    expect(at(way, 2.75).y).toBeCloseTo(GATE, 6)
   })
 })
 

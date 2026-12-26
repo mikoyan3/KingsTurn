@@ -11,14 +11,17 @@ export interface Tween<Value> {
   duration: number
 }
 
+/** When a tween runs, whatever it moves. */
+export type Timing = Pick<Tween<unknown>, 'start' | 'duration'>
+
 /** How far along a tween is at `seconds`: 0 before it starts, 1 once it is done. */
-export function progress(tween: Tween<unknown>, seconds: number): number {
+export function progress(tween: Timing, seconds: number): number {
   if (tween.duration <= 0) return 1
   return Math.min(Math.max((seconds - tween.start) / tween.duration, 0), 1)
 }
 
 /** When a tween is over; `-Infinity` without one, so that it never counts as moving. */
-export function ends(tween: Tween<unknown> | null): number {
+export function ends(tween: Timing | null): number {
   return tween === null ? -Infinity : tween.start + tween.duration
 }
 

@@ -11,8 +11,6 @@ import { PLACES } from './framings.ts'
 const WHOLE_LABEL = { right: 2.3, up: 0.9 }
 /** Where a station's pill stands: right of the axis, and above the middle of its gap. */
 const STATION_PILL = { right: 3, up: 0.75 }
-/** The label is gone well before the piece is open: at 1 / 1.6 of the opening. */
-const LABEL_FADE = 1.6
 /** The pills come in the last part of the opening. */
 const PILLS_FROM = 0.4
 /** The closest a label comes to the window's edge, in CSS pixels. */
@@ -27,6 +25,8 @@ const LABEL_PRESSABLE = 0.2
 interface PiecesNow {
   /** How visible a piece is, or `undefined` if it is not built. */
   opacityOf: (whole: WholeId) => number | undefined
+  /** How visible its label is, or `undefined` if it is not built. */
+  labelOpacityOf: (whole: WholeId) => number | undefined
   /** How far open it is, from 0 to 1. */
   opennessOf: (whole: WholeId) => number
   /** The height of the middle of a station's gap. */
@@ -50,18 +50,18 @@ function within(value: number, low: number, high: number): number {
 /** The anchor of a label element, or `undefined` for one whose piece is not built. */
 function anchorOf({ dataset }: HTMLElement, pieces: PiecesNow): Anchor | undefined {
   const station = QUEEN_STATION_IDS.find((id) => id === dataset.station)
-  const whole =
-    station === undefined ? WHOLE_IDS.find((id) => id === dataset.whole) : ('model' as const)
-  const visible = whole === undefined ? undefined : pieces.opacityOf(whole)
-  if (whole === undefined || visible === undefined) return undefined
-  const openness = pieces.opennessOf(whole)
   if (station === undefined) {
+    const whole = WHOLE_IDS.find((id) => id === dataset.whole)
+    const opacity = whole === undefined ? undefined : pieces.labelOpacityOf(whole)
+    if (whole === undefined || opacity === undefined) return undefined
     const { right, up } = WHOLE_LABEL
-    const opacity = visible * Math.max(0, 1 - openness * LABEL_FADE)
     return { whole, y: up, right, belowTop: ANCHOR_BELOW_TOP.whole, opacity }
   }
+  const whole = 'model'
+  const visible = pieces.opacityOf(whole)
+  if (visible === undefined) return undefined
   const { right, up } = STATION_PILL
-  const opacity = (visible * Math.max(0, openness - PILLS_FROM)) / (1 - PILLS_FROM)
+  const opacity = (visible * Math.max(0, pieces.opennessOf(whole) - PILLS_FROM)) / (1 - PILLS_FROM)
   const y = pieces.heightOf(station) + up
   return { whole, y, right, belowTop: ANCHOR_BELOW_TOP.station, opacity }
 }

@@ -13,6 +13,7 @@ import {
   progress,
   shortestTurn,
   type Span,
+  type Timing,
   type Tween,
 } from './motion.ts'
 import { TIMES, travels, type Movement } from './movement.ts'
@@ -90,6 +91,8 @@ function put(number: MovingNumber, to: number, clock: number): void {
 
 /** A flight from one framing to another. */
 interface Flight extends Tween<Framing> {
+  /** When its height and distance change, which may be ahead of the rest (design 11.3). */
+  height: Timing
   /**
    * How much farther away than its first framing the camera was when it set off: the rise of the
    * flight it came out of. It falls away on the way, so that the camera does not jump (design 5).
@@ -156,7 +159,13 @@ export class CameraFlight {
     } else {
       const lift = this.liftAt(clock, from)
       this.current = from
-      this.flight = { from, to, start: clock + delay, duration, lift }
+      const start = clock + delay
+      const ahead = TIMES[movement].cameraHeight
+      const height =
+        ahead === undefined
+          ? { start, duration }
+          : { start: clock + ahead.delay, duration: ahead.duration }
+      this.flight = { from, to, start, duration, height, lift }
     }
   }
 
@@ -231,17 +240,19 @@ export class CameraFlight {
   private poseAt(seconds: number, size: Size, free: Insets): Pose {
     if (this.flight === null) return poseOf(this.current, size, free)
     const eased = filmEase(progress(this.flight, seconds))
+    const high = filmEase(progress(this.flight.height, seconds))
     const from = poseOf(this.flight.from, size, free)
     const to = poseOf(this.flight.to, size, free)
     // Half-way it rises away, like a crane (design 10.3).
     const t = progress(this.flight, seconds)
     const crane = CRANE_RISE * Math.min(from.distance, to.distance) * 4 * t * (1 - t)
     const rise = Math.max(crane, this.flight.lift * (1 - eased))
+    const { y } = from.target
     return {
-      target: from.target.lerp(to.target, eased),
+      target: from.target.lerp(to.target, eased).setY(between(y, to.target.y, high)),
       azimuth: from.azimuth + shortestTurn(from.azimuth, to.azimuth) * eased,
       polar: between(from.polar, to.polar, eased),
-      distance: between(from.distance, to.distance, eased) + rise,
+      distance: between(from.distance, to.distance, high) + rise,
     }
   }
 
@@ -255,17 +266,18 @@ export class CameraFlight {
   /** A framing that the flight passes through now, to fly on from (design 5). */
   private framingAt(seconds: number): Framing {
     if (this.flight === null) return this.current
+    const { from, to, height } = this.flight
     const eased = filmEase(progress(this.flight, seconds))
-    const { from, to } = this.flight
+    const high = filmEase(progress(height, seconds))
     return {
       target: {
         x: between(from.target.x, to.target.x, eased),
-        y: between(from.target.y, to.target.y, eased),
+        y: between(from.target.y, to.target.y, high),
         z: between(from.target.z, to.target.z, eased),
       },
       box: {
-        width: between(from.box.width, to.box.width, eased),
-        height: between(from.box.height, to.box.height, eased),
+        width: between(from.box.width, to.box.width, high),
+        height: between(from.box.height, to.box.height, high),
       },
       azimuth: from.azimuth + shortestTurn(from.azimuth, to.azimuth) * eased,
       polar: between(from.polar, to.polar, eased),

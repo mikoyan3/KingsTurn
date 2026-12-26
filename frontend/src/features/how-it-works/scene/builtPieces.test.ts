@@ -91,6 +91,49 @@ describe('the Pawn', () => {
   })
 })
 
+describe('two pieces on the way from one to the next', () => {
+  it('both show: the next comes from 1.0 to 1.6, and the old one closes by 1.6 and goes 3.4 to 4.0', () => {
+    const { pieces } = queenComing()
+
+    expect(pieces.opacityOf('model', 1)).toBe(0)
+    expect(pieces.opennessOf('setup', 1.6)).toBe(0)
+    for (const whole of ['setup', 'model'] as const)
+      for (const clock of [1.6, 3.4]) expect(pieces.opacityOf(whole, clock)).toBeCloseTo(1, 6)
+    expect(pieces.opacityOf('setup', 4)).toBe(0)
+  })
+
+  it('have no label until the point has arrived (design 9)', () => {
+    const { pieces } = queenComing()
+
+    for (const whole of ['setup', 'model'] as const)
+      for (const clock of [0, 1.6, 2.5, 3.4])
+        expect(pieces.labelOpacityOf(whole, clock)).toBeCloseTo(0, 6)
+    expect(pieces.labelOpacityOf('model', 4)).toBeCloseTo(1, 6)
+    expect(pieces.labelOpacityOf('setup', 4)).toBe(0)
+  })
+})
+
+describe('the label of a piece', () => {
+  it('is there with it, and goes as it opens', () => {
+    const { pieces, show } = pictureAt('setup-arrive')
+    expect(pieces.labelOpacityOf('setup', 0)).toBe(1)
+    expect(pieces.labelOpacityOf('model', 0)).toBe(0)
+
+    show('setup-instructions', 'travel', 0)
+
+    expect(pieces.labelOpacityOf('setup', 2)).toBe(0)
+  })
+
+  it('fades with its piece on the way to another from the map', () => {
+    const { pieces, show } = pictureAt('model-arrive')
+
+    show('position-start', 'settle', 0)
+
+    expect(pieces.labelOpacityOf('model', 0.3)).toBeCloseTo(0.5, 6)
+    expect(pieces.labelOpacityOf('position', 1.4)).toBeCloseTo(1, 6)
+  })
+})
+
 describe('the Queen', () => {
   it('opens from 0 to 2.0 on the way to her first station', () => {
     const { pieces, show } = pictureAt('model-arrive')

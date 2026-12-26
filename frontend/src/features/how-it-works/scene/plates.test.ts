@@ -1,13 +1,14 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
-// The Pawn's plates (design 11.3 and 12.3, #300): when each comes, and how long its parts take to
+// The plates of the Pawn and the Bishop (design 11.3 and 12.3, #300, #301): when each comes, and how long its parts take to
 // appear in their order. How they look is judged by eye: nothing is drawn.
 import * as THREE from 'three'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { exampleTurn } from '../facts'
+import { exampleTokens, exampleTurn } from '../facts'
 import type { SceneView } from '../sceneContract.ts'
 import type { How } from '../tour.ts'
 import { SCENE_WORDS } from '../words.ts'
 import indexCss from '@/index.css?raw'
+import { askingParts } from './bishopPlates.ts'
 import { BOARD, LOOKS } from './colours.ts'
 import { movementOf } from './movement.ts'
 import { litRankAt } from './pawnPlates.ts'
@@ -21,7 +22,12 @@ beforeEach(() => {
 
 /** The plates, shown one view after the other as the scene does it. */
 function platesAt(first: SceneView['step']) {
-  const shown = { facts: exampleTurn, words: SCENE_WORDS, quality: 'full' } as const
+  const shown = {
+    facts: exampleTurn,
+    tokens: exampleTokens,
+    words: SCENE_WORDS,
+    quality: 'full',
+  } as const
   const plates = new Plates(new THREE.Scene(), shown, LOOKS.dark)
   let view: SceneView | null = null
   function show(
@@ -83,6 +89,43 @@ describe('a plate on Next', () => {
   })
 })
 
+describe('the Bishop’s plates on Next', () => {
+  // When the last part is there, by hand from design 11.3 and 12.3: the parts begin at 2.2 while the
+  // Bishop opens and at 1.5 between two stations, and the last one fades in over 0.3.
+  it.each([
+    {
+      from: 'setup-arrive',
+      to: 'setup-instructions',
+      what: 'the text and the foot line',
+      at: 2.85,
+    },
+    { from: 'setup-instructions', to: 'setup-asking', what: 'text, box and text', at: 2.5 },
+    { from: 'setup-asking', to: 'setup-tools', what: 'seven rows, 0.15 apart', at: 2.7 },
+    {
+      from: 'setup-tools',
+      to: 'setup-prompt',
+      what: 'the left box, its three parts, the right box, the sum and the foot line',
+      at: 3.9,
+    },
+  ] as const)('at $to show $what, one after another', ({ from, to, at }) => {
+    const { plates, show } = platesAt(from)
+
+    show(to, 'travel', 0)
+
+    expect(plates.ends).toBeCloseTo(at, 6)
+  })
+})
+
+describe('the text about asking for a tool', () => {
+  it('stands on its plate word for word, its example in the box', () => {
+    const { before, example, after } = askingParts(exampleTurn.setup)
+
+    expect(example.split('\n')).toHaveLength(3)
+    expect(example).toMatch(/^<tool_call>\n\{.*\}\n<\/tool_call>$/)
+    expect([before, example, after].join('\n')).toBe(exampleTurn.setup.asking)
+  })
+})
+
 describe('a plate is complete', () => {
   it('at once from an address, and the others are not there', () => {
     const { plates } = platesAt('position-fen')
@@ -111,6 +154,16 @@ describe('a plate is complete', () => {
 
     for (const id of ['board', 'fen', 'message'] as const)
       expect(plates.stateAt(id, 2).presence).toBeCloseTo(1, 6)
+  })
+
+  it('with the Bishop’s three others when the reader looks inside him, and the Pawn’s stay away', () => {
+    const { plates, show } = platesAt('setup-arrive')
+
+    show('setup-arrive', 'settle', 0, 'inside')
+
+    for (const id of ['instructions', 'asking', 'toolsOffered', 'prompt'] as const)
+      expect(plates.stateAt(id, 2).presence).toBeCloseTo(1, 6)
+    expect(plates.stateAt('message', 2).presence).toBe(0)
   })
 
   it('at once when motion is reduced on the way', () => {
