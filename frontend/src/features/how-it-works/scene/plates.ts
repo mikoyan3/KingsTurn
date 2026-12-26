@@ -4,7 +4,6 @@
 // its place, and draws it again when something on it changed.
 import * as THREE from 'three'
 import type { PlateId, SceneOptions } from '../sceneContract.ts'
-import type { WholeId } from '../tour.ts'
 import type { Look } from './colours.ts'
 import { PLACES, PLATE_FRONT } from './framings.ts'
 import { LEAST_PRESENCE } from './motion.ts'
@@ -17,8 +16,9 @@ import { stationHeight } from './stations.ts'
 import { CanvasSheet } from './textures.ts'
 import type { Resting } from './views.ts'
 
-/** A plate's size in scene units: its canvas, 3.8 wide. */
-const SIZE = { width: 3.8, height: 1.748 }
+/** A plate's size in scene units: 3.8 wide, in the shape of its canvas (3.8 × 1.748). */
+const WIDTH = 3.8
+const HEIGHT = (WIDTH * PLATE_CANVAS.height) / PLATE_CANVAS.width
 /** Over the piece, as the Queen's stations; under the point. */
 const RENDER_ORDER = 18
 type Quality = SceneOptions['quality']
@@ -29,9 +29,6 @@ const QUALITIES = {
   light: { scale: 0.75, fades: false },
 } as const satisfies Record<Quality, { scale: number; fades: boolean }>
 
-/** How open a piece is at this moment, from 0 to 1. */
-type OpennessOf = (whole: WholeId) => number
-
 /** How visible a plate is, and how far its own clock has got. */
 interface PlateState {
   presence: number
@@ -40,7 +37,7 @@ interface PlateState {
 
 class Plate {
   readonly mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(SIZE.width, SIZE.height),
+    new THREE.PlaneGeometry(WIDTH, HEIGHT),
     new THREE.MeshBasicMaterial({
       transparent: true,
       depthWrite: false,
@@ -166,10 +163,7 @@ export class Plates {
       progress.show(stations.includes(id), movement, clock, plateWork(movement, length))
   }
 
-  /**
-   * Makes every plate part of the next picture, which the reader does not see: drawn for the first
-   * time on the way to it, a plate held the camera's flight up for 50 ms.
-   */
+  /** Shows every plate complete until the next {@link draw}, wherever the camera looks. */
   prepare(): void {
     for (const [, plate] of this.all) plate.prepare(this.look, this.quality)
   }
@@ -186,11 +180,11 @@ export class Plates {
     for (const [, plate] of this.all) plate.clear(quality)
   }
 
-  /** Sets every plate as it is at `clock`; each rides in the middle of its gap. */
-  draw(clock: number, opennessOf: OpennessOf): void {
+  /** Sets every plate as it is at `clock`; each rides in the middle of its gap of the Pawn. */
+  draw(clock: number, pawnOpenness: number): void {
     for (const [id, plate] of this.all) {
       const { x, z } = PLACES.position
-      const y = stationHeight('position', id, opennessOf('position'))
+      const y = stationHeight('position', id, pawnOpenness)
       plate.mesh.position.set(x, y, z + PLATE_FRONT)
       plate.draw(this.stateAt(id, clock), this.look, this.quality)
     }

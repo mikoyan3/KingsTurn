@@ -7,7 +7,8 @@ import { exampleTurn } from '../facts'
 import type { SceneView } from '../sceneContract.ts'
 import type { How } from '../tour.ts'
 import { SCENE_WORDS } from '../words.ts'
-import { LOOKS } from './colours.ts'
+import indexCss from '@/index.css?raw'
+import { BOARD, LOOKS } from './colours.ts'
 import { movementOf } from './movement.ts'
 import { litRankAt } from './pawnPlates.ts'
 import { Plates } from './plates.ts'
@@ -134,5 +135,14 @@ describe('the blue frame of the FEN plate', () => {
     [3, 6],
   ])('after %d s is on rank %s', (seconds, rank) => {
     expect(litRankAt(seconds)).toBe(rank)
+  })
+})
+
+describe('the board on a plate', () => {
+  it('has the colours of the app’s own board', () => {
+    expect(indexCss).toContain(`--board-square-light: ${BOARD.light};`)
+    expect(indexCss).toContain(`--board-square-dark: ${BOARD.dark};`)
+    expect(indexCss).toContain(`--board-piece-white: ${BOARD.white};`)
+    expect(indexCss).toContain(`--board-piece-black: ${BOARD.black};`)
   })
 })

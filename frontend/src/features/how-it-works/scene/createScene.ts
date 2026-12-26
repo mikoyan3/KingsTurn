@@ -167,6 +167,15 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
     },
   })
 
+  /**
+   * Draws a picture with every plate in it, which the next frame replaces before the reader sees it:
+   * drawn for the first time on the way to it, a plate held the camera's flight up for 50 ms.
+   */
+  function preparePlates(): void {
+    plates.prepare()
+    film.render(0)
+  }
+
   function applyLook(): void {
     space.setLook(look)
     film.setLook(look)
@@ -175,8 +184,7 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
     dirty = true
   }
   applyLook()
-  plates.prepare()
-  film.render(0)
+  preparePlates()
 
   /** The free area at this moment: it eases over as a card opens or closes. */
   function insetsAt(seconds: number): Insets {
@@ -213,7 +221,7 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
     if (piece !== null) space.setPiece(piece.x, piece.z, piece.opacity)
     const queenOpenness = pieces.opennessOf('model', clock)
     stations.draw(clock, queenOpenness, { reducedMotion })
-    plates.draw(clock, (whole) => pieces.opennessOf(whole, clock))
+    plates.draw(clock, pieces.opennessOf('position', clock))
     point.draw({
       trail: pointWay.trailAt(clock, (seconds, whole) => pieces.opennessOf(whole, seconds)),
       presence: pointWay.presenceAt(clock),
@@ -296,6 +304,8 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
   function redrawWords(): void {
     stations.redraw(look)
     plates.redraw(look, quality)
+    preparePlates()
+    dirty = true
   }
 
   // Fonts arrive late (design 22): the labels are measured and the words drawn again once they are

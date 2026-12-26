@@ -11,7 +11,10 @@ export const STATIONS_OF: Partial<Readonly<Record<WholeId, readonly StationId[]>
 
 /** The gap of a piece that a station stands in, counted from 0. */
 export function gapOf(whole: WholeId, station: StationId): number {
-  return STATIONS_OF[whole]?.indexOf(station) ?? 0
+  const gap = STATIONS_OF[whole]?.indexOf(station) ?? -1
+  if (gap === -1)
+    throw new RangeError(`STATIONS_OF.${whole} does not list the station "${station}"`)
+  return gap
 }
 
 /** The height of the middle of a station's gap, in the world, while its piece is `openness` open. */

@@ -1,18 +1,5 @@
 import type { ReactElement } from 'react'
-import { BOARD_SIZE, piecesOf } from '../positionPieces.ts'
-
-/**
- * Each piece's Unicode chess glyph, the filled set for both sides (coloured below), each followed by
- * U+FE0E so that no system draws the pawn as an emoji.
- */
-const GLYPH: Readonly<Record<string, string>> = {
-  k: '♚︎',
-  q: '♛︎',
-  r: '♜︎',
-  b: '♝︎',
-  n: '♞︎',
-  p: '♟︎',
-}
+import { BOARD_SIZE, PIECE_GLYPHS, piecesOf } from '@/shared/lib/positionPieces.ts'
 
 /**
  * A glyph within its square, in squares: its size, how far down its middle sits (a little below the
@@ -76,7 +63,7 @@ export function BoardThumbnail({
               stroke: 'var(--board-piece-black)',
             }}
           >
-            {GLYPH[letter.toLowerCase()]}
+            {PIECE_GLYPHS[letter.toLowerCase()]}
           </text>
         )
       })}

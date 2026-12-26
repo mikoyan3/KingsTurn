@@ -384,9 +384,9 @@ for (const { width, height } of [
 // The point, and the scene the reader can touch (design 5, 7.2, 11, #299). With reduced motion the
 // picture stands still between two frames, dust and grain too, so two pictures can be compared.
 
-/** At 1440 × 900: the closed Queen's body, and a stretch of sky that is empty also beside a card. */
-const ON_THE_QUEEN = { x: 944, y: 427 }
-const ON_THE_QUEEN_BESIDE_A_CARD = { x: 710, y: 427 }
+/** At 1440 × 900: a closed piece's body, or a plate, and a stretch of sky that is empty also beside a card. */
+const ON_THE_PIECE = { x: 944, y: 427 }
+const ON_THE_PIECE_BESIDE_A_CARD = { x: 710, y: 427 }
 const ON_NOTHING = { x: 500, y: 250 }
 /** Over the panel: the pointer is on no part of the picture, and no tip shows. */
 const OFF_THE_PICTURE = { x: 200, y: 740 }
@@ -406,13 +406,13 @@ test('a click on the Queen opens her card, and a click on the empty space closes
   const errors = errorsOf(page)
   await openStill(page, 'model-arrive', '3.0')
 
-  await page.mouse.move(ON_THE_QUEEN.x, ON_THE_QUEEN.y)
+  await page.mouse.move(ON_THE_PIECE.x, ON_THE_PIECE.y)
   await expect(page.getByRole('tooltip')).toHaveText('The model')
-  await page.mouse.click(ON_THE_QUEEN.x, ON_THE_QUEEN.y)
+  await page.mouse.click(ON_THE_PIECE.x, ON_THE_PIECE.y)
   const card = page.getByRole('dialog', { name: 'The model' })
   await expect(card).toBeVisible()
   // A click on the Queen beside her own card changes nothing, and the focus stays in it.
-  await page.mouse.click(ON_THE_QUEEN_BESIDE_A_CARD.x, ON_THE_QUEEN_BESIDE_A_CARD.y)
+  await page.mouse.click(ON_THE_PIECE_BESIDE_A_CARD.x, ON_THE_PIECE_BESIDE_A_CARD.y)
   await expect(card.getByRole('button', { name: 'Close' })).toBeFocused()
 
   await page.mouse.move(ON_NOTHING.x, ON_NOTHING.y)
@@ -434,7 +434,7 @@ for (const { what, id, n, card } of [
     const errors = errorsOf(page)
     await openStill(page, id, n)
 
-    await page.mouse.click(ON_THE_QUEEN.x, ON_THE_QUEEN.y)
+    await page.mouse.click(ON_THE_PIECE.x, ON_THE_PIECE.y)
 
     await expect(page.getByRole('dialog', { name: card })).toBeVisible()
     expect(errors).toEqual([])
@@ -485,9 +485,9 @@ test('a drag and the wheel change the picture, and the next step brings the fram
   await restsAt(page, '3.0')
   const closed = await shot()
 
-  await page.mouse.move(ON_THE_QUEEN.x, ON_THE_QUEEN.y)
+  await page.mouse.move(ON_THE_PIECE.x, ON_THE_PIECE.y)
   await page.mouse.down()
-  await page.mouse.move(ON_THE_QUEEN.x + 200, ON_THE_QUEEN.y + 90, { steps: 4 })
+  await page.mouse.move(ON_THE_PIECE.x + 200, ON_THE_PIECE.y + 90, { steps: 4 })
   await page.mouse.up()
   // Measured with software WebGL: the drag changes a tile by 58, the wheel by 39 (of 255), and the
   // next step then looks as it did before both, to 0.
@@ -495,7 +495,7 @@ test('a drag and the wheel change the picture, and the next step brings the fram
   await expect(page.getByRole('dialog')).toHaveCount(0)
   const dragged = await shot()
 
-  await page.mouse.move(ON_THE_QUEEN.x, ON_THE_QUEEN.y)
+  await page.mouse.move(ON_THE_PIECE.x, ON_THE_PIECE.y)
   await page.mouse.wheel(0, 400)
   await expect.poll(async () => changed(dragged, await shot())).toBeGreaterThan(5)
 

@@ -1,4 +1,7 @@
-/** The pieces of a position, read from its FEN for the position thumbnails (ADR-0014 amendment). */
+/**
+ * The pieces of a position, read from its FEN, and their glyphs: for the position thumbnails (ADR-0014
+ * amendment) and the boards in the How it works picture.
+ */
 
 const FILES = 'abcdefgh'
 /** Ranks on a board, and squares in each. */
@@ -13,6 +16,19 @@ export interface PlacedPiece {
   readonly y: number
   /** Its square's name (`e4`). */
   readonly square: string
+}
+
+/**
+ * Each piece's Unicode chess glyph, the filled set for both sides, each followed by
+ * U+FE0E so that no system draws the pawn as an emoji.
+ */
+export const PIECE_GLYPHS: Readonly<Record<string, string>> = {
+  k: '♚︎',
+  q: '♛︎',
+  r: '♜︎',
+  b: '♝︎',
+  n: '♞︎',
+  p: '♟︎',
 }
 
 const PIECE_LETTER = /^[pnbrqkPNBRQK]$/

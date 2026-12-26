@@ -2,6 +2,8 @@
 // The Pawn's three plates (design 12.3): the board, the one line of text and the turn message, each as
 // its parts in the order they appear. Places and sizes are the reference drawing's
 // (docs/thesis/prototypes/how-it-works/reference/plates.mjs), the real texts come from the facts.
+import { nth } from '@/shared/lib/nth.ts'
+import { BOARD_SIZE } from '@/shared/lib/positionPieces.ts'
 import type { ExampleTurn } from '../facts'
 import { messageParts, moveLines } from '../positionTexts.ts'
 import type { SceneWords } from '../sceneContract.ts'
@@ -39,7 +41,7 @@ export function boardPlate({ fen, movesSoFar }: Position, words: Words['board'])
         at: 0,
         draw: (pen) => {
           drawBoard(pen, fen, BIG_BOARD)
-          drawRankNumbers(pen, { ...BIG_BOARD, x: BIG_BOARD.x - 12 })
+          drawRankNumbers(pen, BIG_BOARD)
           drawFileLetters(pen, BIG_BOARD)
           const style = { font: `600 32px ${SANS}`, colour: pen.look.plate.muted }
           drawText(pen, words.movesLabel, { x: MOVES.x, y: MOVES.label }, style)
@@ -71,8 +73,7 @@ export function boardPlate({ fen, movesSoFar }: Position, words: Words['board'])
 
 /** The board of plate `fen`, its ranks as text, the five other fields and the whole line. */
 const SMALL_BOARD = { x: 96, y: 172, size: 304 }
-const RANKS = 8
-const RANK_TEXTS = { x: 440, line: SMALL_BOARD.size / RANKS }
+const RANK_TEXTS = { x: 440, line: SMALL_BOARD.size / BOARD_SIZE, drop: 11 }
 const FIELDS = { x: 712, meaning: 820, y: 206, line: 56 }
 const WHOLE_LINE = {
   x: MARGIN.left,
@@ -85,7 +86,7 @@ const WHOLE_LINE = {
 }
 /** The blue frame starts once the board is there and stays so long on each rank (design 12.3). */
 const SWEEP = { from: PART_GAP, perRank: 0.25 }
-const SWEPT = SWEEP.from + RANKS * SWEEP.perRank
+const SWEPT = SWEEP.from + BOARD_SIZE * SWEEP.perRank
 /** The rank the frame ends on: its text shows both kinds of sign. */
 const LAST_LIT_RANK = 6
 
@@ -93,7 +94,7 @@ const LAST_LIT_RANK = 6
 export function litRankAt(seconds: number): number | null {
   if (seconds < SWEEP.from) return null
   if (seconds >= SWEPT) return LAST_LIT_RANK
-  return RANKS - Math.floor((seconds - SWEEP.from) / SWEEP.perRank)
+  return BOARD_SIZE - Math.floor((seconds - SWEEP.from) / SWEEP.perRank)
 }
 
 /** A little long, as it is one part of the plate after the other. */
@@ -107,15 +108,15 @@ export function fenPlate({ fen }: Position, words: Words['fen']): PlateScript {
         at: 0,
         draw: (pen, seconds) => {
           drawBoard(pen, fen, SMALL_BOARD)
-          drawRankNumbers(pen, { ...SMALL_BOARD, x: SMALL_BOARD.x - 12 })
+          drawRankNumbers(pen, SMALL_BOARD)
           const lit = litRankAt(seconds)
           const { plate, chip } = pen.look
           placement.split('/').forEach((text, index) => {
-            const colour = RANKS - index === lit ? chip.blue.edge : plate.text
-            const y = SMALL_BOARD.y + (index + 0.5) * RANK_TEXTS.line + 11
+            const colour = BOARD_SIZE - index === lit ? chip.blue.edge : plate.text
+            const y = SMALL_BOARD.y + (index + 0.5) * RANK_TEXTS.line + RANK_TEXTS.drop
             drawText(pen, text, { x: RANK_TEXTS.x, y }, { font: `600 32px ${MONO}`, colour })
           })
-          if (lit !== null) frameRank(pen, RANKS - lit)
+          if (lit !== null) frameRank(pen, BOARD_SIZE - lit)
         },
       },
       {
@@ -153,7 +154,7 @@ export function fenPlate({ fen }: Position, words: Words['fen']): PlateScript {
 /** The blue frame around a rank of the small board, counted from the top. */
 function frameRank({ context, look }: Pen, index: number): void {
   const { x, y, size } = SMALL_BOARD
-  const height = size / RANKS
+  const height = size / BOARD_SIZE
   context.lineWidth = 6
   context.strokeStyle = look.chip.blue.edge
   context.strokeRect(x - 3, y + index * height - 1, size + 6, height + 2)
@@ -182,7 +183,7 @@ function placedMessage({ context }: Pen, position: Position): Placed[] {
   let x = MARGIN.left
   const placed: Placed[] = []
   for (const { text, isBlank } of messageParts(position)) {
-    const baseline = () => MESSAGE_LINES[line] ?? 0
+    const baseline = () => nth(MESSAGE_LINES, line)
     if (isBlank) {
       const isFen = text === position.fen
       const font = isFen ? MESSAGE.fenFont : MESSAGE.font

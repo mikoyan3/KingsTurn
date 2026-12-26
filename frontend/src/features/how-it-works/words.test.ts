@@ -117,7 +117,10 @@ function checks(turn: ExampleTurn, tokens: ExampleTokens): [string, string, stri
     [
       'words.ts SCENE_WORDS.plates.fen.fields',
       SCENE_WORDS.plates.fen.fields.join('; '),
-      [`${position.sideToMove} to move`, enPassant === '-' ? 'no en passant' : `en passant`],
+      [
+        `${position.sideToMove} to move`,
+        enPassant === '-' ? 'no en passant' : `en passant on ${enPassant}`,
+      ],
     ],
     [
       'words.ts SCENE_WORDS.plates.message.note',
