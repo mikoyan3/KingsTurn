@@ -8,8 +8,8 @@ import { CARDS, UI } from '../words.ts'
 import { Technical } from './Technical.tsx'
 
 /**
- * An explanation card (design 4.3, 7.1): the line above the title, the title, four parts, and
- * "Technical details", closed at first. It does not block the page. Opening it moves the focus to
+ * An explanation card (design 4.3, 7.1): the line above the title, the title, four parts, in the
+ * point's card a button to the channel's, and "Technical details", closed at first. It does not block the page. Opening it moves the focus to
  * its close button; the page gives the focus back when it closes.
  */
 export function ExplanationCard({
@@ -80,7 +80,7 @@ export function ExplanationCard({
           {CARDS.channel.title}
         </Button>
       )}
-      {/* The key closes it again when a click in the picture opens another card in this one's place. */}
+      {/* The key closes it again when another card opens in this one's place. */}
       <details key={card} className="group">
         <summary className="cursor-pointer rounded-md text-sm font-medium outline-none focus-outline">
           {UI.card.technical}

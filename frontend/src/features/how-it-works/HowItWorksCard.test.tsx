@@ -339,23 +339,32 @@ describe('the explanation card', () => {
 
   // The two cards that no step has as its own (design 4.1, 7.2): the text-only layout has no picture
   // to click, so this is the way in without a pointer.
-  it('about the point opens from "The point carries", and the one about a channel from there', async () => {
+  it('about the point opens by keyboard from "The point carries", and gives the focus back', async () => {
     const user = userEvent.setup()
     renderAt('/how-it-works/model-tokens')
     const carries = await screen.findByRole('button', { name: 'The point carries' })
 
     carries.focus()
     await user.keyboard('{Enter}')
-    const point = screen.getByRole('dialog', { name: 'One decision' })
-    expect(within(point).getByRole('button', { name: 'Close' })).toHaveFocus()
-
-    within(point).getByRole('button', { name: 'A channel' }).focus()
-    await user.keyboard('{Enter}')
-    const channel = screen.getByRole('dialog', { name: 'A channel' })
-    expect(within(channel).getByRole('button', { name: 'Close' })).toHaveFocus()
+    const card = screen.getByRole('dialog', { name: 'One decision' })
+    expect(within(card).getByRole('button', { name: 'Close' })).toHaveFocus()
 
     await user.keyboard('{Escape}')
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(carries).toHaveFocus()
+  })
+
+  it('about a channel opens by keyboard from the point’s, and gives the focus back', async () => {
+    const user = userEvent.setup()
+    renderAt('/how-it-works/model-tokens')
+    const carries = await screen.findByRole('button', { name: 'The point carries' })
+    await user.click(carries)
+
+    screen.getByRole('button', { name: 'A channel' }).focus()
+    await user.keyboard('{Enter}')
+    const card = screen.getByRole('dialog', { name: 'A channel' })
+    expect(within(card).getByRole('button', { name: 'Close' })).toHaveFocus()
+
+    await user.keyboard('{Escape}')
     expect(carries).toHaveFocus()
   })
 

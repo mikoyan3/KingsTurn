@@ -173,6 +173,22 @@ describe('the cards of the channel and the point', () => {
   })
 })
 
+describe('the same two cards without a pointer, beside the picture', () => {
+  it('open from "The point carries" and from there, and the focus returns to it', async () => {
+    const { user } = await openWithScene('/how-it-works/model-arrive')
+    const carries = screen.getByRole('button', { name: 'The point carries' })
+
+    carries.focus()
+    await user.keyboard('{Enter}')
+    screen.getByRole('button', { name: 'A channel' }).focus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('dialog', { name: 'A channel' })).toBeInTheDocument()
+
+    await user.keyboard('{Escape}')
+    expect(carries).toHaveFocus()
+  })
+})
+
 describe('the tip', () => {
   it('names the part under the pointer, and goes when the pointer leaves it', async () => {
     const { hover } = await openWithScene('/how-it-works/model-arrive')

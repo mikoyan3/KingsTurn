@@ -611,6 +611,8 @@ this way, technical details closed at first]
 | In steps 4.4 to 4.7: either channel between the Queen and the Knight | `loop` |
 | The point | `point` |
 | "About this part" | The card named in the step |
+| The heading "The point carries" in the panel [#399] | `point` |
+| "A channel" in the card `point` [#399] | `channel` |
 
 ### 7.3 The words, and what "Technical details" holds
 

@@ -30,7 +30,8 @@ new ones were needed.
 **Surprises / problems:** the text-only layout had no way to these cards at all, with or without a mouse. Nobody had noticed,
 because #299 looked only at the picture.
 
-**AI-assisted development notes:** Claude Opus 5.6 built it test-first. REVIEW_NOTE
+**AI-assisted development notes:** Claude Opus 5.6 built it test-first. The standards review found no
+MUST rule broken. The spec review found that only the text-only layout was tested.
 
 **Open questions:** none.
 

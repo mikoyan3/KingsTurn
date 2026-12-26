@@ -18,7 +18,7 @@ export function StepPanel({
   how,
   written,
   reducedMotion,
-  onPoint,
+  onOpenPoint,
   onAbout,
   aboutRef,
   className,
@@ -31,7 +31,7 @@ export function StepPanel({
   /** The page's own answer, not the system's: nothing then moves (design 11.4). */
   reducedMotion: boolean
   /** The heading over what the point carries opens the point's own card (design 4.1). */
-  onPoint: (button: HTMLButtonElement) => void
+  onOpenPoint: (button: HTMLButtonElement) => void
   onAbout: () => void
   aboutRef: Ref<HTMLButtonElement>
   /** Where the page puts the panel: over the picture it stands at the left (design 4). */
@@ -82,7 +82,7 @@ export function StepPanel({
           <button
             type="button"
             onClick={(event) => {
-              onPoint(event.currentTarget)
+              onOpenPoint(event.currentTarget)
             }}
             className="-my-1.5 flex h-7 cursor-pointer items-center gap-0.5 rounded-md font-bold tracking-wide uppercase outline-none hover:text-foreground focus-outline"
           >
