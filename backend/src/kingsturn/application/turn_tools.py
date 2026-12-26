@@ -12,11 +12,13 @@ Their exact text is part of the Tool set version (docs/thesis/experiments.md), s
 written in this one module.
 """
 
-from collections.abc import Iterable
+import json
+from collections.abc import Iterable, Mapping, Sequence
 
 import chess
 
 from kingsturn.application.ports.json_value import JsonObject
+from kingsturn.application.ports.model_client import FunctionDefinition
 from kingsturn.application.ports.tools import ServerRefusal, ToolSession
 from kingsturn.application.tool_call_outcome import (
     AcceptedMove,
@@ -34,6 +36,8 @@ from kingsturn.domain.opening_book import OpeningBook
 from kingsturn.domain.sides import side_name
 
 MALFORMED = "Malformed tool call: "
+MAX_SENT_CHARS = 200
+"""How much of the arguments that did not fit the Model is shown again."""
 NOTE_SHOWN = "It will be shown in your next turn message."
 
 
@@ -43,8 +47,11 @@ async def run_tool_call(session: ToolSession, name: str, raw_arguments: str) -> 
     The Model's raw argument text is checked here, once, for every session. A call to a Tool that
     is not offered, with arguments that are not a JSON object, or refused by the server never runs
     and is a Malformed tool call whose text names the problem (CONTEXT.md).
+
+    Raises ``RuntimeError`` when the server refuses arguments that fit the Tool: a fault of
+    KingsTurn, which must not count against the Model.
     """
-    offered = [function.name for function in session.functions]
+    offered = {function.name: function for function in session.functions}
     if name not in offered:
         return _malformed(f"there is no tool named {name}. Available tools: {', '.join(offered)}.")
     arguments = _json_object(raw_arguments)
@@ -52,12 +59,43 @@ async def run_tool_call(session: ToolSession, name: str, raw_arguments: str) -> 
         return _malformed("the arguments are not a JSON object.")
     outcome = await session.call(name, arguments)
     if isinstance(outcome, ServerRefusal):
-        return _malformed(outcome.content)
+        misfits = _misfits(offered[name], arguments)
+        if not misfits:
+            raise RuntimeError(
+                f"The Tool server refused {name} although its arguments fit: {outcome.content}"
+            )
+        return _malformed(
+            f"the arguments do not fit {name}: {'; '.join(misfits)}. You sent {_sent(arguments)}."
+        )
     return outcome
 
 
 def _malformed(reason: str) -> MalformedToolCall:
     return MalformedToolCall(result=f"{MALFORMED}{reason}")
+
+
+def _misfits(function: FunctionDefinition, arguments: JsonObject) -> list[str]:
+    """What is wrong with ``arguments``, in KingsTurn's words.
+
+    The server only decides that a call is refused. Its own text is the MCP library's, which an
+    update can change, and then Games before and after differ (research design §38). Every argument
+    of a Tool is a string, so a missing one and another type are all that can be wrong.
+    """
+    properties, required = function.parameters["properties"], function.parameters["required"]
+    if not isinstance(properties, Mapping) or not isinstance(required, Sequence):
+        raise TypeError(f"The parameters of {function.name} are not a JSON schema of an object")
+    missing = [f'"{name}" is missing' for name in required if name not in arguments]
+    not_text = [
+        f'"{name}" must be a string'
+        for name in properties
+        if name in arguments and not isinstance(arguments[name], str)
+    ]
+    return missing + not_text
+
+
+def _sent(arguments: JsonObject) -> str:
+    text = json.dumps(arguments, ensure_ascii=False)
+    return text if len(text) <= MAX_SENT_CHARS else f"{text[:MAX_SENT_CHARS]}…"
 
 
 def _json_object(text: str) -> JsonObject | None:

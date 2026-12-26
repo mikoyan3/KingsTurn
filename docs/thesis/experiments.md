@@ -654,9 +654,24 @@ includes JSON that KingsTurn cannot use: an integer of more than 4,300 digits, 1
 of a surrogate pair (`"\ud83d"` alone). Before, these aborted the Game as an `internal_error`. One case was accepted
 before: a move with half a surrogate pair in an argument the Tool does not have. No text was added or reworded
 (under `text` a block that cannot be read gets `the tool call block is not valid JSON.`). The Agent is told
-`Malformed tool call: …` with the reason. When the arguments don't fit the schema, the MCP SDK writes that reason, with what
-the Agent sent (`input_value=5, input_type=int`). Version 2.4 leaves that part out, so the SDK stays at 2.3 (#390). Tool calls that come after an accepted move in the same reply
-are recorded as `skipped` and not run.
+`Malformed tool call: …` with the reason, which KingsTurn writes itself (see *Refused arguments* below). Tool calls that
+come after an accepted move in the same reply are recorded as `skipped` and not run.
+
+**Refused arguments (2026-12-26, #390, research design §38).** When the arguments don't fit the Tool's schema, the
+Agent is told what is wrong with each and what it sent:
+
+- `Malformed tool call: the arguments do not fit submit_move: "move" is missing. You sent {"square": "e4"}.`
+- `Malformed tool call: the arguments do not fit submit_move: "move" must be a string. You sent {"move": 5}.`
+
+More than one problem is joined by `; `. What was sent is shown as JSON and cut after 200 characters, with `…`. Until this
+change the MCP SDK (2.3) and Pydantic wrote the text: `Error executing tool submit_move: 1 validation error for
+submit_moveArguments …`, over four lines with a link. Which calls are refused has not changed, nor has the count toward
+the Turn budget. No version changes, because the thesis cites no Experiment from before this date. A Game in which an Agent
+read the old text is found by `tool_calls.result LIKE 'Malformed tool call: Error executing tool%'`; do not pool such a Game
+with later ones. The local development database had none on 2026-12-26; the deployed one was not checked.
+
+A Tool that crashes used to give a Malformed tool call too. It now aborts the Game as an `internal_error` (ADR-0016),
+because the fault is KingsTurn's and not the Agent's.
 
 **Empty replies (#55).** A reply with neither content nor a tool call (typically a reasoning Model that
 spent the whole output budget on reasoning) counts as a model call and is stored with its raw response,

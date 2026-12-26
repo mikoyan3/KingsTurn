@@ -592,6 +592,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
+- When a Model's arguments do not fit a Tool, KingsTurn tells it why in its own words, no longer in those of the MCP SDK and
+  Pydantic, so no library update can change what Models read (#390, research design §38). A Tool that crashes now aborts the Game
+  and no longer counts as the Model's Malformed tool call. The MCP SDK is updated to 2.4.
+
 - The frontend's small helpers that existed two to four times are one each in `shared/`, and GEN-1 allows one line at the top of a
   file that names the document behind its bare section numbers (#375).
 
