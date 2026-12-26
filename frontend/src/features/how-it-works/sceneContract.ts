@@ -22,8 +22,9 @@ export interface SceneView {
 }
 
 /**
- * The work shown in the gaps of an opened piece: so far the Queen's three (design 12.2). A label
- * element in the scene's layer names its station with `data-station`, as `data-whole` names a piece.
+ * The work shown in the gaps of an opened piece: so far the Queen's three (design 12.2), each named
+ * as the card that explains it. A label element in the scene's layer names its station with
+ * `data-station`, as `data-whole` names a piece.
  */
 export const STATION_IDS = ['tokens', 'weights', 'writing'] as const
 export type StationId = (typeof STATION_IDS)[number]

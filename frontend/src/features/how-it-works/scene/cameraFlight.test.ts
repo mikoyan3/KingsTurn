@@ -140,6 +140,21 @@ describe('the camera on Previous', () => {
   })
 })
 
+describe('the camera on "Look inside"', () => {
+  it('flies also where only the direction and the box change', () => {
+    // The Pawn is not built yet, so the middle of the closed and of the opened piece is one point.
+    const flight = restingAt('position')
+    const before = positionAt(flight, 0)
+
+    flight.flyTo(FRAMINGS.inside('position'), 'look-inside', 0)
+
+    expect(positionAt(flight, 0).distanceTo(before)).toBeCloseTo(0, 6)
+    const there = positionAt(new CameraFlight(FRAMINGS.inside('position')), 0)
+    expect(positionAt(flight, 2.5).distanceTo(there)).toBeGreaterThan(0.0001)
+    expect(positionAt(flight, 2.6).distanceTo(there)).toBeCloseTo(0, 6)
+  })
+})
+
 describe('the camera when motion is reduced during a flight', () => {
   it('is at its destination at once', () => {
     const flight = onItsWay()

@@ -4,7 +4,7 @@
 // the direction to look from; the fit rule turns the box into a distance for the window.
 import type { Size } from '../fit.ts'
 import type { WholeId } from '../tour.ts'
-import { gapMiddle, SHAPES, sliceLift } from './profiles.ts'
+import { gapMiddle, QUEEN, SHAPES, sliceLift } from './profiles.ts'
 
 export interface Place {
   x: number
@@ -34,19 +34,14 @@ export interface Framing {
   polar: number
 }
 
-/**
- * A framing whose target is given from a piece's axis and the middle of one of its gaps while open.
- * A piece that is not built yet has no gaps: its floor stands in for them.
- */
-function atGap(
-  whole: WholeId,
+/** A framing whose target is given from the Queen's axis and the middle of one of her open gaps. */
+function atQueenGap(
   gap: number,
   { x, y, z }: Framing['target'],
   view: Omit<Framing, 'target'>,
 ): Framing {
-  const place = PLACES[whole]
-  const shape = SHAPES[whole]
-  const middle = shape === undefined ? 0 : gapMiddle(shape, gap, 1)
+  const place = PLACES.model
+  const middle = gapMiddle(QUEEN, gap, 1)
   return { ...view, target: { x: place.x + x, y: middle + y, z: place.z + z } }
 }
 
@@ -63,24 +58,24 @@ export const FRAMINGS = {
     }
   },
   /** Step 3.1: the ribbon of the turn message's tokens, in the Queen's first gap. */
-  tokens(whole: WholeId): Framing {
+  tokens(): Framing {
     const view = { box: { width: 5.4, height: 3.9 }, azimuth: -0.18, polar: 1.47 }
-    return atGap(whole, 0, { x: -0.21, y: -0.05, z: 1.18 }, view)
+    return atQueenGap(0, { x: -0.21, y: -0.05, z: 1.18 }, view)
   },
   /** Step 3.2: the three plates of the weights station, in the second gap. */
-  weights(whole: WholeId): Framing {
+  weights(): Framing {
     const view = { box: { width: 4.4, height: 2.9 }, azimuth: 0, polar: 1.5 }
-    return atGap(whole, 1, { x: 0, y: -0.12, z: 1.6 }, view)
+    return atQueenGap(1, { x: 0, y: -0.12, z: 1.6 }, view)
   },
   /** Step 3.3: the ribbon of the answer's tokens, in the third gap. */
-  writing(whole: WholeId): Framing {
+  writing(): Framing {
     const view = { box: { width: 5.1, height: 3.7 }, azimuth: 0.24, polar: 1.47 }
-    return atGap(whole, 2, { x: 0.29, y: -0.05, z: 1.17 }, view)
+    return atQueenGap(2, { x: 0.29, y: -0.05, z: 1.17 }, view)
   },
   /** Step 3.4: the same ribbon with the upper half of the Queen. */
-  request(whole: WholeId): Framing {
+  request(): Framing {
     const view = { box: { width: 6.4, height: 4.6 }, azimuth: 0.42, polar: 1.45 }
-    return atGap(whole, 2, { x: 0, y: 0.9, z: 0 }, view)
+    return atQueenGap(2, { x: 0, y: 0.9, z: 0 }, view)
   },
   /** "Look inside": the whole opened piece, seen a little from above. */
   inside(whole: WholeId): Framing {

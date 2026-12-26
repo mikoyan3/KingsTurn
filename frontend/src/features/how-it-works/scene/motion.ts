@@ -39,6 +39,9 @@ export function shortestTurn(from: number, to: number): number {
   return turn - Math.PI
 }
 
+/** Below this opacity a station is not drawn at all. */
+export const LEAST_PRESENCE = 0.01
+
 /** When something moves, in seconds from the key press (design 11.3). */
 export interface Span {
   delay: number

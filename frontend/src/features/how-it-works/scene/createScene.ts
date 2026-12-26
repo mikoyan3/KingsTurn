@@ -6,7 +6,8 @@
 // frames the box of each view by the fit rule of design 10.1, in the free area the page gives it.
 // This module owns the renderer, the scene's clock, the frame loop and the listeners; what a view
 // shows (`views.ts`), the times of a movement (`movement.ts`), the camera's path, the built pieces,
-// the Queen's stations and the labels each have a module of their own.
+// the Queen's stations and the labels each have a module of their own. What is left stays one file,
+// because all of it reads and changes the same clock.
 import * as THREE from 'three'
 import { FIELD_OF_VIEW, type Size } from '../fit.ts'
 import {

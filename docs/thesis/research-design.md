@@ -2543,10 +2543,12 @@ a step whose work has not played yet, and how the panel and the picture write th
 **Decision:**
 
 - **One framing was wrong, the others were right.** "Request" (step 3.4) is now 6.4 × 4.6 instead of 7.1 × 5.2, a little
-  lower: at 1024 × 640 its chips' text was under 10 px high.
+  lower: its chips were the smallest of all steps, and are now about 13% larger.
 - **The plates' notes are larger and in two lines.** In the prototype's size they were 8 to 9 px high at 1024 × 640; design
   12.1 asks for 11 px on every other plate. The hollow `</tool_call>` chip got a fill at 75%: from the side it stands before
   the lit edge of a slice, which ran through its text.
+- **"Look inside" is an overview.** It fits a piece 11.5 units high, so at 1024 × 640 the words on her stations are about
+  4 px high. The pills name the stations, each step shows its own large enough to read, and the panel has every text.
 - **The pills are fully opaque.** The prototype showed the ones of other steps at 60%, which takes their number under the
   contrast of 4.5:1 (design 18). The current one has a coloured edge and `aria-current` instead.
 - **"Look inside" shows every station with its work done, and Next still plays the next step.** A station that was showing

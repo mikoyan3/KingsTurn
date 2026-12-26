@@ -30,8 +30,7 @@ research design §34 to §34.5. This document says exactly what to build.
   They are reference, not product code: copy the words, the numbers and the drawing, and write the rest in the app's own
   way. **What was drawn and looked at:** at 1440×900 all 17 plates and the view of all six in both themes, each of the five
   new pieces closed and opened in one theme at least, and the pair; at 1024×640, 1366×768 and 1920×1080 a sample of these
-  framings. **What was not tried:** the boxes of the Queen's framings for steps 3.1 to 3.4 (converted from the prototype's
-  distances), the movement between pieces, the opening sequence with six pieces, and any run on integrated graphics. Those
+  framings. **What was not tried:** the movement between pieces, the opening sequence with six pieces, and any run on integrated graphics. Those
   numbers are starting values.
 
 ## 1. What the page is for
@@ -1055,8 +1054,9 @@ the piece, except for the last two.
 | Pair | 4.4 to 4.7 | world (0, 3.4, 0) | 9.6 × 8.6 | 0 | 1.48 |
 | All six | the view of all six | world (0, 3.2, 0.9) | 31.4 × 9.4 | 0 | 1.42 |
 
-The boxes of 3.1 to 3.3 and of "Look inside" were right on screen. "Request" was 7.1 × 5.2 at g(3) + 1.1, which left the
-chips too small to read in the smallest window. [C, #298, research design §34.12]
+The boxes of 3.1 to 3.4 were converted from the prototype's distances and tried on screen in #298. "Request" was 7.1 × 5.2
+at g(3) + 1.1, which left its chips the smallest of all steps. "Look inside" shows a whole piece, so the words on its
+stations are too small to read there; the pills name them. [C, #298, research design §34.12]
 
 ### 10.3 How it moves
 

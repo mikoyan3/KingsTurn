@@ -348,7 +348,7 @@ frontend/src/
   where the pieces stand and the framings, `profiles.ts` their shapes, and `piece.ts` turns a shape
   into a piece of slices with seams, gates and lights in its gaps (#297: the Queen), textured by
   `textures.ts`. `queenStations.ts` shows the work in her gaps (#298): two ribbons of token chips
-  (`tokenRibbon.ts`) and the weights (`weightsStation.ts`). It counts the tokens written at step 3.3,
+  (`tokenRibbon.ts`) and the weights (`weightsStation.ts`, paced by `weighing.ts`). It counts the tokens written at step 3.3,
   and the panel writes along. `space.ts` is the sky, ground, dust and
   lights, `film.ts` the film look, `colours.ts` both themes' colours. The page writes the label of
   the current piece (`components/WholeLabel.tsx`) and, while the reader looks inside the Queen, three

@@ -25,11 +25,20 @@ export type Movement =
 
 /** Which movement leads from the view the picture was heading to, if any, to the next one. */
 export function movementOf(from: SceneView | null, to: SceneView, how: How): Movement {
-  if (from === null || how === 'jump') return 'jump'
-  if (how === 'settle') {
-    if (from.step !== to.step || from.mode === to.mode) return 'settle'
-    return to.mode === 'inside' ? 'look-inside' : 'close-piece'
+  if (from === null) return 'jump'
+  switch (how) {
+    case 'jump':
+      return 'jump'
+    case 'settle':
+      if (from.step !== to.step || from.mode === to.mode) return 'settle'
+      return to.mode === 'inside' ? 'look-inside' : 'close-piece'
+    case 'travel':
+      return travelOf(from, to)
   }
+}
+
+/** Which movement the reader's Next is. */
+function travelOf(from: SceneView, to: SceneView): Movement {
   const before = restingOf(from)
   const after = restingOf(to)
   if (before.whole !== after.whole) return 'next-piece'
@@ -48,6 +57,8 @@ export interface Times {
   /** A station fades in or out. */
   stationIn: Span
   stationOut: Span
+  /** The hollow chip of step 3.4 comes or goes. */
+  stopChip: Span
   /** The light in the gaps takes the colour of the step. */
   colour: Span
 }
@@ -62,6 +73,7 @@ const SETTLING = {
   pieceIn: { delay: 0.8, duration: PIECE_FADE },
   pieceOut: { delay: 0, duration: PIECE_FADE },
   stationOut: { delay: 0, duration: STATION_FADE },
+  stopChip: { delay: 0, duration: 0.5 },
   colour: { delay: 0, duration: 0.9 },
 }
 
@@ -71,6 +83,7 @@ const TRAVELLING = {
   slices: { delay: 0, duration: 2 },
   stationIn: { delay: 1.3, duration: STATION_FADE },
   stationOut: { delay: 0, duration: STATION_FADE },
+  stopChip: { delay: 0.2, duration: 1 },
   colour: { delay: 0.3, duration: 0.9 },
 }
 
@@ -82,6 +95,7 @@ export const TIMES: Readonly<Record<Movement, Times>> = {
     pieceOut: AT_ONCE,
     stationIn: AT_ONCE,
     stationOut: AT_ONCE,
+    stopChip: AT_ONCE,
     colour: AT_ONCE,
   },
   settle: {
@@ -123,9 +137,6 @@ export const STATION_WORK: Readonly<Record<StationId, Span>> = {
   weights: { delay: 1.1, duration: 2.8 },
   writing: { delay: 1.3, duration: 3.4 },
 }
-/** The hollow chip of step 3.4: on Next, and when the view settles. */
-export const STOP_CHIP: Span = { delay: 0.2, duration: 1 }
-export const STOP_CHIP_SETTLING: Span = { delay: 0, duration: 0.5 }
 
 /** Whether Next, or a view shown at once, first finishes what is still moving (design 5, 11.4). */
 export function finishesFirst(movement: Movement): boolean {

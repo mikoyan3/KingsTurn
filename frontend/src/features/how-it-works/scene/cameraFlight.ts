@@ -104,13 +104,10 @@ export class CameraFlight {
     if (travels(movement) && this.flight !== null && sameFraming(this.flight.to, to)) return
     const from = this.framingAt(clock)
     const flying = this.flight !== null && clock >= this.flight.start
-    const samePlace =
-      Math.hypot(
-        from.target.x - to.target.x,
-        from.target.y - to.target.y,
-        from.target.z - to.target.z,
-      ) < 1e-6
-    const { delay, duration } = cameraTiming(movement, { samePlace, flying })
+    const { delay, duration } = cameraTiming(movement, {
+      samePlace: sameFraming(from, to),
+      flying,
+    })
     if (duration === 0) {
       this.current = to
       this.flight = null

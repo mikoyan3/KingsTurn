@@ -6,7 +6,7 @@
 import * as THREE from 'three'
 import { shownToken } from '../shownToken.ts'
 import type { ChipLook, Look } from './colours.ts'
-import { between } from './motion.ts'
+import { between, LEAST_PRESENCE } from './motion.ts'
 import { drawnTexture, SANS } from './textures.ts'
 import { setNumber } from './uniforms.ts'
 
@@ -41,8 +41,6 @@ const START = { across: 0.55, up: 0.6, scale: 0.6 }
 const OVERSHOOT = { landing: 0.12, stop: 0.06 }
 /** Chips in the air at the same time: a share of all of them, and never fewer than the least. */
 const IN_THE_AIR = { share: 0.08, least: 3 }
-/** Below this a ribbon is not drawn at all. */
-const LEAST_PRESENCE = 0.01
 
 const VERTEX = /* glsl */ `
 attribute vec4 aRect; attribute float aOpacity;
@@ -64,7 +62,7 @@ void main() {
 interface RibbonOptions {
   tokens: readonly string[]
   /** The stop sequence, as a hollow dashed chip after the last token. */
-  stop?: string
+  stopText?: string
   colour: 'blue' | 'orange'
   /** The longest a row gets along the arc, a chip's height and the space between rows. */
   rowLength: number
@@ -78,7 +76,7 @@ interface RibbonOptions {
 interface RibbonState {
   /** The chips fly in one after another. */
   work: number
-  /** The hollow chip. */
+  /** How far the hollow chip has come. */
   stop: number
   presence: number
 }
@@ -112,7 +110,8 @@ export class TokenRibbon {
 
   constructor(options: RibbonOptions, look: Look) {
     this.options = options
-    this.texts = options.stop === undefined ? options.tokens : [...options.tokens, options.stop]
+    this.texts =
+      options.stopText === undefined ? options.tokens : [...options.tokens, options.stopText]
     this.group.rotation.y = options.turn
     this.drawn = this.build(look)
   }
@@ -143,8 +142,8 @@ export class TokenRibbon {
   }
 
   private build(look: Look): TokenRibbon['drawn'] {
-    const { colour, stop } = this.options
-    const { texture, spots } = chipTexture(this.texts, look.chip[colour], stop !== undefined)
+    const { colour, stopText } = this.options
+    const { texture, spots } = chipTexture(this.texts, look.chip[colour], stopText !== undefined)
     const chips = this.layOut(spots)
     const { width, height } = textureSize(spots)
     // Each chip's rectangle on the texture: left, bottom, right, top, from 0 to 1.

@@ -19,6 +19,31 @@ rules the standards review found broken.
 
 ---
 
+## 2026-12-26 — The Queen opens (#298)
+
+**Built:** from step 3.1 the Queen's slices stand apart and the model's work shows in her gaps: 83 blue chips, the weights
+station, and the answer written chip by chip together with the panel. "Look inside" shows all three at once.
+
+**Why this way:** the prototype was accepted, so its look was copied and only what could not be read, or contradicted the
+design, was changed. Research design §34.12 has the choices. What a view shows and when things move are two tables, so the
+next pieces add rows and no new cases.
+
+**Surprises / problems:**
+
+- **"Look inside" at a piece that is not built yet cut the camera instead of flying it.** The camera asked only whether it
+  looked at the same point. For a piece without gaps that is true, although it looks from elsewhere.
+- **Software WebGL draws a movement about ten times slower than a graphics card.** The clock moves at most 0.1 s per frame,
+  so eight movements in one browser test ran out of its two minutes. The tests now use the smallest window and are split.
+- **"Readable at the smallest window" found what the pictures at 1440 × 900 hid:** the plates' notes were 8 to 9 px high.
+
+**AI-assisted development notes:** Claude Opus 5.6 built it test-first. The standards review found three MUST rules broken
+(TS-6, GEN-8, TEST-1: the pace of the weights had no test). The spec review found a stale line in the design.
+
+**Open questions:** in the smallest window the panel hides most of what the point carries behind its scroll bar, so there the
+chips of step 3.3 are mostly written out of sight.
+
+---
+
 ## 2026-12-26 — What the codebase review left on the screens (#381)
 
 **Built:** the eleven points that #322 could not fix without changing a screen: words for loading, missing and failed data,

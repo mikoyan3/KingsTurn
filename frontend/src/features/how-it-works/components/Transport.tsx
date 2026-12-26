@@ -9,7 +9,7 @@ import { UI, WHOLES } from '../words.ts'
 /** The "Look inside" button of the transport. */
 interface LookInside {
   /** Whether the piece is opened now: the button then closes it (design 4.2). */
-  open: boolean
+  isOpen: boolean
   onToggle: () => void
 }
 
@@ -19,8 +19,8 @@ interface LookInside {
  */
 export function Transport({
   step,
-  inside,
-  insideRef,
+  lookInside,
+  lookInsideRef,
   onPrevious,
   onNext,
   onWhole,
@@ -28,9 +28,9 @@ export function Transport({
 }: Readonly<{
   step: number
   /** `null` in the text-only layout, where there is no piece to look into (design 3.5). */
-  inside: LookInside | null
+  lookInside: LookInside | null
   /** The "Look inside" button, for the focus of a pill that goes when the piece closes. */
-  insideRef: Ref<HTMLButtonElement>
+  lookInsideRef: Ref<HTMLButtonElement>
   onPrevious: () => void
   onNext: () => void
   onWhole: (whole: WholeId) => void
@@ -49,9 +49,9 @@ export function Transport({
           <ArrowRight aria-hidden="true" />
         </StepButton>
         <span aria-hidden="true" className="h-6 w-px bg-glass-border" />
-        {inside !== null && (
-          <Button ref={insideRef} variant="outline" onClick={inside.onToggle}>
-            {inside.open ? UI.controls.closeInside : UI.controls.lookInside}
+        {lookInside !== null && (
+          <Button ref={lookInsideRef} variant="outline" onClick={lookInside.onToggle}>
+            {lookInside.isOpen ? UI.controls.closeInside : UI.controls.lookInside}
           </Button>
         )}
         <Button variant="outline" onClick={onReset}>

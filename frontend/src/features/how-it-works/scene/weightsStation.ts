@@ -2,25 +2,15 @@
 // What "weighed in layers" means (design 12.2), as in the prototype: a layer multiplies each token's
 // numbers by its table of weights and adds them up, which gives new numbers; the next layer does the
 // same with its own weights. The values are shades, never digits, because KingsTurn cannot see
-// GPT-4.1 mini's. It is one file because the shader draws the grid that the plates leave room for.
+// GPT-4.1 mini's. `weighing.ts` says how far it has got. It is one file because the shader draws the grid that the plates leave room for.
 import * as THREE from 'three'
 import type { SceneWords } from '../sceneContract.ts'
 import { shownToken } from '../shownToken.ts'
 import type { Look } from './colours.ts'
+import { LEAST_PRESENCE } from './motion.ts'
 import { drawnTexture, HEADING, SANS } from './textures.ts'
 import { setNumber, setTexture } from './uniforms.ts'
-
-/** The last tokens of the turn message, and how many numbers stand for each. */
-const ROWS = 6
-const COLUMNS = 8
-const CELLS = ROWS * COLUMNS
-
-/** Once the first layer is done the next ones follow: seconds per layer, and the pauses in it. */
-const CYCLE = { seconds: 4.6, holdBefore: 1.2, holdAfter: 1 }
-/** After so many layers the count starts again. */
-const LAYERS = 12
-/** The part of the first layer's work in which cells are filled: a breath before and after. */
-const FILLING = { from: 0.06, share: 0.88 }
+import { CELLS, COLUMNS, ROWS, weighingAt } from './weighing.ts'
 
 /** The arc the plates stand on: its radius, and how far before the piece's axis its middle is. */
 const ARC_RADIUS = 3.1
@@ -33,7 +23,7 @@ const PLACE = { plate: 1.53, symbol: 0.76, y: 0.14, symbolY: 0.16, footerY: -0.7
 const SYMBOL_SIZE = 0.3
 const FOOTER = { width: 3.3, height: 0.32 }
 /** The weights of later layers stand behind the plate, each a little higher, farther and fainter. */
-const LATER_LAYERS = [
+const LATER_LAYERS: readonly { shift: number; depth: number; opacity: number }[] = [
   { shift: 0.08, depth: -0.18, opacity: 0.6 },
   { shift: 0.16, depth: -0.36, opacity: 0.32 },
 ]
@@ -57,6 +47,15 @@ const EDGE = 3
 
 /** What a plate shows, as the shader knows it. */
 const KIND = { numbers: 0, weights: 1, result: 2 }
+/** Keeps the shades of the weights apart from those of the tokens' numbers. */
+const WEIGHTS_SEED = 100
+
+/** The footer's canvas: its two lines stand at these shares of its height. */
+const FOOTER_CANVAS = {
+  width: 1600,
+  title: { y: 0.32, font: `600 44px ${SANS}` },
+  note: { y: 0.7, font: `500 38px ${SANS}` },
+}
 
 const VERTEX = /* glsl */ `
 varying vec2 vUv;
@@ -153,17 +152,17 @@ export class WeightsStation {
   }
 
   draw({ work, presence, clock, repeats }: WeightsState): void {
-    this.group.visible = presence > 0.01
-    if (!this.group.visible) {
-      this.repeatsSince = null
-      return
-    }
-    const { layer, fill } = this.progressAt(work, clock, repeats)
+    this.group.visible = presence > LEAST_PRESENCE
+    if (work < 1 || !repeats || !this.group.visible) this.repeatsSince = null
+    else this.repeatsSince ??= clock
+    if (!this.group.visible) return
+    const sinceDone = this.repeatsSince === null ? null : clock - this.repeatsSince
+    const { layer, fill } = weighingAt(work, sinceDone)
     this.showLayer(layer)
     const { numbers, weights, result } = this.parts
     // The new numbers of a layer are the token numbers of the next one: they share a seed.
     setNumber(numbers.material.uniforms.uSeed, layer - 1)
-    setNumber(weights.material.uniforms.uSeed, 100 + layer)
+    setNumber(weights.material.uniforms.uSeed, WEIGHTS_SEED + layer)
     setNumber(result.material.uniforms.uSeed, layer)
     const active = fill > 0 && fill < CELLS ? 1 : 0
     for (const { material } of [numbers, weights, result]) {
@@ -183,28 +182,6 @@ export class WeightsStation {
       mesh.geometry.dispose()
       mesh.material.dispose()
     }
-  }
-
-  /** The layer being weighed and how many of its new numbers are written. */
-  private progressAt(
-    work: number,
-    clock: number,
-    repeats: boolean,
-  ): { layer: number; fill: number } {
-    const done = THREE.MathUtils.clamp((work - FILLING.from) / FILLING.share, 0, 1)
-    if (work < 1 || !repeats) {
-      this.repeatsSince = null
-      return { layer: 1, fill: done * CELLS }
-    }
-    this.repeatsSince ??= clock
-    const elapsed = clock - this.repeatsSince
-    const cycle = Math.floor(elapsed / CYCLE.seconds)
-    const local = elapsed - cycle * CYCLE.seconds
-    // The finished layer holds for a moment; then its new numbers become the next one's input.
-    if (local <= CYCLE.holdBefore) return { layer: 1 + (cycle % LAYERS), fill: CELLS }
-    const filling = CYCLE.seconds - CYCLE.holdBefore - CYCLE.holdAfter
-    const share = Math.min(1, (local - CYCLE.holdBefore) / filling)
-    return { layer: 1 + ((cycle + 1) % LAYERS), fill: share * CELLS }
   }
 
   /** Writes the layer's number on the weights plate. */
@@ -236,14 +213,14 @@ export class WeightsStation {
     const parts = {
       numbers: this.plate(
         TOKEN_PLATE,
-        KIND.numbers,
+        'numbers',
         this.plateTexture(TOKEN_PLATE, numbers, this.tokens),
       ),
-      weights: this.plate(WEIGHTS_PLATE, KIND.weights, weightsMap),
+      weights: this.plate(WEIGHTS_PLATE, 'weights', weightsMap),
       weightsMap,
       result: this.plate(
         TOKEN_PLATE,
-        KIND.result,
+        'result',
         this.plateTexture(TOKEN_PLATE, result, this.tokens),
       ),
       flat: [...later, ...[times, equals, line].map((mesh) => ({ mesh, opacity: 1 }))],
@@ -268,10 +245,10 @@ export class WeightsStation {
   }
 
   /** A plate with a grid of shades, whose words are on `texture`. */
-  private plate(size: PlateSize, kind: number, texture: THREE.Texture): PlateMesh {
+  private plate(size: PlateSize, kind: keyof typeof KIND, texture: THREE.Texture): PlateMesh {
     const { plate } = this.look
     const { width, height } = canvasOf(size)
-    const left = CANVAS.margin + (kind === KIND.weights ? 0 : CANVAS.token.width)
+    const left = CANVAS.margin + (kind === 'weights' ? 0 : CANVAS.token.width)
     const material = new THREE.ShaderMaterial({
       uniforms: {
         uMap: { value: texture },
@@ -284,8 +261,8 @@ export class WeightsStation {
             1 - CANVAS.gridTop / height,
           ),
         },
-        uCells: { value: new THREE.Vector2(COLUMNS, kind === KIND.weights ? COLUMNS : ROWS) },
-        uKind: { value: kind },
+        uCells: { value: new THREE.Vector2(COLUMNS, kind === 'weights' ? COLUMNS : ROWS) },
+        uKind: { value: KIND[kind] },
         uSeed: { value: 0 },
         uFill: { value: 0 },
         uActive: { value: 0 },
@@ -380,18 +357,18 @@ export class WeightsStation {
   /** The two lines under the plates, on a pill of their own. */
   private footerTexture({ title, note }: { title: string; note: string }): THREE.Texture {
     const { plate } = this.look
-    const width = 1600
+    const { width } = FOOTER_CANVAS
     const height = Math.round((width * FOOTER.height) / FOOTER.width)
     return this.drawn({ width, height }, (context) => {
       frame(context, { width, height }, height / 2, this.look)
       context.textAlign = 'center'
       context.textBaseline = 'middle'
       context.fillStyle = plate.text
-      context.font = `600 44px ${SANS}`
-      context.fillText(title, width / 2, height * 0.32)
+      context.font = FOOTER_CANVAS.title.font
+      context.fillText(title, width / 2, height * FOOTER_CANVAS.title.y)
       context.fillStyle = plate.muted
-      context.font = `500 38px ${SANS}`
-      context.fillText(note, width / 2, height * 0.7)
+      context.font = FOOTER_CANVAS.note.font
+      context.fillText(note, width / 2, height * FOOTER_CANVAS.note.y)
     })
   }
 }

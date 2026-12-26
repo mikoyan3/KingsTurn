@@ -63,7 +63,7 @@ export function HowItWorksPage(): ReactElement {
   const announced = useTourAddress(state.step, named, dispatch)
   const card = state.card
   const { about, rememberOpener } = useCardFocus(card)
-  const lookInside = useRef<HTMLButtonElement>(null)
+  const lookInsideButton = useRef<HTMLButtonElement>(null)
   useTourKeys(dispatch)
 
   return (
@@ -123,7 +123,7 @@ export function HowItWorksPage(): ReactElement {
             {state.inside && step.whole === 'model' && (
               <StationPills
                 current={step}
-                focusAfter={lookInside}
+                focusAfter={lookInsideButton}
                 onOpen={(stationCard, button) => {
                   rememberOpener(button)
                   dispatch({ type: 'open', card: stationCard })
@@ -143,17 +143,17 @@ export function HowItWorksPage(): ReactElement {
         >
           <Transport
             step={state.step}
-            inside={
+            lookInside={
               drawn
                 ? {
-                    open: state.inside,
+                    isOpen: state.inside,
                     onToggle: () => {
                       dispatch({ type: 'inside' })
                     },
                   }
                 : null
             }
-            insideRef={lookInside}
+            lookInsideRef={lookInsideButton}
             onPrevious={() => {
               dispatch({ type: 'previous' })
             }}

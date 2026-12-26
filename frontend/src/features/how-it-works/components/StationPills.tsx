@@ -1,16 +1,14 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 import { useLayoutEffect, useRef, type ReactElement, type RefObject } from 'react'
 import { cn } from '@/shared/lib/utils.ts'
-import type { StationId } from '../sceneContract.ts'
-import { stepAt, stepIndex, type CardId, type Step, type StepId } from '../tour.ts'
+import { STATION_IDS } from '../sceneContract.ts'
+import { STEPS, type CardId, type Step } from '../tour.ts'
 import { STEP_WORDS } from '../words.ts'
 
-/** The Queen's stations, each with the step that explains it (design 6.4). */
-const STATIONS: readonly { station: StationId; step: StepId }[] = [
-  { station: 'tokens', step: 'model-tokens' },
-  { station: 'weights', step: 'model-weights' },
-  { station: 'writing', step: 'model-writing' },
-]
+/** The first step at each of the Queen's stations: the one with the station's card (design 6.4). */
+const STATION_STEPS = STATION_IDS.map((station) =>
+  STEPS.find(({ card }) => card === station),
+).filter((step) => step !== undefined)
 
 /**
  * The three small pills beside the Queen's stations while the reader looks inside her (design 4.5):
@@ -38,15 +36,14 @@ export function StationPills({
   }, [focusAfter])
   return (
     <div ref={pills} className="contents">
-      {STATIONS.map(({ station, step }) => {
-        const { n, card } = stepAt(stepIndex(step) ?? 0)
+      {STATION_STEPS.map(({ id, n, card }) => {
         // Steps 3.3 and 3.4 share a station and its card (design 6.4).
         const isCurrent = current.card === card
         return (
           <button
-            key={station}
+            key={id}
             type="button"
-            data-station={station}
+            data-station={card}
             aria-current={isCurrent ? 'step' : undefined}
             onClick={(event) => {
               onOpen(card, event.currentTarget)
@@ -57,7 +54,7 @@ export function StationPills({
             )}
           >
             <span className="font-scoreboard text-[15px] font-bold text-primary">{n}</span>{' '}
-            {STEP_WORDS[step].title}
+            {STEP_WORDS[id].title}
           </button>
         )
       })}

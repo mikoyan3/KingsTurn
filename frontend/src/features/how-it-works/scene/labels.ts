@@ -24,7 +24,7 @@ const LABEL_SHOWN = 0.01
 const LABEL_PRESSABLE = 0.2
 
 /** What the labels need to know of the pieces at this moment. */
-interface Shown {
+interface PiecesNow {
   /** How visible a piece is, or `undefined` if it is not built. */
   opacityOf: (whole: WholeId) => number | undefined
   /** How far open it is, from 0 to 1. */
@@ -48,13 +48,13 @@ function within(value: number, low: number, high: number): number {
 }
 
 /** The anchor of a label element, or `undefined` for one whose piece is not built. */
-function anchorOf({ dataset }: HTMLElement, shown: Shown): Anchor | undefined {
+function anchorOf({ dataset }: HTMLElement, pieces: PiecesNow): Anchor | undefined {
   const station = STATION_IDS.find((id) => id === dataset.station)
   const whole =
     station === undefined ? WHOLE_IDS.find((id) => id === dataset.whole) : ('model' as const)
-  const visible = whole === undefined ? undefined : shown.opacityOf(whole)
+  const visible = whole === undefined ? undefined : pieces.opacityOf(whole)
   if (whole === undefined || visible === undefined) return undefined
-  const openness = shown.opennessOf(whole)
+  const openness = pieces.opennessOf(whole)
   if (station === undefined) {
     const { right, up } = WHOLE_LABEL
     const opacity = visible * Math.max(0, 1 - openness * LABEL_FADE)
@@ -62,7 +62,7 @@ function anchorOf({ dataset }: HTMLElement, shown: Shown): Anchor | undefined {
   }
   const { right, up } = STATION_PILL
   const opacity = (visible * Math.max(0, openness - PILLS_FROM)) / (1 - PILLS_FROM)
-  const y = shown.heightOf(station) + up
+  const y = pieces.heightOf(station) + up
   return { whole, y, right, belowTop: ANCHOR_BELOW_TOP.station, opacity }
 }
 
@@ -87,11 +87,11 @@ export class Labels {
    * window's edge. The label of a piece fades as the piece opens, the pills as it closes; a label of
    * a piece that is not built stays hidden.
    */
-  place(camera: THREE.Camera, size: Size, shown: Shown): void {
+  place(camera: THREE.Camera, size: Size, pieces: PiecesNow): void {
     this.right.setFromMatrixColumn(camera.matrixWorld, 0)
     for (const element of this.layer.querySelectorAll('[data-whole], [data-station]')) {
       if (!(element instanceof HTMLElement)) continue
-      const anchor = anchorOf(element, shown)
+      const anchor = anchorOf(element, pieces)
       if (anchor === undefined) {
         element.style.visibility = 'hidden'
         continue

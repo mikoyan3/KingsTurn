@@ -7,15 +7,7 @@ import { STATION_IDS, type SceneOptions, type StationId } from '../sceneContract
 import type { Look } from './colours.ts'
 import { PLACES } from './framings.ts'
 import { MovingNumber } from './motion.ts'
-import {
-  finishesFirst,
-  STATION_WORK,
-  STOP_CHIP,
-  STOP_CHIP_SETTLING,
-  TIMES,
-  travels,
-  type Movement,
-} from './movement.ts'
+import { finishesFirst, STATION_WORK, TIMES, travels, type Movement } from './movement.ts'
 import { gapMiddle, QUEEN } from './profiles.ts'
 import { TokenRibbon } from './tokenRibbon.ts'
 import type { Resting } from './views.ts'
@@ -56,7 +48,7 @@ export class QueenStations {
     this.tokens = new TokenRibbon({ tokens: turnMessage, colour: 'blue', ...TOKENS }, look)
     this.weights = new WeightsStation(turnMessage, shown.words.weights, look)
     this.writing = new TokenRibbon(
-      { tokens: firstAnswer, stop: shown.facts.setup.stop, colour: 'orange', ...WRITING },
+      { tokens: firstAnswer, stopText: shown.facts.setup.stop, colour: 'orange', ...WRITING },
       look,
     )
     for (const { group } of [this.tokens, this.weights, this.writing]) {
@@ -96,9 +88,7 @@ export class QueenStations {
       else this.showDone(id, movement, clock)
     }
     const stop = stopped ? 1 : 0
-    if (this.stop.heading === stop) return
-    const settling = movement === 'jump' ? TIMES.jump.stationIn : STOP_CHIP_SETTLING
-    this.stop.move(clock, { to: stop, ...(movement === 'request' ? STOP_CHIP : settling) })
+    if (this.stop.heading !== stop) this.stop.move(clock, { to: stop, ...TIMES[movement].stopChip })
   }
 
   /** Every movement under way is at its end at once. */
