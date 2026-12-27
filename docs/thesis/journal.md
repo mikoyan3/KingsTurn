@@ -38,6 +38,8 @@ plate's clock to the pieces on the board, so its test needs no canvas. Research 
   black on a black foot. It showed only in the light theme at 1024 × 640.
 - **Browser tests need the whole stack.** Run against the development server without an API, they fail on the logged 502s and
   not on the picture.
+- **An older test clicked too early.** On CI a click beside the open card fell on the sky, because the picture had not moved over yet,
+  and closed the card. Slowed frames reproduced it. The test now waits until the pointer is on the Queen.
 
 **AI-assisted development notes:** Claude Opus 5.6 built it test-first and looked at both movements frame by frame on a stepped
 clock. The limit was changed to 5 in the browser only, which drew five circles and "1 of 5". The bug review found that

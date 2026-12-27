@@ -509,6 +509,13 @@ test('a click on the Queen opens her card, and a click on the empty space closes
   await page.mouse.click(ON_THE_PIECE.x, ON_THE_PIECE.y)
   const card = page.getByRole('dialog', { name: 'The model' })
   await expect(card).toBeVisible()
+  // The card is there before the picture has made room for it: until the next frame, sky is at this place.
+  await expect(async () => {
+    await page.mouse.move(OFF_THE_PICTURE.x, OFF_THE_PICTURE.y)
+    await expect(page.getByRole('tooltip')).toHaveCount(0, { timeout: 5_000 })
+    await page.mouse.move(ON_THE_PIECE_BESIDE_A_CARD.x, ON_THE_PIECE_BESIDE_A_CARD.y)
+    await expect(page.getByRole('tooltip')).toHaveText('The model', { timeout: 5_000 })
+  }).toPass()
   // A click on the Queen beside her own card changes nothing, and the focus stays in it.
   await page.mouse.click(ON_THE_PIECE_BESIDE_A_CARD.x, ON_THE_PIECE_BESIDE_A_CARD.y)
   await expect(card.getByRole('button', { name: 'Close' })).toBeFocused()
