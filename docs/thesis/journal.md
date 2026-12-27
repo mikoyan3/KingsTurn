@@ -37,6 +37,9 @@ its own field, the point's way needed no special case. Research design §34.17 h
   invisible. There it is the thickness that changes.
 - **Only a picture shows a covered label.** At 1024 × 640 every test passed while the transport hid the names under the feet.
   A browser test now compares the boxes.
+- **CI ran out of time, not out of luck.** The new browser tests all fell into the second of the three parts, which passed its
+  limit of 20 minutes while the third took 6. The limit is 30 minutes now. More parts would be better, but the rules of
+  `main` name the three, so that is the owner's change.
 
 **AI-assisted development notes:** Claude Opus 5.6 built it test-first. The movement was checked on a faked clock, frame by
 frame at exact times, which showed more than a recording. A fresh agent compared the pictures with the reference; its remarks

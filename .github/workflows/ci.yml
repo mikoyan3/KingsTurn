@@ -226,8 +226,10 @@ jobs:
   e2e:
     name: Browser end-to-end tests (${{ matrix.part }}/3)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    # One job took 20 minutes: software WebGL draws every movement of the How it works scene (#301).
+    # The parts have as many tests each, but not as much work: the second one has most of the movements of
+    # the How it works scene, which software WebGL draws, and passed 20 minutes (#303).
+    timeout-minutes: 30
+    # One job took 20 minutes for the same reason (#301).
     # Each part has its own stack; the tests of the Games share a queue and all fall into the first.
     strategy:
       fail-fast: false
