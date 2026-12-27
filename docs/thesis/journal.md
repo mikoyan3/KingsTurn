@@ -19,6 +19,38 @@ rules the standards review found broken.
 
 ---
 
+## 2026-12-27 — The opening sequence (#307)
+
+**Built:** whoever enters "How it works" at its own address sees a film of eight and a half seconds: the title, six sleeping pieces
+that light up one after another, and the flight down to the Pawn. Any key, click or tap ends it at once.
+
+**Why this way:** the film is one more movement in the table of movements, from the view of all six to the first step, so most of
+it is times and not code. Skipping it is what reduced motion already did: every movement goes to its end. Research design §34.21
+has the choices.
+
+**Surprises / problems:**
+
+- **The first piece of the story was not in the picture.** The design's camera values were written without looking, and cut the Pawn
+  off at the left. All 27 tests of the page were green at that moment; only the picture showed it.
+- **A glow that flickers because a line is thin.** In the dark theme the light of a seam blooms when a pixel is bright enough.
+  Far away a seam is one pixel high, so during the flight it passed that limit in one frame and missed it in the next. A
+  contact sheet hides this. It was found by comparing neighbouring frames at 60 per second.
+- **The first thing on screen was nothing.** On a stepped clock the title looked right. In real time the browser had not drawn it
+  yet when the scene began to compile its shaders, and the window stayed empty for three seconds, the title's own fade
+  included. Waiting for one drawn frame was not enough, because the graphics card was held up too. The title now comes in first and
+  stands still while the scene is built, so nobody sees the pause.
+- **"Once per page load" needs a page load in the tests.** The page keeps that fact in its module, so each test loads the app's
+  modules anew instead of resetting a flag that only tests would know about.
+- **A click must not skip on its press.** The buttons that appear would receive the second half of the same tap.
+
+**AI-assisted development notes:** Claude Opus 5.6 built it test-first and looked at it on a stepped clock, in both themes and
+three window sizes. A script counted flashes by the definition of WCAG 2.3.1. The
+standards review found two MUST rules broken: a comment that said the wrong thing about the times (GEN-1), and no test for the glow
+and the channels (TEST-1). The spec review found an address that played
+the film by way of a redirect, and the bug review that the key that skipped it never repeated again. All are fixed.
+
+**Open questions:** the glow flickers in the same way in the flight from the view of all six into a piece (#306), which this ticket
+does not touch.
 ## 2026-12-27 — The lighter mode, and a picture that goes away (#308)
 
 **Built:** the "How it works" page picks its quality by the name of the graphics adapter, switches to the lighter mode when full quality

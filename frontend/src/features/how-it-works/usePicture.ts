@@ -12,8 +12,10 @@ import { freeArea } from './fit.ts'
 import { loadScene } from './loadScene.ts'
 import {
   SceneUnsupportedError,
+  type CreateScene,
   type HowItWorksScene,
   type Insets,
+  type OpeningPhase,
   type Quality,
   type SceneView,
 } from './sceneContract.ts'
@@ -27,6 +29,12 @@ import { useMediaQuery } from '@/shared/lib/useMediaQuery.ts'
  * same query as the `fit` variant in `index.css`.
  */
 const PICTURE_QUERY = '(width >= 64rem) and (height >= 40rem)'
+
+/**
+ * The longest the opening sequence waits for the scene's chunk, in milliseconds: on a slow connection the
+ * words then come first, as on every other step (design 3.4).
+ */
+const LONGEST_TITLE_MS = 4000
 
 /** Why the page tells the story in words only: one line each (design 3.5). */
 type TextOnlyReason = 'noWebgl' | 'small' | 'lost'
@@ -45,6 +53,12 @@ interface Wanted {
   resets: number
   cardOpen: boolean
   reducedMotion: boolean
+  /** Whether the opening sequence plays: a new scene then begins with it instead of the step (design 15). */
+  isOpening: boolean
+  /** The title card of the opening sequence, while it plays: it comes in before the scene is made. */
+  titleCard: RefObject<HTMLElement | null>
+  /** The opening sequence has come to this phase, or is over. */
+  onOpening: (phase: OpeningPhase | null) => void
   /** The quality the page is in, or `null` before the first scene asked {@link pickStartQuality}. */
   quality: Quality | null
   /** The quality a new scene starts in. */
@@ -88,6 +102,9 @@ export function usePicture({
   resets,
   cardOpen,
   reducedMotion,
+  isOpening,
+  titleCard,
+  onOpening,
   quality,
   pickStartQuality,
   onSlow,
@@ -118,10 +135,14 @@ export function usePicture({
   const pick = useEffectEvent(onPick)
   const enter = useEffectEvent(onEnter)
   const hover = useEffectEvent(onHover)
+  const tellOpening = useEffectEvent(onOpening)
   const slow = useEffectEvent(onSlow)
   const pickFirstQuality = useEffectEvent(pickStartQuality)
 
+  /** When the page began to load the scene, with its words on screen: a time of `performance.now()`. */
+  const wordsSince = useRef(0)
   useEffect(() => {
+    wordsSince.current = performance.now()
     const into = host.current
     const labelLayer = labels.current
     if (!canDraw || into === null || labelLayer === null) return
@@ -143,7 +164,18 @@ export function usePicture({
       setFailure('lost')
     }
 
-    loadScene().then(
+    const titleTimer = window.setTimeout(() => {
+      tellOpening(null)
+    }, LONGEST_TITLE_MS)
+
+    async function loadBehindWords(): Promise<CreateScene> {
+      const createScene = await loadScene()
+      window.clearTimeout(titleTimer)
+      await animationsIn(titleCard.current)
+      return createScene
+    }
+
+    loadBehindWords().then(
       (createScene) => {
         if (cancelled) return
         try {
@@ -193,16 +225,26 @@ export function usePicture({
     )
 
     return () => {
+      window.clearTimeout(titleTimer)
       cancelled = true
       made?.dispose()
       canvas.remove()
       setScene(null)
       hover(null, 0, 0)
     }
-  }, [canDraw])
+  }, [canDraw, titleCard])
 
-  // The view: the first one a scene shows is at once, then as the reader got there; with reduced
-  // motion every view appears at once (design 11.4).
+  // The opening sequence is over for the page: a scene that still plays it stops. Before the next effect,
+  // which may already ask for another view.
+  const skipOpening = useRef<(() => void) | null>(null)
+  useEffect(() => {
+    if (isOpening) return
+    skipOpening.current?.()
+    skipOpening.current = null
+  }, [isOpening])
+
+  // The view: the first one a scene shows is at once, or comes with the opening sequence, then as the
+  // reader got there; with reduced motion every view appears at once (design 11.4).
   const shownTo = useRef<{ scene: HowItWorksScene; view: SceneView; resets: number } | null>(null)
   useEffect(() => {
     if (scene === null) return
@@ -216,8 +258,15 @@ export function usePicture({
     setRested(null)
     // So does what was written before, once the step changes.
     if (before !== null && before.step !== step) setReported(null)
+    if (before === null && isOpening) {
+      const titleShownFor = (performance.now() - wordsSince.current) / 1000
+      skipOpening.current = scene.open((phase) => {
+        tellOpening(phase)
+      }, titleShownFor)
+      return
+    }
     scene.show(view, before === null || reducedMotion ? 'jump' : how)
-  }, [scene, step, mode, how, resets, reducedMotion])
+  }, [scene, step, mode, how, resets, reducedMotion, isOpening])
 
   // The theme changes the scene in place: the step and an open card stay (design 5).
   useEffect(() => {
@@ -259,6 +308,12 @@ export function usePicture({
 
 function sameView(one: SceneView, other: SceneView): boolean {
   return one.step === other.step && one.mode === other.mode
+}
+
+/** Resolves once every animation inside `element` is over, or gone with its element. */
+async function animationsIn(element: HTMLElement | null): Promise<void> {
+  const animations = element?.getAnimations({ subtree: true }) ?? []
+  await Promise.allSettled(animations.map(({ finished }) => finished))
 }
 
 /** The free area of design 10.1 and 7.1 in the window as it is now. */

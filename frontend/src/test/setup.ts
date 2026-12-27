@@ -20,7 +20,10 @@ const hasPage = typeof window !== 'undefined'
 
 // Every test starts as a first visit on a system with a light theme: no stored theme choice.
 beforeEach(() => {
-  if (hasPage) installMatchMedia()
+  if (!hasPage) return
+  installMatchMedia()
+  // jsdom runs no CSS animation and lacks the call that lists them: there is never one to wait for.
+  Element.prototype.getAnimations = () => []
 })
 
 afterEach(() => {

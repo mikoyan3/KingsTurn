@@ -41,6 +41,8 @@ const CUT_GLOW = { closed: 0.2, open: 0.7 }
 
 /** How strong the seams of the sleeping King are, as a share of the others' (design 9). */
 const ASLEEP = 0.15
+/** And those of a piece that is still dark in the opening sequence: at the King's share they looked lit (design 15). */
+const UNLIT = 0.03
 
 interface Entry {
   direction: Direction
@@ -53,6 +55,8 @@ interface SeamLight {
   flare: Flare | null
   /** In the King, from asleep (0) to awake (1); `null` in a piece that never sleeps. */
   awake: number | null
+  /** How far it is lit, from 0 to 1: less than 1 only in the opening sequence. */
+  lit: number
 }
 
 export interface PieceOptions {
@@ -109,10 +113,11 @@ export class Piece {
   /** How visible the seams are at rest: less as the piece opens, and with the piece. */
   private seamOpacity = 1
   private readonly entryGlows: EntryGlow[] = []
-  /** How much brighter than its colour an entry gate is while the piece is closed. */
+  /** How much brighter than its colour a gate is, an entry gate only while the piece is closed. */
   private gateGlow = 1
   private readonly plugs: THREE.MeshStandardMaterial[] = []
   private readonly exitGlows: THREE.MeshBasicMaterial[] = []
+  private readonly exitShade = new THREE.Color()
   private readonly fading: Fading[] = []
   private readonly textures: THREE.Texture[] = []
   private opacity = 1
@@ -286,10 +291,7 @@ export class Piece {
     this.gateGlow = look.gateGlow
     for (const plug of this.plugs) plug.color.set(look.gatePlug)
     const { exit } = this.shape
-    if (exit !== null) {
-      for (const gate of this.exitGlows)
-        gate.color.set(look.carried[exit.colour]).multiplyScalar(look.gateGlow)
-    }
+    if (exit !== null) this.exitShade.set(look.carried[exit.colour])
   }
 
   /** Fades the whole piece in or out: a plain opacity, never a dithered fade (design 9, 22). */
@@ -310,16 +312,13 @@ export class Piece {
 
   /**
    * Slides the slices apart, from 0 (closed) to 1 (open). The seams are also as strong as the piece is
-   * visible, so this comes after {@link setOpacity}. An entry gate stops glowing on the way: the first
-   * plate stands right above it, and nothing glows over text (design 12.1).
+   * visible, so this comes after {@link setOpacity}.
    */
   setOpenness(openness: number): void {
     this.slices.forEach((slice, i) => {
       slice.position.y = sliceLift(this.shape, i, openness)
       slice.rotation.y = i * SLICE_TURN * openness
     })
-    for (const { material, shade } of this.entryGlows)
-      material.color.copy(shade).multiplyScalar(between(this.gateGlow, 1, openness))
     for (const face of this.cutFaces)
       face.emissiveIntensity = between(CUT_GLOW.closed, CUT_GLOW.open, openness)
     this.seamOpacity = Math.max(0, 1 - openness / SEAM_FADE) * this.opacity
@@ -330,14 +329,25 @@ export class Piece {
   }
 
   /**
+   * Lights the gates, as far as the piece is lit (0 to 1). An entry gate stops glowing while the piece opens:
+   * the first plate stands right above it, and nothing glows over text (design 12.1).
+   */
+  setGates({ openness, lit }: { openness: number; lit: number }): void {
+    for (const { material, shade } of this.entryGlows)
+      material.color.copy(shade).multiplyScalar(lit * between(this.gateGlow, 1, openness))
+    for (const material of this.exitGlows)
+      material.color.copy(this.exitShade).multiplyScalar(lit * this.gateGlow)
+  }
+
+  /**
    * Lights the seams, from the bottom up: as the point passes them, and as the King wakes. They are also
    * as strong as the opening leaves them, so this comes after {@link setOpenness}.
    */
   setSeams(lights: readonly SeamLight[]): void {
     this.seams.forEach(({ material, scale }, i) => {
-      const { flare, awake } = nth(lights, i)
+      const { flare, awake, lit } = nth(lights, i)
       const strength = flare?.strength ?? 0
-      material.opacity = this.seamOpacity * (awake === null ? 1 : between(ASLEEP, 1, awake))
+      material.opacity = this.seamOpacity * between(UNLIT, between(ASLEEP, 1, awake ?? 1), lit)
       material.color.copy(this.seamShade).lerp(this.awakeShade, awake ?? 0)
       if (flare !== null)
         material.color.lerp(this.flareShades[flare.colour], Math.min(1, strength / FLARE_PURE))

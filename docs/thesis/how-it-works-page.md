@@ -30,7 +30,7 @@ research design §34 to §34.5. This document says exactly what to build.
   They are reference, not product code: copy the words, the numbers and the drawing, and write the rest in the app's own
   way. **What was drawn and looked at:** at 1440×900 all 17 plates and the view of all six in both themes, each of the five
   new pieces closed and opened in one theme at least, and the pair; at 1024×640, 1366×768 and 1920×1080 a sample of these
-  framings. **What was not tried:** the movement between pieces, the opening sequence with six pieces, and any run on integrated graphics. Those
+  framings. **What was not tried:** the movement between pieces, the opening sequence with six pieces (tried in #307), and any run on integrated graphics. Those
   numbers are starting values.
 
 ## 1. What the page is for
@@ -143,6 +143,8 @@ for its chat format, so the page says "tokens" and not "billed tokens".
 - The scene chunk is at most 220 KB gzipped (the prototype's is 169 KB). `index.html` must not name either chunk; the
   existing CI check for `charts`, `games` and `GameBoard` gets both names.
 - If the chunk fails to load, the page goes to text-only mode with the "stopped working" note.
+- The one exception is the opening sequence: its title card is what is on screen first, and the scene loads behind it. If the chunk is
+  not there after 4 seconds, the page gives the sequence up and shows step 1.0 in words. [C, #307, research design §34.21]
 
 ### 3.5 Text-only mode
 
@@ -1388,16 +1390,22 @@ owner does it (section 20).
 ## 15. The opening sequence
 
 Eight and a half seconds, once per page load, only when the page is entered at `/how-it-works` (3.1), not with reduced motion and not in text-only mode.
-Any key, click or tap skips it and shows step 1.0 at once. [O: cinematic; C: the timeline for six pieces, not yet tried]
+Any key, click or tap skips it and shows step 1.0 at once. [O: cinematic; C: the timeline for six pieces, corrected on screen in
+#307, research design §34.21]
 
 | Seconds | What happens |
 | --- | --- |
-| 0 to 2.4 | A dark (or off-white) window with letterbox bars of 12% at the top and bottom. The title card comes: "KingsTurn · How it works", "Follow one decision", "from a position on the board to a move, and to the engine that judges it.". At the bottom, small: "Any key to skip". |
-| 2.3 to 3.5 | The title goes. From 2.4 the picture fades in: all six pieces, asleep, seen from the left (azimuth −0.35, polar 1.5, 80% of the distance of "All six"), moving very slowly. |
-| 3.2 to 4.9 | The seams light up, one piece after another from the Pawn to the Rook, 0.22 apart, 0.6 each. The King stays dark. Flicker stays under three per second. |
-| 4.4 to 8.0 | The camera flies down to the Pawn. The other pieces fade out in the last second. |
+| 0 to 2.3 | A dark (or off-white) window with letterbox bars of 12% at the top, under the top bar, and at the bottom; they are dark in both themes. The title card comes: "KingsTurn · How it works", "Follow one decision", "from a position on the board to a move, and to the engine that judges it.". At the bottom, small: "Any key to skip". |
+| 2.3 to 3.6 | The title goes in 0.6. Then, from 2.9, the picture fades in: all six pieces, asleep (seams at 3%, gates dark), seen from the left (azimuth −0.4, polar 1.5, 95% of the distance of "All six", its target 1.5 to the left), turning very slowly: 0.12 rad over the whole sequence, the way the camera then flies. |
+| 3.2 to 4.7 | The seams and gates light up, one piece after another from the Pawn to the Rook, 0.22 apart, 0.6 each, without any flicker. With each piece come the channels that start at it, in 0.4. The King stays dark, his gate too. |
+| 4.4 to 8.0 | The camera flies down to the Pawn. The other pieces and the channels fade out in the last second. The bloom of the dark theme comes up from 6.6 to 8.0. |
 | 7.0 to 7.8 | The point appears at the Pawn's gate. |
-| 7.2 to 8.6 | The letterbox opens; panel, transport and settings come in. |
+| 7.2 to 8.6 | The letterbox opens; panel, transport and settings come in from 7.6. The Pawn's label comes from 8.0. |
+
+- The title card comes in within 1.3, and only then is the scene built, because that holds up everything on the screen. The
+  card stands until half a second after the scene is there. If that is later than 2.3, all that follows is as much later. [C, #307]
+- The key that skips does nothing else on the page, nor do its repeats while it is held down; what belongs to the browser (F5, a
+  key with Ctrl or Alt) still does its own work. A click on the top bar skips and does what it always does. [C, #307]
 
 ## 16. The facts
 
@@ -1568,8 +1576,9 @@ interface SceneOptions {
 interface HowItWorksScene {
   /** travel: the point goes there (Next). settle: ease to the final state (Previous, map, views). jump: at once (address). */
   show(view: SceneView, how: 'travel' | 'settle' | 'jump'): void
-  /** Plays the opening sequence, then shows the first step. Returns a function that skips it. */
-  open(done: () => void): () => void
+  /** Plays the opening sequence, then shows the first step. Reports each phase after the title, and null once
+   *  it is over [C, #307, research design §34.21]. Returns a function that skips it. */
+  open(report: (phase: 'title' | 'picture' | 'arrival' | null) => void, titleShownFor: number): () => void
   setTheme(theme: 'dark' | 'light'): void
   setQuality(quality: 'full' | 'light'): void
   setReducedMotion(on: boolean): void

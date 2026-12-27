@@ -1,5 +1,6 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 import type { ReactElement } from 'react'
+import { cn } from '@/shared/lib/utils.ts'
 import { Button } from '@/shared/ui/button.tsx'
 import type { Quality } from '../sceneContract.ts'
 import { UI } from '../words.ts'
@@ -13,17 +14,20 @@ export function Settings({
   onQuality,
   reducedMotion,
   onReducedMotion,
+  className,
 }: Readonly<{
   quality: Quality | null
   onQuality: (quality: Quality) => void
   reducedMotion: boolean
   onReducedMotion: () => void
+  /** How they come in at the end of the opening sequence. */
+  className?: string | undefined
 }>): ReactElement {
   return (
     <div
       role="group"
       aria-label={UI.settings.name}
-      className="fixed top-17 right-7 z-20 flex gap-2"
+      className={cn('fixed top-17 right-7 z-20 flex gap-2', className)}
     >
       {quality !== null && (
         <Button

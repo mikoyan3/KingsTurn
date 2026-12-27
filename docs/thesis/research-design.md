@@ -2825,6 +2825,40 @@ thesis in one picture.
 reader); the free area sent by the page for this view (see above); staying in this view when the window becomes too small and
 showing it again later (the text-only page has no such view, so its address would name something that is not on the screen).
 
+### 34.21 The opening sequence, looked at for the first time
+
+**Status:** decided on 2026-12-27 while building it (#307). Design 3.4, 15 and 17.2 of
+[`how-it-works-page.md`](how-it-works-page.md) point here.
+
+**Question:** the timeline for six pieces was written without a picture of it. What does it need once it can be seen, and how do
+a film and a page of text share one window?
+
+**Decision:**
+
+- **All six pieces are in the picture from its first frame.** At 80% of the distance, seen from the left, the Pawn stood outside
+  the window: he is the nearest piece on that side. The camera now stands at 95% and looks 1.5 units to the left, so that no
+  piece is cut off from 1024 × 640 to 1920 × 1080. The story starts at the Pawn, so he may not be the one that is missing.
+- **A sleeping piece looks asleep altogether.** Its seams are almost out, fainter than the King's when he
+  sleeps, or nobody would see them light up; its gates are dark, and a channel comes with the piece it starts at. The
+  light then runs from the Pawn to the Rook the way the text will, and only the King stays dark.
+- **Nothing flickers.** The prototype let its seams flicker as they lit. Here each only grows brighter, so the limit of design 18
+  holds without counting. The glow of the dark theme was the harder part: far away a seam is one pixel high, and during the
+  flight its glow came and went from frame to frame. The glow now comes up when the camera is near.
+- **The scene's clock leads.** It tells the page when the title goes and when the panel comes; the page draws the words, the
+  bars and the fades. On a slow machine the film is slower, but its parts stay together.
+- **The words wait for the picture here only, and not for long.** The title card is on screen while the scene loads, for 4 seconds
+  at most. Then the reader gets the step in words, as on any other address. Before that, any key brings them at once. Building
+  the scene holds the browser up, for about three seconds on a first visit (GTX 1650 SUPER) and one second later on, and
+  nothing on the screen can move meanwhile. So the title comes in first and stands still while the scene is built, and at
+  every other address the browser draws the words before it begins.
+
+**Why:** the sequence shows the claim of the page in eight seconds, a model is one of six parts, and then hands over to the
+part where the story starts. It may cost a reader neither time nor comfort, hence the way out by any key.
+
+**Rejected:** the page timing the film itself (its clock runs on while the picture stalls, and stops at other moments in a hidden
+tab); the panel readable during the film (two things to look at, and the letterbox would lie over it); remembering in the browser
+that the film was seen (design 3.1 says once per page load, and the defence needs it to play again after a reload).
+
 ### 34.22 The lighter mode, and a picture that goes away
 
 **Status:** decided on 2026-12-27 while building it (#308). Design 4.4 and 14 of

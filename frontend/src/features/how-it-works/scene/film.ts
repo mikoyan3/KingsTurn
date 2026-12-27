@@ -101,6 +101,8 @@ export class Film {
   private readonly composer: EffectComposer
   private readonly scenePass: MultisampledScenePass
   private readonly bloom: UnrealBloomPass
+  /** The strength of the glow in this look. */
+  private fullGlow = 0
   private readonly output = new OutputPass()
   private readonly film: ShaderPass
   private readonly renderer: THREE.WebGLRenderer
@@ -137,7 +139,7 @@ export class Film {
 
   setLook(look: Look): void {
     this.bloom.enabled = look.bloom.on
-    this.bloom.strength = look.bloom.strength
+    this.fullGlow = look.bloom.strength
     this.bloom.radius = look.bloom.radius
     this.bloom.threshold = look.bloom.threshold
     const film = this.film.uniforms
@@ -145,6 +147,11 @@ export class Film {
     setNumber(film.uVignette, look.film.vignette)
     setNumber(film.uFringe, look.film.fringe)
     setColour(film.uVignetteColour, look.film.vignetteColour)
+  }
+
+  /** Makes the light sources glow at a share of the look's strength, from 0 to 1. */
+  setGlow(share: number): void {
+    this.bloom.strength = this.fullGlow * share
   }
 
   /** Multisampling and the bloom's size (design 14.1). {@link setSize} comes after it. */

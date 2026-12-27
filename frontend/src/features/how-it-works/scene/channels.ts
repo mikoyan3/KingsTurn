@@ -10,6 +10,7 @@ import type { Look } from './colours.ts'
 import { drawAlways } from './drawAlways.ts'
 import { AT_ONCE, fade, LEAST_PRESENCE, MovingNumber } from './motion.ts'
 import { finishesFirst, TIMES, type Movement } from './movement.ts'
+import { lightingOf } from './opening.ts'
 import { hitMesh } from './picking.ts'
 import { setColour, setNumber } from './uniforms.ts'
 import type { Resting } from './views.ts'
@@ -189,6 +190,24 @@ export class Channels {
     }
     for (const [id, { presence }] of this.all)
       fade(presence, channels.includes(id), { clock, comes: channelIn, goes: channelOut })
+  }
+
+  /**
+   * In the opening sequence a channel comes as the piece it starts at lights up, and goes with the others.
+   * Called after the sequence's movement was shown.
+   */
+  lightUp(clock: number): void {
+    const { channelIn, channelOut } = TIMES.opening
+    for (const [id, { presence }] of this.all) {
+      const lighting = lightingOf(CHANNELS[id].from)
+      if (lighting === null) continue
+      presence.move(
+        clock,
+        { to: 0, ...AT_ONCE },
+        { to: 1, delay: lighting.delay, duration: channelIn.duration },
+        { to: 0, ...channelOut },
+      )
+    }
   }
 
   /** Every movement under way is at its end at once. */

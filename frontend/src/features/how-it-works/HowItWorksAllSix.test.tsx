@@ -6,7 +6,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { nth } from '@/shared/lib/nth.ts'
 import { setWindowSize } from '@/test/matchMedia.ts'
-import { fakeFactory, LARGE, lastShown, openWithScene } from './fakeScene.ts'
+import { fakeFactory, LARGE, lastShown, openWithScene, scenesAtWork } from './fakeScene.ts'
 import { renderAt, shownStep } from './testHelpers.tsx'
 
 vi.mock('./loadScene.ts', async (importOriginal) => {
@@ -277,9 +277,7 @@ describe('all six in the text-only layout', () => {
     act(() => {
       setWindowSize(LARGE.width, LARGE.height)
     })
-    await waitFor(() => {
-      expect(again.create).toHaveBeenCalledTimes(1)
-    })
+    await scenesAtWork(again, 1)
     expect(lastShown(again.latest().scene)).toEqual(['tools-which', 'step', 'jump'])
   })
 })

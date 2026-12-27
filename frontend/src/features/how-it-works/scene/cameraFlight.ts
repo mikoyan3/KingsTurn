@@ -23,6 +23,12 @@ const DRIFT = { azimuth: 0.012, azimuthSeconds: 57, polar: 0.006, polarSeconds: 
 /** How high the camera rises half-way through a flight, as a share of the smaller distance. */
 const CRANE_RISE = 0.12
 
+/**
+ * How far the camera is still turned to the right when the opening sequence begins: it comes round slowly, the
+ * way it then flies, so that the picture moves before the flight too (design 15).
+ */
+const OPENING_TURN = 0.12
+
 /** How far a drag turns the camera, in radians per CSS pixel, and how far up and down (design 5). */
 const DRAG = { azimuth: 0.005, polar: 0.004, lowest: -0.75, highest: 0.45 }
 /** How much each CSS pixel of the wheel changes the distance, and the limits of it (design 5). */
@@ -208,6 +214,18 @@ export class CameraFlight {
         lift,
       }
     }
+  }
+
+  /** The opening sequence: from `from`, turning slowly, and then the flight down to `to` (design 15). */
+  open(from: Framing, to: Framing, clock: number): void {
+    this.flyTo(from, 'jump', clock)
+    this.flyTo(to, 'opening', clock)
+    const duration = this.ends - clock
+    this.turned.azimuth.move(
+      clock,
+      { to: OPENING_TURN, delay: 0, duration: 0 },
+      { to: 0, delay: 0, duration },
+    )
   }
 
   /** Ends a flight whose time is over. */

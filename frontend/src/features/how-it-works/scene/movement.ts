@@ -9,6 +9,8 @@ import { restingOf } from './views.ts'
 export type Movement =
   /** At once: an address, Reset, reduced motion. */
   | 'jump'
+  /** The opening sequence, from all six pieces to the first step (design 15). */
+  | 'opening'
   /** Previous and the map: to the final state, without travel. */
   | 'settle'
   /** To the view of all six pieces, and from there to a step. */
@@ -117,6 +119,9 @@ const FLIGHT_ACROSS: Span = { delay: FLIES_FROM, duration: ARRIVED + PIECE_FADE 
 /** From the view of all six to a step: the camera’s way, and the point’s coming at its gate. */
 const LEAVING = 2.6
 const POINT_AT_GATE = 0.8
+/** In the opening sequence: the camera's flight down to the Pawn, in whose last second all but him goes. */
+const OPENING_FLIGHT: Span = { delay: 4.4, duration: 3.6 }
+const OPENING_ARRIVED = OPENING_FLIGHT.delay + OPENING_FLIGHT.duration
 /** Without travel the point goes out where it is and comes back where it belongs. */
 const POINT_FADE = 0.4
 
@@ -190,6 +195,21 @@ export const TIMES: Readonly<Record<Movement, Times>> = {
     crossing: null,
     pointIn: AT_ONCE,
     pointOut: AT_ONCE,
+  },
+  // Its times count from its start (design 15). When its channels come is said by `Channels.lightUp`; what it
+  // does not name is as for Previous, and nothing it shows uses that.
+  opening: {
+    ...SETTLING,
+    camera: OPENING_FLIGHT,
+    slices: AT_ONCE,
+    pieceOut: { delay: OPENING_ARRIVED - 1, duration: 1 },
+    channelOut: { delay: OPENING_ARRIVED - 1, duration: 1 },
+    // Once the others are gone: the Bishop stands where it comes.
+    labelIn: { delay: OPENING_ARRIVED, duration: PIECE_FADE },
+    stationIn: AT_ONCE,
+    pointIn: { delay: OPENING_ARRIVED - 1, duration: POINT_AT_GATE },
+    pointOut: AT_ONCE,
+    colour: AT_ONCE,
   },
   settle: {
     ...SETTLING,
@@ -311,6 +331,7 @@ export function travels(movement: Movement): boolean {
     case 'from-pair':
       return true
     case 'jump':
+    case 'opening':
     case 'settle':
     case 'show-all':
     case 'leave-all':

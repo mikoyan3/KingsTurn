@@ -207,7 +207,7 @@ describe('the tip', () => {
 
 describe('Reset', () => {
   it('asks the scene for the first step again when the reader is there, to straighten the camera', async () => {
-    const { user, scene, options } = await openTouchable('/how-it-works')
+    const { user, scene, options } = await openTouchable('/how-it-works/position-start')
     act(() => {
       options.on.rest({ step: 'position-start', mode: 'step' })
     })

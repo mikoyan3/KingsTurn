@@ -323,7 +323,9 @@ frontend/src/
   screen), `facts/` (the generated example Turn), the reading components (panel, transport with its
   map, card, carried text) and the page, which owns the tour's state; its hooks keep the address
   (`/how-it-works/:step?`, replaced, never pushed; `all` is the view of all six pieces, #306) with the step (`useTourAddress.ts`), give the focus
-  back when a card closes (`useCardFocus.ts`) and handle the keys (`useTourKeys.ts`).
+  back when a card closes (`useCardFocus.ts`), handle the keys (`useTourKeys.ts`) and play the opening
+  sequence once per page load (`useOpening.ts`, #307: the scene's clock leads and reports each phase; `OpeningTitle.tsx`
+  draws the title and the bars over the picture; its times are in `scene/opening.ts` and `scene/movement.ts`).
   `components/blocks.tsx` holds the blocks
   of design 6.1 (message, folded message, moves, pairs, table, and the "new" mark, which carries
   `data-new`); what each step carries and each card's technical details are built from them

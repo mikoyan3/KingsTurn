@@ -20,6 +20,8 @@ export type FakeScene = { [Method in keyof HowItWorksScene]: Mock<HowItWorksScen
 interface MadeScene {
   options: SceneOptions
   scene: FakeScene
+  /** What the scene gives the page to skip the opening sequence with. */
+  skip: Mock<() => void>
 }
 
 /** A fake scene factory: every scene it makes, and the options each was made with. */
@@ -31,16 +33,17 @@ export function fakeFactory(): {
 } {
   const scenes: MadeScene[] = []
   const create = vi.fn<CreateScene>((options) => {
+    const skip = vi.fn<() => void>()
     const scene: FakeScene = {
       show: vi.fn(),
-      open: vi.fn(() => () => {}),
+      open: vi.fn(() => skip),
       setTheme: vi.fn(),
       setQuality: vi.fn(),
       setReducedMotion: vi.fn(),
       setInsets: vi.fn(),
       dispose: vi.fn(),
     }
-    scenes.push({ options, scene })
+    scenes.push({ options, scene, skip })
     return scene
   })
   vi.mocked(loadScene).mockResolvedValue(create)
@@ -50,6 +53,21 @@ export function fakeFactory(): {
     return last
   }
   return { create, scenes, latest }
+}
+
+/**
+ * Waits until the page has made so many scenes and asked the latest for its first view. React does that a moment
+ * after the scene is made, so waiting for the scene alone would sometimes be too early.
+ */
+export async function scenesAtWork(
+  { create, latest }: ReturnType<typeof fakeFactory>,
+  count: number,
+): Promise<void> {
+  await waitFor(() => {
+    expect(create).toHaveBeenCalledTimes(count)
+    const { open, show } = latest().scene
+    expect(open.mock.calls.length + show.mock.calls.length).toBeGreaterThan(0)
+  })
 }
 
 /** The page at `path` in a large window, with a fake scene, and motion unless `reduced`. */
@@ -62,9 +80,7 @@ export async function openWithScene(
   const fake = fakeFactory()
   const user = userEvent.setup()
   renderAt(path)
-  await waitFor(() => {
-    expect(fake.create).toHaveBeenCalledTimes(1)
-  })
+  await scenesAtWork(fake, 1)
   return { user, ...fake.latest() }
 }
 

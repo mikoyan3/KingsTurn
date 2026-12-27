@@ -6,6 +6,7 @@ import { cn } from '@/shared/lib/utils.ts'
 import { AllSixLabels } from './components/AllSixLabels.tsx'
 import { ExplanationCard } from './components/ExplanationCard.tsx'
 import { FootLabel } from './components/FootLabel.tsx'
+import { OpeningTitle } from './components/OpeningTitle.tsx'
 import { Settings } from './components/Settings.tsx'
 import { StationPills } from './components/StationPills.tsx'
 import { StepPanel } from './components/StepPanel.tsx'
@@ -25,6 +26,7 @@ import {
   type WholeId,
 } from './tour.ts'
 import { useCardFocus } from './useCardFocus.ts'
+import { useOpening } from './useOpening.ts'
 import { usePicture } from './usePicture.ts'
 import { useQuality } from './useQuality.ts'
 import { useTip } from './useTip.ts'
@@ -51,6 +53,9 @@ export function HowItWorksPage(): ReactElement {
   const systemMotion = useReducedMotion()
   const [chosenMotion, setChosenMotion] = useState<boolean | null>(null)
   const reducedMotion = chosenMotion ?? systemMotion
+  // Only the page's own address, and not an unknown one that becomes it (design 3.1).
+  const opening = useOpening(id === undefined)
+  const titleCard = useRef<HTMLDivElement>(null)
   const { quality, pickStartQuality, onSlow, choose: chooseQuality } = useQuality()
   const nextButton = useRef<HTMLButtonElement>(null)
   const { about, rememberOpener } = useCardFocus(state.card, nextButton)
@@ -68,6 +73,9 @@ export function HowItWorksPage(): ReactElement {
     resets: state.resets,
     cardOpen: state.card !== null,
     reducedMotion,
+    isOpening: opening.phase !== null,
+    titleCard,
+    onOpening: opening.setPhase,
     quality,
     pickStartQuality,
     onSlow,
@@ -82,7 +90,12 @@ export function HowItWorksPage(): ReactElement {
   const drawn = reason === null
   // Without the picture there is no view of all six: the page is at the step the reader left (design 3.5).
   if (!drawn && state.mode === 'all') dispatch({ type: 'back' })
+  // The opening sequence needs the picture, and motion (design 15).
+  if (opening.phase !== null && (!drawn || reducedMotion)) opening.setPhase(null)
   const isAll = state.mode === 'all'
+  // Until the film is almost over the reader sees only it; then the rest comes in from the sides.
+  const isArriving = opening.phase === 'arrival'
+  const hasControls = opening.phase === null || isArriving
   const announced = useTourAddress(addressOf(state), named, dispatch)
   const card = state.card
   const lookInsideButton = useRef<HTMLButtonElement>(null)
@@ -121,6 +134,7 @@ export function HowItWorksPage(): ReactElement {
             said in the panel, so assistive technology skips it (design 3.3, 18). While the scene
             loads, the area shows the theme's background colour (design 3.4). */}
           <div ref={host} aria-hidden="true" className="fixed inset-0 z-0 bg-background" />
+          {opening.phase !== null && <OpeningTitle ref={titleCard} phase={opening.phase} />}
         </>
       )}
       <div
@@ -129,7 +143,7 @@ export function HowItWorksPage(): ReactElement {
         <h1 className="sr-only">{UI.page}</h1>
         {reason !== null && <p className="text-sm text-muted-foreground">{UI.textOnly[reason]}</p>}
         {/* All six pieces need the room, and none of them is the step's (design 4.1). */}
-        {!isAll && (
+        {!isAll && hasControls && (
           <StepPanel
             step={step}
             how={state.how}
@@ -138,7 +152,10 @@ export function HowItWorksPage(): ReactElement {
             aboutRef={about}
             className={
               drawn
-                ? 'fixed top-19 left-7 z-20 max-h-[calc(100vh-188px)] w-[min(420px,31vw)]'
+                ? cn(
+                    'fixed top-19 left-7 z-20 max-h-[calc(100vh-188px)] w-[min(420px,31vw)]',
+                    isArriving && 'arrive-in [--arrive-x:-24px]',
+                  )
                 : undefined
             }
             onOpenPoint={(button) => {
@@ -188,41 +205,44 @@ export function HowItWorksPage(): ReactElement {
         <p role="status" aria-live="polite" className="sr-only">
           {announced}
         </p>
-        <div
-          className={cn(
-            'z-20 flex justify-center',
-            drawn ? 'fixed bottom-5.5 left-1/2 -translate-x-1/2' : 'sticky bottom-5.5',
-          )}
-        >
-          <Transport
-            step={state.step}
-            mode={state.mode}
-            views={
-              drawn
-                ? {
-                    onInside: () => {
-                      dispatch({ type: 'inside' })
-                    },
-                    onAll: () => {
-                      dispatch({ type: 'all' })
-                    },
-                  }
-                : null
-            }
-            nextRef={nextButton}
-            lookInsideRef={lookInsideButton}
-            onPrevious={() => {
-              dispatch({ type: 'previous' })
-            }}
-            onNext={() => {
-              dispatch({ type: 'next' })
-            }}
-            onWhole={enter}
-            onReset={() => {
-              dispatch({ type: 'reset' })
-            }}
-          />
-        </div>
+        {hasControls && (
+          <div
+            className={cn(
+              'z-20 flex justify-center',
+              drawn ? 'fixed bottom-5.5 left-1/2 -translate-x-1/2' : 'sticky bottom-5.5',
+              isArriving && 'arrive-in [--arrive-y:24px]',
+            )}
+          >
+            <Transport
+              step={state.step}
+              mode={state.mode}
+              views={
+                drawn
+                  ? {
+                      onInside: () => {
+                        dispatch({ type: 'inside' })
+                      },
+                      onAll: () => {
+                        dispatch({ type: 'all' })
+                      },
+                    }
+                  : null
+              }
+              nextRef={nextButton}
+              lookInsideRef={lookInsideButton}
+              onPrevious={() => {
+                dispatch({ type: 'previous' })
+              }}
+              onNext={() => {
+                dispatch({ type: 'next' })
+              }}
+              onWhole={enter}
+              onReset={() => {
+                dispatch({ type: 'reset' })
+              }}
+            />
+          </div>
+        )}
         {card !== null && (
           <ExplanationCard
             card={card}
@@ -238,8 +258,9 @@ export function HowItWorksPage(): ReactElement {
           />
         )}
         {/* Last in the tab order (design 18); text only has no settings (design 3.5). */}
-        {drawn && (
+        {drawn && hasControls && (
           <Settings
+            className={isArriving ? 'arrive-in [--arrive-x:24px]' : undefined}
             quality={quality}
             onQuality={chooseQuality}
             reducedMotion={reducedMotion}

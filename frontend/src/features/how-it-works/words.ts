@@ -837,6 +837,13 @@ export const UI = {
     motionOff: 'Reduced motion: off',
     motionOn: 'Reduced motion: on',
   },
+  /** The title card of the opening sequence (design 15). */
+  opening: {
+    kicker: 'KingsTurn · How it works',
+    title: 'Follow one decision',
+    sub: 'from a position on the board to a move, and to the engine that judges it.',
+    skip: 'Any key to skip',
+  },
   /** The line above the panel in the text-only layout, one per reason (design 3.5). */
   textOnly: {
     noWebgl: 'This browser cannot draw the 3D picture, so the page shows the text only.',

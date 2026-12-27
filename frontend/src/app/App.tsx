@@ -74,8 +74,12 @@ export function App({ queryClient }: Readonly<{ queryClient: QueryClient }>): Re
                   </ScreenErrorBoundary>
                 }
               />
-              {/* Any deeper address under the page opens its first step (How it works design 3.1). */}
-              <Route path="how-it-works/*" element={<Navigate to="/how-it-works" replace />} />
+              {/* Any deeper address under the page opens its first step, by that step's own name: only who
+                enters at `/how-it-works` itself sees the opening sequence (How it works design 3.1). */}
+              <Route
+                path="how-it-works/*"
+                element={<Navigate to="/how-it-works/position-start" replace />}
+              />
             </Route>
           </Routes>
         </BrowserRouter>
