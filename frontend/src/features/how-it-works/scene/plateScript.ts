@@ -21,6 +21,11 @@ export interface PlateScript {
   parts: readonly PlatePart[]
 }
 
+/** The parts that `draws` draw, each {@link PART_GAP} after the one before it. */
+export function inOrder(draws: readonly PlatePart['draw'][]): PlatePart[] {
+  return draws.map((draw, index) => ({ at: index * PART_GAP, draw }))
+}
+
 /** How long it takes until the last part is there. */
 export function lengthOf({ parts }: PlateScript): number {
   return Math.max(...parts.map(({ at }) => at)) + PART_FADE

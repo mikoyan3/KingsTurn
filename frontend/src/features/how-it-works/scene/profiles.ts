@@ -1,44 +1,10 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The shapes of the pieces (design 8.1 to 8.3), copied from the reference geometry
-// (docs/thesis/prototypes/how-it-works/reference/geometry.mjs). A profile is radius against height,
-// drawn from the floor to the top; the lathe turns it into a piece. Plain numbers, no three.js. Each
-// piece's ticket adds its profile.
+// (docs/thesis/prototypes/how-it-works/reference/geometry.mjs). `lathe.ts` turns a profile into a piece,
+// and `unturned.ts` makes the parts that are not turned. Plain numbers, no three.js. Each piece's
+// ticket adds its shape.
 import type { WholeId } from '../tour.ts'
-
-/** One step of a profile: `foot(radius, height)`, a line to (r, y), a cubic Bézier, or an arc. */
-export type ProfileStep =
-  | readonly ['foot', number, number]
-  | readonly ['line', number, number]
-  | readonly [
-      'curve',
-      readonly [number, number],
-      readonly [number, number],
-      readonly [number, number],
-      readonly [number, number],
-    ]
-  /** Centre r, centre y, radius, from and to angle in degrees. */
-  | readonly ['arc', number, number, number, number, number]
-
-/**
- * The foot every piece stands on, drawn for radius 1.6 and height 0.9. `foot(radius, height)` is this
- * one with every point scaled, so its arcs become slightly elliptical.
- */
-const FOOT = {
-  radius: 1.6,
-  height: 0.9,
-  profile: [
-    ['line', 0, 0],
-    ['line', 1.5, 0],
-    ['arc', 1.5, 0.1, 0.1, -90, 0],
-    ['line', 1.6, 0.2],
-    ['arc', 1.5, 0.2, 0.1, 0, 90],
-    ['line', 1.38, 0.3],
-    ['arc', 1.38, 0.4, 0.1, 270, 90],
-    ['arc', 1.38, 0.6, 0.1, -90, 90],
-    ['line', 1.2, 0.71],
-    ['arc', 1.12, 0.79, 0.08, -90, 90],
-  ],
-} as const satisfies { radius: number; height: number; profile: readonly ProfileStep[] }
+import type { ProfileStep } from './lathe.ts'
 
 /** Balls on the rim of the top slice, the first at `firstAngle` degrees. */
 export interface Crown {
@@ -47,6 +13,23 @@ export interface Crown {
   radius: number
   y: number
   firstAngle: number
+}
+
+type OutlinePoint = readonly [x: number, y: number]
+
+/** A figure cut out of a flat outline with deep round edges, looking left: the Knight's head. */
+export interface Head {
+  /** The height of its lowest edge, from the piece's floor. */
+  base: number
+  /** How thick it is between its round edges, evenly to both sides of the axis. */
+  depth: number
+  /** The round edge: how far it reaches out to each side, and how far in from the outline it begins. */
+  bevel: { thickness: number; size: number; segments: number }
+  /** The outline, its heights counted from `base`: where it starts, then lines and cubic Béziers. */
+  start: OutlinePoint
+  outline: readonly (
+    readonly ['line', OutlinePoint] | readonly ['curve', OutlinePoint, OutlinePoint, OutlinePoint]
+  )[]
 }
 
 export interface PieceShape {
@@ -64,8 +47,9 @@ export interface PieceShape {
    * gate without a channel, a direction. The point comes in by the first.
    */
   entriesFrom: readonly [WholeId | Direction, ...(WholeId | Direction)[]]
-  /** The Queen's crown, which is not turned (design 8.2). */
+  /** What stands on the top slice and is not turned (design 8.2): the Queen's crown, the Knight's head. */
   crown?: Crown
+  head?: Head
 }
 
 /** The Pawn: the position. */
@@ -142,11 +126,51 @@ export const QUEEN: PieceShape = {
   ],
 }
 
+/** The Knight: the tools. He looks at the Queen. */
+const KNIGHT: PieceShape = {
+  foot: 1.5,
+  cuts: [0.5, 0.85, 1.3],
+  gap: 2,
+  // Two channels start here (design 8.4). The ring has the colour of the one the point takes first.
+  exit: { y: 4.27, colour: 'blue' },
+  entriesFrom: ['model'],
+  profile: [
+    ['foot', 1.5, 0.8],
+    ['curve', [1.02, 0.8], [0.86, 0.9], [0.8, 1.1], [0.84, 1.22]],
+    ['line', 0.84, 1.3],
+    ['curve', [0.84, 1.3], [0.86, 1.38], [0.94, 1.42], [1.05, 1.42]],
+    ['line', 1.08, 1.47],
+    ['line', 1.04, 1.53],
+    ['line', 0.6, 1.55],
+    ['line', 0, 1.55],
+  ],
+  head: {
+    base: 1.5,
+    depth: 0.5,
+    bevel: { thickness: 0.24, size: 0.14, segments: 8 },
+    start: [0.78, 0],
+    outline: [
+      ['line', [-0.7, 0]],
+      ['curve', [-0.84, 0.36], [-0.7, 0.82], [-0.42, 1.12]],
+      ['curve', [-0.28, 1.28], [-0.36, 1.44], [-0.54, 1.46]],
+      ['curve', [-0.78, 1.5], [-0.96, 1.36], [-1.12, 1.3]],
+      ['curve', [-1.3, 1.24], [-1.44, 1.38], [-1.42, 1.56]],
+      ['curve', [-1.4, 1.76], [-1.26, 1.9], [-1.12, 2.06]],
+      ['curve', [-0.94, 2.28], [-0.84, 2.5], [-0.6, 2.7]],
+      ['line', [-0.5, 3.1]],
+      ['line', [-0.22, 2.82]],
+      ['curve', [0.28, 2.76], [0.72, 2.34], [0.88, 1.72]],
+      ['curve', [1.02, 1.18], [0.96, 0.58], [0.78, 0]],
+    ],
+  },
+}
+
 /** The pieces that are built so far (design 8.1). */
 export const SHAPES: Partial<Readonly<Record<WholeId, PieceShape>>> = {
   position: PAWN,
   setup: BISHOP,
   model: QUEEN,
+  tools: KNIGHT,
 }
 
 /** The shape of a piece the caller knows to be built. */
@@ -190,100 +214,4 @@ export function gatePlace(
 ): { x: number; y: number; z: number } {
   const reach = (foot + GATE_GAP + beyond) / Math.hypot(x, z)
   return { x: x * reach, y: GATE_HEIGHT, z: z * reach }
-}
-
-/** A point of a profile: radius and height. */
-export type ProfilePoint = readonly [number, number]
-
-/** How many straight steps a Bézier curve becomes. */
-const CURVE_STEPS = 24
-/** An arc becomes one straight step for each so many degrees, and never fewer than the least. */
-const ARC_DEGREES_PER_STEP = 10
-const LEAST_ARC_STEPS = 6
-
-/** The points of a profile, bottom to top, without repeats and never inside the axis. */
-export function profilePoints(profile: readonly ProfileStep[]): ProfilePoint[] {
-  const points: ProfilePoint[] = []
-  for (const step of profile) {
-    switch (step[0]) {
-      case 'foot': {
-        const [, radius, height] = step
-        for (const [r, y] of profilePoints(FOOT.profile))
-          points.push([(r * radius) / FOOT.radius, (y * height) / FOOT.height])
-        break
-      }
-      case 'line':
-        points.push([step[1], step[2]])
-        break
-      case 'curve': {
-        const [, p0, p1, p2, p3] = step
-        for (let i = 0; i <= CURVE_STEPS; i++) {
-          const t = i / CURVE_STEPS
-          const u = 1 - t
-          const a = u * u * u
-          const b = 3 * u * u * t
-          const c = 3 * u * t * t
-          const d = t * t * t
-          points.push([
-            a * p0[0] + b * p1[0] + c * p2[0] + d * p3[0],
-            a * p0[1] + b * p1[1] + c * p2[1] + d * p3[1],
-          ])
-        }
-        break
-      }
-      case 'arc': {
-        const [, cr, cy, radius, from, to] = step
-        const steps = Math.max(
-          LEAST_ARC_STEPS,
-          Math.ceil(Math.abs(to - from) / ARC_DEGREES_PER_STEP),
-        )
-        for (let i = 0; i <= steps; i++) {
-          const angle = ((from + ((to - from) * i) / steps) * Math.PI) / 180
-          points.push([cr + radius * Math.cos(angle), cy + radius * Math.sin(angle)])
-        }
-        break
-      }
-    }
-  }
-  const out: ProfilePoint[] = []
-  for (const [r, y] of points) {
-    const last = out.at(-1)
-    if (last === undefined || Math.hypot(r - last[0], y - last[1]) > 1e-4)
-      out.push([Math.max(0, r), y])
-  }
-  return out
-}
-
-/** The radius where the profile first reaches height `y`. */
-export function radiusAt(points: readonly ProfilePoint[], y: number): number {
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1]
-    const b = points[i]
-    if (a === undefined || b === undefined || a[1] === b[1]) continue
-    if ((a[1] - y) * (b[1] - y) <= 0) return a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1])
-  }
-  return 0
-}
-
-/** Where the segment from `a` to `b` crosses each of the heights `cuts`, in their order. */
-function crossings(a: ProfilePoint, b: ProfilePoint, cuts: readonly number[]): ProfilePoint[] {
-  return cuts
-    .filter((cut) => (a[1] - cut) * (b[1] - cut) < 0)
-    .map((cut) => {
-      const t = (cut - a[1]) / (b[1] - a[1])
-      return [a[0] + (b[0] - a[0]) * t, cut]
-    })
-}
-
-/** The part of the profile between two heights, with the points where it crosses them. */
-export function clip(points: readonly ProfilePoint[], low: number, high: number): ProfilePoint[] {
-  const out: ProfilePoint[] = []
-  for (let i = 0; i < points.length; i++) {
-    const point = points[i]
-    if (point === undefined) continue
-    const before = points[i - 1]
-    if (before !== undefined) out.push(...crossings(before, point, [low, high]))
-    if (point[1] >= low - 1e-6 && point[1] <= high + 1e-6) out.push(point)
-  }
-  return out
 }

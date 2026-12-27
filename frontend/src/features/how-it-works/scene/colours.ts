@@ -59,6 +59,9 @@ export interface Look {
     highest: string
     /** The frame around the numbers being worked on. */
     mark: string
+    /** What holds, behind a white tick, and what is ruled out. */
+    yes: string
+    no: string
   }
   /**
    * The point (design 11.1): how far its ball leans to white, how much brighter than their colour its
@@ -85,6 +88,9 @@ export const BOARD = {
   /** The thin edge of a black piece; a white one has the black. */
   blackEdge: '#e8ebf7',
 }
+
+/** The line of a tick on its green disc, the same in both themes. */
+export const TICK_LINE = '#ffffff'
 
 export interface ChipLook {
   fill: string
@@ -136,6 +142,8 @@ export const LOOKS: Readonly<Record<Theme, Look>> = {
       lowest: '#1f2550',
       highest: '#8ea4ff',
       mark: '#ffffff',
+      yes: '#3fcf8e',
+      no: '#ff8a80',
     },
     point: {
       ball: { whiteness: 0.55, glow: 7, size: 1 },
@@ -190,6 +198,8 @@ export const LOOKS: Readonly<Record<Theme, Look>> = {
       lowest: '#e9ecf6',
       highest: '#2f55d4',
       mark: '#111114',
+      yes: '#1f7a53',
+      no: '#d93a3a',
     },
     point: {
       ball: { whiteness: 0, glow: 1, size: 1.3 },

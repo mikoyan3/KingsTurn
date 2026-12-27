@@ -36,6 +36,7 @@ describe('a channel', () => {
   it.each([
     ['position-setup', { x: -13.5, y: 3.72, z: 2 }, { x: -9.529, y: 0.155, z: 1.044 }],
     ['setup-model', { x: -8.1, y: 5.14, z: 0.7 }, { x: -4.307, y: 0.155, z: 0.208 }],
+    ['model-tools', { x: -2.7, y: 5.845, z: 0 }, { x: 1.18, y: 0.155, z: 0 }],
   ] as const)('%s runs from the exit of one piece to the gate of the next', (id, from, to) => {
     const curve = channelCurve(id)
 
@@ -44,6 +45,16 @@ describe('a channel', () => {
       2,
     )
     expect(curve.getPoint(1).distanceTo(new THREE.Vector3(to.x, to.y, to.z))).toBeCloseTo(0, 2)
+  })
+
+  it('from the Queen to the Knight bows towards the reader, to leave room for the way back', () => {
+    // It comes down 0.9 in front of the straight line between the two (design 8.4).
+    const depths = channelCurve('model-tools')
+      .getSpacedPoints(200)
+      .map(({ z }) => z)
+
+    expect(Math.max(...depths)).toBeGreaterThan(0.9)
+    expect(Math.max(...depths)).toBeLessThan(1)
   })
 
   it.each(CHANNEL_IDS)('%s has the colour of the exit it starts at', (id) => {
@@ -61,6 +72,9 @@ describe('the channels at rest', () => {
     ['setup-instructions', []],
     ['model-arrive', ['setup-model']],
     ['model-request', []],
+    ['tools-arrive', ['model-tools']],
+    ['tools-readable', []],
+    ['tools-answer', []],
   ] as const)(
     'at %s are the one the point came through at a closed piece, else none',
     (step, ids) => {

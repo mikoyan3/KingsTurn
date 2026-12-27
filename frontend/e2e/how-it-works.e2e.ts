@@ -204,9 +204,9 @@ for (const theme of ['dark', 'light'] as const) {
     await expect(pictureOf(page)).toHaveAttribute('data-picture', 'still')
     const withQueen = await middleOfFreeArea(page)
 
-    // Step 4.0 is the Knight's, which is not built yet: the empty space, framed where it will stand.
-    await page.goto('/how-it-works/tools-arrive')
-    await expect(page.getByRole('heading', { level: 2, name: /^4\.0 / })).toBeVisible()
+    // Step 5.0 is the Rook's, which is not built yet: the empty space, framed where it will stand.
+    await page.goto('/how-it-works/rules-arrive')
+    await expect(page.getByRole('heading', { level: 2, name: /^5\.0 / })).toBeVisible()
     await expect(pictureOf(page)).toHaveAttribute('data-picture', 'still')
     const without = await middleOfFreeArea(page)
 
@@ -246,7 +246,7 @@ test('the Queen’s label stands beside her inside the window and opens her card
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'The model' })).toBeVisible()
 })
 
-// The opened pieces (design 5, 6.2, 6.4, 11.3, 12, #298, #300).
+// The opened pieces (design 5, 6.2 to 6.5, 11.3, 12, #298, #300 to #302).
 
 /** The smallest window with the picture (design 3.5): software WebGL moves it twice as fast as a large one. */
 const SMALLEST = { width: 1024, height: 640 }
@@ -274,6 +274,13 @@ const QUEEN_STEPS = [
   { id: 'model-request', n: '3.4' },
 ]
 
+const KNIGHT_STEPS = [
+  { id: 'tools-arrive', n: '4.0' },
+  { id: 'tools-readable', n: '4.1' },
+  { id: 'tools-which', n: '4.2' },
+  { id: 'tools-facts', n: '4.3' },
+]
+
 /** Waits until the page shows step `n` and its picture rests. */
 async function restsAt(page: Page, n: string): Promise<void> {
   await expect(page.getByRole('heading', { level: 2, name: new RegExp(`^${n} `) })).toBeVisible()
@@ -284,6 +291,7 @@ for (const { piece, all } of [
   { piece: 'Pawn', all: PAWN_STEPS },
   { piece: 'Bishop', all: BISHOP_STEPS },
   { piece: 'Queen', all: QUEEN_STEPS },
+  { piece: 'Knight', all: KNIGHT_STEPS },
 ]) {
   for (const { direction, button, steps } of [
     { direction: 'forwards', button: /^Next/, steps: all },
@@ -322,10 +330,11 @@ for (const { piece, all } of [
   })
 }
 
-// Between two pieces (design 8.4, 9, 11.3, #301).
+// Between two pieces (design 8.4, 9, 11.3, #301, #302).
 for (const { from, n, piece, next } of [
   { from: 'position-message', n: '1.3', piece: 'the Bishop', next: '2.0' },
   { from: 'setup-prompt', n: '2.4', piece: 'the Queen', next: '3.0' },
+  { from: 'model-request', n: '3.4', piece: 'the Knight', next: '4.0' },
 ]) {
   test(`the way to ${piece} and back comes to rest, and no error is logged`, async ({ page }) => {
     test.slow()
@@ -481,6 +490,10 @@ for (const { what, id, n, card } of [
   { what: 'the plate of step 2.2', id: 'setup-asking', n: '2.2', card: 'How to ask for a tool' },
   { what: 'the plate of step 2.3', id: 'setup-tools', n: '2.3', card: 'The tools on offer' },
   { what: 'the plate of step 2.4', id: 'setup-prompt', n: '2.4', card: 'One prompt' },
+  { what: 'the Knight’s head', id: 'tools-arrive', n: '4.0', card: 'The tools' },
+  { what: 'the plate of step 4.1', id: 'tools-readable', n: '4.1', card: 'Is it readable?' },
+  { what: 'the plate of step 4.2', id: 'tools-which', n: '4.2', card: 'Which tool?' },
+  { what: 'the plate of step 4.3', id: 'tools-facts', n: '4.3', card: 'Where the facts come from' },
 ]) {
   test(`a click on ${what} opens its card`, async ({ page }) => {
     const errors = errorsOf(page)
@@ -602,16 +615,24 @@ for (const { from, n, place, where } of [
   })
 }
 
-test('steps of other pieces show the empty space, without a label', async ({ page }) => {
-  const errors = errorsOf(page)
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/how-it-works/rules-arrive')
-  await expect(pictureOf(page)).toHaveAttribute('data-picture', 'still')
+// The round trip of steps 4.4 to 4.7 comes with its own ticket (#303), the Rook and the King with theirs.
+for (const { id, n, label } of [
+  { id: 'tools-answer', n: '4.4', label: /^Knight The tools/ },
+  { id: 'rules-arrive', n: '5.0', label: /^Rook The rules and the record/ },
+]) {
+  test(`step ${n}, whose picture is not built, shows the empty space without a label`, async ({
+    page,
+  }) => {
+    const errors = errorsOf(page)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(`/how-it-works/${id}`)
+    await restsAt(page, n)
 
-  await expect(page.getByRole('button', { name: /^Rook The rules and the record/ })).toBeHidden()
-  await expect(page.getByRole('button', { name: QUEEN_LABEL })).toHaveCount(0)
-  expect(errors).toEqual([])
-})
+    await expect(page.getByRole('button', { name: label })).toBeHidden()
+    await expect(page.getByRole('button', { name: QUEEN_LABEL })).toHaveCount(0)
+    expect(errors).toEqual([])
+  })
+}
 
 // The step panel is at most 100vh − 188px high (design 4). In a short window its parts do not fit
 // even with the carried block at its least height; they then scroll above the note, and nothing is

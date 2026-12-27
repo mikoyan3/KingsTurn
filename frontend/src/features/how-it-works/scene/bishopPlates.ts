@@ -17,7 +17,7 @@ import {
   wrapLines,
   type Pen,
 } from './plateDrawing.ts'
-import { PART_GAP, type PlateScript } from './plateScript.ts'
+import { inOrder, PART_GAP, type PlateScript } from './plateScript.ts'
 import { SANS } from './textures.ts'
 
 type Setup = ExampleTurn['setup']
@@ -176,7 +176,7 @@ export function promptPlate(counts: ExampleTokens['counts'], words: Words['promp
   return {
     title: words.title,
     note: words.note,
-    parts: draws.map((draw, index) => ({ at: index * PART_GAP, draw })),
+    parts: inOrder(draws),
   }
 }
 

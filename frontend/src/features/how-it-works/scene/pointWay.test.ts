@@ -57,7 +57,7 @@ describe('the point at rest', () => {
   )
 
   it('is not shown at a piece that is not built', () => {
-    expect(pointAt('tools-arrive').way.presenceAt(0)).toBe(0)
+    expect(pointAt('rules-arrive').way.presenceAt(0)).toBe(0)
   })
 })
 
@@ -97,10 +97,23 @@ describe('the point on Next', () => {
     expect(heightAt(1)).toBeCloseTo(FIRST_GAP, 6)
   })
 
-  it('goes out when the next piece is not built', () => {
+  it('goes on from above the Queen’s crown through the channel to the Knight’s gate', () => {
     const { way, show } = pointAt('model-request')
 
     show('tools-arrive', 'travel', 0)
+
+    for (const clock of [0, 1, 2, 3, 3.4]) expect(way.presenceAt(clock)).toBe(1)
+    const place = way.placeAt(3.4, () => 0)
+    // 0.35 outside the Knight's foot of 1.5, on the Queen's side; he stands at (2.7, 0).
+    expect(place.x).toBeCloseTo(0.845, 2)
+    expect(place.y).toBeCloseTo(GATE, 6)
+    expect(place.z).toBeCloseTo(0, 2)
+  })
+
+  it('goes out when the next piece is not built', () => {
+    const { way, show } = pointAt('tools-facts')
+
+    show('rules-arrive', 'travel', 0)
 
     expect(way.presenceAt(0.4)).toBe(0)
   })
@@ -167,6 +180,27 @@ describe('the point at the Pawn', () => {
   })
 })
 
+describe('the point at the Knight', () => {
+  // The middles of his gaps while he is open, by hand from design 8.1 and 8.3: 0.5 + 1, 0.85 + 3, 1.3 + 5.
+  it.each([
+    ['tools-readable', 1.5],
+    ['tools-which', 3.85],
+    ['tools-facts', 6.3],
+  ] as const)('is in its gap and not shown at the plate of %s', (step, height) => {
+    const { way, heightAt } = pointAt(step)
+
+    expect(way.presenceAt(0)).toBe(0)
+    expect(heightAt(0)).toBeCloseTo(height, 6)
+  })
+
+  it.each(['tools-answer', 'tools-again', 'tools-try', 'tools-decision'] as const)(
+    'is not there at %s, whose picture is not built',
+    (step) => {
+      expect(pointAt(step).way.presenceAt(0)).toBe(0)
+    },
+  )
+})
+
 describe('the point on the way to the next piece', () => {
   /** The place at `clock` while both pieces are closed. */
   const at = (way: PointWay, clock: number) => way.placeAt(clock, () => 0)
@@ -214,6 +248,7 @@ describe('the point on the way to the next piece', () => {
   it.each([
     ['position-message', 'setup-arrive'],
     ['setup-prompt', 'model-arrive'],
+    ['model-request', 'tools-arrive'],
   ] as const)('never jumps between %s and %s', (from, to) => {
     const { way, show } = pointAt(from)
     show(to, 'travel', 0)

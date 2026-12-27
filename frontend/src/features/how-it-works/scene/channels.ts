@@ -114,6 +114,7 @@ export class Channels {
   private readonly channels: Readonly<Record<ChannelId, Channel>> = {
     'position-setup': new Channel('position-setup'),
     'setup-model': new Channel('setup-model'),
+    'model-tools': new Channel('model-tools'),
   }
 
   constructor(scene: THREE.Scene, look: Look) {

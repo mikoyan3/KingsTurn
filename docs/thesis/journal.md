@@ -19,6 +19,34 @@ rules the standards review found broken.
 
 ---
 
+## 2026-12-27 — The Knight, and a point that flew out of the window (#302)
+
+**Built:** the model's answer travels through an orange channel to the Knight. His three plates show the request being read,
+matched to a tool, and answered from the rules of chess and this game, where the point turns blue. Steps 4.4 to 4.7 show the
+empty space until the round trip (#303).
+
+**Why this way:** his head is the first part that is neither turned nor a ball, so the parts that are not turned got a module
+of their own, and the arithmetic of the lathe another. Research design §34.16 has the choices.
+
+**Surprises / problems:**
+
+- **A rule that held twice was about height, not about the way.** The camera's times of #301 worked because each next piece was
+  taller. The Knight is lower than the Queen, so the camera came down while the point was still going up. The test written
+  for #301, "the point stays in sight", failed on the new crossing before anything was drawn. It is the best argument so
+  far for testing what the reader sees and not the numbers behind it.
+- **A glow over text.** The Knight's lowest cut is close to the floor, so his first plate nearly touches his gate, and the
+  gate's light fell on the last line of the plate. The screenshot looked right at first; a second look with fresh eyes found it.
+- **"Not built" was a property of a piece, and became one of a step.** Until now an empty picture meant a piece without a shape.
+
+**AI-assisted development notes:** Claude Opus 5.6 built it test-first. A fresh agent compared the screenshots with the
+reference pictures and found the glow. The standards review found one MUST rule broken, GEN-1, twice: two older comments still
+said that only a piece that is not built leaves the space empty. The spec review found two sentences in the new design notes
+that claimed more than the design says.
+
+**Open questions:** none.
+
+---
+
 ## 2026-12-27 — The Bishop's long texts in monospace (#405)
 
 **Built:** the real texts on the plates "Instructions" and "How to ask for a tool" are monospace, like every other real text.

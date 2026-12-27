@@ -1,5 +1,5 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
-// The plates of the Pawn and the Bishop (design 11.3 and 12.3, #300, #301): when each comes, and how long its parts take to
+// The plates of the Pawn, the Bishop and the Knight (design 11.3 and 12.3, #300 to #302): when each comes, and how long its parts take to
 // appear in their order. How they look is judged by eye: nothing is drawn.
 import * as THREE from 'three'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -10,8 +10,9 @@ import { SCENE_WORDS } from '../words.ts'
 import indexCss from '@/index.css?raw'
 import { askingParts } from './bishopPlates.ts'
 import { BOARD, LOOKS } from './colours.ts'
-import { movementOf } from './movement.ts'
+import { requestLines } from './knightPlates.ts'
 import { litRankAt } from './pawnPlates.ts'
+import { movementOf } from './movement.ts'
 import { Plates } from './plates.ts'
 import { restingOf } from './views.ts'
 
@@ -113,6 +114,56 @@ describe('the Bishop’s plates on Next', () => {
     show(to, 'travel', 0)
 
     expect(plates.ends).toBeCloseTo(at, 6)
+  })
+})
+
+describe('the Knight’s plates on Next', () => {
+  // By hand as the Bishop's: the parts begin at 2.2 while the Knight opens and at 1.5 between two stations.
+  it.each([
+    {
+      from: 'tools-arrive',
+      to: 'tools-readable',
+      what: 'the request, three checks and the foot line',
+      at: 3.9,
+    },
+    {
+      from: 'tools-readable',
+      to: 'tools-which',
+      // Faint pills, the lit one at 0.35, the arrow from 0.7 for 0.4, the box, the foot line 0.35 later.
+      what: 'the pills, the lit one, a growing arrow, the box and the foot line',
+      at: 3.25,
+    },
+    {
+      from: 'tools-which',
+      to: 'tools-facts',
+      what: 'the board, the rules, the engine, the arrow and the answer',
+      at: 3.2,
+    },
+  ] as const)('at $to show $what, one after another', ({ from, to, at }) => {
+    const { plates, show } = platesAt(from)
+
+    show(to, 'travel', 0)
+
+    expect(plates.ends).toBeCloseTo(at, 6)
+  })
+
+  it('are all three there when the reader looks inside him', () => {
+    const { plates, show } = platesAt('tools-arrive')
+
+    show('tools-arrive', 'settle', 0, 'inside')
+
+    for (const id of ['readable', 'which', 'facts'] as const)
+      expect(plates.stateAt(id, 2).presence).toBeCloseTo(1, 6)
+  })
+})
+
+describe('the request on its plate', () => {
+  it('is what the model wrote between the tags, with the closing one the provider leaves out', () => {
+    expect(requestLines(exampleTurn)).toEqual([
+      '<tool_call>',
+      '{"name": "get_legal_moves", "arguments": {}}',
+      '</tool_call>',
+    ])
   })
 })
 

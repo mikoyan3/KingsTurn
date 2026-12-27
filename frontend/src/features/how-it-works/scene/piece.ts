@@ -9,20 +9,17 @@ import type { Look } from './colours.ts'
 import { drawAlways } from './drawAlways.ts'
 import { between } from './motion.ts'
 import { hitArea } from './picking.ts'
+import { clip, profilePoints, radiusAt, type ProfilePoint } from './lathe.ts'
 import {
-  clip,
   GATE_GAP,
   gapMiddle,
   gatePlace,
-  profilePoints,
-  radiusAt,
   sliceLift,
-  type Crown,
   type Direction,
   type PieceShape,
-  type ProfilePoint,
 } from './profiles.ts'
 import { grainTexture, ringsTexture } from './textures.ts'
+import { unturnedParts } from './unturned.ts'
 
 /** The gates are only a few pixels wide: a click this close to one counts too. */
 const GATE_HIT_RADIUS = { entry: 0.16, exit: 0.12 }
@@ -35,10 +32,22 @@ const CUT_GLOW = { closed: 0.2, open: 0.7 }
 /** Lathe segments in full quality (design 14.1). */
 const SEGMENTS = 180
 
+interface Entry {
+  direction: Direction
+  colour: 'blue' | 'orange'
+}
+
 export interface PieceOptions {
   shape: PieceShape
-  /** Where the channels arrive: one entry gate on the foot for each. */
-  entries: readonly Direction[]
+  /** Where the channels arrive, and their colours: one entry gate on the foot for each. */
+  entries: readonly Entry[]
+}
+
+/** The ring of an entry gate: its material, and its colour in each theme's own shade. */
+interface EntryGlow {
+  material: THREE.MeshBasicMaterial
+  channel: Entry['colour']
+  shade: THREE.Color
 }
 
 /** A material whose opacity follows the piece's, with its own full opacity. */
@@ -59,7 +68,9 @@ export class Piece {
   private readonly shape: PieceShape
   private readonly slices: readonly THREE.Group[]
   private readonly seams: readonly Seam[]
-  private readonly entryGlows: THREE.MeshBasicMaterial[] = []
+  private readonly entryGlows: EntryGlow[] = []
+  /** How much brighter than its colour an entry gate is while the piece is closed. */
+  private gateGlow = 1
   private readonly plugs: THREE.MeshStandardMaterial[] = []
   private readonly exitGlows: THREE.MeshBasicMaterial[] = []
   private readonly fading: Fading[] = []
@@ -119,9 +130,8 @@ export class Piece {
       this.fade(face)
       if (i > 0) slice.add(cutFace(radiusAt(points, low), low, 'down', face))
       if (i < bounds.length - 2) slice.add(cutFace(radiusAt(points, high), high, 'up', face))
-      // The Queen's crown is not turned: it rides on the top slice (design 8.2).
-      if (i === bounds.length - 2 && shape.crown !== undefined)
-        slice.add(paint(crown(shape.crown), side))
+      // One by one: three.js logs an error when it is given nothing to add.
+      if (i === bounds.length - 2) for (const part of unturnedParts(shape, side)) slice.add(part)
       this.group.add(slice)
       slices.push(slice)
     }
@@ -143,10 +153,10 @@ export class Piece {
   }
 
   /** An entry gate on the side of the foot for each arriving channel. */
-  private addEntryGates(foot: number, entries: readonly Direction[]): void {
-    for (const direction of entries) {
+  private addEntryGates(foot: number, entries: readonly Entry[]): void {
+    for (const { direction, colour } of entries) {
       const glow = new THREE.MeshBasicMaterial()
-      this.entryGlows.push(glow)
+      this.entryGlows.push({ material: glow, channel: colour, shade: new THREE.Color() })
       this.fade(glow)
       const plug = new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.6 })
       this.plugs.push(plug)
@@ -195,9 +205,9 @@ export class Piece {
     }
     for (const { material } of this.seams)
       material.color.set(look.seam.colour).multiplyScalar(look.seam.intensity)
-    // The entry glows in the colour of text on its way to the model, the exit in its channel's.
-    for (const gate of this.entryGlows)
-      gate.color.set(look.carried.blue).multiplyScalar(look.gateGlow)
+    // Each gate has the colour of its channel.
+    for (const { channel, shade } of this.entryGlows) shade.set(look.carried[channel])
+    this.gateGlow = look.gateGlow
     for (const plug of this.plugs) plug.color.set(look.gatePlug)
     const { exit } = this.shape
     if (exit !== null) {
@@ -224,13 +234,16 @@ export class Piece {
 
   /**
    * Slides the slices apart, from 0 (closed) to 1 (open). The seams are also as strong as the piece is
-   * visible, so this comes after {@link setOpacity}.
+   * visible, so this comes after {@link setOpacity}. An entry gate stops glowing on the way: the first
+   * plate stands right above it, and nothing glows over text (design 12.1).
    */
   setOpenness(openness: number): void {
     this.slices.forEach((slice, i) => {
       slice.position.y = sliceLift(this.shape, i, openness)
       slice.rotation.y = i * SLICE_TURN * openness
     })
+    for (const { material, shade } of this.entryGlows)
+      material.color.copy(shade).multiplyScalar(between(this.gateGlow, 1, openness))
     for (const face of this.cutFaces)
       face.emissiveIntensity = between(CUT_GLOW.closed, CUT_GLOW.open, openness)
     this.seams.forEach((seam, i) => {
@@ -264,28 +277,4 @@ function cutFace(
   face.position.y = y
   face.receiveShadow = true
   return face
-}
-
-/** Gives a part that is not turned the piece's own material. */
-function paint(object: THREE.Object3D, material: THREE.Material): THREE.Object3D {
-  object.traverse((child) => {
-    if (child instanceof THREE.Mesh) {
-      child.material = material
-      child.castShadow = true
-    }
-  })
-  return object
-}
-
-/** The Queen's crown: balls on the rim (design 8.2). */
-function crown({ count, ball, radius, y, firstAngle }: Crown): THREE.Object3D {
-  const group = new THREE.Group()
-  const geometry = new THREE.SphereGeometry(ball, 20, 14)
-  for (let k = 0; k < count; k++) {
-    const angle = ((firstAngle + (360 * k) / count) * Math.PI) / 180
-    const mesh = new THREE.Mesh(geometry)
-    mesh.position.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius)
-    group.add(mesh)
-  }
-  return group
 }

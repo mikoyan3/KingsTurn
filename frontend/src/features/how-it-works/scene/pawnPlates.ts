@@ -213,7 +213,7 @@ export function messagePlate(position: Position, words: Words['message']): Plate
         draw: (pen) => {
           for (const { text, isBlank, x, y, font } of placedMessage(pen, position)) {
             if (isBlank)
-              drawPill(pen, text, { x, y }, { font, height: MESSAGE.pill, isEmpty: true })
+              drawPill(pen, text, { x, y }, { font, height: MESSAGE.pill, state: 'empty' })
             else drawText(pen, text, { x, y }, { font, colour: pen.look.plate.text })
           }
         },

@@ -1,9 +1,9 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The scene (design 17.2): everything three.js, behind the one interface the page knows. It draws
 // the space (sky, ground, dust, light and film in both themes) and the pieces that are built so far:
-// the Pawn, the Bishop and the Queen, closed and open with the work in their gaps, and the channels
-// between them. A step whose piece is not built yet shows the empty space, framed where its piece will
-// stand, so the page can grow piece by piece. The camera frames the box of each view by the fit rule
+// the Pawn, the Bishop, the Queen and the Knight, closed and open with the work in their gaps, and the channels
+// between them. A step whose picture is not built yet shows the empty space, framed where its piece
+// stands, so the page can grow piece by piece. The camera frames the box of each view by the fit rule
 // of design 10.1, in the free area the page gives it.
 // This module owns the renderer, the scene's clock, the frame loop and the window's listeners; what a
 // view shows (`views.ts`), the times of a movement (`movement.ts`), the camera's path, the built
@@ -337,7 +337,7 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
       if (heading?.step !== view.step) toldWritten = null
       heading = view
       restPending = true
-      flight.flyTo(resting.framing, movement, clock)
+      flight.flyTo(resting.framing, movement, clock, resting.over)
       pieces.show(resting, movement, clock)
       channels.show(resting, movement, clock)
       stations.show(resting, movement, clock)

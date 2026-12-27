@@ -3,6 +3,7 @@
 // at a moment.
 import * as THREE from 'three'
 import { cardOfWhole, WHOLE_IDS, type CardId, type WholeId } from '../tour.ts'
+import { channelBetween, CHANNELS } from './channelWays.ts'
 import type { Look } from './colours.ts'
 import { gateDirection, PLACES } from './framings.ts'
 import { gapGlow, GapLights } from './gapLights.ts'
@@ -50,7 +51,12 @@ export class BuiltPieces {
       const shape = SHAPES[whole]
       if (shape === undefined) continue
       const place = PLACES[whole]
-      const entries = shape.entriesFrom.map((from) => gateDirection(whole, from))
+      const entries = shape.entriesFrom.map((from) => {
+        const channel = typeof from === 'string' ? channelBetween(from, whole) : null
+        // No channel reaches the Pawn's gate: the point starts there, in blue (design 8.3).
+        const colour = channel === null ? 'blue' : CHANNELS[channel].colour
+        return { direction: gateDirection(whole, from), colour }
+      })
       const piece = new Piece({ shape, entries })
       piece.group.position.set(place.x, 0, place.z)
       piece.setOpacity(0)
