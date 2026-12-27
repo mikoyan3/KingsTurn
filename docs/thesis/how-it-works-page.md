@@ -983,7 +983,9 @@ As in the prototype, for every piece:
   floor, where the channel arrives. The Pawn has one too, facing (−0.93, 0.36) in x and z, with no channel. The Queen has
   **two**: left for the Bishop's channel, right for the Knight's.
 - **Exit:** a smaller ring (radius 0.075, tube 0.016) where the outgoing channel starts (the "exit" height in the table),
-  in the colour of that channel (8.4). The King has none. [C, #300]
+  in the colour of that channel (8.4). The King has none. [C, #300] An entry gate has the colour of the channel that arrives
+  there; the Pawn's is blue. Two channels start at the Knight: his exit is blue, for the one the point takes first. [C, #302,
+  research design §34.16]
 
 ### 8.4 Channels
 
@@ -1106,6 +1108,9 @@ Entry gate, up inside the foot to the axis, the middle of each gap from the bott
 
 - The camera comes down with the closing piece, before it flies to the side. With the first times (all of it 0.8 to 4.0) the
   piece fell out of the picture, and the reader looked at an empty sky for about a second. [C, #301, research design §34.15]
+- When the old piece is taller than the next one, height and distance go to the old piece's own closed framing first (0 to
+  1.6), and from there to the next one's (1.6 to 4.0). Straight to the Knight's, the point flew out of the window at the top
+  of the Queen's channel. [C, #302, research design §34.16]
 - Eases: the film ease for opening and camera, cubic in-out for the point, linear for parts.
 - Next from "Look inside" plays the next station from its start: if it was showing, it fades out first (0 to 0.4). In every
   other case a station comes with its work done. [C, #298, research design §34.12]

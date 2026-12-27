@@ -147,6 +147,16 @@ function checks(turn: ExampleTurn, tokens: ExampleTokens): [string, string, stri
       SCENE_WORDS.plates.prompt.sum,
       [`${grouped.format(nth(counts.calls, 0).total)} tokens`],
     ],
+    [
+      'words.ts SCENE_WORDS.plates.readable.foot',
+      SCENE_WORDS.plates.readable.foot,
+      [`The ${nth(ORDINALS, setup.limits.malformedCalls)} time in one turn loses the game`],
+    ],
+    [
+      'words.ts SCENE_WORDS.plates.which.note',
+      SCENE_WORDS.plates.which.note,
+      [`one of the ${nth(NUMBER_WORDS, tools)} on offer`],
+    ],
     ['words.ts CARDS.fen.why', CARDS.fen.why, [`${String(position.fen.length)} characters`]],
     [
       'words.ts STEP_WORDS["position-message"].caption',

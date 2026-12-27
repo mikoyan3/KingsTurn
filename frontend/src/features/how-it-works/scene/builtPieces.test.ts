@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SceneView } from '../sceneContract.ts'
 import type { How } from '../tour.ts'
 import { BuiltPieces } from './builtPieces.ts'
+import { LOOKS } from './colours.ts'
 import { movementOf } from './movement.ts'
 import { restingOf } from './views.ts'
 
@@ -88,6 +89,43 @@ describe('the Pawn', () => {
     expect(pieces.opennessOf('position', 0)).toBe(0)
     expect(pieces.opennessOf('position', 2)).toBe(1)
     expect(pieces.opacityOf('model', 2)).toBe(0)
+  })
+})
+
+describe('the Knight', () => {
+  it('is blue again as the tool’s answer is written, reached between two plates in 0.9', () => {
+    const { pieces, show } = pictureAt('tools-which')
+    const colourAt = (clock: number) => {
+      pieces.draw(clock)
+      return pieces.stepColour.getHexString()
+    }
+    pieces.setLook(LOOKS.dark)
+    const [orange, blue] = [LOOKS.dark.carried.orange, LOOKS.dark.carried.blue]
+    expect(`#${colourAt(0)}`).toBe(orange)
+
+    show('tools-facts', 'travel', 0)
+
+    expect(`#${colourAt(0.3)}`).toBe(orange)
+    expect(`#${colourAt(1.2)}`).toBe(blue)
+  })
+
+  it('closes and goes after his last plate: the pair of steps 4.4 to 4.7 is not built', () => {
+    const { pieces, show } = pictureAt('tools-facts')
+
+    show('tools-answer', 'travel', 0)
+
+    expect(pieces.opennessOf('tools', 1.6)).toBe(0)
+    expect(pieces.opacityOf('tools', 4)).toBe(0)
+  })
+
+  it('can be looked into at step 4.4 all the same', () => {
+    const { pieces, show } = pictureAt('tools-answer')
+    expect(pieces.opacityOf('tools', 0)).toBe(0)
+
+    show('tools-answer', 'settle', 0, 'inside')
+
+    expect(pieces.opacityOf('tools', 2)).toBe(1)
+    expect(pieces.opennessOf('tools', 2)).toBe(1)
   })
 })
 

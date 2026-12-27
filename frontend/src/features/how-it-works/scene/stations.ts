@@ -8,6 +8,7 @@ export const STATIONS_OF: Partial<Readonly<Record<WholeId, readonly StationId[]>
   position: ['board', 'fen', 'message'],
   setup: ['instructions', 'asking', 'toolsOffered', 'prompt'],
   model: QUEEN_STATION_IDS,
+  tools: ['readable', 'which', 'facts'],
 }
 
 /** The piece a station stands in. */

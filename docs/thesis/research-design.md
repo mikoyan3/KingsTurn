@@ -2672,6 +2672,32 @@ piece hands over to the next.
 a stop at the closed old piece before the flight goes on (two movements where the reader made one step); leaving the lights
 in the pieces and only making them dark (eleven lights in every shader, of which at most five shine).
 
+### 34.16 The Knight, and a channel that is higher than the picture
+
+**Status:** decided on 2026-12-27 while building him (#302). Design 8.3 and 11.3 of
+[`how-it-works-page.md`](how-it-works-page.md) point here.
+
+**Question:** the Knight is the first piece that is lower than the one before him. Does the movement of §34.15 still hold?
+
+**Decision:**
+
+- **The camera stays with the taller piece until the point comes down.** A channel rises 0.9 above the taller of its two
+  pieces. On the way to a taller piece the next framing has room for it. The Knight's has not: the camera went down to him at
+  once, and between 0.8 and 2.2 seconds the point was behind the top bar or above the window. Now height and distance go to
+  the Queen's own closed framing first, and to the Knight's from there. The test of §34.15 covers this crossing too, and it
+  was the test that found the error.
+- **A gate has the colour of its channel.** So far every channel was blue, and so was every entry gate. The Knight's glows
+  orange, because the text that arrives there was written by the model.
+- **His exit is blue.** Two channels start there: the blue one back to the Queen and the orange one to the Rook. The ring
+  shows the one the point takes first.
+- **Steps 4.4 to 4.7 show the empty space until their own ticket** (#303). A lone Knight would say that the answer
+  stays with him, which is the opposite of what these steps tell. "Look inside" opens him there all the same.
+
+**Why:** the reader follows one point through the whole story, and its colour says who wrote the text.
+
+**Rejected:** a longer rise half-way for every flight (the two crossings that already work would change too); a lower channel
+(the design gives one rule for all six); an orange exit (the reader goes back to the Queen first).
+
 ## 35. How Claude Code builds a ticket
 
 **Status:** decided on 2026-12-23 (#317), after an audit of the instructions Claude Code reads in this repository. The

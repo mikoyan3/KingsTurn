@@ -111,25 +111,32 @@ export function wrapLines(
   })
 }
 
-/** A box with a blue edge around something on a plate. */
+/** A box around something on a plate, blue unless the model wrote what is in it. */
 export function drawBox(
   { context, look }: Pen,
   { x, y, width, height }: Place & { width: number; height: number },
-  { corner, isFilled }: { corner: number; isFilled: boolean },
+  {
+    corner,
+    isFilled,
+    colour = 'blue',
+  }: { corner: number; isFilled: boolean; colour?: keyof Look['chip'] },
 ): void {
-  const { blue } = look.chip
+  const chip = look.chip[colour]
   context.beginPath()
   context.roundRect(x, y, width, height, corner)
   if (isFilled) {
-    context.fillStyle = blue.fill
+    context.fillStyle = chip.fill
     context.fill()
   }
   context.lineWidth = EDGE
-  context.strokeStyle = blue.edge
+  context.strokeStyle = chip.edge
   context.stroke()
 }
 
-/** A pill around `text`, blue unless the model plays with it: filled, or an empty dashed one. */
+/**
+ * A pill around `text`, blue unless the model plays with it: filled, or an empty dashed one. One of no
+ * colour is dashed around its text.
+ */
 export function drawPill(
   { context, look }: Pen,
   text: string,
@@ -139,23 +146,25 @@ export function drawPill(
     height,
     isEmpty = false,
     colour = 'blue',
-  }: { font: string; height: number; isEmpty?: boolean; colour?: keyof Look['chip'] },
+  }: { font: string; height: number; isEmpty?: boolean; colour?: keyof Look['chip'] | 'none' },
 ): void {
-  const chip = look.chip[colour]
+  const { muted, text: plain } = look.plate
+  const chip = colour === 'none' ? { fill: null, edge: muted, text: plain } : look.chip[colour]
   const width = pillWidth(context, text, font)
   context.beginPath()
   context.roundRect(x, y, width, height, height / 2)
   context.lineWidth = EDGE
   context.strokeStyle = chip.edge
-  if (isEmpty) {
+  if (isEmpty || chip.fill === null) {
     context.setLineDash(PILL.dashes)
     context.stroke()
     context.setLineDash([])
-    return
+  } else {
+    context.fillStyle = chip.fill
+    context.fill()
+    context.stroke()
   }
-  context.fillStyle = chip.fill
-  context.fill()
-  context.stroke()
+  if (isEmpty) return
   context.fillStyle = chip.text
   context.textAlign = 'left'
   context.textBaseline = 'middle'
@@ -165,6 +174,58 @@ export function drawPill(
 export function pillWidth(context: CanvasRenderingContext2D, text: string, font: string): number {
   context.font = font
   return context.measureText(text).width + 2 * PILL.padding
+}
+
+/** The disc of a tick, its line, and the line's corners from the disc's middle. */
+const TICK = {
+  radius: 23,
+  line: 6,
+  corners: [
+    [-10, 1],
+    [-2, 9],
+    [11, -8],
+  ],
+} as const
+const TICK_COLOUR = '#ffffff'
+
+/** A tick on a green disc around `x`, `y`: this holds. */
+export function drawTick({ context, look }: Pen, { x, y }: Place): void {
+  context.beginPath()
+  context.arc(x, y, TICK.radius, 0, 2 * Math.PI)
+  context.fillStyle = look.plate.yes
+  context.fill()
+  context.beginPath()
+  for (const [across, down] of TICK.corners) context.lineTo(x + across, y + down)
+  context.lineWidth = TICK.line
+  context.lineCap = 'round'
+  context.lineJoin = 'miter'
+  context.strokeStyle = TICK_COLOUR
+  context.stroke()
+  context.lineCap = 'butt'
+}
+
+/** The line of an arrow, and its head: how far ahead of the end, how long, and how wide in radians. */
+const ARROW = { line: 6, ahead: 4, head: 24, spread: 0.5 }
+
+/** An arrow that ends at `to`. */
+export function drawArrow({ context, look }: Pen, from: Place, to: Place): void {
+  const angle = Math.atan2(to.y - from.y, to.x - from.x)
+  /** The place so far from the end, in the direction `towards`. */
+  const off = (distance: number, towards: number) =>
+    [to.x + distance * Math.cos(towards), to.y + distance * Math.sin(towards)] as const
+  context.strokeStyle = look.plate.text
+  context.fillStyle = look.plate.text
+  context.lineWidth = ARROW.line
+  context.beginPath()
+  context.moveTo(from.x, from.y)
+  context.lineTo(to.x, to.y)
+  context.stroke()
+  context.beginPath()
+  context.moveTo(...off(ARROW.ahead, angle))
+  context.lineTo(...off(-ARROW.head, angle - ARROW.spread))
+  context.lineTo(...off(-ARROW.head, angle + ARROW.spread))
+  context.closePath()
+  context.fill()
 }
 
 /** The position of `fen` on a board of `size`, its top left corner at `x`, `y`. */

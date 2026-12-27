@@ -139,12 +139,12 @@ export class PointWay {
   /**
    * Sends the point to the stop of a view. On Next it travels, through the channel if it leads to
    * another piece; in every other case it goes out where it is and comes back at its new stop (design
-   * 11.3). It is gone at a piece that is not built.
+   * 11.3). It is gone where the picture is not built.
    */
   show({ point, whole }: Resting, movement: Movement, clock: number): void {
     if (finishesFirst(movement)) this.finish()
     const times = TIMES[movement]
-    if (point === null) {
+    if (point === null || whole === null) {
       if (this.presence.heading !== 0) this.presence.move(clock, { to: 0, ...times.pointOut })
       return
     }

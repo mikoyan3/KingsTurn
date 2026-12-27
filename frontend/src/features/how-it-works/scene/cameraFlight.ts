@@ -1,6 +1,7 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The camera's path (design 10): the framing it rests at or its flight to the next one, and the
-// pose that puts on the three.js camera.
+// pose that puts on the three.js camera. It stays one file, a little long, because the flight, what is
+// left of the one before it and the reader's own turns add up to one pose.
 import * as THREE from 'three'
 import { fit, type Size } from '../fit.ts'
 import type { Insets } from '../sceneContract.ts'
@@ -13,7 +14,6 @@ import {
   progress,
   shortestTurn,
   type Span,
-  type Timing,
   type Tween,
 } from './motion.ts'
 import { TIMES, travels, type Movement } from './movement.ts'
@@ -91,14 +91,47 @@ function put(number: MovingNumber, to: number, clock: number): void {
 
 /** A flight from one framing to another. */
 interface Flight extends Tween<Framing> {
-  /** When its height and distance change, which may be ahead of the rest (design 11.3). */
-  height: Timing
+  /**
+   * The way of its height and distance, one leg after the other, which may be ahead of the rest
+   * (design 11.3).
+   */
+  heights: readonly [Tween<Framing>, ...Tween<Framing>[]]
   /**
    * How much farther away than its first framing the camera was when it set off: the rise of the
    * flight it came out of. It falls away on the way, so that the camera does not jump (design 5).
    * The flight's own rise only adds what is missing up to it, so presses never stack up rises.
    */
   lift: number
+}
+
+/** The legs of a height that goes ahead: straight to the end, or first over something taller. */
+function legsOf({
+  whole,
+  over,
+  clock,
+  ahead,
+}: {
+  whole: Tween<Framing>
+  over: Framing | null
+  clock: number
+  ahead: Span
+}): Flight['heights'] {
+  const first = { ...whole, start: clock + ahead.delay, duration: ahead.duration }
+  if (over === null) return [first]
+  const start = ends(first)
+  return [
+    { ...first, to: over },
+    { from: over, to: whole.to, start, duration: ends(whole) - start },
+  ]
+}
+
+/** The leg a flight's height is on, and how far along it is. */
+function heightAt(
+  { heights }: Flight,
+  seconds: number,
+): { from: Framing; to: Framing; eased: number } {
+  const leg = heights.findLast(({ start }) => seconds >= start) ?? heights[0]
+  return { from: leg.from, to: leg.to, eased: filmEase(progress(leg, seconds)) }
 }
 
 export class CameraFlight {
@@ -143,8 +176,9 @@ export class CameraFlight {
    * Sends the camera to `to`: at once, or by a flight. One already under way is not finished first:
    * the camera flies on from where it is (design 5), and Next towards the framing it is already on
    * its way to changes nothing. A flight still waiting to take off counts as a camera at rest.
+   * On the way to the next piece its height and distance go ahead, and first to those of `over`, if any.
    */
-  flyTo(to: Framing, movement: Movement, clock: number): void {
+  flyTo(to: Framing, movement: Movement, clock: number, over: Framing | null = null): void {
     const flying = this.flight !== null && clock >= this.flight.start
     this.straighten(cameraTiming(movement, { samePlace: false, flying }), clock)
     if (travels(movement) && this.flight !== null && sameFraming(this.flight.to, to)) return
@@ -161,11 +195,12 @@ export class CameraFlight {
       this.current = from
       const start = clock + delay
       const ahead = TIMES[movement].cameraHeight
-      const height =
-        ahead === undefined
-          ? { start, duration }
-          : { start: clock + ahead.delay, duration: ahead.duration }
-      this.flight = { from, to, start, duration, height, lift }
+      const whole = { from, to, start, duration }
+      this.flight = {
+        ...whole,
+        heights: ahead === undefined ? [whole] : legsOf({ whole, over, clock, ahead }),
+        lift,
+      }
     }
   }
 
@@ -240,19 +275,22 @@ export class CameraFlight {
   private poseAt(seconds: number, size: Size, free: Insets): Pose {
     if (this.flight === null) return poseOf(this.current, size, free)
     const eased = filmEase(progress(this.flight, seconds))
-    const easedHeight = filmEase(progress(this.flight.height, seconds))
+    const height = heightAt(this.flight, seconds)
     const from = poseOf(this.flight.from, size, free)
     const to = poseOf(this.flight.to, size, free)
     // Half-way it rises away, like a crane (design 10.3).
     const t = progress(this.flight, seconds)
     const crane = CRANE_RISE * Math.min(from.distance, to.distance) * 4 * t * (1 - t)
     const rise = Math.max(crane, this.flight.lift * (1 - eased))
-    const { y } = from.target
+    const before = poseOf(height.from, size, free)
+    const after = poseOf(height.to, size, free)
     return {
-      target: from.target.lerp(to.target, eased).setY(between(y, to.target.y, easedHeight)),
+      target: from.target
+        .lerp(to.target, eased)
+        .setY(between(before.target.y, after.target.y, height.eased)),
       azimuth: from.azimuth + shortestTurn(from.azimuth, to.azimuth) * eased,
       polar: between(from.polar, to.polar, eased),
-      distance: between(from.distance, to.distance, easedHeight) + rise,
+      distance: between(before.distance, after.distance, height.eased) + rise,
     }
   }
 
@@ -266,18 +304,18 @@ export class CameraFlight {
   /** A framing that the flight passes through now, to fly on from (design 5). */
   private framingAt(seconds: number): Framing {
     if (this.flight === null) return this.current
-    const { from, to, height } = this.flight
+    const { from, to } = this.flight
     const eased = filmEase(progress(this.flight, seconds))
-    const easedHeight = filmEase(progress(height, seconds))
+    const height = heightAt(this.flight, seconds)
     return {
       target: {
         x: between(from.target.x, to.target.x, eased),
-        y: between(from.target.y, to.target.y, easedHeight),
+        y: between(height.from.target.y, height.to.target.y, height.eased),
         z: between(from.target.z, to.target.z, eased),
       },
       box: {
-        width: between(from.box.width, to.box.width, easedHeight),
-        height: between(from.box.height, to.box.height, easedHeight),
+        width: between(height.from.box.width, height.to.box.width, height.eased),
+        height: between(height.from.box.height, height.to.box.height, height.eased),
       },
       azimuth: from.azimuth + shortestTurn(from.azimuth, to.azimuth) * eased,
       polar: between(from.polar, to.polar, eased),

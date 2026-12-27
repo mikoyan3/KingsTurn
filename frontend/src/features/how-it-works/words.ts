@@ -705,6 +705,27 @@ export const SCENE_WORDS: SceneWords = {
       sum: '711 tokens: everything the model gets',
       foot: 'What is not in the prompt does not exist for the model.',
     },
+    readable: {
+      title: 'Is the request readable?',
+      note: 'read strictly: KingsTurn never guesses',
+      checks: ['one request between the tags', 'valid JSON', 'a name and arguments, nothing else'],
+      foot: 'If not, the model is told why. The third time in one turn loses the game.',
+    },
+    which: {
+      title: 'Which tool?',
+      note: 'it must be one of the seven on offer',
+      describe: toolName,
+      foot: 'Run by KingsTurn’s MCP server, started for this turn.',
+    },
+    facts: {
+      title: 'Where the facts come from',
+      note: 'two sources, and one that is never asked',
+      board: 'this game’s board',
+      rules: 'the rules of chess',
+      engine: 'a chess engine',
+      never: 'never asked',
+      answer: 'The answer',
+    },
   },
   weights: {
     numbers: { title: 'Token numbers', note: 'the last 6 tokens, 8 numbers each' },

@@ -7,6 +7,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- The Knight in the "How it works" picture (#302, design 6.5, 8, 11.3, 12.3, research design §34.16): the model's answer
+  travels through an orange channel from the Queen to him. Inside, three plates show the request being read, matched to a
+  tool, and answered from the rules of chess and this game, where the point turns from orange to blue. A click on his head
+  or a plate opens its card. The camera stays high until the point comes down, so that it never leaves the window.
+
 - The point travels between the pieces of the "How it works" picture (#301, design 6.3, 8.4, 9, 11.3, 12.3, research design
   §34.15): it leaves the Pawn through a blue channel, reaches the Bishop, and goes on to the Queen, while the old piece
   closes, the next one appears and the camera flies along. Inside the Bishop four plates show how the instructions, the way

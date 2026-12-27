@@ -131,6 +131,26 @@ describe('the framings of the opened Bishop', () => {
   })
 })
 
+describe('the framings of the opened Knight', () => {
+  // Worked out by hand as the Pawn's: he stands at (2.7, 0), his gaps are at 0.5 + 1, 0.85 + 3 and 1.3 + 5.
+  it.each([
+    [0, 1.5],
+    [1, 3.85],
+    [2, 6.3],
+  ])('look at the middle of the plate in gap %i', (gap, y) => {
+    const { target } = FRAMINGS.plate('tools', gap)
+
+    expect(target.x).toBeCloseTo(2.7, 6)
+    expect(target.y).toBeCloseTo(y, 6)
+    expect(target.z).toBeCloseTo(2.1, 6)
+  })
+
+  it('look at the middle of the whole piece from "Look inside"', () => {
+    // Half his open height: 4.75 and three gaps of 2.0.
+    expect(FRAMINGS.inside('tools').target.y).toBeCloseTo(5.375, 6)
+  })
+})
+
 describe('the free area', () => {
   it('is the window minus the panel, the top bar and the transport (design 10.1)', () => {
     // At 1440 wide the panel is min(420, 31vw) = 420px.

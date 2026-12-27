@@ -39,6 +39,9 @@ export const PLATE_IDS = [
   'asking',
   'toolsOffered',
   'prompt',
+  'readable',
+  'which',
+  'facts',
 ] as const
 export type PlateId = (typeof PLATE_IDS)[number]
 
@@ -83,6 +86,17 @@ export interface SceneWords {
       tokens: (count: number) => string
       sum: string
       foot: string
+    }
+    readable: PlateWords & { checks: readonly [string, string, string]; foot: string }
+    /** `describe` says in plain words what a tool does. */
+    which: PlateWords & { describe: (tool: string) => string; foot: string }
+    /** The two sources, the one that is never asked, and what comes out. */
+    facts: PlateWords & {
+      board: string
+      rules: string
+      engine: string
+      never: string
+      answer: string
     }
   }
 }

@@ -8,7 +8,7 @@ import type { WholeId } from '../tour.ts'
 import { gateDirection, PLACES } from './framings.ts'
 import { builtShape, GATE_GAP, gatePlace } from './profiles.ts'
 
-export const CHANNEL_IDS = ['position-setup', 'setup-model'] as const
+export const CHANNEL_IDS = ['position-setup', 'setup-model', 'model-tools'] as const
 export type ChannelId = (typeof CHANNEL_IDS)[number]
 
 interface ChannelWay {
@@ -19,11 +19,21 @@ interface ChannelWay {
   lift: number
   /** How far outside the gate it comes down. */
   drop: number
+  /** How far it bows towards the reader: two channels run between the Queen and the Knight. */
+  side: number
 }
 
 export const CHANNELS: Readonly<Record<ChannelId, ChannelWay>> = {
-  'position-setup': { from: 'position', to: 'setup', colour: 'blue', lift: 0.9, drop: 1.15 },
-  'setup-model': { from: 'setup', to: 'model', colour: 'blue', lift: 0.9, drop: 1.1 },
+  'position-setup': {
+    from: 'position',
+    to: 'setup',
+    colour: 'blue',
+    lift: 0.9,
+    drop: 1.15,
+    side: 0,
+  },
+  'setup-model': { from: 'setup', to: 'model', colour: 'blue', lift: 0.9, drop: 1.1, side: 0 },
+  'model-tools': { from: 'model', to: 'tools', colour: 'orange', lift: 0.9, drop: 0.75, side: 0.9 },
 }
 
 /** The channel from one piece to another, or `null` where none is built. */
@@ -44,10 +54,12 @@ const STRAIGHT_UP = 0.55
 const DOWN = { high: 0.72, low: 0.3 }
 /** The turn into the gate: how far outside it, as a share of the drop, and how high. */
 const TURN = { share: 0.55, y: 0.28 }
+/** How much of its bow it has at its top and in its turn; on its way down it has all of it. */
+const BOW = { top: 0.5, turn: 0.4 }
 
 /** The middle line of a channel, in the world, between two closed pieces. */
 export function channelCurve(id: ChannelId): THREE.CatmullRomCurve3 {
-  const { from, to, lift, drop } = CHANNELS[id]
+  const { from, to, lift, drop, side } = CHANNELS[id]
   const start = PLACES[from]
   const end = PLACES[to]
   const exit = (builtShape(from).exit?.y ?? 0) + END_GAP
@@ -64,10 +76,10 @@ export function channelCurve(id: ChannelId): THREE.CatmullRomCurve3 {
   const points = [
     new THREE.Vector3(start.x, exit, start.z),
     new THREE.Vector3(start.x, exit + STRAIGHT_UP, start.z),
-    new THREE.Vector3((start.x + down.x) / 2, top, (start.z + down.z) / 2),
-    new THREE.Vector3(down.x, top * DOWN.high, down.z),
-    new THREE.Vector3(down.x, top * DOWN.low, down.z),
-    new THREE.Vector3(turn.x, TURN.y, turn.z),
+    new THREE.Vector3((start.x + down.x) / 2, top, (start.z + down.z) / 2 + side * BOW.top),
+    new THREE.Vector3(down.x, top * DOWN.high, down.z + side),
+    new THREE.Vector3(down.x, top * DOWN.low, down.z + side),
+    new THREE.Vector3(turn.x, TURN.y, turn.z + side * BOW.turn),
     new THREE.Vector3(gate.x, gate.y, gate.z),
   ]
   return new THREE.CatmullRomCurve3(points, false, 'centripetal')

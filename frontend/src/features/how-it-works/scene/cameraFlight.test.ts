@@ -272,16 +272,17 @@ describe('the camera the reader turned', () => {
 
 describe('the camera on the way to the next piece', () => {
   it.each([
-    ['position-message', 'setup-arrive', 2],
-    ['setup-prompt', 'model-arrive', 3],
-  ] as const)('keeps the point in sight all the way from %s to %s', (from, to, lastGap) => {
+    ['position-message', 'setup-arrive'],
+    ['setup-prompt', 'model-arrive'],
+    ['model-request', 'tools-arrive'],
+  ] as const)('keeps the point in sight all the way from %s to %s', (from, to) => {
     const first = restingOf({ step: from, mode: 'step' })
     const next = restingOf({ step: to, mode: 'step' })
-    const flight = new CameraFlight(FRAMINGS.plate(first.whole, lastGap))
+    const flight = new CameraFlight(first.framing)
     const way = new PointWay()
     way.show(first, 'jump', 0)
     frameAt(flight, 0)
-    flight.flyTo(next.framing, 'next-piece', 0)
+    flight.flyTo(next.framing, 'next-piece', 0, next.over)
     way.show(next, 'next-piece', 0)
     const closing = new MovingNumber(1, filmEase)
     closing.move(0, { to: 0, ...TIMES['next-piece'].slices })
