@@ -229,7 +229,7 @@ jobs:
     timeout-minutes: 20
     # Software WebGL draws every movement of the How it works scene: one job took 20 minutes (#301), and so did
     # the second of three parts (#303) and the third of six (#305). The rules of `main` require each part by its name.
-    # Each part has its own stack; the tests of the Games share a queue and all fall into the first.
+    # Each part has its own stack and Game queue, and every test of the Games queues its own, so any split works.
     strategy:
       fail-fast: false
       matrix:
