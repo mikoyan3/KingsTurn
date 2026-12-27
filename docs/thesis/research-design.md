@@ -2681,22 +2681,28 @@ in the pieces and only making them dark (eleven lights in every shader, of which
 
 **Decision:**
 
-- **The camera stays with the taller piece until the point comes down.** A channel rises 0.9 above the taller of its two
-  pieces. On the way to a taller piece the next framing has room for it. The Knight's has not: the camera went down to him at
-  once, and between 0.8 and 2.2 seconds the point was behind the top bar or above the window. Now height and distance go to
+- **The camera stays with the Queen until the point comes down.** This channel rises 0.9 above her, like the two before it
+  above the taller of their pieces. On the way to a taller piece the next framing has room for that. The Knight's has not: the
+  camera went down to him at once, and from about 0.8 to 2.2 seconds the point was outside the free area, for most of that time
+  behind the top bar or above the window. Now height and distance go to
   the Queen's own closed framing first, and to the Knight's from there. The test of §34.15 covers this crossing too, and it
   was the test that found the error.
 - **A gate has the colour of its channel.** So far every channel was blue, and so was every entry gate. The Knight's glows
   orange, because the text that arrives there was written by the model.
 - **His exit is blue.** Two channels start there: the blue one back to the Queen and the orange one to the Rook. The ring
   shows the one the point takes first.
+- **An entry gate stops glowing as its piece opens.** The Knight's first plate stands right above his gate, whose glow fell
+  on its last line. Nothing glows over text (design 11.1, 12.1). The rule holds for every piece, so that all open ones look alike.
 - **Steps 4.4 to 4.7 show the empty space until their own ticket** (#303). A lone Knight would say that the answer
   stays with him, which is the opposite of what these steps tell. "Look inside" opens him there all the same.
+- **A second Next right after the first may lose the point for a moment.** From 3.3 over 3.4 to 4.0 within half a second, the
+  point jumps to the crown, as design 5 asks, while the camera is still low: for about 0.7 s it is out of the free area.
+  Accepted, because the reader who hurries has asked for the end of the way.
 
 **Why:** the reader follows one point through the whole story, and its colour says who wrote the text.
 
 **Rejected:** a longer rise half-way for every flight (the two crossings that already work would change too); a lower channel
-(the design gives one rule for all six); an orange exit (the reader goes back to the Queen first).
+(the design fixes its curve); an orange exit (the reader goes back to the Queen first).
 
 ## 35. How Claude Code builds a ticket
 

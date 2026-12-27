@@ -43,6 +43,13 @@ export interface PieceOptions {
   entries: readonly Entry[]
 }
 
+/** The ring of an entry gate: its material, and its colour in each theme's own shade. */
+interface EntryGlow {
+  material: THREE.MeshBasicMaterial
+  channel: Entry['colour']
+  shade: THREE.Color
+}
+
 /** A material whose opacity follows the piece's, with its own full opacity. */
 interface Fading {
   material: THREE.Material
@@ -61,7 +68,9 @@ export class Piece {
   private readonly shape: PieceShape
   private readonly slices: readonly THREE.Group[]
   private readonly seams: readonly Seam[]
-  private readonly entryGlows: { glow: THREE.MeshBasicMaterial; colour: Entry['colour'] }[] = []
+  private readonly entryGlows: EntryGlow[] = []
+  /** How much brighter than its colour an entry gate is while the piece is closed. */
+  private gateGlow = 1
   private readonly plugs: THREE.MeshStandardMaterial[] = []
   private readonly exitGlows: THREE.MeshBasicMaterial[] = []
   private readonly fading: Fading[] = []
@@ -146,7 +155,7 @@ export class Piece {
   private addEntryGates(foot: number, entries: readonly Entry[]): void {
     for (const { direction, colour } of entries) {
       const glow = new THREE.MeshBasicMaterial()
-      this.entryGlows.push({ glow, colour })
+      this.entryGlows.push({ material: glow, channel: colour, shade: new THREE.Color() })
       this.fade(glow)
       const plug = new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.6 })
       this.plugs.push(plug)
@@ -195,9 +204,9 @@ export class Piece {
     }
     for (const { material } of this.seams)
       material.color.set(look.seam.colour).multiplyScalar(look.seam.intensity)
-    // Each gate glows in the colour of its channel.
-    for (const { glow, colour } of this.entryGlows)
-      glow.color.set(look.carried[colour]).multiplyScalar(look.gateGlow)
+    // Each gate has the colour of its channel.
+    for (const { channel, shade } of this.entryGlows) shade.set(look.carried[channel])
+    this.gateGlow = look.gateGlow
     for (const plug of this.plugs) plug.color.set(look.gatePlug)
     const { exit } = this.shape
     if (exit !== null) {
@@ -224,13 +233,16 @@ export class Piece {
 
   /**
    * Slides the slices apart, from 0 (closed) to 1 (open). The seams are also as strong as the piece is
-   * visible, so this comes after {@link setOpacity}.
+   * visible, so this comes after {@link setOpacity}. An entry gate stops glowing on the way: the first
+   * plate stands right above it, and nothing glows over text (design 12.1).
    */
   setOpenness(openness: number): void {
     this.slices.forEach((slice, i) => {
       slice.position.y = sliceLift(this.shape, i, openness)
       slice.rotation.y = i * SLICE_TURN * openness
     })
+    for (const { material, shade } of this.entryGlows)
+      material.color.copy(shade).multiplyScalar(between(this.gateGlow, 1, openness))
     for (const face of this.cutFaces)
       face.emissiveIntensity = between(CUT_GLOW.closed, CUT_GLOW.open, openness)
     this.seams.forEach((seam, i) => {

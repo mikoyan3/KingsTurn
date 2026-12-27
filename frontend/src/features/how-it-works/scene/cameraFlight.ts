@@ -106,22 +106,23 @@ interface Flight extends Tween<Framing> {
 
 /** The legs of a height that goes ahead: straight to the end, or first over something taller. */
 function legsOf({
-  whole,
+  sideways,
   over,
   clock,
   ahead,
 }: {
-  whole: Tween<Framing>
+  /** The way of everything but the height. */
+  sideways: Tween<Framing>
   over: Framing | null
   clock: number
   ahead: Span
 }): Flight['heights'] {
-  const first = { ...whole, start: clock + ahead.delay, duration: ahead.duration }
+  const first = { ...sideways, start: clock + ahead.delay, duration: ahead.duration }
   if (over === null) return [first]
   const start = ends(first)
   return [
     { ...first, to: over },
-    { from: over, to: whole.to, start, duration: ends(whole) - start },
+    { from: over, to: sideways.to, start, duration: ends(sideways) - start },
   ]
 }
 
@@ -195,10 +196,10 @@ export class CameraFlight {
       this.current = from
       const start = clock + delay
       const ahead = TIMES[movement].cameraHeight
-      const whole = { from, to, start, duration }
+      const sideways = { from, to, start, duration }
       this.flight = {
-        ...whole,
-        heights: ahead === undefined ? [whole] : legsOf({ whole, over, clock, ahead }),
+        ...sideways,
+        heights: ahead === undefined ? [sideways] : legsOf({ sideways, over, clock, ahead }),
         lift,
       }
     }

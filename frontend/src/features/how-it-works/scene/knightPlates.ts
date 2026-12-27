@@ -20,7 +20,7 @@ import {
   wrapLines,
   type Pen,
 } from './plateDrawing.ts'
-import { PART_GAP, type PlateScript } from './plateScript.ts'
+import { inOrder, PART_GAP, type PlateScript } from './plateScript.ts'
 import { SANS } from './textures.ts'
 
 type Words = SceneWords['plates']
@@ -60,7 +60,7 @@ export function readablePlate(turn: ExampleTurn, words: Words['readable']): Plat
   return {
     title: words.title,
     note: words.note,
-    parts: draws.map((draw, index) => ({ at: index * PART_GAP, draw })),
+    parts: inOrder(draws),
   }
 }
 
@@ -69,7 +69,7 @@ const PILLS = { y: 176, row: 82, space: 32, faint: 0.45, font: `600 32px ${MONO}
 /** The arrow from the pill down to the box, how far it stays from the pill, and how long it grows. */
 const DOWN = { below: 6, to: 400, at: 2 * PART_GAP, grows: 0.4 }
 const TOOL_BOX = { x: MARGIN.left, y: 420, width: FULL_WIDTH, height: 110 }
-const TOOL = { x: 90, y: 488, corner: 24, space: 30, name: `700 40px ${MONO}` }
+const TOOL = { x: 90, y: 488, meaning: 487, corner: 24, space: 30, name: `700 40px ${MONO}` }
 const TOOL_MEANING = `500 38px ${SANS}`
 
 /** A tool's pill at its place on the plate. */
@@ -168,7 +168,7 @@ export function whichPlate(
           // The pen still has the name's font.
           const after = x + pen.context.measureText(asked).width + TOOL.space
           const meaning = { font: TOOL_MEANING, colour: plate.muted }
-          drawText(pen, words.describe(asked), { x: after, y }, meaning)
+          drawText(pen, words.describe(asked), { x: after, y: TOOL.meaning }, meaning)
         },
       },
       {
@@ -222,7 +222,7 @@ export function factsPlate(
   return {
     title: words.title,
     note: words.note,
-    parts: draws.map((draw, index) => ({ at: index * PART_GAP, draw })),
+    parts: inOrder(draws),
   }
 }
 
@@ -233,7 +233,7 @@ function drawNeverAsked(pen: Pen, { engine, never }: Words['facts']): void {
   const { font, height } = SOURCE
   const alpha = context.globalAlpha
   context.globalAlpha = alpha * NEVER.faint
-  drawPill(pen, engine, place, { font, height, colour: 'none' })
+  drawPill(pen, engine, place, { font, height, state: 'out' })
   context.globalAlpha = alpha
   const right = place.x + pillWidth(context, engine, font)
   const middle = place.y + height / 2

@@ -7,6 +7,9 @@ import type { Crown, Head, PieceShape } from './profiles.ts'
 /** Straight steps of each curve of an outline in full quality. */
 const OUTLINE_STEPS = 24
 
+/** Segments of a ball, around and from top to bottom. */
+const BALL_SEGMENTS = { around: 20, down: 14 }
+
 /** What stands on the top slice of a piece, if anything. */
 export function unturnedParts({ crown, head }: PieceShape, material: THREE.Material): THREE.Mesh[] {
   const parts = [
@@ -22,7 +25,7 @@ function crownBalls(
   { count, ball, radius, y, firstAngle }: Crown,
   material: THREE.Material,
 ): THREE.Mesh[] {
-  const geometry = new THREE.SphereGeometry(ball, 20, 14)
+  const geometry = new THREE.SphereGeometry(ball, BALL_SEGMENTS.around, BALL_SEGMENTS.down)
   return Array.from({ length: count }, (_, k) => {
     const angle = ((firstAngle + (360 * k) / count) * Math.PI) / 180
     const mesh = new THREE.Mesh(geometry, material)

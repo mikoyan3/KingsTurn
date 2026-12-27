@@ -16,11 +16,11 @@ export type Movement =
   | 'close-piece'
   /** Next from a closed piece to its first station. */
   | 'open'
-  /** Next from one station to the next. */
+  /** Next from one station to the next, or within the empty space of steps that are not built yet. */
   | 'station'
   /** Next from step 3.3 to 3.4, at the same station. */
   | 'request'
-  /** Next from the last station to the next piece. */
+  /** Next from the last station to the next piece, or to the empty space. */
   | 'next-piece'
 
 /** Which movement leads from the view the picture was heading to, if any, to the next one. */

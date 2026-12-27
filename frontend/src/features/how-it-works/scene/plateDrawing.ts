@@ -3,7 +3,7 @@
 // reference drawing (docs/thesis/prototypes/how-it-works/reference/plates.mjs). Every place and size is
 // in the pixels of its 1400 × 644 canvas.
 import { BOARD_SIZE, PIECE_GLYPHS, piecesOf } from '@/shared/lib/positionPieces.ts'
-import { BOARD, type Look } from './colours.ts'
+import { BOARD, TICK_LINE, type Look } from './colours.ts'
 import { HEADING, SANS } from './textures.ts'
 
 /** A plate's canvas in full quality. */
@@ -133,10 +133,10 @@ export function drawBox(
   context.stroke()
 }
 
-/**
- * A pill around `text`, blue unless the model plays with it: filled, or an empty dashed one. One of no
- * colour is dashed around its text.
- */
+/** Filled with its text, still empty with a dashed edge, or ruled out: a muted dashed edge around its text. */
+type PillState = 'filled' | 'empty' | 'out'
+
+/** A pill around `text`, blue unless the model plays with it. */
 export function drawPill(
   { context, look }: Pen,
   text: string,
@@ -144,28 +144,24 @@ export function drawPill(
   {
     font,
     height,
-    isEmpty = false,
+    state = 'filled',
     colour = 'blue',
-  }: { font: string; height: number; isEmpty?: boolean; colour?: keyof Look['chip'] | 'none' },
+  }: { font: string; height: number; state?: PillState; colour?: keyof Look['chip'] },
 ): void {
-  const { muted, text: plain } = look.plate
-  const chip = colour === 'none' ? { fill: null, edge: muted, text: plain } : look.chip[colour]
+  const chip = look.chip[colour]
   const width = pillWidth(context, text, font)
   context.beginPath()
   context.roundRect(x, y, width, height, height / 2)
   context.lineWidth = EDGE
-  context.strokeStyle = chip.edge
-  if (isEmpty || chip.fill === null) {
-    context.setLineDash(PILL.dashes)
-    context.stroke()
-    context.setLineDash([])
-  } else {
+  context.strokeStyle = state === 'out' ? look.plate.muted : chip.edge
+  if (state === 'filled') {
     context.fillStyle = chip.fill
     context.fill()
-    context.stroke()
-  }
-  if (isEmpty) return
-  context.fillStyle = chip.text
+  } else context.setLineDash(PILL.dashes)
+  context.stroke()
+  context.setLineDash([])
+  if (state === 'empty') return
+  context.fillStyle = state === 'out' ? look.plate.text : chip.text
   context.textAlign = 'left'
   context.textBaseline = 'middle'
   context.fillText(text, x + PILL.padding, y + height / 2 + 2)
@@ -186,7 +182,6 @@ const TICK = {
     [11, -8],
   ],
 } as const
-const TICK_COLOUR = '#ffffff'
 
 /** A tick on a green disc around `x`, `y`: this holds. */
 export function drawTick({ context, look }: Pen, { x, y }: Place): void {
@@ -199,7 +194,7 @@ export function drawTick({ context, look }: Pen, { x, y }: Place): void {
   context.lineWidth = TICK.line
   context.lineCap = 'round'
   context.lineJoin = 'miter'
-  context.strokeStyle = TICK_COLOUR
+  context.strokeStyle = TICK_LINE
   context.stroke()
   context.lineCap = 'butt'
 }

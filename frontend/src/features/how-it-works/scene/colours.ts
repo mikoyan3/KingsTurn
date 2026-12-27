@@ -89,6 +89,9 @@ export const BOARD = {
   blackEdge: '#e8ebf7',
 }
 
+/** The line of a tick on its green disc, the same in both themes. */
+export const TICK_LINE = '#ffffff'
+
 export interface ChipLook {
   fill: string
   edge: string
