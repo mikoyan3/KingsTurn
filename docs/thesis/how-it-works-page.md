@@ -414,7 +414,7 @@ only after Next. [C, #295, research design §34.9]
   work in general: KingsTurn cannot see inside.
 - **Changed:** Nothing KingsTurn can read. Inside, every token is now a list of numbers, changed by each layer’s
   weights.
-- **Carries:** The same as step 3.1, with the chips at 45% opacity.
+- **Carries:** The same as step 3.1, with the chips at 65% opacity. [C, #309]
 - **Scene:** Gap 2. The weights station, as in the prototype.
 
 **3.3 Written piece by piece** · `model-writing` · orange · card `writing`
@@ -1379,7 +1379,8 @@ off-white **without any glow**. [O, P]
 | Laptop with integrated graphics, 1366×768 | Lighter | 30 frames per second or more |
 
 The prototype's Queen measured 2.0 to 3.0 ms on the first machine. The second has **never been tried**: a ticket for the
-owner does it (section 20). How #309 measured the first row is in research design §34.23.
+owner does it (section 20). #309 measured the first row (research design §34.23): the
+60 frames per second hold in every step, the 6 ms not while the parts of a plate appear (#416).
 
 ### 14.3 Behaviour under trouble
 
@@ -1614,7 +1615,7 @@ The page grew piece by piece: until #305 a step whose piece was not built showed
   the pieces, from the Pawn to the King.
 - Every button has a visible focus outline (the app's) and a target of at least 28×28 px.
 - Text contrast is at least 4.5:1 in both themes, also on glass over a moving picture. The note and the muted lines too.
-  So the panels over the picture are denser than the app's glass: 82% in the light theme, 60% in the dark one. [C, #309,
+  So the panels over the picture are denser than the app's glass: 93% in the light theme, 76% in the dark one. [C, #309,
   research design §34.23]
 - Nothing flashes more than three times per second.
 - At 200% zoom a laptop window is small, so the page is in text-only mode and everything stays readable.

@@ -39,9 +39,17 @@ a panel on the way from one piece to the next, and what a reader sees who does n
 - **The check changed its place.** It began with a local build in Edge, and the owner moved it to the deployed app in
   Chrome. Both had the same commit.
 
-**AI-assisted development notes:** STANDARDS_NOTE
+- **A fix that was half a fix.** The first denser panel was enough for text straight on it, and its test said so. The review against the
+  spec asked about the small names inside a message, which lies on glass of its own, and there it was 3.6:1. The test now covers both.
+- **Smooth and still over the budget.** No frame is late any more, but a plate that is appearing takes 7 to 9 ms a frame where the
+  design allows 6. Two goals in one line of a table can come apart.
 
-**Open questions:** a run with a real screen reader, and the speed on a laptop with integrated graphics (#310).
+**AI-assisted development notes:** `/implement` with `tdd`, the project's `kingsturn-ui` skill and three reviews. The standards review found one
+MUST rule arguably broken (TEST-2: a test looks at the option a canvas is asked for, because jsdom draws nothing and no other test could see it;
+kept). It also found the contrast formula written twice, now shared. The spec review found the half fix above and an old number in the design.
+
+**Open questions:** a run with a real screen reader, the speed on a laptop with integrated graphics (#310), and the cost of a plate that is
+appearing (#416).
 
 ---
 

@@ -2908,8 +2908,9 @@ were counted.
 **Decision:**
 
 - **The panels over the picture are denser.** The app's glass was measured over still glows. Here a black piece passes behind it,
-  and the contrast of the note fell to 2.8:1. At 82% in the light theme and 60% in the dark one, text holds 4.5:1 over the
-  worst place found, and the picture still shows through. A test computes this from the tokens.
+  and the contrast of the note fell to 2.8:1. At 93% in the light theme and 76% in the dark one, text holds 4.5:1 over the
+  worst place found. The first choice, 82% and 60%, was enough for text straight on the panel, but not for the small coloured names
+  of the roles inside a message, whose own glass lightens the dark panel further. A test computes both from the tokens.
 - **The line of keys under the transport stands on glass too.** Straight on the picture, it had a contrast of 1:1 where a black
   piece reached the bottom of the window.
 - **"Dimmed" has a limit.** The tokens of step 3.2 are the ones of 3.1, shown fainter because nobody reads them any more. At
@@ -2925,8 +2926,18 @@ number says that somebody else cannot.
 frame (it halves the work and leaves each drawing as slow as it was); moving the pieces away from the panels (design 10.1 already
 gives them all the room there is).
 
-**Known limits:** the picture was timed while other programs ran. The check with a real screen reader and the integrated graphics card are the
-owner's (#310).
+**Speed, in numbers:** the deployed page in Chrome on the owner's GTX 1650 SUPER, 1920 × 919, full quality, nothing else running, the canvas
+changed as above. All 30 steps after the first ran at 60 frames per second, and none of about 7,200 frames was late. The JavaScript of a frame
+took 1.2 to 1.6 ms at the median without a plate, and 7 to 9 ms while the parts of a plate appear, which is over the 6 ms of design 14.2.
+At 60 frames per second a frame has 16.7 ms, so nobody sees it; #416 looks into it.
+
+**Flashes, in numbers:** they were counted at 1920 × 919 in the dark theme on every frame of all 30 step changes and of the way to the view of
+all six: at most 17 of the 160 tiles in a block of a third of the window flashed more than three times in a second, and WCAG 2.3.1 allows a quarter,
+40.
+
+**Known limits:** the canvas fix was timed by changing the option in the deployed page, not in a deployment of its own. Of what a screen
+reader gets, only the names, the roles and the order were checked. Hearing the page is the owner's part, on the pull request of #309, and so
+is a laptop with integrated graphics (#310).
 
 ## 35. How Claude Code builds a ticket
 

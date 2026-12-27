@@ -51,6 +51,15 @@ describe('the picture', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'How it works' })).toBeInTheDocument()
   })
 
+  it('leaves the app’s header in the document (design 19.1)', async () => {
+    setWindowSize(LARGE.width, LARGE.height)
+    const fake = fakeFactory()
+    renderAt('/how-it-works')
+
+    await scenesAtWork(fake, 1)
+    expect(screen.getByRole('banner')).toBeInTheDocument()
+  })
+
   it('is loaded only once the words are on screen', async () => {
     setWindowSize(LARGE.width, LARGE.height)
     let resolve: (create: CreateScene) => void = () => {}
@@ -246,21 +255,7 @@ describe('the label beside a closed piece', () => {
     expect(label).toHaveFocus()
   })
 
-  it('comes after the panel and before the transport in the tab order (design 18)', async () => {
-    setWindowSize(LARGE.width, LARGE.height)
-    const fake = fakeFactory()
-    const user = userEvent.setup()
-    renderAt('/how-it-works/model-arrive')
-
-    await scenesAtWork(fake, 1)
-    screen.getByRole('button', { name: UI.panel.about }).focus()
-    await user.tab()
-    expect(screen.getByRole('button', { name: QUEEN })).toHaveFocus()
-    await user.tab()
-    expect(screen.getByRole('button', { name: /^Previous/ })).toHaveFocus()
-  })
-
-  it('comes before the transport, an open card and the settings in the tab order (design 18)', async () => {
+  it('comes after the panel and before the transport, an open card and the settings in the tab order (design 18)', async () => {
     setWindowSize(LARGE.width, LARGE.height)
     const fake = fakeFactory()
     const user = userEvent.setup()
@@ -268,9 +263,11 @@ describe('the label beside a closed piece', () => {
     await scenesAtWork(fake, 1)
     await user.click(screen.getByRole('button', { name: UI.panel.about }))
 
-    screen.getByRole('button', { name: QUEEN }).focus()
+    screen.getByRole('button', { name: UI.panel.about }).focus()
     const reached: (string | null)[] = []
-    for (const last = UI.settings.motionOn; !reached.at(-1)?.includes(last);) {
+    // Ten controls and the six bars of the map.
+    const STOPS = 16
+    while (reached.length < STOPS) {
       await user.tab()
       reached.push(
         document.activeElement?.getAttribute('aria-label') ??
@@ -279,7 +276,9 @@ describe('the label beside a closed piece', () => {
       )
     }
 
-    expect(reached.filter((name) => name !== null && !/steps/.test(name))).toEqual([
+    // The bars, "Pawn: the position, steps 1.0 to 1.3", have tests of their own.
+    expect(reached.filter((name) => name === null || !/steps/.test(name))).toEqual([
+      QUEEN,
       UI.controls.previous,
       UI.controls.next,
       UI.controls.lookInside,
