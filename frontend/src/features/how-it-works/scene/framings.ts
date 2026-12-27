@@ -97,6 +97,15 @@ export const FRAMINGS = {
     const view = { box: { width: 6.4, height: 4.6 }, azimuth: 0.42, polar: 1.45 }
     return atQueenGap(2, { x: 0, y: 0.9, z: 0 }, view)
   },
+  /** Steps 4.4 to 4.7: the Queen and the Knight side by side, both closed. */
+  pair(): Framing {
+    return {
+      target: { x: 0, y: 3.4, z: 0 },
+      box: { width: 9.6, height: 8.6 },
+      azimuth: 0,
+      polar: 1.48,
+    }
+  },
   /** "Look inside": the whole opened piece, seen a little from above. */
   inside(whole: WholeId): Framing {
     const { x, z, height } = PLACES[whole]

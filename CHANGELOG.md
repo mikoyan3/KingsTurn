@@ -7,6 +7,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- The round trip in the "How it works" picture (#303, design 4.5, 6.5, 9, 10.2, 11.3, research design §34.17): in steps 4.4
+  to 4.7 the Queen and the Knight stand side by side, and the point goes back and forth between them through an orange and
+  a blue channel. The seams of a piece light up one after another as the point passes. A click on either channel opens the
+  card "Ask, answer, ask again", and a label under each foot names the piece.
+
 - The Knight in the "How it works" picture (#302, design 6.5, 8, 11.3, 12.3, research design §34.16): the model's answer
   travels through an orange channel from the Queen to him. Inside, three plates show the request being read, matched to a
   tool, and answered from the rules of chess and this game, where the point turns from orange to blue. A click on his head

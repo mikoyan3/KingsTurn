@@ -22,6 +22,10 @@ export type Movement =
   | 'request'
   /** Next from the last station to the next piece, or to the empty space. */
   | 'next-piece'
+  /** Next to the pair of the round trip: from the Knight's last station, or from inside him. */
+  | 'to-pair'
+  /** Next within the round trip, where both pieces stay closed. */
+  | 'round-trip'
 
 /** Which movement leads from the view the picture was heading to, if any, to the next one. */
 export function movementOf(from: SceneView | null, to: SceneView, how: How): Movement {
@@ -42,6 +46,7 @@ function travelOf(from: SceneView, to: SceneView): Movement {
   const before = restingOf(from)
   const after = restingOf(to)
   if (before.whole !== after.whole) return 'next-piece'
+  if (after.roundTrip) return before.roundTrip && !before.open ? 'round-trip' : 'to-pair'
   if (to.step === 'model-request') return 'request'
   return after.open && !before.open ? 'open' : 'station'
 }
@@ -88,6 +93,8 @@ const CLOSING: Span = { delay: 0, duration: 1.6 }
 /** The point goes up to the top of the old piece. */
 const TO_THE_TOP: Span = { delay: 0.4, duration: 0.9 }
 const AT_THE_TOP = TO_THE_TOP.delay + TO_THE_TOP.duration
+/** In the round trip it goes up through the whole closed piece. */
+const THROUGH_CLOSED: Span = { delay: 0.2, duration: 1.4 }
 /** The camera sets off to the side. */
 const FLIES_FROM = 0.8
 /** The point is at the gate of the next piece: the old one goes, and what is at rest comes. */
@@ -133,6 +140,14 @@ const TRAVELLING = {
   // It comes with the piece it waits at.
   pointIn: { delay: 1, duration: PIECE_FADE },
   pointOut: { delay: 0, duration: POINT_FADE },
+}
+
+/** To another piece, whatever the camera does: the old one closes, and the point goes up to its top. */
+const CROSSING = {
+  ...TRAVELLING,
+  slices: CLOSING,
+  stationOut: { delay: 0, duration: 0.5 },
+  point: TO_THE_TOP,
 }
 
 export const TIMES: Readonly<Record<Movement, Times>> = {
@@ -185,19 +200,45 @@ export const TIMES: Readonly<Record<Movement, Times>> = {
     point: { delay: 0.9, duration: 1.8 },
   },
   'next-piece': {
-    ...TRAVELLING,
+    ...CROSSING,
     camera: { delay: FLIES_FROM, duration: ARRIVED + PIECE_FADE - FLIES_FROM },
     // The top of the old piece comes down with its slices, up to 8 units: the camera goes along, or the
     // reader would look at an empty sky.
     cameraHeight: CLOSING,
-    slices: CLOSING,
-    stationOut: { delay: 0, duration: 0.5 },
-    point: TO_THE_TOP,
+  },
+  'to-pair': {
+    ...CROSSING,
+    camera: { delay: 0.4, duration: 2.4 },
+    pieceIn: { delay: 0.6, duration: PIECE_FADE },
+  },
+  'round-trip': {
+    ...TRAVELLING,
+    // It stays where it is, and only straightens after a drag.
+    camera: { delay: 0, duration: 2.3 },
+    point: THROUGH_CLOSED,
+    // Out of sight inside the piece, once its trail has left the gate.
+    colour: { delay: 1.05, duration: 0.15 },
   },
 }
 
-/** On Next to another piece the point goes on from the top, through the channel (design 11.3). */
-export const POINT_CROSSING: Span = { delay: AT_THE_TOP, duration: ARRIVED - AT_THE_TOP }
+/** When the point goes on from the top of a piece through the channel, or `null` where it does not (design 11.3). */
+export function crossingOf(movement: Movement): Span | null {
+  switch (movement) {
+    case 'next-piece':
+    case 'to-pair':
+      return { delay: AT_THE_TOP, duration: ARRIVED - AT_THE_TOP }
+    case 'round-trip':
+      return { delay: THROUGH_CLOSED.delay + THROUGH_CLOSED.duration, duration: 2 }
+    case 'jump':
+    case 'settle':
+    case 'look-inside':
+    case 'close-piece':
+    case 'open':
+    case 'station':
+    case 'request':
+      return null
+  }
+}
 
 /** The Queen's own animations on the way to their station: the prototype's times (design 11.3). */
 export const STATION_WORK: Readonly<Record<QueenStationId, Span>> = {
@@ -226,6 +267,8 @@ export function travels(movement: Movement): boolean {
     case 'station':
     case 'request':
     case 'next-piece':
+    case 'to-pair':
+    case 'round-trip':
       return true
     case 'jump':
     case 'settle':

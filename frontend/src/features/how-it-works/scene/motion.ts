@@ -36,6 +36,11 @@ export function cubicInOut(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - (2 - 2 * t) ** 3 / 2
 }
 
+/** When {@link cubicInOut} is at `eased`: the way back from 0 to 1. */
+export function cubicInOutAt(eased: number): number {
+  return eased < 0.5 ? Math.cbrt(eased / 4) : 1 - Math.cbrt(2 * (1 - eased)) / 2
+}
+
 /** The number the fraction `t` of the way from `from` to `to`. */
 export function between(from: number, to: number, t: number): number {
   return from + (to - from) * t

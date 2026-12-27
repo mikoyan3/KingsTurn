@@ -2704,6 +2704,35 @@ in the pieces and only making them dark (eleven lights in every shader, of which
 **Rejected:** a longer rise half-way for every flight (the two crossings that already work would change too); a lower channel
 (the design fixes its curve); an orange exit (the reader goes back to the Queen first).
 
+### 34.17 The round trip: two pieces, two channels, one point
+
+**Status:** decided on 2026-12-27 while building it (#303). Design 4.5, 9 and 11.3 of
+[`how-it-works-page.md`](how-it-works-page.md) point here.
+
+**Question:** the design fixes when the point passes and that a seam flares for 0.5 seconds. What does a flare look like, and
+what happens to the point when the reader looks inside only one of the two pieces?
+
+**Decision:**
+
+- **A flare rises fast and falls slowly.** The three seams are passed within a quarter of a second, because the point is at
+  its fastest in the middle of the piece. With a slow rise all three seemed to light up together; with 0.1 s up and 0.4 s
+  down the reader sees them run upward. Each seam flares once per step and only on Next, which keeps the page
+  within the three flashes per second of design 18.
+- **In the light theme a flare is thicker, not brighter.** Nothing glows there. The seams at rest are already blue, so the
+  first flare, which is blue too, could not be told by its colour alone. The ring becomes five times as high for a moment.
+- **The point changes colour late.** What comes out of the Queen is not what went in: she read blue text and wrote orange
+  text. The change happens inside her, and only after the trail has left the gate, or the trail outside would change too.
+- **"Look inside" takes the point away with the Queen.** In 4.4 and 4.6 it waits at her gate. She is not drawn while the
+  reader looks into the Knight, and a point beside nothing would have to be explained.
+- **A low window brings the labels closer to the feet.** At 1024 × 640 the 14 px of design 4.5 put the names behind
+  the transport.
+
+**Why:** these four steps carry the main idea of the thesis's Agent loop: the Model asks, a Tool answers, and the Model reads
+everything again. The colours have to say who wrote the text at every moment.
+
+**Rejected:** a slower or even pace through the piece, to spread the flares out (design 11.3 fixes the pace of the point); a
+flare under reduced motion or on Previous, where nothing travels.
+
 ## 35. How Claude Code builds a ticket
 
 **Status:** decided on 2026-12-23 (#317), after an audit of the instructions Claude Code reads in this repository. The

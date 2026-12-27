@@ -37,8 +37,11 @@ export interface Look {
   }
   /** The faces of the cuts, dark with fine, weakly lit rings. */
   cut: { colour: string; roughness: number }
-  /** The thin ring of light in every cut: its colour, times its intensity. */
-  seam: { colour: string; intensity: number }
+  /**
+   * The thin ring of light in every cut: its colour, times its intensity. As the point passes it
+   * flares: so much brighter than the point's colour, and so many times as high.
+   */
+  seam: { colour: string; intensity: number; flare: { glow: number; height: number } }
   /** The colours of what the point carries, for the point, the channels and the gates (design 6). */
   carried: { blue: string; orange: string }
   /** A channel: light in the dark theme, with brighter pulses in it, and ink in the light one. */
@@ -125,7 +128,7 @@ export const LOOKS: Readonly<Record<Theme, Look>> = {
       sheenRoughness: 0.75,
     },
     cut: { colour: '#0b0c11', roughness: 0.5 },
-    seam: { colour: '#d7e0ff', intensity: 2.3 },
+    seam: { colour: '#d7e0ff', intensity: 2.3, flare: { glow: 6, height: 2.6 } },
     carried: { blue: '#6f8cff', orange: '#ff7a1f' },
     channel: { opacity: 0.95, glows: true },
     gateGlow: 4,
@@ -181,7 +184,7 @@ export const LOOKS: Readonly<Record<Theme, Look>> = {
       sheenRoughness: 0.7,
     },
     cut: { colour: '#0e0f13', roughness: 0.48 },
-    seam: { colour: '#4a74ff', intensity: 1.15 },
+    seam: { colour: '#4a74ff', intensity: 1.15, flare: { glow: 1.5, height: 5 } },
     carried: { blue: '#2f55d4', orange: '#c4540f' },
     channel: { opacity: 0.55, glows: false },
     gateGlow: 1,

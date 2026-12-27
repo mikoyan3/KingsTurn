@@ -355,7 +355,8 @@ frontend/src/
   `bishopPlates.ts` and `knightPlates.ts` say what is on them. `positionTexts.ts`, outside the scene, writes the moves and the filled turn message for the panel
   and the plates. `queenStations.ts` shows the work in her gaps (#298): two ribbons of token chips
   (`tokenRibbon.ts`) and the weights (`weightsStation.ts`, paced by `weighing.ts`). It counts the tokens written at step 3.3,
-  and the panel writes along. `pointWay.ts` says where the point is and how visible (#299) and `lightPoint.ts` draws it.
+  and the panel writes along. `pointWay.ts` says where the point is and how visible (#299) and `lightPoint.ts` draws it. In the round
+  trip `seamFlares.ts` says which seam lights up as the point passes, when and in what colour (#303).
   `touch.ts` listens to the pointer on the canvas: a drag and the wheel turn and move the camera (`cameraFlight.ts`
   brings it back at the next view), and `picking.ts` finds the part under a click or the pointer, named by its card; the
   page opens that card and shows the tip (`useTip.ts`, `components/Tip.tsx`). `space.ts` is the sky, ground, dust and

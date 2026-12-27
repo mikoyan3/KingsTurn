@@ -229,6 +229,9 @@ switch). The theme has no pill here: it is the app's own switch in the top bar. 
   opens the piece's card.
 - **In the view of all six:** the same words centred under each foot, 14 px below it, at most one sixth of the window wide
   minus 12 px, the name at `clamp(16px, 1.35vw, 21px)`. Pressing one enters that piece.
+- **Under the pair (4.4 to 4.7):** the piece and the whole under the Queen and under the Knight, in the same sizes and
+  places. Pressing one opens that piece's card. In a low window a label comes closer to its foot than 14 px, so that it
+  stays above the transport. [C, #303, research design §34.17]
 - **"Look inside" the Queen** also shows three small pills beside her stations (number and title), as in the prototype. The
   other pieces' plates carry their own titles. Pressing one opens its station's card. All three are fully opaque, and the
   current step's has its edge in the primary colour. [C, #298, research design §34.12]
@@ -1026,6 +1029,9 @@ piece. No light shaft, no stars, no real shadow on the ground (all three were tr
 - Pieces come and go by a plain opacity fade of 0.6 s, channels and plates in 0.4 s.
 - The King's seams are at 15% until the end of step 6.0, in every view. After it they are green.
 
+- "Look inside" in steps 4.4 to 4.7 opens the Knight, and the Queen goes. In 4.4 and 4.6 the point waits at her gate, so it
+  goes and comes back with her. [C, #303, research design §34.17]
+
 ## 10. The camera
 
 Field of view 30°. It always looks at a target point from a distance, an azimuth (around the piece, 0 is the front) and a
@@ -1111,6 +1117,10 @@ Entry gate, up inside the foot to the axis, the middle of each gap from the bott
 - From the Queen to the Knight, who is lower, height and distance go to the Queen's own closed framing first (0 to 1.6), and
   from there to the Knight's (1.6 to 4.0). Straight to his, the point flew out of the window at the top of the channel. The
   row for step 5.0 starts from the pair and keeps its own times. [C, #302, research design §34.16]
+- In 4.5 to 4.7 a flare begins as the point passes the middle of its seam, is brightest after 0.1 and falls until 0.5. Each
+  seam flares once. The point takes its new colour out of sight inside the piece (1.05 to 1.2), once its trail has left the
+  gate. Next from "Look inside" in these steps takes the times of "Into step 4.4", without flares. [C, #303, research design
+  §34.17]
 - Eases: the film ease for opening and camera, cubic in-out for the point, linear for parts.
 - Next from "Look inside" plays the next station from its start: if it was showing, it fades out first (0 to 0.4). In every
   other case a station comes with its work done. [C, #298, research design §34.12]

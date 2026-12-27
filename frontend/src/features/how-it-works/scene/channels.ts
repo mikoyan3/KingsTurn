@@ -1,14 +1,14 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The channels between the pieces (design 8.4, 9), as in the prototype: thin tubes with light running
 // through them in the direction of travel. At a closed piece the one the point came through shows, its
-// first part gone in the dark; on the way to a piece it is there whole.
+// first part gone in the dark; on the way to a piece it is there whole, and so are both of the round trip.
 import * as THREE from 'three'
 import type { CardId } from '../tour.ts'
 import { CHANNEL_IDS, CHANNELS, channelCurve, type ChannelId } from './channelWays.ts'
 import type { Look } from './colours.ts'
 import { drawAlways } from './drawAlways.ts'
-import { fade, LEAST_PRESENCE, MovingNumber } from './motion.ts'
-import { finishesFirst, TIMES, type Movement } from './movement.ts'
+import { fade, LEAST_PRESENCE, MovingNumber, type Span } from './motion.ts'
+import { crossingOf, finishesFirst, TIMES, type Movement } from './movement.ts'
 import { hitMesh } from './picking.ts'
 import { setColour, setNumber } from './uniforms.ts'
 import type { Resting } from './views.ts'
@@ -16,8 +16,10 @@ import type { Resting } from './views.ts'
 const TUBE = { radius: 0.035, along: 260, around: 10 }
 /** The tube is only a few pixels wide: a click this close to its middle counts too. */
 const HIT = { radius: 0.12, along: 60, around: 6 }
-/** Its first part is too faint at rest to be clicked: so many of the {@link HIT} pieces of its way. */
+/** Its first part, unless the channel is whole, is too faint to be clicked: so many of the {@link HIT} pieces of its way. */
 const HIT_FROM = 12
+/** How whole the channel is when its first part can be clicked. */
+const CLICKABLE_FROM = 0.5
 /** Over the piece, under the plates and the point. */
 const RENDER_ORDER = 10
 
@@ -45,15 +47,23 @@ void main() {
   gl_FragColor = vec4(uColour * mix(1.0, 0.6 + 1.6 * pulse, uGlow), alpha);
 }`
 
+const AT_ONCE: Span = { delay: 0, duration: 0 }
+
 /** How visible a channel is, and how much of its first part, both from 0 to 1. */
 interface ChannelState {
   presence: number
   wholeness: number
 }
 
+/** A tube around a line that can be hit, wider than the channel. */
+function hitTube(line: THREE.Vector3[]): THREE.Mesh {
+  const curve = new THREE.CatmullRomCurve3(line)
+  return hitMesh(new THREE.TubeGeometry(curve, HIT.along, HIT.radius, HIT.around))
+}
+
 class Channel {
-  /** What a click on the channel hits. */
-  readonly hit: THREE.Mesh
+  /** What a click on the channel hits: its first part, only while the channel is whole, and the rest. */
+  readonly hits: { first: THREE.Mesh; rest: THREE.Mesh }
   readonly group = new THREE.Group()
   readonly presence = new MovingNumber(0)
   readonly wholeness = new MovingNumber(0)
@@ -82,9 +92,12 @@ class Channel {
     )
     this.tube.renderOrder = RENDER_ORDER
     drawAlways(this.tube)
-    const seen = new THREE.CatmullRomCurve3(curve.getSpacedPoints(HIT.along).slice(HIT_FROM))
-    this.hit = hitMesh(new THREE.TubeGeometry(seen, HIT.along, HIT.radius, HIT.around))
-    this.group.add(this.tube, this.hit)
+    const line = curve.getSpacedPoints(HIT.along)
+    this.hits = {
+      first: hitTube(line.slice(0, HIT_FROM + 1)),
+      rest: hitTube(line.slice(HIT_FROM)),
+    }
+    this.group.add(this.tube, this.hits.first, this.hits.rest)
     this.group.visible = false
   }
 
@@ -103,6 +116,7 @@ class Channel {
 
   draw({ presence, wholeness }: ChannelState, seconds: number): void {
     this.group.visible = presence > LEAST_PRESENCE
+    this.hits.first.visible = wholeness > CLICKABLE_FROM
     const { uniforms } = this.tube.material
     setNumber(uniforms.uOpacity, this.opacity * presence)
     setNumber(uniforms.uWholeness, wholeness)
@@ -115,16 +129,25 @@ export class Channels {
     'position-setup': new Channel('position-setup'),
     'setup-model': new Channel('setup-model'),
     'model-tools': new Channel('model-tools'),
+    'tools-model': new Channel('tools-model'),
   }
+  /** The card a click on a channel opens in the view that shows. */
+  private card: CardId = 'channel'
 
   constructor(scene: THREE.Scene, look: Look) {
     for (const [, { group }] of this.all) scene.add(group)
     this.setLook(look)
   }
 
-  /** What a click can hit: every channel opens the card about channels (design 7.2). */
+  /**
+   * What a click can hit: a channel opens the card about channels, or in the round trip the one about it
+   * (design 7.2). It changes with the view.
+   */
   get parts(): (readonly [THREE.Object3D, CardId])[] {
-    return this.all.map(([, { hit }]) => [hit, 'channel'])
+    return this.all.flatMap(([, { hits }]) => [
+      [hits.first, this.card] as const,
+      [hits.rest, this.card] as const,
+    ])
   }
 
   /** When the last movement is over, on the scene's clock; `-Infinity` while none runs. */
@@ -144,15 +167,27 @@ export class Channels {
     return this.channels[id].stateAt(clock)
   }
 
-  /** Shows the channel of a view and hides the others; on the way to its piece it is whole. */
-  show({ channel }: Resting, movement: Movement, clock: number): void {
+  /**
+   * Shows the channels of a view and hides the others. One the point goes through is whole meanwhile;
+   * afterwards it stays whole only in the round trip.
+   */
+  show({ channels, roundTrip }: Resting, movement: Movement, clock: number): void {
     if (finishesFirst(movement)) this.finish()
+    this.card = roundTrip ? 'loop' : 'channel'
     const { channelIn, channelOut, channelStartOut } = TIMES[movement]
-    for (const [id, { presence, wholeness }] of this.all) {
-      fade(presence, id === channel, { clock, comes: channelIn, goes: channelOut })
-      if (movement === 'next-piece' && id === channel)
-        wholeness.move(clock, { to: 1, delay: 0, duration: 0 }, { to: 0, ...channelStartOut })
+    const whole = roundTrip ? 1 : 0
+    for (const id of channels) {
+      const { presence, wholeness } = this.channels[id]
+      if (crossingOf(movement) !== null)
+        wholeness.move(clock, { to: 1, ...AT_ONCE }, { to: whole, ...channelStartOut })
+      else if (wholeness.heading !== whole) {
+        // One that comes has its form from the start; one that is there changes before the reader's eyes.
+        const isThere = presence.at(clock) > LEAST_PRESENCE
+        wholeness.move(clock, { to: whole, ...(isThere ? channelIn : AT_ONCE) })
+      }
     }
+    for (const [id, { presence }] of this.all)
+      fade(presence, channels.includes(id), { clock, comes: channelIn, goes: channelOut })
   }
 
   /** Every movement under way is at its end at once. */

@@ -11,6 +11,7 @@ import { fade, filmEase, MovingNumber } from './motion.ts'
 import { finishesFirst, TIMES, type Movement } from './movement.ts'
 import { Piece } from './piece.ts'
 import { SHAPES, type PieceShape } from './profiles.ts'
+import { SeamFlares } from './seamFlares.ts'
 import type { Resting } from './views.ts'
 
 /** The label of a piece is gone well before the piece is open: at 1 / 1.6 of the opening. */
@@ -38,6 +39,9 @@ interface Standing {
 export class BuiltPieces {
   private readonly pieces = new Map<WholeId, Built>()
   private readonly gapLights: GapLights
+  private readonly flares = new SeamFlares()
+  /** Whether the labels now on the page are those under the feet of the pair (design 4.5). */
+  private labelsUnderFeet = false
   /** The light in the gaps, from blue (0) to orange (1): the colour of the step (design 8.3). */
   private readonly colour = new MovingNumber(0)
   private readonly blue = new THREE.Color()
@@ -91,7 +95,7 @@ export class BuiltPieces {
 
   /** When the last movement is over, on the scene's clock; `-Infinity` while none runs. */
   get ends(): number {
-    return Math.max(...this.moving.map((number) => number.ends))
+    return Math.max(this.flares.ends, ...this.moving.map((number) => number.ends))
   }
 
   setLook(look: Look): void {
@@ -101,20 +105,27 @@ export class BuiltPieces {
   }
 
   /**
-   * At rest only the piece of the view is drawn, closed or open; the others fade away or stay away
+   * At rest only the pieces of the view are drawn, closed or open; the others fade away or stay away
    * (design 9), and close as they go. A movement still under way jumps to its end before Next starts the
    * following one, and before a view that is shown at once (design 5, 11.3); Previous, the map and
    * "Look inside" ease on from where things are.
    */
-  show({ whole, open, colour }: Resting, movement: Movement, clock: number): void {
+  show(resting: Resting, movement: Movement, clock: number): void {
+    const { pieces, open, colour, roundTrip } = resting
     if (finishesFirst(movement)) this.finish()
+    this.flares.show(resting, movement, clock)
     const times = TIMES[movement]
+    // The page swaps the label beside a piece for those under the feet: the new ones begin hidden.
+    const swapsLabels = roundTrip !== this.labelsUnderFeet
+    this.labelsUnderFeet = roundTrip
     for (const [id, { opacity, openness, label }] of this.pieces) {
-      fade(opacity, id === whole, { clock, comes: times.pieceIn, goes: times.pieceOut })
-      // A label stands only beside a closed piece (design 9).
-      const isLabelled = id === whole && !open
+      const isShown = pieces.includes(id)
+      fade(opacity, isShown, { clock, comes: times.pieceIn, goes: times.pieceOut })
+      // Only a closed piece has a label (design 9).
+      const isLabelled = isShown && !open
+      if (swapsLabels) label.move(clock, { to: 0, delay: 0, duration: 0 })
       fade(label, isLabelled, { clock, comes: times.labelIn, goes: times.labelOut })
-      const apart = id === whole && open ? 1 : 0
+      const apart = isShown && open ? 1 : 0
       if (openness.heading !== apart) openness.move(clock, { to: apart, ...times.slices })
     }
     const orange = colour === 'orange' ? 1 : 0
@@ -123,6 +134,7 @@ export class BuiltPieces {
 
   /** Every movement under way is at its end at once. */
   finish(): void {
+    this.flares.finish()
     for (const number of this.moving) number.finish()
   }
 
@@ -160,6 +172,7 @@ export class BuiltPieces {
       const now = { shape, x, z, opacity: opacity.at(clock), openness: openness.at(clock) }
       piece.setOpacity(now.opacity)
       piece.setOpenness(now.openness)
+      piece.setFlares(shape.cuts.map((_, seam) => this.flares.at(whole, seam, clock)))
       return now
     })
     const [brightest] = all.toSorted((one, other) => gapGlow(other) - gapGlow(one))

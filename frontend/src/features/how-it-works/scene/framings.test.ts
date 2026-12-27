@@ -151,6 +151,17 @@ describe('the framings of the opened Knight', () => {
   })
 })
 
+describe('the framing of the pair', () => {
+  it('looks straight at the middle between the Queen and the Knight (design 10.2)', () => {
+    expect(FRAMINGS.pair()).toEqual({
+      target: { x: 0, y: 3.4, z: 0 },
+      box: { width: 9.6, height: 8.6 },
+      azimuth: 0,
+      polar: 1.48,
+    })
+  })
+})
+
 describe('the free area', () => {
   it('is the window minus the panel, the top bar and the transport (design 10.1)', () => {
     // At 1440 wide the panel is min(420, 31vw) = 420px.

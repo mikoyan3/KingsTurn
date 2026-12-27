@@ -281,6 +281,15 @@ const KNIGHT_STEPS = [
   { id: 'tools-facts', n: '4.3' },
 ]
 
+/** From the Knight's last station to the pair, and back and forth between the two (design 6.5, #303). */
+const ROUND_TRIP_STEPS = [
+  { id: 'tools-facts', n: '4.3' },
+  { id: 'tools-answer', n: '4.4' },
+  { id: 'tools-again', n: '4.5' },
+  { id: 'tools-try', n: '4.6' },
+  { id: 'tools-decision', n: '4.7' },
+]
+
 /** Waits until the page shows step `n` and its picture rests. */
 async function restsAt(page: Page, n: string): Promise<void> {
   await expect(page.getByRole('heading', { level: 2, name: new RegExp(`^${n} `) })).toBeVisible()
@@ -292,6 +301,7 @@ for (const { piece, all } of [
   { piece: 'Bishop', all: BISHOP_STEPS },
   { piece: 'Queen', all: QUEEN_STEPS },
   { piece: 'Knight', all: KNIGHT_STEPS },
+  { piece: 'round trip', all: ROUND_TRIP_STEPS },
 ]) {
   for (const { direction, button, steps } of [
     { direction: 'forwards', button: /^Next/, steps: all },
@@ -615,24 +625,80 @@ for (const { from, n, place, where } of [
   })
 }
 
-// The round trip of steps 4.4 to 4.7 comes with its own ticket (#303), the Rook and the King with theirs.
-for (const { id, n, label } of [
-  { id: 'tools-answer', n: '4.4', label: /^Knight The tools/ },
-  { id: 'rules-arrive', n: '5.0', label: /^Rook The rules and the record/ },
+// The round trip between the Queen and the Knight (design 4.5, 6.5, 7.2, 9, #303).
+
+for (const { which, place } of [
+  { which: 'orange', place: { x: 984, y: 480 } },
+  { which: 'blue', place: { x: 919, y: 540 } },
+  // Near its start, which is out of sight at a closed piece and whole here.
+  { which: 'orange', place: { x: 860, y: 153 } },
 ]) {
-  test(`step ${n}, whose picture is not built, shows the empty space without a label`, async ({
+  test(`a click on the ${which} channel at ${String(place.x)}, ${String(place.y)} opens the card about the loop`, async ({
     page,
   }) => {
     const errors = errorsOf(page)
-    await page.setViewportSize({ width: 1440, height: 900 })
-    await page.goto(`/how-it-works/${id}`)
-    await restsAt(page, n)
+    await openStill(page, 'tools-again', '4.5')
 
-    await expect(page.getByRole('button', { name: label })).toBeHidden()
-    await expect(page.getByRole('button', { name: QUEEN_LABEL })).toHaveCount(0)
+    await page.mouse.click(place.x, place.y)
+
+    await expect(page.getByRole('dialog', { name: 'Ask, answer, ask again' })).toBeVisible()
     expect(errors).toEqual([])
   })
 }
+
+for (const { width, height } of [{ width: 1440, height: 900 }, SMALLEST]) {
+  test(`the labels of the pair stand above the transport at ${String(width)} × ${String(height)}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height })
+    await page.goto('/how-it-works/tools-answer')
+    await restsAt(page, '4.4')
+    const transport = await page.getByRole('button', { name: /^Next/ }).locator('..').boundingBox()
+    if (transport === null) throw new Error('The transport has no box')
+
+    for (const name of ['Queen The model', 'Knight The tools']) {
+      const label = page.getByRole('button', { name, exact: true })
+      await expect(label).toBeVisible()
+      const box = await label.boundingBox()
+      if (box === null) throw new Error('A label has no box')
+      expect(box.y + box.height).toBeLessThanOrEqual(transport.y)
+    }
+  })
+}
+
+test('"Look inside" at the pair opens the Knight and goes back to the pair', async ({ page }) => {
+  test.slow()
+  const errors = errorsOf(page)
+  await page.setViewportSize(SMALLEST)
+  await page.goto('/how-it-works/tools-answer')
+  await restsAt(page, '4.4')
+  const queen = page.getByRole('button', { name: 'Queen The model', exact: true })
+
+  await page.getByRole('button', { name: 'Look inside' }).click()
+  await expect(page.getByRole('button', { name: 'Close the piece' })).toBeVisible()
+  await restsAt(page, '4.4')
+  await expect(queen).toBeHidden()
+
+  await page.getByRole('button', { name: 'Close the piece' }).click()
+  await expect(page.getByRole('button', { name: 'Look inside' })).toBeVisible()
+  await restsAt(page, '4.4')
+  await expect(queen).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+// The Rook and the King come with their own tickets.
+test('step 5.0, whose picture is not built, shows the empty space without a label', async ({
+  page,
+}) => {
+  const errors = errorsOf(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/how-it-works/rules-arrive')
+  await restsAt(page, '5.0')
+
+  await expect(page.getByRole('button', { name: /^Rook The rules and the record/ })).toBeHidden()
+  await expect(page.getByRole('button', { name: QUEEN_LABEL })).toHaveCount(0)
+  expect(errors).toEqual([])
+})
 
 // The step panel is at most 100vh − 188px high (design 4). In a short window its parts do not fit
 // even with the carried block at its least height; they then scroll above the note, and nothing is

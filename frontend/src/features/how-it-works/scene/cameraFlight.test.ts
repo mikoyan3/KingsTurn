@@ -9,7 +9,7 @@ import type { WholeId } from '../tour.ts'
 import { CameraFlight } from './cameraFlight.ts'
 import { FRAMINGS } from './framings.ts'
 import { filmEase, MovingNumber } from './motion.ts'
-import { TIMES } from './movement.ts'
+import { movementOf, TIMES } from './movement.ts'
 import { PointWay } from './pointWay.ts'
 import { restingOf } from './views.ts'
 
@@ -275,6 +275,7 @@ describe('the camera on the way to the next piece', () => {
     ['position-message', 'setup-arrive'],
     ['setup-prompt', 'model-arrive'],
     ['model-request', 'tools-arrive'],
+    ['tools-facts', 'tools-answer'],
   ] as const)('keeps the point in sight all the way from %s to %s', (from, to) => {
     const first = restingOf({ step: from, mode: 'step' })
     const next = restingOf({ step: to, mode: 'step' })
@@ -282,10 +283,11 @@ describe('the camera on the way to the next piece', () => {
     const way = new PointWay()
     way.show(first, 'jump', 0)
     frameAt(flight, 0)
-    flight.flyTo(next.framing, 'next-piece', 0, next.over)
-    way.show(next, 'next-piece', 0)
+    const movement = movementOf({ step: from, mode: 'step' }, { step: to, mode: 'step' }, 'travel')
+    flight.flyTo(next.framing, movement, 0, next.over)
+    way.show(next, movement, 0)
     const closing = new MovingNumber(1, filmEase)
-    closing.move(0, { to: 0, ...TIMES['next-piece'].slices })
+    closing.move(0, { to: 0, ...TIMES[movement].slices })
     /** The old piece closes; the next one is closed. */
     const opennessAt = (clock: number, whole: WholeId) =>
       whole === first.whole ? closing.at(clock) : 0
