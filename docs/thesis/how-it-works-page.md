@@ -1125,13 +1125,14 @@ weights station. The moves of step 6.0 are all there at once.
 
 Every station except the Queen's three is one **plate**: a flat panel that stands 2.1 in front of the piece's axis, in the
 middle of its gap, facing the front. It is 3.8 × 1.748 units, drawn on a canvas of 1400 × 644 px. The reference drawing fixes
-every position, size and colour; `reference/pictures/plates-dark.webp` and `plates-light.webp` show the result.
+every position, size and colour, except where a line below says otherwise; `reference/pictures/plates-dark.webp` and `plates-light.webp` show the result.
 
 - **Frame:** rounded (40 px), solid fill, a 3 px edge. Title at (56, 92), Bricolage 700, 60 px. Note under it at (56, 140),
   34 px, muted. A foot line, where there is one, at (56, 606), 32 px, muted.
-- **Real texts** are monospace, everything else Hanken Grotesk. The two long texts on `instructions` and `asking` are Hanken
-  Grotesk too, as in the reference drawing: they are read as sentences. [C, #301, research design §34.15] Nothing on a canvas is smaller than **26 px** (27 px for the
-  FEN inside its box); at the smallest window that is 11 px on screen, and the panel always has the same text.
+- **Real texts** are monospace, everything else Hanken Grotesk. The reference drawing sets the two long texts on
+  `instructions` and `asking` in Hanken Grotesk; there this rule wins, and `asking` is 28 px instead of 32 to fit. [C, #405,
+  research design §34.15] Nothing on a canvas is smaller than **26 px** (27 px for the FEN inside its box); at the smallest
+  window that is 11 px on screen, and the panel always has the same text.
 - Text on a plate is plain and never glows.
 - Plates are drawn again when the theme changes and once when the fonts are ready. Each is also drawn once while the scene
   loads, so that the first one does not hold up the camera on its way to it. [C, #300, research design §34.14]

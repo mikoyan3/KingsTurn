@@ -1,8 +1,8 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The Bishop's four plates (design 12.3): the instructions, how to ask for a tool, the tools on offer
 // and the one prompt they become, each as its parts in the order they appear. Places and sizes are the
-// reference drawing's (docs/thesis/prototypes/how-it-works/reference/plates.mjs), the real texts and
-// the counts come from the facts.
+// reference drawing's (docs/thesis/prototypes/how-it-works/reference/plates.mjs) except where a constant
+// says otherwise, the real texts and the counts come from the facts.
 import { SUBMIT_MOVE } from '@/shared/lib/toolNames.ts'
 import type { ExampleTokens, ExampleTurn } from '../facts'
 import type { SceneWords } from '../sceneContract.ts'
@@ -27,7 +27,7 @@ type Words = SceneWords['plates']
 const FULL_WIDTH = MARGIN.right - MARGIN.left
 
 /** Large, as it is the whole plate. */
-const INSTRUCTIONS = { y: 250, line: 72, font: `600 50px ${SANS}` }
+const INSTRUCTIONS = { y: 250, line: 72, font: `600 50px ${MONO}` }
 
 export function instructionsPlate(
   { instructions }: Setup,
@@ -53,8 +53,9 @@ export function instructionsPlate(
   }
 }
 
-/** The text about asking: how it stands around its example, and the example's box. */
-const ASKING = { y: 208, line: 44, font: `500 32px ${SANS}` }
+/** The text about asking: how it stands around its example, and the example's box. Smaller than the
+ * reference drawing's, because monospace letters are wider and the plate has to hold it all. */
+const ASKING = { y: 208, line: 44, font: `500 28px ${MONO}` }
 const EXAMPLE = { font: `600 31px ${MONO}`, inset: 28, line: 40, height: 140, corner: 20 }
 /** From the line after the first text: up to the box, down to its first line and to the second text. */
 const EXAMPLE_DROP = { box: -22, text: 20, after: 162 }

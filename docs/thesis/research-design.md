@@ -2660,8 +2660,10 @@ gives its times as starting values. Do they work on screen, and what do two visi
   so a piece that brings its own lights stops the picture when it appears. Two pieces are never open and visible at once.
 - **Pieces and channels are drawn once while the scene loads,** like the plates (§34.14). Without it the first crossing stood
   still for 847 ms and 219 ms on the owner's machine; now its longest frame is 20 ms.
-- **The texts on the plates `instructions` and `asking` are in the app's font.** Design 12.1 says that real texts are
-  monospace, but its own reference drawing sets these two in Hanken Grotesk. The ticket asks for the look of the drawing.
+- **The texts on the plates `instructions` and `asking` are monospace** (#405). Design 12.1 says so for every real text, but
+  its own reference drawing sets these two in Hanken Grotesk, and #301 followed the drawing. The owner chose the rule: one
+  font marks the words the model really reads, on every plate and in the panel beside it. Monospace letters are wider, so
+  `asking` went from 32 to 28 px.
 
 **Why:** the reader follows one point through the whole story, so it must never leave their sight, least of all where one
 piece hands over to the next.

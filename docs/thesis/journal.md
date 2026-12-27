@@ -19,6 +19,25 @@ rules the standards review found broken.
 
 ---
 
+## 2026-12-27 — The Bishop's long texts in monospace (#405)
+
+**Built:** the real texts on the plates "Instructions" and "How to ask for a tool" are monospace, like every other real text.
+The three browser test jobs are now required checks on `main`.
+
+**Why this way:** the design contradicted its own drawing. #301 followed the drawing and asked; the owner chose the rule
+(research design §34.15).
+
+**Surprises / problems:** the workflow guide listed the browser tests as required, but the ruleset on GitHub never had them,
+so a PR could have been merged with them red. A setting that lives outside the repository can drift from its description
+unnoticed.
+
+**AI-assisted development notes:** the change is judged by eye, in both themes and at 1024×640: no test draws a plate.
+The standards review found one MUST rule broken, GEN-1: the file's opening comment still said that every size is the drawing's.
+
+**Open questions:** none.
+
+---
+
 ## 2026-12-27 — The Bishop, and the first crossings (#301)
 
 **Built:** the point travels from the Pawn to the Bishop and on to the Queen through two blue channels. The old piece closes,
