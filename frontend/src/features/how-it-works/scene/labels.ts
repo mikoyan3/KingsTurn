@@ -7,7 +7,7 @@ import type { Size } from '../fit.ts'
 import { QUEEN_STATION_IDS, type Insets, type QueenStationId } from '../sceneContract.ts'
 import { ROUND_TRIP_PIECES, WHOLE_IDS, type WholeId } from '../tour.ts'
 import { PLACES } from './framings.ts'
-import { builtShape } from './profiles.ts'
+import { SHAPES } from './profiles.ts'
 
 /** Where a piece's label stands: right of its axis as the camera sees it, and above its floor. */
 const WHOLE_LABEL = { right: 2.3, up: 0.9 }
@@ -19,7 +19,7 @@ const STATION_PILL = { right: 3, up: 0.75 }
  */
 const BELOW_FREE_AREA = 12
 /** Both labels of the pair stand below the wider foot, so that they are level. */
-const WIDEST_FOOT = Math.max(...ROUND_TRIP_PIECES.map((whole) => builtShape(whole).foot))
+const WIDEST_FOOT = Math.max(...ROUND_TRIP_PIECES.map((whole) => SHAPES[whole].foot))
 /** The pills come in the last part of the opening. */
 const PILLS_FROM = 0.4
 /** The closest a label comes to the window's edge, in CSS pixels. */
@@ -35,10 +35,10 @@ const LABEL_PRESSABLE = 0.2
 
 /** What the labels need to know of the pieces at this moment. */
 interface PiecesNow {
-  /** How visible a piece is, or `undefined` if it is not built. */
-  opacityOf: (whole: WholeId) => number | undefined
-  /** How visible its label is, or `undefined` if it is not built. */
-  labelOpacityOf: (whole: WholeId) => number | undefined
+  /** How visible a piece is. */
+  opacityOf: (whole: WholeId) => number
+  /** How visible its label is. */
+  labelOpacityOf: (whole: WholeId) => number
   /** How far open it is, from 0 to 1. */
   opennessOf: (whole: WholeId) => number
   /** The height of the middle of a station's gap. */
@@ -68,13 +68,13 @@ function within(value: number, low: number, high: number): number {
   return Math.max(low + LABEL_MARGIN, Math.min(value, high - LABEL_MARGIN))
 }
 
-/** The anchor of a label element, or `undefined` for one whose piece is not built. */
+/** The anchor of a label element, or `undefined` for one that names no piece. */
 function anchorOf({ dataset }: HTMLElement, pieces: PiecesNow): Anchor | undefined {
   const station = QUEEN_STATION_IDS.find((id) => id === dataset.station)
   if (station === undefined) {
     const whole = WHOLE_IDS.find((id) => id === dataset.whole)
-    const opacity = whole === undefined ? undefined : pieces.labelOpacityOf(whole)
-    if (whole === undefined || opacity === undefined) return undefined
+    if (whole === undefined) return undefined
+    const opacity = pieces.labelOpacityOf(whole)
     if (dataset.underFoot !== undefined) {
       const belowTop = ANCHOR_BELOW_TOP.underFoot
       return { whole, y: 0, right: 0, belowTop, underFoot: WIDEST_FOOT, opacity }
@@ -85,7 +85,6 @@ function anchorOf({ dataset }: HTMLElement, pieces: PiecesNow): Anchor | undefin
   }
   const whole = 'model'
   const visible = pieces.opacityOf(whole)
-  if (visible === undefined) return undefined
   const { right, up } = STATION_PILL
   const opacity = (visible * Math.max(0, pieces.opennessOf(whole) - PILLS_FROM)) / (1 - PILLS_FROM)
   const y = pieces.heightOf(station) + up
@@ -113,7 +112,7 @@ export class Labels {
   /**
    * Places each label right of its piece's axis as the camera sees it, never closer than 18px to the
    * window's edge, or centred under its foot. The label of a piece fades as the piece opens, the pills as
-   * it closes; a label of a piece that is not built stays hidden.
+   * it closes.
    */
   place(camera: THREE.Camera, room: Room, pieces: PiecesNow): void {
     this.right.setFromMatrixColumn(camera.matrixWorld, 0)

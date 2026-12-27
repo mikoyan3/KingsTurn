@@ -10,7 +10,8 @@ import { nth } from '@/shared/lib/nth.ts'
 import { Chips } from './Chips.tsx'
 import { COLOUR } from './colours.ts'
 import { classCell, moveCell, positionCells } from './judgedCells.tsx'
-import { cost, JUDGED, secondBest, signed } from './judgement.ts'
+import { cost } from '../judgedMoves.ts'
+import { JUDGED, secondBest, signed } from './judgement.ts'
 import { illegalTries, submittedCall, unreadableRequests } from '../record.ts'
 
 // Longer than a file should be: it is one switch over every card, so that the compiler checks that

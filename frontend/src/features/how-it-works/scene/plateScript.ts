@@ -10,6 +10,8 @@ const PART_FADE = 0.3
 interface PlatePart {
   /** When it comes, in seconds of the plate's clock. */
   at: number
+  /** How long it goes on changing, where the plate has to wait for it: longer than it takes to fade in. */
+  takes?: number
   /** Draws it as it is at `seconds` of the plate's clock. */
   draw: (pen: Pen, seconds: number) => void
 }
@@ -26,9 +28,9 @@ export function inOrder(draws: readonly PlatePart['draw'][]): PlatePart[] {
   return draws.map((draw, index) => ({ at: index * PART_GAP, draw }))
 }
 
-/** How long it takes until the last part is there. */
+/** How long it takes until every part is there. */
 export function lengthOf({ parts }: PlateScript): number {
-  return Math.max(...parts.map(({ at }) => at)) + PART_FADE
+  return Math.max(...parts.map(({ at, takes = PART_FADE }) => at + takes))
 }
 
 /** Draws a plate as it is at `seconds` of its clock. Without fades a part is there or not yet. */

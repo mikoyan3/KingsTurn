@@ -10,7 +10,7 @@ import { Channels } from './channels.ts'
 import { CHANNEL_IDS, CHANNELS, channelCurve } from './channelWays.ts'
 import { LOOKS } from './colours.ts'
 import { movementOf } from './movement.ts'
-import { builtShape } from './profiles.ts'
+import { SHAPES } from './profiles.ts'
 import { restingOf } from './views.ts'
 
 /** The channels, shown one view after the other as the scene does it. */
@@ -39,6 +39,7 @@ describe('a channel', () => {
     ['model-tools', { x: -2.7, y: 5.845, z: 0 }, { x: 1.18, y: 0.155, z: 0 }],
     ['tools-model', { x: 2.7, y: 4.29, z: 0 }, { x: -1.08, y: 0.155, z: 0 }],
     ['tools-rules', { x: 2.7, y: 4.29, z: 0 }, { x: 6.593, y: 0.155, z: 0.505 }],
+    ['rules-referee', { x: 8.1, y: 3.92, z: 0.7 }, { x: 11.876, y: 0.155, z: 1.609 }],
   ] as const)('%s runs from the exit of one piece to the gate of the next', (id, from, to) => {
     const curve = channelCurve(id)
 
@@ -75,7 +76,7 @@ describe('a channel', () => {
   it.each(FIRST_CHANNELS)('%s has the colour of the exit it starts at', (id) => {
     const { from, colour } = CHANNELS[id]
 
-    expect(builtShape(from).exit?.colour).toBe(colour)
+    expect(SHAPES[from].exit?.colour).toBe(colour)
   })
 })
 
@@ -91,6 +92,8 @@ describe('the channels at rest', () => {
     ['tools-readable', []],
     ['rules-arrive', ['tools-rules']],
     ['rules-recorded', []],
+    ['referee-asleep', ['rules-referee']],
+    ['referee-positions', []],
   ] as const)(
     'at %s are the one the point came through at a closed piece, else none',
     (step, ids) => {

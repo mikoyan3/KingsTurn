@@ -181,16 +181,16 @@ for (const theme of ['dark', 'light'] as const) {
 const QUEEN_LABEL = 'Queen The model Runs in Microsoft Foundry, deployment gpt-4.1-mini'
 
 /**
- * The window's pixels around the middle of the free area (design 10.1), as luminances: where the
- * fit rule draws a closed piece. At 1440 × 900 the free area runs from 476 to 1412 across and from
- * 72 to 782 down.
+ * The mean luminance of 120 × 240 pixels of the window. At 1440 × 900 the free area (design 10.1) runs from
+ * 476 to 1412 across and from 72 to 782 down, and the fit rule draws a closed piece in its middle.
  */
-async function middleOfFreeArea(page: Page): Promise<number[]> {
-  const pixels = await pixelsOf(page, { x: 884, y: 307, width: 120, height: 240 })
+async function luminanceFrom(page: Page, { x, y }: { x: number; y: number }): Promise<number> {
+  const pixels = await pixelsOf(page, { x, y, width: 120, height: 240 })
   // The weights of red, green and blue in the Rec. 709 luma.
-  return pixels.map(
+  const luminances = pixels.map(
     (rgb) => 0.2126 * (rgb >> 16) + 0.7152 * ((rgb >> 8) & 0xff) + 0.0722 * (rgb & 0xff),
   )
+  return luminances.reduce((sum, luminance) => sum + luminance, 0) / luminances.length
 }
 
 for (const theme of ['dark', 'light'] as const) {
@@ -202,21 +202,13 @@ for (const theme of ['dark', 'light'] as const) {
     await keepTheme(page, theme)
     await page.goto('/how-it-works/model-arrive')
     await expect(pictureOf(page)).toHaveAttribute('data-picture', 'still')
-    const withQueen = await middleOfFreeArea(page)
+    const body = await luminanceFrom(page, { x: 884, y: 307 })
+    // Between her and the edge of the window, above her label.
+    const sky = await luminanceFrom(page, { x: 1160, y: 307 })
 
-    // Step 6.0 is the King's, which is not built yet: the empty space, framed where it will stand.
-    await page.goto('/how-it-works/referee-asleep')
-    await expect(page.getByRole('heading', { level: 2, name: /^6\.0 / })).toBeVisible()
-    await expect(pictureOf(page)).toHaveAttribute('data-picture', 'still')
-    const without = await middleOfFreeArea(page)
-
-    // The middle of the free area is the piece: on average far from the sky behind it, which grain
-    // and dust do not change. Measured with software WebGL at 1440 × 900: the mean luminance goes
-    // from 12 to 30 in the dark theme (a lit black piece on a darker sky) and from 227 to 62 in the
-    // light one.
-    const mean = (luminances: number[]) =>
-      luminances.reduce((sum, luminance) => sum + luminance, 0) / luminances.length
-    expect(Math.abs(mean(withQueen) - mean(without))).toBeGreaterThan(8)
+    // She is on average far from the sky beside her, which grain and dust do not change. Measured at
+    // 1440 × 900: 30 against 13 in the dark theme, and 63 against 224 in the light one.
+    expect(Math.abs(body - sky)).toBeGreaterThan(8)
     expect(errors).toEqual([])
   })
 }
@@ -246,7 +238,8 @@ test('the Queen’s label stands beside her inside the window and opens her card
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'The model' })).toBeVisible()
 })
 
-// The opened pieces (design 5, 6.2 to 6.6, 11.3, 12, #298, #300 to #302, #304).
+// The opened pieces (design 5, 6.2 to 6.7, 11.3, 12, #298, #300 to #302, #304, #305). Together with the ways
+// between two pieces below, the steps cover Next from 1.0 to 6.3; one test for all would take too long.
 
 /** The smallest window with the picture (design 3.5): software WebGL moves it twice as fast as a large one. */
 const SMALLEST = { width: 1024, height: 640 }
@@ -298,6 +291,13 @@ const ROOK_STEPS = [
   { id: 'rules-recorded', n: '5.4' },
 ]
 
+const KING_STEPS = [
+  { id: 'referee-asleep', n: '6.0' },
+  { id: 'referee-positions', n: '6.1' },
+  { id: 'referee-costs', n: '6.2' },
+  { id: 'referee-accuracy', n: '6.3' },
+]
+
 /** Waits until the page shows step `n` and its picture rests. */
 async function restsAt(page: Page, n: string): Promise<void> {
   await expect(page.getByRole('heading', { level: 2, name: new RegExp(`^${n} `) })).toBeVisible()
@@ -333,6 +333,7 @@ for (const { piece, all } of [
   { piece: 'Knight', all: KNIGHT_STEPS },
   { piece: 'round trip', all: ROUND_TRIP_STEPS },
   { piece: 'Rook', all: ROOK_STEPS },
+  { piece: 'King', all: KING_STEPS },
 ]) {
   for (const { direction, button, steps } of [
     { direction: 'forwards', button: /^Next/, steps: all },
@@ -371,12 +372,13 @@ for (const { piece, all } of [
   })
 }
 
-// Between two pieces (design 8.4, 9, 11.3, #301, #302, #304).
+// Between two pieces (design 8.4, 9, 11.3, #301, #302, #304, #305).
 for (const { from, n, piece, next } of [
   { from: 'position-message', n: '1.3', piece: 'the Bishop', next: '2.0' },
   { from: 'setup-prompt', n: '2.4', piece: 'the Queen', next: '3.0' },
   { from: 'model-request', n: '3.4', piece: 'the Knight', next: '4.0' },
   { from: 'tools-decision', n: '4.7', piece: 'the Rook', next: '5.0' },
+  { from: 'rules-recorded', n: '5.4', piece: 'the King', next: '6.0' },
 ]) {
   test(`the way to ${piece} and back comes to rest, and no error is logged`, async ({ page }) => {
     test.slow()
@@ -548,6 +550,20 @@ for (const { what, id, n, card } of [
   { what: 'the plate of step 5.2', id: 'rules-refused', n: '5.2', card: 'If it is not legal' },
   { what: 'the plate of step 5.3', id: 'rules-moves', n: '5.3', card: 'The piece moves' },
   { what: 'the plate of step 5.4', id: 'rules-recorded', n: '5.4', card: 'Everything is recorded' },
+  { what: 'the King', id: 'referee-asleep', n: '6.0', card: 'The referee' },
+  {
+    what: 'the plate of step 6.1',
+    id: 'referee-positions',
+    n: '6.1',
+    card: 'Every position is checked',
+  },
+  { what: 'the plate of step 6.2', id: 'referee-costs', n: '6.2', card: 'What each move cost' },
+  {
+    what: 'the plate of step 6.3',
+    id: 'referee-accuracy',
+    n: '6.3',
+    card: 'Accuracy, which no player hears',
+  },
 ]) {
   test(`a click on ${what} opens its card`, async ({ page }) => {
     const errors = errorsOf(page)
@@ -727,20 +743,6 @@ test('"Look inside" at the pair opens the Knight and goes back to the pair', asy
   await expect(page.getByRole('button', { name: 'Look inside' })).toBeVisible()
   await restsAt(page, '4.4')
   await expect(queen).toBeVisible()
-  expect(errors).toEqual([])
-})
-
-// The King comes with his own ticket.
-test('step 6.0, whose picture is not built, shows the empty space without a label', async ({
-  page,
-}) => {
-  const errors = errorsOf(page)
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/how-it-works/referee-asleep')
-  await restsAt(page, '6.0')
-
-  await expect(page.getByRole('button', { name: /^King The referee/ })).toBeHidden()
-  await expect(page.getByRole('button', { name: QUEEN_LABEL })).toHaveCount(0)
   expect(errors).toEqual([])
 })
 

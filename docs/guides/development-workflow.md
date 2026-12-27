@@ -127,7 +127,7 @@ close that gap (#45). They live on GitHub, not in the repository, so they are wr
   | `Docker image (backend)` | CI |
   | `Docker image (frontend)` | CI |
   | `Compose smoke test` | CI |
-  | `Browser end-to-end tests (1/6)` to `(6/6)`, six checks | CI |
+  | `Browser end-to-end tests (1/12)` to `(12/12)`, twelve checks | CI |
   | `Docs updated with code` | Docs gate |
 
   Leave *Require branches to be up to date* off: CI checks the merged result on `main` before CD releases it.

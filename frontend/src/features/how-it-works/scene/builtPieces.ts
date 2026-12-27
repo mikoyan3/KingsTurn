@@ -1,6 +1,5 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
-// The pieces that are built (design 8, 9): where each stands, and how visible and how far open it is
-// at a moment.
+// The six pieces (design 8, 9): where each stands, and how visible and how far open it is at a moment.
 import * as THREE from 'three'
 import { cardOfWhole, WHOLE_IDS, type CardId, type WholeId } from '../tour.ts'
 import { channelBetween, CHANNELS } from './channelWays.ts'
@@ -10,23 +9,38 @@ import { gapGlow, GapLights } from './gapLights.ts'
 import { AT_ONCE, fade, filmEase, MovingNumber } from './motion.ts'
 import { finishesFirst, TIMES, type Movement } from './movement.ts'
 import { Piece } from './piece.ts'
-import { SHAPES, type PieceShape } from './profiles.ts'
+import { SHAPES } from './profiles.ts'
 import { SeamFlares } from './seamFlares.ts'
+import { StepColour } from './stepColour.ts'
 import type { Resting } from './views.ts'
+import { Waking } from './waking.ts'
 
 /** The label of a piece is gone well before the piece is open: at 1 / 1.6 of the opening. */
 const LABEL_FADE = 1.6
 /** Between there and not there: drawn with the shaders of a piece that fades. */
 const HALF_THERE = 0.5
 
-/** A built piece, with how visible it is, how far its slices stand apart, and its label: 0 to 1 each. */
-interface Built {
-  piece: Piece
-  shape: PieceShape
-  opacity: MovingNumber
-  openness: MovingNumber
+/** A piece, with how visible it is, how far its slices stand apart, and its label: 0 to 1 each. */
+class Built {
+  readonly piece: Piece
+  readonly opacity = new MovingNumber(0)
+  readonly openness = new MovingNumber(0, filmEase)
   /** Whether its label shows, before the label fades with the piece and as it opens. */
-  label: MovingNumber
+  readonly label = new MovingNumber(0)
+
+  constructor(whole: WholeId) {
+    const shape = SHAPES[whole]
+    const entries = shape.entriesFrom.map((from) => {
+      const channel = typeof from === 'string' ? channelBetween(from, whole) : null
+      // No channel reaches the Pawn's gate: the point starts there, in blue (design 8.3).
+      const colour = channel === null ? 'blue' : CHANNELS[channel].colour
+      return { direction: gateDirection(whole, from), colour }
+    })
+    this.piece = new Piece({ shape, entries })
+    const { x, z } = PLACES[whole]
+    this.piece.group.position.set(x, 0, z)
+    this.piece.setOpacity(0)
+  }
 }
 
 /** Where a piece stands, and how visible it is. */
@@ -37,71 +51,62 @@ interface Standing {
 }
 
 export class BuiltPieces {
-  private readonly pieces = new Map<WholeId, Built>()
+  private readonly pieces: Readonly<Record<WholeId, Built>> = {
+    position: new Built('position'),
+    setup: new Built('setup'),
+    model: new Built('model'),
+    tools: new Built('tools'),
+    rules: new Built('rules'),
+    referee: new Built('referee'),
+  }
   private readonly gapLights: GapLights
   private readonly flares = new SeamFlares()
+  private readonly waking: Waking
   /** Whether the labels now on the page are those under the feet of the pair (design 4.5). */
   private labelsUnderFeet = false
-  /** The light in the gaps, from blue (0) to orange (1): the colour of the step (design 8.3). */
-  private readonly colour = new MovingNumber(0)
-  private readonly blue = new THREE.Color()
-  private readonly orange = new THREE.Color()
-  /** The colour between the two as it was last drawn, for the light in the gaps and the point. */
+  private readonly colour = new StepColour()
+  /** The colour of the step as it was last drawn, for the light in the gaps and the point. */
   readonly stepColour = new THREE.Color()
 
-  /** Builds the pieces that have a shape. None is drawn until shown. */
-  constructor(scene: THREE.Scene) {
-    for (const whole of WHOLE_IDS) {
-      const shape = SHAPES[whole]
-      if (shape === undefined) continue
-      const place = PLACES[whole]
-      const entries = shape.entriesFrom.map((from) => {
-        const channel = typeof from === 'string' ? channelBetween(from, whole) : null
-        // No channel reaches the Pawn's gate: the point starts there, in blue (design 8.3).
-        const colour = channel === null ? 'blue' : CHANNELS[channel].colour
-        return { direction: gateDirection(whole, from), colour }
-      })
-      const piece = new Piece({ shape, entries })
-      piece.group.position.set(place.x, 0, place.z)
-      piece.setOpacity(0)
-      scene.add(piece.group)
-      this.pieces.set(whole, {
-        piece,
-        shape,
-        opacity: new MovingNumber(0),
-        openness: new MovingNumber(0, filmEase),
-        label: new MovingNumber(0),
-      })
-    }
+  /**
+   * Builds the pieces. None is drawn until shown. `gameOverAt` is when the game of step 6.0 is over, in
+   * seconds from the key press: then the King wakes.
+   */
+  constructor(scene: THREE.Scene, { gameOverAt }: { gameOverAt: number }) {
+    for (const [, { piece }] of this.all) scene.add(piece.group)
     this.gapLights = new GapLights(scene)
+    this.waking = new Waking(gameOverAt)
+  }
+
+  private get all(): (readonly [WholeId, Built])[] {
+    return WHOLE_IDS.map((whole) => [whole, this.pieces[whole]])
   }
 
   /** What a click can hit: every piece opens its own card, and its gates the channel's (design 7.2). */
   get parts(): (readonly [THREE.Object3D, CardId])[] {
-    return [...this.pieces].flatMap(([whole, { piece }]) => [
+    return this.all.flatMap(([whole, { piece }]) => [
       [piece.group, cardOfWhole(whole)] as const,
       ...piece.gates.map((gate) => [gate, 'channel'] as const),
     ])
   }
 
-  private get moving(): MovingNumber[] {
-    const ofPieces = [...this.pieces.values()].flatMap(({ opacity, openness, label }) => [
+  private get moving(): (MovingNumber | SeamFlares | StepColour | Waking)[] {
+    const ofPieces = this.all.flatMap(([, { opacity, openness, label }]) => [
       opacity,
       openness,
       label,
     ])
-    return [this.colour, ...ofPieces]
+    return [this.flares, this.waking, this.colour, ...ofPieces]
   }
 
   /** When the last movement is over, on the scene's clock; `-Infinity` while none runs. */
   get ends(): number {
-    return Math.max(this.flares.ends, ...this.moving.map((number) => number.ends))
+    return Math.max(...this.moving.map((mover) => mover.ends))
   }
 
   setLook(look: Look): void {
-    for (const { piece } of this.pieces.values()) piece.setLook(look)
-    this.blue.set(look.carried.blue)
-    this.orange.set(look.carried.orange)
+    for (const [, { piece }] of this.all) piece.setLook(look)
+    this.colour.setLook(look)
   }
 
   /**
@@ -114,11 +119,12 @@ export class BuiltPieces {
     const { pieces, open, colour, roundTrip } = resting
     if (finishesFirst(movement)) this.finish()
     this.flares.show(resting, movement, clock)
+    this.waking.show(resting, movement, clock)
     const times = TIMES[movement]
     // The page swaps the label beside a piece for those under the feet: the new ones begin hidden.
     const swapsLabels = roundTrip !== this.labelsUnderFeet
     this.labelsUnderFeet = roundTrip
-    for (const [id, { opacity, openness, label }] of this.pieces) {
+    for (const [id, { opacity, openness, label }] of this.all) {
       const isShown = pieces.includes(id)
       fade(opacity, isShown, { clock, comes: times.pieceIn, goes: times.pieceOut })
       // Only a closed piece has a label (design 9).
@@ -128,32 +134,29 @@ export class BuiltPieces {
       const apart = isShown && open ? 1 : 0
       if (openness.heading !== apart) openness.move(clock, { to: apart, ...times.slices })
     }
-    const orange = colour === 'orange' ? 1 : 0
-    if (this.colour.heading !== orange) this.colour.move(clock, { to: orange, ...times.colour })
+    this.colour.show(colour, clock, times.colour)
   }
 
   /** Every movement under way is at its end at once. */
   finish(): void {
-    this.flares.finish()
-    for (const number of this.moving) number.finish()
+    for (const mover of this.moving) mover.finish()
   }
 
-  /** How visible the piece of `whole` is at `clock`, or `undefined` if it is not built. */
-  opacityOf(whole: WholeId, clock: number): number | undefined {
-    return this.pieces.get(whole)?.opacity.at(clock)
+  /** How visible the piece of `whole` is at `clock`. */
+  opacityOf(whole: WholeId, clock: number): number {
+    return this.pieces[whole].opacity.at(clock)
   }
 
-  /** How far open the piece of `whole` is at `clock`: 0 closed, 1 open, and 0 if it is not built. */
+  /** How far open the piece of `whole` is at `clock`: 0 closed, 1 open. */
   opennessOf(whole: WholeId, clock: number): number {
-    return this.pieces.get(whole)?.openness.at(clock) ?? 0
+    return this.pieces[whole].openness.at(clock)
   }
 
-  /** How visible the label of `whole` is at `clock`, or `undefined` if its piece is not built. */
-  labelOpacityOf(whole: WholeId, clock: number): number | undefined {
-    const built = this.pieces.get(whole)
-    if (built === undefined) return undefined
-    const closed = Math.max(0, 1 - built.openness.at(clock) * LABEL_FADE)
-    return built.label.at(clock) * built.opacity.at(clock) * closed
+  /** How visible the label of `whole` is at `clock`. */
+  labelOpacityOf(whole: WholeId, clock: number): number {
+    const { label, opacity, openness } = this.pieces[whole]
+    const closed = Math.max(0, 1 - openness.at(clock) * LABEL_FADE)
+    return label.at(clock) * opacity.at(clock) * closed
   }
 
   /**
@@ -161,18 +164,24 @@ export class BuiltPieces {
    * draws a fading piece with before the first one fades.
    */
   prepare(): void {
-    for (const { piece } of this.pieces.values()) piece.setOpacity(HALF_THERE)
+    for (const [, { piece }] of this.all) piece.setOpacity(HALF_THERE)
   }
 
   /** Sets every piece as it is at `clock`, and says where each stands. */
   draw(clock: number): Standing[] {
-    this.stepColour.lerpColors(this.blue, this.orange, this.colour.at(clock))
-    const all = [...this.pieces].map(([whole, { piece, shape, opacity, openness }]) => {
+    this.colour.mix(clock, this.stepColour)
+    const all = this.all.map(([whole, { piece, opacity, openness }]) => {
+      const shape = SHAPES[whole]
       const { x, z } = PLACES[whole]
       const now = { shape, x, z, opacity: opacity.at(clock), openness: openness.at(clock) }
       piece.setOpacity(now.opacity)
       piece.setOpenness(now.openness)
-      piece.setFlares(shape.cuts.map((_, seam) => this.flares.at(whole, seam, clock)))
+      piece.setSeams(
+        shape.cuts.map((_, seam) => ({
+          flare: this.flares.at(whole, seam, clock),
+          awake: this.waking.at(whole, seam, clock),
+        })),
+      )
       return now
     })
     const [brightest] = all.toSorted((one, other) => gapGlow(other) - gapGlow(one))
@@ -182,6 +191,6 @@ export class BuiltPieces {
 
   /** Frees the textures; the scene frees the geometries and materials with everything else. */
   dispose(): void {
-    for (const { piece } of this.pieces.values()) piece.dispose()
+    for (const [, { piece }] of this.all) piece.dispose()
   }
 }

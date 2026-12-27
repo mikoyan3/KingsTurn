@@ -16,11 +16,11 @@ export type Movement =
   | 'close-piece'
   /** Next from a closed piece to its first station. */
   | 'open'
-  /** Next from one station to the next, or within the empty space of steps that are not built yet. */
+  /** Next from one station to the next. */
   | 'station'
   /** Next from step 3.3 to 3.4, at the same station. */
   | 'request'
-  /** Next from the last station to the next piece, or to the empty space. */
+  /** Next from the last station to the next piece. */
   | 'next-piece'
   /** Next to the pair of the round trip: from the Knight's last station, or from inside him. */
   | 'to-pair'
@@ -216,6 +216,9 @@ export const TIMES: Readonly<Record<Movement, Times>> = {
     // The top of the old piece comes down with its slices, up to 8 units: the camera goes along, or the
     // reader would look at an empty sky.
     cameraHeight: CLOSING,
+    // Only on the way to the King does it change: in the channel, because the point stays orange through
+    // the whole Rook.
+    colour: { delay: AT_THE_TOP, duration: 0.9 },
   },
   'to-pair': {
     ...CROSSING,

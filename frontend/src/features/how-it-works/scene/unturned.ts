@@ -1,8 +1,8 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The parts of the pieces that are not turned on the lathe (design 8.2): the Queen's crown, the Knight's
-// head and the Rook's battlements. They ride on the top slice, in the piece's own material.
+// head, the Rook's battlements and the King's cross. They ride on the top slice, in the piece's own material.
 import * as THREE from 'three'
-import type { Battlements, Crown, Head, PieceShape } from './profiles.ts'
+import type { Battlements, Crown, Figure, PieceShape } from './profiles.ts'
 
 /** Straight steps of each curve of an outline in full quality. */
 const OUTLINE_STEPS = 24
@@ -12,12 +12,12 @@ const BALL_SEGMENTS = { around: 20, down: 14 }
 
 /** What stands on the top slice of a piece, if anything. */
 export function unturnedParts(
-  { crown, head, battlements }: PieceShape,
+  { crown, figure, battlements }: PieceShape,
   material: THREE.Material,
 ): THREE.Mesh[] {
   const parts = [
     ...(crown === undefined ? [] : crownBalls(crown, material)),
-    ...(head === undefined ? [] : [headMesh(head, material)]),
+    ...(figure === undefined ? [] : [figureMesh(figure, material)]),
     ...(battlements === undefined ? [] : battlementMeshes(battlements, material)),
   ]
   for (const part of parts) part.castShadow = true
@@ -39,8 +39,8 @@ function crownBalls(
 }
 
 /** An outline in the piece's x-y plane, given depth to both sides. */
-function headMesh(
-  { base, depth, bevel, start, outline }: Head,
+function figureMesh(
+  { base, depth, bevel, start, outline }: Figure,
   material: THREE.Material,
 ): THREE.Mesh {
   const shape = new THREE.Shape()
@@ -54,8 +54,7 @@ function headMesh(
     curveSegments: OUTLINE_STEPS,
     bevelThickness: bevel.thickness,
     bevelSize: bevel.size,
-    // It begins inside the outline, so the finished head is no wider than it.
-    bevelOffset: -bevel.size,
+    bevelOffset: bevel.lies === 'inside' ? -bevel.size : 0,
     bevelSegments: bevel.segments,
   })
   geometry.translate(0, base, -depth / 2)

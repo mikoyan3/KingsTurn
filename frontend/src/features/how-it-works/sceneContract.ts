@@ -6,6 +6,7 @@
 // of it yet (`enter`, `slow`, `lost`, `open`), and `setQuality` changes the plates only. The tickets of
 // design 20 fill it in.
 import type { ExampleTokens, ExampleTurn } from './facts'
+import type { MoveClass } from '@/shared/api/contract.ts'
 import type { Theme } from '@/shared/lib/theme.ts'
 import type { CardId, How, StepId, WholeId } from './tour.ts'
 
@@ -47,6 +48,9 @@ export const PLATE_IDS = [
   'refused',
   'moves',
   'recorded',
+  'positions',
+  'costs',
+  'accuracy',
 ] as const
 export type PlateId = (typeof PLATE_IDS)[number]
 
@@ -123,6 +127,15 @@ export interface SceneWords {
       }
       foot: string
     }
+    /** `mate` names the top line of the evaluation. */
+    positions: PlateWords & { mate: string }
+    /** `classes`: the word on the badge of each class. */
+    costs: PlateWords & {
+      white: string
+      black: string
+      classes: Readonly<Record<MoveClass, string>>
+    }
+    accuracy: PlateWords & { white: string; black: string; foot: string }
   }
 }
 

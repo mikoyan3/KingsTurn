@@ -1,8 +1,8 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The shapes of the pieces (design 8.1 to 8.3), copied from the reference geometry
 // (docs/thesis/prototypes/how-it-works/reference/geometry.mjs). `lathe.ts` turns a profile into a piece,
-// and `unturned.ts` makes the parts that are not turned. Plain numbers, no three.js. Each piece's
-// ticket adds its shape.
+// and `unturned.ts` makes the parts that are not turned. Plain numbers, no three.js. It stays one file, a
+// little long, because it is one table with a shape for each of the six pieces.
 import type { Colour, WholeId } from '../tour.ts'
 import type { ProfileStep } from './lathe.ts'
 
@@ -32,14 +32,17 @@ export interface Battlements {
 
 type OutlinePoint = readonly [x: number, y: number]
 
-/** A figure cut out of a flat outline with deep round edges, looking left: the Knight's head. */
-export interface Head {
+/** A figure cut out of a flat outline with round edges: the Knight's head, which looks left, and the King's cross. */
+export interface Figure {
   /** The height of its lowest edge, from the piece's floor. */
   base: number
   /** How thick it is between its round edges, evenly to both sides of the axis. */
   depth: number
-  /** The round edge: how far it reaches out to each side, and how far in from the outline it begins. */
-  bevel: { thickness: number; size: number; segments: number }
+  /**
+   * The round edge: how far it reaches out to each side, how wide it is, and whether it lies inside the
+   * outline, so that the figure is no wider than it, or around it.
+   */
+  bevel: { thickness: number; size: number; segments: number; lies: 'inside' | 'around' }
   /** The outline, its heights counted from `base`: where it starts, then lines and cubic Béziers. */
   start: OutlinePoint
   outline: readonly (
@@ -63,11 +66,11 @@ export interface PieceShape {
    */
   entriesFrom: readonly [WholeId | Direction, ...(WholeId | Direction)[]]
   /**
-   * What stands on the top slice and is not turned (design 8.2): the Queen's crown, the Knight's head, the
-   * Rook's battlements.
+   * What stands on the top slice and is not turned (design 8.2): the Queen's crown, the Knight's head or the
+   * King's cross, the Rook's battlements.
    */
   crown?: Crown
-  head?: Head
+  figure?: Figure
   battlements?: Battlements
 }
 
@@ -113,7 +116,7 @@ const BISHOP: PieceShape = {
 }
 
 /** The Queen: the model. */
-export const QUEEN: PieceShape = {
+const QUEEN: PieceShape = {
   foot: 1.6,
   cuts: [0.92, 3.5, 4.12],
   gap: 1.9,
@@ -163,10 +166,10 @@ const KNIGHT: PieceShape = {
     ['line', 0.6, 1.55],
     ['line', 0, 1.55],
   ],
-  head: {
+  figure: {
     base: 1.5,
     depth: 0.5,
-    bevel: { thickness: 0.24, size: 0.14, segments: 8 },
+    bevel: { thickness: 0.24, size: 0.14, segments: 8, lies: 'inside' },
     start: [0.78, 0],
     outline: [
       ['line', [-0.7, 0]],
@@ -217,21 +220,58 @@ const ROOK: PieceShape = {
   ],
 }
 
-/** The pieces that are built so far (design 8.1). */
-export const SHAPES: Partial<Readonly<Record<WholeId, PieceShape>>> = {
+/** The King: the referee. */
+const KING: PieceShape = {
+  foot: 1.65,
+  cuts: [0.95, 3.7, 4.15],
+  gap: 2,
+  // The story ends in him.
+  exit: null,
+  entriesFrom: ['rules'],
+  figure: {
+    base: 5.74,
+    depth: 0.12,
+    bevel: { thickness: 0.04, size: 0.03, segments: 3, lies: 'around' },
+    start: [-0.13, 0],
+    outline: [
+      ['line', [-0.09, 0.3]],
+      ['line', [-0.3, 0.3]],
+      ['line', [-0.3, 0.5]],
+      ['line', [-0.09, 0.5]],
+      ['line', [-0.09, 0.8]],
+      ['line', [0.09, 0.8]],
+      ['line', [0.09, 0.5]],
+      ['line', [0.3, 0.5]],
+      ['line', [0.3, 0.3]],
+      ['line', [0.09, 0.3]],
+      ['line', [0.13, 0]],
+    ],
+  },
+  profile: [
+    ['foot', 1.65, 0.95],
+    ['curve', [1.1, 0.95], [0.82, 1.12], [0.55, 2.1], [0.5, 3.6]],
+    ['curve', [0.5, 3.6], [0.55, 3.72], [0.9, 3.76], [0.98, 3.82]],
+    ['arc', 0.98, 3.88, 0.06, -90, 90],
+    ['line', 0.74, 3.96],
+    ['arc', 0.72, 4.03, 0.07, -90, 90],
+    ['line', 0.58, 4.12],
+    ['line', 0.54, 4.2],
+    ['curve', [0.54, 4.2], [0.56, 4.6], [0.9, 5], [1.02, 5.3]],
+    ['line', 1.04, 5.36],
+    ['line', 0.98, 5.42],
+    ['curve', [0.98, 5.42], [0.8, 5.66], [0.4, 5.72], [0.2, 5.74]],
+    ['line', 0, 5.76],
+  ],
+}
+
+/** The shapes of the six pieces (design 8.1). */
+export const SHAPES: Readonly<Record<WholeId, PieceShape>> = {
   position: PAWN,
   setup: BISHOP,
   model: QUEEN,
   tools: KNIGHT,
   rules: ROOK,
-}
-
-/** The shape of a piece the caller knows to be built. */
-export function builtShape(whole: WholeId): PieceShape {
-  const shape = SHAPES[whole]
-  if (shape === undefined)
-    throw new RangeError(`The piece of "${whole}" has no shape in SHAPES yet`)
-  return shape
+  referee: KING,
 }
 
 /** How far apart the slices of a closed piece lie: the width of a seam (design 8.3). */

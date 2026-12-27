@@ -2,7 +2,7 @@
 // The seams of a closed piece that light up as the point passes them in the round trip and on its way
 // out of it to the Rook (design 6.5, 6.6, 11.3): the first in the colour the point comes in, the others in
 // the colour it leaves with. Plain numbers; `piece.ts` draws them.
-import type { WholeId } from '../tour.ts'
+import type { Colour, WholeId } from '../tour.ts'
 import { channelBetween, CHANNELS } from './channelWays.ts'
 import { finishesFirst, TIMES, type Movement } from './movement.ts'
 import { gapPassings } from './pointWay.ts'
@@ -13,7 +13,7 @@ const FLARE = { seconds: 0.5, rise: 0.2 }
 
 /** A seam brighter than at rest: in which colour, and how much, from 0 to 1. */
 export interface Flare {
-  colour: 'blue' | 'orange'
+  colour: Colour
   strength: number
 }
 

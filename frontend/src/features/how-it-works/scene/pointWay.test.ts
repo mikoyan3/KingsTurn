@@ -56,10 +56,6 @@ describe('the point at rest', () => {
       expect(pointAt(step).way.presenceAt(0)).toBe(0)
     },
   )
-
-  it('is not shown at a piece that is not built', () => {
-    expect(pointAt('referee-asleep').way.presenceAt(0)).toBe(0)
-  })
 })
 
 describe('the point on Next', () => {
@@ -109,14 +105,6 @@ describe('the point on Next', () => {
     expect(place.x).toBeCloseTo(0.845, 2)
     expect(place.y).toBeCloseTo(GATE, 6)
     expect(place.z).toBeCloseTo(0, 2)
-  })
-
-  it('goes out when the next piece is not built', () => {
-    const { way, show } = pointAt('rules-recorded')
-
-    show('referee-asleep', 'travel', 0)
-
-    expect(way.presenceAt(0.4)).toBe(0)
   })
 })
 
@@ -315,6 +303,40 @@ describe('the point at the Rook', () => {
   })
 })
 
+describe('the point at the King', () => {
+  // The middles of his gaps while he is open, by hand from design 8.1 and 8.3: 0.95 + 1, 3.7 + 3 and 4.15 + 5.
+  it.each([
+    ['referee-positions', 1.95],
+    ['referee-costs', 6.7],
+    ['referee-accuracy', 9.15],
+  ] as const)('is in its gap and not shown at the plate of %s', (step, height) => {
+    const { way, heightAt } = pointAt(step)
+
+    expect(way.presenceAt(0)).toBe(0)
+    expect(heightAt(0)).toBeCloseTo(height, 6)
+  })
+
+  it('comes through the channel from the Rook to his gate by 3.4', () => {
+    const { way, show } = pointAt('rules-recorded')
+
+    show('referee-asleep', 'travel', 0)
+
+    // 0.35 outside his foot of 1.65, on the Rook's side; he stands at (13.5, 2).
+    const gate = new THREE.Vector3(11.551, GATE, 1.531)
+    expect(way.placeAt(3.4, () => 0).distanceTo(gate)).toBeCloseTo(0, 2)
+    for (const clock of [1.3, 2.5, 3.4]) expect(way.presenceAt(clock)).toBe(1)
+  })
+
+  it('goes up to his last gap and never past it, although no channel leaves him', () => {
+    const { show, heightAt } = pointAt('referee-costs')
+
+    show('referee-accuracy', 'travel', 0)
+
+    for (let clock = 0; clock <= 1.4; clock += 0.05)
+      expect(heightAt(clock)).toBeLessThanOrEqual(9.15 + 1e-6)
+  })
+})
+
 describe('the point on the way to the next piece', () => {
   /** The place at `clock` while both pieces are closed. */
   const at = (way: PointWay, clock: number) => way.placeAt(clock, () => 0)
@@ -363,6 +385,7 @@ describe('the point on the way to the next piece', () => {
     ['position-message', 'setup-arrive'],
     ['setup-prompt', 'model-arrive'],
     ['model-request', 'tools-arrive'],
+    ['rules-recorded', 'referee-asleep'],
   ] as const)('never jumps between %s and %s', (from, to) => {
     const { way, show } = pointAt(from)
     show(to, 'travel', 0)

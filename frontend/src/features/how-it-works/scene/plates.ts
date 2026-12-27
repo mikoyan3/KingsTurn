@@ -1,7 +1,8 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The plates (design 12.1): every station except the Queen's three is one flat panel in front of its
-// gap, whose parts appear in their order. `pawnPlates.ts`, `bishopPlates.ts`, `knightPlates.ts` and
-// `rookPlates.ts` say what is on each; this module gives each its place, and draws it again when something on it changed.
+// gap, whose parts appear in their order. `pawnPlates.ts`, `bishopPlates.ts`, `knightPlates.ts`,
+// `rookPlates.ts` and `kingPlates.ts` say what is on each; this module gives each its place, and draws it
+// again when something on it changed.
 import * as THREE from 'three'
 import { PLATE_IDS, type PlateId, type SceneOptions } from '../sceneContract.ts'
 import type { WholeId } from '../tour.ts'
@@ -9,6 +10,7 @@ import { askingPlate, instructionsPlate, promptPlate, toolsOfferedPlate } from '
 import type { Look } from './colours.ts'
 import { drawAlways } from './drawAlways.ts'
 import { PLACES, PLATE_FRONT } from './framings.ts'
+import { accuracyPlate, costsPlate, positionsPlate } from './kingPlates.ts'
 import { factsPlate, readablePlate, whichPlate } from './knightPlates.ts'
 import { LEAST_PRESENCE } from './motion.ts'
 import { plateWork, type Movement } from './movement.ts'
@@ -144,6 +146,9 @@ export class Plates {
       refused: new Plate(refusedPlate(facts, plates.refused), quality),
       moves: new Plate(movesPlate(facts, plates.moves), quality),
       recorded: new Plate(recordedPlate(facts, plates.recorded), quality),
+      positions: new Plate(positionsPlate(facts, plates.positions), quality),
+      costs: new Plate(costsPlate(facts, plates.costs), quality),
+      accuracy: new Plate(accuracyPlate(facts, plates.accuracy), quality),
     }
     this.quality = quality
     this.look = look

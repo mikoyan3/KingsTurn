@@ -3,6 +3,7 @@
 // designed on their own: dark is light on deep purple-blue, light is ink on off-white without any
 // glow. The app's rule "tokens only, no raw colours" holds for the React parts; the scene keeps its
 // colours here, in one file (design 17.3).
+import type { MoveClass } from '@/shared/api/contract.ts'
 import type { Theme } from '@/shared/lib/theme.ts'
 import type { Colour } from '../tour.ts'
 
@@ -40,9 +41,15 @@ export interface Look {
   cut: { colour: string; roughness: number }
   /**
    * The thin ring of light in every cut: its colour, times its intensity. As the point passes it
-   * flares: so much brighter than the point's colour, and so many times as high.
+   * flares: so much brighter than the point's colour, and so many times as high. Once the King is awake,
+   * his are so much brighter than the referee's colour.
    */
-  seam: { colour: string; intensity: number; flare: { glow: number; height: number } }
+  seam: {
+    colour: string
+    intensity: number
+    flare: { glow: number; height: number }
+    awakeGlow: number
+  }
   /** The colours of what the point carries, for the point, the channels and the gates (design 6). */
   carried: Readonly<Record<Colour, string>>
   /** A channel: light in the dark theme, with brighter pulses in it, and ink in the light one. */
@@ -53,6 +60,8 @@ export interface Look {
   gatePlug: string
   /** A token on a ribbon: blue on its way to the model, orange written by it. Plain, no glow. */
   chip: { blue: ChipLook; orange: ChipLook }
+  /** The badge of a move class on a plate: the app's own colours (`--move-*` and `--on-move-*`, design 13). */
+  moveClasses: Readonly<Record<MoveClass, BadgeLook>>
   /** A plate with words, and the shades of the numbers on the weights station's (design 12.2). */
   plate: {
     fill: string
@@ -106,6 +115,20 @@ export interface ChipLook {
   text: string
 }
 
+interface BadgeLook {
+  fill: string
+  text: string
+}
+
+/** The classes whose badge is the same in both themes: all but Good. */
+const MOVE_CLASS_BADGES = {
+  great: { fill: '#2e8a6a', text: '#0b0d1a' },
+  best: { fill: '#7cc1a6', text: '#0b0d1a' },
+  inaccuracy: { fill: '#e89a78', text: '#0b0d1a' },
+  mistake: { fill: '#d96a4c', text: '#0b0d1a' },
+  blunder: { fill: '#b03a2a', text: '#ffffff' },
+}
+
 export const LOOKS: Readonly<Record<Theme, Look>> = {
   dark: {
     sky: {
@@ -133,7 +156,7 @@ export const LOOKS: Readonly<Record<Theme, Look>> = {
       sheenRoughness: 0.75,
     },
     cut: { colour: '#0b0c11', roughness: 0.5 },
-    seam: { colour: '#d7e0ff', intensity: 2.3, flare: { glow: 6, height: 2.6 } },
+    seam: { colour: '#d7e0ff', intensity: 2.3, flare: { glow: 6, height: 2.6 }, awakeGlow: 4 },
     carried: { blue: '#6f8cff', orange: '#ff7a1f', green: '#3fcf8e' },
     channel: { opacity: 0.95, glows: true },
     gateGlow: 4,
@@ -142,6 +165,7 @@ export const LOOKS: Readonly<Record<Theme, Look>> = {
       blue: { fill: '#1b2350', edge: '#6f8cff', text: '#ffffff' },
       orange: { fill: '#3a1d1f', edge: '#f97316', text: '#ffffff' },
     },
+    moveClasses: { ...MOVE_CLASS_BADGES, good: { fill: '#4a4f6a', text: '#ffffff' } },
     plate: {
       fill: '#161b3d',
       edge: 'rgba(255,255,255,0.22)',
@@ -190,7 +214,7 @@ export const LOOKS: Readonly<Record<Theme, Look>> = {
       sheenRoughness: 0.7,
     },
     cut: { colour: '#0e0f13', roughness: 0.48 },
-    seam: { colour: '#4a74ff', intensity: 1.15, flare: { glow: 1.5, height: 5 } },
+    seam: { colour: '#4a74ff', intensity: 1.15, flare: { glow: 1.5, height: 5 }, awakeGlow: 1.5 },
     carried: { blue: '#2f55d4', orange: '#c4540f', green: '#1f8a5b' },
     channel: { opacity: 0.55, glows: false },
     gateGlow: 1,
@@ -199,6 +223,7 @@ export const LOOKS: Readonly<Record<Theme, Look>> = {
       blue: { fill: '#ffffff', edge: '#3a5fdc', text: '#111114' },
       orange: { fill: '#ffffff', edge: '#c4540f', text: '#111114' },
     },
+    moveClasses: { ...MOVE_CLASS_BADGES, good: { fill: '#d9d9de', text: '#0b0d1a' } },
     plate: {
       fill: '#ffffff',
       edge: 'rgba(0,0,0,0.14)',

@@ -7,6 +7,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- The King in the "How it works" picture (#305, design 6.7, 8, 9, 11.3, 12.3, research design §34.19): the point crosses a
+  green channel to the sleeping King. Once the game is over in the panel, his seams light up in green from the foot upward:
+  the referee wakes. Inside, three plates show the evaluation of every position as a line that draws itself, what each move
+  cost with its class, and both accuracies. A click on him or on a plate opens its card. All 31 steps now have their picture.
+
 - The Rook in the "How it works" picture (#304, design 6.6, 8, 11.3, 12.3, research design §34.18): the submitted move goes up
   through the Knight and through an orange channel to the Rook, a castle gate with six battlements. Inside, four plates
   show the check of the move, a refused try with a circle for each try the limit allows, the knight sliding from f3 to e5,

@@ -351,6 +351,16 @@ function checks(turn: ExampleTurn, tokens: ExampleTokens): [string, string, stri
       [`${refusedSide}’s ${String(refusedMove)}th move`],
     ],
     [
+      'words.ts SCENE_WORDS.plates.positions.note',
+      SCENE_WORDS.plates.positions.note,
+      [referee.engine, `${millions(referee.settings.nodes)} positions each`],
+    ],
+    [
+      'words.ts SCENE_WORDS.plates.positions.mate',
+      SCENE_WORDS.plates.positions.mate,
+      [`${game.winner} ${game.ending === 'checkmate' ? 'mates' : 'wins'}`],
+    ],
+    [
       'words.ts SCENE_WORDS.plates.refused.tries',
       SCENE_WORDS.plates.refused.tries,
       [`${refusedSide} tries`],
