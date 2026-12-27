@@ -828,9 +828,12 @@ export const UI = {
     bar: (piece: string, name: string, first: string, last: string) =>
       `${piece}: ${name.charAt(0).toLowerCase()}${name.slice(1)}, steps ${first} to ${last}`,
   },
-  /** The settings' pills (design 4.4); the quality pill comes with the lighter mode. */
+  /** The settings' pills (design 4.4), and what is said when the page itself changes the quality (14.1). */
   settings: {
     name: 'Settings',
+    full: 'Full quality',
+    light: 'Lighter mode',
+    slow: 'Lighter mode is on: full quality was too slow on this graphics card.',
     motionOff: 'Reduced motion: off',
     motionOn: 'Reduced motion: on',
   },

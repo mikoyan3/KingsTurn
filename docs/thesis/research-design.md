@@ -2859,6 +2859,39 @@ part where the story starts. It may cost a reader neither time nor comfort, henc
 tab); the panel readable during the film (two things to look at, and the letterbox would lie over it); remembering in the browser
 that the film was seen (design 3.1 says once per page load, and the defence needs it to play again after a reload).
 
+### 34.22 The lighter mode, and a picture that goes away
+
+**Status:** decided on 2026-12-27 while building it (#308). Design 4.4 and 14 of
+[`how-it-works-page.md`](how-it-works-page.md) point here.
+
+**Question:** the page must run on a weak laptop and look the same there, only plainer. What happens when the page guesses the
+quality wrong, and when the graphics card takes the picture away?
+
+**Decision:**
+
+- **The quality changes inside the running scene.** The step, the camera the reader turned and a movement under way all stay.
+- **The adapter's name is read before the scene is made,** with a graphics context of its own that is given back at once. It asks
+  for the strong adapter, as the scene does; on a laptop with two, it would otherwise read the name of the wrong one.
+- **Full quality is judged only while the picture is drawn all the time.** A hidden tab, the opening sequence, reduced motion, a new window size and a
+  change of quality all start the measurement anew.
+- **The reader's press is final.** After it the page ignores what the scene measures, also in a window that was too small for a
+  while and has the picture again.
+- **Only the blur of the bloom is half size.** With all of it at half size, every second row of the picture was skipped when
+  picking out what glows. A seam is one pixel high there, so it glowed in blotches. Picking out costs one small pass.
+- **Solid panels have a colour of their own,** close to what the glass looks like. On pure white the white "Next" button of the
+  light theme could not be seen.
+- **A context that comes back is filled again in place.** three.js uploads almost everything by itself. The exception is the room
+  that lights the pieces, which was drawn on the graphics card and is drawn again.
+- **The message that the quality changed stays 6 s,** not the 2.6 s of other short messages. It is longer, and the switch
+  itself holds the page up on exactly the machines that see it.
+
+**Rejected:** a new scene for each quality (it would lose the camera and flash); letting the scene decide its own quality (the
+pill must show it, and the reader's choice must win); keeping the choice for the next visit (design 14.1 ends it when the page is
+left).
+
+**Known limit:** the adapter's name is a guess. A strong Intel card starts in the lighter mode, and one press corrects it. Speed on
+integrated graphics is still not measured on a real laptop; the owner's ticket for it is in design 20, number 18.
+
 ## 35. How Claude Code builds a ticket
 
 **Status:** decided on 2026-12-23 (#317), after an audit of the instructions Claude Code reads in this repository. The

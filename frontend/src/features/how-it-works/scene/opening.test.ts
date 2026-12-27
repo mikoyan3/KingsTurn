@@ -33,7 +33,7 @@ const LIT_FROM: readonly (readonly [WholeId, number])[] = [
 
 /** The pieces as the opening sequence shows them from second 0. */
 function openedPieces(): BuiltPieces {
-  const pieces = new BuiltPieces(new THREE.Scene(), { gameOverAt: 0 })
+  const pieces = new BuiltPieces(new THREE.Scene(), { gameOverAt: 0, quality: 'full' })
   pieces.show(restingOf({ ...FIRST, mode: 'all' }), 'jump', 0)
   pieces.show(restingOf(FIRST), 'opening', 0)
   pieces.lightUp(0)

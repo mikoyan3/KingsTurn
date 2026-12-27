@@ -8,7 +8,9 @@ import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { CopyShader } from 'three/addons/shaders/CopyShader.js'
+import type { Quality } from '../sceneContract.ts'
 import type { Look } from './colours.ts'
+import { QUALITIES } from './qualities.ts'
 import { setColour, setNumber, setVector } from './uniforms.ts'
 
 /**
@@ -24,12 +26,12 @@ class MultisampledScenePass extends Pass {
   private readonly scene: THREE.Scene
   private readonly camera: THREE.Camera
 
-  constructor(scene: THREE.Scene, camera: THREE.Camera, samples: number) {
+  constructor(scene: THREE.Scene, camera: THREE.Camera) {
     super()
     this.scene = scene
     this.camera = camera
     this.needsSwap = false
-    this.target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples })
+    this.target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType })
     this.copyMaterial = new THREE.ShaderMaterial({
       uniforms: THREE.UniformsUtils.clone(CopyShader.uniforms),
       vertexShader: CopyShader.vertexShader,
@@ -39,6 +41,12 @@ class MultisampledScenePass extends Pass {
       depthWrite: false,
     })
     this.copy = new FullScreenQuad(this.copyMaterial)
+  }
+
+  /** How many samples each pixel has; the target is made anew at the next picture. */
+  setSamples(samples: number): void {
+    this.target.samples = samples
+    this.target.dispose()
   }
 
   override setSize(width: number, height: number): void {
@@ -89,9 +97,6 @@ const FILM_VERTEX = /* glsl */ `
 varying vec2 vUv;
 void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`
 
-/** Multisampling of the full quality (design 14.1); the lighter mode comes with its own ticket. */
-const SAMPLES = 4
-
 export class Film {
   private readonly composer: EffectComposer
   private readonly scenePass: MultisampledScenePass
@@ -101,7 +106,9 @@ export class Film {
   private readonly output = new OutputPass()
   private readonly film: ShaderPass
   private readonly renderer: THREE.WebGLRenderer
+  private bloomScale = 1
 
+  /** Draws nothing useful before {@link setQuality}, {@link setLook} and {@link setSize}. */
   constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
     this.renderer = renderer
     const size = renderer.getDrawingBufferSize(new THREE.Vector2())
@@ -109,7 +116,7 @@ export class Film {
       renderer,
       new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType }),
     )
-    this.scenePass = new MultisampledScenePass(scene, camera, SAMPLES)
+    this.scenePass = new MultisampledScenePass(scene, camera)
     this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0, 0, 1)
     this.film = new ShaderPass({
       uniforms: {
@@ -147,13 +154,24 @@ export class Film {
     this.bloom.strength = this.fullGlow * share
   }
 
+  /** Multisampling and the bloom's size (design 14.1). {@link setSize} comes after it. */
+  setQuality(quality: Quality): void {
+    const { samples, bloomScale } = QUALITIES[quality]
+    this.scenePass.setSamples(samples)
+    this.bloomScale = bloomScale
+  }
+
   /** Sizes every buffer to the window, in CSS pixels times the renderer's pixel ratio. */
   setSize(width: number, height: number): void {
     this.composer.setPixelRatio(this.renderer.getPixelRatio())
     this.composer.setSize(width, height)
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2())
     this.scenePass.setSize(size.x, size.y)
-    this.bloom.setSize(size.x, size.y)
+    this.bloom.setSize(size.x * this.bloomScale, size.y * this.bloomScale)
+    // What glows is always picked out at the pass's own half of the full picture, and only blurred smaller:
+    // picked out smaller, it skips rows, and a seam one pixel high glows in blotches that flicker as the
+    // camera moves.
+    this.bloom.renderTargetBright.setSize(Math.round(size.x / 2), Math.round(size.y / 2))
     setVector(this.film.uniforms.uResolution, size.x, size.y)
   }
 

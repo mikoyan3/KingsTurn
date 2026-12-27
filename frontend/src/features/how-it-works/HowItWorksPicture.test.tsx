@@ -8,7 +8,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { setPrefersReducedMotion, setWindowSize } from '@/test/matchMedia.ts'
-import { fakeFactory, LARGE, type FakeScene } from './fakeScene.ts'
+import { fakeFactory, LARGE, type FakeScene, scenesAtWork } from './fakeScene.ts'
 import { loadScene } from './loadScene.ts'
 import { panel, renderAt } from './testHelpers.tsx'
 import { SceneUnsupportedError, type CreateScene } from './sceneContract.ts'
@@ -39,9 +39,7 @@ describe('the picture', () => {
     const fake = fakeFactory()
     renderAt('/how-it-works')
 
-    await waitFor(() => {
-      expect(fake.create).toHaveBeenCalledTimes(1)
-    })
+    await scenesAtWork(fake, 1)
     const { canvas, theme, reducedMotion } = fake.latest().options
     expect(canvas.isConnected).toBe(true)
     expect(canvas.closest('[aria-hidden="true"]')).not.toBeNull()
@@ -70,9 +68,7 @@ describe('the picture', () => {
       resolve(fake.create)
       await Promise.resolve()
     })
-    await waitFor(() => {
-      expect(fake.create).toHaveBeenCalledTimes(1)
-    })
+    await scenesAtWork(fake, 1)
   })
 
   it('is marked moving while the scene moves and still once it rests', async () => {
@@ -96,9 +92,7 @@ describe('the picture', () => {
     const user = userEvent.setup()
     renderAt('/how-it-works/model-request')
 
-    await waitFor(() => {
-      expect(fake.create).toHaveBeenCalledTimes(1)
-    })
+    await scenesAtWork(fake, 1)
     act(() => {
       fake.latest().options.on.rest({ step: 'model-request', mode: 'step' })
     })
@@ -120,9 +114,7 @@ describe('the picture', () => {
     const user = userEvent.setup()
     renderAt('/how-it-works/model-tokens')
 
-    await waitFor(() => {
-      expect(fake.create).toHaveBeenCalledTimes(1)
-    })
+    await scenesAtWork(fake, 1)
     const { scene } = fake.latest()
     expect(shown(scene)).toEqual([['model-tokens', 'jump']])
 
@@ -144,9 +136,7 @@ describe('the picture', () => {
     const user = userEvent.setup()
     renderAt('/how-it-works')
 
-    await waitFor(() => {
-      expect(fake.create).toHaveBeenCalledTimes(1)
-    })
+    await scenesAtWork(fake, 1)
     await user.click(screen.getByRole('button', { name: /^Next/ }))
     await user.click(screen.getByRole('button', { name: /^Next/ }))
     await user.click(screen.getByRole('button', { name: /^Previous/ }))
@@ -164,9 +154,7 @@ describe('the picture', () => {
     const user = userEvent.setup()
     renderAt('/how-it-works')
 
-    await waitFor(() => {
-      expect(fake.create).toHaveBeenCalledTimes(1)
-    })
+    await scenesAtWork(fake, 1)
     const { options, scene } = fake.latest()
     // Design 10.1 at 1440 × 900: the panel is min(420, 31vw) = 420px wide.
     expect(options.insets).toEqual({ left: 476, right: 28, top: 72, bottom: 118 })
@@ -195,9 +183,7 @@ describe('the picture', () => {
     const user = userEvent.setup()
     renderAt('/how-it-works')
 
-    await waitFor(() => {
-      expect(fake.create).toHaveBeenCalledTimes(1)
-    })
+    await scenesAtWork(fake, 1)
     const { options, scene } = fake.latest()
     await user.click(screen.getByRole('button', { name: UI.panel.about }))
 
@@ -213,9 +199,7 @@ describe('the labels under the pair', () => {
       const fake = fakeFactory()
       renderAt(`/how-it-works/${step}`)
 
-      await waitFor(() => {
-        expect(fake.create).toHaveBeenCalledTimes(1)
-      })
+      await scenesAtWork(fake, 1)
       const labels = within(fake.latest().options.labels).getAllByRole('button')
       expect(labels.map((label) => label.textContent)).toEqual([
         'Queen The model',
@@ -232,9 +216,7 @@ describe('the labels under the pair', () => {
     const fake = fakeFactory()
     const user = userEvent.setup()
     renderAt('/how-it-works/tools-answer')
-    await waitFor(() => {
-      expect(fake.create).toHaveBeenCalledTimes(1)
-    })
+    await scenesAtWork(fake, 1)
 
     await user.click(screen.getByRole('button', { name: label }))
 
@@ -252,9 +234,7 @@ describe('the label beside a closed piece', () => {
     const user = userEvent.setup()
     renderAt('/how-it-works/model-arrive')
 
-    await waitFor(() => {
-      expect(fake.create).toHaveBeenCalledTimes(1)
-    })
+    await scenesAtWork(fake, 1)
     const label = screen.getByRole('button', { name: QUEEN })
     // The scene places it: it lies in the layer the scene was given (design 17.2).
     expect(fake.latest().options.labels).toContainElement(label)
@@ -272,9 +252,7 @@ describe('the label beside a closed piece', () => {
     const user = userEvent.setup()
     renderAt('/how-it-works/model-arrive')
 
-    await waitFor(() => {
-      expect(fake.create).toHaveBeenCalledTimes(1)
-    })
+    await scenesAtWork(fake, 1)
     screen.getByRole('button', { name: UI.panel.about }).focus()
     await user.tab()
     expect(screen.getByRole('button', { name: QUEEN })).toHaveFocus()
@@ -287,9 +265,7 @@ describe('the label beside a closed piece', () => {
     const fake = fakeFactory()
     renderAt('/how-it-works/rules-arrive')
 
-    await waitFor(() => {
-      expect(fake.create).toHaveBeenCalledTimes(1)
-    })
+    await scenesAtWork(fake, 1)
     expect(
       screen.getByRole('button', {
         name: 'Rook The rules and the record Runs in the game runner, stored in PostgreSQL',
@@ -317,9 +293,7 @@ describe('the reduced-motion pill', () => {
 
     const pill = await screen.findByRole('button', { name: UI.settings.motionOff })
     expect(pill).toHaveAttribute('aria-pressed', 'false')
-    await waitFor(() => {
-      expect(fake.create).toHaveBeenCalledTimes(1)
-    })
+    await scenesAtWork(fake, 1)
     const { options, scene } = fake.latest()
     expect(options.reducedMotion).toBe(false)
 
@@ -453,9 +427,7 @@ describe('the theme', () => {
     const user = userEvent.setup()
     renderAt('/how-it-works/model-weights')
 
-    await waitFor(() => {
-      expect(fake.create).toHaveBeenCalledTimes(1)
-    })
+    await scenesAtWork(fake, 1)
     await user.click(screen.getByRole('button', { name: UI.panel.about }))
     const { scene } = fake.latest()
 
@@ -534,9 +506,7 @@ describe('the text-only layout', () => {
     const fake = fakeFactory()
     renderAt('/how-it-works/model-tokens')
 
-    await waitFor(() => {
-      expect(fake.create).toHaveBeenCalledTimes(1)
-    })
+    await scenesAtWork(fake, 1)
     act(() => {
       fake.latest().options.on.lost()
     })
@@ -565,9 +535,7 @@ describe('the text-only layout', () => {
     act(() => {
       setWindowSize(1366, 768)
     })
-    await waitFor(() => {
-      expect(fake.create).toHaveBeenCalledTimes(1)
-    })
+    await scenesAtWork(fake, 1)
     const first = fake.latest()
     expect(shown(first.scene)).toEqual([['model-weights', 'jump']])
     expect(screen.queryByText(UI.textOnly.small)).toBeNull()
@@ -583,9 +551,7 @@ describe('the text-only layout', () => {
     act(() => {
       setWindowSize(1366, 768)
     })
-    await waitFor(() => {
-      expect(fake.create).toHaveBeenCalledTimes(2)
-    })
+    await scenesAtWork(fake, 2)
     const second = fake.latest()
     // A canvas whose context was freed cannot draw again: each scene gets its own (#296).
     expect(second.options.canvas).not.toBe(first.options.canvas)
@@ -601,9 +567,7 @@ describe('leaving the page', () => {
     const user = userEvent.setup()
     renderAt('/how-it-works')
 
-    await waitFor(() => {
-      expect(fake.create).toHaveBeenCalledTimes(1)
-    })
+    await scenesAtWork(fake, 1)
     const { scene, options } = fake.latest()
     await user.click(
       within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Home' }),

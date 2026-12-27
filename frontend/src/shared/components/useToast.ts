@@ -3,7 +3,8 @@ import { createContext, useContext } from 'react'
 /** How long a toast stays, as in Final mix. */
 export const TOAST_MS = 2600
 
-export type ShowToast = (words: string) => void
+/** `forMs`: how long the toast stays; a sentence needs more than the usual {@link TOAST_MS}. */
+export type ShowToast = (words: string, forMs?: number) => void
 
 /** Set by `ToastProvider` (Toast.tsx); read with `useToast`. */
 export const ToastContext = createContext<ShowToast | null>(null)

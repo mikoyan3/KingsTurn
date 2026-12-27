@@ -1045,3 +1045,149 @@ test('the canvas keeps the size of the window after a resize, and the step', asy
   await expect(page.getByRole('heading', { level: 2, name: /^3\.2 / })).toBeVisible()
   expect(await coloursRight(page)).toBeGreaterThan(16)
 })
+
+// The lighter mode, and trouble (design 3.5, 14.1, 14.3, #308).
+
+/** Every warning and error the page logs or throws, gathered from the start. */
+function complaintsOf(page: Page): string[] {
+  const complaints = errorsOf(page)
+  page.on('console', (message) => {
+    if (message.type() === 'warning') complaints.push(message.text())
+  })
+  return complaints
+}
+
+/** How much brighter the closed Queen is than the sky beside her, at 1440 × 900. */
+async function queenOverSky(page: Page): Promise<number> {
+  const body = await luminanceFrom(page, { x: 884, y: 307 })
+  return body - (await luminanceFrom(page, { x: 1160, y: 307 }))
+}
+
+/** Opens step 3.0 at 1440 × 900 without motion and waits for the picture to rest. */
+async function openQueen(page: Page): Promise<void> {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/how-it-works/model-arrive')
+  await restsAt(page, '3.0')
+}
+
+/**
+ * Takes the picture's graphics context away; with `returns` it comes back once the page has noticed the loss
+ * and had a frame to draw in, whatever the runner's speed.
+ */
+async function loseContext(page: Page, { returns }: { returns: boolean }): Promise<void> {
+  await page.evaluate(async (comesBack) => {
+    const canvas = document.querySelector<HTMLCanvasElement>('[data-how-it-works] canvas')
+    const extension = canvas?.getContext('webgl2')?.getExtension('WEBGL_lose_context')
+    if (!canvas || !extension) throw new Error('The picture has no context to lose')
+    const heard = (event: string) =>
+      new Promise((resolve) => {
+        canvas.addEventListener(event, resolve, { once: true })
+      })
+    const lost = heard('webglcontextlost')
+    extension.loseContext()
+    await lost
+    if (!comesBack) return
+    await new Promise(requestAnimationFrame)
+    const restored = heard('webglcontextrestored')
+    extension.restoreContext()
+    await restored
+  }, returns)
+}
+
+test('starts in the lighter mode on software WebGL, and draws after each switch of the quality', async ({
+  page,
+}) => {
+  const errors = errorsOf(page)
+  await openQueen(page)
+  const settings = page.getByRole('group', { name: 'Settings' })
+  const panel = page.getByRole('region', { name: /^3\.0 / })
+  await expect(panel).toHaveCSS('backdrop-filter', 'none')
+  const lighter = await queenOverSky(page)
+  expect(lighter).toBeGreaterThan(8)
+
+  await settings.getByRole('button', { name: 'Lighter mode' }).click()
+  await expect(settings.getByRole('button', { name: 'Full quality' })).toBeVisible()
+  await expect(panel).toHaveCSS('backdrop-filter', /^blur/)
+  await expect.poll(() => queenOverSky(page)).toBeGreaterThan(8)
+
+  await settings.getByRole('button', { name: 'Full quality' }).click()
+  await expect(settings.getByRole('button', { name: 'Lighter mode' })).toBeVisible()
+  // The same picture as before both switches.
+  await expect.poll(async () => Math.abs((await queenOverSky(page)) - lighter)).toBeLessThan(1)
+  expect(errors).toEqual([])
+})
+
+for (const quality of ['Lighter mode', 'Full quality']) {
+  test(`a graphics context that comes back shows the same step again: ${quality}`, async ({
+    page,
+  }) => {
+    const errors = errorsOf(page)
+    await openQueen(page)
+    const settings = page.getByRole('group', { name: 'Settings' })
+    if (quality === 'Full quality')
+      await settings.getByRole('button', { name: 'Lighter mode' }).click()
+    await expect(settings.getByRole('button', { name: quality })).toBeVisible()
+    const before = await queenOverSky(page)
+
+    await loseContext(page, { returns: true })
+
+    // Lit as before: the light of the room comes back too.
+    await expect.poll(async () => Math.abs((await queenOverSky(page)) - before)).toBeLessThan(1)
+    await restsAt(page, '3.0')
+    expect(errors).toEqual([])
+  })
+}
+
+test('a graphics context that stays away leaves the step in words only', async ({ page }) => {
+  const errors = errorsOf(page)
+  await openQueen(page)
+
+  await loseContext(page, { returns: false })
+
+  await expect(
+    page.getByText('The 3D picture stopped working. Reload the page to try again.'),
+  ).toBeVisible()
+  await expect(page.locator('canvas')).toHaveCount(0)
+  await expect(page.getByRole('heading', { level: 2, name: /^3\.0 / })).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('leaving the page gives every graphics context back, and nothing warns of too many', async ({
+  page,
+}) => {
+  const complaints = complaintsOf(page)
+  // Holds on to every context the page asks for: otherwise the garbage collector could free the ones the
+  // page forgot, now and then, and hide the mistake.
+  await page.addInitScript(() => {
+    const contexts = new Set<WebGL2RenderingContext>()
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- the proxy calls it on its canvas
+    const getContext = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = new Proxy(getContext, {
+      apply: (target, canvas, args) => {
+        const context: unknown = Reflect.apply(target, canvas, args)
+        if (context instanceof WebGL2RenderingContext) contexts.add(context)
+        return context
+      },
+    })
+    Object.assign(window, {
+      contextsInUse: () => [...contexts].filter((context) => !context.isContextLost()).length,
+    })
+  })
+  const inUse = () => page.evaluate<number>('window.contextsInUse()')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize(SMALLEST)
+  await page.goto('/how-it-works')
+  const main = page.getByRole('navigation', { name: 'Main' })
+  for (let visit = 0; visit < 3; visit++) {
+    await restsAt(page, '1.0')
+    // The one that read the adapter's name is given back at once.
+    expect(await inUse()).toBe(1)
+
+    await main.getByRole('link', { name: 'Models' }).click()
+    await expect(pictureOf(page)).toHaveCount(0)
+    expect(await inUse()).toBe(0)
+    await main.getByRole('link', { name: 'How it works' }).click()
+  }
+  expect(complaints.filter((text) => /context/i.test(text))).toEqual([])
+})

@@ -276,6 +276,9 @@
   --glass-border: oklch(0 0 0 / 10%);
   --glass-panel: oklch(1 0 0 / 55%);
   --glass-bar: oklch(0.985 0.004 100 / 75%);
+  /* Panel and bar where nothing is blurred: about what the glass looks like over a glow, and not white, on
+     which a white button would not show. */
+  --glass-solid: #f3f3ef;
   /* Panels (Final mix's .pane and .tile:hover, research design §33): a thin border, and on hover
      a lighter fill, a stronger border and a 4px lift. */
   --panel-border: oklch(0 0 0 / 10%);
@@ -452,6 +455,7 @@
   /* Final mix's values from here on (docs/reviews/2026-12-13-final-mix-diff.md, T, S and B). */
   --glass-panel: #ffffff12;
   --glass-bar: oklch(0.26 0.07 275 / 75%);
+  --glass-solid: #1b2044;
   --panel-border: #ffffff26;
   --panel-hover: #ffffff1e;
   --panel-hover-border: #ffffff50;
@@ -521,6 +525,18 @@
      on them (design 15; 12:1). */
   --letterbox: #05060f;
   --letterbox-text: #c3c8e6;
+}
+
+/* How it works in its lighter mode (design 14.1): the panels are solid, the top bar too, because blurring a
+   moving picture behind them costs a weak graphics card too much. Outside the layers, so that it wins
+   over the glass utilities. */
+:root:has([data-solid-panels]) {
+  --glass-panel: var(--glass-solid);
+  --glass-bar: var(--glass-solid);
+
+  & * {
+    backdrop-filter: none;
+  }
 }
 
 /* Glass surface: translucent fill, ~12px background blur, 1px border. */

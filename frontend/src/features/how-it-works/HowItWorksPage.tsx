@@ -28,6 +28,7 @@ import {
 import { useCardFocus } from './useCardFocus.ts'
 import { useOpening } from './useOpening.ts'
 import { usePicture } from './usePicture.ts'
+import { useQuality } from './useQuality.ts'
 import { useTip } from './useTip.ts'
 import { useTourAddress } from './useTourAddress.ts'
 import { useTourKeys } from './useTourKeys.ts'
@@ -55,6 +56,7 @@ export function HowItWorksPage(): ReactElement {
   // Only the page's own address, and not an unknown one that becomes it (design 3.1).
   const opening = useOpening(id === undefined)
   const titleCard = useRef<HTMLDivElement>(null)
+  const { quality, pickStartQuality, onSlow, choose: chooseQuality } = useQuality()
   const nextButton = useRef<HTMLButtonElement>(null)
   const { about, rememberOpener } = useCardFocus(state.card, nextButton)
   const tip = useTip()
@@ -74,6 +76,9 @@ export function HowItWorksPage(): ReactElement {
     isOpening: opening.phase !== null,
     titleCard,
     onOpening: opening.setPhase,
+    quality,
+    pickStartQuality,
+    onSlow,
     onPick: (picked) => {
       // A click on nothing closes a card, and the focus still goes back to what opened it.
       if (picked !== null) rememberOpener(null)
@@ -113,6 +118,8 @@ export function HowItWorksPage(): ReactElement {
       // The shell gives the whole window to a page that marks itself so (design 3.3).
       data-full-window={drawn ? '' : undefined}
       data-picture={drawn ? pictureState : undefined}
+      // The lighter mode has solid panels, the shell's top bar too (design 14.1, `index.css`).
+      data-solid-panels={drawn && quality === 'light' ? '' : undefined}
       className={cn(
         'w-full',
         // In words, an open card stands at the right edge; the column is centred in the space left
@@ -254,6 +261,8 @@ export function HowItWorksPage(): ReactElement {
         {drawn && hasControls && (
           <Settings
             className={isArriving ? 'arrive-in [--arrive-x:24px]' : undefined}
+            quality={quality}
+            onQuality={chooseQuality}
             reducedMotion={reducedMotion}
             onReducedMotion={() => {
               setChosenMotion(!reducedMotion)

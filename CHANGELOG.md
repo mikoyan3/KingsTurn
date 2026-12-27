@@ -10,6 +10,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 - An opening sequence on the "How it works" page (#307, design 3.1, 15, research design §34.21): whoever enters at `/how-it-works`
   sees the title, six sleeping pieces whose seams light up one after another, and the flight down to the Pawn, where the point
   appears. Any key, click or tap skips it. It plays once per page load, and not with reduced motion or in text-only mode.
+- A lighter mode for the "How it works" picture (#308, design 3.5, 4.4, 12.1, 14, research design §34.22): on an integrated or software
+  graphics adapter the page starts in it, and it switches by itself, with a message, when full quality is too slow. A new pill shows
+  the quality and switches it; the reader's choice then stays until the page is left. If the graphics card takes the picture
+  away, the same step returns with it, or after 3 s the page goes on in words only.
 
 - "All six pieces" on the "How it works" page (#306, design 3.1, 4.2, 4.5, 5, 9, 10.2, 11.3, research design §34.20): from any step
   the camera pans out to all six pieces and the six channels between them, and `/how-it-works/all` opens that view. A press on a

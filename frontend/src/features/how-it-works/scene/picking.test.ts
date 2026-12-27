@@ -25,7 +25,7 @@ beforeEach(() => {
 /** The picture of a step as it is first drawn, seen by the camera of step 3.0. */
 function picture(step: 'model-arrive' | 'setup-prompt') {
   const scene = new THREE.Scene()
-  const pieces = new BuiltPieces(scene, { gameOverAt: 0 })
+  const pieces = new BuiltPieces(scene, { gameOverAt: 0, quality: 'full' })
   const point = new LightPoint(scene, LOOKS.dark, 1)
   const way = new PointWay()
   const resting = restingOf({ step, mode: 'step' })

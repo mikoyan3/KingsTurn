@@ -9,6 +9,7 @@
 // on the picture (`touch.ts`) each have a module of their own. What is left stays one file, because all of it reads
 // and changes the same clock.
 import * as THREE from 'three'
+import { POWER_PREFERENCE } from '../adapter.ts'
 import { betweenInsets, FIELD_OF_VIEW, type Size } from '../fit.ts'
 import { gameOverSeconds } from '../gameEnd.ts'
 import { WHOLE_IDS, cardOfWhole, type CardId } from '../tour.ts'
@@ -25,6 +26,7 @@ import { BuiltPieces } from './builtPieces.ts'
 import { CameraFlight } from './cameraFlight.ts'
 import { Channels } from './channels.ts'
 import { LOOKS } from './colours.ts'
+import { ContextWatch } from './contextWatch.ts'
 import { Film } from './film.ts'
 import { FRAMINGS } from './framings.ts'
 import { Labels } from './labels.ts'
@@ -35,16 +37,14 @@ import { OPENING_SECONDS, openingGlow, openingPhase, openingStart } from './open
 import { partAt } from './picking.ts'
 import { Plates } from './plates.ts'
 import { PointWay } from './pointWay.ts'
+import { QUALITIES } from './qualities.ts'
 import { QueenStations } from './queenStations.ts'
 import { Space } from './space.ts'
+import { SpeedWatch } from './speedWatch.ts'
 import { stationHeight } from './stations.ts'
 import { Touch } from './touch.ts'
 import { restingOf } from './views.ts'
 
-/** The pixel ratio of full quality (design 14.1). */
-const MAX_PIXEL_RATIO = 2
-/** The shadow map of full quality (design 14.1). */
-const SHADOW_MAP = 2048
 /** The nearest and the farthest the camera sees, in scene units. */
 const CAMERA_NEAR = 0.1
 const CAMERA_FAR = 400
@@ -62,7 +62,7 @@ export const createScene: CreateScene = (options: SceneOptions): HowItWorksScene
     alpha: false,
     antialias: false,
     stencil: false,
-    powerPreference: 'high-performance',
+    powerPreference: POWER_PREFERENCE,
   })
   if (context === null) throw new SceneUnsupportedError()
 
@@ -103,9 +103,10 @@ function disposeDrawn(drawn: THREE.Mesh | THREE.Points): void {
  */
 function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorksScene {
   const { on } = options
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO))
-  renderer.setSize(window.innerWidth, window.innerHeight, false)
   renderer.toneMapping = THREE.NeutralToneMapping
+  // Only the key light casts shadows, and only in full quality (design 14.1).
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = THREE.PCFShadowMap
 
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(
@@ -115,15 +116,13 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
     CAMERA_FAR,
   )
   const space = new Space(scene, renderer)
-  space.castShadows(renderer, SHADOW_MAP)
   const film = new Film(renderer, scene, camera)
-  film.setSize(window.innerWidth, window.innerHeight)
-  const pieces = new BuiltPieces(scene, { gameOverAt: gameOverSeconds(options.facts) })
+  let quality = options.quality
+  const pieces = new BuiltPieces(scene, { gameOverAt: gameOverSeconds(options.facts), quality })
   let look = LOOKS[options.theme]
   const stations = new QueenStations(scene, options, look)
   const plates = new Plates(scene, options, look)
   const channels = new Channels(scene, look)
-  let quality = options.quality
   const labels = new Labels(options.labels)
   const point = new LightPoint(scene, look, renderer.getPixelRatio())
   const pointWay = new PointWay()
@@ -144,6 +143,7 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
   /** Something changed that a still picture must show: drawn on the next frame. */
   let dirty = true
   let disposed = false
+  const speed = new SpeedWatch()
   /** The window, in CSS pixels. */
   let size: Size = { width: window.innerWidth, height: window.innerHeight }
 
@@ -191,12 +191,42 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
     },
   })
 
+  // A moment without the graphics context: the clock stands, and what is asked for meanwhile is drawn
+  // once the context is back (design 14.3).
+  const contextWatch = new ContextWatch(options.canvas, {
+    restored: () => {
+      space.renewEnvironment(renderer)
+      prepare()
+      wake()
+    },
+    gone: () => {
+      on.lost()
+    },
+  })
+
+  /** Sizes everything that is drawn into to the window and the quality. */
+  function fitWindow(): void {
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, QUALITIES[quality].maxPixelRatio))
+    renderer.setSize(size.width, size.height, false)
+    film.setSize(size.width, size.height)
+    space.setPixelRatio(renderer.getPixelRatio())
+    point.setPixelRatio(renderer.getPixelRatio())
+  }
+
+  function applyQuality(): void {
+    space.setQuality(quality)
+    film.setQuality(quality)
+    pieces.setQuality(quality)
+    fitWindow()
+  }
+
   /**
    * Draws a picture with every plate, piece and channel in it, which the next frame replaces before the
    * reader sees it: drawn for the first time on the way to it, a plate held the camera's flight up for
    * 50 ms.
    */
   function prepare(): void {
+    if (contextWatch.isLost) return
     plates.prepare()
     pieces.prepare()
     channels.prepare()
@@ -211,6 +241,7 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
     point.setLook(look)
     dirty = true
   }
+  applyQuality()
   applyLook()
   prepare()
 
@@ -331,13 +362,31 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
       }
     }
     touch.update()
+    watchSpeed(now)
     schedule()
   }
 
-  /** Asks for the next frame, unless the tab is hidden: then the scene stops drawing (design 14.3). */
+  /** Reports when full quality is too slow. Only a picture that is drawn all the time can be measured. */
+  function watchSpeed(now: number): void {
+    if (quality !== 'full' || reducedMotion || opening !== null) speed.startAnew()
+    else if (speed.countFrame(now)) on.slow()
+  }
+
+  /**
+   * Asks for the next frame, unless the tab is hidden or the graphics context is away: then the scene
+   * stops drawing (design 14.3).
+   */
   function schedule(): void {
-    if (disposed || frame !== 0 || document.hidden) return
+    if (disposed || frame !== 0 || document.hidden || contextWatch.isLost) return
     frame = requestAnimationFrame(tick)
+  }
+
+  /** Goes on after a break, which counts neither for the clock nor for the speed. */
+  function wake(): void {
+    last = performance.now()
+    speed.startAnew()
+    dirty = true
+    schedule()
   }
 
   function onVisibility(): void {
@@ -346,25 +395,21 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
       frame = 0
       return
     }
-    last = performance.now()
-    dirty = true
-    schedule()
+    wake()
   }
 
   /** Resizing keeps the step and frames it again, without an animation (design 14.3). */
   function onResize(): void {
     size = { width: window.innerWidth, height: window.innerHeight }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO))
-    renderer.setSize(size.width, size.height, false)
-    film.setSize(size.width, size.height)
-    space.setPixelRatio(renderer.getPixelRatio())
-    point.setPixelRatio(renderer.getPixelRatio())
+    fitWindow()
+    // While the reader drags the window's edge every buffer is made anew: that says nothing about the speed.
+    speed.startAnew()
     labels.remeasure()
     dirty = true
     schedule()
   }
 
-  /** Draws every word in the scene again: another theme or quality, or the fonts have arrived. */
+  /** Draws every word in the scene again: another theme, or the fonts have arrived. */
   function redrawWords(): void {
     stations.redraw(look)
     plates.redraw(look, quality)
@@ -420,10 +465,14 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
       schedule()
     },
     setQuality(next) {
-      // Only the plates have a lighter form yet; the rest comes with its own ticket (design 14.1).
+      // The page also sends the quality the scene was made with.
+      if (quality === next) return
       quality = next
+      speed.startAnew()
+      applyQuality()
+      applyLook()
       plates.redraw(look, quality)
-      dirty = true
+      prepare()
       schedule()
     },
     setReducedMotion(reduced) {
@@ -462,6 +511,8 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
       cancelAnimationFrame(frame)
       window.removeEventListener('resize', onResize)
       document.removeEventListener('visibilitychange', onVisibility)
+      const isLost = contextWatch.isLost
+      contextWatch.dispose()
       touch.dispose()
       film.dispose()
       space.dispose()
@@ -473,7 +524,8 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
         if (object instanceof THREE.Mesh || object instanceof THREE.Points) disposeDrawn(object)
       })
       renderer.dispose()
-      renderer.forceContextLoss()
+      // A context that is away already has nothing left to free.
+      if (!isLost) renderer.forceContextLoss()
     },
   }
 }

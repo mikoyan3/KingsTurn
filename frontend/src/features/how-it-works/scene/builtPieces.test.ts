@@ -20,7 +20,10 @@ const GAME_OVER = 3.5
 
 /** The pieces, shown one view after the other as the scene does it. */
 function pictureAt(first: SceneView['step']) {
-  const pieces = new BuiltPieces(new THREE.Scene(), { gameOverAt: GAME_OVER })
+  const pieces = new BuiltPieces(new THREE.Scene(), {
+    gameOverAt: GAME_OVER,
+    quality: 'full',
+  })
   let view: SceneView | null = null
   function show(
     step: SceneView['step'],

@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi, type Mock } from 
 import type { App } from '@/app/App.tsx'
 import { setPrefersReducedMotion, setWindowSize } from '@/test/matchMedia.ts'
 import { openAt } from '@/test/openAt.tsx'
-import { fakeFactory, LARGE, lastShown, type FakeScene } from './fakeScene.ts'
+import { fakeFactory, LARGE, lastShown, type FakeScene, scenesAtWork } from './fakeScene.ts'
 import type { CreateScene, OpeningPhase } from './sceneContract.ts'
 import { shownStep } from './testHelpers.tsx'
 import { UI } from './words.ts'
@@ -116,9 +116,7 @@ describe('the opening sequence', () => {
 
     comeIn()
 
-    await waitFor(() => {
-      expect(fake.create).toHaveBeenCalledTimes(1)
-    })
+    await scenesAtWork(fake, 1)
   })
 
   it('brings the panel, the transport and the settings as the film ends', async () => {
@@ -214,9 +212,7 @@ describe('the opening sequence does not play', () => {
       setWindowSize(LARGE.width, LARGE.height)
     })
 
-    await waitFor(() => {
-      expect(fake.create).toHaveBeenCalledTimes(1)
-    })
+    await scenesAtWork(fake, 1)
     expect(fake.latest().scene.open).not.toHaveBeenCalled()
   })
 })
@@ -307,9 +303,7 @@ describe('skipping the opening sequence', () => {
       arrive(fake.create)
       await Promise.resolve()
     })
-    await waitFor(() => {
-      expect(fake.create).toHaveBeenCalledTimes(1)
-    })
+    await scenesAtWork(fake, 1)
 
     expect(fake.latest().scene.open).not.toHaveBeenCalled()
     expect(lastShown(fake.latest().scene)).toEqual(['position-start', 'step', 'jump'])

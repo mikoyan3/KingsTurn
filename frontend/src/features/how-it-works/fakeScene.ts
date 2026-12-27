@@ -55,6 +55,21 @@ export function fakeFactory(): {
   return { create, scenes, latest }
 }
 
+/**
+ * Waits until the page has made so many scenes and asked the latest for its first view. React does that a moment
+ * after the scene is made, so waiting for the scene alone would sometimes be too early.
+ */
+export async function scenesAtWork(
+  { create, latest }: ReturnType<typeof fakeFactory>,
+  count: number,
+): Promise<void> {
+  await waitFor(() => {
+    expect(create).toHaveBeenCalledTimes(count)
+    const { open, show } = latest().scene
+    expect(open.mock.calls.length + show.mock.calls.length).toBeGreaterThan(0)
+  })
+}
+
 /** The page at `path` in a large window, with a fake scene, and motion unless `reduced`. */
 export async function openWithScene(
   path: string,
@@ -65,9 +80,7 @@ export async function openWithScene(
   const fake = fakeFactory()
   const user = userEvent.setup()
   renderAt(path)
-  await waitFor(() => {
-    expect(fake.create).toHaveBeenCalledTimes(1)
-  })
+  await scenesAtWork(fake, 1)
   return { user, ...fake.latest() }
 }
 
