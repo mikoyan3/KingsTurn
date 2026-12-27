@@ -14,6 +14,7 @@ import {
   SceneUnsupportedError,
   type HowItWorksScene,
   type Insets,
+  type OpeningPhase,
   type SceneView,
 } from './sceneContract.ts'
 import type { CardId, How, Mode, StepId, WholeId } from './tour.ts'
@@ -26,6 +27,12 @@ import { useMediaQuery } from '@/shared/lib/useMediaQuery.ts'
  * same query as the `fit` variant in `index.css`.
  */
 const PICTURE_QUERY = '(width >= 64rem) and (height >= 40rem)'
+
+/**
+ * The longest the opening sequence waits for the scene's chunk, in milliseconds: on a slow connection the
+ * words then come first, as on every other step (design 3.4).
+ */
+const LONGEST_TITLE_MS = 4000
 
 /** Why the page tells the story in words only: one line each (design 3.5). */
 type TextOnlyReason = 'noWebgl' | 'small' | 'lost'
@@ -44,6 +51,10 @@ interface Wanted {
   resets: number
   cardOpen: boolean
   reducedMotion: boolean
+  /** Whether the opening sequence plays: a new scene then begins with it instead of the step (design 15). */
+  isOpening: boolean
+  /** The opening sequence has come to this phase, or is over. */
+  onOpening: (phase: OpeningPhase | null) => void
   /** The reader clicked a part of the picture, or nothing. */
   onPick: (card: CardId | null) => void
   /** The reader clicked a piece in the view of all six. */
@@ -81,6 +92,8 @@ export function usePicture({
   resets,
   cardOpen,
   reducedMotion,
+  isOpening,
+  onOpening,
   onPick,
   onEnter,
   onHover,
@@ -108,6 +121,7 @@ export function usePicture({
   const pick = useEffectEvent(onPick)
   const enter = useEffectEvent(onEnter)
   const hover = useEffectEvent(onHover)
+  const tellOpening = useEffectEvent(onOpening)
 
   useEffect(() => {
     const into = host.current
@@ -131,8 +145,13 @@ export function usePicture({
       setFailure('lost')
     }
 
+    const tooLate = window.setTimeout(() => {
+      tellOpening(null)
+    }, LONGEST_TITLE_MS)
+
     loadScene().then(
       (createScene) => {
+        window.clearTimeout(tooLate)
         if (cancelled) return
         try {
           const scene = createScene({
@@ -179,6 +198,7 @@ export function usePicture({
     )
 
     return () => {
+      window.clearTimeout(tooLate)
       cancelled = true
       made?.dispose()
       canvas.remove()
@@ -187,8 +207,17 @@ export function usePicture({
     }
   }, [canDraw])
 
-  // The view: the first one a scene shows is at once, then as the reader got there; with reduced
-  // motion every view appears at once (design 11.4).
+  // The opening sequence is over for the page: a scene that still plays it stops. Before the next effect,
+  // which may already ask for another view.
+  const skipOpening = useRef<(() => void) | null>(null)
+  useEffect(() => {
+    if (isOpening) return
+    skipOpening.current?.()
+    skipOpening.current = null
+  }, [isOpening])
+
+  // The view: the first one a scene shows is at once, or comes with the opening sequence, then as the
+  // reader got there; with reduced motion every view appears at once (design 11.4).
   const shownTo = useRef<{ scene: HowItWorksScene; view: SceneView; resets: number } | null>(null)
   useEffect(() => {
     if (scene === null) return
@@ -202,8 +231,14 @@ export function usePicture({
     setRested(null)
     // So does what was written before, once the step changes.
     if (before !== null && before.step !== step) setReported(null)
+    if (before === null && isOpening) {
+      skipOpening.current = scene.open((phase) => {
+        tellOpening(phase)
+      })
+      return
+    }
     scene.show(view, before === null || reducedMotion ? 'jump' : how)
-  }, [scene, step, mode, how, resets, reducedMotion])
+  }, [scene, step, mode, how, resets, reducedMotion, isOpening])
 
   // The theme changes the scene in place: the step and an open card stay (design 5).
   useEffect(() => {

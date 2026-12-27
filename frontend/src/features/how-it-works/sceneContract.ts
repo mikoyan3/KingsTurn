@@ -3,7 +3,7 @@
 // behind it, in the scene's own chunk (`scene/`), which the page loads through `loadScene.ts`. This
 // file holds no three.js object, so the page can import it up front. It is the whole interface of
 // design 17.2 (ADR-0038), agreed before the scene was built: today's scene does not read or call all
-// of it yet (`slow`, `lost`, `open`), and `setQuality` changes the plates only. The tickets of
+// of it yet (`slow`, `lost`), and `setQuality` changes the plates only. The tickets of
 // design 20 fill it in.
 import type { ExampleTokens, ExampleTurn } from './facts'
 import type { MoveClass } from '@/shared/api/contract.ts'
@@ -58,6 +58,12 @@ export type PlateId = (typeof PLATE_IDS)[number]
 export type StationId = QueenStationId | PlateId
 
 type Quality = 'full' | 'light'
+
+/**
+ * How far the opening sequence is (design 15), for what the page shows over the picture: the title card,
+ * the picture without words, and the coming of the panel, the transport and the settings.
+ */
+export type OpeningPhase = 'title' | 'picture' | 'arrival'
 
 /** A title and the note under it, on a plate. */
 interface PlateWords {
@@ -171,8 +177,12 @@ export interface SceneOptions {
 export interface HowItWorksScene {
   /** travel: the point goes there (Next). settle: ease to the final state (Previous, map, views). jump: at once (address). */
   show(view: SceneView, how: How): void
-  /** Plays the opening sequence, then shows the first step. Returns a function that skips it. */
-  open(done: () => void): () => void
+  /**
+   * Plays the opening sequence, which ends at rest on the first step. It begins with the title and tells
+   * `report` each later phase, and `null` once it is over. Returns a function that skips it: the first step
+   * shows at once and nothing more is reported.
+   */
+  open(report: (phase: OpeningPhase | null) => void): () => void
   setTheme(theme: Theme): void
   setQuality(quality: Quality): void
   setReducedMotion(on: boolean): void

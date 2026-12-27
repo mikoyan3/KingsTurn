@@ -8,6 +8,7 @@ import { gateDirection, PLACES } from './framings.ts'
 import { gapGlow, GapLights } from './gapLights.ts'
 import { AT_ONCE, fade, filmEase, MovingNumber } from './motion.ts'
 import { finishesFirst, TIMES, type Movement } from './movement.ts'
+import { lightingOf } from './opening.ts'
 import { Piece } from './piece.ts'
 import { SHAPES } from './profiles.ts'
 import { SeamFlares } from './seamFlares.ts'
@@ -27,6 +28,8 @@ class Built {
   readonly openness = new MovingNumber(0, filmEase)
   /** Whether its label shows, before the label fades with the piece and as it opens. */
   readonly label = new MovingNumber(0)
+  /** How far its seams and gates are lit: only the opening sequence begins with them dark. */
+  readonly lit = new MovingNumber(1)
 
   constructor(whole: WholeId) {
     const shape = SHAPES[whole]
@@ -91,10 +94,11 @@ export class BuiltPieces {
   }
 
   private get moving(): (MovingNumber | SeamFlares | StepColour | Waking)[] {
-    const ofPieces = this.all.flatMap(([, { opacity, openness, label }]) => [
+    const ofPieces = this.all.flatMap(([, { opacity, openness, label, lit }]) => [
       opacity,
       openness,
       label,
+      lit,
     ])
     return [this.flares, this.waking, this.colour, ...ofPieces]
   }
@@ -138,6 +142,12 @@ export class BuiltPieces {
     this.colour.show(colour, clock, times.colour)
   }
 
+  /** In the opening sequence the seams and gates are dark first and light up piece by piece (design 15). */
+  lightUp(clock: number): void {
+    for (const [whole, { lit }] of this.all)
+      lit.move(clock, { to: 0, ...AT_ONCE }, { to: 1, ...lightingOf(whole) })
+  }
+
   /** Every movement under way is at its end at once. */
   finish(): void {
     for (const mover of this.moving) mover.finish()
@@ -151,6 +161,11 @@ export class BuiltPieces {
   /** How far open the piece of `whole` is at `clock`: 0 closed, 1 open. */
   opennessOf(whole: WholeId, clock: number): number {
     return this.pieces[whole].openness.at(clock)
+  }
+
+  /** How far the seams and gates of `whole` are lit at `clock`, from 0 to 1; the King's seams wait until he wakes. */
+  litnessOf(whole: WholeId, clock: number): number {
+    return this.pieces[whole].lit.at(clock)
   }
 
   /** How visible the label of `whole` is at `clock`. */
@@ -177,10 +192,13 @@ export class BuiltPieces {
       const now = { shape, x, z, opacity: opacity.at(clock), openness: openness.at(clock) }
       piece.setOpacity(now.opacity)
       piece.setOpenness(now.openness)
+      const lit = this.litnessOf(whole, clock)
+      piece.setGates({ openness: now.openness, lit })
       piece.setSeams(
         shape.cuts.map((_, seam) => ({
           flare: this.flares.at(whole, seam, clock),
           awake: this.waking.at(whole, seam, clock),
+          lit,
         })),
       )
       return now

@@ -116,10 +116,10 @@ function pictureOf(page: Page) {
   return page.locator('[data-how-it-works]')
 }
 
-/** Opens the page in a theme and waits for the picture to rest. */
+/** Opens the first step in a theme, without the opening sequence, and waits for the picture to rest. */
 async function openPicture(page: Page, theme: 'dark' | 'light'): Promise<void> {
   await keepTheme(page, theme)
-  await page.goto('/how-it-works')
+  await page.goto('/how-it-works/position-start')
   await expect(pictureOf(page)).toHaveAttribute('data-picture', 'still')
 }
 
@@ -306,6 +306,50 @@ async function restsAt(page: Page, n: string): Promise<void> {
   await expect(page.getByRole('heading', { level: 2, name: new RegExp(`^${n} `) })).toBeVisible()
   await expect(pictureOf(page)).toHaveAttribute('data-picture', 'still')
 }
+
+// The opening sequence (design 15, #307). In the smallest window, because software WebGL draws all six pieces
+// at a few frames per second, and a slow frame moves the scene's clock on by 0.1 s at most.
+
+/** How long the whole sequence may take on a slow machine. */
+const FILM_TIMEOUT = 180_000
+
+/** What the reader finds on the first step once the film is over: the panel, the transport, the settings. */
+async function expectFirstStep(page: Page): Promise<void> {
+  await restsAt(page, '1.0')
+  await expect(page.getByRole('button', { name: 'Next' })).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Settings' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Pawn The position/ })).toBeVisible()
+  await expect(page.getByText('Any key to skip')).toHaveCount(0)
+}
+
+test('the opening sequence, left alone, ends at rest on step 1.0', async ({ page }) => {
+  test.slow()
+  const errors = errorsOf(page)
+  await page.setViewportSize(SMALLEST)
+  await page.goto('/how-it-works')
+
+  await expect(page.getByText('Follow one decision')).toBeVisible()
+  await expect(pictureOf(page)).toHaveAttribute('data-picture', 'moving')
+  await expect(page.getByRole('button', { name: 'Next' })).toHaveCount(0)
+
+  await expect(pictureOf(page)).toHaveAttribute('data-picture', 'still', { timeout: FILM_TIMEOUT })
+  await expectFirstStep(page)
+  expect(errors).toEqual([])
+})
+
+test('a key skips the opening sequence and does nothing else', async ({ page }) => {
+  const errors = errorsOf(page)
+  await page.setViewportSize(SMALLEST)
+  await page.goto('/how-it-works')
+  await expect(pictureOf(page)).toHaveAttribute('data-picture', 'moving')
+
+  await page.keyboard.press('ArrowRight')
+
+  await expectFirstStep(page)
+  await page.keyboard.press('ArrowRight')
+  await restsAt(page, '1.1')
+  expect(errors).toEqual([])
+})
 
 // Black words on his black foot could not be read in the light theme. Where the foot ends, in pixels
 // across, was read off the picture: a window that is tall for its width draws him larger.
@@ -913,7 +957,7 @@ for (const { width, height } of [{ width: 1440, height: 900 }, SMALLEST]) {
 
 test('a long line in a card’s technical details breaks inside its box', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/how-it-works')
+  await page.goto('/how-it-works/position-start')
   await page.getByRole('button', { name: 'About this part' }).click()
   const card = page.getByRole('dialog', { name: 'The position' })
   await card.getByText('Technical details').click()

@@ -7,6 +7,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- An opening sequence on the "How it works" page (#307, design 3.1, 15, research design §34.21): whoever enters at `/how-it-works`
+  sees the title, six sleeping pieces whose seams light up one after another, and the flight down to the Pawn, where the point
+  appears. Any key, click or tap skips it. It plays once per page load, and not with reduced motion or in text-only mode.
+
 - "All six pieces" on the "How it works" page (#306, design 3.1, 4.2, 4.5, 5, 9, 10.2, 11.3, research design §34.20): from any step
   the camera pans out to all six pieces and the six channels between them, and `/how-it-works/all` opens that view. A press on a
   piece or on its label enters it, with the point at its gate. "Back to the tour", → and Esc return to the step the reader left.

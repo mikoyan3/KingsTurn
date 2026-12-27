@@ -517,6 +517,10 @@
 :root {
   /* How it works: the explanation card's width (design 4); the page leaves that room beside it. */
   --how-card-width: min(440px, 33vw);
+  /* How it works: the bars of the opening sequence, as dark as a cinema's in both themes, and the words
+     on them (design 15; 12:1). */
+  --letterbox: #05060f;
+  --letterbox-text: #c3c8e6;
 }
 
 /* Glass surface: translucent fill, ~12px background blur, 1px border. */
@@ -721,6 +725,29 @@
 }
 @utility card-in {
   animation: card-in 520ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+/* How it works: the lines of the opening sequence's title come one after another over 1.6s, out of a blur
+   (design 15). */
+@keyframes title-in {
+  from {
+    opacity: 0;
+    filter: blur(8px);
+  }
+}
+@utility title-in {
+  animation: title-in 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) var(--title-in-delay, 0s) backwards;
+}
+/* How it works: at the end of the opening sequence the panel, the transport and the settings come in from
+   where `--arrive-x` or `--arrive-y` says, over 1.4s (design 15). `transform`, because the transport is
+   centred with `translate`. */
+@keyframes arrive-in {
+  from {
+    opacity: 0;
+    transform: translate(var(--arrive-x, 0), var(--arrive-y, 0));
+  }
+}
+@utility arrive-in {
+  animation: arrive-in 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 @utility rise-in-children {
   & > * {

@@ -9,6 +9,8 @@ import { restingOf } from './views.ts'
 export type Movement =
   /** At once: an address, Reset, reduced motion. */
   | 'jump'
+  /** The opening sequence, from all six pieces to the first step (design 15). */
+  | 'opening'
   /** Previous and the map: to the final state, without travel. */
   | 'settle'
   /** To the view of all six pieces, and from there to a step. */
@@ -191,6 +193,20 @@ export const TIMES: Readonly<Record<Movement, Times>> = {
     pointIn: AT_ONCE,
     pointOut: AT_ONCE,
   },
+  // Its own times are in design 15, from its start; what is not named there does not move.
+  opening: {
+    ...SETTLING,
+    camera: { delay: 4.4, duration: 3.6 },
+    slices: AT_ONCE,
+    // The others go in the last second of the camera's way, and their channels with them.
+    pieceOut: { delay: 7, duration: 1 },
+    channelOut: { delay: 7, duration: 1 },
+    labelIn: { delay: 8, duration: PIECE_FADE },
+    stationIn: AT_ONCE,
+    pointIn: { delay: 7, duration: 0.8 },
+    pointOut: AT_ONCE,
+    colour: AT_ONCE,
+  },
   settle: {
     ...SETTLING,
     camera: { delay: 0, duration: 2 },
@@ -311,6 +327,7 @@ export function travels(movement: Movement): boolean {
     case 'from-pair':
       return true
     case 'jump':
+    case 'opening':
     case 'settle':
     case 'show-all':
     case 'leave-all':

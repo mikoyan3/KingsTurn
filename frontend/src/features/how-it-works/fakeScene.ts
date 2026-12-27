@@ -20,6 +20,8 @@ export type FakeScene = { [Method in keyof HowItWorksScene]: Mock<HowItWorksScen
 interface MadeScene {
   options: SceneOptions
   scene: FakeScene
+  /** What the scene gives the page to skip the opening sequence with. */
+  skip: Mock<() => void>
 }
 
 /** A fake scene factory: every scene it makes, and the options each was made with. */
@@ -31,16 +33,17 @@ export function fakeFactory(): {
 } {
   const scenes: MadeScene[] = []
   const create = vi.fn<CreateScene>((options) => {
+    const skip = vi.fn<() => void>()
     const scene: FakeScene = {
       show: vi.fn(),
-      open: vi.fn(() => () => {}),
+      open: vi.fn(() => skip),
       setTheme: vi.fn(),
       setQuality: vi.fn(),
       setReducedMotion: vi.fn(),
       setInsets: vi.fn(),
       dispose: vi.fn(),
     }
-    scenes.push({ options, scene })
+    scenes.push({ options, scene, skip })
     return scene
   })
   vi.mocked(loadScene).mockResolvedValue(create)

@@ -45,6 +45,12 @@ export interface Framing {
   overview: number
 }
 
+/**
+ * The start of the opening sequence, from the view of all six: how much of its box the camera frames, and how
+ * far to the left it looks. From the left the Pawn is the nearest: any closer, and he would leave the window.
+ */
+const OPENING_VIEW = { share: 0.95, left: 1.5 }
+
 /** A framing whose target is given from the Queen's axis and the middle of one of her open gaps. */
 function atQueenGap(
   gap: number,
@@ -118,6 +124,19 @@ export const FRAMINGS = {
       azimuth: 0,
       polar: 1.42,
       overview: 1,
+    }
+  },
+  /** The start of the opening sequence: all six pieces, seen from the left (design 15). */
+  opening(): Framing {
+    const all = FRAMINGS.all()
+    const { target, box } = all
+    const { share, left } = OPENING_VIEW
+    return {
+      ...all,
+      target: { ...target, x: target.x - left },
+      box: { width: share * box.width, height: share * box.height },
+      azimuth: -0.4,
+      polar: 1.5,
     }
   },
   /** "Look inside": the whole opened piece, seen a little from above. */

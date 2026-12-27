@@ -311,7 +311,7 @@ describe('the reduced-motion pill', () => {
     setWindowSize(LARGE.width, LARGE.height)
     const fake = fakeFactory()
     const user = userEvent.setup()
-    renderAt('/how-it-works')
+    renderAt('/how-it-works/position-start')
 
     const pill = await screen.findByRole('button', { name: UI.settings.motionOff })
     expect(pill).toHaveAttribute('aria-pressed', 'false')

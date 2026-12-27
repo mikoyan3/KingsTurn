@@ -93,7 +93,7 @@ describe('"Look inside"', () => {
   })
 
   it('ends with Reset, also on the first step', async () => {
-    const { user, scene } = await openWithScene('/how-it-works')
+    const { user, scene } = await openWithScene('/how-it-works/position-start')
     await user.click(lookInside())
 
     await user.click(screen.getByRole('button', { name: 'Reset' }))

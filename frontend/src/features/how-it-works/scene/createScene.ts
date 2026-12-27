@@ -17,6 +17,7 @@ import {
   type CreateScene,
   type HowItWorksScene,
   type Insets,
+  type OpeningPhase,
   type SceneOptions,
   type SceneView,
 } from '../sceneContract.ts'
@@ -25,10 +26,12 @@ import { CameraFlight } from './cameraFlight.ts'
 import { Channels } from './channels.ts'
 import { LOOKS } from './colours.ts'
 import { Film } from './film.ts'
+import { FRAMINGS } from './framings.ts'
 import { Labels } from './labels.ts'
 import { LightPoint } from './lightPoint.ts'
 import { ends, filmEase, progress, type Tween } from './motion.ts'
-import { movementOf } from './movement.ts'
+import { movementOf, type Movement } from './movement.ts'
+import { OPENING_SECONDS, openingGlow, openingPhase } from './opening.ts'
 import { partAt } from './picking.ts'
 import { Plates } from './plates.ts'
 import { PointWay } from './pointWay.ts'
@@ -71,6 +74,18 @@ export const createScene: CreateScene = (options: SceneOptions): HowItWorksScene
     renderer.forceContextLoss()
     throw error
   }
+}
+
+/** The view the opening sequence ends at. */
+const FIRST_VIEW: SceneView = { step: 'position-start', mode: 'step' }
+
+/** The opening sequence while it plays. */
+interface Opening {
+  /** On the scene's clock. */
+  start: number
+  /** What the page was last told. */
+  phase: OpeningPhase
+  report: (phase: OpeningPhase | null) => void
 }
 
 /** Frees what a mesh or the dust holds on the graphics card. */
@@ -141,11 +156,13 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
   }
   let insetsFor: Size = size
 
-  const flight = new CameraFlight(restingOf({ step: 'position-start', mode: 'step' }).framing)
+  const flight = new CameraFlight(restingOf(FIRST_VIEW).framing)
   /** The view the picture is heading to; it is announced once the picture rests. */
   let heading: SceneView | null = null
   /** Whether the page has yet to hear that the picture rests at `heading`. */
   let restPending = false
+  /** The opening sequence, or `null` when it does not play. */
+  let opening: Opening | null = null
   /** How many tokens of the answer the page was last told of in this view, or `null` for none yet. */
   let toldWritten: number | null = null
 
@@ -205,7 +222,45 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
   /** Whether anything is still on its way at `seconds`. */
   function busy(seconds: number): boolean {
     const movers = [flight, pieces, channels, stations, plates, pointWay]
-    return seconds < Math.max(ends(insets), ...movers.map((mover) => mover.ends))
+    const openingEnds = opening === null ? -Infinity : opening.start + OPENING_SECONDS
+    return seconds < Math.max(ends(insets), openingEnds, ...movers.map((mover) => mover.ends))
+  }
+
+  /** Tells the page when the opening sequence comes to its next phase, or is over. */
+  function tellOpening(): void {
+    if (opening === null) return
+    const { start, report } = opening
+    const phase = openingPhase(clock - start)
+    if (phase === opening.phase) return
+    opening = phase === null ? null : { start, phase, report }
+    report(phase)
+  }
+
+  /** Every part of the picture sets off to a view. */
+  function present(view: SceneView, movement: Movement): void {
+    const resting = restingOf(view)
+    pieces.show(resting, movement, clock)
+    channels.show(resting, movement, clock)
+    for (const [part, card] of channels.parts) parts.set(part, card)
+    stations.show(resting, movement, clock)
+    plates.show(resting, movement, clock)
+    pointWay.show(resting, movement, clock)
+  }
+
+  /** Every movement under way is at its end at once, and so is the opening sequence. */
+  function finishAll(): void {
+    opening = null
+    for (const mover of [flight, pieces, channels, stations, plates, pointWay]) mover.finish()
+  }
+
+  /** The page asked for a view: it hears once the picture rests there, and the next frame is drawn. */
+  function headFor(view: SceneView): void {
+    if (heading?.step !== view.step) toldWritten = null
+    heading = view
+    restPending = true
+    touch.leavePart()
+    dirty = true
+    schedule()
   }
 
   /** Step 3.3: tells the page how much of the answer is written, so that it writes along. */
@@ -244,6 +299,7 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
       },
     )
     space.setTime(reducedMotion ? 0 : clock)
+    film.setGlow(opening === null ? 1 : openingGlow(clock - opening.start))
     film.render(reducedMotion ? 0 : clock)
   }
 
@@ -267,6 +323,7 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
       draw()
       dirty = false
       tellWritten()
+      tellOpening()
       if (restPending && !moving && heading !== null) {
         restPending = false
         touch.lookAgain()
@@ -332,25 +389,26 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
   return {
     show(view, how) {
       const movement = movementOf(heading, view, how)
-      const resting = restingOf(view)
-      if (heading?.step !== view.step) toldWritten = null
-      heading = view
-      restPending = true
-      flight.flyTo(resting.framing, movement, clock, resting.over)
-      pieces.show(resting, movement, clock)
-      channels.show(resting, movement, clock)
-      for (const [part, card] of channels.parts) parts.set(part, card)
-      stations.show(resting, movement, clock)
-      plates.show(resting, movement, clock)
-      pointWay.show(resting, movement, clock)
-      touch.leavePart()
-      dirty = true
-      schedule()
+      const { framing, over } = restingOf(view)
+      flight.flyTo(framing, movement, clock, over)
+      present(view, movement)
+      headFor(view)
     },
-    open(done) {
-      // The opening sequence comes with its own ticket; until then the first step shows at once.
-      done()
-      return () => {}
+    open(report) {
+      // It begins among all six pieces, asleep, and is then one long movement to the first step.
+      flight.open(FRAMINGS.opening(), restingOf(FIRST_VIEW).framing, clock)
+      present({ ...FIRST_VIEW, mode: 'all' }, 'jump')
+      present(FIRST_VIEW, 'opening')
+      pieces.lightUp(clock)
+      channels.lightUp(clock)
+      opening = { start: clock, phase: 'title', report }
+      headFor(FIRST_VIEW)
+      return () => {
+        if (opening === null) return
+        finishAll()
+        dirty = true
+        schedule()
+      }
     },
     setTheme(theme) {
       // The page also sends the theme the scene was made with: its words are drawn already.
@@ -371,12 +429,7 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
       reducedMotion = reduced
       // Switched on during a movement, everything is in its final state at once (design 11.4).
       if (reduced) {
-        flight.finish()
-        pieces.finish()
-        channels.finish()
-        stations.finish()
-        plates.finish()
-        pointWay.finish()
+        finishAll()
         insets = { ...insets, duration: 0 }
       }
       dirty = true
