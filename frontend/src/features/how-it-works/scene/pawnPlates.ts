@@ -9,11 +9,13 @@ import { messageParts, moveLines } from '../positionTexts.ts'
 import type { SceneWords } from '../sceneContract.ts'
 import {
   drawBoard,
+  drawBox,
   drawFileLetters,
   drawFoot,
   drawPill,
   drawRankNumbers,
   drawText,
+  FOOT,
   MARGIN,
   MONO,
   pillWidth,
@@ -135,16 +137,10 @@ export function fenPlate({ fen }: Position, words: Words['fen']): PlateScript {
       {
         at: SWEPT + PART_GAP,
         draw: (pen) => {
-          const { x, y, width, height, corner, text, down } = WHOLE_LINE
-          const { blue } = pen.look.chip
-          pen.context.beginPath()
-          pen.context.roundRect(x, y, width, height, corner)
-          pen.context.lineWidth = 3
-          pen.context.strokeStyle = blue.edge
-          pen.context.fillStyle = blue.fill
-          pen.context.fill()
-          pen.context.stroke()
-          drawText(pen, fen, { x: text, y: down }, { font: `600 29px ${MONO}`, colour: blue.text })
+          const { corner, text, down } = WHOLE_LINE
+          drawBox(pen, WHOLE_LINE, { corner, isFilled: true })
+          const style = { font: `600 29px ${MONO}`, colour: pen.look.chip.blue.text }
+          drawText(pen, fen, { x: text, y: down }, style)
         },
       },
     ],
@@ -162,7 +158,7 @@ function frameRank({ context, look }: Pen, index: number): void {
 
 /** The baselines of the message's three lines; the long FEN stands on a line of its own. */
 const MESSAGE_LINES = [218, 372, 462]
-const MESSAGE = { font: `600 34px ${MONO}`, fenFont: `600 27px ${MONO}`, pill: 56, foot: 606 }
+const MESSAGE = { font: `600 34px ${MONO}`, fenFont: `600 27px ${MONO}`, pill: 56 }
 /** How far the pills stand from their line: around it, or below it for the FEN. */
 const PILL_DROP = { inLine: -38, fen: 22 }
 /** Between a pill and the words after it. */
@@ -233,7 +229,7 @@ export function messagePlate(position: Position, words: Words['message']): Plate
       {
         at: (blanks.length + 1) * PART_GAP,
         draw: (pen) => {
-          drawFoot(pen, words.foot, { x: MARGIN.left, y: MESSAGE.foot })
+          drawFoot(pen, words.foot, FOOT)
         },
       },
     ],

@@ -19,6 +19,37 @@ rules the standards review found broken.
 
 ---
 
+## 2026-12-27 — The Bishop, and the first crossings (#301)
+
+**Built:** the point travels from the Pawn to the Bishop and on to the Queen through two blue channels. The old piece closes,
+the next one appears and the camera flies along. Inside the Bishop four plates show how one prompt is put together.
+
+**Why this way:** the point and the tube follow the same curve, and the point's way through a channel is one more leg of the
+way it already had. Research design §34.15 has the choices.
+
+**Surprises / problems:**
+
+- **The times nobody had tried left the screen empty for a second.** Each time was reasonable alone: the piece closes, the
+  camera waits for the point. Together, the piece sank out of a picture that stood still. A strip of 22 frames showed it at
+  once; no test did, because no test asked whether the reader can see the point. One does now.
+- **The first crossing stood still for 847 ms.** The pieces were drawn ahead while the scene loads, as the plates are, but
+  three.js left them out: the camera was not placed yet, and they stood outside its view. The second run in the same browser
+  hid it, because the shaders were there by then. Only a fresh browser for each measurement shows what the reader gets.
+- **Lights belong to the scene, not to a piece.** Every piece brought its own, and their number is part of every shader.
+- **The browser tests had used up their 20 minutes in CI.** The Pawn's last run took 19:56, and nobody saw how close that was.
+  They now run in three parts at the same time, each with its own stack. A cancelled job is easy to miss: `gh pr checks`
+  still ended without an error.
+
+**AI-assisted development notes:** Claude Opus 5.6 built it test-first. The standards review found one MUST rule
+broken, GEN-1, twice: two older comments had become untrue, because they spoke of the only piece or the only kind of thing
+there was. The two bugs came from one question, what a reader does in the middle of a crossing: Previous made a label flash,
+and the map left the point at the wrong piece. The spec review found the second one by following the code by hand, after the
+tests of the crossing had passed.
+
+**Open questions:** none.
+
+---
+
 ## 2026-12-26 — The Pawn, and the first plates (#300)
 
 **Built:** the picture begins at step 1.0. The Pawn stands there with the point at its gate, opens, and shows the board, the

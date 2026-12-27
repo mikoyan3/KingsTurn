@@ -41,6 +41,8 @@ export interface Look {
   seam: { colour: string; intensity: number }
   /** The colours of what the point carries, for the point, the channels and the gates (design 6). */
   carried: { blue: string; orange: string }
+  /** A channel: light in the dark theme, with brighter pulses in it, and ink in the light one. */
+  channel: { opacity: number; glows: boolean }
   /** How much brighter than its colour a gate glows: bloom catches it in the dark theme only. */
   gateGlow: number
   /** The dark plug inside an entry gate. */
@@ -119,6 +121,7 @@ export const LOOKS: Readonly<Record<Theme, Look>> = {
     cut: { colour: '#0b0c11', roughness: 0.5 },
     seam: { colour: '#d7e0ff', intensity: 2.3 },
     carried: { blue: '#6f8cff', orange: '#ff7a1f' },
+    channel: { opacity: 0.95, glows: true },
     gateGlow: 4,
     gatePlug: '#0b0c12',
     chip: {
@@ -172,6 +175,7 @@ export const LOOKS: Readonly<Record<Theme, Look>> = {
     cut: { colour: '#0e0f13', roughness: 0.48 },
     seam: { colour: '#4a74ff', intensity: 1.15 },
     carried: { blue: '#2f55d4', orange: '#c4540f' },
+    channel: { opacity: 0.55, glows: false },
     gateGlow: 1,
     gatePlug: '#0b0c12',
     chip: {

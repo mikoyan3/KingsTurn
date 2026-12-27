@@ -2,10 +2,11 @@
 // A giant chess piece (design 8.2, 8.3): a lathe of its profile, cut into slices at its cuts, with a
 // thin ring of light in every cut, an entry gate on the foot and an exit on top. Matte black in both
 // themes. Closed, the slices lie a seam apart and the light shows between them; open, they stand
-// apart like an exploded view, and a light in every gap falls on the faces of the cuts. It stays one
-// file, a little long, because all of it is the building of one object.
+// apart like an exploded view, and `gapLights.ts` lights the faces of the cuts. It stays
+// one file, a little long, because all of it is the building of one object.
 import * as THREE from 'three'
 import type { Look } from './colours.ts'
+import { drawAlways } from './drawAlways.ts'
 import { between } from './motion.ts'
 import { hitArea } from './picking.ts'
 import {
@@ -31,8 +32,6 @@ const SLICE_TURN = 0.16
 const SEAM_FADE = 1 / 3
 /** How brightly the rings of the cut faces shine by themselves, closed and open. */
 const CUT_GLOW = { closed: 0.2, open: 0.7 }
-/** The light in each gap of an open piece: its strength, its reach, and where it stands. */
-const GAP_LIGHT = { intensity: 3.2, reach: 5.5, decay: 1.6, front: 0.2 }
 /** Lathe segments in full quality (design 14.1). */
 const SEGMENTS = 180
 
@@ -60,7 +59,6 @@ export class Piece {
   private readonly shape: PieceShape
   private readonly slices: readonly THREE.Group[]
   private readonly seams: readonly Seam[]
-  private readonly gapLights: readonly THREE.PointLight[]
   private readonly entryGlows: THREE.MeshBasicMaterial[] = []
   private readonly plugs: THREE.MeshStandardMaterial[] = []
   private readonly exitGlows: THREE.MeshBasicMaterial[] = []
@@ -76,9 +74,9 @@ export class Piece {
     this.shape = shape
     this.slices = this.addSlices(shape, points, grain, rings)
     this.seams = this.addSeams(shape.cuts, points)
-    this.gapLights = this.addGapLights(shape.cuts)
     this.addEntryGates(shape.foot, entries)
     this.addExit(shape.exit, this.slices.at(-1))
+    drawAlways(this.group)
   }
 
   /**
@@ -141,15 +139,6 @@ export class Piece {
       ring.rotation.x = Math.PI / 2
       this.group.add(ring)
       return ring
-    })
-  }
-
-  /** A light in the middle of every gap, dark while the piece is closed. */
-  private addGapLights(cuts: readonly number[]): THREE.PointLight[] {
-    return cuts.map(() => {
-      const light = new THREE.PointLight(0xffffff, 0, GAP_LIGHT.reach, GAP_LIGHT.decay)
-      this.group.add(light)
-      return light
     })
   }
 
@@ -234,11 +223,10 @@ export class Piece {
   }
 
   /**
-   * Slides the slices apart, from 0 (closed) to 1 (open), and lights the gaps in `gapColour`. The
-   * seams and the gap lights are also as strong as the piece is visible, so this comes after
-   * {@link setOpacity}.
+   * Slides the slices apart, from 0 (closed) to 1 (open). The seams are also as strong as the piece is
+   * visible, so this comes after {@link setOpacity}.
    */
-  setOpenness(openness: number, gapColour: THREE.Color): void {
+  setOpenness(openness: number): void {
     this.slices.forEach((slice, i) => {
       slice.position.y = sliceLift(this.shape, i, openness)
       slice.rotation.y = i * SLICE_TURN * openness
@@ -249,11 +237,6 @@ export class Piece {
       seam.position.y = gapMiddle(this.shape, i, openness)
       seam.material.opacity = Math.max(0, 1 - openness / SEAM_FADE) * this.opacity
       seam.visible = seam.material.opacity > 0
-    })
-    this.gapLights.forEach((light, i) => {
-      light.position.set(0, gapMiddle(this.shape, i, openness), GAP_LIGHT.front)
-      light.color.copy(gapColour)
-      light.intensity = GAP_LIGHT.intensity * openness * openness * this.opacity
     })
   }
 

@@ -4,6 +4,7 @@
 // long, so that a Serbian version can be added beside it. Numbers typed here are compared with the
 // facts by a test (design 16.4: "the words agree with the facts" in words.test.ts); a number that the
 // facts hold and the words do not type is filled in from them.
+import { SUBMIT_MOVE, toolName } from '@/shared/lib/toolNames.ts'
 import type { SceneWords } from './sceneContract.ts'
 import type { CardId, StepId, WholeId } from './tour.ts'
 
@@ -642,6 +643,16 @@ export const TECHNICAL = {
   },
 } as const
 
+/** The three parts of the system message (design 6.3), in the panel and on the plate `prompt`. */
+const SYSTEM_PARTS = {
+  instructions: 'Instructions',
+  asking: 'How to ask',
+  tools: 'Seven tools',
+} as const
+
+/** A number of tokens, in the panel and on the plate `prompt`. */
+const tokensOf = (count: number): string => `${String(count)} tokens`
+
 /** The words the scene draws on its plates and stations (design 12). */
 export const SCENE_WORDS: SceneWords = {
   plates: {
@@ -667,6 +678,32 @@ export const SCENE_WORDS: SceneWords = {
       title: 'The turn message',
       note: 'a template with four blanks, filled in',
       foot: 'Another AI setup may say the same thing in other words.',
+    },
+    instructions: {
+      title: 'Instructions',
+      note: 'the first text the model reads',
+      foot: 'Neutral on purpose: no strategy and no advice.',
+    },
+    asking: {
+      title: 'How to ask for a tool',
+      note: 'added after the instructions, word for word',
+    },
+    toolsOffered: {
+      title: 'The tools on offer',
+      note: 'seven in this AI setup',
+      describe: (tool) =>
+        tool === SUBMIT_MOVE ? `${toolName(tool)}: this ends the turn` : toolName(tool),
+    },
+    prompt: {
+      title: 'One prompt',
+      note: 'two messages, sent together',
+      system: 'System message',
+      user: 'Turn message',
+      parts: SYSTEM_PARTS,
+      position: 'The position',
+      tokens: tokensOf,
+      sum: '711 tokens: everything the model gets',
+      foot: 'What is not in the prompt does not exist for the model.',
     },
   },
   weights: {
@@ -735,8 +772,7 @@ export const UI = {
     toolName: 'Tool',
     arguments: 'Arguments',
     none: 'none',
-    /** The three parts of the system message (design 6.3; the plate `prompt`'s words). */
-    parts: { instructions: 'Instructions', asking: 'How to ask', tools: 'Seven tools' },
+    parts: SYSTEM_PARTS,
     /** A message's role with its size: "system message · 628 tokens". */
     sized: (role: string, tokens: string) => `${role} · ${tokens} tokens`,
     /** The name of a conversation's list of folded messages, for screen readers: "4 messages". */
@@ -747,7 +783,7 @@ export const UI = {
     tokensBefore: '+ 628 tokens of instructions and tools before these',
     stopped: 'stopped here',
     /** The name of a row of token chips, for screen readers. */
-    tokens: (count: number) => `${String(count)} tokens`,
+    tokens: tokensOf,
     notSent: 'The turn ends here, so the model never reads this.',
     example: 'An example from Black’s 6th move',
     move: 'Move',

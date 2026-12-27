@@ -1,0 +1,74 @@
+// Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
+// Where the channels between the pieces run (design 8.4), copied from the reference geometry
+// (docs/thesis/prototypes/how-it-works/reference/geometry.mjs): out of the top of one piece, over,
+// straight down between the two and into the gate of the next. The tube and the point follow the same
+// curve. Each piece's ticket adds the channel that leads to it.
+import * as THREE from 'three'
+import type { WholeId } from '../tour.ts'
+import { gateDirection, PLACES } from './framings.ts'
+import { builtShape, GATE_GAP, gatePlace } from './profiles.ts'
+
+export const CHANNEL_IDS = ['position-setup', 'setup-model'] as const
+export type ChannelId = (typeof CHANNEL_IDS)[number]
+
+interface ChannelWay {
+  from: WholeId
+  to: WholeId
+  colour: 'blue' | 'orange'
+  /** How high its top is above the higher of the two pieces. */
+  lift: number
+  /** How far outside the gate it comes down. */
+  drop: number
+}
+
+export const CHANNELS: Readonly<Record<ChannelId, ChannelWay>> = {
+  'position-setup': { from: 'position', to: 'setup', colour: 'blue', lift: 0.9, drop: 1.15 },
+  'setup-model': { from: 'setup', to: 'model', colour: 'blue', lift: 0.9, drop: 1.1 },
+}
+
+/** The channel from one piece to another, or `null` where none is built. */
+export function channelBetween(from: WholeId, to: WholeId): ChannelId | null {
+  return CHANNEL_IDS.find((id) => CHANNELS[id].from === from && CHANNELS[id].to === to) ?? null
+}
+
+/** The channel that arrives at a piece, or `null` where none is built. */
+export function channelInto(to: WholeId): ChannelId | null {
+  return CHANNEL_IDS.find((id) => CHANNELS[id].to === to) ?? null
+}
+
+/** Where it starts above the exit and ends outside the foot. */
+const END_GAP = 0.02
+/** It rises straight up so far before it turns to the side. */
+const STRAIGHT_UP = 0.55
+/** The heights of its way down, as shares of its top, and of its turn into the gate. */
+const DOWN = { high: 0.72, low: 0.3 }
+/** The turn into the gate: how far outside it, as a share of the drop, and how high. */
+const TURN = { share: 0.55, y: 0.28 }
+
+/** The middle line of a channel, in the world, between two closed pieces. */
+export function channelCurve(id: ChannelId): THREE.CatmullRomCurve3 {
+  const { from, to, lift, drop } = CHANNELS[id]
+  const start = PLACES[from]
+  const end = PLACES[to]
+  const exit = (builtShape(from).exit?.y ?? 0) + END_GAP
+  const direction = gateDirection(to, from)
+  /** The place so far outside the foot, in front of the gate. */
+  const outside = (distance: number) => {
+    const { x, y, z } = gatePlace(builtShape(to).foot, direction, distance - GATE_GAP)
+    return { x: end.x + x, y, z: end.z + z }
+  }
+  const down = outside(END_GAP + drop)
+  const turn = outside(END_GAP + drop * TURN.share)
+  const gate = outside(END_GAP)
+  const top = Math.max(start.height, end.height) + lift
+  const points = [
+    new THREE.Vector3(start.x, exit, start.z),
+    new THREE.Vector3(start.x, exit + STRAIGHT_UP, start.z),
+    new THREE.Vector3((start.x + down.x) / 2, top, (start.z + down.z) / 2),
+    new THREE.Vector3(down.x, top * DOWN.high, down.z),
+    new THREE.Vector3(down.x, top * DOWN.low, down.z),
+    new THREE.Vector3(turn.x, TURN.y, turn.z),
+    new THREE.Vector3(gate.x, gate.y, gate.z),
+  ]
+  return new THREE.CatmullRomCurve3(points, false, 'centripetal')
+}

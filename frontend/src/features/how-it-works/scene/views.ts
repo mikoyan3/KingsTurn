@@ -3,6 +3,7 @@
 // says it for the camera, the pieces, the stations, their labels and the point.
 import type { SceneView, StationId } from '../sceneContract.ts'
 import { stepAt, stepIndex, type Colour, type StepId, type WholeId } from '../tour.ts'
+import { channelInto, type ChannelId } from './channelWays.ts'
 import { FRAMINGS, type Framing } from './framings.ts'
 import { SHAPES } from './profiles.ts'
 import { gapOf, STATIONS_OF } from './stations.ts'
@@ -16,6 +17,8 @@ export interface Resting {
   /** Whether its slices stand apart. */
   open: boolean
   framing: Framing
+  /** The channel the point came through, which shows only at a closed piece (design 9). */
+  channel: ChannelId | null
   /** The stations whose work shows in its gaps. */
   stations: readonly StationId[]
   /** Whether the hollow chip of the stop sequence stands at the end of the answer (step 3.4). */
@@ -33,6 +36,10 @@ const AT_STATIONS: Partial<
   'position-board': { station: 'board', framing: 'plate' },
   'position-fen': { station: 'fen', framing: 'plate' },
   'position-message': { station: 'message', framing: 'plate' },
+  'setup-instructions': { station: 'instructions', framing: 'plate' },
+  'setup-asking': { station: 'asking', framing: 'plate' },
+  'setup-tools': { station: 'toolsOffered', framing: 'plate' },
+  'setup-prompt': { station: 'prompt', framing: 'plate' },
   'model-tokens': { station: 'tokens', framing: 'tokens' },
   'model-weights': { station: 'weights', framing: 'weights' },
   'model-writing': { station: 'writing', framing: 'writing' },
@@ -49,13 +56,19 @@ export function restingOf({ step, mode }: SceneView): Resting {
   }
   if (mode === 'inside') {
     const stations = STATIONS_OF[whole] ?? []
-    return { ...always, open: true, framing: FRAMINGS.inside(whole), stations }
+    return { ...always, open: true, framing: FRAMINGS.inside(whole), channel: null, stations }
   }
   const at = AT_STATIONS[step]
   if (at === undefined)
-    return { ...always, open: false, framing: FRAMINGS.closed(whole), stations: [] }
+    return {
+      ...always,
+      open: false,
+      framing: FRAMINGS.closed(whole),
+      channel: channelInto(whole),
+      stations: [],
+    }
   const framing = FRAMINGS[at.framing](whole, gapOf(whole, at.station))
-  return { ...always, open: true, framing, stations: [at.station] }
+  return { ...always, open: true, framing, channel: null, stations: [at.station] }
 }
 
 function pointStopOf(step: StepId, whole: WholeId): PointStop | null {

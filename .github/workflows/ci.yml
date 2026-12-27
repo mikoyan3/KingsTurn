@@ -224,9 +224,15 @@ jobs:
         run: docker compose --profile prod down --volumes
 
   e2e:
-    name: Browser end-to-end tests
+    name: Browser end-to-end tests (${{ matrix.part }}/3)
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # One job took 20 minutes: software WebGL draws every movement of the How it works scene (#301).
+    # Each part has its own stack; the tests of the Games share a queue and all fall into the first.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -241,11 +247,11 @@ jobs:
           npx playwright install --with-deps chromium
       # Compose with a fake Model (compose.e2e.yaml): no model call, no tokens (#202).
       - name: Queue, watch and replay Games in the browser
-        run: scripts/e2e.sh
+        run: scripts/e2e.sh --fully-parallel --shard=${{ matrix.part }}/3
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.part }}
           path: frontend/playwright-report
           if-no-files-found: ignore
           retention-days: 7

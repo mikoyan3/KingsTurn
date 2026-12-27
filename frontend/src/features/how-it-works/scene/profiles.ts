@@ -87,6 +87,28 @@ const PAWN: PieceShape = {
   ],
 }
 
+/** The Bishop: the AI setup. */
+const BISHOP: PieceShape = {
+  foot: 1.45,
+  // The top cut is the slit of the mitre (design 8.2).
+  cuts: [0.8, 2.2, 3.4, 4.25],
+  gap: 2,
+  exit: { y: 5.12, colour: 'blue' },
+  entriesFrom: ['position'],
+  profile: [
+    ['foot', 1.45, 0.8],
+    ['curve', [0.98, 0.8], [0.7, 0.98], [0.47, 1.9], [0.43, 3]],
+    ['curve', [0.43, 3], [0.5, 3.1], [0.76, 3.12], [0.84, 3.18]],
+    ['arc', 0.84, 3.23, 0.05, -90, 90],
+    ['line', 0.55, 3.3],
+    ['line', 0.42, 3.4],
+    ['curve', [0.42, 3.42], [0.86, 3.6], [0.82, 4.3], [0.36, 4.68]],
+    ['line', 0.16, 4.76],
+    ['line', 0.12, 4.8],
+    ['arc', 0, 4.95, 0.17, -62, 90],
+  ],
+}
+
 /** The Queen: the model. */
 export const QUEEN: PieceShape = {
   foot: 1.6,
@@ -123,6 +145,7 @@ export const QUEEN: PieceShape = {
 /** The pieces that are built so far (design 8.1). */
 export const SHAPES: Partial<Readonly<Record<WholeId, PieceShape>>> = {
   position: PAWN,
+  setup: BISHOP,
   model: QUEEN,
 }
 

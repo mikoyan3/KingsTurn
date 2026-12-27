@@ -8,6 +8,10 @@ import { FIELD_OF_VIEW, freeArea } from '../fit.ts'
 import type { WholeId } from '../tour.ts'
 import { CameraFlight } from './cameraFlight.ts'
 import { FRAMINGS } from './framings.ts'
+import { filmEase, MovingNumber } from './motion.ts'
+import { TIMES } from './movement.ts'
+import { PointWay } from './pointWay.ts'
+import { restingOf } from './views.ts'
 
 const WINDOW = { width: 1440, height: 900 }
 /** Reduced motion only takes the resting drift away, so a position says where the path is. */
@@ -21,13 +25,25 @@ function restingAt(whole: WholeId): CameraFlight {
 function frameAt(flight: CameraFlight, clock: number) {
   const camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, WINDOW.width / WINDOW.height)
   flight.land(clock)
-  const { distance } = flight.place(camera, { ...MOMENT, clock })
-  return { position: camera.position.clone(), distance }
+  const { distance, target } = flight.place(camera, { ...MOMENT, clock })
+  return { position: camera.position.clone(), distance, target }
+}
+
+/** Where in the window the reader sees a place of the world at `clock`, in CSS pixels. */
+function seenAt(flight: CameraFlight, place: THREE.Vector3, clock: number) {
+  const camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, WINDOW.width / WINDOW.height)
+  flight.land(clock)
+  flight.place(camera, { ...MOMENT, clock })
+  const { x, y } = place.clone().project(camera)
+  return { x: ((x + 1) / 2) * WINDOW.width, y: ((1 - y) / 2) * WINDOW.height }
 }
 
 function positionAt(flight: CameraFlight, clock: number): THREE.Vector3 {
   return frameAt(flight, clock).position
 }
+
+/** Where the Bishop stands in the row (design 8.1). */
+const BISHOP_X = -8.1
 
 /** A camera on its way from the Bishop to the Queen since second 0: it flies from 0.8 to 4.0. */
 function onItsWay(): CameraFlight {
@@ -38,10 +54,11 @@ function onItsWay(): CameraFlight {
 }
 
 describe('the camera on Next', () => {
-  it('waits for the point before it takes off from rest', () => {
+  it('waits for the point before it flies to the side', () => {
     const flight = onItsWay()
 
-    expect(positionAt(flight, 0.8).distanceTo(positionAt(restingAt('setup'), 0))).toBeCloseTo(0, 6)
+    expect(frameAt(flight, 0.8).target.x).toBeCloseTo(BISHOP_X, 6)
+    expect(frameAt(flight, 1.6).target.x).toBeGreaterThan(BISHOP_X)
   })
 
   it('does not jump when Next comes during a flight', () => {
@@ -121,8 +138,7 @@ describe('the camera when Next is pressed again and again', () => {
 
     flight.flyTo(FRAMINGS.closed('tools'), 'next-piece', 0.4)
 
-    const rest = positionAt(restingAt('setup'), 0)
-    expect(positionAt(flight, 1.2).distanceTo(rest)).toBeCloseTo(0, 6)
+    expect(frameAt(flight, 1.2).target.x).toBeCloseTo(BISHOP_X, 6)
     const there = positionAt(restingAt('tools'), 0)
     expect(positionAt(flight, 4.4).distanceTo(there)).toBeCloseTo(0, 6)
   })
@@ -251,5 +267,35 @@ describe('the camera the reader turned', () => {
     flight.flyTo(FRAMINGS.closed('model'), 'jump', 1)
 
     expect(positionAt(flight, 1).distanceTo(positionAt(restingAt('model'), 0))).toBeCloseTo(0, 6)
+  })
+})
+
+describe('the camera on the way to the next piece', () => {
+  it.each([
+    ['position-message', 'setup-arrive', 2],
+    ['setup-prompt', 'model-arrive', 3],
+  ] as const)('keeps the point in sight all the way from %s to %s', (from, to, lastGap) => {
+    const first = restingOf({ step: from, mode: 'step' })
+    const next = restingOf({ step: to, mode: 'step' })
+    const flight = new CameraFlight(FRAMINGS.plate(first.whole, lastGap))
+    const way = new PointWay()
+    way.show(first, 'jump', 0)
+    frameAt(flight, 0)
+    flight.flyTo(next.framing, 'next-piece', 0)
+    way.show(next, 'next-piece', 0)
+    const closing = new MovingNumber(1, filmEase)
+    closing.move(0, { to: 0, ...TIMES['next-piece'].slices })
+    /** The old piece closes; the next one is closed. */
+    const opennessAt = (clock: number, whole: WholeId) =>
+      whole === first.whole ? closing.at(clock) : 0
+
+    for (let clock = 0.4; clock <= 4; clock += 0.1) {
+      const { x, y } = seenAt(flight, way.placeAt(clock, opennessAt), clock)
+      const { left, right, top, bottom } = MOMENT.free
+      expect(x, `across at ${clock.toFixed(1)}`).toBeGreaterThan(left)
+      expect(x, `across at ${clock.toFixed(1)}`).toBeLessThan(WINDOW.width - right)
+      expect(y, `down at ${clock.toFixed(1)}`).toBeGreaterThan(top)
+      expect(y, `down at ${clock.toFixed(1)}`).toBeLessThan(WINDOW.height - bottom)
+    }
   })
 })

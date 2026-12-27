@@ -49,11 +49,21 @@ function travelOf(from: SceneView, to: SceneView): Movement {
 /** What moves in a movement, and when. */
 export interface Times {
   camera: Span
+  /** Its height and distance, where they go ahead of its way to the side. */
+  cameraHeight?: Span
   /** The slices move apart or together. */
   slices: Span
   /** A piece fades in or out. */
   pieceIn: Span
   pieceOut: Span
+  /** The label beside a closed piece comes or goes, besides fading with its piece. */
+  labelIn: Span
+  labelOut: Span
+  /** A channel fades in or out. */
+  channelIn: Span
+  channelOut: Span
+  /** The first part of the channel the point came through fades away. */
+  channelStartOut: Span
   /** A station fades in or out. */
   stationIn: Span
   stationOut: Span
@@ -69,9 +79,19 @@ export interface Times {
 }
 
 const AT_ONCE: Span = { delay: 0, duration: 0 }
-/** Pieces come and go in 0.6 s, stations in 0.4 s (design 9). */
+/** Pieces come and go in 0.6 s, stations and channels in 0.4 s (design 9). */
 const PIECE_FADE = 0.6
 const STATION_FADE = 0.4
+const CHANNEL_FADE = 0.4
+/** An open piece closes on the way to the next one. */
+const CLOSING: Span = { delay: 0, duration: 1.6 }
+/** The point goes up to the top of the old piece. */
+const TO_THE_TOP: Span = { delay: 0.4, duration: 0.9 }
+const AT_THE_TOP = TO_THE_TOP.delay + TO_THE_TOP.duration
+/** The camera sets off to the side. */
+const FLIES_FROM = 0.8
+/** The point is at the gate of the next piece: the old one goes, and what is at rest comes. */
+const ARRIVED = 3.4
 /** Without travel the point goes out where it is and comes back where it belongs. */
 const POINT_FADE = 0.4
 
@@ -79,6 +99,12 @@ const POINT_FADE = 0.4
 const SETTLING = {
   pieceIn: { delay: 0.8, duration: PIECE_FADE },
   pieceOut: { delay: 0, duration: PIECE_FADE },
+  // The label comes with its piece, and goes with it or as it opens.
+  labelIn: { delay: 0.8, duration: PIECE_FADE },
+  labelOut: { delay: PIECE_FADE, duration: 0 },
+  channelIn: { delay: 1, duration: CHANNEL_FADE },
+  channelOut: { delay: 0, duration: CHANNEL_FADE },
+  channelStartOut: AT_ONCE,
   stationOut: { delay: 0, duration: STATION_FADE },
   stopChip: { delay: 0, duration: 0.5 },
   colour: { delay: 0, duration: 0.9 },
@@ -89,7 +115,15 @@ const SETTLING = {
 
 const TRAVELLING = {
   pieceIn: { delay: 1, duration: PIECE_FADE },
-  pieceOut: { delay: 3.4, duration: PIECE_FADE },
+  pieceOut: { delay: ARRIVED, duration: PIECE_FADE },
+  // On the way from one piece to the next there are no labels (design 9).
+  labelIn: { delay: ARRIVED, duration: PIECE_FADE },
+  // It goes as its piece opens.
+  labelOut: { delay: PIECE_FADE, duration: 0 },
+  // The old piece is as good as closed by then: the channel starts at its top.
+  channelIn: { delay: 1.2, duration: CHANNEL_FADE },
+  channelOut: { delay: 0, duration: CHANNEL_FADE },
+  channelStartOut: { delay: ARRIVED, duration: PIECE_FADE },
   slices: { delay: 0, duration: 2 },
   stationIn: { delay: 1.3, duration: STATION_FADE },
   stationOut: { delay: 0, duration: STATION_FADE },
@@ -107,6 +141,11 @@ export const TIMES: Readonly<Record<Movement, Times>> = {
     slices: AT_ONCE,
     pieceIn: AT_ONCE,
     pieceOut: AT_ONCE,
+    labelIn: AT_ONCE,
+    labelOut: AT_ONCE,
+    channelIn: AT_ONCE,
+    channelOut: AT_ONCE,
+    channelStartOut: AT_ONCE,
     stationIn: AT_ONCE,
     stationOut: AT_ONCE,
     stopChip: AT_ONCE,
@@ -147,11 +186,18 @@ export const TIMES: Readonly<Record<Movement, Times>> = {
   },
   'next-piece': {
     ...TRAVELLING,
-    camera: { delay: 0.8, duration: 3.2 },
-    slices: { delay: 0, duration: 1.6 },
+    camera: { delay: FLIES_FROM, duration: ARRIVED + PIECE_FADE - FLIES_FROM },
+    // The top of the old piece comes down with its slices, up to 8 units: the camera goes along, or the
+    // reader would look at an empty sky.
+    cameraHeight: CLOSING,
+    slices: CLOSING,
     stationOut: { delay: 0, duration: 0.5 },
+    point: TO_THE_TOP,
   },
 }
+
+/** On Next to another piece the point goes on from the top, through the channel (design 11.3). */
+export const POINT_CROSSING: Span = { delay: AT_THE_TOP, duration: ARRIVED - AT_THE_TOP }
 
 /** The Queen's own animations on the way to their station: the prototype's times (design 11.3). */
 export const STATION_WORK: Readonly<Record<QueenStationId, Span>> = {

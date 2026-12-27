@@ -2634,6 +2634,42 @@ in the computer's own memory, which was tried and made every frame of a moving p
 the app's playing board, which needs its library. The plates use the signs of the reference drawing, which the app's small
 pictures of positions already had; both now read a FEN with the same code.
 
+### 34.15 The Bishop, and the way from one piece to the next
+
+**Status:** decided on 2026-12-27 while building them (#301). Design 8.4, 11.3 and 12.1 of
+[`how-it-works-page.md`](how-it-works-page.md) point here.
+
+**Question:** the movement between two pieces was the one part of the picture that nobody had tried (design 0). The design
+gives its times as starting values. Do they work on screen, and what do two visible pieces change?
+
+**Decision:**
+
+- **The camera comes down with the closing piece.** An open piece is up to 13 units high and a closed one 5. With the
+  design's times the camera waited until 0.8 at the height of the last plate, while the piece sank out of the picture: for
+  about a second there was only sky, and the point was out of sight too. Now its height and distance follow the slices (0 to
+  1.6) and the flight to the side keeps its time (0.8 to 4.0). A test holds the rule behind it: the point stays in the free
+  area on its whole way.
+- **The point and the tube follow one curve,** so the point runs inside its channel. Only at the two ends it leaves the
+  middle line a little, to start above the crown and to stop outside the gate, where it also waits after an address.
+- **In the light theme a channel is plain ink.** Its pulses are light, and nothing glows there (design 13). The prototype
+  did the same.
+- **The label comes when the point has arrived.** Design 9 allows none on the way; without this rule the label of the old
+  piece came back as it closed.
+- **Every visible piece has its own shadow and pool of light** (design 8.5). Before, the most visible piece had the only one.
+- **One set of lights serves the gaps of all pieces.** three.js builds every shader again when the number of lights changes,
+  so a piece that brings its own lights stops the picture when it appears. Two pieces are never open and visible at once.
+- **Pieces and channels are drawn once while the scene loads,** like the plates (§34.14). Without it the first crossing stood
+  still for 847 ms and 219 ms on the owner's machine; now its longest frame is 20 ms.
+- **The texts on the plates `instructions` and `asking` are in the app's font.** Design 12.1 says that real texts are
+  monospace, but its own reference drawing sets these two in Hanken Grotesk. The ticket asks for the look of the drawing.
+
+**Why:** the reader follows one point through the whole story, so it must never leave their sight, least of all where one
+piece hands over to the next.
+
+**Rejected:** starting the whole camera flight at 0 (it still lags behind the falling piece, because the flight takes 4 s);
+a stop at the closed old piece before the flight goes on (two movements where the reader made one step); leaving the lights
+in the pieces and only making them dark (eleven lights in every shader, of which at most five shine).
+
 ## 35. How Claude Code builds a ticket
 
 **Status:** decided on 2026-12-23 (#317), after an audit of the instructions Claude Code reads in this repository. The

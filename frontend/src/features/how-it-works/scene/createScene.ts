@@ -1,13 +1,14 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The scene (design 17.2): everything three.js, behind the one interface the page knows. It draws
 // the space (sky, ground, dust, light and film in both themes) and the pieces that are built so far:
-// the Pawn and the Queen, closed and open with the work in their gaps. A step whose piece is not built yet shows the
-// empty space, framed where its piece will stand, so the page can grow piece by piece. The camera
-// frames the box of each view by the fit rule of design 10.1, in the free area the page gives it.
+// the Pawn, the Bishop and the Queen, closed and open with the work in their gaps, and the channels
+// between them. A step whose piece is not built yet shows the empty space, framed where its piece will
+// stand, so the page can grow piece by piece. The camera frames the box of each view by the fit rule
+// of design 10.1, in the free area the page gives it.
 // This module owns the renderer, the scene's clock, the frame loop and the window's listeners; what a
 // view shows (`views.ts`), the times of a movement (`movement.ts`), the camera's path, the built
-// pieces, the plates, the Queen's stations, the point, the labels and what the reader does on the picture
-// (`touch.ts`) each have a module of their own. What is left stays one file, because all of it reads
+// pieces, the channels, the plates, the Queen's stations, the point, the labels and what the reader does
+// on the picture (`touch.ts`) each have a module of their own. What is left stays one file, because all of it reads
 // and changes the same clock.
 import * as THREE from 'three'
 import { FIELD_OF_VIEW, type Size } from '../fit.ts'
@@ -21,6 +22,7 @@ import {
 } from '../sceneContract.ts'
 import { BuiltPieces } from './builtPieces.ts'
 import { CameraFlight } from './cameraFlight.ts'
+import { Channels } from './channels.ts'
 import { LOOKS } from './colours.ts'
 import { Film } from './film.ts'
 import { Labels } from './labels.ts'
@@ -105,6 +107,7 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
   let look = LOOKS[options.theme]
   const stations = new QueenStations(scene, options, look)
   const plates = new Plates(scene, options, look)
+  const channels = new Channels(scene, look)
   let quality = options.quality
   const labels = new Labels(options.labels)
   const point = new LightPoint(scene, look, renderer.getPixelRatio())
@@ -114,6 +117,7 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
     ...pieces.parts,
     ...stations.parts,
     ...plates.parts,
+    ...channels.parts,
     [point.hit, 'point'],
   ])
 
@@ -168,11 +172,14 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
   })
 
   /**
-   * Draws a picture with every plate in it, which the next frame replaces before the reader sees it:
-   * drawn for the first time on the way to it, a plate held the camera's flight up for 50 ms.
+   * Draws a picture with every plate, piece and channel in it, which the next frame replaces before the
+   * reader sees it: drawn for the first time on the way to it, a plate held the camera's flight up for
+   * 50 ms.
    */
-  function preparePlates(): void {
+  function prepare(): void {
     plates.prepare()
+    pieces.prepare()
+    channels.prepare()
     film.render(0)
   }
 
@@ -180,11 +187,12 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
     space.setLook(look)
     film.setLook(look)
     pieces.setLook(look)
+    channels.setLook(look)
     point.setLook(look)
     dirty = true
   }
   applyLook()
-  preparePlates()
+  prepare()
 
   /** The free area at this moment: it eases over as a card opens or closes. */
   function insetsAt(seconds: number): Insets {
@@ -200,7 +208,7 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
 
   /** Whether anything is still on its way at `seconds`. */
   function busy(seconds: number): boolean {
-    const movers = [flight, pieces, stations, plates, pointWay]
+    const movers = [flight, pieces, channels, stations, plates, pointWay]
     return seconds < Math.max(ends(insets), ...movers.map((mover) => mover.ends))
   }
 
@@ -216,12 +224,11 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
   /** Draws the picture as it is at this moment. */
   function draw(): void {
     const freeArea = insetsAt(clock)
-    const piece = pieces.draw(clock)
-    // The pool of light and the contact shadow lie under the most visible piece.
-    if (piece !== null) space.setPiece(piece.x, piece.z, piece.opacity)
+    space.setPieces(pieces.draw(clock))
+    channels.draw(clock, { reducedMotion })
     const queenOpenness = pieces.opennessOf('model', clock)
     stations.draw(clock, queenOpenness, { reducedMotion })
-    plates.draw(clock, pieces.opennessOf('position', clock))
+    plates.draw(clock, (whole) => pieces.opennessOf(whole, clock))
     point.draw({
       trail: pointWay.trailAt(clock, (seconds, whole) => pieces.opennessOf(whole, seconds)),
       presence: pointWay.presenceAt(clock),
@@ -233,6 +240,7 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
     space.follow(pose.target, pose.azimuth, pose.distance)
     labels.place(camera, size, {
       opacityOf: (whole) => pieces.opacityOf(whole, clock),
+      labelOpacityOf: (whole) => pieces.labelOpacityOf(whole, clock),
       opennessOf: (whole) => pieces.opennessOf(whole, clock),
       heightOf: (station) => stationHeight('model', station, queenOpenness),
     })
@@ -304,7 +312,7 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
   function redrawWords(): void {
     stations.redraw(look)
     plates.redraw(look, quality)
-    preparePlates()
+    prepare()
     dirty = true
   }
 
@@ -331,6 +339,7 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
       restPending = true
       flight.flyTo(resting.framing, movement, clock)
       pieces.show(resting, movement, clock)
+      channels.show(resting, movement, clock)
       stations.show(resting, movement, clock)
       plates.show(resting, movement, clock)
       pointWay.show(resting, movement, clock)
@@ -364,6 +373,7 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
       if (reduced) {
         flight.finish()
         pieces.finish()
+        channels.finish()
         stations.finish()
         plates.finish()
         pointWay.finish()

@@ -21,6 +21,8 @@ export const EDGE = 3
 const CORNER = 40
 const TITLE = { y: 92, font: `700 60px ${HEADING}` }
 const NOTE = { y: 140, font: `500 34px ${SANS}` }
+/** Where the foot line of a plate stands, unless its drawing says otherwise. */
+export const FOOT = { x: MARGIN.left, y: 606 }
 const FOOT_FONT = `500 32px ${SANS}`
 const PILL = { padding: 24, dashes: [10, 8] }
 const FILES = 'abcdefgh'
@@ -88,29 +90,73 @@ export function drawFoot({ context, look }: Pen, text: string, { x, y }: Place):
   context.fillText(text, x, y, MARGIN.right - x)
 }
 
-/** A blue pill around `text`: filled with it, or an empty dashed one of the same size. */
+/** `text` in lines of at most `width`; a line break in it starts a new line. */
+export function wrapLines(
+  { context }: Pen,
+  text: string,
+  { font, width }: { font: string; width: number },
+): string[] {
+  context.font = font
+  return text.split('\n').flatMap((paragraph) => {
+    const lines: string[] = []
+    let line = ''
+    for (const word of paragraph.split(' ')) {
+      const longer = line === '' ? word : `${line} ${word}`
+      if (line !== '' && context.measureText(longer).width > width) {
+        lines.push(line)
+        line = word
+      } else line = longer
+    }
+    return [...lines, line]
+  })
+}
+
+/** A box with a blue edge around something on a plate. */
+export function drawBox(
+  { context, look }: Pen,
+  { x, y, width, height }: Place & { width: number; height: number },
+  { corner, isFilled }: { corner: number; isFilled: boolean },
+): void {
+  const { blue } = look.chip
+  context.beginPath()
+  context.roundRect(x, y, width, height, corner)
+  if (isFilled) {
+    context.fillStyle = blue.fill
+    context.fill()
+  }
+  context.lineWidth = EDGE
+  context.strokeStyle = blue.edge
+  context.stroke()
+}
+
+/** A pill around `text`, blue unless the model plays with it: filled, or an empty dashed one. */
 export function drawPill(
   { context, look }: Pen,
   text: string,
   { x, y }: Place,
-  { font, height, isEmpty = false }: { font: string; height: number; isEmpty?: boolean },
+  {
+    font,
+    height,
+    isEmpty = false,
+    colour = 'blue',
+  }: { font: string; height: number; isEmpty?: boolean; colour?: keyof Look['chip'] },
 ): void {
-  const { blue } = look.chip
+  const chip = look.chip[colour]
   const width = pillWidth(context, text, font)
   context.beginPath()
   context.roundRect(x, y, width, height, height / 2)
   context.lineWidth = EDGE
-  context.strokeStyle = blue.edge
+  context.strokeStyle = chip.edge
   if (isEmpty) {
     context.setLineDash(PILL.dashes)
     context.stroke()
     context.setLineDash([])
     return
   }
-  context.fillStyle = blue.fill
+  context.fillStyle = chip.fill
   context.fill()
   context.stroke()
-  context.fillStyle = blue.text
+  context.fillStyle = chip.text
   context.textAlign = 'left'
   context.textBaseline = 'middle'
   context.fillText(text, x + PILL.padding, y + height / 2 + 2)

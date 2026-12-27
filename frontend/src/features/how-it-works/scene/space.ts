@@ -1,10 +1,11 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The space the pieces float in (design 8.5, 13): sky, fog, the light rig, the ground and the dust.
 // As in the prototype; no light shaft, no stars, no real shadow on the ground (all three were tried
-// and rejected). A pool of light and a contact shadow lie under the visible piece. The shaders stay
+// and rejected). A pool of light and a contact shadow lie under every visible piece. The shaders stay
 // in this file with the class, because their uniforms and the code that feeds them change together.
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { WHOLE_IDS } from '../tour.ts'
 import type { Look } from './colours.ts'
 import { setColour, setNumber, setVector } from './uniforms.ts'
 
@@ -44,15 +45,25 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * world;
 }`
 
+/** Under how many pieces the ground has light and shadow: one place for each piece there can be. */
+const MOST_PIECES = WHOLE_IDS.length
+
+// Each of `uPieces` is where a piece stands (x, z) and how visible it is.
 const GROUND_FRAGMENT = /* glsl */ `
 uniform vec3 uColour; uniform float uOpacity; uniform vec2 uCentre;
-uniform vec3 uPool; uniform float uPoolStrength; uniform vec2 uPiece;
+uniform vec3 uPool; uniform float uPoolStrength; uniform vec3 uPieces[${String(MOST_PIECES)}];
 uniform float uShadow; uniform float uShadowSize;
 varying vec2 vPlace;
 void main() {
   float fade = 1.0 - smoothstep(6.0, 46.0, length(vPlace - uCentre));
-  float pool = exp(-pow(length(vPlace - uPiece) / 7.0, 2.0));
-  float contact = exp(-pow(length(vPlace - uPiece - vec2(0.1, -0.15)) / uShadowSize, 2.0));
+  float pool = 0.0;
+  float contact = 0.0;
+  for (int i = 0; i < ${String(MOST_PIECES)}; i++) {
+    vec2 away = vPlace - uPieces[i].xy;
+    float there = uPieces[i].z;
+    pool = max(pool, there * exp(-pow(length(away) / 7.0, 2.0)));
+    contact = max(contact, there * exp(-pow(length(away - vec2(0.1, -0.15)) / uShadowSize, 2.0)));
+  }
   vec3 colour = uColour + uPool * pool * uPoolStrength;
   colour = mix(colour, colour * 0.25, contact * uShadow);
   float alpha = max(fade * uOpacity, contact * uShadow * 0.9);
@@ -108,7 +119,7 @@ export class Space {
   private readonly hemisphere = new THREE.HemisphereLight()
   private readonly environment: THREE.WebGLRenderTarget
   private look: Look | null = null
-  private piece = { x: 0, z: 0, strength: 0 }
+  private readonly pieces = Array.from({ length: MOST_PIECES }, () => new THREE.Vector3())
   private readonly scene: THREE.Scene
 
   constructor(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
@@ -154,7 +165,7 @@ export class Space {
           uCentre: { value: new THREE.Vector2() },
           uPool: { value: new THREE.Color() },
           uPoolStrength: { value: 0 },
-          uPiece: { value: new THREE.Vector2() },
+          uPieces: { value: this.pieces },
           uShadow: { value: 0 },
           uShadowSize: { value: 2 },
         },
@@ -224,7 +235,8 @@ export class Space {
     setColour(ground.uColour, look.ground.colour)
     setNumber(ground.uOpacity, look.ground.opacity)
     setColour(ground.uPool, look.seam.colour)
-    this.setPiece(this.piece.x, this.piece.z, this.piece.strength)
+    setNumber(ground.uPoolStrength, look.ground.pool)
+    setNumber(ground.uShadow, look.ground.shadow)
 
     const dust = this.dust.material
     setColour(dust.uniforms.uColour, look.dust.colour)
@@ -248,16 +260,14 @@ export class Space {
   }
 
   /**
-   * The pool of light and the contact shadow under the visible piece (design 8.5), as strong as the
-   * piece is visible.
+   * The pool of light and the contact shadow under every piece (design 8.5), as strong as the piece is
+   * visible.
    */
-  setPiece(x: number, z: number, strength: number): void {
-    this.piece = { x, z, strength }
-    const ground = this.ground.material.uniforms
-    setVector(ground.uPiece, x, z)
-    if (this.look === null) return
-    setNumber(ground.uPoolStrength, this.look.ground.pool * strength)
-    setNumber(ground.uShadow, this.look.ground.shadow * strength)
+  setPieces(pieces: readonly { x: number; z: number; opacity: number }[]): void {
+    this.pieces.forEach((place, index) => {
+      const { x, z, opacity } = pieces[index] ?? { x: 0, z: 0, opacity: 0 }
+      place.set(x, z, opacity)
+    })
   }
 
   /**

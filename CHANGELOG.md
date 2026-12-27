@@ -7,6 +7,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- The point travels between the pieces of the "How it works" picture (#301, design 6.3, 8.4, 9, 11.3, 12.3, research design
+  §34.15): it leaves the Pawn through a blue channel, reaches the Bishop, and goes on to the Queen, while the old piece
+  closes, the next one appears and the camera flies along. Inside the Bishop four plates show how the instructions, the way
+  to ask, the tools and the turn message become one prompt. A click on a channel opens its card.
+
 - The "How it works" picture begins where its story does (#300, design 6.2, 8, 10.2, 12, research design §34.14): the Pawn
   stands at step 1.0 with the point at its gate, opens, and shows the board, the one line of text and the turn message on
   three plates whose parts appear one after another. A click on a plate opens its card, and "Look inside" shows all three.

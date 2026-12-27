@@ -31,7 +31,16 @@ export const QUEEN_STATION_IDS = ['tokens', 'weights', 'writing'] as const
 export type QueenStationId = (typeof QUEEN_STATION_IDS)[number]
 
 /** Every other station is a plate, which carries its own title (design 12.3). */
-export type PlateId = keyof SceneWords['plates']
+export const PLATE_IDS = [
+  'board',
+  'fen',
+  'message',
+  'instructions',
+  'asking',
+  'toolsOffered',
+  'prompt',
+] as const
+export type PlateId = (typeof PLATE_IDS)[number]
 
 /** The work shown in the gaps of an opened piece. */
 export type StationId = QueenStationId | PlateId
@@ -61,6 +70,20 @@ export interface SceneWords {
     /** `fields`: what the five parts of the FEN after the pieces mean, in their order. */
     fen: PlateWords & { fields: readonly [string, string, string, string, string] }
     message: PlateWords & { foot: string }
+    instructions: PlateWords & { foot: string }
+    asking: PlateWords
+    /** `describe` says in plain words what a tool does. */
+    toolsOffered: PlateWords & { describe: (tool: string) => string }
+    prompt: PlateWords & {
+      system: string
+      user: string
+      /** The three parts of the system message, and what the turn message brings. */
+      parts: { instructions: string; asking: string; tools: string }
+      position: string
+      tokens: (count: number) => string
+      sum: string
+      foot: string
+    }
   }
 }
 

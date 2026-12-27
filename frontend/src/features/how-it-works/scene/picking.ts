@@ -14,13 +14,15 @@ export interface WindowPlace {
 /** The parts a click can hit: each with everything inside it, but a part inside another is its own. */
 export type Parts = ReadonlyMap<THREE.Object3D, CardId>
 
-/** A ball that is not drawn but can be hit, for a part too small to aim at. */
-export function hitArea(radius: number): THREE.Mesh {
+/** A shape that is not drawn but can be hit, for a part too small to aim at. */
+export function hitMesh(shape: THREE.BufferGeometry): THREE.Mesh {
   // An invisible material is not drawn and still hit; an invisible object counts as not there.
-  return new THREE.Mesh(
-    new THREE.SphereGeometry(radius, 12, 8),
-    new THREE.MeshBasicMaterial({ visible: false }),
-  )
+  return new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ visible: false }))
+}
+
+/** A ball to be hit, around a small part. */
+export function hitArea(radius: number): THREE.Mesh {
+  return hitMesh(new THREE.SphereGeometry(radius, 12, 8))
 }
 
 const raycaster = new THREE.Raycaster()

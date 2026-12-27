@@ -1000,7 +1000,8 @@ Six, each with one direction and one colour:
 
 The exact curve is `channelPoints` in the reference geometry: out of the top of one piece, over, straight down in the space
 between the two, and a short turn into the gate of the next. Tube radius 0.035. Light pulses run along it in the direction
-of travel, as in the prototype. The two channels between the Queen and the Knight cross each other, the orange one in front.
+of travel, as in the prototype; in the light theme it is ink of one strength, without pulses.
+[C, #301, research design §34.15] The two channels between the Queen and the Knight cross each other, the orange one in front.
 
 ### 8.5 The space
 
@@ -1065,7 +1066,7 @@ stations are too small to read there; the pills name them. [C, #298, research de
 ### 10.3 How it moves
 
 - Between two framings it flies: target, azimuth (the shorter way round), polar and distance together, with the film ease
-  (smoothstep applied twice). Half-way it rises away by 12% of the smaller of the two distances, like a crane.
+  (smoothstep applied twice). On the way to the next piece the target's height and the distance go ahead (11.3). Half-way it rises away by 12% of the smaller of the two distances, like a crane.
 - At rest it drifts: ±0.012 rad around, ±0.006 rad up and down, with periods of about 57 s and 37 s.
 - The three lights turn with the camera's azimuth and stand at its target, so a black piece is lit the same way from every
   side. Fog is thinned by `min(1, 24 / distance)`, so the view of all six stays clear.
@@ -1093,7 +1094,7 @@ Entry gate, up inside the foot to the axis, the middle of each gap from the bott
 | --- | --- |
 | **x.0 → x.1** | Piece opens 0 to 2.0. Point leaves the gate at 0.5, is at gap 1 at 2.1. Camera 0 to 2.8. Plate fades in 2.0 to 2.4, its parts from 2.2. |
 | **Station → next station** | Old plate out 0 to 0.4. Point 0.2 to 1.4. Camera 0 to 2.3. New plate 1.3 to 1.7, its parts from 1.5. |
-| **Last station → next piece** | Plate out 0 to 0.5. Piece closes 0 to 1.6. Point to the top 0.4 to 1.3, through the channel 1.3 to 3.4. Next piece appears 1.0 to 1.6. Camera 0.8 to 4.0. Old piece goes 3.4 to 4.0. |
+| **Last station → next piece** | Plate out 0 to 0.5. Piece closes 0 to 1.6. Point to the top 0.4 to 1.3, through the channel 1.3 to 3.4. Channel fades in 1.2 to 1.6, its first part goes 3.4 to 4.0. Next piece appears 1.0 to 1.6, its label 3.4 to 4.0. Camera: height and distance 0 to 1.6, the rest 0.8 to 4.0. Old piece goes 3.4 to 4.0. |
 | **Into step 4.4** | As above, but the camera goes to the pair (0.4 to 2.8) and the Queen appears 0.6 to 1.2. |
 | **4.5, 4.6, 4.7** | Point through the closed piece 0.2 to 1.6; each seam flares for 0.5 as the point passes it. Out of the top and through the channel 1.6 to 3.6. The camera stays. |
 | **Into step 5.0** | Point through the Knight 0.2 to 1.4, channel 1.4 to 3.5. Rook appears 1.0 to 1.6. Camera 0.8 to 4.0. Queen and Knight go 3.4 to 4.0. |
@@ -1103,6 +1104,8 @@ Entry gate, up inside the foot to the axis, the middle of each gap from the bott
 | **Look inside / back** | Opens 0 to 2.0, camera 2.6 / closes 1.8, camera 2.4. |
 | **All six / entering one** | Closes 1.6, others appear 0.6, camera 3.0 / camera 2.6, others go in the last 0.6, the point appears at the gate in 0.8. |
 
+- The camera comes down with the closing piece, before it flies to the side. With the first times (all of it 0.8 to 4.0) the
+  piece fell out of the picture, and the reader looked at an empty sky for about a second. [C, #301, research design §34.15]
 - Eases: the film ease for opening and camera, cubic in-out for the point, linear for parts.
 - Next from "Look inside" plays the next station from its start: if it was showing, it fades out first (0 to 0.4). In every
   other case a station comes with its work done. [C, #298, research design §34.12]
@@ -1126,7 +1129,8 @@ every position, size and colour; `reference/pictures/plates-dark.webp` and `plat
 
 - **Frame:** rounded (40 px), solid fill, a 3 px edge. Title at (56, 92), Bricolage 700, 60 px. Note under it at (56, 140),
   34 px, muted. A foot line, where there is one, at (56, 606), 32 px, muted.
-- **Real texts** are monospace, everything else Hanken Grotesk. Nothing on a canvas is smaller than **26 px** (27 px for the
+- **Real texts** are monospace, everything else Hanken Grotesk. The two long texts on `instructions` and `asking` are Hanken
+  Grotesk too, as in the reference drawing: they are read as sentences. [C, #301, research design §34.15] Nothing on a canvas is smaller than **26 px** (27 px for the
   FEN inside its box); at the smallest window that is 11 px on screen, and the panel always has the same text.
 - Text on a plate is plain and never glows.
 - Plates are drawn again when the theme changes and once when the fonts are ready. Each is also drawn once while the scene
