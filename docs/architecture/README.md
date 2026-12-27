@@ -336,9 +336,12 @@ frontend/src/
   import `three` (a lint rule). The page knows it through `sceneContract.ts` (design 17.2, no
   three.js types) and loads it with `loadScene.ts`, which tests replace with a fake factory.
   `usePicture.ts` decides picture or text only (window of at least 1024 × 640, WebGL 2, no failure),
-  gives each scene a fresh canvas, tells it the step, theme, motion and free area, and marks the
+  gives each scene a fresh canvas, tells it the step, theme, quality, motion and free area, and marks the
   page `data-picture` (`loading`, `moving`, `still`) for the browser tests. A page that marks itself
   `data-full-window` gets the whole window from the shell: no width limit, padding, footer or glows.
+  `useQuality.ts` decides between full quality and the lighter mode (#308): by the adapter's name (`adapter.ts`), then by the scene's
+  report that it is too slow (`scene/speedWatch.ts`), and finally by the reader. What differs is one table, `scene/qualities.ts`; the
+  panels turn solid through `data-solid-panels` in `index.css`. `scene/contextWatch.ts` waits for a lost graphics context to return.
   `fit.ts` is the fit rule of design 10.1 as pure functions (the free area the page sends, the one of the view of
   all six, which its framing brings along, and the camera's distance for a framing's box). In `scene/`, `createScene.ts` owns the renderer, the
   scene's clock, the frame loop and the listeners; `cameraFlight.ts` the camera's path,

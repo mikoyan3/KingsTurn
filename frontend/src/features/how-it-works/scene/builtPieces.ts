@@ -1,6 +1,7 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The six pieces (design 8, 9): where each stands, and how visible and how far open it is at a moment.
 import * as THREE from 'three'
+import type { Quality } from '../sceneContract.ts'
 import { cardOfWhole, WHOLE_IDS, type CardId, type WholeId } from '../tour.ts'
 import { channelBetween, CHANNELS } from './channelWays.ts'
 import type { Look } from './colours.ts'
@@ -28,7 +29,7 @@ class Built {
   /** Whether its label shows, before the label fades with the piece and as it opens. */
   readonly label = new MovingNumber(0)
 
-  constructor(whole: WholeId) {
+  constructor(whole: WholeId, quality: Quality) {
     const shape = SHAPES[whole]
     const entries = shape.entriesFrom.map((from) => {
       const channel = typeof from === 'string' ? channelBetween(from, whole) : null
@@ -36,7 +37,7 @@ class Built {
       const colour = channel === null ? 'blue' : CHANNELS[channel].colour
       return { direction: gateDirection(whole, from), colour }
     })
-    this.piece = new Piece({ shape, entries })
+    this.piece = new Piece({ shape, entries, quality })
     const { x, z } = PLACES[whole]
     this.piece.group.position.set(x, 0, z)
     this.piece.setOpacity(0)
@@ -51,14 +52,7 @@ interface Standing {
 }
 
 export class BuiltPieces {
-  private readonly pieces: Readonly<Record<WholeId, Built>> = {
-    position: new Built('position'),
-    setup: new Built('setup'),
-    model: new Built('model'),
-    tools: new Built('tools'),
-    rules: new Built('rules'),
-    referee: new Built('referee'),
-  }
+  private readonly pieces: Readonly<Record<WholeId, Built>>
   private readonly gapLights: GapLights
   private readonly flares = new SeamFlares()
   private readonly waking: Waking
@@ -72,7 +66,18 @@ export class BuiltPieces {
    * Builds the pieces. None is drawn until shown. `gameOverAt` is when the game of step 6.0 is over, in
    * seconds from the key press: then the King wakes.
    */
-  constructor(scene: THREE.Scene, { gameOverAt }: { gameOverAt: number }) {
+  constructor(
+    scene: THREE.Scene,
+    { gameOverAt, quality }: { gameOverAt: number; quality: Quality },
+  ) {
+    this.pieces = {
+      position: new Built('position', quality),
+      setup: new Built('setup', quality),
+      model: new Built('model', quality),
+      tools: new Built('tools', quality),
+      rules: new Built('rules', quality),
+      referee: new Built('referee', quality),
+    }
     for (const [, { piece }] of this.all) scene.add(piece.group)
     this.gapLights = new GapLights(scene)
     this.waking = new Waking(gameOverAt)
@@ -102,6 +107,11 @@ export class BuiltPieces {
   /** When the last movement is over, on the scene's clock; `-Infinity` while none runs. */
   get ends(): number {
     return Math.max(...this.moving.map((mover) => mover.ends))
+  }
+
+  /** How finely the pieces are turned (design 14.1). {@link setLook} comes after it, for the material. */
+  setQuality(quality: Quality): void {
+    for (const [, { piece }] of this.all) piece.setQuality(quality)
   }
 
   setLook(look: Look): void {

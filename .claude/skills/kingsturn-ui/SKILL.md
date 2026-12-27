@@ -257,7 +257,7 @@ Behaviour follows the docs.
 - **Controls:** shadcn `Switch`, `Input`, `Textarea` and `NativeSelect` already have Final mix's look
   (42×24 switch, 12px fields). A range is `Range` (`shared/components`) with a word under each end; a
   warning is `Warning` (a note); a short confirmation or refusal is a toast: `useToast()` (announced as
-  a status, gone after 2.6 s).
+  a status, gone after 2.6 s; a sentence passes a longer time).
 - **Focus:** every control shows a 3px outline 2px away (`--focus`: white in dark, `#141833` in light).
   A control with `outline-none` adds `focus-outline`; a card whose covering link takes the focus uses
   `focus-outline-within`; a control inside a scrolling strip, where an outside outline is clipped,

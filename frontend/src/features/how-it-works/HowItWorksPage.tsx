@@ -26,6 +26,7 @@ import {
 } from './tour.ts'
 import { useCardFocus } from './useCardFocus.ts'
 import { usePicture } from './usePicture.ts'
+import { useQuality } from './useQuality.ts'
 import { useTip } from './useTip.ts'
 import { useTourAddress } from './useTourAddress.ts'
 import { useTourKeys } from './useTourKeys.ts'
@@ -50,6 +51,7 @@ export function HowItWorksPage(): ReactElement {
   const systemMotion = useReducedMotion()
   const [chosenMotion, setChosenMotion] = useState<boolean | null>(null)
   const reducedMotion = chosenMotion ?? systemMotion
+  const { quality, pickStartQuality, onSlow, choose: chooseQuality } = useQuality()
   const nextButton = useRef<HTMLButtonElement>(null)
   const { about, rememberOpener } = useCardFocus(state.card, nextButton)
   const tip = useTip()
@@ -66,6 +68,9 @@ export function HowItWorksPage(): ReactElement {
     resets: state.resets,
     cardOpen: state.card !== null,
     reducedMotion,
+    quality,
+    pickStartQuality,
+    onSlow,
     onPick: (picked) => {
       // A click on nothing closes a card, and the focus still goes back to what opened it.
       if (picked !== null) rememberOpener(null)
@@ -100,6 +105,8 @@ export function HowItWorksPage(): ReactElement {
       // The shell gives the whole window to a page that marks itself so (design 3.3).
       data-full-window={drawn ? '' : undefined}
       data-picture={drawn ? pictureState : undefined}
+      // The lighter mode has solid panels, the shell's top bar too (design 14.1, `index.css`).
+      data-solid-panels={drawn && quality === 'light' ? '' : undefined}
       className={cn(
         'w-full',
         // In words, an open card stands at the right edge; the column is centred in the space left
@@ -233,6 +240,8 @@ export function HowItWorksPage(): ReactElement {
         {/* Last in the tab order (design 18); text only has no settings (design 3.5). */}
         {drawn && (
           <Settings
+            quality={quality}
+            onQuality={chooseQuality}
             reducedMotion={reducedMotion}
             onReducedMotion={() => {
               setChosenMotion(!reducedMotion)

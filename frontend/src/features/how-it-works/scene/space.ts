@@ -6,8 +6,10 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { WHOLE_IDS } from '../tour.ts'
+import type { Quality } from '../sceneContract.ts'
 import type { Look } from './colours.ts'
 import { between } from './motion.ts'
+import { QUALITIES } from './qualities.ts'
 import { setColour, setNumber, setVector } from './uniforms.ts'
 
 // Windows runs these shaders through Direct3D: `smoothstep` with reversed edges gives 0 there, and
@@ -95,8 +97,8 @@ void main() {
   gl_FragColor = vec4(uColour, fall * fall * vAlpha * uOpacity);
 }`
 
-/** Dust motes: small, dim and slow, or they read as stars (design 22). */
-const DUST_FULL = 360
+/** Dust motes: small, dim and slow, or they read as stars (design 22). The lighter mode draws the first few. */
+const MOST_DUST = QUALITIES.full.dust
 
 /** The ground lies below the pieces' floors, so they float (design 8.1). */
 const GROUND_Y = -0.75
@@ -129,18 +131,14 @@ export class Space {
   private readonly rimLeft = new THREE.DirectionalLight()
   private readonly rimRight = new THREE.DirectionalLight()
   private readonly hemisphere = new THREE.HemisphereLight()
-  private readonly environment: THREE.WebGLRenderTarget
+  private environment: THREE.WebGLRenderTarget
   private look: Look | null = null
   private readonly pieces = Array.from({ length: MOST_PIECES }, () => new THREE.Vector3())
   private readonly scene: THREE.Scene
 
   constructor(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
     this.scene = scene
-    const pmrem = new THREE.PMREMGenerator(renderer)
-    const room = new RoomEnvironment()
-    this.environment = pmrem.fromScene(room, ENVIRONMENT_BLUR)
-    room.dispose()
-    pmrem.dispose()
+    this.environment = drawEnvironment(renderer)
     scene.environment = this.environment.texture
     scene.fog = this.fog
 
@@ -216,7 +214,28 @@ export class Space {
     this.rimRight.position.set(11, 7, -8)
     this.rig.add(this.key, this.key.target, this.rimLeft, this.rimRight)
 
+    this.shapeShadows()
+
     scene.add(this.sky, this.ground, this.dust, this.rig, this.hemisphere)
+  }
+
+  /** How much dust there is, and whether real shadows fall between the slices of a piece (design 14.1). */
+  setQuality(quality: Quality): void {
+    const { dust, shadowMap } = QUALITIES[quality]
+    this.dust.geometry.setDrawRange(0, dust)
+    this.key.castShadow = shadowMap !== null
+    const { shadow } = this.key
+    // Freed when it is not needed, and made anew when it is.
+    shadow.dispose()
+    shadow.map = null
+    if (shadowMap !== null) shadow.mapSize.set(shadowMap, shadowMap)
+  }
+
+  /** Draws the room that lights the pieces again: a lost graphics context takes it along (design 14.3). */
+  renewEnvironment(renderer: THREE.WebGLRenderer): void {
+    this.environment.dispose()
+    this.environment = drawEnvironment(renderer)
+    this.scene.environment = this.environment.texture
   }
 
   setLook(look: Look): void {
@@ -296,14 +315,10 @@ export class Space {
   }
 
   /**
-   * Real shadows fall between the slices of a piece, from the key light (full quality: a 2048 px
-   * map, design 14.1); the ground gets only the soft contact shadow.
+   * The real shadows between the slices of a piece come from the key light; the ground gets only the soft
+   * contact shadow.
    */
-  castShadows(renderer: THREE.WebGLRenderer, size: number): void {
-    renderer.shadowMap.enabled = true
-    renderer.shadowMap.type = THREE.PCFShadowMap
-    this.key.castShadow = true
-    this.key.shadow.mapSize.set(size, size)
+  private shapeShadows(): void {
     const camera = this.key.shadow.camera
     camera.top = 16
     camera.bottom = -8
@@ -327,14 +342,25 @@ export class Space {
   dispose(): void {
     this.environment.dispose()
     this.scene.environment = null
+    this.key.dispose()
   }
 }
 
+/** A room with soft lights, blurred, as three.js's materials take it. */
+function drawEnvironment(renderer: THREE.WebGLRenderer): THREE.WebGLRenderTarget {
+  const generator = new THREE.PMREMGenerator(renderer)
+  const room = new RoomEnvironment()
+  const environment = generator.fromScene(room, ENVIRONMENT_BLUR)
+  room.dispose()
+  generator.dispose()
+  return environment
+}
+
 function dustGeometry(): THREE.BufferGeometry {
-  const places = new Float32Array(DUST_FULL * 3)
-  const sizes = new Float32Array(DUST_FULL)
-  const seeds = new Float32Array(DUST_FULL)
-  for (let i = 0; i < DUST_FULL; i++) {
+  const places = new Float32Array(MOST_DUST * 3)
+  const sizes = new Float32Array(MOST_DUST)
+  const seeds = new Float32Array(MOST_DUST)
+  for (let i = 0; i < MOST_DUST; i++) {
     const radius = 2.5 + Math.pow(Math.random(), 1.6) * 13
     const angle = Math.random() * Math.PI * 2
     places[i * 3] = Math.cos(angle) * radius

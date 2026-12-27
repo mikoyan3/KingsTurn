@@ -6,6 +6,7 @@
 // one file, a little long, because all of it is the building of one object.
 import * as THREE from 'three'
 import { nth } from '@/shared/lib/nth.ts'
+import type { Quality } from '../sceneContract.ts'
 import { COLOURS, type Colour } from '../tour.ts'
 import type { Look } from './colours.ts'
 import { drawAlways } from './drawAlways.ts'
@@ -20,6 +21,7 @@ import {
   type Direction,
   type PieceShape,
 } from './profiles.ts'
+import { QUALITIES } from './qualities.ts'
 import { grainTexture, ringsTexture } from './textures.ts'
 import type { Flare } from './seamFlares.ts'
 import { unturnedParts } from './unturned.ts'
@@ -36,8 +38,6 @@ const FLARE_WIDTH = 1.025
 const FLARE_PURE = 0.25
 /** How brightly the rings of the cut faces shine by themselves, closed and open. */
 const CUT_GLOW = { closed: 0.2, open: 0.7 }
-/** Lathe segments in full quality (design 14.1). */
-const SEGMENTS = 180
 
 /** How strong the seams of the sleeping King are, as a share of the others' (design 9). */
 const ASLEEP = 0.15
@@ -59,6 +59,13 @@ export interface PieceOptions {
   shape: PieceShape
   /** Where the channels arrive, and their colours: one entry gate on the foot for each. */
   entries: readonly Entry[]
+  quality: Quality
+}
+
+/** A round part of the piece, and its shape with so many straight sides. */
+interface RoundPart {
+  mesh: THREE.Mesh
+  shapeWith: (segments: number) => THREE.BufferGeometry
 }
 
 /** The ring of an entry gate: its material, and its colour in each theme's own shade. */
@@ -83,7 +90,10 @@ export class Piece {
   readonly gates: THREE.Group[] = []
   private readonly sides: THREE.MeshPhysicalMaterial[] = []
   private readonly cutFaces: THREE.MeshStandardMaterial[] = []
+  /** What has more or fewer sides in the two qualities. */
+  private readonly roundParts: RoundPart[] = []
   private readonly shape: PieceShape
+  private quality: Quality
   private readonly slices: readonly THREE.Group[]
   private readonly seams: readonly Seam[]
   private readonly seamShade = new THREE.Color()
@@ -107,12 +117,13 @@ export class Piece {
   private readonly textures: THREE.Texture[] = []
   private opacity = 1
 
-  constructor({ shape, entries }: PieceOptions) {
+  constructor({ shape, entries, quality }: PieceOptions) {
     const points = profilePoints(shape.profile)
     const grain = grainTexture()
     const rings = ringsTexture()
     this.textures.push(grain, rings)
     this.shape = shape
+    this.quality = quality
     this.slices = this.addSlices(shape, points, grain, rings)
     this.seams = this.addSeams(shape.cuts, points)
     this.addEntryGates(shape.foot, entries)
@@ -145,10 +156,8 @@ export class Piece {
       })
       this.sides.push(side)
       this.fade(side)
-      const lathe = new THREE.Mesh(
-        new THREE.LatheGeometry(vectors(clip(points, low, high)), SEGMENTS),
-        side,
-      )
+      const outline = vectors(clip(points, low, high))
+      const lathe = this.roundPart(side, (segments) => new THREE.LatheGeometry(outline, segments))
       lathe.castShadow = true
       lathe.receiveShadow = true
       slice.add(lathe)
@@ -157,8 +166,8 @@ export class Piece {
       const face = new THREE.MeshStandardMaterial({ metalness: 0.35, emissiveMap: rings })
       this.cutFaces.push(face)
       this.fade(face)
-      if (i > 0) slice.add(cutFace(radiusAt(points, low), low, 'down', face))
-      if (i < bounds.length - 2) slice.add(cutFace(radiusAt(points, high), high, 'up', face))
+      if (i > 0) slice.add(this.cutFace(radiusAt(points, low), low, 'down', face))
+      if (i < bounds.length - 2) slice.add(this.cutFace(radiusAt(points, high), high, 'up', face))
       // One by one: three.js logs an error when it is given nothing to add.
       if (i === bounds.length - 2) for (const part of unturnedParts(shape, side)) slice.add(part)
       this.group.add(slice)
@@ -171,9 +180,9 @@ export class Piece {
   private addSeams(cuts: readonly number[], points: readonly ProfilePoint[]): Seam[] {
     return cuts.map((y) => {
       const radius = radiusAt(points, y)
-      const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(Math.max(0.05, radius - 0.006), 0.0105, 8, SEGMENTS),
+      const ring = this.roundPart(
         new THREE.MeshBasicMaterial({ transparent: true }),
+        (segments) => new THREE.TorusGeometry(Math.max(0.05, radius - 0.006), 0.0105, 8, segments),
       )
       ring.rotation.x = Math.PI / 2
       this.group.add(ring)
@@ -219,11 +228,46 @@ export class Piece {
     last.add(gate)
   }
 
+  /** One face of a cut. */
+  private cutFace(
+    radius: number,
+    y: number,
+    facing: 'up' | 'down',
+    material: THREE.Material,
+  ): THREE.Mesh {
+    const face = this.roundPart(material, (segments) => new THREE.CircleGeometry(radius, segments))
+    face.rotation.x = facing === 'up' ? -Math.PI / 2 : Math.PI / 2
+    face.position.y = y
+    face.receiveShadow = true
+    return face
+  }
+
+  /** A round part, with the sides of the piece's quality. */
+  private roundPart<Shape extends THREE.BufferGeometry, Material extends THREE.Material>(
+    material: Material,
+    shapeWith: (segments: number) => Shape,
+  ): THREE.Mesh<Shape, Material> {
+    const mesh = new THREE.Mesh(shapeWith(QUALITIES[this.quality].latheSegments), material)
+    this.roundParts.push({ mesh, shapeWith })
+    return mesh
+  }
+
+  /** Turns the round parts anew. The sheen follows with {@link setLook}, which comes after it. */
+  setQuality(quality: Quality): void {
+    if (quality === this.quality) return
+    this.quality = quality
+    for (const { mesh, shapeWith } of this.roundParts) {
+      mesh.geometry.dispose()
+      mesh.geometry = shapeWith(QUALITIES[quality].latheSegments)
+    }
+  }
+
   setLook(look: Look): void {
+    const { hasSheen } = QUALITIES[this.quality]
     for (const side of this.sides) {
       side.color.set(look.piece.colour)
       side.roughness = look.piece.roughness
-      side.sheen = look.piece.sheen
+      side.sheen = hasSheen ? look.piece.sheen : 0
       side.sheenRoughness = look.piece.sheenRoughness
       side.sheenColor.set(look.piece.sheenColour)
     }
@@ -314,17 +358,4 @@ export class Piece {
 
 function vectors(points: readonly ProfilePoint[]): THREE.Vector2[] {
   return points.map(([r, y]) => new THREE.Vector2(r, y))
-}
-
-function cutFace(
-  radius: number,
-  y: number,
-  facing: 'up' | 'down',
-  material: THREE.Material,
-): THREE.Mesh {
-  const face = new THREE.Mesh(new THREE.CircleGeometry(radius, SEGMENTS), material)
-  face.rotation.x = facing === 'up' ? -Math.PI / 2 : Math.PI / 2
-  face.position.y = y
-  face.receiveShadow = true
-  return face
 }
