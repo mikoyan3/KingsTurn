@@ -34,10 +34,16 @@ export class SeamFlares {
     return last === undefined ? -Infinity : last + FLARE.seconds
   }
 
-  /** On Next within the round trip, the seams of the piece the point passes through flare. */
+  /**
+   * On Next within the round trip, the seams of the piece the point passes through flare. Any other
+   * movement cancels its way: a flare that has begun fades out, and no other begins.
+   */
   show({ through }: Resting, movement: Movement, clock: number): void {
     if (finishesFirst(movement)) this.finish()
-    if (movement !== 'round-trip' || through === null) return
+    if (movement !== 'round-trip' || through === null) {
+      this.cancel(clock)
+      return
+    }
     const { from, to, colour } = CHANNELS[through]
     // It came to this piece by the other channel of the two.
     const back = channelBetween(to, from)
@@ -47,6 +53,14 @@ export class SeamFlares {
       arriving: back === null ? colour : CHANNELS[back].colour,
       leaving: colour,
     }
+  }
+
+  /** Leaves only the flares that have begun by `clock`. */
+  private cancel(clock: number): void {
+    if (this.passage === null) return
+    // They begin from the bottom up, so those left keep their seams.
+    const starts = this.passage.starts.filter((start) => start < clock)
+    this.passage = { ...this.passage, starts }
   }
 
   /** Every flare is over at once. */

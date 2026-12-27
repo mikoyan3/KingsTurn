@@ -14,7 +14,7 @@ import { WholeLabel } from './components/WholeLabel.tsx'
 import {
   cardOfWhole,
   isRoundTrip,
-  PAIR,
+  ROUND_TRIP_PIECES,
   startAt,
   stepAt,
   stepIndex,
@@ -131,12 +131,12 @@ export function HowItWorksPage(): ReactElement {
             openCard(step.card, about.current)
           }}
         />
-        {/* The labels the scene places beside its pieces: after the panel and before the transport
-            in the tab order (design 4.5, 18). */}
+        {/* The labels the scene places beside its pieces, or under the feet of two: after the panel
+            and before the transport in the tab order (design 4.5, 18). */}
         {drawn && (
           <div ref={labels} className="pointer-events-none fixed inset-0 z-10 overflow-hidden">
             {isRoundTrip(step) ? (
-              PAIR.map((whole) => (
+              ROUND_TRIP_PIECES.map((whole) => (
                 <FootLabel
                   key={whole}
                   whole={whole}

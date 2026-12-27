@@ -72,7 +72,7 @@ export function isRoundTrip({ card }: Step): boolean {
 }
 
 /** The two pieces of the round trip, side by side in the picture (design 9). */
-export const PAIR: readonly WholeId[] = ['model', 'tools']
+export const ROUND_TRIP_PIECES: readonly WholeId[] = ['model', 'tools']
 
 /** The index of the step with this id, or `undefined` for an unknown one. */
 export function stepIndex(id: string): number | undefined {

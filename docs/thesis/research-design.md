@@ -2718,10 +2718,11 @@ what happens to the point when the reader looks inside only one of the two piece
   its fastest in the middle of the piece. With a slow rise all three seemed to light up together; with 0.1 s up and 0.4 s
   down the reader sees them run upward. Each seam flares once per step and only on Next, which keeps the page
   within the three flashes per second of design 18.
-- **In the light theme a flare is thicker, not brighter.** Nothing glows there. The seams at rest are already blue, so the
+- **In the light theme a flare shows by its thickness.** Nothing glows there. The seams at rest are already blue, so the
   first flare, which is blue too, could not be told by its colour alone. The ring becomes five times as high for a moment.
 - **The point changes colour late.** What comes out of the Queen is not what went in: she read blue text and wrote orange
-  text. The change happens inside her, and only after the trail has left the gate, or the trail outside would change too.
+  text. The change happens inside her, and as late as it can: the trail has one colour, so what is left of it at
+  the gate changes too, and by then it is faint.
 - **"Look inside" takes the point away with the Queen.** In 4.4 and 4.6 it waits at her gate. She is not drawn while the
   reader looks into the Knight, and a point beside nothing would have to be explained.
 - **A low window brings the labels closer to the feet.** At 1024 × 640 the 14 px of design 4.5 put the names behind

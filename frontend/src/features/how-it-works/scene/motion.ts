@@ -37,7 +37,7 @@ export function cubicInOut(t: number): number {
 }
 
 /** When {@link cubicInOut} is at `eased`: the way back from 0 to 1. */
-export function cubicInOutAt(eased: number): number {
+export function cubicInOutInverse(eased: number): number {
   return eased < 0.5 ? Math.cbrt(eased / 4) : 1 - Math.cbrt(2 * (1 - eased)) / 2
 }
 
@@ -60,6 +60,9 @@ export interface Span {
   delay: number
   duration: number
 }
+
+/** The span of what happens with the key press. */
+export const AT_ONCE: Span = { delay: 0, duration: 0 }
 
 /** One leg of a number's way: where it goes, and when. */
 interface Leg extends Span {

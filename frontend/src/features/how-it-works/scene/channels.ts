@@ -7,8 +7,8 @@ import type { CardId } from '../tour.ts'
 import { CHANNEL_IDS, CHANNELS, channelCurve, type ChannelId } from './channelWays.ts'
 import type { Look } from './colours.ts'
 import { drawAlways } from './drawAlways.ts'
-import { fade, LEAST_PRESENCE, MovingNumber, type Span } from './motion.ts'
-import { crossingOf, finishesFirst, TIMES, type Movement } from './movement.ts'
+import { AT_ONCE, fade, LEAST_PRESENCE, MovingNumber } from './motion.ts'
+import { finishesFirst, TIMES, type Movement } from './movement.ts'
 import { hitMesh } from './picking.ts'
 import { setColour, setNumber } from './uniforms.ts'
 import type { Resting } from './views.ts'
@@ -46,8 +46,6 @@ void main() {
   float alpha = start * uOpacity * mix(0.85, glowing, uGlow);
   gl_FragColor = vec4(uColour * mix(1.0, 0.6 + 1.6 * pulse, uGlow), alpha);
 }`
-
-const AT_ONCE: Span = { delay: 0, duration: 0 }
 
 /** How visible a channel is, and how much of its first part, both from 0 to 1. */
 interface ChannelState {
@@ -174,11 +172,11 @@ export class Channels {
   show({ channels, roundTrip }: Resting, movement: Movement, clock: number): void {
     if (finishesFirst(movement)) this.finish()
     this.card = roundTrip ? 'loop' : 'channel'
-    const { channelIn, channelOut, channelStartOut } = TIMES[movement]
+    const { channelIn, channelOut, channelStartOut, crossing } = TIMES[movement]
     const whole = roundTrip ? 1 : 0
     for (const id of channels) {
       const { presence, wholeness } = this.channels[id]
-      if (crossingOf(movement) !== null)
+      if (crossing !== null)
         wholeness.move(clock, { to: 1, ...AT_ONCE }, { to: whole, ...channelStartOut })
       else if (wholeness.heading !== whole) {
         // One that comes has its form from the start; one that is there changes before the reader's eyes.

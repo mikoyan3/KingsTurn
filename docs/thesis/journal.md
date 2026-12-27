@@ -40,7 +40,10 @@ its own field, the point's way needed no special case. Research design §34.17 h
 
 **AI-assisted development notes:** Claude Opus 5.6 built it test-first. The movement was checked on a faked clock, frame by
 frame at exact times, which showed more than a recording. A fresh agent compared the pictures with the reference; its remarks
-on the strength of the orange flare and on two labels that were not level were taken over. @@REVIEW@@
+on the strength of the orange flare and on two labels that were not level were taken over. The bug
+review found that the seams still flared when Previous had already cancelled the way of the point. The standards review found
+one MUST rule broken, GEN-1: three older comments still spoke of one piece and its label. The spec review found that the point
+changes colour a little before its trail is gone, which the design notes had denied.
 
 **Open questions:** none.
 

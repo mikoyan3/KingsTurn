@@ -1088,7 +1088,7 @@ station it is not shown [O]:** the plate is its work. It fades out as it reaches
 leaves. Nothing ever glows over text.
 
 It waits 0.35 outside the entry gate and 0.12 above the crown, so that it covers neither the gate's ring nor the foot.
-"Look inside" leaves it in its place, and at a piece that is not built yet there is none. [C, #299, research design §34.13]
+"Look inside" leaves it in its place (but see 9 for steps 4.4 and 4.6), and at a piece that is not built yet there is none. [C, #299, research design §34.13]
 
 ### 11.2 Its way through a piece
 
@@ -1118,9 +1118,9 @@ Entry gate, up inside the foot to the axis, the middle of each gap from the bott
   from there to the Knight's (1.6 to 4.0). Straight to his, the point flew out of the window at the top of the channel. The
   row for step 5.0 starts from the pair and keeps its own times. [C, #302, research design §34.16]
 - In 4.5 to 4.7 a flare begins as the point passes the middle of its seam, is brightest after 0.1 and falls until 0.5. Each
-  seam flares once. The point takes its new colour out of sight inside the piece (1.05 to 1.2), once its trail has left the
-  gate. Next from "Look inside" in these steps takes the times of "Into step 4.4", without flares. [C, #303, research design
-  §34.17]
+  seam flares once. The point takes its new colour out of sight inside the piece (1.05 to 1.2), when what is left of its
+  trail at the gate is faint. Next from "Look inside" in these steps takes the times of "Into step 4.4", without flares; from
+  4.4 and 4.6, where the point is not there, it comes at the next gate from 1.0 to 1.6. [C, #303, research design §34.17]
 - Eases: the film ease for opening and camera, cubic in-out for the point, linear for parts.
 - Next from "Look inside" plays the next station from its start: if it was showing, it fades out first (0 to 0.4). In every
   other case a station comes with its work done. [C, #298, research design §34.12]

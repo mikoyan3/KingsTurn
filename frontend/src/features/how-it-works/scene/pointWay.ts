@@ -6,8 +6,8 @@ import * as THREE from 'three'
 import type { WholeId } from '../tour.ts'
 import { channelCurve, CHANNELS, type ChannelId } from './channelWays.ts'
 import { gateDirection, PLACES } from './framings.ts'
-import { between, cubicInOut, cubicInOutAt, MovingNumber, type Span } from './motion.ts'
-import { crossingOf, finishesFirst, TIMES, travels, type Movement } from './movement.ts'
+import { between, cubicInOut, cubicInOutInverse, MovingNumber, type Span } from './motion.ts'
+import { finishesFirst, TIMES, travels, type Movement } from './movement.ts'
 import { builtShape, gapMiddle, gatePlace, sliceLift } from './profiles.ts'
 import { gapOf } from './stations.ts'
 import type { PointPlace, PointStop, Resting } from './views.ts'
@@ -30,7 +30,7 @@ function knotOf(whole: WholeId, stop: PointStop): number {
 export function gapPassings(whole: WholeId, { delay, duration }: Span): number[] {
   const crown = knotOf(whole, 'crown')
   return builtShape(whole).cuts.map(
-    (_, gap) => delay + duration * cubicInOutAt((FIRST_GAP_KNOT + gap) / crown),
+    (_, gap) => delay + duration * cubicInOutInverse((FIRST_GAP_KNOT + gap) / crown),
   )
 }
 
@@ -172,9 +172,8 @@ export class PointWay {
     }
     const before = this.visitAt(clock)
     const isShown = this.presence.heading === 1
-    const crossing = crossingOf(movement)
-    if (isShown && through !== null && crossing !== null) {
-      this.cross(through, { clock, up: times.point, crossing })
+    if (isShown && through !== null && times.crossing !== null) {
+      this.cross(through, { clock, up: times.point, crossing: times.crossing })
       return
     }
     // On its way through a channel it is still at the piece it left, but does not stay there.

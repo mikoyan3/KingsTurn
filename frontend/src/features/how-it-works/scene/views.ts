@@ -4,7 +4,7 @@
 import type { SceneView, StationId } from '../sceneContract.ts'
 import {
   isRoundTrip,
-  PAIR,
+  ROUND_TRIP_PIECES,
   stepAt,
   stepIndex,
   type Colour,
@@ -14,7 +14,7 @@ import {
 } from '../tour.ts'
 import { channelInto, CHANNELS, type ChannelId } from './channelWays.ts'
 import { FRAMINGS, PLACES, type Framing } from './framings.ts'
-import { builtShape, SHAPES, type Direction } from './profiles.ts'
+import { SHAPES, type Direction } from './profiles.ts'
 import { gapOf, STATIONS_OF } from './stations.ts'
 
 /** Where the point can be: at the entry gate, at a station, whose work it then is, or above the crown. */
@@ -59,7 +59,7 @@ export interface Resting {
   point: PointPlace | null
 }
 
-/** The steps at a station, with their framings. Every other step shows its piece closed, or nothing. */
+/** The steps at a station, with their framings. Every other step shows closed pieces, or nothing. */
 const AT_STATIONS: Partial<
   Readonly<Record<StepId, { station: StationId; framing: keyof typeof FRAMINGS }>>
 > = {
@@ -87,7 +87,7 @@ export function restingOf({ step: id, mode }: SceneView): Resting {
   const at = AT_STATIONS[id]
   const isClosed = !inside && at === undefined
   const through = at === undefined ? throughOf(step) : null
-  const pieces = roundTrip && !inside ? PAIR : [whole]
+  const pieces = roundTrip && !inside ? ROUND_TRIP_PIECES : [whole]
   const point = pointPlaceOf(step, through)
   return {
     whole,
@@ -130,8 +130,9 @@ function framingOf(step: Step, { inside }: { inside: boolean }): Pick<Resting, '
 
 /** Where the point is at a step, or `null` at a piece that is not built. */
 function pointPlaceOf({ id, whole }: Step, through: ChannelId | null): PointPlace | null {
-  if (SHAPES[whole] === undefined) return null
-  const first = builtShape(whole).entriesFrom[0]
+  const shape = SHAPES[whole]
+  if (shape === undefined) return null
+  const [first] = shape.entriesFrom
   // The answer is written: the point has left the station and waits to go on (design 6.4).
   if (id === 'model-request') return { whole, stop: 'crown', entry: first }
   const at = AT_STATIONS[id]

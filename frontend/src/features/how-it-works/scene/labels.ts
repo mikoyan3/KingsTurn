@@ -5,7 +5,7 @@
 import * as THREE from 'three'
 import type { Size } from '../fit.ts'
 import { QUEEN_STATION_IDS, type Insets, type QueenStationId } from '../sceneContract.ts'
-import { PAIR, WHOLE_IDS, type WholeId } from '../tour.ts'
+import { ROUND_TRIP_PIECES, WHOLE_IDS, type WholeId } from '../tour.ts'
 import { PLACES } from './framings.ts'
 import { builtShape } from './profiles.ts'
 
@@ -19,7 +19,7 @@ const STATION_PILL = { right: 3, up: 0.75 }
  */
 const BELOW_FREE_AREA = 12
 /** Both labels of the pair stand below the wider foot, so that they are level. */
-const WIDEST_FOOT = Math.max(...PAIR.map((whole) => builtShape(whole).foot))
+const WIDEST_FOOT = Math.max(...ROUND_TRIP_PIECES.map((whole) => builtShape(whole).foot))
 /** The pills come in the last part of the opening. */
 const PILLS_FROM = 0.4
 /** The closest a label comes to the window's edge, in CSS pixels. */
@@ -151,13 +151,13 @@ export class Labels {
       return { x: ((x + 1) / 2) * size.width, y: ((1 - y) / 2) * size.height, isAhead: z <= 1 }
     }
     const { x, y, isAhead } = inWindow(0)
-    const inside = { x: size.width - box.width, y: size.height - box.height + belowTop }
+    const limit = { x: size.width - box.width, y: size.height - box.height + belowTop }
     if (underFoot === null)
-      return { x: within(x, 0, inside.x), y: within(y, belowTop, inside.y), isAhead }
+      return { x: within(x, 0, limit.x), y: within(y, belowTop, limit.y), isAhead }
     // The edge of the foot nearest to the camera is its lowest in the window.
-    const lowest = inside.y - free.bottom + BELOW_FREE_AREA
+    const lowest = limit.y - free.bottom + BELOW_FREE_AREA
     return {
-      x: within(x - box.width / 2, 0, inside.x),
+      x: within(x - box.width / 2, 0, limit.x),
       y: Math.min(inWindow(underFoot).y, lowest),
       isAhead,
     }

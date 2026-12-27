@@ -361,7 +361,7 @@ frontend/src/
   brings it back at the next view), and `picking.ts` finds the part under a click or the pointer, named by its card; the
   page opens that card and shows the tip (`useTip.ts`, `components/Tip.tsx`). `space.ts` is the sky, ground, dust and
   lights, `film.ts` the film look, `colours.ts` both themes' colours. The page writes the label of
-  the current piece (`components/WholeLabel.tsx`) and, while the reader looks inside the Queen, three
+  the current piece (`components/WholeLabel.tsx`), or one under each foot of the pair (`components/FootLabel.tsx`), and, while the reader looks inside the Queen, three
   pills (`components/StationPills.tsx`) into the scene's label layer; the scene places, fades and
   hides them.
 - **Models screen (#29):** reads `GET /api/models` (`adapters/http/models.py`). The lineup is the

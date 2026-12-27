@@ -70,6 +70,24 @@ describe('the seams of the round trip', () => {
     },
   )
 
+  it.each([
+    ['settle', 'step'],
+    ['look-inside', 'inside'],
+  ] as const)(
+    'do not begin to flare any more once "%s" has cancelled the way',
+    (movement, mode) => {
+      const flares = flaresTo('tools-again')
+      const [first = NaN, second = NaN] = SEAMS.map((seam) => litAt(flares, 'model', seam)[0])
+      const cancelled = (first + second) / 2
+
+      flares.show(restingOf({ step: 'tools-answer', mode }), movement, cancelled)
+
+      // The one that burns fades out by itself.
+      expect(flares.at('model', 0, cancelled)?.strength).toBeGreaterThan(0)
+      for (const seam of [1, 2]) expect(litAt(flares, 'model', seam)).toEqual([])
+    },
+  )
+
   it('are at rest at once when the movement is finished', () => {
     const flares = flaresTo('tools-again')
 

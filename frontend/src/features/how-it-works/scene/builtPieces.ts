@@ -7,7 +7,7 @@ import { channelBetween, CHANNELS } from './channelWays.ts'
 import type { Look } from './colours.ts'
 import { gateDirection, PLACES } from './framings.ts'
 import { gapGlow, GapLights } from './gapLights.ts'
-import { fade, filmEase, MovingNumber } from './motion.ts'
+import { AT_ONCE, fade, filmEase, MovingNumber } from './motion.ts'
 import { finishesFirst, TIMES, type Movement } from './movement.ts'
 import { Piece } from './piece.ts'
 import { SHAPES, type PieceShape } from './profiles.ts'
@@ -123,7 +123,7 @@ export class BuiltPieces {
       fade(opacity, isShown, { clock, comes: times.pieceIn, goes: times.pieceOut })
       // Only a closed piece has a label (design 9).
       const isLabelled = isShown && !open
-      if (swapsLabels) label.move(clock, { to: 0, delay: 0, duration: 0 })
+      if (swapsLabels) label.move(clock, { to: 0, ...AT_ONCE })
       fade(label, isLabelled, { clock, comes: times.labelIn, goes: times.labelOut })
       const apart = isShown && open ? 1 : 0
       if (openness.heading !== apart) openness.move(clock, { to: apart, ...times.slices })
