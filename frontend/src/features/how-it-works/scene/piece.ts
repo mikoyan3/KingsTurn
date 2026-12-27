@@ -130,7 +130,8 @@ export class Piece {
       this.fade(face)
       if (i > 0) slice.add(cutFace(radiusAt(points, low), low, 'down', face))
       if (i < bounds.length - 2) slice.add(cutFace(radiusAt(points, high), high, 'up', face))
-      if (i === bounds.length - 2) slice.add(...unturnedParts(shape, side))
+      // One by one: three.js logs an error when it is given nothing to add.
+      if (i === bounds.length - 2) for (const part of unturnedParts(shape, side)) slice.add(part)
       this.group.add(slice)
       slices.push(slice)
     }
