@@ -31,7 +31,7 @@ import { Labels } from './labels.ts'
 import { LightPoint } from './lightPoint.ts'
 import { ends, filmEase, progress, type Tween } from './motion.ts'
 import { movementOf, type Movement } from './movement.ts'
-import { OPENING_SECONDS, openingGlow, openingPhase } from './opening.ts'
+import { OPENING_SECONDS, openingGlow, openingPhase, openingStart } from './opening.ts'
 import { partAt } from './picking.ts'
 import { Plates } from './plates.ts'
 import { PointWay } from './pointWay.ts'
@@ -236,15 +236,15 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
     report(phase)
   }
 
-  /** Every part of the picture sets off to a view. */
-  function present(view: SceneView, movement: Movement): void {
+  /** Every part of the picture sets off to a view, at `start` on the scene's clock. */
+  function present(view: SceneView, movement: Movement, start: number): void {
     const resting = restingOf(view)
-    pieces.show(resting, movement, clock)
-    channels.show(resting, movement, clock)
+    pieces.show(resting, movement, start)
+    channels.show(resting, movement, start)
     for (const [part, card] of channels.parts) parts.set(part, card)
-    stations.show(resting, movement, clock)
-    plates.show(resting, movement, clock)
-    pointWay.show(resting, movement, clock)
+    stations.show(resting, movement, start)
+    plates.show(resting, movement, start)
+    pointWay.show(resting, movement, start)
   }
 
   /** Every movement under way is at its end at once, and so is the opening sequence. */
@@ -391,17 +391,18 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
       const movement = movementOf(heading, view, how)
       const { framing, over } = restingOf(view)
       flight.flyTo(framing, movement, clock, over)
-      present(view, movement)
+      present(view, movement, clock)
       headFor(view)
     },
-    open(report) {
+    open(report, titleShownFor) {
+      const start = openingStart(clock, titleShownFor)
       // It begins among all six pieces, asleep, and is then one long movement to the first step.
-      flight.open(FRAMINGS.opening(), restingOf(FIRST_VIEW).framing, clock)
-      present({ ...FIRST_VIEW, mode: 'all' }, 'jump')
-      present(FIRST_VIEW, 'opening')
-      pieces.lightUp(clock)
-      channels.lightUp(clock)
-      opening = { start: clock, phase: 'title', report }
+      flight.open(FRAMINGS.opening(), restingOf(FIRST_VIEW).framing, start)
+      present({ ...FIRST_VIEW, mode: 'all' }, 'jump', start)
+      present(FIRST_VIEW, 'opening', start)
+      pieces.lightUp(start)
+      channels.lightUp(start)
+      opening = { start, phase: 'title', report }
       headFor(FIRST_VIEW)
       return () => {
         if (opening === null) return

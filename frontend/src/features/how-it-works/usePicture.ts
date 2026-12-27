@@ -12,6 +12,7 @@ import { freeArea } from './fit.ts'
 import { loadScene } from './loadScene.ts'
 import {
   SceneUnsupportedError,
+  type CreateScene,
   type HowItWorksScene,
   type Insets,
   type OpeningPhase,
@@ -53,6 +54,8 @@ interface Wanted {
   reducedMotion: boolean
   /** Whether the opening sequence plays: a new scene then begins with it instead of the step (design 15). */
   isOpening: boolean
+  /** The title card of the opening sequence, while it plays: it comes in before the scene is made. */
+  titleCard: RefObject<HTMLElement | null>
   /** The opening sequence has come to this phase, or is over. */
   onOpening: (phase: OpeningPhase | null) => void
   /** The reader clicked a part of the picture, or nothing. */
@@ -93,6 +96,7 @@ export function usePicture({
   cardOpen,
   reducedMotion,
   isOpening,
+  titleCard,
   onOpening,
   onPick,
   onEnter,
@@ -123,7 +127,10 @@ export function usePicture({
   const hover = useEffectEvent(onHover)
   const tellOpening = useEffectEvent(onOpening)
 
+  /** When the page began to load the scene, with its words on screen: a time of `performance.now()`. */
+  const wordsSince = useRef(0)
   useEffect(() => {
+    wordsSince.current = performance.now()
     const into = host.current
     const labelLayer = labels.current
     if (!canDraw || into === null || labelLayer === null) return
@@ -145,13 +152,19 @@ export function usePicture({
       setFailure('lost')
     }
 
-    const tooLate = window.setTimeout(() => {
+    const titleTimer = window.setTimeout(() => {
       tellOpening(null)
     }, LONGEST_TITLE_MS)
 
-    loadScene().then(
+    async function loadBehindWords(): Promise<CreateScene> {
+      const createScene = await loadScene()
+      window.clearTimeout(titleTimer)
+      await animationsIn(titleCard.current)
+      return createScene
+    }
+
+    loadBehindWords().then(
       (createScene) => {
-        window.clearTimeout(tooLate)
         if (cancelled) return
         try {
           const scene = createScene({
@@ -198,14 +211,14 @@ export function usePicture({
     )
 
     return () => {
-      window.clearTimeout(tooLate)
+      window.clearTimeout(titleTimer)
       cancelled = true
       made?.dispose()
       canvas.remove()
       setScene(null)
       hover(null, 0, 0)
     }
-  }, [canDraw])
+  }, [canDraw, titleCard])
 
   // The opening sequence is over for the page: a scene that still plays it stops. Before the next effect,
   // which may already ask for another view.
@@ -232,9 +245,10 @@ export function usePicture({
     // So does what was written before, once the step changes.
     if (before !== null && before.step !== step) setReported(null)
     if (before === null && isOpening) {
+      const titleShownFor = (performance.now() - wordsSince.current) / 1000
       skipOpening.current = scene.open((phase) => {
         tellOpening(phase)
-      })
+      }, titleShownFor)
       return
     }
     scene.show(view, before === null || reducedMotion ? 'jump' : how)
@@ -276,6 +290,12 @@ export function usePicture({
 
 function sameView(one: SceneView, other: SceneView): boolean {
   return one.step === other.step && one.mode === other.mode
+}
+
+/** Resolves once every animation inside `element` is over, or gone with its element. */
+async function animationsIn(element: HTMLElement | null): Promise<void> {
+  const animations = element?.getAnimations({ subtree: true }) ?? []
+  await Promise.allSettled(animations.map(({ finished }) => finished))
 }
 
 /** The free area of design 10.1 and 7.1 in the window as it is now. */

@@ -180,9 +180,10 @@ export interface HowItWorksScene {
   /**
    * Plays the opening sequence, which ends at rest on the first step. It begins with the title and tells
    * `report` each later phase, and `null` once it is over. Returns a function that skips it: the first step
-   * shows at once and nothing more is reported.
+   * shows at once and nothing more is reported. Reduced motion, once switched on, does the same.
+   * `titleShownFor`: how many seconds the reader has seen the title already, while the scene was made.
    */
-  open(report: (phase: OpeningPhase | null) => void): () => void
+  open(report: (phase: OpeningPhase | null) => void, titleShownFor: number): () => void
   setTheme(theme: Theme): void
   setQuality(quality: Quality): void
   setReducedMotion(on: boolean): void

@@ -97,6 +97,30 @@ describe('the opening sequence', () => {
     expect(screen.queryByRole('group', { name: UI.settings.name })).toBeNull()
   })
 
+  it('lets the title come in before the scene is made, which holds everything up', async () => {
+    let comeIn: () => void = () => {}
+    const finished = new Promise<void>((resolve) => {
+      comeIn = resolve
+    })
+    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- jsdom has no `Animation` to make one of, and the page reads only when it ends
+    const fade = { finished } as unknown as Animation
+    vi.spyOn(Element.prototype, 'getAnimations').mockReturnValue([fade])
+    const fake = fakeFactory()
+    openAt('/how-it-works', Loaded)
+    await screen.findByText(TITLE)
+    await act(async () => {
+      await Promise.resolve()
+    })
+    expect(loadScene).toHaveBeenCalled()
+    expect(fake.create).not.toHaveBeenCalled()
+
+    comeIn()
+
+    await waitFor(() => {
+      expect(fake.create).toHaveBeenCalledTimes(1)
+    })
+  })
+
   it('brings the panel, the transport and the settings as the film ends', async () => {
     const { tell } = await enter('/how-it-works')
 
@@ -127,6 +151,7 @@ describe('the opening sequence does not play', () => {
     ['a step’s address', '/how-it-works/model-tokens', 'model-tokens'],
     ['the long address of the first step', '/how-it-works/position-start', 'position-start'],
     ['an unknown address', '/how-it-works/nonsense', 'position-start'],
+    ['an unknown address with more parts', '/how-it-works/no/such/step', 'position-start'],
     ['the view of all six', '/how-it-works/all', 'position-start'],
   ])('at %s', async (_, path, step) => {
     const { scene } = await enter(path)
@@ -160,7 +185,7 @@ describe('the opening sequence does not play', () => {
     await user.click(main().getByRole('link', { name: 'How it works' }))
 
     await waitFor(() => {
-      expect(again.create).toHaveBeenCalledTimes(1)
+      expect(again.latest().scene.show).toHaveBeenCalledTimes(1)
     })
     expect(again.latest().scene.open).not.toHaveBeenCalled()
     expect(lastShown(again.latest().scene)).toEqual(['position-start', 'step', 'jump'])
@@ -236,6 +261,16 @@ describe('skipping the opening sequence', () => {
     expectFirstStep()
   })
 
+  it('lets the key that skipped it repeat again once it is pressed anew', async () => {
+    await enter('/how-it-works')
+    fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+
+    fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+    fireEvent.keyDown(document.body, { key: 'ArrowRight', repeat: true })
+
+    expect(shownStep()).toMatch(/^1\.2 /)
+  })
+
   it('leaves the browser its own shortcuts', async () => {
     await enter('/how-it-works')
 
@@ -272,6 +307,9 @@ describe('skipping the opening sequence', () => {
       arrive(fake.create)
       await Promise.resolve()
     })
+    await waitFor(() => {
+      expect(fake.create).toHaveBeenCalledTimes(1)
+    })
 
     expect(fake.latest().scene.open).not.toHaveBeenCalled()
     expect(lastShown(fake.latest().scene)).toEqual(['position-start', 'step', 'jump'])
@@ -289,13 +327,17 @@ describe('the opening sequence gives way to the words', () => {
     await vi.waitFor(() => {
       expect(screen.getByText(TITLE)).toBeInTheDocument()
     })
+    // The effect that starts the wait may still be due.
+    await act(async () => {
+      await Promise.resolve()
+    })
 
     act(() => {
-      vi.advanceTimersByTime(3900)
+      vi.advanceTimersByTime(3000)
     })
     expect(screen.getByText(TITLE)).toBeInTheDocument()
     act(() => {
-      vi.advanceTimersByTime(200)
+      vi.advanceTimersByTime(1000)
     })
 
     expectFirstStep()

@@ -142,10 +142,15 @@ export class BuiltPieces {
     this.colour.show(colour, clock, times.colour)
   }
 
-  /** In the opening sequence the seams and gates are dark first and light up piece by piece (design 15). */
+  /**
+   * In the opening sequence the gates are dark first and the seams faint, and they light up piece by piece
+   * (design 15). The King stays dark until he is gone. Called after the sequence's movement was shown.
+   */
   lightUp(clock: number): void {
+    const { delay, duration } = TIMES.opening.pieceOut
+    const gone = { delay: delay + duration, duration: 0 }
     for (const [whole, { lit }] of this.all)
-      lit.move(clock, { to: 0, ...AT_ONCE }, { to: 1, ...lightingOf(whole) })
+      lit.move(clock, { to: 0, ...AT_ONCE }, { to: 1, ...(lightingOf(whole) ?? gone) })
   }
 
   /** Every movement under way is at its end at once. */
@@ -163,7 +168,7 @@ export class BuiltPieces {
     return this.pieces[whole].openness.at(clock)
   }
 
-  /** How far the seams and gates of `whole` are lit at `clock`, from 0 to 1; the King's seams wait until he wakes. */
+  /** How far the seams and gates of `whole` are lit at `clock`, from 0 to 1; the King's seams also wait until he wakes. */
   litnessOf(whole: WholeId, clock: number): number {
     return this.pieces[whole].lit.at(clock)
   }

@@ -310,8 +310,8 @@ async function restsAt(page: Page, n: string): Promise<void> {
 // The opening sequence (design 15, #307). In the smallest window, because software WebGL draws all six pieces
 // at a few frames per second, and a slow frame moves the scene's clock on by 0.1 s at most.
 
-/** How long the whole sequence may take on a slow machine. */
-const FILM_TIMEOUT = 180_000
+/** How long the whole sequence may take on a slow machine: it took 140 s on one that ran two suites at once. */
+const FILM_TIMEOUT = 300_000
 
 /** What the reader finds on the first step once the film is over: the panel, the transport, the settings. */
 async function expectFirstStep(page: Page): Promise<void> {

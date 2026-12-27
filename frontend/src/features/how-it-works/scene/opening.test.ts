@@ -8,8 +8,10 @@ import type { SceneView } from '../sceneContract.ts'
 import { WHOLE_IDS, type WholeId } from '../tour.ts'
 import { BuiltPieces } from './builtPieces.ts'
 import { CameraFlight } from './cameraFlight.ts'
+import { Channels } from './channels.ts'
+import { LOOKS } from './colours.ts'
 import { FRAMINGS } from './framings.ts'
-import { openingPhase } from './opening.ts'
+import { openingGlow, openingPhase, openingStart } from './opening.ts'
 import { PointWay } from './pointWay.ts'
 import { restingOf } from './views.ts'
 
@@ -52,12 +54,26 @@ describe('the phases of the opening sequence', () => {
   })
 })
 
+describe('the start of the opening sequence', () => {
+  it('counts the time the title was on screen while the scene was made', () => {
+    expect(openingStart(5, 0)).toBe(5)
+    expect(openingStart(5, 0.8)).toBeCloseTo(4.2, 6)
+  })
+
+  it('leaves the title half a second more, however long the scene took', () => {
+    const start = openingStart(5, 30)
+
+    expect(openingPhase(5.4 - start)).toBe('title')
+    expect(openingPhase(5.6 - start)).toBe('picture')
+  })
+})
+
 describe('the pieces in the opening sequence', () => {
   it('are all there until the camera arrives, then only the Pawn is', () => {
     const pieces = openedPieces()
 
     for (const whole of WHOLE_IDS) expect(pieces.opacityOf(whole, 7)).toBe(1)
-    for (const whole of OTHERS) expect(pieces.opacityOf(whole, 8)).toBe(0)
+    for (const whole of OTHERS) expect(pieces.opacityOf(whole, 8)).toBeCloseTo(0, 6)
     expect(pieces.opacityOf('position', 8)).toBe(1)
   })
 
@@ -86,6 +102,13 @@ describe('the pieces in the opening sequence', () => {
     }
   })
 
+  it('leave the King dark, his gate too, until he is gone', () => {
+    const pieces = openedPieces()
+
+    for (const clock of [0, 4.9, 7.9]) expect(pieces.litnessOf('referee', clock)).toBe(0)
+    expect(pieces.litnessOf('referee', 8.1)).toBe(1)
+  })
+
   it('are as on the first step at once when it is skipped', () => {
     const pieces = openedPieces()
 
@@ -94,6 +117,34 @@ describe('the pieces in the opening sequence', () => {
     expect(WHOLE_IDS.filter((whole) => pieces.opacityOf(whole, 1) > 0)).toEqual(['position'])
     expect(pieces.litnessOf('position', 1)).toBe(1)
     expect(pieces.labelOpacityOf('position', 1)).toBe(1)
+  })
+})
+
+describe('the glow in the opening sequence', () => {
+  it('stays off until the camera is near, because thin seams would flicker (design 18)', () => {
+    for (const clock of [0, 4.4, 6.6]) expect(openingGlow(clock)).toBe(0)
+    expect(openingGlow(7.3)).toBeCloseTo(0.5, 6)
+    expect(openingGlow(8)).toBeCloseTo(1, 6)
+  })
+})
+
+describe('the channels in the opening sequence', () => {
+  it('come with the piece they start at, and go with the pieces', () => {
+    const channels = new Channels(new THREE.Scene(), LOOKS.dark)
+    channels.show(restingOf({ ...FIRST, mode: 'all' }), 'jump', 0)
+    channels.show(restingOf(FIRST), 'opening', 0)
+    channels.lightUp(0)
+    const presenceAt = (clock: number) => [
+      channels.stateAt('position-setup', clock).presence,
+      channels.stateAt('rules-referee', clock).presence,
+    ]
+
+    expect(presenceAt(0)).toEqual([0, 0])
+    expect(presenceAt(3.6)[0]).toBeCloseTo(1, 6)
+    expect(presenceAt(4.08)[1]).toBeCloseTo(0, 6)
+    expect(presenceAt(4.5)[1]).toBeCloseTo(1, 6)
+    expect(presenceAt(7)).toEqual([1, 1])
+    expect(presenceAt(8)).toEqual([0, 0])
   })
 })
 

@@ -39,8 +39,10 @@ const CUT_GLOW = { closed: 0.2, open: 0.7 }
 /** Lathe segments in full quality (design 14.1). */
 const SEGMENTS = 180
 
-/** How strong a seam is while its piece sleeps, as a share of its light at rest (design 9, 15). */
+/** How strong the seams of the sleeping King are, as a share of the others' (design 9). */
 const ASLEEP = 0.15
+/** And those of a piece that is still dark in the opening sequence: at the King's share they looked lit (design 15). */
+const UNLIT = 0.03
 
 interface Entry {
   direction: Direction
@@ -301,7 +303,7 @@ export class Piece {
     this.seams.forEach(({ material, scale }, i) => {
       const { flare, awake, lit } = nth(lights, i)
       const strength = flare?.strength ?? 0
-      material.opacity = this.seamOpacity * between(ASLEEP, 1, lit * (awake ?? 1))
+      material.opacity = this.seamOpacity * between(UNLIT, between(ASLEEP, 1, awake ?? 1), lit)
       material.color.copy(this.seamShade).lerp(this.awakeShade, awake ?? 0)
       if (flare !== null)
         material.color.lerp(this.flareShades[flare.colour], Math.min(1, strength / FLARE_PURE))

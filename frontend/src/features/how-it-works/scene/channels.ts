@@ -199,11 +199,12 @@ export class Channels {
   lightUp(clock: number): void {
     const { channelIn, channelOut } = TIMES.opening
     for (const [id, { presence }] of this.all) {
-      const { delay } = lightingOf(CHANNELS[id].from)
+      const lighting = lightingOf(CHANNELS[id].from)
+      if (lighting === null) continue
       presence.move(
         clock,
         { to: 0, ...AT_ONCE },
-        { to: 1, delay, duration: channelIn.duration },
+        { to: 1, delay: lighting.delay, duration: channelIn.duration },
         { to: 0, ...channelOut },
       )
     }

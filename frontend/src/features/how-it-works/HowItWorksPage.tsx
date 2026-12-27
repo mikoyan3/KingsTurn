@@ -54,6 +54,7 @@ export function HowItWorksPage(): ReactElement {
   const reducedMotion = chosenMotion ?? systemMotion
   // Only the page's own address, and not an unknown one that becomes it (design 3.1).
   const opening = useOpening(id === undefined)
+  const titleCard = useRef<HTMLDivElement>(null)
   const nextButton = useRef<HTMLButtonElement>(null)
   const { about, rememberOpener } = useCardFocus(state.card, nextButton)
   const tip = useTip()
@@ -71,6 +72,7 @@ export function HowItWorksPage(): ReactElement {
     cardOpen: state.card !== null,
     reducedMotion,
     isOpening: opening.phase !== null,
+    titleCard,
     onOpening: opening.setPhase,
     onPick: (picked) => {
       // A click on nothing closes a card, and the focus still goes back to what opened it.
@@ -125,7 +127,7 @@ export function HowItWorksPage(): ReactElement {
             said in the panel, so assistive technology skips it (design 3.3, 18). While the scene
             loads, the area shows the theme's background colour (design 3.4). */}
           <div ref={host} aria-hidden="true" className="fixed inset-0 z-0 bg-background" />
-          {opening.phase !== null && <OpeningTitle phase={opening.phase} />}
+          {opening.phase !== null && <OpeningTitle ref={titleCard} phase={opening.phase} />}
         </>
       )}
       <div

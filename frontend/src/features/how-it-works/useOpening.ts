@@ -36,6 +36,7 @@ export function useOpening(isEntrance: boolean): Opening {
 
   useEffect(() => {
     function onKey(event: KeyboardEvent): void {
+      if (!event.repeat) skippedWith.current = null
       const isHeldSkip = event.repeat && event.key === skippedWith.current
       if (!isPlaying && !isHeldSkip) return
       event.stopPropagation()

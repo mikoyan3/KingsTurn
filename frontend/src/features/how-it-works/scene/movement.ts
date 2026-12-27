@@ -119,6 +119,9 @@ const FLIGHT_ACROSS: Span = { delay: FLIES_FROM, duration: ARRIVED + PIECE_FADE 
 /** From the view of all six to a step: the camera’s way, and the point’s coming at its gate. */
 const LEAVING = 2.6
 const POINT_AT_GATE = 0.8
+/** In the opening sequence: the camera's flight down to the Pawn, in whose last second all but him goes. */
+const OPENING_FLIGHT: Span = { delay: 4.4, duration: 3.6 }
+const OPENING_ARRIVED = OPENING_FLIGHT.delay + OPENING_FLIGHT.duration
 /** Without travel the point goes out where it is and comes back where it belongs. */
 const POINT_FADE = 0.4
 
@@ -193,17 +196,18 @@ export const TIMES: Readonly<Record<Movement, Times>> = {
     pointIn: AT_ONCE,
     pointOut: AT_ONCE,
   },
-  // Its own times are in design 15, from its start; what is not named there does not move.
+  // Its times count from its start (design 15). When its channels come is said by `Channels.lightUp`; what it
+  // does not name is as for Previous, and nothing it shows uses that.
   opening: {
     ...SETTLING,
-    camera: { delay: 4.4, duration: 3.6 },
+    camera: OPENING_FLIGHT,
     slices: AT_ONCE,
-    // The others go in the last second of the camera's way, and their channels with them.
-    pieceOut: { delay: 7, duration: 1 },
-    channelOut: { delay: 7, duration: 1 },
-    labelIn: { delay: 8, duration: PIECE_FADE },
+    pieceOut: { delay: OPENING_ARRIVED - 1, duration: 1 },
+    channelOut: { delay: OPENING_ARRIVED - 1, duration: 1 },
+    // Once the others are gone: the Bishop stands where it comes.
+    labelIn: { delay: OPENING_ARRIVED, duration: PIECE_FADE },
     stationIn: AT_ONCE,
-    pointIn: { delay: 7, duration: 0.8 },
+    pointIn: { delay: OPENING_ARRIVED - 1, duration: POINT_AT_GATE },
     pointOut: AT_ONCE,
     colour: AT_ONCE,
   },

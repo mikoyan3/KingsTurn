@@ -726,7 +726,7 @@
 @utility card-in {
   animation: card-in 520ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
-/* How it works: the lines of the opening sequence's title come one after another over 1.6s, out of a blur
+/* How it works: the lines of the opening sequence's title come one after another over 1s, out of a blur
    (design 15). */
 @keyframes title-in {
   from {
@@ -735,10 +735,10 @@
   }
 }
 @utility title-in {
-  animation: title-in 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) var(--title-in-delay, 0s) backwards;
+  animation: title-in 1s cubic-bezier(0.2, 0.8, 0.2, 1) var(--title-in-delay, 0s) backwards;
 }
 /* How it works: at the end of the opening sequence the panel, the transport and the settings come in from
-   where `--arrive-x` or `--arrive-y` says, over 1.4s (design 15). `transform`, because the transport is
+   where `--arrive-x` or `--arrive-y` says, over 1s, once the bars no longer cut through them (design 15). `transform`, because the transport is
    centred with `translate`. */
 @keyframes arrive-in {
   from {
@@ -747,7 +747,7 @@
   }
 }
 @utility arrive-in {
-  animation: arrive-in 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation: arrive-in 1s cubic-bezier(0.2, 0.8, 0.2, 1) 0.4s backwards;
 }
 @utility rise-in-children {
   & > * {

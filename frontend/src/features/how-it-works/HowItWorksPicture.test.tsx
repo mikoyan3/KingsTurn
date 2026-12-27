@@ -70,7 +70,9 @@ describe('the picture', () => {
       resolve(fake.create)
       await Promise.resolve()
     })
-    expect(fake.create).toHaveBeenCalledTimes(1)
+    await waitFor(() => {
+      expect(fake.create).toHaveBeenCalledTimes(1)
+    })
   })
 
   it('is marked moving while the scene moves and still once it rests', async () => {
