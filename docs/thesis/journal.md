@@ -32,6 +32,7 @@ so a PR could have been merged with them red. A setting that lives outside the r
 unnoticed.
 
 **AI-assisted development notes:** the change is judged by eye, in both themes and at 1024×640: no test draws a plate.
+The standards review found one MUST rule broken, GEN-1: the file's opening comment still said that every size is the drawing's.
 
 **Open questions:** none.
 

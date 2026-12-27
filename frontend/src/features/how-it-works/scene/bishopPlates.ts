@@ -1,8 +1,8 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The Bishop's four plates (design 12.3): the instructions, how to ask for a tool, the tools on offer
 // and the one prompt they become, each as its parts in the order they appear. Places and sizes are the
-// reference drawing's (docs/thesis/prototypes/how-it-works/reference/plates.mjs), the real texts and
-// the counts come from the facts.
+// reference drawing's (docs/thesis/prototypes/how-it-works/reference/plates.mjs) except where a constant
+// says otherwise, the real texts and the counts come from the facts.
 import { SUBMIT_MOVE } from '@/shared/lib/toolNames.ts'
 import type { ExampleTokens, ExampleTurn } from '../facts'
 import type { SceneWords } from '../sceneContract.ts'

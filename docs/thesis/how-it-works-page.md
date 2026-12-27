@@ -1125,7 +1125,7 @@ weights station. The moves of step 6.0 are all there at once.
 
 Every station except the Queen's three is one **plate**: a flat panel that stands 2.1 in front of the piece's axis, in the
 middle of its gap, facing the front. It is 3.8 × 1.748 units, drawn on a canvas of 1400 × 644 px. The reference drawing fixes
-every position, size and colour; `reference/pictures/plates-dark.webp` and `plates-light.webp` show the result.
+every position, size and colour, except where a line below says otherwise; `reference/pictures/plates-dark.webp` and `plates-light.webp` show the result.
 
 - **Frame:** rounded (40 px), solid fill, a 3 px edge. Title at (56, 92), Bricolage 700, 60 px. Note under it at (56, 140),
   34 px, muted. A foot line, where there is one, at (56, 606), 32 px, muted.
