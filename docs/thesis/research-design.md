@@ -2754,8 +2754,9 @@ two that stay behind do, and what happens to a name that is too long for its pla
   plate linear. The last picture is not worked out by the page: it is the position the facts give after the move.
 - **The limit is drawn, not written.** The circles and "1 of 3" come from the AI setup's limit in the facts. The three texts
   that say "third" or "three" cannot follow by themselves, so the comparison of words and facts names them.
-- **A long name takes two lines in a narrow window.** The label may not leave the window, so at 1024 × 640 "The rules and the
-  record" was pushed over the Rook's foot, where black letters on a black piece could not be read.
+- **A long name takes two lines in a narrow or tall window.** The label may not leave the window, so at 1024 × 640 "The rules and the
+  record" was pushed over the Rook's foot, where black letters on a black piece could not be read. A tall window draws him
+  larger, so the same happened at 1440 × 1440.
 
 **Why:** step 5.0 has to say that nothing has happened yet: four characters travel, in the model's colour, and no piece has
 moved.

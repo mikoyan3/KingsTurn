@@ -194,7 +194,7 @@ const CROSS = [
 ] as const
 
 /** A tick on a green disc around `x`, `y`: this holds. */
-export function drawTick(pen: Pen, place: Place): void {
+function drawTick(pen: Pen, place: Place): void {
   drawMark(pen, place, { disc: pen.look.plate.yes, strokes: TICK })
 }
 
@@ -223,6 +223,25 @@ function drawMark(
   context.strokeStyle = TICK_LINE
   context.stroke()
   context.lineCap = 'butt'
+}
+
+/** Lines with a tick each, one under the other: what holds. `y` is the line the first one stands on. */
+export function checkDraws(
+  checks: readonly string[],
+  {
+    tick,
+    x,
+    y,
+    line,
+    tickRise,
+    font,
+  }: Place & Record<'tick' | 'line' | 'tickRise', number> & { font: string },
+): ((pen: Pen) => void)[] {
+  return checks.map((check, index) => (pen) => {
+    const down = y + index * line
+    drawTick(pen, { x: tick, y: down - tickRise })
+    drawText(pen, check, { x, y: down }, { font, colour: pen.look.plate.text })
+  })
 }
 
 /** The line of an arrow, and its head: how far ahead of the end, how long, and how wide in radians. */

@@ -11,6 +11,7 @@ import type { SceneWords } from '../sceneContract.ts'
 import { CROSS_DISC } from './colours.ts'
 import { between } from './motion.ts'
 import {
+  checkDraws,
   drawBoard,
   drawCross,
   drawFileLetters,
@@ -18,7 +19,6 @@ import {
   drawPill,
   drawRankNumbers,
   drawText,
-  drawTick,
   FOOT,
   MARGIN,
   MONO,
@@ -45,11 +45,7 @@ export function legalPlate(
     (pen) => {
       drawPill(pen, move.san, WRITTEN, { ...WRITTEN, colour: 'orange' })
     },
-    ...words.checks.map((check, index) => (pen: Pen) => {
-      const y = CHECKS.y + index * CHECKS.line
-      drawTick(pen, { x: CHECKS.tick, y: y - CHECKS.tickRise })
-      drawText(pen, check, { x: CHECKS.x, y }, { font: CHECKS.font, colour: pen.look.plate.text })
-    }),
+    ...checkDraws(words.checks, CHECKS),
     (pen) => {
       drawText(pen, move.result, ACCEPTED, { font: ACCEPTED.font, colour: pen.look.plate.yes })
     },
@@ -64,6 +60,8 @@ const REFUSAL = { x: 124, y: 312, line: 50, width: 1210, font: `600 35px ${MONO}
 const CROSS = { x: 80, y: 300 }
 const COUNTER = { x: MARGIN.left, y: 478, font: `600 36px ${SANS}` }
 const CIRCLES = { x: 540, y: 466, apart: 74, radius: 26, line: 5 }
+/** "1 of 3" stands where one more circle would, a little to the left. */
+const COUNT_LEFT = 2
 /** The plate shows the first try of the turn. */
 const TRY = 1
 
@@ -94,7 +92,7 @@ export function refusedPlate(
       },
       (pen) => {
         drawCircle(pen, TRY - 1, { isFilled: true })
-        const place = { x: CIRCLES.x + limit * CIRCLES.apart, y: COUNTER.y }
+        const place = { x: CIRCLES.x + limit * CIRCLES.apart - COUNT_LEFT, y: COUNTER.y }
         const style = { font: COUNTER.font, colour: pen.look.plate.text }
         drawText(pen, words.count(TRY, limit), place, style)
       },
@@ -164,6 +162,7 @@ export function piecesAt(turn: Played, seconds: number): readonly BoardPiece[] {
   return [...others, sliding]
 }
 
+/** A little long, as it is one part of the plate after the other. */
 export function movesPlate(turn: Played, words: Words['moves']): PlateScript {
   const before = moveLines(turn.position.movesSoFar)
   const drawMove = (pen: Pen, text: string, row: number, colour: string) => {

@@ -226,8 +226,8 @@ switch). The theme has no pill here: it is the app's own switch in the top bar. 
 - **Beside a closed piece:** the piece's name in small capitals, the whole's name (22 px), and two lines that say where it
   runs. A 28 px line points to the piece. It stands 2.3 scene units to the right of the piece's axis, 0.9 above its floor,
   as the camera sees it, and never closer than 18 px to the window's edge. It fades out while the piece opens. Pressing it
-  opens the piece's card. In a window narrower than 1440 px a long name takes two lines: on one, the Rook's lay over his
-  foot. [C, #304, research design §34.18]
+  opens the piece's card. In a window narrower than 1440 px, or less wide than 3:2, a long name takes two lines: on one,
+  the Rook's lay over his foot. [C, #304, research design §34.18]
 - **In the view of all six:** the same words centred under each foot, 14 px below it, at most one sixth of the window wide
   minus 12 px, the name at `clamp(16px, 1.35vw, 21px)`. Pressing one enters that piece.
 - **Under the pair (4.4 to 4.7):** the piece and the whole under the Queen and under the Knight, in the same sizes and

@@ -40,7 +40,10 @@ plate's clock to the pieces on the board, so its test needs no canvas. Research 
   not on the picture.
 
 **AI-assisted development notes:** Claude Opus 5.6 built it test-first and looked at both movements frame by frame on a stepped
-clock. The limit was changed to 5 in the browser only, which drew five circles and "1 of 5". REVIEWS_PLACEHOLDER
+clock. The limit was changed to 5 in the browser only, which drew five circles and "1 of 5". The bug review found that
+the long name still reached the foot in a tall window. The standards review found one MUST rule broken, GEN-1, twice: two
+older comments said that a profile ends at its top, and that the old piece goes when the point has arrived. The spec review
+found one text 2 px off its place in the drawing.
 
 **Open questions:** none.
 

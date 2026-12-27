@@ -99,7 +99,10 @@ const TO_THE_TOP: Span = { delay: 0.4, duration: 0.9 }
 const AT_THE_TOP = TO_THE_TOP.delay + TO_THE_TOP.duration
 /** The camera sets off to the side. */
 const FLIES_FROM = 0.8
-/** The point is at the gate of the next piece: the old one goes, and what is at rest comes. */
+/**
+ * The old piece goes, and what is at rest comes: the point is at the gate of the next piece, or a tenth of a
+ * second before it on the longer way from the pair.
+ */
 const ARRIVED = 3.4
 /** The camera's way to the side is over when the old piece is gone. */
 const FLIGHT_ACROSS: Span = { delay: FLIES_FROM, duration: ARRIVED + PIECE_FADE - FLIES_FROM }

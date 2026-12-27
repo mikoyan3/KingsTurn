@@ -246,22 +246,6 @@ test('the Queen’s label stands beside her inside the window and opens her card
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'The model' })).toBeVisible()
 })
 
-test('the Rook’s long label stands beside him, not over his foot, in the smallest window', async ({
-  page,
-}) => {
-  await page.setViewportSize(SMALLEST)
-  await page.goto('/how-it-works/rules-arrive')
-  await restsAt(page, '5.0')
-
-  const label = page.getByRole('button', { name: /^Rook The rules and the record/ })
-  await expect(label).toBeVisible()
-  const box = await label.boundingBox()
-  if (box === null) throw new Error('The label has no box')
-  // His foot ends 793px across in this window: black words on it could not be read in the light theme.
-  expect(box.x).toBeGreaterThan(793)
-  expect(box.x + box.width).toBeLessThanOrEqual(SMALLEST.width - 18 + 1)
-})
-
 // The opened pieces (design 5, 6.2 to 6.6, 11.3, 12, #298, #300 to #302, #304).
 
 /** The smallest window with the picture (design 3.5): software WebGL moves it twice as fast as a large one. */
@@ -318,6 +302,28 @@ const ROOK_STEPS = [
 async function restsAt(page: Page, n: string): Promise<void> {
   await expect(page.getByRole('heading', { level: 2, name: new RegExp(`^${n} `) })).toBeVisible()
   await expect(pictureOf(page)).toHaveAttribute('data-picture', 'still')
+}
+
+// Black words on his black foot could not be read in the light theme. Where the foot ends, in pixels
+// across, was read off the picture: a window that is tall for its width draws him larger.
+for (const { width, height, footEnds } of [
+  { ...SMALLEST, footEnds: 793 },
+  { width: 1440, height: 1200, footEnds: 1187 },
+]) {
+  test(`the Rook’s long label stands beside him, not over his foot, at ${String(width)} × ${String(height)}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height })
+    await page.goto('/how-it-works/rules-arrive')
+    await restsAt(page, '5.0')
+
+    const label = page.getByRole('button', { name: /^Rook The rules and the record/ })
+    await expect(label).toBeVisible()
+    const box = await label.boundingBox()
+    if (box === null) throw new Error('The label has no box')
+    expect(box.x).toBeGreaterThan(footEnds)
+    expect(box.x + box.width).toBeLessThanOrEqual(width - 18 + 1)
+  })
 }
 
 for (const { piece, all } of [

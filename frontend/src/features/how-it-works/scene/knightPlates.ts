@@ -7,13 +7,13 @@ import { piecesOf } from '@/shared/lib/positionPieces.ts'
 import type { ExampleTurn } from '../facts'
 import type { SceneWords } from '../sceneContract.ts'
 import {
+  checkDraws,
   drawArrow,
   drawBoard,
   drawBox,
   drawFoot,
   drawPill,
   drawText,
-  drawTick,
   FOOT,
   MARGIN,
   MONO,
@@ -49,11 +49,7 @@ export function readablePlate(turn: ExampleTurn, words: Words['readable']): Plat
         drawText(pen, line, { x: REQUEST.x, y: REQUEST.y + index * REQUEST.line }, style)
       })
     },
-    ...words.checks.map((check, index) => (pen: Pen) => {
-      const y = CHECKS.y + index * CHECKS.line
-      drawTick(pen, { x: CHECKS.tick, y: y - CHECKS.tickRise })
-      drawText(pen, check, { x: CHECKS.x, y }, { font: CHECKS.font, colour: pen.look.plate.text })
-    }),
+    ...checkDraws(words.checks, CHECKS),
     (pen) => {
       drawFoot(pen, words.foot, FOOT)
     },

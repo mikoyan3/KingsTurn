@@ -10,7 +10,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 - The Rook in the "How it works" picture (#304, design 6.6, 8, 11.3, 12.3, research design §34.18): the submitted move goes up
   through the Knight and through an orange channel to the Rook, a castle gate with six battlements. Inside, four plates
   show the check of the move, a refused try with a circle for each try the limit allows, the knight sliding from f3 to e5,
-  and the record of the turn. A click on him or on a plate opens its card. In a narrow window his long name takes two lines.
+  and the record of the turn. A click on him or on a plate opens its card. In a narrow or tall window his long name takes two
+  lines.
 
 - The round trip in the "How it works" picture (#303, design 4.5, 6.5, 9, 10.2, 11.3, research design §34.17): in steps 4.4
   to 4.7 the Queen and the Knight stand side by side, and the point goes back and forth between them through an orange and
