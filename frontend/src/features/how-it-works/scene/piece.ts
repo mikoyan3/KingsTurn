@@ -48,7 +48,7 @@ interface Entry {
 }
 
 /** What lights a seam up, beside its own light at rest. */
-export interface SeamLight {
+interface SeamLight {
   /** The point passes it. */
   flare: Flare | null
   /** In the King, from asleep (0) to awake (1); `null` in a piece that never sleeps. */

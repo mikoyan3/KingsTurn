@@ -206,7 +206,8 @@ for (const theme of ['dark', 'light'] as const) {
     // Between her and the edge of the window, above her label.
     const sky = await luminanceFrom(page, { x: 1160, y: 307 })
 
-    // She is on average far from the sky beside her, which grain and dust do not change.
+    // She is on average far from the sky beside her, which grain and dust do not change. Measured at
+    // 1440 × 900: 30 against 13 in the dark theme, and 63 against 224 in the light one.
     expect(Math.abs(body - sky)).toBeGreaterThan(8)
     expect(errors).toEqual([])
   })

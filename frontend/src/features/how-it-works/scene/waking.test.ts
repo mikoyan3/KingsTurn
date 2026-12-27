@@ -83,6 +83,15 @@ describe('the King on Next to step 6.0', () => {
     expect(waking.ends).toBe(-Infinity)
   })
 
+  it('is awake when the reader looks inside before he has woken, as the panel then shows the whole game', () => {
+    const { show, seamsAt } = kingAt('rules-recorded')
+    show('referee-asleep', 'travel', 0)
+
+    show('referee-asleep', 'settle', 1, 'inside')
+
+    expect(seamsAt(1)).toEqual(AWAKE)
+  })
+
   it('sleeps again when the reader has gone back and comes once more', () => {
     const { show, seamsAt } = kingAt('referee-asleep')
     show('rules-recorded', 'settle', 0)

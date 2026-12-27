@@ -562,8 +562,8 @@ only after Next. [C, #295, research design §34.9]
 - **Carries:** Moves: "5. Nxe5 Bxd1", "6. Bxf7+ Ke7", "7. Nd5#". The moves after Nxe5 appear one after another, 700 ms
   apart, then "1-0, checkmate".
 - **Scene:** The Rook closes. The point travels through the green channel and turns green on the way. The King,
-  closed, with his seams at 15%. When the last move has appeared, his seams light up green from the foot upward (1.2
-  s).
+  closed, with his seams at 15%. When the last move has appeared and the result stands under it (3.5 s), his seams light up
+  green from the foot upward (1.2 s). [C, #305, research design §34.19]
 
 **6.1 Every position is checked** · `referee-positions` · green · card `positions`
 
@@ -1089,7 +1089,7 @@ station it is not shown [O]:** the plate is its work. It fades out as it reaches
 leaves. Nothing ever glows over text.
 
 It waits 0.35 outside the entry gate and 0.12 above the crown, so that it covers neither the gate's ring nor the foot.
-"Look inside" leaves it in its place (but see 9 for steps 4.4 and 4.6), and at a piece that is not built yet there is none. [C, #299, research design §34.13]
+"Look inside" leaves it in its place (but see 9 for steps 4.4 and 4.6). [C, #299, research design §34.13]
 
 ### 11.2 Its way through a piece
 
@@ -1567,7 +1567,7 @@ interface HowItWorksScene {
 declare function createScene(options: SceneOptions): HowItWorksScene
 ```
 
-A step whose piece is not built yet shows the empty space, so the page can grow piece by piece.
+The page grew piece by piece: until #305 a step whose piece was not built showed the empty space.
 
 ### 17.3 Choices
 

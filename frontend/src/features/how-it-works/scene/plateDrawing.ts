@@ -38,7 +38,8 @@ export interface Pen {
   look: Look
 }
 
-interface Place {
+/** A place on a plate's canvas, in its pixels. */
+export interface Place {
   x: number
   y: number
 }

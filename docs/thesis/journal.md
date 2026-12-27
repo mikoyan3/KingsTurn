@@ -19,6 +19,41 @@ rules the standards review found broken.
 
 ---
 
+## 2026-12-27 — The King, who wakes when the game is over (#305)
+
+**Built:** the last piece. The point crosses a green channel to the sleeping King, the moves to the end of the game appear in the
+panel, and once "1-0, checkmate" stands there his seams light up from the foot. His three plates show the evaluation of every
+position, what each move cost, and both accuracies. All 31 steps now have their picture.
+
+**Why this way:** the claim of step 6.0 is an order in time: the Referee starts only after the last Move. The panel and the
+picture each run on their own clock, so the time at which the game is over is worked out once, from the moves in the facts, and
+both read it. Research design §34.19 has the choices.
+
+**Surprises / problems:**
+
+- **"Not built yet" had become dead code.** With the sixth piece every check for a missing shape could never be true again.
+  The types now say that all six are there, and the checks went away in eight files.
+- **Two colours were a number between 0 and 1.** The green of the Referee did not fit into it. The colour of the step is now a
+  share of each of the three, so it goes from any mixture to any colour without a jump.
+- **A piece without an exit still needs a top.** The point's way through a piece ends above its exit. The King has none, and a
+  way that ended at height 0 would have bent the curve under his last gap.
+- **15% of a light is not 15% of a grey.** The sleeping seams measure about 175 of 255 on the screen, against 233 on the Rook. They
+  read as asleep because they do not glow.
+- **A browser test used the missing King as empty sky.** It compared the Queen with step 6.0, where nothing stood. It now
+  compares her with the sky beside her.
+
+**AI-assisted development notes:** Claude Opus 5.6 built it test-first and looked at both movements frame by frame on a stepped
+clock. A fresh agent compared 24 pictures with the reference and found shapes, plates and words the same. The bug review found one
+fault: "Look inside" during the first seconds of step 6.0 showed the whole game in the panel while the King slept on. The spec
+review noticed that design 6.7 still said "when the last move has appeared"; it now names the result. The standards review found
+no MUST rule broken in the code.
+
+**Open questions:** if the reader presses Next to 6.0 before the picture has loaded, the King is awake from the start while the
+panel still builds up, because the first view of a picture is always shown at once. The cross is nearly as dark as the sky in the
+dark theme, as in the reference picture.
+
+---
+
 ## 2026-12-27 — The Rook, and a rim that was missing (#304)
 
 **Built:** the submitted move goes up through the Knight, whose seams light up in orange, and through a channel to the Rook.

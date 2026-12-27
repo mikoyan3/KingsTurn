@@ -33,7 +33,8 @@ export class Waking {
    * he falls asleep again once he is out of sight.
    */
   show({ isRefereeAwake }: Resting, movement: Movement, clock: number): void {
-    if (finishesFirst(movement)) this.finish()
+    // "Look inside" while he still sleeps: the panel then shows the end of the game at once, and he follows.
+    if (finishesFirst(movement) || isRefereeAwake) this.finish()
     const { pieceOut } = TIMES[movement]
     fade(this.awake, isRefereeAwake, {
       clock,

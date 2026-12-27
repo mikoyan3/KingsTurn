@@ -8,8 +8,8 @@ import type { Evaluation, ExampleTurn } from '../facts'
 import { exampleMoveIndex } from '../gameEnd.ts'
 import { cost, fromWhiteSide, judgedMoves, moveClassOf, type Judged } from '../judgedMoves.ts'
 import type { SceneWords } from '../sceneContract.ts'
-import { between } from './motion.ts'
-import { drawFoot, drawText, FOOT, MARGIN, MONO, type Pen } from './plateDrawing.ts'
+import { between, progress } from './motion.ts'
+import { drawFoot, drawText, FOOT, MARGIN, MONO, type Pen, type Place } from './plateDrawing.ts'
 import { PART_GAP, type PlateScript } from './plateScript.ts'
 import { HEADING, SANS } from './textures.ts'
 
@@ -21,24 +21,24 @@ const AXIS = { left: 270, right: 1330, pawn: 100, zero: 470, mate: 206 }
 /** The lines across, one for each so many pawns ahead, begin a little left of the axis. */
 const LINES = { pawns: [0, 1, 2], before: 20, width: 2 }
 const SCALE = { font: `600 28px ${SANS}`, before: 34, drop: 10, mateBefore: 30 }
-const CURVE = { width: 6, dot: 10, seconds: 2.4 }
+const CURVE = { width: 6, dot: 10, start: PART_GAP, duration: 2.4 }
 /** The names of the moves stand in two rows, so that they do not touch. */
 const NAMES = { rows: [548, 586], font: `600 28px ${MONO}`, bold: `800 28px ${MONO}` }
 
-/** A place on the plate's canvas. */
-interface Point {
-  x: number
-  y: number
-}
-
-/** The height of an Evaluation from White's side. In this game only White ever mates. */
+/** The height of an Evaluation from White's side. The top line says that White mates, and there is none for Black. */
 function heightOf(evaluation: Evaluation): number {
-  if ('mate' in evaluation) return AXIS.mate
+  if ('mate' in evaluation) {
+    if (evaluation.mate < 0)
+      throw new RangeError(
+        `The plate "positions" has no line for a mate by Black, and the facts have one in ${String(-evaluation.mate)}: draw one in kingPlates.ts`,
+      )
+    return AXIS.mate
+  }
   return AXIS.zero - (evaluation.centipawns / 100) * AXIS.pawn
 }
 
 /** The points of the line, from left to right: the evaluation before each move, and the mate at the end. */
-export function evaluationPoints(turn: JudgedGame): Point[] {
+export function evaluationPoints(turn: JudgedGame): Place[] {
   const heights = judgedMoves(turn).map(({ side, judgement }) =>
     heightOf(fromWhiteSide(judgement.bestEvaluation, side)),
   )
@@ -47,7 +47,7 @@ export function evaluationPoints(turn: JudgedGame): Point[] {
 }
 
 /** The line as far as it is drawn, at `share` of its way across from 0 to 1: its last point may lie between two. */
-export function lineUpTo(points: readonly Point[], share: number): Point[] {
+export function lineUpTo(points: readonly Place[], share: number): Place[] {
   const x = between(nth(points, 0).x, nth(points, points.length - 1).x, share)
   const passed = points.filter((point) => point.x <= x)
   const last = nth(passed, passed.length - 1)
@@ -73,10 +73,10 @@ export function positionsPlate(
         },
       },
       {
-        at: PART_GAP,
-        takes: CURVE.seconds,
+        at: CURVE.start,
+        takes: CURVE.duration,
         draw: (pen, seconds) => {
-          drawCurve(pen, points, Math.min((seconds - PART_GAP) / CURVE.seconds, 1))
+          drawCurve(pen, points, progress(CURVE, seconds))
         },
       },
     ],
@@ -105,7 +105,7 @@ function drawAxis(pen: Pen, mate: string): void {
 function drawNames(
   pen: Pen,
   { game, move }: Pick<ExampleTurn, 'game' | 'move'>,
-  points: readonly Point[],
+  points: readonly Place[],
 ): void {
   const example = exampleMoveIndex({ game, move })
   const { text, muted } = pen.look.plate
@@ -121,7 +121,7 @@ function drawNames(
 }
 
 /** The line with a dot at every point it has reached. */
-function drawCurve({ context, look }: Pen, points: readonly Point[], share: number): void {
+function drawCurve({ context, look }: Pen, points: readonly Place[], share: number): void {
   const line = lineUpTo(points, share)
   context.strokeStyle = look.plate.yes
   context.fillStyle = look.plate.yes
@@ -213,7 +213,7 @@ function drawCost(
 function drawBadge(
   pen: Pen,
   words: string,
-  { x, y, fill, text }: Point & { fill: string; text: string },
+  { x, y, fill, text }: Place & { fill: string; text: string },
 ): void {
   const { context } = pen
   context.font = BADGE.font
@@ -231,7 +231,7 @@ const ACCURACY = {
   number: { y: 390, font: `800 170px ${HEADING}` },
 }
 /** The bars under the two numbers grow once these are there. */
-const BAR = { y: 440, width: 600, height: 28, at: PART_GAP, seconds: 1.2 }
+const BAR = { y: 440, width: 600, height: 28, start: PART_GAP, duration: 1.2 }
 
 export function accuracyPlate(
   { referee }: Pick<ExampleTurn, 'referee'>,
@@ -257,9 +257,9 @@ export function accuracyPlate(
         },
       },
       {
-        at: BAR.at,
+        at: BAR.start,
         draw: (pen, seconds) => {
-          const grown = Math.min((seconds - BAR.at) / BAR.seconds, 1)
+          const grown = progress(BAR, seconds)
           for (const side of sides) {
             drawBar(pen, COLUMNS[side], { share: 1, colour: pen.look.plate.line })
             const share = (referee[side].accuracy / 100) * grown
@@ -268,7 +268,7 @@ export function accuracyPlate(
         },
       },
       {
-        at: BAR.at + BAR.seconds,
+        at: BAR.start + BAR.duration,
         draw: (pen) => {
           drawFoot(pen, words.foot, FOOT)
         },
