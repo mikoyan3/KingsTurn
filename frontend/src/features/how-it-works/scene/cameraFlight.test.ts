@@ -158,7 +158,6 @@ describe('the camera on Previous', () => {
 
 describe('the camera on "Look inside"', () => {
   it('flies also where only the direction and the box change', () => {
-    // The Pawn is not built yet, so the middle of the closed and of the opened piece is one point.
     const flight = restingAt('position')
     const before = positionAt(flight, 0)
 
@@ -276,6 +275,7 @@ describe('the camera on the way to the next piece', () => {
     ['setup-prompt', 'model-arrive'],
     ['model-request', 'tools-arrive'],
     ['tools-facts', 'tools-answer'],
+    ['tools-decision', 'rules-arrive'],
   ] as const)('keeps the point in sight all the way from %s to %s', (from, to) => {
     const first = restingOf({ step: from, mode: 'step' })
     const next = restingOf({ step: to, mode: 'step' })

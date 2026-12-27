@@ -11,7 +11,7 @@ import { Chips } from './Chips.tsx'
 import { COLOUR } from './colours.ts'
 import { classCell, moveCell, positionCells } from './judgedCells.tsx'
 import { cost, JUDGED, secondBest, signed } from './judgement.ts'
-import { illegalTries, submittedCall, unreadableRequests } from './record.ts'
+import { illegalTries, submittedCall, unreadableRequests } from '../record.ts'
 
 // Longer than a file should be: it is one switch over every card, so that the compiler checks that
 // none is missing.
@@ -219,7 +219,7 @@ export function Technical({ card, step }: Readonly<{ card: CardId; step: StepId 
         />
       )
     case 'rules': {
-      const submitted = submittedCall()
+      const submitted = submittedCall(exampleTurn)
       return (
         <>
           <Code text={requestText(submitted.name, submitted.arguments)} />
@@ -249,7 +249,7 @@ export function Technical({ card, step }: Readonly<{ card: CardId; step: StepId 
           <Label>{UI.carries.example}</Label>
           <Code text={refused.fen} />
           <Label>{TECHNICAL.refused.request}</Label>
-          <Code text={requestText(submittedCall().name, { move: refused.move })} />
+          <Code text={requestText(submittedCall(exampleTurn).name, { move: refused.move })} />
           <Label>{TECHNICAL.refused.answered}</Label>
           <Code text={refused.result} />
           <Label>{TECHNICAL.refused.kind}</Label>
@@ -270,7 +270,7 @@ export function Technical({ card, step }: Readonly<{ card: CardId; step: StepId 
         </>
       )
     case 'recorded': {
-      const unreadable = unreadableRequests()
+      const unreadable = unreadableRequests(exampleTurn)
       const count = String(toolCalls.length)
       return (
         <Pairs
@@ -286,7 +286,7 @@ export function Technical({ card, step }: Readonly<{ card: CardId; step: StepId 
                 ? TECHNICAL.recorded.allReadable(count)
                 : TECHNICAL.recorded.someUnreadable(count, String(unreadable)),
             ],
-            [TECHNICAL.recorded.illegalTries, String(illegalTries())],
+            [TECHNICAL.recorded.illegalTries, String(illegalTries(exampleTurn))],
           ]}
         />
       )

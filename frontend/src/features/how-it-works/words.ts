@@ -653,6 +653,15 @@ const SYSTEM_PARTS = {
 /** A number of tokens, in the panel and on the plate `prompt`. */
 const tokensOf = (count: number): string => `${String(count)} tokens`
 
+/** The record of the turn (design 6.6, step 5.4), in the panel and on the plate `recorded`. */
+const RECORD_ROWS = {
+  move: 'Move',
+  modelCalls: 'Model calls',
+  toolCalls: 'Tool calls',
+  illegalTries: 'Illegal tries',
+  unreadable: 'Unreadable requests',
+} as const
+
 /** The words the scene draws on its plates and stations (design 12). */
 export const SCENE_WORDS: SceneWords = {
   plates: {
@@ -725,6 +734,35 @@ export const SCENE_WORDS: SceneWords = {
       engine: 'a chess engine',
       never: 'never asked',
       answer: 'The answer',
+    },
+    legal: {
+      title: 'Is it legal?',
+      note: 'the rules read the text as a move',
+      checks: [
+        'a knight that takes on e5',
+        'one of White’s 35 legal moves',
+        'the capture sign is right: a pawn stands there',
+      ],
+    },
+    refused: {
+      title: 'If it is not legal',
+      note: 'Black’s 6th move, later in the same game',
+      tries: 'Black tries',
+      counter: 'Illegal tries in one turn',
+      count: (tries, limit) => `${String(tries)} of ${String(limit)}`,
+      foot: 'The third one loses the game.',
+    },
+    moves: {
+      title: 'The piece moves',
+      note: 'only now does the board change',
+      movesLabel: 'Moves so far',
+      status: 'Not over yet: Black to move',
+    },
+    recorded: {
+      title: 'Everything is recorded',
+      note: 'one record per turn',
+      rows: RECORD_ROWS,
+      foot: 'Also stored: every text sent and received, the time and the cost.',
     },
   },
   weights: {
@@ -810,13 +848,7 @@ export const UI = {
     move: 'Move',
     result: '1-0, checkmate',
     judged: 'Judged by Stockfish 15.1, one million positions each',
-    /** The record of the turn (design 6.6, step 5.4; the plate `recorded`'s rows). */
-    record: {
-      modelCalls: 'Model calls',
-      toolCalls: 'Tool calls',
-      illegalTries: 'Illegal tries',
-      unreadable: 'Unreadable requests',
-    },
+    record: RECORD_ROWS,
     white: 'White',
     black: 'Black',
     /** An Evaluation that ends in mate, from White's side (design 6.7): "mate in 2". */

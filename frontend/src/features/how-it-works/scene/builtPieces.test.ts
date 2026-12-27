@@ -163,6 +163,24 @@ describe('the pair of steps 4.4 to 4.7', () => {
   })
 })
 
+describe('the pieces on the way from the pair to the Rook', () => {
+  it('are all three there while the point crosses: he comes 1.0 to 1.6, the pair goes 3.4 to 4.0', () => {
+    const { pieces, show } = pictureAt('tools-decision')
+
+    show('rules-arrive', 'travel', 0)
+
+    expect(pieces.opacityOf('rules', 1)).toBe(0)
+    for (const whole of ['model', 'tools', 'rules'] as const)
+      for (const clock of [1.6, 3.4]) expect(pieces.opacityOf(whole, clock)).toBeCloseTo(1, 6)
+    for (const whole of ['model', 'tools'] as const) {
+      expect(pieces.opacityOf(whole, 4)).toBe(0)
+      for (const clock of [0, 2, 4]) expect(pieces.labelOpacityOf(whole, clock)).toBeCloseTo(0, 6)
+    }
+    expect(pieces.labelOpacityOf('rules', 3.4)).toBeCloseTo(0, 6)
+    expect(pieces.labelOpacityOf('rules', 4)).toBeCloseTo(1, 6)
+  })
+})
+
 describe('two pieces on the way from one to the next', () => {
   it('both show: the next comes from 1.0 to 1.6, and the old one closes by 1.6 and goes 3.4 to 4.0', () => {
     const { pieces } = queenComing()

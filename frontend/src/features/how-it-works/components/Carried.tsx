@@ -12,7 +12,7 @@ import { Chips } from './Chips.tsx'
 import { classCell, moveCell, positionCells } from './judgedCells.tsx'
 import { cost, JUDGED } from './judgement.ts'
 import { nth } from '@/shared/lib/nth.ts'
-import { illegalTries, submittedCall, unreadableRequests } from './record.ts'
+import { illegalTries, submittedCall, unreadableRequests } from '../record.ts'
 
 // Longer than a file should be: it is one switch over every step, so that the compiler checks that
 // none is missing, and the parts that only this switch draws.
@@ -250,7 +250,7 @@ export function Carried({
         </>
       )
     case 'rules-arrive': {
-      const { name } = submittedCall()
+      const { name } = submittedCall(exampleTurn)
       return (
         <New colour="orange">
           <Pairs
@@ -283,7 +283,7 @@ export function Carried({
           <Muted>{UI.carries.example}</Muted>
           <Pairs
             rows={[
-              [UI.carries.toolName, submittedCall().name],
+              [UI.carries.toolName, submittedCall(exampleTurn).name],
               [UI.carries.move, refused.move],
             ]}
           />
@@ -306,11 +306,11 @@ export function Carried({
         <New colour="orange">
           <Pairs
             rows={[
-              [UI.carries.move, `${String(position.moveNumber)}. ${move.san} (${move.uci})`],
+              [UI.carries.record.move, `${String(position.moveNumber)}. ${move.san} (${move.uci})`],
               [UI.carries.record.modelCalls, String(calls.length)],
               [UI.carries.record.toolCalls, toolCalls.map(({ name }) => name).join(', ')],
-              [UI.carries.record.illegalTries, String(illegalTries())],
-              [UI.carries.record.unreadable, String(unreadableRequests())],
+              [UI.carries.record.illegalTries, String(illegalTries(exampleTurn))],
+              [UI.carries.record.unreadable, String(unreadableRequests(exampleTurn))],
             ]}
           />
         </New>

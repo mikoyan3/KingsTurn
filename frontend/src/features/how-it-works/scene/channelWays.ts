@@ -8,7 +8,13 @@ import type { WholeId } from '../tour.ts'
 import { gateDirection, PLACES } from './framings.ts'
 import { builtShape, GATE_GAP, gatePlace, SHAPES } from './profiles.ts'
 
-export const CHANNEL_IDS = ['position-setup', 'setup-model', 'model-tools', 'tools-model'] as const
+export const CHANNEL_IDS = [
+  'position-setup',
+  'setup-model',
+  'model-tools',
+  'tools-model',
+  'tools-rules',
+] as const
 export type ChannelId = (typeof CHANNEL_IDS)[number]
 
 interface ChannelWay {
@@ -35,6 +41,7 @@ export const CHANNELS: Readonly<Record<ChannelId, ChannelWay>> = {
   'setup-model': { from: 'setup', to: 'model', colour: 'blue', lift: 0.9, drop: 1.1, side: 0 },
   'model-tools': { from: 'model', to: 'tools', colour: 'orange', lift: 0.9, drop: 0.75, side: 0.9 },
   'tools-model': { from: 'tools', to: 'model', colour: 'blue', lift: -0.3, drop: 0.75, side: -0.9 },
+  'tools-rules': { from: 'tools', to: 'rules', colour: 'orange', lift: 0.9, drop: 1.15, side: 0 },
 }
 
 /** The channel from one piece to another, or `null` where none is built. */

@@ -1,6 +1,6 @@
 // @vitest-environment node
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
-// The point's way through a piece and on to the next (design 5, 11.1 to 11.3, #299 to #301): where it waits, when it
+// The point's way through a piece and on to the next (design 5, 11.1 to 11.3, #299 to #304): where it waits, when it
 // travels, and that it is never seen at a station. Pure three.js numbers: nothing is drawn.
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
@@ -58,7 +58,7 @@ describe('the point at rest', () => {
   )
 
   it('is not shown at a piece that is not built', () => {
-    expect(pointAt('rules-arrive').way.presenceAt(0)).toBe(0)
+    expect(pointAt('referee-asleep').way.presenceAt(0)).toBe(0)
   })
 })
 
@@ -112,9 +112,9 @@ describe('the point on Next', () => {
   })
 
   it('goes out when the next piece is not built', () => {
-    const { way, show } = pointAt('tools-facts')
+    const { way, show } = pointAt('rules-recorded')
 
-    show('rules-arrive', 'travel', 0)
+    show('referee-asleep', 'travel', 0)
 
     expect(way.presenceAt(0.4)).toBe(0)
   })
@@ -280,6 +280,38 @@ describe('the point in the round trip', () => {
 
     for (const clock of [0, 0.4, 2]) expect(way.presenceAt(clock)).toBe(1)
     expectAt(at(way, 2), KNIGHT_LEFT)
+  })
+})
+
+describe('the point at the Rook', () => {
+  // The middles of his gaps while he is open, by hand from design 8.1 and 8.3: 0.75 + 1, 1.9 + 3, 3 + 5 and
+  // 3.55 + 7.
+  it.each([
+    ['rules-legal', 1.75],
+    ['rules-refused', 4.9],
+    ['rules-moves', 8],
+    ['rules-recorded', 10.55],
+  ] as const)('is in its gap and not shown at the plate of %s', (step, height) => {
+    const { way, heightAt } = pointAt(step)
+
+    expect(way.presenceAt(0)).toBe(0)
+    expect(heightAt(0)).toBeCloseTo(height, 6)
+  })
+
+  it('comes up through the closed Knight by 1.4 and through the channel by 3.5', () => {
+    const { way, show } = pointAt('tools-decision')
+    const at = (clock: number) => way.placeAt(clock, () => 0)
+    const start = at(0)
+
+    show('rules-arrive', 'travel', 0)
+
+    expect(at(0.2).distanceTo(start)).toBeCloseTo(0, 6)
+    // Above the Knight: his exit of 4.27, three seams of 0.026, and 0.12.
+    expect(at(1.4).distanceTo(new THREE.Vector3(2.7, 4.468, 0))).toBeCloseTo(0, 6)
+    // 0.35 outside the Rook's foot of 1.5, on the Knight's side; he stands at (8.1, 0.7).
+    expect(at(3.5).distanceTo(new THREE.Vector3(6.266, GATE, 0.462))).toBeCloseTo(0, 1)
+    for (const clock of [0, 1.4, 2.5, 3.5]) expect(way.presenceAt(clock)).toBe(1)
+    expect(way.ends).toBeCloseTo(3.5, 6)
   })
 })
 

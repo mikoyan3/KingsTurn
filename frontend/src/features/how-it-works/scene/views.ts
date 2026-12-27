@@ -77,6 +77,10 @@ const AT_STATIONS: Partial<
   'tools-readable': { station: 'readable', framing: 'plate' },
   'tools-which': { station: 'which', framing: 'plate' },
   'tools-facts': { station: 'facts', framing: 'plate' },
+  'rules-legal': { station: 'legal', framing: 'plate' },
+  'rules-refused': { station: 'refused', framing: 'plate' },
+  'rules-moves': { station: 'moves', framing: 'plate' },
+  'rules-recorded': { station: 'recorded', framing: 'plate' },
 }
 
 export function restingOf({ step: id, mode }: SceneView): Resting {

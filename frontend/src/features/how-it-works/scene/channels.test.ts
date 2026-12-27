@@ -38,6 +38,7 @@ describe('a channel', () => {
     ['setup-model', { x: -8.1, y: 5.14, z: 0.7 }, { x: -4.307, y: 0.155, z: 0.208 }],
     ['model-tools', { x: -2.7, y: 5.845, z: 0 }, { x: 1.18, y: 0.155, z: 0 }],
     ['tools-model', { x: 2.7, y: 4.29, z: 0 }, { x: -1.08, y: 0.155, z: 0 }],
+    ['tools-rules', { x: 2.7, y: 4.29, z: 0 }, { x: 6.593, y: 0.155, z: 0.505 }],
   ] as const)('%s runs from the exit of one piece to the gate of the next', (id, from, to) => {
     const curve = channelCurve(id)
 
@@ -68,7 +69,10 @@ describe('a channel', () => {
     expect(Math.max(...back.map(({ z }) => z))).toBeLessThan(0.1)
   })
 
-  it.each(CHANNEL_IDS)('%s has the colour of the exit it starts at', (id) => {
+  // The Knight's exit is blue, for the way back to the Queen: the point takes it first (design 8.3).
+  const FIRST_CHANNELS = CHANNEL_IDS.filter((id) => id !== 'tools-rules')
+
+  it.each(FIRST_CHANNELS)('%s has the colour of the exit it starts at', (id) => {
     const { from, colour } = CHANNELS[id]
 
     expect(builtShape(from).exit?.colour).toBe(colour)
@@ -85,6 +89,8 @@ describe('the channels at rest', () => {
     ['model-request', []],
     ['tools-arrive', ['model-tools']],
     ['tools-readable', []],
+    ['rules-arrive', ['tools-rules']],
+    ['rules-recorded', []],
   ] as const)(
     'at %s are the one the point came through at a closed piece, else none',
     (step, ids) => {
@@ -170,6 +176,21 @@ describe('the channel on the way to the next piece', () => {
 
     expect(channels.stateAt('setup-model', 0.1)).toEqual({ presence: 1, wholeness: 0 })
     expect(channels.ends).toBe(-Infinity)
+  })
+})
+
+describe('the channels on the way from the pair to the Rook', () => {
+  it('are the one the point goes through, whole, and those of the pair go at once', () => {
+    const { channels, show } = channelsAt('tools-decision')
+
+    show('rules-arrive', 'travel', 0)
+
+    expect(shownAt(channels, 0.4)).toEqual([])
+    for (const clock of [1.6, 2.5, 3.4]) {
+      expect(shownAt(channels, clock)).toEqual(['tools-rules'])
+      expect(channels.stateAt('tools-rules', clock).wholeness).toBeCloseTo(1, 6)
+    }
+    expect(channels.stateAt('tools-rules', 4).wholeness).toBeCloseTo(0, 6)
   })
 })
 

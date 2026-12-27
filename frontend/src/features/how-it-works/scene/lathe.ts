@@ -1,6 +1,6 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
-// The lathe that turns a piece (design 8.2): a profile is radius against height, drawn from the floor to
-// the top in steps, and becomes the points a piece is turned from. Plain numbers, no three.js.
+// The lathe that turns a piece (design 8.2): a profile is radius against height, drawn in steps from
+// the middle of the floor over the outside to the middle of the top, and becomes the points a piece is turned from. Plain numbers, no three.js.
 
 /** One step of a profile: `foot(radius, height)`, a line to (r, y), a cubic Bézier, or an arc. */
 export type ProfileStep =
@@ -46,7 +46,7 @@ const CURVE_STEPS = 24
 const ARC_DEGREES_PER_STEP = 10
 const LEAST_ARC_STEPS = 6
 
-/** The points of a profile, bottom to top, without repeats and never inside the axis. */
+/** The points of a profile, in the order it is drawn, without repeats and never inside the axis. */
 export function profilePoints(profile: readonly ProfileStep[]): ProfilePoint[] {
   const points: ProfilePoint[] = []
   for (const step of profile) {
@@ -118,6 +118,11 @@ function crossings(a: ProfilePoint, b: ProfilePoint, cuts: readonly number[]): P
       const t = (cut - a[1]) / (b[1] - a[1])
       return [a[0] + (b[0] - a[0]) * t, cut]
     })
+}
+
+/** The heights a piece is cut at, with its floor and its top, which need not be where its profile ends. */
+export function sliceBounds(points: readonly ProfilePoint[], cuts: readonly number[]): number[] {
+  return [0, ...cuts, Math.max(...points.map(([, y]) => y))]
 }
 
 /** The part of the profile between two heights, with the points where it crosses them. */

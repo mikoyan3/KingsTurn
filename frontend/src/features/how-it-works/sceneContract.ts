@@ -43,6 +43,10 @@ export const PLATE_IDS = [
   'readable',
   'which',
   'facts',
+  'legal',
+  'refused',
+  'moves',
+  'recorded',
 ] as const
 export type PlateId = (typeof PLATE_IDS)[number]
 
@@ -98,6 +102,26 @@ export interface SceneWords {
       engine: string
       never: string
       answer: string
+    }
+    legal: PlateWords & { checks: readonly [string, string, string] }
+    /** `count` says how many of the tries that `limit` allows are used up. */
+    refused: PlateWords & {
+      tries: string
+      counter: string
+      count: (tries: number, limit: number) => string
+      foot: string
+    }
+    moves: PlateWords & { movesLabel: string; status: string }
+    /** `rows`: what the record holds, from the top down. */
+    recorded: PlateWords & {
+      rows: {
+        move: string
+        modelCalls: string
+        toolCalls: string
+        illegalTries: string
+        unreadable: string
+      }
+      foot: string
     }
   }
 }

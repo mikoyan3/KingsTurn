@@ -7,7 +7,8 @@ import { WHOLES } from '../words.ts'
  * The label beside a closed piece (design 4.5): the piece in small capitals, the whole's name, and
  * two lines that say where it runs, with a short line pointing to the piece. The page writes it; the
  * scene places it beside its piece and fades it (design 17.2), so it starts hidden, out of the tab
- * order, until the scene shows it. Pressing it opens the piece's card.
+ * order, until the scene shows it. Pressing it opens the piece's card. In a narrow or tall window a long name takes two
+ * lines: on one, the Rook’s would lie over his foot.
  */
 export function WholeLabel({
   whole,
@@ -26,7 +27,7 @@ export function WholeLabel({
       <span className="text-[11px] font-bold tracking-[0.22em] text-muted-foreground uppercase">
         {words.piece}
       </span>{' '}
-      <span className="font-heading text-[22px] font-bold tracking-[-0.01em] text-foreground">
+      <span className="font-heading text-[22px] font-bold tracking-[-0.01em] text-foreground [@media_(width<90rem)_or_(aspect-ratio<3/2)]:max-w-40 [@media_(width<90rem)_or_(aspect-ratio<3/2)]:leading-7 [@media_(width<90rem)_or_(aspect-ratio<3/2)]:whitespace-normal">
         {words.name}
       </span>{' '}
       <span className="text-[12.5px] text-muted-foreground">{words.runs[0]}</span>{' '}

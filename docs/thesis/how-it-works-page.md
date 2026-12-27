@@ -226,7 +226,8 @@ switch). The theme has no pill here: it is the app's own switch in the top bar. 
 - **Beside a closed piece:** the piece's name in small capitals, the whole's name (22 px), and two lines that say where it
   runs. A 28 px line points to the piece. It stands 2.3 scene units to the right of the piece's axis, 0.9 above its floor,
   as the camera sees it, and never closer than 18 px to the window's edge. It fades out while the piece opens. Pressing it
-  opens the piece's card.
+  opens the piece's card. In a window narrower than 1440 px, or less wide than 3:2, a long name takes two lines: on one,
+  the Rook's lay over his foot. [C, #304, research design §34.18]
 - **In the view of all six:** the same words centred under each foot, 14 px below it, at most one sixth of the window wide
   minus 12 px, the name at `clamp(16px, 1.35vw, 21px)`. Pressing one enters that piece.
 - **Under the pair (4.4 to 4.7):** the piece and the whole under the Queen and under the Knight, in the same sizes and
@@ -1121,6 +1122,9 @@ Entry gate, up inside the foot to the axis, the middle of each gap from the bott
   seam flares once. The point takes its new colour out of sight inside the piece (1.05 to 1.2), when what is left of its
   trail at the gate is faint. Next from "Look inside" in these steps takes the times of "Into step 4.4", without flares; from
   4.4 and 4.6, where the point is not there, it comes at the next gate from 1.0 to 1.6. [C, #303, research design §34.17]
+- Into step 5.0 the Knight's seams flare as in 4.5 to 4.7, all three in orange (6.6), and both channels of the pair go with the
+  key press (0 to 0.4). Next from "Look inside" at 4.7 takes the times of "Last station → next piece", because the Knight
+  has to close first. [C, #304, research design §34.18]
 - Eases: the film ease for opening and camera, cubic in-out for the point, linear for parts.
 - Next from "Look inside" plays the next station from its start: if it was showing, it fades out first (0 to 0.4). In every
   other case a station comes with its work done. [C, #298, research design §34.12]

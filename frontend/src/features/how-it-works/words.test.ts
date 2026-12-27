@@ -22,6 +22,7 @@ describe('the words agree with the facts', () => {
 
     expect(disagreements(raised, exampleTokens)).toEqual([
       'words.ts STEP_WORDS["rules-refused"].caption',
+      'words.ts SCENE_WORDS.plates.refused.foot',
       'words.ts CARDS.refused.how',
     ])
   })
@@ -319,6 +320,15 @@ function checks(turn: ExampleTurn, tokens: ExampleTokens): [string, string, stri
       STEP_WORDS['rules-legal'].changed,
       [`from ${move.uci.slice(0, 2)} to ${move.uci.slice(2, 4)}`],
     ],
+    [
+      'words.ts SCENE_WORDS.plates.legal.checks',
+      SCENE_WORDS.plates.legal.checks.join('; '),
+      [
+        `takes on ${move.uci.slice(2, 4)}`,
+        `one of ${position.sideToMove}’s ${String(legal)} legal moves`,
+        move.notationMismatch ? 'is wrong' : 'the capture sign is right',
+      ],
+    ],
     ['words.ts CARDS.legal.what', CARDS.legal.what, [`${move.san} or ${move.uci}`]],
     [
       'words.ts STEP_WORDS["rules-refused"].caption',
@@ -326,9 +336,29 @@ function checks(turn: ExampleTurn, tokens: ExampleTokens): [string, string, stri
       [`The ${nth(ORDINALS, setup.limits.illegalTries)} illegal try in one turn`],
     ],
     [
+      'words.ts SCENE_WORDS.plates.refused.foot',
+      SCENE_WORDS.plates.refused.foot,
+      [`The ${nth(ORDINALS, setup.limits.illegalTries)} one loses the game`],
+    ],
+    [
       'words.ts CARDS.refused.how',
       CARDS.refused.how,
       [`${nth(NUMBER_WORDS, setup.limits.illegalTries)} in this one`],
+    ],
+    [
+      'words.ts SCENE_WORDS.plates.refused.note',
+      SCENE_WORDS.plates.refused.note,
+      [`${refusedSide}’s ${String(refusedMove)}th move`],
+    ],
+    [
+      'words.ts SCENE_WORDS.plates.refused.tries',
+      SCENE_WORDS.plates.refused.tries,
+      [`${refusedSide} tries`],
+    ],
+    [
+      'words.ts SCENE_WORDS.plates.moves.status',
+      SCENE_WORDS.plates.moves.status,
+      [`${move.fenAfter.split(' ')[1] === 'b' ? 'Black' : 'White'} to move`],
     ],
     [
       'words.ts UI.carries.example',

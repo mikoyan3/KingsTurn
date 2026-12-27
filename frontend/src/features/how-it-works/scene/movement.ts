@@ -26,6 +26,8 @@ export type Movement =
   | 'to-pair'
   /** Next within the round trip, where both pieces stay closed. */
   | 'round-trip'
+  /** Next from the pair to the Rook: the Knight is closed already. */
+  | 'from-pair'
 
 /** Which movement leads from the view the picture was heading to, if any, to the next one. */
 export function movementOf(from: SceneView | null, to: SceneView, how: How): Movement {
@@ -45,7 +47,8 @@ export function movementOf(from: SceneView | null, to: SceneView, how: How): Mov
 function travelOf(from: SceneView, to: SceneView): Movement {
   const before = restingOf(from)
   const after = restingOf(to)
-  if (before.whole !== after.whole) return 'next-piece'
+  if (before.whole !== after.whole)
+    return before.roundTrip && !before.open ? 'from-pair' : 'next-piece'
   if (after.roundTrip) return before.roundTrip && !before.open ? 'round-trip' : 'to-pair'
   if (to.step === 'model-request') return 'request'
   return after.open && !before.open ? 'open' : 'station'
@@ -96,8 +99,13 @@ const TO_THE_TOP: Span = { delay: 0.4, duration: 0.9 }
 const AT_THE_TOP = TO_THE_TOP.delay + TO_THE_TOP.duration
 /** The camera sets off to the side. */
 const FLIES_FROM = 0.8
-/** The point is at the gate of the next piece: the old one goes, and what is at rest comes. */
+/**
+ * The old piece goes, and what is at rest comes: the point is at the gate of the next piece, or a tenth of a
+ * second before it on the longer way from the pair.
+ */
 const ARRIVED = 3.4
+/** The camera's way to the side is over when the old piece is gone. */
+const FLIGHT_ACROSS: Span = { delay: FLIES_FROM, duration: ARRIVED + PIECE_FADE - FLIES_FROM }
 /** Without travel the point goes out where it is and comes back where it belongs. */
 const POINT_FADE = 0.4
 
@@ -204,7 +212,7 @@ export const TIMES: Readonly<Record<Movement, Times>> = {
   },
   'next-piece': {
     ...CROSSING,
-    camera: { delay: FLIES_FROM, duration: ARRIVED + PIECE_FADE - FLIES_FROM },
+    camera: FLIGHT_ACROSS,
     // The top of the old piece comes down with its slices, up to 8 units: the camera goes along, or the
     // reader would look at an empty sky.
     cameraHeight: CLOSING,
@@ -224,6 +232,11 @@ export const TIMES: Readonly<Record<Movement, Times>> = {
     crossing: { delay: 1.6, duration: 2 },
     // Out of sight inside the piece, when what is left of its trail at the gate is faint.
     colour: { delay: 1.05, duration: 0.15 },
+  },
+  'from-pair': {
+    ...TRAVELLING,
+    camera: FLIGHT_ACROSS,
+    crossing: { delay: 1.4, duration: 2.1 },
   },
 }
 
@@ -256,6 +269,7 @@ export function travels(movement: Movement): boolean {
     case 'next-piece':
     case 'to-pair':
     case 'round-trip':
+    case 'from-pair':
       return true
     case 'jump':
     case 'settle':

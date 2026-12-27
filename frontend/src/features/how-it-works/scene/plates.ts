@@ -1,7 +1,7 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The plates (design 12.1): every station except the Queen's three is one flat panel in front of its
-// gap, whose parts appear in their order. `pawnPlates.ts`, `bishopPlates.ts` and `knightPlates.ts` say
-// what is on each; this module gives each its place, and draws it again when something on it changed.
+// gap, whose parts appear in their order. `pawnPlates.ts`, `bishopPlates.ts`, `knightPlates.ts` and
+// `rookPlates.ts` say what is on each; this module gives each its place, and draws it again when something on it changed.
 import * as THREE from 'three'
 import { PLATE_IDS, type PlateId, type SceneOptions } from '../sceneContract.ts'
 import type { WholeId } from '../tour.ts'
@@ -16,6 +16,7 @@ import { boardPlate, fenPlate, messagePlate } from './pawnPlates.ts'
 import { PLATE_CANVAS } from './plateDrawing.ts'
 import { drawPlate, lengthOf, type PlateScript } from './plateScript.ts'
 import { StationProgress } from './stationProgress.ts'
+import { legalPlate, movesPlate, recordedPlate, refusedPlate } from './rookPlates.ts'
 import { stationHeight, wholeOf } from './stations.ts'
 import { CanvasSheet } from './textures.ts'
 import type { Resting } from './views.ts'
@@ -139,6 +140,10 @@ export class Plates {
       readable: new Plate(readablePlate(facts, plates.readable), quality),
       which: new Plate(whichPlate(facts, plates.which), quality),
       facts: new Plate(factsPlate(facts, plates.facts), quality),
+      legal: new Plate(legalPlate(facts, plates.legal), quality),
+      refused: new Plate(refusedPlate(facts, plates.refused), quality),
+      moves: new Plate(movesPlate(facts, plates.moves), quality),
+      recorded: new Plate(recordedPlate(facts, plates.recorded), quality),
     }
     this.quality = quality
     this.look = look
