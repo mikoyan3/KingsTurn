@@ -313,6 +313,20 @@ async function restsAt(page: Page, n: string): Promise<void> {
 /** How long the whole sequence may take on a slow machine: it took 140 s on one that ran two suites at once. */
 const FILM_TIMEOUT = 300_000
 
+/**
+ * Enters the page at its own address, with the scene's code loaded before: the tests' server sends it in some
+ * sixty files, and after 4 seconds without it the page gives the sequence up (design 3.4).
+ */
+async function enterPage(page: Page): Promise<void> {
+  await page.setViewportSize(SMALLEST)
+  await page.goto('/how-it-works/position-start')
+  await expect(pictureOf(page)).toHaveAttribute('data-picture', 'still')
+  await page.goto('/how-it-works')
+  await expect(page.getByText('Follow one decision')).toBeVisible()
+  await expect(pictureOf(page)).toHaveAttribute('data-picture', 'moving')
+  await expect(page.getByRole('button', { name: 'Next' })).toHaveCount(0)
+}
+
 /** What the reader finds on the first step once the film is over: the panel, the transport, the settings. */
 async function expectFirstStep(page: Page): Promise<void> {
   await restsAt(page, '1.0')
@@ -325,12 +339,7 @@ async function expectFirstStep(page: Page): Promise<void> {
 test('the opening sequence, left alone, ends at rest on step 1.0', async ({ page }) => {
   test.slow()
   const errors = errorsOf(page)
-  await page.setViewportSize(SMALLEST)
-  await page.goto('/how-it-works')
-
-  await expect(page.getByText('Follow one decision')).toBeVisible()
-  await expect(pictureOf(page)).toHaveAttribute('data-picture', 'moving')
-  await expect(page.getByRole('button', { name: 'Next' })).toHaveCount(0)
+  await enterPage(page)
 
   await expect(pictureOf(page)).toHaveAttribute('data-picture', 'still', { timeout: FILM_TIMEOUT })
   await expectFirstStep(page)
@@ -339,9 +348,7 @@ test('the opening sequence, left alone, ends at rest on step 1.0', async ({ page
 
 test('a key skips the opening sequence and does nothing else', async ({ page }) => {
   const errors = errorsOf(page)
-  await page.setViewportSize(SMALLEST)
-  await page.goto('/how-it-works')
-  await expect(pictureOf(page)).toHaveAttribute('data-picture', 'moving')
+  await enterPage(page)
 
   await page.keyboard.press('ArrowRight')
 
