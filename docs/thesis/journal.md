@@ -19,6 +19,23 @@ rules the standards review found broken.
 
 ---
 
+## 2026-12-27 — A test that failed by a tenth of a pixel (#414)
+
+**Built:** the browser test of the six labels accepts two labels that touch. Nothing on the page changed.
+
+**Why this way:** at 1024 × 640 the Queen's and the Knight's labels are both at their full width and touch exactly. The camera at
+rest drifts, so at some moments one begins 0.1 px before the other ends. Narrower labels could break their lines anew, for a
+difference nobody can see: the words stand 8 px apart.
+
+**Surprises / problems:** it passed on both pull requests and failed twice on `main`, where a red run also stops the deployment. A
+limit that a moving picture meets exactly is a coin toss.
+
+**AI-assisted development notes:** one constant, checked by hand against the standards; no MUST rule broken.
+
+**Open questions:** none.
+
+---
+
 ## 2026-12-27 — The opening sequence (#307)
 
 **Built:** whoever enters "How it works" at its own address sees a film of eight and a half seconds: the title, six sleeping pieces
