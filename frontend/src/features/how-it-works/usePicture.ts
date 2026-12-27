@@ -14,6 +14,7 @@ import {
   SceneUnsupportedError,
   type HowItWorksScene,
   type Insets,
+  type Quality,
   type SceneView,
 } from './sceneContract.ts'
 import type { CardId, How, Mode, StepId, WholeId } from './tour.ts'
@@ -44,6 +45,12 @@ interface Wanted {
   resets: number
   cardOpen: boolean
   reducedMotion: boolean
+  /** The quality the page is in, or `null` before the first scene asked {@link startQuality}. */
+  quality: Quality | null
+  /** The quality a new scene starts in. */
+  startQuality: () => Quality
+  /** Full quality is too slow on this machine. */
+  onSlow: () => void
   /** The reader clicked a part of the picture, or nothing. */
   onPick: (card: CardId | null) => void
   /** The reader clicked a piece in the view of all six. */
@@ -70,7 +77,7 @@ interface Picture {
 /**
  * The picture behind the panel (design 3.3 to 3.5, 14.3, 17.2): loads the scene's chunk once the
  * words are on screen, makes a scene on a fresh canvas whenever the window is large enough, tells it
- * the step, the theme, the motion and the free area, and frees it when the window becomes too small
+ * the step, the theme, the quality, the motion and the free area, and frees it when the window becomes too small
  * or the page is left. A failed load or scene gives the text-only page for good. It stays one hook
  * because its effects share the scene and the view it last rested at.
  */
@@ -81,6 +88,9 @@ export function usePicture({
   resets,
   cardOpen,
   reducedMotion,
+  quality,
+  startQuality,
+  onSlow,
   onPick,
   onEnter,
   onHover,
@@ -108,6 +118,8 @@ export function usePicture({
   const pick = useEffectEvent(onPick)
   const enter = useEffectEvent(onEnter)
   const hover = useEffectEvent(onHover)
+  const slow = useEffectEvent(onSlow)
+  const askStartQuality = useEffectEvent(startQuality)
 
   useEffect(() => {
     const into = host.current
@@ -142,7 +154,7 @@ export function usePicture({
             tokens: exampleTokens,
             words: SCENE_WORDS,
             theme: start.current.theme,
-            quality: 'full',
+            quality: askStartQuality(),
             reducedMotion: start.current.reducedMotion,
             insets: insetsFor(start.current.cardOpen),
             on: {
@@ -159,7 +171,9 @@ export function usePicture({
               rest: (view) => {
                 setRested({ scene, view })
               },
-              slow: () => {},
+              slow: () => {
+                slow()
+              },
               lost: () => {
                 setFailure('lost')
               },
@@ -213,6 +227,10 @@ export function usePicture({
   useEffect(() => {
     scene?.setReducedMotion(reducedMotion)
   }, [scene, reducedMotion])
+
+  useEffect(() => {
+    if (quality !== null) scene?.setQuality(quality)
+  }, [scene, quality])
 
   // The free area follows the window and the card (design 10.1).
   useEffect(() => {

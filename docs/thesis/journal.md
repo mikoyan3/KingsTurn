@@ -19,6 +19,35 @@ rules the standards review found broken.
 
 ---
 
+## 2026-12-27 — The lighter mode, and a picture that goes away (#308)
+
+**Built:** the "How it works" page picks its quality by the name of the graphics adapter, switches to the lighter mode when full quality
+is too slow, and has a pill with which the reader decides. A lost graphics context comes back with the same step, or the page goes
+on in words after 3 s.
+
+**Why this way:** the page is meant for a reader alone at a laptop, and most laptops have integrated graphics. A guess by name is
+quick but can be wrong, so it is corrected by measuring, and the reader has the last word. Research design §34.21 has the choices.
+
+**Surprises / problems:**
+
+- **Half-size bloom lost every second row.** The light seams are one pixel high in the lighter mode, and glowed in blotches. Now only
+  the blur is half size.
+- **White on white.** The first solid panel of the light theme was pure white, and the white "Next" button on it was gone.
+- **The message was gone before it could be read.** The switch builds the shaders anew. With each frame slowed by 35 ms that held the page
+  up for about 2 s, most of the 2.6 s a short message stays. This one now stays 6 s.
+- **One thing does not come back with a lost context:** the blurred room that lights the pieces, because it was drawn on the graphics
+  card. Without it the Queen returned a little darker, which only a comparison with the picture before showed.
+- **A test that could not fail.** Opening the page 17 times raised no warning about too many contexts, but it raised none with the
+  clean-up removed either: the garbage collector was faster. The test now holds on to every context and asks whether it was given back.
+
+**AI-assisted development notes:** Claude Opus 5.6 built it test-first. Two sessions worked on #307 and #308 at the same time in one
+folder, and this one switched the branch under the other for three minutes. Nothing was lost, and this ticket moved to a worktree of its own.
+REVIEWNOTES
+
+**Open questions:** speed on a real laptop with integrated graphics is still not measured (design 20, number 18).
+
+---
+
 ## 2026-12-27 — All six pieces in one picture (#306)
 
 **Built:** from any step the reader pans out to all six pieces with the six channels between them. A press on a piece or its label

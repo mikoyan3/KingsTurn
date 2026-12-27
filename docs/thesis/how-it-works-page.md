@@ -220,7 +220,7 @@ Its content is in section 7.3.
 ### 4.4 Settings
 
 Two pills: the quality ("Full quality" or "Lighter mode", press to switch) and "Reduced motion: off" or "on" (press to
-switch). The theme has no pill here: it is the app's own switch in the top bar. [C]
+switch). The quality pill comes with the scene, because only then is the graphics adapter known. [C, #308] The theme has no pill here: it is the app's own switch in the top bar. [C]
 
 ### 4.5 Labels
 
@@ -1363,6 +1363,9 @@ off-white **without any glow**. [O, P]
   mode and show the message "Lighter mode is on: full quality was too slow on this graphics card.". It is never measured in a hidden tab or during the opening sequence, and never
   switched back by itself.
 - The pill in the settings overrides both, until the page is left.
+- In the lighter mode only the blur of the bloom is half size. What glows is still picked out at the size of full quality,
+  or a thin seam would glow in blotches. The solid panels include the app's top bar. [C, #308, research design §34.21]
+- With reduced motion the speed is not measured: the picture is then drawn only when something changed. [C, #308]
 
 ### 14.2 Budget
 
@@ -1378,6 +1381,7 @@ owner does it (section 20).
 
 - The scene stops drawing while the browser tab is hidden. With reduced motion it draws only when something changed.
 - If the graphics context is lost, the panel stays; if it does not come back in 3 s, the page goes to text-only mode.
+- While the context is away the scene's clock stands. A step the reader goes to meanwhile is shown when it is back. [C, #308]
 - Leaving the page frees everything: frame loop, listeners, geometries, materials, textures, render targets, the context.
 - Resizing keeps the step and frames it again by the fit rule, without an animation.
 

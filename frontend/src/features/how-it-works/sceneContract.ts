@@ -2,9 +2,8 @@
 // The scene's interface (design 17.2): what the page knows of the picture. Everything three.js lives
 // behind it, in the scene's own chunk (`scene/`), which the page loads through `loadScene.ts`. This
 // file holds no three.js object, so the page can import it up front. It is the whole interface of
-// design 17.2 (ADR-0038), agreed before the scene was built: today's scene does not read or call all
-// of it yet (`slow`, `lost`, `open`), and `setQuality` changes the plates only. The tickets of
-// design 20 fill it in.
+// design 17.2 (ADR-0038), agreed before the scene was built: today's scene does not play the opening
+// sequence of `open` yet.
 import type { ExampleTokens, ExampleTurn } from './facts'
 import type { MoveClass } from '@/shared/api/contract.ts'
 import type { Theme } from '@/shared/lib/theme.ts'
@@ -57,7 +56,8 @@ export type PlateId = (typeof PLATE_IDS)[number]
 /** The work shown in the gaps of an opened piece. */
 export type StationId = QueenStationId | PlateId
 
-type Quality = 'full' | 'light'
+/** The two qualities of the picture (design 14.1); `light` is the lighter mode. */
+export type Quality = 'full' | 'light'
 
 /** A title and the note under it, on a plate. */
 interface PlateWords {

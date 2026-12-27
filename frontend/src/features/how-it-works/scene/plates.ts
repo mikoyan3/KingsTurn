@@ -4,7 +4,7 @@
 // `rookPlates.ts` and `kingPlates.ts` say what is on each; this module gives each its place, and draws it
 // again when something on it changed.
 import * as THREE from 'three'
-import { PLATE_IDS, type PlateId, type SceneOptions } from '../sceneContract.ts'
+import { PLATE_IDS, type PlateId, type Quality, type SceneOptions } from '../sceneContract.ts'
 import type { WholeId } from '../tour.ts'
 import { askingPlate, instructionsPlate, promptPlate, toolsOfferedPlate } from './bishopPlates.ts'
 import type { Look } from './colours.ts'
@@ -17,6 +17,7 @@ import { plateWork, type Movement } from './movement.ts'
 import { boardPlate, fenPlate, messagePlate } from './pawnPlates.ts'
 import { PLATE_CANVAS } from './plateDrawing.ts'
 import { drawPlate, lengthOf, type PlateScript } from './plateScript.ts'
+import { QUALITIES } from './qualities.ts'
 import { StationProgress } from './stationProgress.ts'
 import { legalPlate, movesPlate, recordedPlate, refusedPlate } from './rookPlates.ts'
 import { stationHeight, wholeOf } from './stations.ts'
@@ -28,13 +29,6 @@ const WIDTH = 3.8
 const HEIGHT = (WIDTH * PLATE_CANVAS.height) / PLATE_CANVAS.width
 /** Over the piece, as the Queen's stations; under the point. */
 const RENDER_ORDER = 18
-type Quality = SceneOptions['quality']
-
-/** The canvas as a share of the full one, and whether parts fade in (design 12.1, 14.1). */
-const QUALITIES = {
-  full: { scale: 1, fades: true },
-  light: { scale: 0.75, fades: false },
-} as const satisfies Record<Quality, { scale: number; fades: boolean }>
 
 /** How visible a plate is, and how far its own clock has got. */
 interface PlateState {
@@ -86,7 +80,7 @@ class Plate {
   private drawAt(seconds: number, look: Look, quality: Quality): void {
     if (this.drawnAt === seconds) return
     this.drawnAt = seconds
-    const { scale, fades } = QUALITIES[quality]
+    const { scale, fades } = QUALITIES[quality].plate
     this.sheet.draw((context) => {
       context.setTransform(scale, 0, 0, scale, 0, 0)
       drawPlate({ context, look }, this.script, { seconds, fades })
@@ -111,7 +105,7 @@ class Plate {
   }
 
   private newSheet(quality: Quality): CanvasSheet {
-    const { scale } = QUALITIES[quality]
+    const { scale } = QUALITIES[quality].plate
     const { width, height } = PLATE_CANVAS
     const sheet = new CanvasSheet({ width: width * scale, height: height * scale })
     this.mesh.material.map = sheet.texture
