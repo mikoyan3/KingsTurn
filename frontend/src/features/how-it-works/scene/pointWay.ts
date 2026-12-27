@@ -4,11 +4,11 @@
 // numbers; `lightPoint.ts` draws it.
 import * as THREE from 'three'
 import type { WholeId } from '../tour.ts'
-import { channelCurve, CHANNELS, type ChannelId } from './channelWays.ts'
+import { channelCurve, CHANNELS, exitHeight, type ChannelId } from './channelWays.ts'
 import { gateDirection, PLACES } from './framings.ts'
 import { between, cubicInOut, cubicInOutInverse, MovingNumber, type Span } from './motion.ts'
 import { finishesFirst, TIMES, travels, type Movement } from './movement.ts'
-import { builtShape, gapMiddle, gatePlace, sliceLift } from './profiles.ts'
+import { gapMiddle, gatePlace, SHAPES, sliceLift } from './profiles.ts'
 import { gapOf } from './stations.ts'
 import type { PointPlace, PointStop, Resting } from './views.ts'
 
@@ -22,14 +22,14 @@ const CHANNEL_LENGTH = 1
 /** Where on the way through a piece a stop lies: the knots of {@link knotsAt}. */
 function knotOf(whole: WholeId, stop: PointStop): number {
   if (stop === 'gate') return GATE_KNOT
-  if (stop === 'crown') return FIRST_GAP_KNOT + builtShape(whole).cuts.length
+  if (stop === 'crown') return FIRST_GAP_KNOT + SHAPES[whole].cuts.length
   return FIRST_GAP_KNOT + gapOf(whole, stop)
 }
 
 /** When the point is in the middle of each gap of a closed piece, on its way from the gate to the crown. */
 export function gapPassings(whole: WholeId, { delay, duration }: Span): number[] {
   const crown = knotOf(whole, 'crown')
-  return builtShape(whole).cuts.map(
+  return SHAPES[whole].cuts.map(
     (_, gap) => delay + duration * cubicInOutInverse((FIRST_GAP_KNOT + gap) / crown),
   )
 }
@@ -60,8 +60,8 @@ type OpennessAt = (clock: number, whole: WholeId) => number
 
 /** The place above the crown of a piece that is `openness` open, in the world. */
 function aboveCrown(whole: WholeId, openness: number): THREE.Vector3 {
-  const shape = builtShape(whole)
-  const top = (shape.exit?.y ?? 0) + sliceLift(shape, shape.cuts.length, openness)
+  const shape = SHAPES[whole]
+  const top = exitHeight(whole) + sliceLift(shape, shape.cuts.length, openness)
   return new THREE.Vector3(PLACES[whole].x, top + OUTSIDE.crown, PLACES[whole].z)
 }
 
@@ -70,7 +70,7 @@ type Visit = Pick<PointPlace, 'whole' | 'entry'>
 
 /** The place outside the gate where the point comes in, in the world. */
 function outsideGate({ whole, entry }: Visit): THREE.Vector3 {
-  const { foot } = builtShape(whole)
+  const { foot } = SHAPES[whole]
   const { x, y, z } = gatePlace(foot, gateDirection(whole, entry), OUTSIDE.gate)
   return new THREE.Vector3(PLACES[whole].x + x, y, PLACES[whole].z + z)
 }
@@ -78,7 +78,7 @@ function outsideGate({ whole, entry }: Visit): THREE.Vector3 {
 /** The places the way leads through, in the world, while the piece is `openness` open. */
 function knotsAt(visit: Visit, openness: number): THREE.Vector3[] {
   const { whole, entry } = visit
-  const shape = builtShape(whole)
+  const shape = SHAPES[whole]
   const direction = gateDirection(whole, entry)
   const inward = IN_THE_FOOT.reach / Math.hypot(direction.x, direction.z)
   const { x, z } = PLACES[whole]
@@ -134,7 +134,7 @@ class Crossing {
 /** Before the first view it is where the story begins. */
 const FIRST_VISIT: Visit = {
   whole: 'position',
-  entry: builtShape('position').entriesFrom[0],
+  entry: SHAPES.position.entriesFrom[0],
 }
 
 function sameVisit(one: Visit, other: Visit): boolean {
@@ -225,7 +225,7 @@ export class PointWay {
   presenceAt(clock: number): number {
     const along = this.along.at(clock)
     // At a station it is not shown, because the station is its work (design 11.1).
-    const gaps = builtShape(this.visitAt(clock).whole).cuts
+    const gaps = SHAPES[this.visitAt(clock).whole].cuts
     const toGap = Math.min(...gaps.map((_, gap) => Math.abs(along - FIRST_GAP_KNOT - gap)))
     return this.presence.at(clock) * Math.min(1, toGap * FADE_NEAR_GAP)
   }

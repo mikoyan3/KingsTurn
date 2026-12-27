@@ -30,7 +30,7 @@ export interface PointPlace {
 export interface Resting {
   /** The piece the step belongs to. */
   whole: WholeId
-  /** The pieces that are drawn, as far as they are built: this one, or the pair of the round trip. */
+  /** The pieces that are drawn: this one, or the pair of the round trip. */
   pieces: readonly WholeId[]
   /** Whether the piece's slices stand apart. The pair is always closed. */
   open: boolean
@@ -52,6 +52,8 @@ export interface Resting {
   stopped: boolean
   /** The colour of the step, which the light in the gaps and the point take (design 8.3, 11.1). */
   colour: Colour
+  /** Whether the game is over, so that the King is awake: at rest from step 6.0 on (design 9). */
+  isRefereeAwake: boolean
   /**
    * Where the point is; `null` where its piece is not drawn. "Look inside" leaves it in its place, but
    * at the Queen's gate it goes with her while the reader looks inside the Knight.
@@ -59,7 +61,7 @@ export interface Resting {
   point: PointPlace | null
 }
 
-/** The steps at a station, with their framings. Every other step shows closed pieces, or nothing. */
+/** The steps at a station, with their framings. Every other step shows closed pieces. */
 const AT_STATIONS: Partial<
   Readonly<Record<StepId, { station: StationId; framing: keyof typeof FRAMINGS }>>
 > = {
@@ -81,6 +83,9 @@ const AT_STATIONS: Partial<
   'rules-refused': { station: 'refused', framing: 'plate' },
   'rules-moves': { station: 'moves', framing: 'plate' },
   'rules-recorded': { station: 'recorded', framing: 'plate' },
+  'referee-positions': { station: 'positions', framing: 'plate' },
+  'referee-costs': { station: 'costs', framing: 'plate' },
+  'referee-accuracy': { station: 'accuracy', framing: 'plate' },
 }
 
 export function restingOf({ step: id, mode }: SceneView): Resting {
@@ -101,14 +106,15 @@ export function restingOf({ step: id, mode }: SceneView): Resting {
     through,
     channels: isClosed ? channelsOf(step) : [],
     roundTrip,
-    stations: inside ? (STATIONS_OF[whole] ?? []) : at === undefined ? [] : [at.station],
+    stations: inside ? STATIONS_OF[whole] : at === undefined ? [] : [at.station],
     stopped: id === 'model-request',
     colour,
-    point: point !== null && pieces.includes(point.whole) ? point : null,
+    isRefereeAwake: whole === 'referee',
+    point: pieces.includes(point.whole) ? point : null,
   }
 }
 
-/** The channel by which the point comes to a step without a station, or `null` where none is built. */
+/** The channel by which the point comes to a step without a station, or `null` where the story begins. */
 function throughOf(step: Step): ChannelId | null {
   if (!isRoundTrip(step)) return channelInto(step.whole)
   // What the model wrote goes to the tools, and their answer back to the model (design 6.5).
@@ -132,11 +138,9 @@ function framingOf(step: Step, { inside }: { inside: boolean }): Pick<Resting, '
   return { framing: FRAMINGS.closed(whole), over: overOf(whole) }
 }
 
-/** Where the point is at a step, or `null` at a piece that is not built. */
-function pointPlaceOf({ id, whole }: Step, through: ChannelId | null): PointPlace | null {
-  const shape = SHAPES[whole]
-  if (shape === undefined) return null
-  const [first] = shape.entriesFrom
+/** Where the point is at a step. */
+function pointPlaceOf({ id, whole }: Step, through: ChannelId | null): PointPlace {
+  const [first] = SHAPES[whole].entriesFrom
   // The answer is written: the point has left the station and waits to go on (design 6.4).
   if (id === 'model-request') return { whole, stop: 'crown', entry: first }
   const at = AT_STATIONS[id]

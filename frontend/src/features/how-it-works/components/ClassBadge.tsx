@@ -8,8 +8,7 @@ import { MOVE_CLASSES } from '@/shared/lib/moveClasses.ts'
  * "★ best", "?? blunder". Built from the shared symbols and the app's class colours; the Game
  * viewer's mark is not imported, because it would load the board and chart libraries (#295).
  */
-export function ClassBadge({ moveClass }: Readonly<{ moveClass: string }>): ReactElement {
-  if (!isMoveClass(moveClass)) throw new RangeError(`No move class ${moveClass}`)
+export function ClassBadge({ moveClass }: Readonly<{ moveClass: MoveClass }>): ReactElement {
   const { symbol, word, colour, onColour } = MOVE_CLASSES[moveClass]
   return (
     <span
@@ -19,8 +18,4 @@ export function ClassBadge({ moveClass }: Readonly<{ moveClass: string }>): Reac
       {symbol === null ? word : `${symbol} ${word}`}
     </span>
   )
-}
-
-function isMoveClass(name: string): name is MoveClass {
-  return Object.hasOwn(MOVE_CLASSES, name)
 }

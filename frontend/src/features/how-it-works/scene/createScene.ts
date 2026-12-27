@@ -1,17 +1,16 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The scene (design 17.2): everything three.js, behind the one interface the page knows. It draws
-// the space (sky, ground, dust, light and film in both themes) and the pieces that are built so far:
-// the Pawn, the Bishop, the Queen, the Knight and the Rook, closed and open with the work in their gaps, and
-// the channels between them. A step whose picture is not built yet shows the empty space, framed where its piece
-// stands, so the page can grow piece by piece. The camera frames the box of each view by the fit rule
-// of design 10.1, in the free area the page gives it.
+// the space (sky, ground, dust, light and film in both themes) and the six pieces, closed and open with the
+// work in their gaps, and the channels between them. The camera frames the box of each view by the fit
+// rule of design 10.1, in the free area the page gives it.
 // This module owns the renderer, the scene's clock, the frame loop and the window's listeners; what a
-// view shows (`views.ts`), the times of a movement (`movement.ts`), the camera's path, the built
+// view shows (`views.ts`), the times of a movement (`movement.ts`), the camera's path, the
 // pieces, the channels, the plates, the Queen's stations, the point, the labels and what the reader does
 // on the picture (`touch.ts`) each have a module of their own. What is left stays one file, because all of it reads
 // and changes the same clock.
 import * as THREE from 'three'
 import { FIELD_OF_VIEW, type Size } from '../fit.ts'
+import { gameOverSeconds } from '../gameEnd.ts'
 import type { CardId } from '../tour.ts'
 import {
   SceneUnsupportedError,
@@ -104,7 +103,7 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
   space.castShadows(renderer, SHADOW_MAP)
   const film = new Film(renderer, scene, camera)
   film.setSize(window.innerWidth, window.innerHeight)
-  const pieces = new BuiltPieces(scene)
+  const pieces = new BuiltPieces(scene, { gameOverAt: gameOverSeconds(options.facts) })
   let look = LOOKS[options.theme]
   const stations = new QueenStations(scene, options, look)
   const plates = new Plates(scene, options, look)

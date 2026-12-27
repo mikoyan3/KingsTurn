@@ -173,6 +173,26 @@ describe('the framings of the opened Rook', () => {
   })
 })
 
+describe('the framings of the opened King', () => {
+  // Worked out by hand as the Pawn's: he stands at (13.5, 2), his gaps are at 0.95 + 1, 3.7 + 3 and 4.15 + 5.
+  it.each([
+    [0, 1.95],
+    [1, 6.7],
+    [2, 9.15],
+  ])('look at the middle of the plate in gap %i', (gap, y) => {
+    const { target } = FRAMINGS.plate('referee', gap)
+
+    expect(target.x).toBeCloseTo(13.5, 6)
+    expect(target.y).toBeCloseTo(y, 6)
+    expect(target.z).toBeCloseTo(4.1, 6)
+  })
+
+  it('look at the middle of the whole piece from "Look inside"', () => {
+    // Half his open height: 6.62 and three gaps of 2.0.
+    expect(FRAMINGS.inside('referee').target.y).toBeCloseTo(6.31, 6)
+  })
+})
+
 describe('the framing of the pair', () => {
   it('looks straight at the middle between the Queen and the Knight (design 10.2)', () => {
     expect(FRAMINGS.pair()).toEqual({

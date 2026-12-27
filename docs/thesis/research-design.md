@@ -2764,6 +2764,36 @@ moved.
 **Rejected:** a smaller name for the Rook only (one label unlike the others); an orange exit on the Knight for this step
 (§34.16 gives the ring the colour of the way the point takes first, and it would change while he fades).
 
+### 34.19 The King, who wakes when the game is over
+
+**Status:** decided on 2026-12-27 while building him (#305). Design 11.3 of
+[`how-it-works-page.md`](how-it-works-page.md) points here.
+
+**Question:** the last piece has to show that the Referee does nothing while the Game is played. The moves appear in the panel,
+the King stands in the picture, and each has a clock of its own. When exactly does he wake?
+
+**Decision:**
+
+- **He wakes when the result stands, not when the last move appears.** The last move comes at 2.8 s, while the point is still in
+  the channel, and the result at 3.5 s, just after the point has arrived. So the reader sees three things in their order: the
+  game ends, the text reaches him, he wakes.
+- **Panel and picture take that time from one place.** It follows from the number of moves in the facts and the pace of the
+  panel. The scene's clock can only fall behind the panel's on a slow machine, never run ahead, so he cannot wake early.
+- **The point turns green in the channel.** It stays orange through the whole Rook, because what it carries there is the model's
+  move. Outside, the finished game belongs to the Referee.
+- **Asleep means 15% of a seam's light.** The reference picture shows white, fully lit seams, but the design's text wins. The
+  picture draws light, and the eye sees 15% of it as more than half as bright on the screen; next to the glowing Rook he
+  still reads as asleep.
+- **A class on a plate is written with a capital** ("★ Best"), as the reference drawing has it, while the panel's table keeps the
+  app's lower-case badge. The colours of both are the app's; a test compares them with the style sheet.
+
+**Why:** that the Referee starts only after the last Move is what makes the measurement clean: nothing it finds can reach the
+Agents. It is the one claim of this step, so the picture has to show it and not only say it.
+
+**Rejected:** waking with the last move at 2.8 s (the point would arrive at a King who is awake already, without a cause); an
+event from the panel to the scene (the scene would depend on a component that a text-only page also shows, and an address or
+reduced motion would need a second way).
+
 ## 35. How Claude Code builds a ticket
 
 **Status:** decided on 2026-12-23 (#317), after an audit of the instructions Claude Code reads in this repository. The

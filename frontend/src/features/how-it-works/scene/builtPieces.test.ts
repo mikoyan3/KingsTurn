@@ -15,9 +15,12 @@ beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
 })
 
+/** When the game of step 6.0 is over, in seconds from the key press. */
+const GAME_OVER = 3.5
+
 /** The pieces, shown one view after the other as the scene does it. */
 function pictureAt(first: SceneView['step']) {
-  const pieces = new BuiltPieces(new THREE.Scene())
+  const pieces = new BuiltPieces(new THREE.Scene(), { gameOverAt: GAME_OVER })
   let view: SceneView | null = null
   function show(
     step: SceneView['step'],
@@ -178,6 +181,53 @@ describe('the pieces on the way from the pair to the Rook', () => {
     }
     expect(pieces.labelOpacityOf('rules', 3.4)).toBeCloseTo(0, 6)
     expect(pieces.labelOpacityOf('rules', 4)).toBeCloseTo(1, 6)
+  })
+})
+
+describe('the way from the Rook to the King', () => {
+  it('shows the King from 1.0 to 1.6 and is over once he has woken', () => {
+    const { pieces, show } = pictureAt('rules-recorded')
+
+    show('referee-asleep', 'travel', 0)
+
+    expect(pieces.opacityOf('referee', 1)).toBe(0)
+    expect(pieces.opacityOf('referee', 1.6)).toBeCloseTo(1, 6)
+    expect(pieces.opacityOf('rules', 4)).toBe(0)
+    // 1.2 to light up his seams, from the end of the game (design 6.7).
+    expect(pieces.ends).toBeCloseTo(4.7, 6)
+  })
+
+  it('turns the point green in the channel: it is orange up to the top of the Rook', () => {
+    const { pieces, show } = pictureAt('rules-recorded')
+    pieces.setLook(LOOKS.dark)
+    const { orange, green } = LOOKS.dark.carried
+    const colourAt = (clock: number) => {
+      pieces.draw(clock)
+      return `#${pieces.stepColour.getHexString()}`
+    }
+
+    show('referee-asleep', 'travel', 0)
+
+    for (const clock of [0, 1.3]) expect(colourAt(clock)).toBe(orange)
+    expect([orange, green]).not.toContain(colourAt(1.75))
+    expect(colourAt(2.2)).toBe(green)
+  })
+
+  it('goes from one mixed colour to the next without a jump when Previous comes on the way', () => {
+    const { pieces, show } = pictureAt('rules-recorded')
+    pieces.setLook(LOOKS.dark)
+    const colourAt = (clock: number) => {
+      pieces.draw(clock)
+      return pieces.stepColour.clone()
+    }
+    show('referee-asleep', 'travel', 0)
+    const before = colourAt(1.75)
+
+    show('position-start', 'settle', 1.75)
+
+    const after = colourAt(1.75)
+    for (const part of ['r', 'g', 'b'] as const) expect(after[part]).toBeCloseTo(before[part], 6)
+    expect(`#${colourAt(2.65).getHexString()}`).toBe(LOOKS.dark.carried.blue)
   })
 })
 

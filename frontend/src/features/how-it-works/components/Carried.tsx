@@ -10,8 +10,10 @@ import { TECHNICAL, UI } from '../words.ts'
 import { FactsTable, Folded, Message, Moves, New, Pairs, Text } from './blocks.tsx'
 import { Chips } from './Chips.tsx'
 import { classCell, moveCell, positionCells } from './judgedCells.tsx'
-import { cost, JUDGED } from './judgement.ts'
+import { JUDGED } from './judgement.ts'
 import { nth } from '@/shared/lib/nth.ts'
+import { movesToTheEnd, REVEAL_SECONDS } from '../gameEnd.ts'
+import { cost } from '../judgedMoves.ts'
 import { illegalTries, submittedCall, unreadableRequests } from '../record.ts'
 
 // Longer than a file should be: it is one switch over every step, so that the compiler checks that
@@ -357,17 +359,12 @@ function Muted({ children }: Readonly<{ children: ReactNode }>): ReactElement {
   return <p className="text-xs text-muted-foreground">{children}</p>
 }
 
-/** How long each move of the end of the game takes to appear (design 6.7, step 6.0). */
-const REVEAL_MS = 700
-
 /**
  * The end of the game, from the example's move on (design 6.7, step 6.0). With `animate` the moves
  * after it appear one after another, then the result; otherwise all are there at once (design 11.4).
  */
 function GameEnd({ animate }: Readonly<{ animate: boolean }>): ReactElement {
-  const { game, move, position } = exampleTurn
-  const from = game.moves.findIndex(({ uci }) => uci === move.uci)
-  const sans = game.moves.slice(from).map(({ san }) => san)
+  const sans = movesToTheEnd(exampleTurn)
   // The moves shown, and then the result as one more.
   const [shown, setShown] = useState(animate ? 1 : sans.length + 1)
   // Reduced motion switched on during the build-up: the rest is there at once, and stays.
@@ -376,14 +373,14 @@ function GameEnd({ animate }: Readonly<{ animate: boolean }>): ReactElement {
     if (shown > sans.length) return
     const timer = setTimeout(() => {
       setShown((count) => count + 1)
-    }, REVEAL_MS)
+    }, REVEAL_SECONDS * 1000)
     return () => {
       clearTimeout(timer)
     }
   }, [shown, sans.length])
   return (
     <>
-      <Moves moves={sans.slice(0, shown)} from={position.moveNumber} />
+      <Moves moves={sans.slice(0, shown)} from={exampleTurn.position.moveNumber} />
       {shown > sans.length && <p className="font-mono text-[12.5px]">{UI.carries.result}</p>}
     </>
   )

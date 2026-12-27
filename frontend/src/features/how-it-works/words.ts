@@ -764,6 +764,32 @@ export const SCENE_WORDS: SceneWords = {
       rows: RECORD_ROWS,
       foot: 'Also stored: every text sent and received, the time and the cost.',
     },
+    positions: {
+      title: 'Every position is checked',
+      note: 'by Stockfish 15.1, one million positions each',
+      mate: 'White mates',
+    },
+    costs: {
+      title: 'What each move cost',
+      note: 'winning chances lost, and the class of the move',
+      white: 'White',
+      black: 'Black',
+      classes: {
+        great: 'Great',
+        best: 'Best',
+        good: 'Good',
+        inaccuracy: 'Inaccuracy',
+        mistake: 'Mistake',
+        blunder: 'Blunder',
+      },
+    },
+    accuracy: {
+      title: 'Accuracy',
+      note: 'the average of each side’s moves, from 0 to 100',
+      white: 'White',
+      black: 'Black',
+      foot: 'Stored for the thesis. No player ever hears it.',
+    },
   },
   weights: {
     numbers: { title: 'Token numbers', note: 'the last 6 tokens, 8 numbers each' },

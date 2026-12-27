@@ -2,11 +2,11 @@
 // Where the channels between the pieces run (design 8.4), copied from the reference geometry
 // (docs/thesis/prototypes/how-it-works/reference/geometry.mjs): out of the top of one piece, over,
 // straight down between the two and into the gate of the next. The tube and the point follow the same
-// curve. Each piece's ticket adds the channel that leads to it.
+// curve.
 import * as THREE from 'three'
-import type { WholeId } from '../tour.ts'
+import type { Colour, WholeId } from '../tour.ts'
 import { gateDirection, PLACES } from './framings.ts'
-import { builtShape, GATE_GAP, gatePlace, SHAPES } from './profiles.ts'
+import { GATE_GAP, gatePlace, SHAPES } from './profiles.ts'
 
 export const CHANNEL_IDS = [
   'position-setup',
@@ -14,13 +14,14 @@ export const CHANNEL_IDS = [
   'model-tools',
   'tools-model',
   'tools-rules',
+  'rules-referee',
 ] as const
 export type ChannelId = (typeof CHANNEL_IDS)[number]
 
 interface ChannelWay {
   from: WholeId
   to: WholeId
-  colour: 'blue' | 'orange'
+  colour: Colour
   /** How high its top is above the higher of the two pieces; below it when negative. */
   lift: number
   /** How far outside the gate it comes down. */
@@ -42,17 +43,30 @@ export const CHANNELS: Readonly<Record<ChannelId, ChannelWay>> = {
   'model-tools': { from: 'model', to: 'tools', colour: 'orange', lift: 0.9, drop: 0.75, side: 0.9 },
   'tools-model': { from: 'tools', to: 'model', colour: 'blue', lift: -0.3, drop: 0.75, side: -0.9 },
   'tools-rules': { from: 'tools', to: 'rules', colour: 'orange', lift: 0.9, drop: 1.15, side: 0 },
+  'rules-referee': {
+    from: 'rules',
+    to: 'referee',
+    colour: 'green',
+    lift: 0.9,
+    drop: 1.1,
+    side: 0,
+  },
 }
 
-/** The channel from one piece to another, or `null` where none is built. */
+/** The channel from one piece to another, or `null` where there is none. */
 export function channelBetween(from: WholeId, to: WholeId): ChannelId | null {
   return CHANNEL_IDS.find((id) => CHANNELS[id].from === from && CHANNELS[id].to === to) ?? null
 }
 
-/** The channel by which the story first arrives at a piece, or `null` where none is built. */
+/** The channel by which the story first arrives at a piece, or `null` at the Pawn, where it begins. */
 export function channelInto(to: WholeId): ChannelId | null {
-  const from = SHAPES[to]?.entriesFrom[0]
+  const [from] = SHAPES[to].entriesFrom
   return typeof from === 'string' ? channelBetween(from, to) : null
+}
+
+/** Where a way out of a closed piece begins: at its exit, or on top of the King, who has none. */
+export function exitHeight(whole: WholeId): number {
+  return SHAPES[whole].exit?.y ?? PLACES[whole].height
 }
 
 /** Where it starts above the exit and ends outside the foot. */
@@ -71,11 +85,11 @@ export function channelCurve(id: ChannelId): THREE.CatmullRomCurve3 {
   const { from, to, lift, drop, side } = CHANNELS[id]
   const start = PLACES[from]
   const end = PLACES[to]
-  const exit = (builtShape(from).exit?.y ?? 0) + END_GAP
+  const exit = exitHeight(from) + END_GAP
   const direction = gateDirection(to, from)
   /** The place so far outside the foot, in front of the gate. */
   const outside = (distance: number) => {
-    const { x, y, z } = gatePlace(builtShape(to).foot, direction, distance - GATE_GAP)
+    const { x, y, z } = gatePlace(SHAPES[to].foot, direction, distance - GATE_GAP)
     return { x: end.x + x, y, z: end.z + z }
   }
   const down = outside(END_GAP + drop)

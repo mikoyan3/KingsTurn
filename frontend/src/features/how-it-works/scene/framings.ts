@@ -4,7 +4,7 @@
 // the direction to look from; the fit rule turns the box into a distance for the window.
 import type { Size } from '../fit.ts'
 import type { WholeId } from '../tour.ts'
-import { gapMiddle, QUEEN, SHAPES, sliceLift, type Direction } from './profiles.ts'
+import { gapMiddle, SHAPES, sliceLift, type Direction } from './profiles.ts'
 
 export interface Place {
   x: number
@@ -50,11 +50,11 @@ function atQueenGap(
   view: Omit<Framing, 'target'>,
 ): Framing {
   const place = PLACES.model
-  const middle = gapMiddle(QUEEN, gap, 1)
+  const middle = gapMiddle(SHAPES.model, gap, 1)
   return { ...view, target: { x: place.x + x, y: middle + y, z: place.z + z } }
 }
 
-/** The framings of design 10.2 that are built so far; each later ticket adds its rows. */
+/** The framings of design 10.2, but for the view of all six, which comes with its own ticket. */
 export const FRAMINGS = {
   /** A closed piece (x.0): seen a little from the left, at half its height. */
   closed(whole: WholeId): Framing {
@@ -69,9 +69,8 @@ export const FRAMINGS = {
   /** A station with a plate, in gap `gap`, counted from 0: straight at the plate's middle. */
   plate(whole: WholeId, gap: number): Framing {
     const { x, z } = PLACES[whole]
-    const shape = SHAPES[whole]
     return {
-      target: { x, y: shape === undefined ? 0 : gapMiddle(shape, gap, 1), z: z + PLATE_FRONT },
+      target: { x, y: gapMiddle(SHAPES[whole], gap, 1), z: z + PLATE_FRONT },
       box: { width: 4.07, height: 2.8 },
       azimuth: 0,
       polar: 1.5,
@@ -110,7 +109,7 @@ export const FRAMINGS = {
   inside(whole: WholeId): Framing {
     const { x, z, height } = PLACES[whole]
     const shape = SHAPES[whole]
-    const open = height + (shape === undefined ? 0 : sliceLift(shape, shape.cuts.length, 1))
+    const open = height + sliceLift(shape, shape.cuts.length, 1)
     return {
       target: { x, y: 0.5 * open, z },
       box: { width: 6.4, height: 1.1 * open },

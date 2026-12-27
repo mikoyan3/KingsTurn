@@ -1,6 +1,7 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
-// The plates of the Pawn, the Bishop, the Knight and the Rook (design 11.3 and 12.3, #300 to #304): when each comes, and how long its parts take to
-// appear in their order. How they look is judged by eye: nothing is drawn.
+// The plates of the Pawn, the Bishop, the Knight, the Rook and the King (design 11.3 and 12.3, #300 to #305):
+// when each comes, and how long its parts take to appear in their order. How they look is judged by eye:
+// nothing is drawn.
 import * as THREE from 'three'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { exampleTokens, exampleTurn } from '../facts'
@@ -8,8 +9,10 @@ import type { SceneView } from '../sceneContract.ts'
 import type { How } from '../tour.ts'
 import { SCENE_WORDS } from '../words.ts'
 import indexCss from '@/index.css?raw'
+import { MOVE_CLASSES } from '@/shared/lib/moveClasses.ts'
 import { askingParts } from './bishopPlates.ts'
 import { BOARD, LOOKS } from './colours.ts'
+import { evaluationPoints, lineUpTo } from './kingPlates.ts'
 import { requestLines } from './knightPlates.ts'
 import { litRankAt } from './pawnPlates.ts'
 import { movementOf } from './movement.ts'
@@ -232,6 +235,82 @@ describe('the board of step 5.3', () => {
   })
 })
 
+describe('the King’s plates on Next', () => {
+  // By hand as the Bishop's: the parts begin at 2.2 while the King opens and at 1.5 between two stations.
+  it.each([
+    {
+      from: 'referee-asleep',
+      to: 'referee-positions',
+      // The line begins 0.35 after the axis and takes 2.4.
+      what: 'the axis with the names, and the line from left to right',
+      at: 4.95,
+    },
+    {
+      from: 'referee-positions',
+      to: 'referee-costs',
+      what: 'thirteen moves, 0.12 apart',
+      at: 3.24,
+    },
+    {
+      from: 'referee-costs',
+      to: 'referee-accuracy',
+      // The bars grow from 0.35 for 1.2, and the foot line comes then.
+      what: 'the numbers, their growing bars and the foot line',
+      at: 3.35,
+    },
+  ] as const)('at $to show $what, one after another', ({ from, to, at }) => {
+    const { plates, show } = platesAt(from)
+
+    show(to, 'travel', 0)
+
+    expect(plates.ends).toBeCloseTo(at, 6)
+  })
+
+  it('are all three there when the reader looks inside him', () => {
+    const { plates, show } = platesAt('referee-asleep')
+
+    show('referee-asleep', 'settle', 0, 'inside')
+
+    for (const id of ['positions', 'costs', 'accuracy'] as const)
+      expect(plates.stateAt(id, 2).presence).toBeCloseTo(1, 6)
+  })
+})
+
+describe('the line of step 6.1', () => {
+  const points = evaluationPoints(exampleTurn)
+
+  it('has a point before each of the 13 moves and one at the end, across the whole axis', () => {
+    expect(points).toHaveLength(14)
+    expect(points[0]?.x).toBe(270)
+    expect(points.at(-1)?.x).toBe(1330)
+  })
+
+  // 100 px for a pawn above 0 at 470, and a mate for White at the top line, 206 (the reference drawing).
+  it.each([
+    ['1. e4, +0.36', 0, 434],
+    ['1... e5, +0.28, although the facts have it from Black’s side', 1, 442],
+    ['5... Bxd1, +1.73', 9, 297],
+    ['6. Bxf7+, White mates in 2', 10, 206],
+    ['6... Ke7, White mates in 1', 11, 206],
+    ['the end of the game, checkmate', 13, 206],
+  ])('stands before %s at its height', (_, index, y) => {
+    expect(points[index]?.y).toBeCloseTo(y, 6)
+  })
+
+  it('is drawn from left to right: half-way across it ends between two points', () => {
+    const half = lineUpTo(points, 0.5)
+
+    // Between 4. Nc3 (+0.82) and 4... g6 (+0.42).
+    expect(half).toHaveLength(8)
+    expect(half.at(-1)?.x).toBeCloseTo(800, 6)
+    expect(half.at(-1)?.y).toBeCloseTo(408, 6)
+  })
+
+  it('is whole at the end', () => {
+    expect(lineUpTo(points, 1)).toEqual(points)
+  })
+})
+
 describe('the request on its plate', () => {
   it('is what the model wrote between the tags, with the closing one the provider leaves out', () => {
     expect(requestLines(exampleTurn)).toEqual([
@@ -315,6 +394,28 @@ describe('the blue frame of the FEN plate', () => {
   ])('after %d s is on rank %s', (seconds, rank) => {
     expect(litRankAt(seconds)).toBe(rank)
   })
+})
+
+describe('a move class on a plate', () => {
+  const [lightCss = '', darkCss = ''] = indexCss.split('\n.dark {')
+
+  it.each(['great', 'best', 'good', 'inaccuracy', 'mistake', 'blunder'] as const)(
+    'has the app’s own colours in both themes: %s',
+    (moveClass) => {
+      const { colour, onColour } = MOVE_CLASSES[moveClass]
+      for (const [variable, part] of [
+        [colour, 'fill'],
+        [onColour, 'text'],
+      ] as const) {
+        const name = variable.slice('var('.length, -')'.length)
+        const line = (theme: 'dark' | 'light') =>
+          `${name}: ${LOOKS[theme].moveClasses[moveClass][part]};`
+        expect(lightCss).toContain(line('light'))
+        // The dark theme names only the colours it changes.
+        expect(darkCss.includes(`${name}:`) ? darkCss : lightCss).toContain(line('dark'))
+      }
+    },
+  )
 })
 
 describe('the board on a plate', () => {

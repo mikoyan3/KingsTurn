@@ -6,6 +6,7 @@
 // one file, a little long, because all of it is the building of one object.
 import * as THREE from 'three'
 import { nth } from '@/shared/lib/nth.ts'
+import { COLOURS, type Colour } from '../tour.ts'
 import type { Look } from './colours.ts'
 import { drawAlways } from './drawAlways.ts'
 import { between } from './motion.ts'
@@ -38,9 +39,20 @@ const CUT_GLOW = { closed: 0.2, open: 0.7 }
 /** Lathe segments in full quality (design 14.1). */
 const SEGMENTS = 180
 
+/** How strong the seams of the sleeping King are, as a share of the others' (design 9). */
+const ASLEEP = 0.15
+
 interface Entry {
   direction: Direction
-  colour: 'blue' | 'orange'
+  colour: Colour
+}
+
+/** What lights a seam up, beside its own light at rest. */
+export interface SeamLight {
+  /** The point passes it. */
+  flare: Flare | null
+  /** In the King, from asleep (0) to awake (1); `null` in a piece that never sleeps. */
+  awake: number | null
 }
 
 export interface PieceOptions {
@@ -76,8 +88,16 @@ export class Piece {
   private readonly seams: readonly Seam[]
   private readonly seamShade = new THREE.Color()
   /** The colours a seam flares in as the point passes it. */
-  private readonly flareShades = { blue: new THREE.Color(), orange: new THREE.Color() }
+  private readonly flareShades: Readonly<Record<Colour, THREE.Color>> = {
+    blue: new THREE.Color(),
+    orange: new THREE.Color(),
+    green: new THREE.Color(),
+  }
   private flareHeight = 1
+  /** The seams of the King once he is awake. */
+  private readonly awakeShade = new THREE.Color()
+  /** How visible the seams are at rest: less as the piece opens, and with the piece. */
+  private seamOpacity = 1
   private readonly entryGlows: EntryGlow[] = []
   /** How much brighter than its colour an entry gate is while the piece is closed. */
   private gateGlow = 1
@@ -214,8 +234,9 @@ export class Piece {
     }
     this.seamShade.set(look.seam.colour).multiplyScalar(look.seam.intensity)
     this.flareHeight = look.seam.flare.height
-    for (const colour of ['blue', 'orange'] as const)
+    for (const colour of COLOURS)
       this.flareShades[colour].set(look.carried[colour]).multiplyScalar(look.seam.flare.glow)
+    this.awakeShade.set(look.carried.green).multiplyScalar(look.seam.awakeGlow)
     // Each gate has the colour of its channel.
     for (const { channel, shade } of this.entryGlows) shade.set(look.carried[channel])
     this.gateGlow = look.gateGlow
@@ -257,19 +278,23 @@ export class Piece {
       material.color.copy(shade).multiplyScalar(between(this.gateGlow, 1, openness))
     for (const face of this.cutFaces)
       face.emissiveIntensity = between(CUT_GLOW.closed, CUT_GLOW.open, openness)
+    this.seamOpacity = Math.max(0, 1 - openness / SEAM_FADE) * this.opacity
     this.seams.forEach((seam, i) => {
       seam.position.y = gapMiddle(this.shape, i, openness)
-      seam.material.opacity = Math.max(0, 1 - openness / SEAM_FADE) * this.opacity
-      seam.visible = seam.material.opacity > 0
+      seam.visible = this.seamOpacity > 0
     })
   }
 
-  /** Lights the seams up as the point passes them, from the bottom up; `null` leaves one as at rest. */
-  setFlares(flares: readonly (Flare | null)[]): void {
+  /**
+   * Lights the seams, from the bottom up: as the point passes them, and as the King wakes. They are also
+   * as strong as the opening leaves them, so this comes after {@link setOpenness}.
+   */
+  setSeams(lights: readonly SeamLight[]): void {
     this.seams.forEach(({ material, scale }, i) => {
-      const flare = flares[i] ?? null
+      const { flare, awake } = nth(lights, i)
       const strength = flare?.strength ?? 0
-      material.color.copy(this.seamShade)
+      material.opacity = this.seamOpacity * (awake === null ? 1 : between(ASLEEP, 1, awake))
+      material.color.copy(this.seamShade).lerp(this.awakeShade, awake ?? 0)
       if (flare !== null)
         material.color.lerp(this.flareShades[flare.colour], Math.min(1, strength / FLARE_PURE))
       // The ring lies on its side: its own z is the height of the cut.

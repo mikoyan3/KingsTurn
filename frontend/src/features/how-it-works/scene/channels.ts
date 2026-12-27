@@ -3,7 +3,7 @@
 // through them in the direction of travel. At a closed piece the one the point came through shows, its
 // first part gone in the dark; on the way to a piece it is there whole, and so are both of the round trip.
 import * as THREE from 'three'
-import type { CardId } from '../tour.ts'
+import type { CardId, Colour } from '../tour.ts'
 import { CHANNEL_IDS, CHANNELS, channelCurve, type ChannelId } from './channelWays.ts'
 import type { Look } from './colours.ts'
 import { drawAlways } from './drawAlways.ts'
@@ -65,7 +65,7 @@ class Channel {
   readonly group = new THREE.Group()
   readonly presence = new MovingNumber(0)
   readonly wholeness = new MovingNumber(0)
-  private readonly colour: 'blue' | 'orange'
+  private readonly colour: Colour
   private readonly tube: THREE.Mesh<THREE.TubeGeometry, THREE.ShaderMaterial>
   private opacity = 0
 
@@ -129,6 +129,7 @@ export class Channels {
     'model-tools': new Channel('model-tools'),
     'tools-model': new Channel('tools-model'),
     'tools-rules': new Channel('tools-rules'),
+    'rules-referee': new Channel('rules-referee'),
   }
   /** The card a click on a channel opens in the view that shows. */
   private card: CardId = 'channel'

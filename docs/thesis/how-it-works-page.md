@@ -1130,7 +1130,11 @@ Entry gate, up inside the foot to the axis, the middle of each gap from the bott
   other case a station comes with its work done. [C, #298, research design §34.12]
 - The Queen's own animations (chips, weights, writing) keep the prototype's times: chips 1.8 from 2.0, weights 2.8 from 1.1,
   writing 3.4 from 1.3.
-- The orange of step 3.3, the blue of 4.3 and the green of 6.0 are reached between two resting places, in 0.9.
+- The orange of step 3.3, the blue of 4.3 and the green of 6.0 are reached between two resting places, in 0.9. The green
+  begins at the top of the Rook (1.3), because the point stays orange through the whole of him. [C, #305, research design §34.19]
+- On Next to step 6.0 the King wakes from 3.5 to 4.7, when "1-0, checkmate" stands under the last move (which came at 2.8) and
+  the point is at his gate. Each of his seams takes 0.6, and the next one starts 0.3 later. In every other case he is awake at
+  once, and on Previous to 5.4 he stays awake until he has faded away. [C, #305, research design §34.19]
 
 ### 11.4 Reduced motion
 
