@@ -7,6 +7,7 @@ import * as THREE from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { WHOLE_IDS } from '../tour.ts'
 import type { Look } from './colours.ts'
+import { between } from './motion.ts'
 import { setColour, setNumber, setVector } from './uniforms.ts'
 
 // Windows runs these shaders through Direct3D: `smoothstep` with reversed edges gives 0 there, and
@@ -105,6 +106,17 @@ const ENVIRONMENT_BLUR = 0.04
 
 /** The fog has its full density up to this camera distance, and thins beyond it (design 10.3). */
 const FULL_FOG_DISTANCE = 24
+
+/** How far the shadows reach to both sides of the camera's target: around one piece or two, and all six. */
+const SHADOW_REACH = { piece: 10, row: 17 }
+
+/** Where the camera is, for what turns and moves with it. */
+interface Followed {
+  target: THREE.Vector3
+  azimuth: number
+  distance: number
+  overview: number
+}
 
 export class Space {
   private readonly sky: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>
@@ -222,11 +234,8 @@ export class Space {
     this.fog.density = look.fog.density
     this.scene.environmentIntensity = look.environment
     this.key.color.set(look.key.colour)
-    this.key.intensity = look.key.intensity
     this.rimLeft.color.set(look.rimLeft.colour)
-    this.rimLeft.intensity = look.rimLeft.intensity
     this.rimRight.color.set(look.rimRight.colour)
-    this.rimRight.intensity = look.rimRight.intensity
     this.hemisphere.color.set(look.hemisphere.sky)
     this.hemisphere.groundColor.set(look.hemisphere.ground)
     this.hemisphere.intensity = look.hemisphere.intensity
@@ -247,16 +256,32 @@ export class Space {
 
   /**
    * Turns the light rig with the camera and stands it at the camera's target, so a black piece is
-   * lit the same way from every side; thins the fog with distance, so a far view stays clear.
+   * lit the same way from every side; thins the fog with distance, so a far view stays clear. On the way to
+   * the view of all six pieces (`overview` 1) its lights grow stronger, and its shadows reach the whole row.
    */
-  follow(target: THREE.Vector3, azimuth: number, distance: number): void {
+  follow({ target, azimuth, distance, overview }: Followed): void {
     this.rig.position.copy(target)
     this.rig.rotation.y = azimuth
     // The dust drifts around the piece the camera looks at.
     this.dust.position.set(target.x, 0, target.z)
     setVector(this.ground.material.uniforms.uCentre, target.x, target.z)
-    if (this.look !== null)
-      this.fog.density = this.look.fog.density * Math.min(1, FULL_FOG_DISTANCE / distance)
+    this.reachShadows(between(SHADOW_REACH.piece, SHADOW_REACH.row, overview))
+    if (this.look === null) return
+    const { fog, key, rimLeft, rimRight, overviewLight } = this.look
+    this.fog.density = fog.density * Math.min(1, FULL_FOG_DISTANCE / distance)
+    const stronger = between(1, overviewLight, overview)
+    this.key.intensity = key.intensity * stronger
+    this.rimLeft.intensity = rimLeft.intensity * stronger
+    this.rimRight.intensity = rimRight.intensity * stronger
+  }
+
+  /** Lets the key light cast shadows so far to both sides of its target. */
+  private reachShadows(reach: number): void {
+    const { camera } = this.key.shadow
+    if (camera.right === reach) return
+    camera.left = -reach
+    camera.right = reach
+    camera.updateProjectionMatrix()
   }
 
   /**
@@ -280,12 +305,11 @@ export class Space {
     this.key.castShadow = true
     this.key.shadow.mapSize.set(size, size)
     const camera = this.key.shadow.camera
-    camera.left = -10
-    camera.right = 10
     camera.top = 16
     camera.bottom = -8
     camera.near = 2
     camera.far = 50
+    this.reachShadows(SHADOW_REACH.piece)
     this.key.shadow.radius = 5
     this.key.shadow.bias = -0.0004
     this.key.shadow.normalBias = 0.02

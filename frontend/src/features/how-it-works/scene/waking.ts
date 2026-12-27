@@ -29,10 +29,16 @@ export class Waking {
   }
 
   /**
-   * On Next to him he wakes when the game is over. In every other case he is awake from the start, and
-   * he falls asleep again once he is out of sight.
+   * On Next to him he wakes when the game is over. On the way to the view of all six pieces and out of it he
+   * is in sight: if he still sleeps, he wakes there and then, so that his light does not jump. In every other
+   * case he is awake from the start, and he falls asleep again once he is out of sight.
    */
   show({ isRefereeAwake }: Resting, movement: Movement, clock: number): void {
+    if (isRefereeAwake && (movement === 'show-all' || movement === 'leave-all')) {
+      if (this.awake.at(clock) < 1)
+        this.awake.move(clock, { to: 1, delay: 0, duration: WAKING.seconds })
+      return
+    }
     // "Look inside" while he still sleeps: the panel then shows the end of the game at once, and he follows.
     if (finishesFirst(movement) || isRefereeAwake) this.finish()
     const { pieceOut } = TIMES[movement]

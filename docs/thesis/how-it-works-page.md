@@ -155,7 +155,8 @@ The page must tell the whole story without the picture. [C]
 - **What is not there:** "Look inside", "All six pieces", the settings, labels. `/how-it-works/all` becomes `/how-it-works`.
 - One line above the panel says why (`UI.textOnly` in the reference words; three texts, one per reason).
 - When a small window becomes large enough, the picture comes and shows the current step in its final state. When it
-  becomes too small, the text-only mode comes back. The step is kept both ways.
+  becomes too small, the text-only mode comes back. The step is kept both ways. From the view of all six the page goes to
+  the step the reader left, and its address with it. [C, #306]
 - Below 1024 px wide the card opens as the app's sheet instead of at the right edge.
 - From 1024 px up an open card stands at the right edge, and the panel and transport are centred in the space left of it,
   so the card never covers the words. [C, #293, research design §34.7]
@@ -229,10 +230,11 @@ switch). The theme has no pill here: it is the app's own switch in the top bar. 
   opens the piece's card. In a window narrower than 1440 px, or less wide than 3:2, a long name takes two lines: on one,
   the Rook's lay over his foot. [C, #304, research design §34.18]
 - **In the view of all six:** the same words centred under each foot, 14 px below it, at most one sixth of the window wide
-  minus 12 px, the name at `clamp(16px, 1.35vw, 21px)`. Pressing one enters that piece.
+  minus 12 px, the name at `clamp(16px, 1.35vw, 21px)`. Pressing one enters that piece. The "Runs in" lines are 12.5 px, and
+  12 px below a width of 1280 px, where the Queen's and the Knight's would touch. [C, #306, research design §34.20]
 - **Under the pair (4.4 to 4.7):** the piece and the whole under the Queen and under the Knight, in the same sizes and
   places. Pressing one opens that piece's card. In a low window a label comes closer to its foot than 14 px, so that it
-  stays above the transport. [C, #303, research design §34.17]
+  stays above the transport [C, #303, research design §34.17], and so do those of all six [C, #306].
 - **"Look inside" the Queen** also shows three small pills beside her stations (number and title), as in the prototype. The
   other pieces' plates carry their own titles. Pressing one opens its station's card. All three are fully opaque, and the
   current step's has its edge in the primary colour. [C, #298, research design §34.12]
@@ -258,13 +260,13 @@ Never more labels than these are on screen. [O: no clutter]
 | "About this part" | Opens the card of this step. |
 | "Look inside" | Opens the current piece and shows all its plates at once; again, or Esc, goes back to the step. |
 | "All six pieces" | The camera pans out to all six, closed. The panel goes, the labels under the pieces come. |
-| Clicks a piece or its label there | Goes to the first step of that piece: **the point waits at its entry gate** [O]. |
+| Clicks a piece or its label there | Goes to the first step of that piece: **the point waits at its entry gate** [O]. A click on a channel or a gate opens the card about channels, as everywhere. [C, #306] |
 | "Back to the tour", → or Esc there | Returns to the step the reader left. |
 | Reset | Step 1.0: card closed, camera straight, no opening sequence. |
 | Esc | Closes the first of these that is open: the card, "Look inside", the view of all six. |
 | Drags on the picture | Turns the camera around the piece: 0.005 rad per px sideways; up and down 0.004, limited to −0.75 and +0.45 rad. |
 | Mouse wheel on the picture | Closer or farther, 0.55 to 1.8 times the distance. With Ctrl it stays the browser's own zoom. [C, #299] |
-| Any step change | A card closes, and the dragged or zoomed camera eases back to the step's own framing. [C] The camera also straightens when the reader looks inside a piece or closes it. [C, #299] |
+| Any step change, and the way to all six or back [C, #306] | A card closes, and the dragged or zoomed camera eases back to the step's own framing. [C] The camera also straightens when the reader looks inside a piece or closes it. [C, #299] |
 | Switches the theme | The scene changes at once, in place; the step, the camera and any open card stay. |
 | Presses Next while something still moves | The running step jumps to its final state and the next one starts. Only the camera does not jump: it flies on from where it is. [C] |
 | Hides the browser tab | The scene stops drawing; it goes on when the tab is shown again. |
@@ -1023,13 +1025,14 @@ piece. No light shaft, no stars, no real shadow on the ground (all three were tr
 | On the way to the next piece | Both | The one being used, whole | None | None |
 | Steps 4.4 to 4.7 | Queen and Knight, closed | Both between them | None | Piece and whole under each foot, without the "Runs in" lines |
 | "Look inside" | The current one, open | None | All of its stations | The Queen's three small pills |
-| All six | All, closed | All six | None | Under every piece |
+| All six | All, closed | All six, whole [C, #306] | None | Under every piece |
 
 - A piece, plate or channel that is not listed is **not drawn at all**: only one or two pieces cost time in the tour, and the
   window stays calm. [C]
 - Pieces come and go by a plain opacity fade of 0.6 s, channels and plates in 0.4 s.
 - The King's seams are at 15% until the end of step 6.0, in every view. After it they are green.
 
+- Among all six pieces the point is not there: the view belongs to no step. [C, #306, research design §34.20]
 - "Look inside" in steps 4.4 to 4.7 opens the Knight, and the Queen goes. In 4.4 and 4.6 the point waits at her gate, so it
   goes and comes back with her. [C, #303, research design §34.17]
 
@@ -1125,6 +1128,12 @@ Entry gate, up inside the foot to the axis, the middle of each gap from the bott
 - Into step 5.0 the Knight's seams flare as in 4.5 to 4.7, all three in orange (6.6), and both channels of the pair go with the
   key press (0 to 0.4). Next from "Look inside" at 4.7 takes the times of "Last station → next piece", because the Knight
   has to close first. [C, #304, research design §34.18]
+- To all six: the others appear from 0 to 0.6, the channels from 1.2 to 1.6 (when the piece has closed), the labels from 2.4 to
+  3.0. The free area and the stronger light go along with the camera, so the picture does not slide on its own. From all six to a
+  step: the other pieces go from 2.0 to 2.6 and the other channels with the key press, because the piece may open where they start;
+  the point, the label or the plate is there at 2.6. A King who still sleeps when he should be awake wakes in 1.2 on the way to
+  this view or out of it, because he is in sight.
+  [C, #306, research design §34.20]
 - Eases: the film ease for opening and camera, cubic in-out for the point, linear for parts.
 - Next from "Look inside" plays the next station from its start: if it was showing, it fades out first (0 to 0.4). In every
   other case a station comes with its work done. [C, #298, research design §34.12]
@@ -1133,8 +1142,8 @@ Entry gate, up inside the foot to the axis, the middle of each gap from the bott
 - The orange of step 3.3, the blue of 4.3 and the green of 6.0 are reached between two resting places, in 0.9. The green
   begins at the top of the Rook (1.3), because the point stays orange through the whole of him. [C, #305, research design §34.19]
 - On Next to step 6.0 the King wakes from 3.5 to 4.7, when "1-0, checkmate" stands under the last move (which came at 2.8) and
-  the point is at his gate. Each of his seams takes 0.6, and the next one starts 0.3 later. In every other case he is awake at
-  once, and on Previous to 5.4 he stays awake until he has faded away. [C, #305, research design §34.19]
+  the point is at his gate. Each of his seams takes 0.6, and the next one starts 0.3 later. In every other case but one
+  he is awake at once (among all six he wakes in sight, see above), and on Previous to 5.4 he stays awake until he has faded away. [C, #305, research design §34.19]
 
 ### 11.4 Reduced motion
 

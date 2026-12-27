@@ -3,23 +3,24 @@ import { ArrowLeft, ArrowRight } from 'lucide-react'
 import type { ReactElement, ReactNode, Ref } from 'react'
 import { cn } from '@/shared/lib/utils.ts'
 import { Button } from '@/shared/ui/button.tsx'
-import { stepAt, STEPS, WHOLE_SPANS, type WholeId } from '../tour.ts'
+import { stepAt, STEPS, WHOLE_SPANS, type Mode, type WholeId } from '../tour.ts'
 import { UI, WHOLES } from '../words.ts'
 
-/** The "Look inside" button of the transport. */
-interface LookInside {
-  /** Whether the piece is opened now: the button then closes it (design 4.2). */
-  isOpen: boolean
-  onToggle: () => void
+/** What the two buttons that change the view do. */
+interface ViewButtons {
+  onInside: () => void
+  onAll: () => void
 }
 
 /**
- * The transport (design 4.2): Previous, the map, Next, then "Look inside" and Reset, with the keys
- * under the pill. "All six pieces" comes with the ticket that makes it work.
+ * The transport (design 4.2): Previous, the map, Next, then "Look inside", "All six pieces" and Reset, with
+ * the keys under the pill. In the view of all six Next leads back to the tour, and only it and Reset work.
  */
 export function Transport({
   step,
-  lookInside,
+  mode,
+  views,
+  nextRef,
   lookInsideRef,
   onPrevious,
   onNext,
@@ -27,8 +28,12 @@ export function Transport({
   onReset,
 }: Readonly<{
   step: number
-  /** `null` in the text-only layout, where there is no piece to look into (design 3.5). */
-  lookInside: LookInside | null
+  /** What the reader looks at now. */
+  mode: Mode
+  /** `null` in the text-only layout, where there is no picture to change (design 3.5). */
+  views: ViewButtons | null
+  /** The Next button, for the focus of a label or card that goes with the view of all six. */
+  nextRef: Ref<HTMLButtonElement>
   /** The "Look inside" button, for the focus of a pill that goes when the piece closes. */
   lookInsideRef: Ref<HTMLButtonElement>
   onPrevious: () => void
@@ -36,23 +41,40 @@ export function Transport({
   onWhole: (whole: WholeId) => void
   onReset: () => void
 }>): ReactElement {
+  const isAll = mode === 'all'
   return (
     <div className="flex flex-col items-center gap-1.5">
       <div className="glass-panel flex h-15 items-center gap-3 rounded-full px-3">
-        <StepButton variant="outline" atEnd={step === 0} onPress={onPrevious}>
+        <PillButton isDisabled={isAll || step === 0} onPress={onPrevious}>
           <ArrowLeft aria-hidden="true" />
           {UI.controls.previous}
-        </StepButton>
-        <PieceMap step={step} onWhole={onWhole} />
-        <StepButton variant="default" atEnd={step === STEPS.length - 1} onPress={onNext}>
-          {UI.controls.next}
-          <ArrowRight aria-hidden="true" />
-        </StepButton>
+        </PillButton>
+        <PieceMap step={step} isDisabled={isAll} onWhole={onWhole} />
+        <PillButton
+          ref={nextRef}
+          variant="default"
+          isDisabled={!isAll && step === STEPS.length - 1}
+          onPress={onNext}
+        >
+          {isAll ? (
+            UI.controls.back
+          ) : (
+            <>
+              {UI.controls.next}
+              <ArrowRight aria-hidden="true" />
+            </>
+          )}
+        </PillButton>
         <span aria-hidden="true" className="h-6 w-px bg-glass-border" />
-        {lookInside !== null && (
-          <Button ref={lookInsideRef} variant="outline" onClick={lookInside.onToggle}>
-            {lookInside.isOpen ? UI.controls.closeInside : UI.controls.lookInside}
-          </Button>
+        {views !== null && (
+          <>
+            <PillButton ref={lookInsideRef} isDisabled={isAll} onPress={views.onInside}>
+              {mode === 'inside' ? UI.controls.closeInside : UI.controls.lookInside}
+            </PillButton>
+            <PillButton isDisabled={isAll} onPress={views.onAll}>
+              {UI.controls.all}
+            </PillButton>
+          </>
         )}
         <Button variant="outline" onClick={onReset}>
           {UI.controls.reset}
@@ -64,26 +86,29 @@ export function Transport({
 }
 
 /**
- * Previous or Next. At its end of the tour it is disabled with `aria-disabled`, not `disabled`: a
- * disabled button would drop the focus to the page, and the focus stays on Next while the reader
- * steps (design 18).
+ * A button of the pill that is disabled at times. It is so with `aria-disabled`, not `disabled`: a disabled
+ * button would drop the focus to the page, and the focus stays on Next while the reader steps, and on
+ * "All six pieces" once it is pressed (design 18).
  */
-function StepButton({
-  variant,
-  atEnd,
+function PillButton({
+  ref,
+  variant = 'outline',
+  isDisabled,
   onPress,
   children,
 }: Readonly<{
-  variant: 'default' | 'outline'
-  atEnd: boolean
+  ref?: Ref<HTMLButtonElement>
+  variant?: 'default' | 'outline'
+  isDisabled: boolean
   onPress: () => void
   children: ReactNode
 }>): ReactElement {
   return (
     <Button
+      ref={ref}
       variant={variant}
-      aria-disabled={atEnd || undefined}
-      onClick={atEnd ? undefined : onPress}
+      aria-disabled={isDisabled || undefined}
+      onClick={isDisabled ? undefined : onPress}
       className="aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:active:scale-100"
     >
       {children}
@@ -98,8 +123,13 @@ function StepButton({
  */
 function PieceMap({
   step,
+  isDisabled,
   onWhole,
-}: Readonly<{ step: number; onWhole: (whole: WholeId) => void }>): ReactElement {
+}: Readonly<{
+  step: number
+  isDisabled: boolean
+  onWhole: (whole: WholeId) => void
+}>): ReactElement {
   return (
     <ul aria-label={UI.controls.map} className="flex items-center gap-1.5">
       {WHOLE_SPANS.map(({ whole, first, last }) => {
@@ -112,10 +142,11 @@ function PieceMap({
               type="button"
               aria-current={current ? 'step' : undefined}
               aria-label={UI.controls.bar(piece, name, stepAt(first).n, stepAt(last).n)}
+              aria-disabled={isDisabled || undefined}
               onClick={() => {
-                onWhole(whole)
+                if (!isDisabled) onWhole(whole)
               }}
-              className="grid size-7 place-items-center rounded-md outline-none focus-outline"
+              className="grid size-7 place-items-center rounded-md outline-none focus-outline aria-disabled:cursor-default aria-disabled:opacity-40"
             >
               <span className="block h-2 w-7 overflow-hidden rounded-full bg-glass-border">
                 <span

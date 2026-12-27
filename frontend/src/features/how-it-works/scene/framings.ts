@@ -41,20 +41,22 @@ export interface Framing {
   azimuth: number
   /** From straight above; 1.57 is level. */
   polar: number
+  /** 1 for the view of all six pieces, which has its own free area and light, else 0; between on the way. */
+  overview: number
 }
 
 /** A framing whose target is given from the Queen's axis and the middle of one of her open gaps. */
 function atQueenGap(
   gap: number,
   { x, y, z }: Framing['target'],
-  view: Omit<Framing, 'target'>,
+  view: Omit<Framing, 'target' | 'overview'>,
 ): Framing {
   const place = PLACES.model
   const middle = gapMiddle(SHAPES.model, gap, 1)
-  return { ...view, target: { x: place.x + x, y: middle + y, z: place.z + z } }
+  return { ...view, overview: 0, target: { x: place.x + x, y: middle + y, z: place.z + z } }
 }
 
-/** The framings of design 10.2, but for the view of all six, which comes with its own ticket. */
+/** The framings of design 10.2. */
 export const FRAMINGS = {
   /** A closed piece (x.0): seen a little from the left, at half its height. */
   closed(whole: WholeId): Framing {
@@ -64,6 +66,7 @@ export const FRAMINGS = {
       box: { width: 5, height: 1.4 * height },
       azimuth: -0.5,
       polar: 1.6,
+      overview: 0,
     }
   },
   /** A station with a plate, in gap `gap`, counted from 0: straight at the plate's middle. */
@@ -74,6 +77,7 @@ export const FRAMINGS = {
       box: { width: 4.07, height: 2.8 },
       azimuth: 0,
       polar: 1.5,
+      overview: 0,
     }
   },
   /** Step 3.1: the ribbon of the turn message's tokens, in the Queen's first gap. */
@@ -103,6 +107,17 @@ export const FRAMINGS = {
       box: { width: 9.6, height: 8.6 },
       azimuth: 0,
       polar: 1.48,
+      overview: 0,
+    }
+  },
+  /** All six pieces side by side, seen a little from above. */
+  all(): Framing {
+    return {
+      target: { x: 0, y: 3.2, z: 0.9 },
+      box: { width: 31.4, height: 9.4 },
+      azimuth: 0,
+      polar: 1.42,
+      overview: 1,
     }
   },
   /** "Look inside": the whole opened piece, seen a little from above. */
@@ -115,6 +130,7 @@ export const FRAMINGS = {
       box: { width: 6.4, height: 1.1 * open },
       azimuth: -0.38,
       polar: 1.36,
+      overview: 0,
     }
   },
 } as const satisfies Readonly<Record<string, (whole: WholeId, gap: number) => Framing>>

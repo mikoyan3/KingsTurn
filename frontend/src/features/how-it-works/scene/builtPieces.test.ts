@@ -4,7 +4,7 @@
 import * as THREE from 'three'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SceneView } from '../sceneContract.ts'
-import type { How } from '../tour.ts'
+import { WHOLE_IDS, type How } from '../tour.ts'
 import { BuiltPieces } from './builtPieces.ts'
 import { LOOKS } from './colours.ts'
 import { movementOf } from './movement.ts'
@@ -181,6 +181,57 @@ describe('the pieces on the way from the pair to the Rook', () => {
     }
     expect(pieces.labelOpacityOf('rules', 3.4)).toBeCloseTo(0, 6)
     expect(pieces.labelOpacityOf('rules', 4)).toBeCloseTo(1, 6)
+  })
+})
+
+describe('the view of all six pieces', () => {
+  it('shows them all closed, each with its label', () => {
+    const { pieces, show } = pictureAt('model-weights')
+
+    show('model-weights', 'jump', 0, 'all')
+
+    for (const whole of WHOLE_IDS) {
+      expect(pieces.opacityOf(whole, 0)).toBe(1)
+      expect(pieces.opennessOf(whole, 0)).toBe(0)
+      expect(pieces.labelOpacityOf(whole, 0)).toBe(1)
+    }
+  })
+
+  it('closes the piece by 1.6 while the others appear in 0.6, and its labels come at the end', () => {
+    const { pieces, show } = pictureAt('model-weights')
+
+    show('model-weights', 'settle', 0, 'all')
+
+    expect(pieces.opennessOf('model', 1.5)).toBeGreaterThan(0)
+    expect(pieces.opennessOf('model', 1.6)).toBe(0)
+    expect(pieces.opacityOf('position', 0.3)).toBeCloseTo(0.5, 6)
+    expect(pieces.opacityOf('position', 0.6)).toBeCloseTo(1, 6)
+    for (const whole of WHOLE_IDS) {
+      expect(pieces.labelOpacityOf(whole, 2.4)).toBeCloseTo(0, 6)
+      expect(pieces.labelOpacityOf(whole, 3)).toBeCloseTo(1, 6)
+    }
+  })
+
+  it('leaves the entered piece alone: the others go in the last 0.6 of the camera’s 2.6', () => {
+    const { pieces, show } = pictureAt('model-weights')
+    show('model-weights', 'jump', 0, 'all')
+
+    show('rules-arrive', 'settle', 0)
+
+    for (const whole of WHOLE_IDS) expect(pieces.opacityOf(whole, 2)).toBeCloseTo(1, 6)
+    for (const whole of WHOLE_IDS)
+      expect(pieces.opacityOf(whole, 2.6)).toBeCloseTo(whole === 'rules' ? 1 : 0, 6)
+    // The page swaps the labels under the feet for the one beside the piece, which comes at the end.
+    for (const whole of WHOLE_IDS) expect(pieces.labelOpacityOf(whole, 0)).toBe(0)
+    expect(pieces.labelOpacityOf('rules', 2.6)).toBeCloseTo(1, 6)
+  })
+
+  it('swaps the labels under the pair for its own', () => {
+    const { pieces, show } = pictureAt('tools-answer')
+
+    show('tools-answer', 'settle', 0, 'all')
+
+    for (const whole of ['model', 'tools'] as const) expect(pieces.labelOpacityOf(whole, 0)).toBe(0)
   })
 })
 

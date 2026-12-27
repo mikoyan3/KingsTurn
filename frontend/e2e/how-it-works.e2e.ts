@@ -178,6 +178,9 @@ for (const theme of ['dark', 'light'] as const) {
 
 // The closed Queen (design 4.5, 8, 10.1, 13, #297).
 
+/** The closest a label comes to the window's edge, in CSS pixels (design 4.5). */
+const LABEL_MARGIN = 18
+
 const QUEEN_LABEL = 'Queen The model Runs in Microsoft Foundry, deployment gpt-4.1-mini'
 
 /**
@@ -226,7 +229,7 @@ test('the Queen’s label stands beside her inside the window and opens her card
   if (box === null) throw new Error('The label has no box')
   // Right of the Queen in the free area, never closer than 18px to the window's edge (design 4.5).
   expect(box.x).toBeGreaterThan(944)
-  expect(box.x + box.width).toBeLessThanOrEqual(1440 - 18 + 1)
+  expect(box.x + box.width).toBeLessThanOrEqual(1440 - LABEL_MARGIN + 1)
   expect(box.y).toBeGreaterThan(72)
   expect(box.y + box.height).toBeLessThan(782)
 
@@ -322,7 +325,7 @@ for (const { width, height, footEnds } of [
     const box = await label.boundingBox()
     if (box === null) throw new Error('The label has no box')
     expect(box.x).toBeGreaterThan(footEnds)
-    expect(box.x + box.width).toBeLessThanOrEqual(width - 18 + 1)
+    expect(box.x + box.width).toBeLessThanOrEqual(width - LABEL_MARGIN + 1)
   })
 }
 
@@ -466,7 +469,7 @@ for (const { width, height } of [
     for (const pill of await pills.all()) {
       const box = await pill.boundingBox()
       if (box === null) throw new Error('A pill has no box')
-      expect(box.x + box.width).toBeLessThanOrEqual(width - 18 + 1)
+      expect(box.x + box.width).toBeLessThanOrEqual(width - LABEL_MARGIN + 1)
       expect(box.y).toBeGreaterThan(72)
       expect(box.y + box.height).toBeLessThan(height - 118)
     }
@@ -743,6 +746,98 @@ test('"Look inside" at the pair opens the Knight and goes back to the pair', asy
   await expect(page.getByRole('button', { name: 'Look inside' })).toBeVisible()
   await restsAt(page, '4.4')
   await expect(queen).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+// All six pieces (design 4.2, 4.5, 5, 9, 10.2, #306).
+
+/** Waits until the page shows all six pieces and their picture rests. */
+async function restsAtAllSix(page: Page): Promise<void> {
+  await expect(page.getByRole('button', { name: 'Back to the tour' })).toBeVisible()
+  await expect(pictureOf(page)).toHaveAttribute('data-picture', 'still')
+}
+
+const SIX_LABELS = [
+  /^Pawn The/,
+  /^Bishop The/,
+  /^Queen The/,
+  /^Knight The/,
+  /^Rook The/,
+  /^King The/,
+]
+
+for (const { width, height } of [{ width: 1440, height: 900 }, SMALLEST]) {
+  test(`the six labels overlap neither each other nor the transport at ${String(width)} × ${String(height)}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height })
+    await page.goto('/how-it-works/all')
+    await restsAtAllSix(page)
+    const transport = await page.getByRole('button', { name: 'Reset' }).locator('..').boundingBox()
+    if (transport === null) throw new Error('The transport has no box')
+
+    let end = 0
+    for (const name of SIX_LABELS) {
+      const label = page.getByRole('button', { name })
+      await expect(label).toBeVisible()
+      const box = await label.boundingBox()
+      if (box === null) throw new Error('A label has no box')
+      expect(box.x).toBeGreaterThanOrEqual(end)
+      expect(box.y + box.height).toBeLessThanOrEqual(transport.y)
+      end = box.x + box.width
+    }
+    expect(end).toBeLessThanOrEqual(width - LABEL_MARGIN + 1)
+  })
+}
+
+test('a press on a label enters its piece, and "Back to the tour" returns to the step', async ({
+  page,
+}) => {
+  test.slow()
+  const errors = errorsOf(page)
+  await page.setViewportSize(SMALLEST)
+  await page.goto('/how-it-works/setup-asking')
+  await restsAt(page, '2.2')
+
+  await page.getByRole('button', { name: 'All six pieces' }).click()
+  await restsAtAllSix(page)
+  await page.getByRole('button', { name: 'Back to the tour' }).click()
+  await restsAt(page, '2.2')
+
+  await page.getByRole('button', { name: 'All six pieces' }).click()
+  await restsAtAllSix(page)
+  await page.getByRole('button', { name: /^Rook The/ }).click()
+  await restsAt(page, '5.0')
+  expect(errors).toEqual([])
+})
+
+/** Opens all six pieces at 1440 × 900 with reduced motion, and waits for their picture. */
+async function openAllSixStill(page: Page): Promise<void> {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/how-it-works/all')
+  await restsAtAllSix(page)
+}
+
+test('a click on a piece among all six enters it', async ({ page }) => {
+  const errors = errorsOf(page)
+  await openAllSixStill(page)
+
+  // The Knight's head.
+  await page.mouse.click(840, 470)
+
+  await restsAt(page, '4.0')
+  expect(errors).toEqual([])
+})
+
+test('a click on a channel among all six opens its card', async ({ page }) => {
+  const errors = errorsOf(page)
+  await openAllSixStill(page)
+
+  // The top of the green channel, between the Rook and the King.
+  await page.mouse.click(1138, 271)
+
+  await expect(page.getByRole('dialog', { name: 'A channel' })).toBeVisible()
   expect(errors).toEqual([])
 })
 

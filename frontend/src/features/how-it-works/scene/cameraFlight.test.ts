@@ -170,6 +170,46 @@ describe('the camera on "Look inside"', () => {
   })
 })
 
+describe('the camera and the view of all six pieces', () => {
+  /** Where the camera of "All six" looks: the middle of the row (design 10.2). */
+  const MIDDLE = new THREE.Vector3(0, 3.2, 0.9)
+  /** By hand from design 10.1: 40px left and right, 150 above and 130 below at 1440 × 900. */
+  const MIDDLE_OF_THE_WINDOW = { x: 720, y: 460 }
+
+  it('draws the middle of the row in the middle of the window, by 3.0', () => {
+    const flight = restingAt('model')
+
+    flight.flyTo(FRAMINGS.all(), 'show-all', 0)
+
+    expect(flight.ends).toBe(3)
+    const seen = seenAt(flight, MIDDLE, 3)
+    expect(seen.x).toBeCloseTo(MIDDLE_OF_THE_WINDOW.x, 3)
+    expect(seen.y).toBeCloseTo(MIDDLE_OF_THE_WINDOW.y, 3)
+  })
+
+  it('comes to an entered piece by 2.6', () => {
+    const flight = new CameraFlight(FRAMINGS.all())
+
+    flight.flyTo(FRAMINGS.closed('rules'), 'leave-all', 0)
+
+    expect(flight.ends).toBeCloseTo(2.6, 6)
+    expect(positionAt(flight, 2.6).distanceTo(positionAt(restingAt('rules'), 0))).toBeCloseTo(0, 6)
+  })
+
+  it('turns back on the way without a jump in the picture', () => {
+    const flight = restingAt('model')
+    positionAt(flight, 0)
+    flight.flyTo(FRAMINGS.all(), 'show-all', 0)
+    const before = seenAt(flight, MIDDLE, 1.4)
+
+    flight.flyTo(FRAMINGS.closed('model'), 'leave-all', 1.4)
+
+    const after = seenAt(flight, MIDDLE, 1.4)
+    expect(after.x).toBeCloseTo(before.x, 3)
+    expect(after.y).toBeCloseTo(before.y, 3)
+  })
+})
+
 describe('the camera when motion is reduced during a flight', () => {
   it('is at its destination at once', () => {
     const flight = onItsWay()

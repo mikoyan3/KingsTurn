@@ -9,9 +9,9 @@
 // on the picture (`touch.ts`) each have a module of their own. What is left stays one file, because all of it reads
 // and changes the same clock.
 import * as THREE from 'three'
-import { FIELD_OF_VIEW, type Size } from '../fit.ts'
+import { betweenInsets, FIELD_OF_VIEW, type Size } from '../fit.ts'
 import { gameOverSeconds } from '../gameEnd.ts'
-import type { CardId } from '../tour.ts'
+import { WHOLE_IDS, cardOfWhole, type CardId } from '../tour.ts'
 import {
   SceneUnsupportedError,
   type CreateScene,
@@ -27,7 +27,7 @@ import { LOOKS } from './colours.ts'
 import { Film } from './film.ts'
 import { Labels } from './labels.ts'
 import { LightPoint } from './lightPoint.ts'
-import { between, ends, filmEase, progress, type Tween } from './motion.ts'
+import { ends, filmEase, progress, type Tween } from './motion.ts'
 import { movementOf } from './movement.ts'
 import { partAt } from './picking.ts'
 import { Plates } from './plates.ts'
@@ -163,7 +163,10 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
         dirty = true
       },
       pick: (card) => {
-        on.pick(card)
+        // Among all six a piece is entered instead of explained (design 5).
+        const whole = WHOLE_IDS.find((id) => cardOfWhole(id) === card)
+        if (heading?.mode === 'all' && whole !== undefined) on.enter(whole)
+        else on.pick(card)
       },
       hover: (card, x, y) => {
         on.hover(card, x, y)
@@ -196,14 +199,7 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
 
   /** The free area at this moment: it eases over as a card opens or closes. */
   function insetsAt(seconds: number): Insets {
-    const t = filmEase(progress(insets, seconds))
-    const { from, to } = insets
-    return {
-      left: between(from.left, to.left, t),
-      right: between(from.right, to.right, t),
-      top: between(from.top, to.top, t),
-      bottom: between(from.bottom, to.bottom, t),
-    }
+    return betweenInsets(insets.from, insets.to, filmEase(progress(insets, seconds)))
   }
 
   /** Whether anything is still on its way at `seconds`. */
@@ -223,7 +219,6 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
 
   /** Draws the picture as it is at this moment. */
   function draw(): void {
-    const freeArea = insetsAt(clock)
     space.setPieces(pieces.draw(clock))
     channels.draw(clock, { reducedMotion })
     const queenOpenness = pieces.opennessOf('model', clock)
@@ -236,11 +231,11 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
       clock,
       reducedMotion,
     })
-    const pose = flight.place(camera, { size, free: freeArea, clock, reducedMotion })
-    space.follow(pose.target, pose.azimuth, pose.distance)
+    const pose = flight.place(camera, { size, free: insetsAt(clock), clock, reducedMotion })
+    space.follow(pose)
     labels.place(
       camera,
-      { size, free: freeArea },
+      { size, free: pose.free },
       {
         opacityOf: (whole) => pieces.opacityOf(whole, clock),
         labelOpacityOf: (whole) => pieces.labelOpacityOf(whole, clock),

@@ -11,8 +11,9 @@ import {
   type Step,
   type StepId,
   type WholeId,
+  WHOLE_IDS,
 } from '../tour.ts'
-import { channelInto, CHANNELS, type ChannelId } from './channelWays.ts'
+import { CHANNEL_IDS, channelInto, CHANNELS, type ChannelId } from './channelWays.ts'
 import { FRAMINGS, PLACES, type Framing } from './framings.ts'
 import { SHAPES, type Direction } from './profiles.ts'
 import { gapOf, STATIONS_OF } from './stations.ts'
@@ -27,25 +28,28 @@ export interface PointPlace {
   entry: WholeId | Direction
 }
 
+/**
+ * How many pieces the view is about: the step's, the pair of the round trip, or all six. With more than one the
+ * channels are whole and the labels stand under the feet (design 4.5, 9).
+ */
+export type Shot = 'piece' | 'pair' | 'all'
+
 export interface Resting {
   /** The piece the step belongs to. */
   whole: WholeId
-  /** The pieces that are drawn: this one, or the pair of the round trip. */
+  /** The pieces that are drawn: this one, the pair of the round trip, or all six. */
   pieces: readonly WholeId[]
-  /** Whether the piece's slices stand apart. The pair is always closed. */
+  /** Whether the piece's slices stand apart. The pair and all six are always closed. */
   open: boolean
   framing: Framing
   /** What the camera's height goes to first on the way here through the channel, or `null` for nothing. */
   over: Framing | null
   /** The channel the point comes through on Next to this step, or `null` when it stays in its piece. */
   through: ChannelId | null
-  /** The channels that show: at a closed piece the one the point came through, at the pair both (design 9). */
+  /** The channels that show: at a closed piece the one the point came through, else all between the pieces (design 9). */
   channels: readonly ChannelId[]
-  /**
-   * Whether this step is part of the round trip (design 4.5, 7.2, 9): its channels are whole and open
-   * the card "loop", and its labels stand under the feet.
-   */
-  roundTrip: boolean
+  /** At a step of the round trip it is the pair, also while the reader looks inside the Knight. */
+  shot: Shot
   /** The stations whose work shows in its gaps. */
   stations: readonly StationId[]
   /** Whether the hollow chip of the stop sequence stands at the end of the answer (step 3.4). */
@@ -55,7 +59,7 @@ export interface Resting {
   /** Whether the game is over, so that the King is awake: at rest from step 6.0 on (design 9). */
   isRefereeAwake: boolean
   /**
-   * Where the point is; `null` where its piece is not drawn. "Look inside" leaves it in its place, but
+   * Where the point is; `null` where its piece is not drawn, and in the view of all six. "Look inside" leaves it in its place, but
    * at the Queen's gate it goes with her while the reader looks inside the Knight.
    */
   point: PointPlace | null
@@ -90,13 +94,14 @@ const AT_STATIONS: Partial<
 
 export function restingOf({ step: id, mode }: SceneView): Resting {
   const step = stepAt(stepIndex(id) ?? 0)
+  if (mode === 'all') return allSix(step)
   const { whole, colour } = step
   const inside = mode === 'inside'
-  const roundTrip = isRoundTrip(step)
+  const isPair = isRoundTrip(step)
   const at = AT_STATIONS[id]
   const isClosed = !inside && at === undefined
   const through = at === undefined ? throughOf(step) : null
-  const pieces = roundTrip && !inside ? ROUND_TRIP_PIECES : [whole]
+  const pieces = isPair && !inside ? ROUND_TRIP_PIECES : [whole]
   const point = pointPlaceOf(step, through)
   return {
     whole,
@@ -105,12 +110,36 @@ export function restingOf({ step: id, mode }: SceneView): Resting {
     ...framingOf(step, { inside }),
     through,
     channels: isClosed ? channelsOf(step) : [],
-    roundTrip,
+    shot: isPair ? 'pair' : 'piece',
     stations: inside ? STATIONS_OF[whole] : at === undefined ? [] : [at.station],
     stopped: id === 'model-request',
     colour,
-    isRefereeAwake: whole === 'referee',
+    isRefereeAwake: isAwakeAt(whole),
     point: pieces.includes(point.whole) ? point : null,
+  }
+}
+
+/** Whether the King is awake at rest: the game is over in every one of his steps. */
+function isAwakeAt(whole: WholeId): boolean {
+  return whole === 'referee'
+}
+
+/** The view of all six pieces from a step: all closed, with all their channels, and no point (design 9). */
+function allSix({ whole, colour }: Step): Resting {
+  return {
+    whole,
+    pieces: WHOLE_IDS,
+    open: false,
+    framing: FRAMINGS.all(),
+    over: null,
+    through: null,
+    channels: CHANNEL_IDS,
+    shot: 'all',
+    stations: [],
+    stopped: false,
+    colour,
+    isRefereeAwake: isAwakeAt(whole),
+    point: null,
   }
 }
 

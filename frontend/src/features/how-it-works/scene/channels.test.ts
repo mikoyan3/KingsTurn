@@ -145,6 +145,37 @@ describe('the channels at rest', () => {
   })
 })
 
+describe('the channels among all six pieces', () => {
+  it('all show, whole, and open the card "channel"', () => {
+    const { channels, show } = channelsAt('tools-answer')
+
+    show('tools-answer', 'jump', 0, 'all')
+
+    for (const id of CHANNEL_IDS)
+      expect(channels.stateAt(id, 0)).toEqual({ presence: 1, wholeness: 1 })
+    expect(new Set(channels.parts.map(([, card]) => card))).toEqual(new Set(['channel']))
+  })
+
+  it('wait until the piece has closed as good as wholly', () => {
+    const { channels, show } = channelsAt('model-weights')
+
+    show('model-weights', 'settle', 0, 'all')
+
+    expect(shownAt(channels, 1.2)).toEqual([])
+    expect(shownAt(channels, 1.6)).toEqual([...CHANNEL_IDS])
+  })
+
+  it('leave only the one into the entered piece, its first part gone', () => {
+    const { channels, show } = channelsAt('model-weights')
+    show('model-weights', 'jump', 0, 'all')
+
+    show('model-arrive', 'settle', 0)
+
+    expect(shownAt(channels, 2.6)).toEqual(['setup-model'])
+    expect(channels.stateAt('setup-model', 2.6).wholeness).toBeCloseTo(0, 6)
+  })
+})
+
 describe('the channel on the way to the next piece', () => {
   it('is there whole while the point is in it, and its first part fades away at the end', () => {
     const { channels, show } = channelsAt('setup-prompt')

@@ -24,6 +24,8 @@ export interface Look {
   key: { colour: string; intensity: number }
   rimLeft: { colour: string; intensity: number }
   rimRight: { colour: string; intensity: number }
+  /** How much stronger the key light and both rims are in the view of all six pieces. */
+  overviewLight: number
   /** Light from all sides: the environment, and the sky/ground light. */
   environment: number
   hemisphere: { sky: string; ground: string; intensity: number }
@@ -145,6 +147,7 @@ export const LOOKS: Readonly<Record<Theme, Look>> = {
     key: { colour: '#fff3e6', intensity: 2.8 },
     rimLeft: { colour: '#7d95ff', intensity: 3.4 },
     rimRight: { colour: '#ff9450', intensity: 2.6 },
+    overviewLight: 1.7,
     environment: 0.12,
     hemisphere: { sky: '#232a52', ground: '#07080d', intensity: 0.18 },
     ground: { colour: '#161a3a', opacity: 0.5, pool: 0.35, shadow: 0.6 },
@@ -203,6 +206,7 @@ export const LOOKS: Readonly<Record<Theme, Look>> = {
     key: { colour: '#ffffff', intensity: 2.5 },
     rimLeft: { colour: '#dfe5ff', intensity: 2.2 },
     rimRight: { colour: '#ffe2cc', intensity: 1.8 },
+    overviewLight: 1.2,
     environment: 0.3,
     hemisphere: { sky: '#ffffff', ground: '#b9b4aa', intensity: 0.4 },
     ground: { colour: '#e7e5df', opacity: 0.75, pool: 0, shadow: 0.55 },

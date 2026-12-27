@@ -2,9 +2,13 @@
 // The one thing the page's tests replace (design 19.1): the scene's factory, by a fake that records
 // what the page asks of it and can call back. A test file that uses it mocks `./loadScene.ts` itself,
 // because Vitest hoists `vi.mock` per file.
-import { vi, type Mock } from 'vitest'
+import { waitFor } from '@testing-library/react'
+import userEvent, { type UserEvent } from '@testing-library/user-event'
+import { expect, vi, type Mock } from 'vitest'
+import { setPrefersReducedMotion, setWindowSize } from '@/test/matchMedia.ts'
 import { loadScene } from './loadScene.ts'
 import type { CreateScene, HowItWorksScene, SceneOptions } from './sceneContract.ts'
+import { renderAt } from './testHelpers.tsx'
 
 /** A window large enough for the picture (design 3.5). */
 export const LARGE = { width: 1440, height: 900 }
@@ -46,4 +50,28 @@ export function fakeFactory(): {
     return last
   }
   return { create, scenes, latest }
+}
+
+/** The page at `path` in a large window, with a fake scene, and motion unless `reduced`. */
+export async function openWithScene(
+  path: string,
+  { reduced = false } = {},
+): Promise<MadeScene & { user: UserEvent }> {
+  setPrefersReducedMotion(reduced)
+  setWindowSize(LARGE.width, LARGE.height)
+  const fake = fakeFactory()
+  const user = userEvent.setup()
+  renderAt(path)
+  await waitFor(() => {
+    expect(fake.create).toHaveBeenCalledTimes(1)
+  })
+  return { user, ...fake.latest() }
+}
+
+/** The view the scene was last asked for, and how to get there: `[step id, mode, how]`. */
+export function lastShown(scene: FakeScene): string[] {
+  const last = scene.show.mock.lastCall
+  if (last === undefined) throw new Error('The scene was asked for nothing')
+  const [view, how] = last
+  return [view.step, view.mode, how]
 }

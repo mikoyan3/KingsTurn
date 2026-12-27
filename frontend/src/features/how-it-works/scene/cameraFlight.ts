@@ -3,7 +3,7 @@
 // pose that puts on the three.js camera. It stays one file, a little long, because the flight, what is
 // left of the one before it and the reader's own turns add up to one pose.
 import * as THREE from 'three'
-import { fit, type Size } from '../fit.ts'
+import { areaOf, fit, type Size } from '../fit.ts'
 import type { Insets } from '../sceneContract.ts'
 import type { Framing } from './framings.ts'
 import {
@@ -28,19 +28,23 @@ const DRAG = { azimuth: 0.005, polar: 0.004, lowest: -0.75, highest: 0.45 }
 /** How much each CSS pixel of the wheel changes the distance, and the limits of it (design 5). */
 const WHEEL = { perPixel: 0.0012, closest: 0.55, farthest: 1.8 }
 
-/** Where the camera is: what it looks at, from which direction, and how far away. */
+/**
+ * Where the camera is: what it looks at, from which direction, how far away, and how far it is on the way to the
+ * view of all six pieces.
+ */
 interface Pose {
   target: THREE.Vector3
   azimuth: number
   polar: number
   distance: number
+  overview: number
 }
 
 /** What the camera's place depends on besides its path. */
 interface Moment {
   /** The window, in CSS pixels. */
   size: Size
-  /** The free area of it (design 10.1). */
+  /** The free area the page leaves of it (design 10.1). */
   free: Insets
   /** Seconds of the scene's clock. */
   clock: number
@@ -67,7 +71,8 @@ function poseOf(framing: Framing, size: Size, free: Insets): Pose {
     target: new THREE.Vector3(x, y, z),
     azimuth: framing.azimuth,
     polar: framing.polar,
-    distance: fit(size, free, framing.box).distance,
+    distance: fit(size, areaOf(framing.overview, free), framing.box).distance,
+    overview: framing.overview,
   }
 }
 
@@ -222,8 +227,11 @@ export class CameraFlight {
     this.flight = null
   }
 
-  /** Puts `camera` where the path is at this moment, and says where that is. */
-  place(camera: THREE.PerspectiveCamera, { size, free, clock, reducedMotion }: Moment): Pose {
+  /** Puts `camera` where the path is at this moment, and says where that is and which area is free there. */
+  place(
+    camera: THREE.PerspectiveCamera,
+    { size, free, clock, reducedMotion }: Moment,
+  ): Pose & { free: Insets } {
     this.view = { size, free }
     const pose = this.poseAt(clock, size, free)
     // At rest it drifts a little around and up and down, unless motion is reduced (design 10.3).
@@ -236,7 +244,7 @@ export class CameraFlight {
       pose.polar +
       this.turned.polar.at(clock) +
       drift * DRIFT.polar * Math.sin((clock * Math.PI * 2) / DRIFT.polarSeconds)
-    const { target } = pose
+    const { target, overview } = pose
     const distance = pose.distance * this.turned.distance.at(clock)
     camera.position.set(
       target.x + distance * Math.sin(polar) * Math.sin(azimuth),
@@ -247,7 +255,8 @@ export class CameraFlight {
     // The target is drawn in the middle of the free area: a shifted projection, not a turned
     // camera (design 10.1).
     // The middle of the free area depends on the free area only, not on the framing's box.
-    const { centre } = fit(size, free, this.current.box)
+    const area = areaOf(overview, free)
+    const { centre } = fit(size, area, this.current.box)
     camera.aspect = size.width / size.height
     camera.setViewOffset(
       size.width,
@@ -258,7 +267,7 @@ export class CameraFlight {
       size.height,
     )
     camera.updateMatrixWorld()
-    return { target, azimuth, polar, distance }
+    return { target, azimuth, polar, distance, overview, free: area }
   }
 
   /** Every change of view brings the camera back to the path as it moves (design 5). */
@@ -292,6 +301,7 @@ export class CameraFlight {
       azimuth: from.azimuth + shortestTurn(from.azimuth, to.azimuth) * eased,
       polar: between(from.polar, to.polar, eased),
       distance: between(before.distance, after.distance, height.eased) + rise,
+      overview: between(from.overview, to.overview, eased),
     }
   }
 
@@ -320,6 +330,7 @@ export class CameraFlight {
       },
       azimuth: from.azimuth + shortestTurn(from.azimuth, to.azimuth) * eased,
       polar: between(from.polar, to.polar, eased),
+      overview: between(from.overview, to.overview, eased),
     }
   }
 }

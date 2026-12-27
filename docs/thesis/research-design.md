@@ -2794,6 +2794,37 @@ Agents. It is the one claim of this step, so the picture has to show it and not 
 event from the panel to the scene (the scene would depend on a component that a text-only page also shows, and an address or
 reduced motion would need a second way).
 
+### 34.20 All six pieces, a view that belongs to no step
+
+**Status:** decided on 2026-12-27 while building the view (#306). Design 4.5, 9 and 11.3 of
+[`how-it-works-page.md`](how-it-works-page.md) point here.
+
+**Question:** the tour shows one piece at a time, so a reader can lose the whole. "All six pieces" gives it back from any step.
+What does the picture show there, and how does it come and go without losing the reader?
+
+**Decision:**
+
+- **The point is not there.** It says "here is the text now", and this view is about the parts, not about a moment. It appears
+  when a piece is entered, at its gate, so the reader sees where the story goes on.
+- **Free area and light belong to the camera's framing.** The view has no panel, so the picture may use the whole window, and
+  its lights are stronger. Both change in step with the flight. If the page sent the new area by itself, the picture would
+  slide sideways in half a second while the camera was still on its way.
+- **The shadows reach the whole row.** They were made for one or two pieces; the Pawn and the King would have stood outside them
+  and looked flatter than the others.
+- **A sleeping King wakes in sight.** Entered from here, or left at step 6.0 before the game was over, he takes 1.2 s. Design 6.7 has him awake at once on every way but Next, because until now he was out of
+  sight before. Here he stands in the picture asleep, and his light would jump.
+- **A click on a channel opens its card,** as in every other view, and only pieces and labels enter. The card lies over the
+  picture, which stays where it is.
+- **Next leads back.** It keeps its place and its key and reads "Back to the tour", so the focus never moves. What does
+  nothing here is disabled and keeps the focus too.
+
+**Why:** the six wholes and the ways between them are the answer to "what is around the model?", which is the harness of this
+thesis in one picture.
+
+**Rejected:** the point at the piece of the step the reader left (a light at one piece of six reads as a choice made for the
+reader); the free area sent by the page for this view (see above); staying in this view when the window becomes too small and
+showing it again later (the text-only page has no such view, so its address would name something that is not on the screen).
+
 ## 35. How Claude Code builds a ticket
 
 **Status:** decided on 2026-12-23 (#317), after an audit of the instructions Claude Code reads in this repository. The
