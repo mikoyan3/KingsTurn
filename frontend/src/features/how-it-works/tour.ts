@@ -102,7 +102,7 @@ export function cardOfWhole(whole: WholeId): CardId {
 
 /**
  * How the picture should reach the step (design 17.1, 17.2): `travel` for Next, `settle` for
- * Previous and the map, `jump` for an address. Part of the tour's state by design 17.1; the scene
+ * Previous, the map and every change of view, `jump` for an address and Reset. Part of the tour's state by design 17.1; the scene
  * is its reader.
  */
 export type How = 'travel' | 'settle' | 'jump'
@@ -114,7 +114,7 @@ export type Mode = 'step' | 'inside' | 'all'
 export type Address = StepId | 'all'
 
 /** The first step: the page's own address, and what an unknown one becomes (design 3.1). */
-const FIRST_STEP: StepId = 'position-start'
+export const FIRST_STEP: StepId = 'position-start'
 
 /** What the last part of the page's address names. */
 export function addressNamed(id: string | undefined): Address {

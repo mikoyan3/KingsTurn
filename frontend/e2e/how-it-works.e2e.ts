@@ -178,6 +178,9 @@ for (const theme of ['dark', 'light'] as const) {
 
 // The closed Queen (design 4.5, 8, 10.1, 13, #297).
 
+/** The closest a label comes to the window's edge, in CSS pixels (design 4.5). */
+const LABEL_MARGIN = 18
+
 const QUEEN_LABEL = 'Queen The model Runs in Microsoft Foundry, deployment gpt-4.1-mini'
 
 /**
@@ -226,7 +229,7 @@ test('the Queen’s label stands beside her inside the window and opens her card
   if (box === null) throw new Error('The label has no box')
   // Right of the Queen in the free area, never closer than 18px to the window's edge (design 4.5).
   expect(box.x).toBeGreaterThan(944)
-  expect(box.x + box.width).toBeLessThanOrEqual(1440 - 18 + 1)
+  expect(box.x + box.width).toBeLessThanOrEqual(1440 - LABEL_MARGIN + 1)
   expect(box.y).toBeGreaterThan(72)
   expect(box.y + box.height).toBeLessThan(782)
 
@@ -322,7 +325,7 @@ for (const { width, height, footEnds } of [
     const box = await label.boundingBox()
     if (box === null) throw new Error('The label has no box')
     expect(box.x).toBeGreaterThan(footEnds)
-    expect(box.x + box.width).toBeLessThanOrEqual(width - 18 + 1)
+    expect(box.x + box.width).toBeLessThanOrEqual(width - LABEL_MARGIN + 1)
   })
 }
 
@@ -466,7 +469,7 @@ for (const { width, height } of [
     for (const pill of await pills.all()) {
       const box = await pill.boundingBox()
       if (box === null) throw new Error('A pill has no box')
-      expect(box.x + box.width).toBeLessThanOrEqual(width - 18 + 1)
+      expect(box.x + box.width).toBeLessThanOrEqual(width - LABEL_MARGIN + 1)
       expect(box.y).toBeGreaterThan(72)
       expect(box.y + box.height).toBeLessThan(height - 118)
     }
@@ -783,7 +786,7 @@ for (const { width, height } of [{ width: 1440, height: 900 }, SMALLEST]) {
       expect(box.y + box.height).toBeLessThanOrEqual(transport.y)
       end = box.x + box.width
     }
-    expect(end).toBeLessThanOrEqual(width - 18 + 1)
+    expect(end).toBeLessThanOrEqual(width - LABEL_MARGIN + 1)
   })
 }
 
@@ -808,24 +811,33 @@ test('a press on a label enters its piece, and "Back to the tour" returns to the
   expect(errors).toEqual([])
 })
 
-test('a click on a piece among all six enters it, and one on a channel opens its card', async ({
-  page,
-}) => {
-  const errors = errorsOf(page)
+/** Opens all six pieces at 1440 × 900 with reduced motion, and waits for their picture. */
+async function openAllSixStill(page: Page): Promise<void> {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/how-it-works/all')
   await restsAtAllSix(page)
+}
 
-  // The top of the green channel, between the Rook and the King.
-  await page.mouse.click(1138, 271)
-  await expect(page.getByRole('dialog', { name: 'A channel' })).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('dialog')).toHaveCount(0)
+test('a click on a piece among all six enters it', async ({ page }) => {
+  const errors = errorsOf(page)
+  await openAllSixStill(page)
 
   // The Knight's head.
   await page.mouse.click(840, 470)
+
   await restsAt(page, '4.0')
+  expect(errors).toEqual([])
+})
+
+test('a click on a channel among all six opens its card', async ({ page }) => {
+  const errors = errorsOf(page)
+  await openAllSixStill(page)
+
+  // The top of the green channel, between the Rook and the King.
+  await page.mouse.click(1138, 271)
+
+  await expect(page.getByRole('dialog', { name: 'A channel' })).toBeVisible()
   expect(errors).toEqual([])
 })
 

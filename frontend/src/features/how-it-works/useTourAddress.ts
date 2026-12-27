@@ -1,14 +1,14 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { addressNamed, STEPS, type Address, type TourAction } from './tour.ts'
+import { FIRST_STEP, STEPS, type Address, type TourAction } from './tour.ts'
 import { STEP_WORDS, UI } from './words.ts'
 
 const BASE = '/how-it-works'
 
 /** The path of an address (design 3.1): the first step is the page's own. */
 function pathOf(address: Address): string {
-  return address === addressNamed(undefined) ? BASE : `${BASE}/${address}`
+  return address === FIRST_STEP ? BASE : `${BASE}/${address}`
 }
 
 /** The number and title of a step, or the name of the view of all six. */

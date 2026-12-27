@@ -234,7 +234,7 @@ switch). The theme has no pill here: it is the app's own switch in the top bar. 
   12 px below a width of 1280 px, where the Queen's and the Knight's would touch. [C, #306, research design §34.20]
 - **Under the pair (4.4 to 4.7):** the piece and the whole under the Queen and under the Knight, in the same sizes and
   places. Pressing one opens that piece's card. In a low window a label comes closer to its foot than 14 px, so that it
-  stays above the transport. [C, #303, research design §34.17]
+  stays above the transport [C, #303, research design §34.17], and so do those of all six [C, #306].
 - **"Look inside" the Queen** also shows three small pills beside her stations (number and title), as in the prototype. The
   other pieces' plates carry their own titles. Pressing one opens its station's card. All three are fully opaque, and the
   current step's has its edge in the primary colour. [C, #298, research design §34.12]
@@ -266,7 +266,7 @@ Never more labels than these are on screen. [O: no clutter]
 | Esc | Closes the first of these that is open: the card, "Look inside", the view of all six. |
 | Drags on the picture | Turns the camera around the piece: 0.005 rad per px sideways; up and down 0.004, limited to −0.75 and +0.45 rad. |
 | Mouse wheel on the picture | Closer or farther, 0.55 to 1.8 times the distance. With Ctrl it stays the browser's own zoom. [C, #299] |
-| Any step change | A card closes, and the dragged or zoomed camera eases back to the step's own framing. [C] The camera also straightens when the reader looks inside a piece or closes it. [C, #299] |
+| Any step change, and the way to all six or back [C, #306] | A card closes, and the dragged or zoomed camera eases back to the step's own framing. [C] The camera also straightens when the reader looks inside a piece or closes it. [C, #299] |
 | Switches the theme | The scene changes at once, in place; the step, the camera and any open card stay. |
 | Presses Next while something still moves | The running step jumps to its final state and the next one starts. Only the camera does not jump: it flies on from where it is. [C] |
 | Hides the browser tab | The scene stops drawing; it goes on when the tab is shown again. |
@@ -1025,7 +1025,7 @@ piece. No light shaft, no stars, no real shadow on the ground (all three were tr
 | On the way to the next piece | Both | The one being used, whole | None | None |
 | Steps 4.4 to 4.7 | Queen and Knight, closed | Both between them | None | Piece and whole under each foot, without the "Runs in" lines |
 | "Look inside" | The current one, open | None | All of its stations | The Queen's three small pills |
-| All six | All, closed | All six, whole | None | Under every piece |
+| All six | All, closed | All six, whole [C, #306] | None | Under every piece |
 
 - A piece, plate or channel that is not listed is **not drawn at all**: only one or two pieces cost time in the tour, and the
   window stays calm. [C]
@@ -1131,7 +1131,8 @@ Entry gate, up inside the foot to the axis, the middle of each gap from the bott
 - To all six: the others appear from 0 to 0.6, the channels from 1.2 to 1.6 (when the piece has closed), the labels from 2.4 to
   3.0. The free area and the stronger light go along with the camera, so the picture does not slide on its own. From all six to a
   step: the other pieces go from 2.0 to 2.6 and the other channels with the key press, because the piece may open where they start;
-  the point, the label or the plate is there at 2.6. A King who sleeps among the six wakes in 1.2 as he is entered.
+  the point, the label or the plate is there at 2.6. A King who still sleeps when he should be awake wakes in 1.2 on the way to
+  this view or out of it, because he is in sight.
   [C, #306, research design §34.20]
 - Eases: the film ease for opening and camera, cubic in-out for the point, linear for parts.
 - Next from "Look inside" plays the next station from its start: if it was showing, it fades out first (0 to 0.4). In every
@@ -1141,8 +1142,8 @@ Entry gate, up inside the foot to the axis, the middle of each gap from the bott
 - The orange of step 3.3, the blue of 4.3 and the green of 6.0 are reached between two resting places, in 0.9. The green
   begins at the top of the Rook (1.3), because the point stays orange through the whole of him. [C, #305, research design §34.19]
 - On Next to step 6.0 the King wakes from 3.5 to 4.7, when "1-0, checkmate" stands under the last move (which came at 2.8) and
-  the point is at his gate. Each of his seams takes 0.6, and the next one starts 0.3 later. In every other case he is awake at
-  once, and on Previous to 5.4 he stays awake until he has faded away. [C, #305, research design §34.19]
+  the point is at his gate. Each of his seams takes 0.6, and the next one starts 0.3 later. In every other case but one
+  he is awake at once (among all six he wakes in sight, see above), and on Previous to 5.4 he stays awake until he has faded away. [C, #305, research design §34.19]
 
 ### 11.4 Reduced motion
 

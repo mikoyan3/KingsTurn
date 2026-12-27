@@ -2796,7 +2796,7 @@ reduced motion would need a second way).
 
 ### 34.20 All six pieces, a view that belongs to no step
 
-**Status:** decided on 2026-12-27 while building the view (#306). Design 3.5, 4.5, 5, 9 and 11.3 of
+**Status:** decided on 2026-12-27 while building the view (#306). Design 4.5, 9 and 11.3 of
 [`how-it-works-page.md`](how-it-works-page.md) point here.
 
 **Question:** the tour shows one piece at a time, so a reader can lose the whole. "All six pieces" gives it back from any step.
@@ -2811,7 +2811,7 @@ What does the picture show there, and how does it come and go without losing the
   slide sideways in half a second while the camera was still on its way.
 - **The shadows reach the whole row.** They were made for one or two pieces; the Pawn and the King would have stood outside them
   and looked flatter than the others.
-- **A sleeping King wakes as he is entered.** Design 6.7 has him awake at once on every way but Next, because until now he was out of
+- **A sleeping King wakes in sight.** Entered from here, or left at step 6.0 before the game was over, he takes 1.2 s. Design 6.7 has him awake at once on every way but Next, because until now he was out of
   sight before. Here he stands in the picture asleep, and his light would jump.
 - **A click on a channel opens its card,** as in every other view, and only pieces and labels enter. The card lies over the
   picture, which stays where it is.

@@ -94,6 +94,7 @@ const AT_STATIONS: Partial<
 
 export function restingOf({ step: id, mode }: SceneView): Resting {
   const step = stepAt(stepIndex(id) ?? 0)
+  if (mode === 'all') return allSix(step)
   const { whole, colour } = step
   const inside = mode === 'inside'
   const isPair = isRoundTrip(step)
@@ -102,8 +103,6 @@ export function restingOf({ step: id, mode }: SceneView): Resting {
   const through = at === undefined ? throughOf(step) : null
   const pieces = isPair && !inside ? ROUND_TRIP_PIECES : [whole]
   const point = pointPlaceOf(step, through)
-  const isRefereeAwake = whole === 'referee'
-  if (mode === 'all') return allSix(step, isRefereeAwake)
   return {
     whole,
     pieces,
@@ -115,13 +114,18 @@ export function restingOf({ step: id, mode }: SceneView): Resting {
     stations: inside ? STATIONS_OF[whole] : at === undefined ? [] : [at.station],
     stopped: id === 'model-request',
     colour,
-    isRefereeAwake,
+    isRefereeAwake: isAwakeAt(whole),
     point: pieces.includes(point.whole) ? point : null,
   }
 }
 
+/** Whether the King is awake at rest: the game is over in every one of his steps. */
+function isAwakeAt(whole: WholeId): boolean {
+  return whole === 'referee'
+}
+
 /** The view of all six pieces from a step: all closed, with all their channels, and no point (design 9). */
-function allSix({ whole, colour }: Step, isRefereeAwake: boolean): Resting {
+function allSix({ whole, colour }: Step): Resting {
   return {
     whole,
     pieces: WHOLE_IDS,
@@ -134,7 +138,7 @@ function allSix({ whole, colour }: Step, isRefereeAwake: boolean): Resting {
     stations: [],
     stopped: false,
     colour,
-    isRefereeAwake,
+    isRefereeAwake: isAwakeAt(whole),
     point: null,
   }
 }

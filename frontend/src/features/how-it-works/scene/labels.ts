@@ -15,7 +15,7 @@ const WHOLE_LABEL = { right: 2.3, up: 0.9 }
 const STATION_PILL = { right: 3, up: 0.75 }
 /**
  * How far a label under a foot may reach below the free area, in CSS pixels: the transport begins 15px
- * below it. In a low window the label comes closer to its foot instead (design 4.5).
+ * below it at the pair, and farther among all six. In a low window the label comes closer to its foot instead (design 4.5).
  */
 const BELOW_FREE_AREA = 12
 /** The labels under the feet stand below the widest foot, so that those of a pair are level. */

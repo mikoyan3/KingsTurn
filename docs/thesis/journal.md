@@ -37,7 +37,11 @@ at one glance: the model is one of six pieces. Research design §34.20 has the c
 - **A King who wakes in view.** The rule "awake at once unless the reader pressed Next" was written when he could not be seen
   before. Entered from here he stands in the picture asleep, and his light jumped.
 
-**AI-assisted development notes:** REVIEW_NOTES
+**AI-assisted development notes:** Claude Opus 5.6 built it test-first and looked at the three movements frame by frame on a stepped
+clock. A fresh agent compared the pictures with the reference: shapes, distances and channels line up, and the line spacing of the
+labels was then set to the reference. The spec review found that the design contradicted itself about when the King is awake, and
+one more way to make his light jump (all six opened before the game of step 6.0 is over); both are fixed. The standards review found
+no MUST rule broken.
 
 **Open questions:** at 1024 × 640 the labels of the Queen and the Knight stand 2 px apart; longer words there would need another
 layout.

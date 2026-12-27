@@ -32,16 +32,30 @@ const backToTheTour = () => screen.getByRole('button', { name: 'Back to the tour
 const panelOrNone = () => screen.queryByRole('region', { name: /^\d\.\d / })
 
 describe('"All six pieces"', () => {
-  it('asks the scene for that view and takes the panel and an open card away', async () => {
-    const { user, scene } = await openWithScene('/how-it-works/model-weights')
+  it('takes the panel and an open card away', async () => {
+    const { user } = await openWithScene('/how-it-works/model-weights')
     await user.click(screen.getByRole('button', { name: 'About this part' }))
+
+    await user.click(allSix())
+
+    expect(panelOrNone()).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('asks the scene for that view and takes its address', async () => {
+    const { user, scene } = await openWithScene('/how-it-works/model-weights')
 
     await user.click(allSix())
 
     expect(lastShown(scene)).toEqual(['model-weights', 'all', 'settle'])
     expect(window.location.pathname).toBe('/how-it-works/all')
-    expect(panelOrNone()).toBeNull()
-    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('keeps the focus and says the view in the live region', async () => {
+    const { user } = await openWithScene('/how-it-works/model-weights')
+
+    await user.click(allSix())
+
     expect(allSix()).toHaveFocus()
     const live = within(screen.getByRole('main')).getByRole('status')
     expect(live).toHaveTextContent('All six pieces')

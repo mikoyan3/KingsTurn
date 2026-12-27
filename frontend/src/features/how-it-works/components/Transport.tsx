@@ -6,8 +6,8 @@ import { Button } from '@/shared/ui/button.tsx'
 import { stepAt, STEPS, WHOLE_SPANS, type Mode, type WholeId } from '../tour.ts'
 import { UI, WHOLES } from '../words.ts'
 
-/** The buttons of the transport that change the view. */
-interface Views {
+/** What the two buttons that change the view do. */
+interface ViewButtons {
   onInside: () => void
   onAll: () => void
 }
@@ -31,7 +31,7 @@ export function Transport({
   /** What the reader looks at now. */
   mode: Mode
   /** `null` in the text-only layout, where there is no picture to change (design 3.5). */
-  views: Views | null
+  views: ViewButtons | null
   /** The Next button, for the focus of a label or card that goes with the view of all six. */
   nextRef: Ref<HTMLButtonElement>
   /** The "Look inside" button, for the focus of a pill that goes when the piece closes. */
