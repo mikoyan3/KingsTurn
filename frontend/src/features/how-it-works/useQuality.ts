@@ -12,7 +12,7 @@ interface PictureQuality {
   /** `null` until the first scene is about to be made: nobody has looked at the adapter before. */
   quality: Quality | null
   /** The quality a new scene starts in: the one the page is in, or else the adapter's. */
-  startQuality: () => Quality
+  pickStartQuality: () => Quality
   /** The scene reports that full quality is too slow. */
   onSlow: () => void
   /** The reader's own choice. */
@@ -31,7 +31,7 @@ export function useQuality(): PictureQuality {
 
   return {
     quality,
-    startQuality: () => {
+    pickStartQuality: () => {
       const start = quality ?? qualityFor(adapterName() ?? '')
       setQuality(start)
       return start

@@ -7,7 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
-- A lighter mode for the "How it works" picture (#308, design 3.5, 4.4, 12.1, 14, research design §34.21): on an integrated or software
+- A lighter mode for the "How it works" picture (#308, design 3.5, 4.4, 12.1, 14, research design §34.22): on an integrated or software
   graphics adapter the page starts in it, and it switches by itself, with a message, when full quality is too slow. A new pill shows
   the quality and switches it; the reader's choice then stays until the page is left. If the graphics card takes the picture
   away, the same step returns with it, or after 3 s the page goes on in words only.

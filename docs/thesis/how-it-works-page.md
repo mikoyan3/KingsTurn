@@ -1350,7 +1350,7 @@ off-white **without any glow**. [O, P]
 | Pixel ratio | up to 2 | 1 |
 | Multisampling | 4 | none |
 | Shadows between slices | 2048 px map | none |
-| Bloom (dark only) | full size | half size |
+| Bloom (dark only) | full size | its blur half size |
 | Lathe segments | 180 | 72 |
 | Dust | 360 | 110 |
 | Material | with sheen | plain |
@@ -1364,7 +1364,7 @@ off-white **without any glow**. [O, P]
   switched back by itself.
 - The pill in the settings overrides both, until the page is left.
 - In the lighter mode only the blur of the bloom is half size. What glows is still picked out at the size of full quality,
-  or a thin seam would glow in blotches. The solid panels include the app's top bar. [C, #308, research design §34.21]
+  or a thin seam would glow in blotches. The solid panels include the app's top bar. [C, #308, research design §34.22]
 - With reduced motion the speed is not measured: the picture is then drawn only when something changed. [C, #308]
 
 ### 14.2 Budget

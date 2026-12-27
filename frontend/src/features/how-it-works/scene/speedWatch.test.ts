@@ -19,7 +19,7 @@ describe('the watch on the speed', () => {
     let isSlow = false
     for (let i = 0; i < seconds * framesPerSecond; i++) {
       now += 1000 / framesPerSecond
-      if (watch.isTooSlow(now)) isSlow = true
+      if (watch.countFrame(now)) isSlow = true
     }
     return isSlow
   }
@@ -41,7 +41,7 @@ describe('the watch on the speed', () => {
 
   it('starts anew after a pause, whose length does not count', () => {
     expect(run(5, 25)).toBe(false)
-    watch.pause()
+    watch.startAnew()
     now += 60_000
     expect(run(5, 25)).toBe(false)
     expect(run(2, 25)).toBe(true)

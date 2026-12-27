@@ -100,6 +100,15 @@ function panelBackgrounds(theme: ':root' | '.dark'): string[] {
   ].map((behind) => over(panel, behind))
 }
 
+describe('the solid panel (How it works design 14.1, #308)', () => {
+  it.each([':root', '.dark'] as const)('keeps text at 4.5:1 or more in %s', (theme) => {
+    const panel = token(theme, '--glass-solid')
+
+    for (const text of ['--foreground', '--muted-foreground', '--primary'])
+      expect(contrast(panel, token(theme, text)), text).toBeGreaterThanOrEqual(4.5)
+  })
+})
+
 /** The Model fills of research design §33.5: a fill and its text, then a second Agent's. */
 const MODEL_FILLS = {
   gpt: ['#3f63e0', '#ffffff', '#8ca1ec', '#141833'],

@@ -2825,7 +2825,7 @@ thesis in one picture.
 reader); the free area sent by the page for this view (see above); staying in this view when the window becomes too small and
 showing it again later (the text-only page has no such view, so its address would name something that is not on the screen).
 
-### 34.21 The lighter mode, and a picture that goes away
+### 34.22 The lighter mode, and a picture that goes away
 
 **Status:** decided on 2026-12-27 while building it (#308). Design 4.4 and 14 of
 [`how-it-works-page.md`](how-it-works-page.md) point here.
@@ -2838,7 +2838,7 @@ quality wrong, and when the graphics card takes the picture away?
 - **The quality changes inside the running scene.** The step, the camera the reader turned and a movement under way all stay.
 - **The adapter's name is read before the scene is made,** with a graphics context of its own that is given back at once. It asks
   for the strong adapter, as the scene does; on a laptop with two, it would otherwise read the name of the wrong one.
-- **Full quality is judged only while the picture is drawn all the time.** A hidden tab, the opening sequence, reduced motion and a
+- **Full quality is judged only while the picture is drawn all the time.** A hidden tab, the opening sequence, reduced motion, a new window size and a
   change of quality all start the measurement anew.
 - **The reader's press is final.** After it the page ignores what the scene measures, also in a window that was too small for a
   while and has the picture again.

@@ -14,8 +14,8 @@ export class SpeedWatch {
   private frames = 0
   private slowWindows = 0
 
-  /** Counts a frame drawn at `now`, in ms: `true` when it ends the last of the slow windows in a row. */
-  isTooSlow(now: number): boolean {
+  /** Counts a frame drawn at `now`, in ms: `true` when full quality is too slow, by the last windows. */
+  countFrame(now: number): boolean {
     if (this.since === null) {
       this.since = now
       return false
@@ -33,7 +33,7 @@ export class SpeedWatch {
   }
 
   /** Forgets what it has seen: the next frame is the first of a new measurement. */
-  pause(): void {
+  startAnew(): void {
     this.since = null
     this.frames = 0
     this.slowWindows = 0

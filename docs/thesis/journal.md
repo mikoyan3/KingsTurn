@@ -26,7 +26,7 @@ is too slow, and has a pill with which the reader decides. A lost graphics conte
 on in words after 3 s.
 
 **Why this way:** the page is meant for a reader alone at a laptop, and most laptops have integrated graphics. A guess by name is
-quick but can be wrong, so it is corrected by measuring, and the reader has the last word. Research design §34.21 has the choices.
+quick but can be wrong, so it is corrected by measuring, and the reader has the last word. Research design §34.22 has the choices.
 
 **Surprises / problems:**
 
@@ -42,7 +42,9 @@ quick but can be wrong, so it is corrected by measuring, and the reader has the 
 
 **AI-assisted development notes:** Claude Opus 5.6 built it test-first. Two sessions worked on #307 and #308 at the same time in one
 folder, and this one switched the branch under the other for three minutes. Nothing was lost, and this ticket moved to a worktree of its own.
-REVIEWNOTES
+The standards review found two MUST rules broken: a flag for the opening sequence that nothing set yet (GEN-6), and a browser test that
+had to catch a dark picture within one second (TEST-5). The spec review found nothing missing. The bug review found that dragging the
+window's edge counted as a slow machine. All are fixed.
 
 **Open questions:** speed on a real laptop with integrated graphics is still not measured (design 20, number 18).
 

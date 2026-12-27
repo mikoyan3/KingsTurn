@@ -63,7 +63,7 @@ export interface PieceOptions {
 }
 
 /** A round part of the piece, and its shape with so many straight sides. */
-interface Round {
+interface RoundPart {
   mesh: THREE.Mesh
   shapeWith: (segments: number) => THREE.BufferGeometry
 }
@@ -91,7 +91,7 @@ export class Piece {
   private readonly sides: THREE.MeshPhysicalMaterial[] = []
   private readonly cutFaces: THREE.MeshStandardMaterial[] = []
   /** What has more or fewer sides in the two qualities. */
-  private readonly rounds: Round[] = []
+  private readonly roundParts: RoundPart[] = []
   private readonly shape: PieceShape
   private quality: Quality
   private readonly slices: readonly THREE.Group[]
@@ -157,7 +157,7 @@ export class Piece {
       this.sides.push(side)
       this.fade(side)
       const outline = vectors(clip(points, low, high))
-      const lathe = this.round(side, (segments) => new THREE.LatheGeometry(outline, segments))
+      const lathe = this.roundPart(side, (segments) => new THREE.LatheGeometry(outline, segments))
       lathe.castShadow = true
       lathe.receiveShadow = true
       slice.add(lathe)
@@ -180,7 +180,7 @@ export class Piece {
   private addSeams(cuts: readonly number[], points: readonly ProfilePoint[]): Seam[] {
     return cuts.map((y) => {
       const radius = radiusAt(points, y)
-      const ring = this.round(
+      const ring = this.roundPart(
         new THREE.MeshBasicMaterial({ transparent: true }),
         (segments) => new THREE.TorusGeometry(Math.max(0.05, radius - 0.006), 0.0105, 8, segments),
       )
@@ -235,7 +235,7 @@ export class Piece {
     facing: 'up' | 'down',
     material: THREE.Material,
   ): THREE.Mesh {
-    const face = this.round(material, (segments) => new THREE.CircleGeometry(radius, segments))
+    const face = this.roundPart(material, (segments) => new THREE.CircleGeometry(radius, segments))
     face.rotation.x = facing === 'up' ? -Math.PI / 2 : Math.PI / 2
     face.position.y = y
     face.receiveShadow = true
@@ -243,12 +243,12 @@ export class Piece {
   }
 
   /** A round part, with the sides of the piece's quality. */
-  private round<Shape extends THREE.BufferGeometry, Material extends THREE.Material>(
+  private roundPart<Shape extends THREE.BufferGeometry, Material extends THREE.Material>(
     material: Material,
     shapeWith: (segments: number) => Shape,
   ): THREE.Mesh<Shape, Material> {
     const mesh = new THREE.Mesh(shapeWith(QUALITIES[this.quality].latheSegments), material)
-    this.rounds.push({ mesh, shapeWith })
+    this.roundParts.push({ mesh, shapeWith })
     return mesh
   }
 
@@ -256,7 +256,7 @@ export class Piece {
   setQuality(quality: Quality): void {
     if (quality === this.quality) return
     this.quality = quality
-    for (const { mesh, shapeWith } of this.rounds) {
+    for (const { mesh, shapeWith } of this.roundParts) {
       mesh.geometry.dispose()
       mesh.geometry = shapeWith(QUALITIES[quality].latheSegments)
     }

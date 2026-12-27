@@ -129,8 +129,6 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
   let dirty = true
   let disposed = false
   const speed = new SpeedWatch()
-  /** The opening sequence runs: its speed says nothing about the tour's (design 14.1). */
-  let opening = false
   /** The window, in CSS pixels. */
   let size: Size = { width: window.innerWidth, height: window.innerHeight }
 
@@ -178,7 +176,7 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
 
   // A moment without the graphics context: the clock stands, and what is asked for meanwhile is drawn
   // once the context is back (design 14.3).
-  const context = new ContextWatch(options.canvas, {
+  const contextWatch = new ContextWatch(options.canvas, {
     restored: () => {
       space.renewEnvironment(renderer)
       prepare()
@@ -211,7 +209,7 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
    * 50 ms.
    */
   function prepare(): void {
-    if (context.isLost) return
+    if (contextWatch.isLost) return
     plates.prepare()
     pieces.prepare()
     channels.prepare()
@@ -313,8 +311,8 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
 
   /** Reports when full quality is too slow. Only a picture that is drawn all the time can be measured. */
   function watchSpeed(now: number): void {
-    if (quality !== 'full' || opening || reducedMotion) speed.pause()
-    else if (speed.isTooSlow(now)) on.slow()
+    if (quality !== 'full' || reducedMotion) speed.startAnew()
+    else if (speed.countFrame(now)) on.slow()
   }
 
   /**
@@ -322,14 +320,14 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
    * stops drawing (design 14.3).
    */
   function schedule(): void {
-    if (disposed || frame !== 0 || document.hidden || context.isLost) return
+    if (disposed || frame !== 0 || document.hidden || contextWatch.isLost) return
     frame = requestAnimationFrame(tick)
   }
 
   /** Goes on after a break, which counts neither for the clock nor for the speed. */
   function wake(): void {
     last = performance.now()
-    speed.pause()
+    speed.startAnew()
     dirty = true
     schedule()
   }
@@ -347,6 +345,8 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
   function onResize(): void {
     size = { width: window.innerWidth, height: window.innerHeight }
     fitWindow()
+    // While the reader drags the window's edge every buffer is made anew: that says nothing about the speed.
+    speed.startAnew()
     labels.remeasure()
     dirty = true
     schedule()
@@ -393,9 +393,7 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
       schedule()
     },
     open(done) {
-      // The opening sequence comes with its own ticket, which sets `opening` while it runs; until then the
-      // first step shows at once.
-      opening = false
+      // The opening sequence comes with its own ticket; until then the first step shows at once.
       done()
       return () => {}
     },
@@ -411,7 +409,7 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
       // The page also sends the quality the scene was made with.
       if (quality === next) return
       quality = next
-      speed.pause()
+      speed.startAnew()
       applyQuality()
       applyLook()
       plates.redraw(look, quality)
@@ -459,8 +457,8 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
       cancelAnimationFrame(frame)
       window.removeEventListener('resize', onResize)
       document.removeEventListener('visibilitychange', onVisibility)
-      const isLost = context.isLost
-      context.dispose()
+      const isLost = contextWatch.isLost
+      contextWatch.dispose()
       touch.dispose()
       film.dispose()
       space.dispose()

@@ -1020,21 +1020,28 @@ async function openQueen(page: Page): Promise<void> {
   await restsAt(page, '3.0')
 }
 
-/** Takes the picture's graphics context away, and gives it back after `returnsAfter` ms, if ever. */
-async function loseContext(page: Page, returnsAfter: number | null): Promise<void> {
-  await page.evaluate((delay) => {
-    const context = document
-      .querySelector<HTMLCanvasElement>('[data-how-it-works] canvas')
-      ?.getContext('webgl2')
-    const extension = context?.getExtension('WEBGL_lose_context')
-    if (!extension) throw new Error('The picture has no context to lose')
+/**
+ * Takes the picture's graphics context away; with `returns` it comes back once the page has noticed the loss
+ * and had a frame to draw in, whatever the runner's speed.
+ */
+async function loseContext(page: Page, { returns }: { returns: boolean }): Promise<void> {
+  await page.evaluate(async (comesBack) => {
+    const canvas = document.querySelector<HTMLCanvasElement>('[data-how-it-works] canvas')
+    const extension = canvas?.getContext('webgl2')?.getExtension('WEBGL_lose_context')
+    if (!canvas || !extension) throw new Error('The picture has no context to lose')
+    const heard = (event: string) =>
+      new Promise((resolve) => {
+        canvas.addEventListener(event, resolve, { once: true })
+      })
+    const lost = heard('webglcontextlost')
     extension.loseContext()
-    if (delay !== null) {
-      setTimeout(() => {
-        extension.restoreContext()
-      }, delay)
-    }
-  }, returnsAfter)
+    await lost
+    if (!comesBack) return
+    await new Promise(requestAnimationFrame)
+    const restored = heard('webglcontextrestored')
+    extension.restoreContext()
+    await restored
+  }, returns)
 }
 
 test('starts in the lighter mode on software WebGL, and draws after each switch of the quality', async ({
@@ -1072,8 +1079,7 @@ for (const quality of ['Lighter mode', 'Full quality']) {
     await expect(settings.getByRole('button', { name: quality })).toBeVisible()
     const before = await queenOverSky(page)
 
-    await loseContext(page, 1000)
-    await expect.poll(() => queenOverSky(page)).toBeLessThan(1)
+    await loseContext(page, { returns: true })
 
     // Lit as before: the light of the room comes back too.
     await expect.poll(async () => Math.abs((await queenOverSky(page)) - before)).toBeLessThan(1)
@@ -1086,7 +1092,7 @@ test('a graphics context that stays away leaves the step in words only', async (
   const errors = errorsOf(page)
   await openQueen(page)
 
-  await loseContext(page, null)
+  await loseContext(page, { returns: false })
 
   await expect(
     page.getByText('The 3D picture stopped working. Reload the page to try again.'),

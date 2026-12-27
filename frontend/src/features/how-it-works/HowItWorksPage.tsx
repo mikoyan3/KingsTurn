@@ -51,7 +51,7 @@ export function HowItWorksPage(): ReactElement {
   const systemMotion = useReducedMotion()
   const [chosenMotion, setChosenMotion] = useState<boolean | null>(null)
   const reducedMotion = chosenMotion ?? systemMotion
-  const { quality, startQuality, onSlow, choose: chooseQuality } = useQuality()
+  const { quality, pickStartQuality, onSlow, choose: chooseQuality } = useQuality()
   const nextButton = useRef<HTMLButtonElement>(null)
   const { about, rememberOpener } = useCardFocus(state.card, nextButton)
   const tip = useTip()
@@ -69,7 +69,7 @@ export function HowItWorksPage(): ReactElement {
     cardOpen: state.card !== null,
     reducedMotion,
     quality,
-    startQuality,
+    pickStartQuality,
     onSlow,
     onPick: (picked) => {
       // A click on nothing closes a card, and the focus still goes back to what opened it.

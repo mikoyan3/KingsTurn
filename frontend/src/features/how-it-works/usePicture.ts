@@ -45,10 +45,10 @@ interface Wanted {
   resets: number
   cardOpen: boolean
   reducedMotion: boolean
-  /** The quality the page is in, or `null` before the first scene asked {@link startQuality}. */
+  /** The quality the page is in, or `null` before the first scene asked {@link pickStartQuality}. */
   quality: Quality | null
   /** The quality a new scene starts in. */
-  startQuality: () => Quality
+  pickStartQuality: () => Quality
   /** Full quality is too slow on this machine. */
   onSlow: () => void
   /** The reader clicked a part of the picture, or nothing. */
@@ -89,7 +89,7 @@ export function usePicture({
   cardOpen,
   reducedMotion,
   quality,
-  startQuality,
+  pickStartQuality,
   onSlow,
   onPick,
   onEnter,
@@ -119,7 +119,7 @@ export function usePicture({
   const enter = useEffectEvent(onEnter)
   const hover = useEffectEvent(onHover)
   const slow = useEffectEvent(onSlow)
-  const askStartQuality = useEffectEvent(startQuality)
+  const pickFirstQuality = useEffectEvent(pickStartQuality)
 
   useEffect(() => {
     const into = host.current
@@ -154,7 +154,7 @@ export function usePicture({
             tokens: exampleTokens,
             words: SCENE_WORDS,
             theme: start.current.theme,
-            quality: askStartQuality(),
+            quality: pickFirstQuality(),
             reducedMotion: start.current.reducedMotion,
             insets: insetsFor(start.current.cardOpen),
             on: {
