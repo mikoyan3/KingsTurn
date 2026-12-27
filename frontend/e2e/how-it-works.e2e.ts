@@ -204,9 +204,9 @@ for (const theme of ['dark', 'light'] as const) {
     await expect(pictureOf(page)).toHaveAttribute('data-picture', 'still')
     const withQueen = await middleOfFreeArea(page)
 
-    // Step 5.0 is the Rook's, which is not built yet: the empty space, framed where it will stand.
-    await page.goto('/how-it-works/rules-arrive')
-    await expect(page.getByRole('heading', { level: 2, name: /^5\.0 / })).toBeVisible()
+    // Step 6.0 is the King's, which is not built yet: the empty space, framed where it will stand.
+    await page.goto('/how-it-works/referee-asleep')
+    await expect(page.getByRole('heading', { level: 2, name: /^6\.0 / })).toBeVisible()
     await expect(pictureOf(page)).toHaveAttribute('data-picture', 'still')
     const without = await middleOfFreeArea(page)
 
@@ -246,7 +246,23 @@ test('the Queen’s label stands beside her inside the window and opens her card
   await expect(page.getByRole('dialog').getByRole('heading', { name: 'The model' })).toBeVisible()
 })
 
-// The opened pieces (design 5, 6.2 to 6.5, 11.3, 12, #298, #300 to #302).
+test('the Rook’s long label stands beside him, not over his foot, in the smallest window', async ({
+  page,
+}) => {
+  await page.setViewportSize(SMALLEST)
+  await page.goto('/how-it-works/rules-arrive')
+  await restsAt(page, '5.0')
+
+  const label = page.getByRole('button', { name: /^Rook The rules and the record/ })
+  await expect(label).toBeVisible()
+  const box = await label.boundingBox()
+  if (box === null) throw new Error('The label has no box')
+  // His foot ends 793px across in this window: black words on it could not be read in the light theme.
+  expect(box.x).toBeGreaterThan(793)
+  expect(box.x + box.width).toBeLessThanOrEqual(SMALLEST.width - 18 + 1)
+})
+
+// The opened pieces (design 5, 6.2 to 6.6, 11.3, 12, #298, #300 to #302, #304).
 
 /** The smallest window with the picture (design 3.5): software WebGL moves it twice as fast as a large one. */
 const SMALLEST = { width: 1024, height: 640 }
@@ -290,6 +306,14 @@ const ROUND_TRIP_STEPS = [
   { id: 'tools-decision', n: '4.7' },
 ]
 
+const ROOK_STEPS = [
+  { id: 'rules-arrive', n: '5.0' },
+  { id: 'rules-legal', n: '5.1' },
+  { id: 'rules-refused', n: '5.2' },
+  { id: 'rules-moves', n: '5.3' },
+  { id: 'rules-recorded', n: '5.4' },
+]
+
 /** Waits until the page shows step `n` and its picture rests. */
 async function restsAt(page: Page, n: string): Promise<void> {
   await expect(page.getByRole('heading', { level: 2, name: new RegExp(`^${n} `) })).toBeVisible()
@@ -302,6 +326,7 @@ for (const { piece, all } of [
   { piece: 'Queen', all: QUEEN_STEPS },
   { piece: 'Knight', all: KNIGHT_STEPS },
   { piece: 'round trip', all: ROUND_TRIP_STEPS },
+  { piece: 'Rook', all: ROOK_STEPS },
 ]) {
   for (const { direction, button, steps } of [
     { direction: 'forwards', button: /^Next/, steps: all },
@@ -340,11 +365,12 @@ for (const { piece, all } of [
   })
 }
 
-// Between two pieces (design 8.4, 9, 11.3, #301, #302).
+// Between two pieces (design 8.4, 9, 11.3, #301, #302, #304).
 for (const { from, n, piece, next } of [
   { from: 'position-message', n: '1.3', piece: 'the Bishop', next: '2.0' },
   { from: 'setup-prompt', n: '2.4', piece: 'the Queen', next: '3.0' },
   { from: 'model-request', n: '3.4', piece: 'the Knight', next: '4.0' },
+  { from: 'tools-decision', n: '4.7', piece: 'the Rook', next: '5.0' },
 ]) {
   test(`the way to ${piece} and back comes to rest, and no error is logged`, async ({ page }) => {
     test.slow()
@@ -504,6 +530,11 @@ for (const { what, id, n, card } of [
   { what: 'the plate of step 4.1', id: 'tools-readable', n: '4.1', card: 'Is it readable?' },
   { what: 'the plate of step 4.2', id: 'tools-which', n: '4.2', card: 'Which tool?' },
   { what: 'the plate of step 4.3', id: 'tools-facts', n: '4.3', card: 'Where the facts come from' },
+  { what: 'the Rook', id: 'rules-arrive', n: '5.0', card: 'The rules and the record' },
+  { what: 'the plate of step 5.1', id: 'rules-legal', n: '5.1', card: 'Is it legal?' },
+  { what: 'the plate of step 5.2', id: 'rules-refused', n: '5.2', card: 'If it is not legal' },
+  { what: 'the plate of step 5.3', id: 'rules-moves', n: '5.3', card: 'The piece moves' },
+  { what: 'the plate of step 5.4', id: 'rules-recorded', n: '5.4', card: 'Everything is recorded' },
 ]) {
   test(`a click on ${what} opens its card`, async ({ page }) => {
     const errors = errorsOf(page)
@@ -686,16 +717,16 @@ test('"Look inside" at the pair opens the Knight and goes back to the pair', asy
   expect(errors).toEqual([])
 })
 
-// The Rook and the King come with their own tickets.
-test('step 5.0, whose picture is not built, shows the empty space without a label', async ({
+// The King comes with his own ticket.
+test('step 6.0, whose picture is not built, shows the empty space without a label', async ({
   page,
 }) => {
   const errors = errorsOf(page)
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/how-it-works/rules-arrive')
-  await restsAt(page, '5.0')
+  await page.goto('/how-it-works/referee-asleep')
+  await restsAt(page, '6.0')
 
-  await expect(page.getByRole('button', { name: /^Rook The rules and the record/ })).toBeHidden()
+  await expect(page.getByRole('button', { name: /^King The referee/ })).toBeHidden()
   await expect(page.getByRole('button', { name: QUEEN_LABEL })).toHaveCount(0)
   expect(errors).toEqual([])
 })

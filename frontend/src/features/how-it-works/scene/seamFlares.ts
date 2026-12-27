@@ -1,7 +1,7 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
-// The seams of a closed piece that light up as the point passes them in the round trip (design 6.5,
-// 11.3): the first in the colour the point comes in, the others in the colour it leaves with. Plain
-// numbers; `piece.ts` draws them.
+// The seams of a closed piece that light up as the point passes them in the round trip and on its way
+// out of it to the Rook (design 6.5, 6.6, 11.3): the first in the colour the point comes in, the others in
+// the colour it leaves with. Plain numbers; `piece.ts` draws them.
 import type { WholeId } from '../tour.ts'
 import { channelBetween, CHANNELS } from './channelWays.ts'
 import { finishesFirst, TIMES, type Movement } from './movement.ts'
@@ -35,17 +35,19 @@ export class SeamFlares {
   }
 
   /**
-   * On Next within the round trip, the seams of the piece the point passes through flare. Any other
+   * On Next from the pair of the round trip, the seams of the piece the point passes through flare. Any other
    * movement cancels its way: a flare that has begun fades out, and no other begins.
    */
   show({ through }: Resting, movement: Movement, clock: number): void {
     if (finishesFirst(movement)) this.finish()
-    if (movement !== 'round-trip' || through === null) {
+    const passes = movement === 'round-trip' || movement === 'from-pair'
+    if (!passes || through === null) {
       this.cancel(clock)
       return
     }
     const { from, to, colour } = CHANNELS[through]
-    // It came to this piece by the other channel of the two.
+    // It came to this piece by the other channel of the two. No channel leads back from the Rook: the text
+    // comes in as it goes out.
     const back = channelBetween(to, from)
     this.passage = {
       whole: from,

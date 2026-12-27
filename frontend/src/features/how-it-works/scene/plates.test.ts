@@ -1,5 +1,5 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
-// The plates of the Pawn, the Bishop and the Knight (design 11.3 and 12.3, #300 to #302): when each comes, and how long its parts take to
+// The plates of the Pawn, the Bishop, the Knight and the Rook (design 11.3 and 12.3, #300 to #304): when each comes, and how long its parts take to
 // appear in their order. How they look is judged by eye: nothing is drawn.
 import * as THREE from 'three'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -14,6 +14,7 @@ import { requestLines } from './knightPlates.ts'
 import { litRankAt } from './pawnPlates.ts'
 import { movementOf } from './movement.ts'
 import { Plates } from './plates.ts'
+import { piecesAt } from './rookPlates.ts'
 import { restingOf } from './views.ts'
 
 beforeEach(() => {
@@ -154,6 +155,80 @@ describe('the Knight’s plates on Next', () => {
 
     for (const id of ['readable', 'which', 'facts'] as const)
       expect(plates.stateAt(id, 2).presence).toBeCloseTo(1, 6)
+  })
+})
+
+describe('the Rook’s plates on Next', () => {
+  // By hand as the Bishop's: the parts begin at 2.2 while the Rook opens and at 1.5 between two stations.
+  it.each([
+    {
+      from: 'rules-arrive',
+      to: 'rules-legal',
+      what: 'the move, three checks and the answer',
+      at: 3.9,
+    },
+    {
+      from: 'rules-legal',
+      to: 'rules-refused',
+      what: 'the try, the refusal, the circles, the first one filled and the foot line',
+      at: 3.2,
+    },
+    {
+      from: 'rules-refused',
+      to: 'rules-moves',
+      // The knight slides from 0.4 to 1.3; the outlines come then, the new move and the state after them.
+      what: 'the board, the sliding knight, the outlines, the new move and the state',
+      at: 3.8,
+    },
+    {
+      from: 'rules-moves',
+      to: 'rules-recorded',
+      what: 'five rows and the foot line',
+      at: 3.55,
+    },
+  ] as const)('at $to show $what, one after another', ({ from, to, at }) => {
+    const { plates, show } = platesAt(from)
+
+    show(to, 'travel', 0)
+
+    expect(plates.ends).toBeCloseTo(at, 6)
+  })
+
+  it('are all four there when the reader looks inside him', () => {
+    const { plates, show } = platesAt('rules-arrive')
+
+    show('rules-arrive', 'settle', 0, 'inside')
+
+    for (const id of ['legal', 'refused', 'moves', 'recorded'] as const)
+      expect(plates.stateAt(id, 2).presence).toBeCloseTo(1, 6)
+  })
+})
+
+describe('the board of step 5.3', () => {
+  /** The letters on the squares that change, at `seconds` of the plate's clock. */
+  const at = (seconds: number) => {
+    const pieces = piecesAt(exampleTurn, seconds)
+    const on = (x: number, y: number) =>
+      pieces.filter((piece) => piece.x === x && piece.y === y).map(({ letter }) => letter)
+    // f3 is the sixth file and the sixth row from the top, e5 the fifth file and the fourth row.
+    return { f3: on(5, 5), e5: on(4, 3), count: pieces.length }
+  }
+
+  it('is as it was before the move until 0.4', () => {
+    for (const seconds of [0, 0.4]) expect(at(seconds)).toEqual({ f3: ['N'], e5: ['p'], count: 32 })
+  })
+
+  it('has the knight half-way, over the other pieces, and the pawn still there at 0.85', () => {
+    const { x, y, letter } = piecesAt(exampleTurn, 0.85).at(-1) ?? {}
+
+    expect(letter).toBe('N')
+    expect(x).toBeCloseTo(4.5, 6)
+    expect(y).toBeCloseTo(4, 6)
+    expect(at(0.85)).toEqual({ f3: [], e5: ['p'], count: 32 })
+  })
+
+  it('has the knight on e5 and no pawn from 1.3 on', () => {
+    for (const seconds of [1.31, 5]) expect(at(seconds)).toEqual({ f3: [], e5: ['N'], count: 31 })
   })
 })
 

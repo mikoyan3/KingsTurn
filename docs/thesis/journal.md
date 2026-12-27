@@ -19,6 +19,33 @@ rules the standards review found broken.
 
 ---
 
+## 2026-12-27 — The Rook, and a rim that was missing (#304)
+
+**Built:** the submitted move goes up through the Knight, whose seams light up in orange, and through a channel to the Rook.
+His four plates show the check, a refused try, the knight that slides from f3 to e5, and the record of the turn.
+
+**Why this way:** most of it was data: a shape, a channel, four stations. What was new is the way out of the pair, where three
+pieces stand in the picture at once, and a plate on which something moves. The sliding knight is a pure function from the
+plate's clock to the pieces on the board, so its test needs no canvas. Research design §34.18 has the choices.
+
+**Surprises / problems:**
+
+- **The top of a piece was the end of its outline.** For four pieces the last point of the profile was also the highest. The
+  Rook's outline goes over the rim and down to the floor between the battlements, so his rim was cut off and the battlements
+  floated in the air. All tests were green, and Claude had called the pictures a close match; the fresh agent that compared
+  them with the reference saw it at once.
+- **A name can be too long.** "The rules and the record" is twice as long as "The tools", and in the smallest window it lay
+  black on a black foot. It showed only in the light theme at 1024 × 640.
+- **Browser tests need the whole stack.** Run against the development server without an API, they fail on the logged 502s and
+  not on the picture.
+
+**AI-assisted development notes:** Claude Opus 5.6 built it test-first and looked at both movements frame by frame on a stepped
+clock. The limit was changed to 5 in the browser only, which drew five circles and "1 of 5". REVIEWS_PLACEHOLDER
+
+**Open questions:** none.
+
+---
+
 ## 2026-12-27 — The round trip between the Queen and the Knight (#303)
 
 **Built:** steps 4.4 to 4.7. The Queen and the Knight stand side by side, the point goes back and forth between them through

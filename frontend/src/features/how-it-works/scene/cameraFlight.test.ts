@@ -276,6 +276,7 @@ describe('the camera on the way to the next piece', () => {
     ['setup-prompt', 'model-arrive'],
     ['model-request', 'tools-arrive'],
     ['tools-facts', 'tools-answer'],
+    ['tools-decision', 'rules-arrive'],
   ] as const)('keeps the point in sight all the way from %s to %s', (from, to) => {
     const first = restingOf({ step: from, mode: 'step' })
     const next = restingOf({ step: to, mode: 'step' })

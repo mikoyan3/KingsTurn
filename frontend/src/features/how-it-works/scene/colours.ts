@@ -4,6 +4,7 @@
 // glow. The app's rule "tokens only, no raw colours" holds for the React parts; the scene keeps its
 // colours here, in one file (design 17.3).
 import type { Theme } from '@/shared/lib/theme.ts'
+import type { Colour } from '../tour.ts'
 
 export interface Look {
   sky: {
@@ -43,7 +44,7 @@ export interface Look {
    */
   seam: { colour: string; intensity: number; flare: { glow: number; height: number } }
   /** The colours of what the point carries, for the point, the channels and the gates (design 6). */
-  carried: { blue: string; orange: string }
+  carried: Readonly<Record<Colour, string>>
   /** A channel: light in the dark theme, with brighter pulses in it, and ink in the light one. */
   channel: { opacity: number; glows: boolean }
   /** How much brighter than its colour a gate glows: bloom catches it in the dark theme only. */
@@ -56,6 +57,8 @@ export interface Look {
   plate: {
     fill: string
     edge: string
+    /** The thin line between two rows. */
+    line: string
     text: string
     muted: string
     lowest: string
@@ -92,8 +95,10 @@ export const BOARD = {
   blackEdge: '#e8ebf7',
 }
 
-/** The line of a tick on its green disc, the same in both themes. */
+/** The line of a tick or a cross on its disc, the same in both themes. */
 export const TICK_LINE = '#ffffff'
+/** The disc of a cross, and the circle of a try that is used up, the same in both themes. */
+export const CROSS_DISC = '#d93a3a'
 
 export interface ChipLook {
   fill: string
@@ -129,7 +134,7 @@ export const LOOKS: Readonly<Record<Theme, Look>> = {
     },
     cut: { colour: '#0b0c11', roughness: 0.5 },
     seam: { colour: '#d7e0ff', intensity: 2.3, flare: { glow: 6, height: 2.6 } },
-    carried: { blue: '#6f8cff', orange: '#ff7a1f' },
+    carried: { blue: '#6f8cff', orange: '#ff7a1f', green: '#3fcf8e' },
     channel: { opacity: 0.95, glows: true },
     gateGlow: 4,
     gatePlug: '#0b0c12',
@@ -140,6 +145,7 @@ export const LOOKS: Readonly<Record<Theme, Look>> = {
     plate: {
       fill: '#161b3d',
       edge: 'rgba(255,255,255,0.22)',
+      line: 'rgba(255,255,255,0.16)',
       text: '#ffffff',
       muted: '#c3c8e6',
       lowest: '#1f2550',
@@ -185,7 +191,7 @@ export const LOOKS: Readonly<Record<Theme, Look>> = {
     },
     cut: { colour: '#0e0f13', roughness: 0.48 },
     seam: { colour: '#4a74ff', intensity: 1.15, flare: { glow: 1.5, height: 5 } },
-    carried: { blue: '#2f55d4', orange: '#c4540f' },
+    carried: { blue: '#2f55d4', orange: '#c4540f', green: '#1f8a5b' },
     channel: { opacity: 0.55, glows: false },
     gateGlow: 1,
     gatePlug: '#0b0c12',
@@ -196,6 +202,7 @@ export const LOOKS: Readonly<Record<Theme, Look>> = {
     plate: {
       fill: '#ffffff',
       edge: 'rgba(0,0,0,0.14)',
+      line: 'rgba(0,0,0,0.12)',
       text: '#111114',
       muted: '#4a4d5e',
       lowest: '#e9ecf6',

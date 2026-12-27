@@ -2,8 +2,8 @@
 // What the plates are drawn with (design 12.1): frame, words, pills and a chess board, copied from the
 // reference drawing (docs/thesis/prototypes/how-it-works/reference/plates.mjs). Every place and size is
 // in the pixels of its 1400 × 644 canvas.
-import { BOARD_SIZE, PIECE_GLYPHS, piecesOf } from '@/shared/lib/positionPieces.ts'
-import { BOARD, TICK_LINE, type Look } from './colours.ts'
+import { BOARD_SIZE, PIECE_GLYPHS, type PlacedPiece } from '@/shared/lib/positionPieces.ts'
+import { BOARD, CROSS_DISC, TICK_LINE, type Look } from './colours.ts'
 import { HEADING, SANS } from './textures.ts'
 
 /** A plate's canvas in full quality. */
@@ -172,26 +172,52 @@ export function pillWidth(context: CanvasRenderingContext2D, text: string, font:
   return context.measureText(text).width + 2 * PILL.padding
 }
 
-/** The disc of a tick, its line, and the line's corners from the disc's middle. */
-const TICK = {
-  radius: 23,
-  line: 6,
-  corners: [
+/** The disc of a tick or a cross, and its line. */
+const MARK = { radius: 23, line: 6 }
+/** The strokes of both, each by its corners from the disc's middle. */
+const TICK = [
+  [
     [-10, 1],
     [-2, 9],
     [11, -8],
   ],
-} as const
+] as const
+const CROSS = [
+  [
+    [-8, -8],
+    [8, 8],
+  ],
+  [
+    [8, -8],
+    [-8, 8],
+  ],
+] as const
 
 /** A tick on a green disc around `x`, `y`: this holds. */
-export function drawTick({ context, look }: Pen, { x, y }: Place): void {
+export function drawTick(pen: Pen, place: Place): void {
+  drawMark(pen, place, { disc: pen.look.plate.yes, strokes: TICK })
+}
+
+/** A cross on a red disc around `x`, `y`: this does not hold. */
+export function drawCross(pen: Pen, place: Place): void {
+  drawMark(pen, place, { disc: CROSS_DISC, strokes: CROSS })
+}
+
+function drawMark(
+  { context }: Pen,
+  { x, y }: Place,
+  { disc, strokes }: { disc: string; strokes: typeof TICK | typeof CROSS },
+): void {
   context.beginPath()
-  context.arc(x, y, TICK.radius, 0, 2 * Math.PI)
-  context.fillStyle = look.plate.yes
+  context.arc(x, y, MARK.radius, 0, 2 * Math.PI)
+  context.fillStyle = disc
   context.fill()
   context.beginPath()
-  for (const [across, down] of TICK.corners) context.lineTo(x + across, y + down)
-  context.lineWidth = TICK.line
+  for (const [[startAcross, startDown], ...corners] of strokes) {
+    context.moveTo(x + startAcross, y + startDown)
+    for (const [across, down] of corners) context.lineTo(x + across, y + down)
+  }
+  context.lineWidth = MARK.line
   context.lineCap = 'round'
   context.lineJoin = 'miter'
   context.strokeStyle = TICK_LINE
@@ -223,10 +249,13 @@ export function drawArrow({ context, look }: Pen, from: Place, to: Place): void 
   context.fill()
 }
 
-/** The position of `fen` on a board of `size`, its top left corner at `x`, `y`. */
+/** A piece on a board. One on its way between two squares has a broken place. */
+export type BoardPiece = Pick<PlacedPiece, 'letter' | 'x' | 'y'>
+
+/** `pieces` on a board of `size`, its top left corner at `x`, `y`; a later piece lies over an earlier one. */
 export function drawBoard(
   { context }: Pen,
-  fen: string,
+  pieces: readonly BoardPiece[],
   { x, y, size }: Place & { size: number },
 ): void {
   const square = size / BOARD_SIZE
@@ -241,7 +270,7 @@ export function drawBoard(
   context.textBaseline = 'middle'
   context.lineWidth = square * GLYPH_BOX.edge
   context.lineJoin = 'round'
-  for (const { letter, x: file, y: rank } of piecesOf(fen)) {
+  for (const { letter, x: file, y: rank } of pieces) {
     const isWhite = letter === letter.toUpperCase()
     const sign = PIECE_GLYPHS[letter.toLowerCase()] ?? ''
     const across = x + (file + 0.5) * square

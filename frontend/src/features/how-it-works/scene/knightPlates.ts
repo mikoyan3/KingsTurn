@@ -3,6 +3,7 @@
 // tool answers with, each as its parts in the order they appear. Places and sizes are the reference
 // drawing's (docs/thesis/prototypes/how-it-works/reference/plates.mjs), the real texts come from the facts.
 import { nth } from '@/shared/lib/nth.ts'
+import { piecesOf } from '@/shared/lib/positionPieces.ts'
 import type { ExampleTurn } from '../facts'
 import type { SceneWords } from '../sceneContract.ts'
 import {
@@ -196,7 +197,7 @@ export function factsPlate(
   const { result } = nth(toolCalls, 0)
   const draws: ((pen: Pen) => void)[] = [
     (pen) => {
-      drawBoard(pen, position.fen, SOURCE_BOARD)
+      drawBoard(pen, piecesOf(position.fen), SOURCE_BOARD)
       const middle = SOURCE_BOARD.x + SOURCE_BOARD.size / 2
       const style = { font: SOURCE.font, colour: pen.look.plate.text, align: 'center' } as const
       drawText(pen, words.board, { x: middle, y: SOURCE.boardName }, style)

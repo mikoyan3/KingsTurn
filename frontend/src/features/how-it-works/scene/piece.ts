@@ -5,11 +5,12 @@
 // apart like an exploded view, and `gapLights.ts` lights the faces of the cuts. It stays
 // one file, a little long, because all of it is the building of one object.
 import * as THREE from 'three'
+import { nth } from '@/shared/lib/nth.ts'
 import type { Look } from './colours.ts'
 import { drawAlways } from './drawAlways.ts'
 import { between } from './motion.ts'
 import { hitArea } from './picking.ts'
-import { clip, profilePoints, radiusAt, type ProfilePoint } from './lathe.ts'
+import { clip, profilePoints, radiusAt, sliceBounds, type ProfilePoint } from './lathe.ts'
 import {
   GATE_GAP,
   gapMiddle,
@@ -109,12 +110,11 @@ export class Piece {
     grain: THREE.Texture,
     rings: THREE.Texture,
   ): THREE.Group[] {
-    const top = points.at(-1)?.[1] ?? 0
-    const bounds = [0, ...shape.cuts, top]
+    const bounds = sliceBounds(points, shape.cuts)
     const slices: THREE.Group[] = []
     for (let i = 0; i < bounds.length - 1; i++) {
-      const low = bounds[i] ?? 0
-      const high = bounds[i + 1] ?? top
+      const low = nth(bounds, i)
+      const high = nth(bounds, i + 1)
       const slice = new THREE.Group()
       const side = new THREE.MeshPhysicalMaterial({
         metalness: 0,

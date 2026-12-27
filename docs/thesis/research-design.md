@@ -2734,6 +2734,35 @@ everything again. The colours have to say who wrote the text at every moment.
 **Rejected:** a slower or even pace through the piece, to spread the flares out (design 11.3 fixes the pace of the point); a
 flare under reduced motion or on Previous, where nothing travels.
 
+### 34.18 The Rook, and the way out of the pair
+
+**Status:** decided on 2026-12-27 while building him (#304). Design 4.5 and 11.3 of
+[`how-it-works-page.md`](how-it-works-page.md) point here.
+
+**Question:** the point leaves the round trip for the Rook, so for a moment three pieces stand in the picture. What do the
+two that stay behind do, and what happens to a name that is too long for its place?
+
+**Decision:**
+
+- **The Knight's seams flare in orange, all three.** In the round trip the first flare has the colour of the text that comes
+  in and the others that of the text that goes out. Here both are the same text: the tool `submit_move` hands on what the
+  model wrote and adds nothing.
+- **The way out of the pair is a movement of its own.** The Knight is closed already, so nothing has to close first, and the
+  camera needs no way over a taller piece: the framing of the pair has room for the top of the channel. The test that the
+  point stays in sight covers this crossing too. From "Look inside" the Knight is open, and Next takes the ordinary way.
+- **The knight on the board slides at an even pace, and the pawn stays until he arrives.** Design 11.3 makes the parts of a
+  plate linear. The last picture is not worked out by the page: it is the position the facts give after the move.
+- **The limit is drawn, not written.** The circles and "1 of 3" come from the AI setup's limit in the facts. The three texts
+  that say "third" or "three" cannot follow by themselves, so the comparison of words and facts names them.
+- **A long name takes two lines in a narrow window.** The label may not leave the window, so at 1024 × 640 "The rules and the
+  record" was pushed over the Rook's foot, where black letters on a black piece could not be read.
+
+**Why:** step 5.0 has to say that nothing has happened yet: four characters travel, in the model's colour, and no piece has
+moved.
+
+**Rejected:** a smaller name for the Rook only (one label unlike the others); an orange exit on the Knight for this step
+(§34.16 gives the ring the colour of the way the point takes first, and it would change while he fades).
+
 ## 35. How Claude Code builds a ticket
 
 **Status:** decided on 2026-12-23 (#317), after an audit of the instructions Claude Code reads in this repository. The

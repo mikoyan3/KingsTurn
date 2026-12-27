@@ -3,7 +3,7 @@
 // (docs/thesis/prototypes/how-it-works/reference/geometry.mjs). `lathe.ts` turns a profile into a piece,
 // and `unturned.ts` makes the parts that are not turned. Plain numbers, no three.js. Each piece's
 // ticket adds its shape.
-import type { WholeId } from '../tour.ts'
+import type { Colour, WholeId } from '../tour.ts'
 import type { ProfileStep } from './lathe.ts'
 
 /** Balls on the rim of the top slice, the first at `firstAngle` degrees. */
@@ -13,6 +13,21 @@ export interface Crown {
   radius: number
   y: number
   firstAngle: number
+}
+
+/** Pieces of a ring that stand on the rim of the top slice with gaps between them: the Rook's. */
+export interface Battlements {
+  count: number
+  /** The radii of the ring. */
+  inner: number
+  outer: number
+  /** How many degrees each takes up, and where the first begins. */
+  width: number
+  firstAngle: number
+  /** The height of their lower edge from the piece's floor, and their own, without the round edges. */
+  y: number
+  height: number
+  bevel: { size: number; segments: number }
 }
 
 type OutlinePoint = readonly [x: number, y: number]
@@ -39,7 +54,7 @@ export interface PieceShape {
   /** How far apart the slices stand when the piece is open. */
   gap: number
   /** Where the outgoing channel starts, and its colour (design 8.4), or `null` for the King. */
-  exit: { y: number; colour: 'blue' | 'orange' } | null
+  exit: { y: number; colour: Colour } | null
   /** The radius of the foot. */
   foot: number
   /**
@@ -47,9 +62,13 @@ export interface PieceShape {
    * gate without a channel, a direction. The story first comes in by the first.
    */
   entriesFrom: readonly [WholeId | Direction, ...(WholeId | Direction)[]]
-  /** What stands on the top slice and is not turned (design 8.2): the Queen's crown, the Knight's head. */
+  /**
+   * What stands on the top slice and is not turned (design 8.2): the Queen's crown, the Knight's head, the
+   * Rook's battlements.
+   */
   crown?: Crown
   head?: Head
+  battlements?: Battlements
 }
 
 /** The Pawn: the position. */
@@ -165,12 +184,46 @@ const KNIGHT: PieceShape = {
   },
 }
 
+/** The Rook: the rules and the record. */
+const ROOK: PieceShape = {
+  foot: 1.5,
+  cuts: [0.75, 1.9, 3, 3.55],
+  gap: 2,
+  // The floor between the battlements.
+  exit: { y: 3.9, colour: 'green' },
+  entriesFrom: ['tools'],
+  battlements: {
+    count: 6,
+    inner: 0.8,
+    outer: 1.1,
+    width: 36,
+    firstAngle: 12,
+    y: 4.07,
+    height: 0.4,
+    bevel: { size: 0.03, segments: 3 },
+  },
+  profile: [
+    ['foot', 1.5, 0.75],
+    ['curve', [1.03, 0.75], [0.96, 0.95], [0.9, 2.2], [0.9, 3.28]],
+    ['curve', [0.9, 3.28], [0.96, 3.34], [1.08, 3.36], [1.12, 3.42]],
+    ['arc', 1.1, 3.47, 0.05, -90, 90],
+    ['line', 1.06, 3.55],
+    ['line', 1.08, 3.62],
+    ['line', 1.14, 4],
+    ['line', 1.12, 4.06],
+    ['line', 0.8, 4.06],
+    ['line', 0.78, 3.9],
+    ['line', 0, 3.9],
+  ],
+}
+
 /** The pieces that are built so far (design 8.1). */
 export const SHAPES: Partial<Readonly<Record<WholeId, PieceShape>>> = {
   position: PAWN,
   setup: BISHOP,
   model: QUEEN,
   tools: KNIGHT,
+  rules: ROOK,
 }
 
 /** The shape of a piece the caller knows to be built. */

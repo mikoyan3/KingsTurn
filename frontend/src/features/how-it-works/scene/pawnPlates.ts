@@ -3,7 +3,7 @@
 // its parts in the order they appear. Places and sizes are the reference drawing's
 // (docs/thesis/prototypes/how-it-works/reference/plates.mjs), the real texts come from the facts.
 import { nth } from '@/shared/lib/nth.ts'
-import { BOARD_SIZE } from '@/shared/lib/positionPieces.ts'
+import { BOARD_SIZE, piecesOf } from '@/shared/lib/positionPieces.ts'
 import type { ExampleTurn } from '../facts'
 import { messageParts, moveLines } from '../positionTexts.ts'
 import type { SceneWords } from '../sceneContract.ts'
@@ -42,7 +42,7 @@ export function boardPlate({ fen, movesSoFar }: Position, words: Words['board'])
       {
         at: 0,
         draw: (pen) => {
-          drawBoard(pen, fen, BIG_BOARD)
+          drawBoard(pen, piecesOf(fen), BIG_BOARD)
           drawRankNumbers(pen, BIG_BOARD)
           drawFileLetters(pen, BIG_BOARD)
           const style = { font: `600 32px ${SANS}`, colour: pen.look.plate.muted }
@@ -109,7 +109,7 @@ export function fenPlate({ fen }: Position, words: Words['fen']): PlateScript {
       {
         at: 0,
         draw: (pen, seconds) => {
-          drawBoard(pen, fen, SMALL_BOARD)
+          drawBoard(pen, piecesOf(fen), SMALL_BOARD)
           drawRankNumbers(pen, SMALL_BOARD)
           const lit = litRankAt(seconds)
           const { plate, chip } = pen.look

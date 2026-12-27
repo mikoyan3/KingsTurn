@@ -128,6 +128,7 @@ export class Channels {
     'setup-model': new Channel('setup-model'),
     'model-tools': new Channel('model-tools'),
     'tools-model': new Channel('tools-model'),
+    'tools-rules': new Channel('tools-rules'),
   }
   /** The card a click on a channel opens in the view that shows. */
   private card: CardId = 'channel'

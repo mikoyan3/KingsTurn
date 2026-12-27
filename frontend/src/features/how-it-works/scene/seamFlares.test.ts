@@ -42,6 +42,19 @@ describe('the seams of the round trip', () => {
     },
   )
 
+  it('light up on the way from the Knight to the Rook, all in orange (design 6.6)', () => {
+    const flares = flaresTo('rules-arrive', 'from-pair')
+
+    const starts = SEAMS.map((seam) => litAt(flares, 'tools', seam)[0] ?? Infinity)
+    expect(starts).toEqual(starts.toSorted((a, b) => a - b))
+    // The point is in the Knight from 0.2 to 1.4 (design 11.3).
+    expect(starts[0]).toBeGreaterThan(0.2)
+    expect(starts[2]).toBeLessThan(1.4)
+    SEAMS.forEach((seam, index) => {
+      expect(flares.at('tools', seam, (starts[index] ?? NaN) + 0.1)?.colour).toBe('orange')
+    })
+  })
+
   it('light up once each, for half a second', () => {
     const flares = flaresTo('tools-again')
 

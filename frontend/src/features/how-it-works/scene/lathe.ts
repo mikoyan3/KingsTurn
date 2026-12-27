@@ -120,6 +120,11 @@ function crossings(a: ProfilePoint, b: ProfilePoint, cuts: readonly number[]): P
     })
 }
 
+/** The heights a piece is cut at, with its floor and its top, which need not be where its profile ends. */
+export function sliceBounds(points: readonly ProfilePoint[], cuts: readonly number[]): number[] {
+  return [0, ...cuts, Math.max(...points.map(([, y]) => y))]
+}
+
 /** The part of the profile between two heights, with the points where it crosses them. */
 export function clip(points: readonly ProfilePoint[], low: number, high: number): ProfilePoint[] {
   const out: ProfilePoint[] = []
