@@ -36,6 +36,9 @@ way it already had. Research design §34.15 has the choices.
   three.js left them out: the camera was not placed yet, and they stood outside its view. The second run in the same browser
   hid it, because the shaders were there by then. Only a fresh browser for each measurement shows what the reader gets.
 - **Lights belong to the scene, not to a piece.** Every piece brought its own, and their number is part of every shader.
+- **The browser tests had used up their 20 minutes in CI.** The Pawn's last run took 19:56, and nobody saw how close that was.
+  They now run in three parts at the same time, each with its own stack. A cancelled job is easy to miss: `gh pr checks`
+  still ended without an error.
 
 **AI-assisted development notes:** Claude Opus 5.6 built it test-first. The standards review found one MUST rule
 broken, GEN-1, twice: two older comments had become untrue, because they spoke of the only piece or the only kind of thing
