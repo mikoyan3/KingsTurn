@@ -20,9 +20,13 @@ import { Plates } from './plates.ts'
 import { piecesAt } from './rookPlates.ts'
 import { restingOf } from './views.ts'
 
-beforeEach(() => {
+function spyOnCanvases() {
   // jsdom draws no canvas: the plates stay blank.
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+  return vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+}
+
+beforeEach(() => {
+  spyOnCanvases()
 })
 
 /** The plates, shown one view after the other as the scene does it. */
@@ -48,6 +52,17 @@ function platesAt(first: SceneView['step']) {
   show(first, 'jump', 0)
   return { plates, show }
 }
+
+describe('a plate’s canvas', () => {
+  it('is kept in main memory, so that no frame is late while its parts appear (#309)', () => {
+    const { calls } = spyOnCanvases().mock
+
+    platesAt('position-start')
+
+    expect(calls.length).toBeGreaterThan(0)
+    for (const call of calls) expect(call).toEqual(['2d', { willReadFrequently: true }])
+  })
+})
 
 describe('a plate on Next', () => {
   it('fades in from 2.0 to 2.4 as the Pawn opens, and its parts appear from 2.2', () => {

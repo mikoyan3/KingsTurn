@@ -41,7 +41,9 @@ export class CanvasSheet {
     canvas.width = width
     canvas.height = height
     // `null` only when the browser cannot give one more canvas: the texture then stays blank.
-    this.context = canvas.getContext('2d')
+    // In main memory: from the graphics card's own canvas each drawing took so long to become a texture that
+    // every tenth frame was late while a plate's parts appeared (#309).
+    this.context = canvas.getContext('2d', { willReadFrequently: true })
     this.texture = asSeen(new THREE.CanvasTexture(canvas))
   }
 

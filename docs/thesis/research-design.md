@@ -2892,6 +2892,42 @@ left).
 **Known limit:** the adapter's name is a guess. A strong Intel card starts in the lighter mode, and one press corrects it. Speed on
 integrated graphics is still not measured on a real laptop; the owner's ticket for it is in design 20, number 18.
 
+### 34.23 The final check: what only measuring found
+
+**Status:** decided on 2026-12-27 while checking the finished page (#309). Design 4.2, 12.1, 14.2 and 18 of
+[`how-it-works-page.md`](how-it-works-page.md) point here.
+
+**Question:** every ticket had looked at its own pictures. What is still wrong with the page as a whole?
+
+**How it was checked:** all 31 steps, the six opened pieces and the view of all six were pictured in the five windows of design
+19.3 in both themes, on a local build in Edge, with a script that looks for boxes that overlap or leave the window. The contrast of every text was
+measured against the pixels behind it, at rest and on the way through the tour. The owner then narrowed the check to the
+deployed app in Chrome. There the tour was gone through again, the frames were timed on the owner's GTX 1650 SUPER, and the flashes
+were counted.
+
+**Decision:**
+
+- **The panels over the picture are denser.** The app's glass was measured over still glows. Here a black piece passes behind it,
+  and the contrast of the note fell to 2.8:1. At 82% in the light theme and 60% in the dark one, text holds 4.5:1 over the
+  worst place found, and the picture still shows through. A test computes this from the tokens.
+- **The line of keys under the transport stands on glass too.** Straight on the picture, it had a contrast of 1:1 where a black
+  piece reached the bottom of the window.
+- **"Dimmed" has a limit.** The tokens of step 3.2 are the ones of 3.1, shown fainter because nobody reads them any more. At
+  45% they had 3:1; at 65% they are still clearly fainter and can be read.
+- **The canvas of a plate stays in main memory.** While its parts appear, a plate is drawn anew in every frame. From a canvas on the
+  graphics card, that made 10 to 18% of the frames late in the 17 steps with a plate, and none in the others. With the
+  other kind of canvas, tried in the deployed page, none of 275 frames was late.
+
+**Why:** the first three were seen by nobody in seventeen tickets, because a reader who knows the words reads them anyway. Only a
+number says that somebody else cannot.
+
+**Rejected:** a dark or light shade under the whole bottom of the picture (it hides the foot of every piece); drawing a plate only in every second
+frame (it halves the work and leaves each drawing as slow as it was); moving the pieces away from the panels (design 10.1 already
+gives them all the room there is).
+
+**Known limits:** the picture was timed while other programs ran. The check with a real screen reader and the integrated graphics card are the
+owner's (#310).
+
 ## 35. How Claude Code builds a ticket
 
 **Status:** decided on 2026-12-23 (#317), after an audit of the instructions Claude Code reads in this repository. The

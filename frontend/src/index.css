@@ -279,6 +279,9 @@
   /* Panel and bar where nothing is blurred: about what the glass looks like over a glow, and not white, on
      which a white button would not show. */
   --glass-solid: #f3f3ef;
+  /* Panels over the How it works picture (#309): the same colour, 82% in light and 60% in dark. Whatever passes
+     behind them, a black piece or a bright seam, text keeps 4.5:1 (tokens.test.ts). */
+  --picture-panel: #f3f3efd1;
   /* Panels (Final mix's .pane and .tile:hover, research design §33): a thin border, and on hover
      a lighter fill, a stronger border and a 4px lift. */
   --panel-border: oklch(0 0 0 / 10%);
@@ -456,6 +459,7 @@
   --glass-panel: #ffffff12;
   --glass-bar: oklch(0.26 0.07 275 / 75%);
   --glass-solid: #1b2044;
+  --picture-panel: #1b204499;
   --panel-border: #ffffff26;
   --panel-hover: #ffffff1e;
   --panel-hover-border: #ffffff50;
@@ -527,10 +531,15 @@
   --letterbox-text: #c3c8e6;
 }
 
+/* How it works with its picture (design 18, #309): the glass lets less of the moving picture through. */
+:root:has([data-how-it-works][data-full-window]) {
+  --glass-panel: var(--picture-panel);
+}
+
 /* How it works in its lighter mode (design 14.1): the panels are solid, the top bar too, because blurring a
    moving picture behind them costs a weak graphics card too much. Outside the layers, so that it wins
    over the glass utilities. */
-:root:has([data-solid-panels]) {
+:root:has([data-how-it-works][data-solid-panels]) {
   --glass-panel: var(--glass-solid);
   --glass-bar: var(--glass-solid);
 

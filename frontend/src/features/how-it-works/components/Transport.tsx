@@ -43,7 +43,7 @@ export function Transport({
 }>): ReactElement {
   const isAll = mode === 'all'
   return (
-    <div className="flex flex-col items-center gap-1.5">
+    <div className="flex flex-col items-center gap-1">
       <div className="glass-panel flex h-15 items-center gap-3 rounded-full px-3">
         <PillButton isDisabled={isAll || step === 0} onPress={onPrevious}>
           <ArrowLeft aria-hidden="true" />
@@ -80,7 +80,10 @@ export function Transport({
           {UI.controls.reset}
         </Button>
       </div>
-      <p className="text-xs text-muted-foreground">{UI.controls.keys}</p>
+      {/* On glass of its own: straight on the picture it is gone where a black piece stands (#309). */}
+      <p className="glass-panel rounded-full px-2.5 text-xs text-muted-foreground">
+        {UI.controls.keys}
+      </p>
     </div>
   )
 }

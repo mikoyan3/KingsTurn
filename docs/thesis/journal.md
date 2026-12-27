@@ -19,6 +19,32 @@ rules the standards review found broken.
 
 ---
 
+## 2026-12-27 — The final check of "How it works" (#309)
+
+**Built:** nothing new. The finished page was checked as a whole, and five defects in contrast, speed and the size of a target were fixed.
+
+**Why this way:** each ticket had looked at its own pictures and passed. A page is also what lies between them: what passes behind
+a panel on the way from one piece to the next, and what a reader sees who does not know the words. Research design
+§34.23 has the choices and how it was measured.
+
+**Surprises / problems:**
+
+- **Words that nobody missed.** "Esc closes" was black on black in several steps of the light theme, and seventeen tickets looked
+  past it. The measurement gave 1.0:1.
+- **Smooth to the eye, late by the clock.** The owner went through the page and found it smooth. The frame times showed late
+  frames in exactly the 17 steps with a plate, up to 18%. The cause was one missing option of a canvas, and it could be tried in the
+  deployed page before a line of code was changed.
+- **A measurement can measure itself.** Without the limit of 60 frames per second, the plates seemed to cost 18 ms a frame, but
+  that was a queue the measurement had filled. And in a window that another one covered, the browser drew one frame per second.
+- **The check changed its place.** It began with a local build in Edge, and the owner moved it to the deployed app in
+  Chrome. Both had the same commit.
+
+**AI-assisted development notes:** STANDARDS_NOTE
+
+**Open questions:** a run with a real screen reader, and the speed on a laptop with integrated graphics (#310).
+
+---
+
 ## 2026-12-27 — A test that failed by a tenth of a pixel (#414)
 
 **Built:** the browser test of the six labels accepts two labels that touch. Nothing on the page changed.

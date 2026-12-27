@@ -201,7 +201,7 @@ A new step's number, title and caption rise 10 px and fade in over 600 ms. The p
 ### 4.2 Transport
 
 From left to right: **← Previous**, the map, **Next →** (the primary button), a thin divider, **Look inside**, **All six
-pieces**, **Reset**. Under the pill, in 12 px muted text: "← → move the point · Esc closes".
+pieces**, **Reset**. Under the pill, in 12 px muted text on a small glass pill of its own: "← → move the point · Esc closes". [C, #309]
 
 - Previous is disabled on 1.0, Next on 6.3. They are marked disabled (`aria-disabled`) and keep the focus, so the focus
   stays on Next at the last step (section 18). [C, #293, research design §34.7]
@@ -1171,6 +1171,8 @@ every position, size and colour, except where a line below says otherwise; `refe
 - Plates are drawn again when the theme changes and once when the fonts are ready. Each is also drawn once while the scene
   loads, so that the first one does not hold up the camera on its way to it. [C, #300, research design §34.14]
 - In the lighter mode the canvas is 1050 × 483 and the parts appear without a fade.
+- The canvas is kept in main memory: while the parts appear it is drawn anew in every frame, and from the graphics card's own
+  canvas that took so long that up to 18% of the frames came late. [C, #309, research design §34.23]
 
 ### 12.2 The Queen's three stations
 
@@ -1377,7 +1379,7 @@ off-white **without any glow**. [O, P]
 | Laptop with integrated graphics, 1366×768 | Lighter | 30 frames per second or more |
 
 The prototype's Queen measured 2.0 to 3.0 ms on the first machine. The second has **never been tried**: a ticket for the
-owner does it (section 20).
+owner does it (section 20). How #309 measured the first row is in research design §34.23.
 
 ### 14.3 Behaviour under trouble
 
@@ -1612,6 +1614,8 @@ The page grew piece by piece: until #305 a step whose piece was not built showed
   the pieces, from the Pawn to the King.
 - Every button has a visible focus outline (the app's) and a target of at least 28×28 px.
 - Text contrast is at least 4.5:1 in both themes, also on glass over a moving picture. The note and the muted lines too.
+  So the panels over the picture are denser than the app's glass: 82% in the light theme, 60% in the dark one. [C, #309,
+  research design §34.23]
 - Nothing flashes more than three times per second.
 - At 200% zoom a laptop window is small, so the page is in text-only mode and everything stays readable.
 - The accessibility lint rules the app already uses (ADR-0032) stay green.

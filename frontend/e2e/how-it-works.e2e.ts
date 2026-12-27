@@ -1197,3 +1197,121 @@ test('leaving the page gives every graphics context back, and nothing warns of t
   }
   expect(complaints.filter((text) => /context/i.test(text))).toEqual([])
 })
+
+// Contrast over the picture (design 18, #309). Only a browser draws what lies behind the words: a black
+// piece in the light theme. Text on the panels is computed from their tokens (tokens.test.ts).
+
+/** What small text needs against its background (WCAG 2.1, 1.4.3). */
+const LEAST_CONTRAST = 4.5
+
+/** The film's grain: so many of the pixels nearest to a text's colour do not count. */
+const GRAIN_SHARE = 0.02
+
+/** The red, green and blue of `0xRRGGBB`. */
+const channelsOf = (rgb: number) => [rgb >> 16, (rgb >> 8) & 0xff, rgb & 0xff] as const
+
+/** The relative luminance of a colour (WCAG 2.1). */
+function luminanceOf([red, green, blue]: readonly [number, number, number]): number {
+  const linear = (channel: number) => {
+    const share = channel / 255
+    return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4
+  }
+  return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+}
+
+/**
+ * The contrast of a text with the picture behind it, where the two are closest: its colour, as faint as the
+ * boxes around it make it, against the pixels it covers while it is invisible.
+ */
+async function contrastOf(page: Page, text: Locator): Promise<number> {
+  const { box, colour, opacity } = await text.evaluate((element) => {
+    // The words alone: the edge of the pill or chip around them is no background of theirs.
+    const words = document.createRange()
+    words.selectNodeContents(element)
+    const { x, y, width, height } = words.getBoundingClientRect()
+    let shown = 1
+    for (let part: Element | null = element; part !== null; part = part.parentElement)
+      shown *= Number(getComputedStyle(part).opacity)
+    // A canvas turns every way a style sheet writes a colour into red, green, blue and alpha.
+    const context = document.createElement('canvas').getContext('2d')
+    if (context === null) throw new Error('No 2D context')
+    context.fillStyle = getComputedStyle(element).color
+    context.fillRect(0, 0, 1, 1)
+    const [red = 0, green = 0, blue = 0, alpha = 0] = context.getImageData(0, 0, 1, 1).data
+    return {
+      box: { x, y, width, height },
+      colour: [red, green, blue] as const,
+      opacity: (shown * alpha) / 255,
+    }
+  })
+  const invisible = await page.addStyleTag({
+    content: '* { -webkit-text-fill-color: transparent !important }',
+  })
+  const pixels = await pixelsOf(page, box)
+  await invisible.evaluate((style) => {
+    style.parentNode?.removeChild(style)
+  })
+  const contrasts = pixels.map((pixel) => {
+    const [red, green, blue] = channelsOf(pixel)
+    const mixed = (over: number, under: number) => over * opacity + under * (1 - opacity)
+    const written = luminanceOf([
+      mixed(colour[0], red),
+      mixed(colour[1], green),
+      mixed(colour[2], blue),
+    ])
+    const behind = luminanceOf([red, green, blue])
+    return (Math.max(written, behind) + 0.05) / (Math.min(written, behind) + 0.05)
+  })
+  contrasts.sort((one, other) => one - other)
+  return contrasts[Math.floor(contrasts.length * GRAIN_SHARE)] ?? 0
+}
+
+for (const { what, window, id, n, textIn } of [
+  {
+    what: 'the keys under the transport, over a black piece,',
+    // Here the Bishop's foot reaches the words.
+    window: { width: 1534, height: 911 },
+    id: 'setup-asking',
+    n: '2.2',
+    textIn: (page: Page) => page.getByText('move the point · Esc closes'),
+  },
+  {
+    what: 'the dimmed tokens of step 3.2',
+    window: { width: 1440, height: 900 },
+    id: 'model-weights',
+    n: '3.2',
+    textIn: (page: Page) =>
+      page.getByRole('group', { name: 'The point carries' }).getByText('Position', { exact: true }),
+  },
+  {
+    what: 'the small line under the Knight, in his shadow,',
+    window: { width: 1440, height: 900 },
+    id: 'tools-answer',
+    n: '4.4',
+    textIn: (page: Page) => page.getByText('Knight', { exact: true }),
+  },
+]) {
+  test(`${what} can be read in the light theme`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize(window)
+    await keepTheme(page, 'light')
+    await page.goto(`/how-it-works/${id}`)
+    await restsAt(page, n)
+    // Software WebGL starts in the lighter mode, whose panels are solid: glass lets the picture through.
+    const settings = page.getByRole('group', { name: 'Settings' })
+    await settings.getByRole('button', { name: 'Lighter mode' }).click()
+    await expect(settings.getByRole('button', { name: 'Full quality' })).toBeVisible()
+
+    await expect.poll(() => contrastOf(page, textIn(page))).toBeGreaterThanOrEqual(LEAST_CONTRAST)
+  })
+}
+
+test('"Technical details" is at least 28px high to aim at', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/how-it-works/model-arrive')
+  await page.getByRole('button', { name: 'About this part' }).click()
+
+  const box = await page.getByText('Technical details').boundingBox()
+
+  expect(box?.height).toBeGreaterThanOrEqual(28)
+})

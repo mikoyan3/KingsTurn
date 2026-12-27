@@ -109,6 +109,21 @@ describe('the solid panel (How it works design 14.1, #308)', () => {
   })
 })
 
+describe('the panel over the How it works picture (How it works design 18, #309)', () => {
+  /**
+   * The picture's worst places for text, already blurred by the glass: a black piece in the light theme, and in
+   * the dark one a seam or the point, measured at a grey of about 137.
+   */
+  const WORST_BEHIND = { ':root': '#000000', '.dark': '#898989' } as const
+
+  it.each([':root', '.dark'] as const)('keeps text at 4.5:1 or more in %s', (theme) => {
+    const panel = over(parseColour(token(theme, '--picture-panel')), WORST_BEHIND[theme])
+
+    for (const text of ['--foreground', '--muted-foreground'])
+      expect(contrast(panel, token(theme, text)), text).toBeGreaterThanOrEqual(4.5)
+  })
+})
+
 /** The Model fills of research design §33.5: a fill and its text, then a second Agent's. */
 const MODEL_FILLS = {
   gpt: ['#3f63e0', '#ffffff', '#8ca1ec', '#141833'],

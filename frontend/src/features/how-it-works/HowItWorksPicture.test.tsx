@@ -260,6 +260,38 @@ describe('the label beside a closed piece', () => {
     expect(screen.getByRole('button', { name: /^Previous/ })).toHaveFocus()
   })
 
+  it('comes before the transport, an open card and the settings in the tab order (design 18)', async () => {
+    setWindowSize(LARGE.width, LARGE.height)
+    const fake = fakeFactory()
+    const user = userEvent.setup()
+    renderAt('/how-it-works/model-arrive')
+    await scenesAtWork(fake, 1)
+    await user.click(screen.getByRole('button', { name: UI.panel.about }))
+
+    screen.getByRole('button', { name: QUEEN }).focus()
+    const reached: (string | null)[] = []
+    for (const last = UI.settings.motionOn; !reached.at(-1)?.includes(last);) {
+      await user.tab()
+      reached.push(
+        document.activeElement?.getAttribute('aria-label') ??
+          document.activeElement?.textContent ??
+          null,
+      )
+    }
+
+    expect(reached.filter((name) => name !== null && !/steps/.test(name))).toEqual([
+      UI.controls.previous,
+      UI.controls.next,
+      UI.controls.lookInside,
+      UI.controls.all,
+      UI.controls.reset,
+      UI.card.close,
+      UI.card.technical,
+      UI.settings.full,
+      UI.settings.motionOn,
+    ])
+  })
+
   it('names the piece of the current step', async () => {
     setWindowSize(LARGE.width, LARGE.height)
     const fake = fakeFactory()
@@ -513,6 +545,15 @@ describe('the text-only layout', () => {
     await why(UI.textOnly.lost)
     expect(fake.latest().scene.dispose).toHaveBeenCalled()
     expect(screen.getByRole('heading', { level: 2, name: /^3\.1 / })).toBeInTheDocument()
+  })
+
+  it('keeps the app’s header and footer (design 3.3, 19.1)', async () => {
+    setWindowSize(800, 600)
+    renderAt('/how-it-works')
+
+    await why(UI.textOnly.small)
+    expect(screen.getByRole('banner')).toBeInTheDocument()
+    expect(screen.getByRole('contentinfo')).toBeInTheDocument()
   })
 
   it('comes in a window smaller than 1024 × 640, without loading the scene', async () => {

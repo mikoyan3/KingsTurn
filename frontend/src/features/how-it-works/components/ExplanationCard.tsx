@@ -36,7 +36,7 @@ export function ExplanationCard({
   }, [card])
 
   return (
-    <aside
+    <div
       role="dialog"
       aria-modal="false"
       aria-labelledby={titleId}
@@ -82,14 +82,14 @@ export function ExplanationCard({
       )}
       {/* The key closes it again when another card opens in this one's place. */}
       <details key={card} className="group">
-        <summary className="cursor-pointer rounded-md text-sm font-medium outline-none focus-outline">
+        <summary className="cursor-pointer py-1 rounded-md text-sm font-medium outline-none focus-outline">
           {UI.card.technical}
         </summary>
         <div className="flex flex-col gap-2 pt-3 text-sm">
           <Technical card={card} step={step} />
         </div>
       </details>
-    </aside>
+    </div>
   )
 }
 
