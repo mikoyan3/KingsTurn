@@ -3,7 +3,7 @@
 // of design 19.3, with and without a card, the box lies inside the free area and fills it in width
 // or in height. A later ticket adds its framings to the table, and this test checks them too.
 import { describe, expect, it } from 'vitest'
-import { fit, freeArea, type Size } from '../fit.ts'
+import { areaOf, fit, freeArea, type Size } from '../fit.ts'
 import { WHOLE_IDS } from '../tour.ts'
 import { FRAMINGS } from './framings.ts'
 
@@ -38,8 +38,8 @@ const CASES = Object.entries(FRAMINGS).flatMap(([name, framing]) =>
 describe('the fit rule', () => {
   for (const { where, framing, whole, window, cardOpen } of CASES) {
     it(`puts the box of ${where} inside the free area and fills it`, () => {
-      const insets = freeArea(window, cardOpen)
-      const box = framing(whole, FIRST_GAP).box
+      const { box, overview } = framing(whole, FIRST_GAP)
+      const insets = areaOf(overview, freeArea(window, cardOpen))
       const { scale, centre } = fit(window, insets, box)
 
       const drawn = { width: box.width * scale, height: box.height * scale }
@@ -200,7 +200,27 @@ describe('the framing of the pair', () => {
       box: { width: 9.6, height: 8.6 },
       azimuth: 0,
       polar: 1.48,
+      overview: 0,
     })
+  })
+})
+
+describe('the framing of all six pieces', () => {
+  it('looks a little from above at the middle of the row (design 10.2)', () => {
+    expect(FRAMINGS.all()).toEqual({
+      target: { x: 0, y: 3.2, z: 0.9 },
+      box: { width: 31.4, height: 9.4 },
+      azimuth: 0,
+      polar: 1.42,
+      overview: 1,
+    })
+  })
+
+  it.each([false, true])('has the window without a panel, with a card open: %s', (cardOpen) => {
+    // Design 10.1: a card lies over the picture there.
+    const area = areaOf(1, freeArea({ width: 1440, height: 900 }, cardOpen))
+
+    expect(area).toEqual({ left: 40, right: 40, top: 150, bottom: 130 })
   })
 })
 

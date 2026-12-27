@@ -746,6 +746,89 @@ test('"Look inside" at the pair opens the Knight and goes back to the pair', asy
   expect(errors).toEqual([])
 })
 
+// All six pieces (design 4.2, 4.5, 5, 9, 10.2, #306).
+
+/** Waits until the page shows all six pieces and their picture rests. */
+async function restsAtAllSix(page: Page): Promise<void> {
+  await expect(page.getByRole('button', { name: 'Back to the tour' })).toBeVisible()
+  await expect(pictureOf(page)).toHaveAttribute('data-picture', 'still')
+}
+
+const SIX_LABELS = [
+  /^Pawn The/,
+  /^Bishop The/,
+  /^Queen The/,
+  /^Knight The/,
+  /^Rook The/,
+  /^King The/,
+]
+
+for (const { width, height } of [{ width: 1440, height: 900 }, SMALLEST]) {
+  test(`the six labels overlap neither each other nor the transport at ${String(width)} × ${String(height)}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height })
+    await page.goto('/how-it-works/all')
+    await restsAtAllSix(page)
+    const transport = await page.getByRole('button', { name: 'Reset' }).locator('..').boundingBox()
+    if (transport === null) throw new Error('The transport has no box')
+
+    let end = 0
+    for (const name of SIX_LABELS) {
+      const label = page.getByRole('button', { name })
+      await expect(label).toBeVisible()
+      const box = await label.boundingBox()
+      if (box === null) throw new Error('A label has no box')
+      expect(box.x).toBeGreaterThanOrEqual(end)
+      expect(box.y + box.height).toBeLessThanOrEqual(transport.y)
+      end = box.x + box.width
+    }
+    expect(end).toBeLessThanOrEqual(width - 18 + 1)
+  })
+}
+
+test('a press on a label enters its piece, and "Back to the tour" returns to the step', async ({
+  page,
+}) => {
+  test.slow()
+  const errors = errorsOf(page)
+  await page.setViewportSize(SMALLEST)
+  await page.goto('/how-it-works/setup-asking')
+  await restsAt(page, '2.2')
+
+  await page.getByRole('button', { name: 'All six pieces' }).click()
+  await restsAtAllSix(page)
+  await page.getByRole('button', { name: 'Back to the tour' }).click()
+  await restsAt(page, '2.2')
+
+  await page.getByRole('button', { name: 'All six pieces' }).click()
+  await restsAtAllSix(page)
+  await page.getByRole('button', { name: /^Rook The/ }).click()
+  await restsAt(page, '5.0')
+  expect(errors).toEqual([])
+})
+
+test('a click on a piece among all six enters it, and one on a channel opens its card', async ({
+  page,
+}) => {
+  const errors = errorsOf(page)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/how-it-works/all')
+  await restsAtAllSix(page)
+
+  // The top of the green channel, between the Rook and the King.
+  await page.mouse.click(1138, 271)
+  await expect(page.getByRole('dialog', { name: 'A channel' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  // The Knight's head.
+  await page.mouse.click(840, 470)
+  await restsAt(page, '4.0')
+  expect(errors).toEqual([])
+})
+
 // The step panel is at most 100vh − 188px high (design 4). In a short window its parts do not fit
 // even with the carried block at its least height; they then scroll above the note, and nothing is
 // printed over anything else (#376). jsdom lays nothing out, so only a browser can tell.

@@ -819,6 +819,8 @@ export const UI = {
     next: 'Next',
     lookInside: 'Look inside',
     closeInside: 'Close the piece',
+    all: 'All six pieces',
+    back: 'Back to the tour',
     reset: 'Reset',
     map: 'The six pieces',
     keys: '← → move the point · Esc closes',

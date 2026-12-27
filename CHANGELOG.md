@@ -7,6 +7,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Added
 
+- "All six pieces" on the "How it works" page (#306, design 3.1, 4.2, 4.5, 5, 9, 10.2, 11.3, research design §34.20): from any step
+  the camera pans out to all six pieces and the six channels between them, and `/how-it-works/all` opens that view. A press on a
+  piece or on its label enters it, with the point at its gate. "Back to the tour", → and Esc return to the step the reader left.
+
 - The King in the "How it works" picture (#305, design 6.7, 8, 9, 11.3, 12.3, research design §34.19): the point crosses a
   green channel to the sleeping King. Once the game is over in the panel, his seams light up in green from the foot upward:
   the referee wakes. Inside, three plates show the evaluation of every position as a line that draws itself, what each move

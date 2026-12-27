@@ -9,8 +9,14 @@ interface CardFocus {
   rememberOpener: (element: HTMLElement | null) => void
 }
 
-/** Focus goes back to what opened the card when it closes, or to "About this part" (design 7.1). */
-export function useCardFocus(card: CardId | null): CardFocus {
+/**
+ * Focus goes back to what opened the card when it closes, or to "About this part" (design 7.1). In the view
+ * of all six there is no panel, and `next` takes it.
+ */
+export function useCardFocus(
+  card: CardId | null,
+  next: RefObject<HTMLButtonElement | null>,
+): CardFocus {
   const about = useRef<HTMLButtonElement>(null)
   const opener = useRef<HTMLElement | null>(null)
   const hadCard = useRef(false)
@@ -25,8 +31,8 @@ export function useCardFocus(card: CardId | null): CardFocus {
     opener.current = null
     // A step change closes the card with Next or an arrow key, which keeps its own focus.
     if (back !== null && back.isConnected && document.activeElement === document.body) back.focus()
-    else if (document.activeElement === document.body) about.current?.focus()
-  }, [card])
+    else if (document.activeElement === document.body) (about.current ?? next.current)?.focus()
+  }, [card, next])
 
   function rememberOpener(element: HTMLElement | null): void {
     opener.current = element

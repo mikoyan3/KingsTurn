@@ -3,12 +3,10 @@
 // three pills, and the answer of step 3.3 written in step with the scene. Only the scene's factory
 // is replaced, by a fake that records what the page asks of it.
 import { act, screen, waitFor, within } from '@testing-library/react'
-import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { setPrefersReducedMotion, setWindowSize } from '@/test/matchMedia.ts'
+import { setWindowSize } from '@/test/matchMedia.ts'
 import { exampleTokens } from './facts'
-import { fakeFactory, LARGE, type FakeScene } from './fakeScene.ts'
-import type { SceneOptions } from './sceneContract.ts'
+import { lastShown, openWithScene } from './fakeScene.ts'
 import { panel, renderAt, shownStep } from './testHelpers.tsx'
 
 vi.mock('./loadScene.ts', async (importOriginal) => {
@@ -17,30 +15,6 @@ vi.mock('./loadScene.ts', async (importOriginal) => {
 })
 
 beforeAll(() => import('.'))
-
-/** The page at `path` in a large window, with a fake scene, and motion unless `reduced`. */
-async function openWithScene(
-  path: string,
-  { reduced = false } = {},
-): Promise<{ user: UserEvent; scene: FakeScene; options: SceneOptions }> {
-  setPrefersReducedMotion(reduced)
-  setWindowSize(LARGE.width, LARGE.height)
-  const fake = fakeFactory()
-  const user = userEvent.setup()
-  renderAt(path)
-  await waitFor(() => {
-    expect(fake.create).toHaveBeenCalledTimes(1)
-  })
-  return { user, ...fake.latest() }
-}
-
-/** The view the scene was last asked for, and how to get there. */
-function lastShown(scene: FakeScene) {
-  const last = scene.show.mock.lastCall
-  if (last === undefined) throw new Error('The scene was asked for nothing')
-  const [view, how] = last
-  return [view.step, view.mode, how]
-}
 
 const lookInside = () => screen.getByRole('button', { name: 'Look inside' })
 const closeThePiece = () => screen.getByRole('button', { name: 'Close the piece' })

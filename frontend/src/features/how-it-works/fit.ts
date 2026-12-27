@@ -34,6 +34,23 @@ export function freeArea(window: Size, cardOpen: boolean): Insets {
   return room < LEAST_ROOM ? without : withCard
 }
 
+/** The free area in the view of all six (design 10.1): no panel is there, and a card lies over the picture. */
+const ALL_SIX_AREA: Insets = { left: 40, right: 40, top: 150, bottom: 130 }
+
+/**
+ * The free area of a framing, from the one the page gives (`overview` 0) to that of the view of all six (1),
+ * and between the two on the way.
+ */
+export function areaOf(overview: number, page: Insets): Insets {
+  return betweenInsets(page, ALL_SIX_AREA, overview)
+}
+
+/** The free area the fraction `t` of the way from one to another. */
+export function betweenInsets(from: Insets, to: Insets, t: number): Insets {
+  const at = (side: keyof Insets): number => from[side] + (to[side] - from[side]) * t
+  return { left: at('left'), right: at('right'), top: at('top'), bottom: at('bottom') }
+}
+
 export interface Fit {
   /** CSS pixels per scene unit at the target. */
   scale: number

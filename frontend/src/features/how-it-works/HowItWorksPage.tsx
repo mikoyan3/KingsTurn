@@ -3,6 +3,7 @@ import { useReducer, useRef, useState, type ReactElement } from 'react'
 import { useParams } from 'react-router'
 import { useReducedMotion } from '@/shared/lib/useReducedMotion.ts'
 import { cn } from '@/shared/lib/utils.ts'
+import { AllSixLabels } from './components/AllSixLabels.tsx'
 import { ExplanationCard } from './components/ExplanationCard.tsx'
 import { FootLabel } from './components/FootLabel.tsx'
 import { Settings } from './components/Settings.tsx'
@@ -12,14 +13,16 @@ import { Tip } from './components/Tip.tsx'
 import { Transport } from './components/Transport.tsx'
 import { WholeLabel } from './components/WholeLabel.tsx'
 import {
+  addressNamed,
+  addressOf,
   cardOfWhole,
   isRoundTrip,
   ROUND_TRIP_PIECES,
   startAt,
   stepAt,
-  stepIndex,
   tour,
   type CardId,
+  type WholeId,
 } from './tour.ts'
 import { useCardFocus } from './useCardFocus.ts'
 import { usePicture } from './usePicture.ts'
@@ -27,11 +30,6 @@ import { useTip } from './useTip.ts'
 import { useTourAddress } from './useTourAddress.ts'
 import { useTourKeys } from './useTourKeys.ts'
 import { UI } from './words.ts'
-
-/** The step an address names; an unknown id, or none, is the first step (design 3.1). */
-function stepOf(id: string | undefined): number {
-  return id === undefined ? 0 : (stepIndex(id) ?? 0)
-}
 
 /**
  * The "How it works" page (design 3 to 5, 17.1): reads the address, owns the tour's state, and tells
@@ -43,7 +41,7 @@ function stepOf(id: string | undefined): number {
  */
 export function HowItWorksPage(): ReactElement {
   const { step: id } = useParams()
-  const named = stepOf(id)
+  const named = addressNamed(id)
   const [state, dispatch] = useReducer(tour, named, startAt)
   const step = stepAt(state.step)
   // Reduced motion starts from the system's setting; the pill switches it until the page is left
@@ -52,7 +50,8 @@ export function HowItWorksPage(): ReactElement {
   const systemMotion = useReducedMotion()
   const [chosenMotion, setChosenMotion] = useState<boolean | null>(null)
   const reducedMotion = chosenMotion ?? systemMotion
-  const { about, rememberOpener } = useCardFocus(state.card)
+  const nextButton = useRef<HTMLButtonElement>(null)
+  const { about, rememberOpener } = useCardFocus(state.card, nextButton)
   const tip = useTip()
   const {
     reason,
@@ -62,7 +61,7 @@ export function HowItWorksPage(): ReactElement {
     labels,
   } = usePicture({
     step: step.id,
-    inside: state.inside,
+    mode: state.mode,
     how: state.how,
     resets: state.resets,
     cardOpen: state.card !== null,
@@ -72,13 +71,22 @@ export function HowItWorksPage(): ReactElement {
       if (picked !== null) rememberOpener(null)
       dispatch({ type: 'pick', card: picked })
     },
+    onEnter: enter,
     onHover: tip.onHover,
   })
   const drawn = reason === null
-  const announced = useTourAddress(state.step, named, dispatch)
+  // Without the picture there is no view of all six: the page is at the step the reader left (design 3.5).
+  if (!drawn && state.mode === 'all') dispatch({ type: 'back' })
+  const isAll = state.mode === 'all'
+  const announced = useTourAddress(addressOf(state), named, dispatch)
   const card = state.card
   const lookInsideButton = useRef<HTMLButtonElement>(null)
   useTourKeys(dispatch)
+
+  /** Goes to the first step of a piece, from the map or from the view of all six (design 5). */
+  function enter(whole: WholeId): void {
+    dispatch({ type: 'whole', whole })
+  }
 
   /** Opens a card; the focus goes back to `opener` when it closes (design 7.1). */
   function openCard(opened: CardId, opener: HTMLButtonElement | null): void {
@@ -113,34 +121,39 @@ export function HowItWorksPage(): ReactElement {
       >
         <h1 className="sr-only">{UI.page}</h1>
         {reason !== null && <p className="text-sm text-muted-foreground">{UI.textOnly[reason]}</p>}
-        <StepPanel
-          step={step}
-          how={state.how}
-          written={written}
-          reducedMotion={reducedMotion}
-          aboutRef={about}
-          className={
-            drawn
-              ? 'fixed top-19 left-7 z-20 max-h-[calc(100vh-188px)] w-[min(420px,31vw)]'
-              : undefined
-          }
-          onOpenPoint={(button) => {
-            openCard('point', button)
-          }}
-          onAbout={() => {
-            openCard(step.card, about.current)
-          }}
-        />
-        {/* The labels the scene places beside its pieces, or under the feet of two: after the panel
+        {/* All six pieces need the room, and none of them is the step's (design 4.1). */}
+        {!isAll && (
+          <StepPanel
+            step={step}
+            how={state.how}
+            written={written}
+            reducedMotion={reducedMotion}
+            aboutRef={about}
+            className={
+              drawn
+                ? 'fixed top-19 left-7 z-20 max-h-[calc(100vh-188px)] w-[min(420px,31vw)]'
+                : undefined
+            }
+            onOpenPoint={(button) => {
+              openCard('point', button)
+            }}
+            onAbout={() => {
+              openCard(step.card, about.current)
+            }}
+          />
+        )}
+        {/* The labels the scene places beside its pieces, or under their feet: after the panel
             and before the transport in the tab order (design 4.5, 18). */}
         {drawn && (
           <div ref={labels} className="pointer-events-none fixed inset-0 z-10 overflow-hidden">
-            {isRoundTrip(step) ? (
+            {isAll ? (
+              <AllSixLabels focusAfter={nextButton} onEnter={enter} />
+            ) : isRoundTrip(step) ? (
               ROUND_TRIP_PIECES.map((whole) => (
                 <FootLabel
                   key={whole}
                   whole={whole}
-                  onOpen={(button) => {
+                  onPress={(button) => {
                     openCard(cardOfWhole(whole), button)
                   }}
                 />
@@ -154,7 +167,7 @@ export function HowItWorksPage(): ReactElement {
                 }}
               />
             )}
-            {state.inside && step.whole === 'model' && (
+            {state.mode === 'inside' && step.whole === 'model' && (
               <StationPills
                 current={step}
                 focusAfter={lookInsideButton}
@@ -176,16 +189,20 @@ export function HowItWorksPage(): ReactElement {
         >
           <Transport
             step={state.step}
-            lookInside={
+            mode={state.mode}
+            views={
               drawn
                 ? {
-                    isOpen: state.inside,
-                    onToggle: () => {
+                    onInside: () => {
                       dispatch({ type: 'inside' })
+                    },
+                    onAll: () => {
+                      dispatch({ type: 'all' })
                     },
                   }
                 : null
             }
+            nextRef={nextButton}
             lookInsideRef={lookInsideButton}
             onPrevious={() => {
               dispatch({ type: 'previous' })
@@ -193,9 +210,7 @@ export function HowItWorksPage(): ReactElement {
             onNext={() => {
               dispatch({ type: 'next' })
             }}
-            onWhole={(whole) => {
-              dispatch({ type: 'whole', whole })
-            }}
+            onWhole={enter}
             onReset={() => {
               dispatch({ type: 'reset' })
             }}

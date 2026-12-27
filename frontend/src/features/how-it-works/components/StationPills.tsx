@@ -1,8 +1,9 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
-import { useLayoutEffect, useRef, type ReactElement, type RefObject } from 'react'
+import type { ReactElement, RefObject } from 'react'
 import { cn } from '@/shared/lib/utils.ts'
 import { QUEEN_STATION_IDS } from '../sceneContract.ts'
 import { STEPS, type CardId, type Step } from '../tour.ts'
+import { useFocusAfter } from '../useFocusAfter.ts'
 import { STEP_WORDS } from '../words.ts'
 
 /** The first step at each of the Queen's stations: the one with the station's card (design 6.4). */
@@ -26,14 +27,7 @@ export function StationPills({
   focusAfter: RefObject<HTMLButtonElement | null>
   onOpen: (card: CardId, button: HTMLButtonElement) => void
 }>): ReactElement {
-  const pills = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const group = pills.current
-    const next = focusAfter.current
-    return () => {
-      if (group?.contains(document.activeElement)) next?.focus()
-    }
-  }, [focusAfter])
+  const pills = useFocusAfter<HTMLDivElement>(focusAfter)
   return (
     <div ref={pills} className="contents">
       {STATION_STEPS.map(({ id, n, card }) => {

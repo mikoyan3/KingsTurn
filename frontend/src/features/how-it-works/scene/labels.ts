@@ -1,11 +1,11 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The labels in space (design 4.5, 17.2): the page writes them, the scene places and fades them. One
-// stands beside a closed piece, or one under each foot where two stand, and three small pills beside the
+// stands beside a closed piece, or one under each foot where two or six stand, and three small pills beside the
 // stations of the opened Queen.
 import * as THREE from 'three'
 import type { Size } from '../fit.ts'
 import { QUEEN_STATION_IDS, type Insets, type QueenStationId } from '../sceneContract.ts'
-import { ROUND_TRIP_PIECES, WHOLE_IDS, type WholeId } from '../tour.ts'
+import { WHOLE_IDS, type WholeId } from '../tour.ts'
 import { PLACES } from './framings.ts'
 import { SHAPES } from './profiles.ts'
 
@@ -18,8 +18,8 @@ const STATION_PILL = { right: 3, up: 0.75 }
  * below it. In a low window the label comes closer to its foot instead (design 4.5).
  */
 const BELOW_FREE_AREA = 12
-/** Both labels of the pair stand below the wider foot, so that they are level. */
-const WIDEST_FOOT = Math.max(...ROUND_TRIP_PIECES.map((whole) => SHAPES[whole].foot))
+/** The labels under the feet stand below the widest foot, so that those of a pair are level. */
+const WIDEST_FOOT = Math.max(...WHOLE_IDS.map((whole) => SHAPES[whole].foot))
 /** The pills come in the last part of the opening. */
 const PILLS_FROM = 0.4
 /** The closest a label comes to the window's edge, in CSS pixels. */

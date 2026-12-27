@@ -107,13 +107,32 @@ export function cardOfWhole(whole: WholeId): CardId {
  */
 export type How = 'travel' | 'settle' | 'jump'
 
+/** What the reader looks at: the step, the inside of its whole piece, or all six pieces (design 5). */
+export type Mode = 'step' | 'inside' | 'all'
+
+/** What an address of the page names: a step, or the view of all six pieces (design 3.1). */
+export type Address = StepId | 'all'
+
+/** The first step: the page's own address, and what an unknown one becomes (design 3.1). */
+const FIRST_STEP: StepId = 'position-start'
+
+/** What the last part of the page's address names. */
+export function addressNamed(id: string | undefined): Address {
+  if (id === 'all') return id
+  return STEPS.find((step) => step.id === id)?.id ?? FIRST_STEP
+}
+
+/** What the page's address names while the tour is in this state. */
+export function addressOf({ mode, step }: TourState): Address {
+  return mode === 'all' ? 'all' : stepAt(step).id
+}
+
 export interface TourState {
-  /** The current step's index in {@link STEPS}. */
+  /** The current step's index in {@link STEPS}; in the view of all six, the one the reader left. */
   step: number
   /** The open explanation card, if any. */
   card: CardId | null
-  /** Whether "Look inside" has opened the current piece and shows all its stations (design 5). */
-  inside: boolean
+  mode: Mode
   how: How
   /**
    * How many times the reader has pressed Reset: each time the picture shows the first step anew, with
@@ -125,49 +144,65 @@ export interface TourState {
 export type TourAction =
   | { type: 'next' }
   | { type: 'previous' }
-  /** The first step of a piece, from the map. */
+  /** The first step of a piece, from the map or from the view of all six. */
   | { type: 'whole'; whole: WholeId }
   | { type: 'reset' }
-  /** The address names this step. */
-  | { type: 'address'; step: number }
+  | { type: 'address'; to: Address }
   | { type: 'open'; card: CardId }
   /** A click in the picture: on a part, or on nothing, which closes an open card (design 5). */
   | { type: 'pick'; card: CardId | null }
   /** "Look inside", or "Close the piece" while it is open. */
   | { type: 'inside' }
-  /** Closes the first of these that is open: the card, "Look inside" (design 5, Esc). */
+  /** "All six pieces". */
+  | { type: 'all' }
+  /** From the view of all six back to the step the reader left. */
+  | { type: 'back' }
+  /** Closes the first of these that is open: the card, "Look inside", the view of all six (design 5, Esc). */
   | { type: 'close' }
 
-export function startAt(step: number): TourState {
-  return { step, card: null, inside: false, how: 'jump', resets: 0 }
+export function startAt(address: Address): TourState {
+  const mode = address === 'all' ? 'all' : 'step'
+  const step = address === 'all' ? 0 : (stepIndex(address) ?? 0)
+  return { step, card: null, mode, how: 'jump', resets: 0 }
 }
 
-/** The tour's next state. A step change closes the card (design 5). */
+/**
+ * The tour's next state. A step change closes the card (design 5). In the view of all six, Next leads back
+ * to the step the reader left, and Previous nowhere (design 4.2).
+ */
 export function tour(state: TourState, action: TourAction): TourState {
   switch (action.type) {
     case 'next':
+      if (state.mode === 'all') return toStep(state)
       return go(state, Math.min(state.step + 1, STEPS.length - 1), 'travel')
     case 'previous':
+      if (state.mode === 'all') return state
       return go(state, Math.max(state.step - 1, 0), 'settle')
     case 'whole': {
       const span = WHOLE_SPANS.find((candidate) => candidate.whole === action.whole)
       if (span === undefined) return state
-      // The bar of the piece the reader is looking into closes it, also on its first step.
-      return go(state.inside ? toggleInside(state) : state, span.first, 'settle')
+      // The bar of the piece the reader is looking into closes it, and a piece among all six is entered,
+      // also when the reader is on its first step.
+      return go(toStep(state), span.first, 'settle')
     }
     case 'reset':
       // Step 1.0 with everything closed, also when the reader is already there (design 5).
-      return { ...startAt(0), resets: state.resets + 1 }
+      return { ...startAt(FIRST_STEP), resets: state.resets + 1 }
     case 'address':
-      return go(state, action.step, 'jump')
+      // The view of all six keeps the step the reader is on, to go back to.
+      if (action.to === 'all') return { ...state, card: null, mode: 'all', how: 'jump' }
+      return { ...startAt(action.to), resets: state.resets }
     case 'open':
     case 'pick':
       return { ...state, card: action.card }
     case 'inside':
-      return toggleInside(state)
+      return state.mode === 'inside' ? toStep(state) : { ...state, mode: 'inside', how: 'settle' }
+    case 'all':
+      return { ...state, card: null, mode: 'all', how: 'settle' }
+    case 'back':
+      return toStep(state)
     case 'close':
-      if (state.card !== null) return { ...state, card: null }
-      return state.inside ? toggleInside(state) : state
+      return state.card === null ? toStep(state) : { ...state, card: null }
   }
 }
 
@@ -177,10 +212,20 @@ export function tour(state: TourState, action: TourAction): TourState {
  */
 function go(state: TourState, step: number, how: How): TourState {
   if (step === state.step) return state
-  return { ...state, step, card: null, inside: false, how }
+  return { ...state, step, card: null, mode: 'step', how }
 }
 
-/** Opens the current piece, or closes it again: views ease to their final state (design 17.2). */
-function toggleInside(state: TourState): TourState {
-  return { ...state, inside: !state.inside, how: 'settle' }
+/**
+ * Back to the step from another view, which eases to its final state (design 17.2). A card opened over all six
+ * pieces closes, because it says nothing about the step.
+ */
+function toStep(state: TourState): TourState {
+  switch (state.mode) {
+    case 'step':
+      return state
+    case 'inside':
+      return { ...state, mode: 'step', how: 'settle' }
+    case 'all':
+      return { ...state, card: null, mode: 'step', how: 'settle' }
+  }
 }

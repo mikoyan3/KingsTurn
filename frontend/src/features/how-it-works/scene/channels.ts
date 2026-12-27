@@ -1,7 +1,8 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The channels between the pieces (design 8.4, 9), as in the prototype: thin tubes with light running
 // through them in the direction of travel. At a closed piece the one the point came through shows, its
-// first part gone in the dark; on the way to a piece it is there whole, and so are both of the round trip.
+// first part gone in the dark; on the way to a piece it is there whole, and so are both of the round trip and
+// all among the six pieces.
 import * as THREE from 'three'
 import type { CardId, Colour } from '../tour.ts'
 import { CHANNEL_IDS, CHANNELS, channelCurve, type ChannelId } from './channelWays.ts'
@@ -169,13 +170,13 @@ export class Channels {
 
   /**
    * Shows the channels of a view and hides the others. One the point goes through is whole meanwhile;
-   * afterwards it stays whole only in the round trip.
+   * afterwards it stays whole only between pieces that both show.
    */
-  show({ channels, roundTrip }: Resting, movement: Movement, clock: number): void {
+  show({ channels, shot }: Resting, movement: Movement, clock: number): void {
     if (finishesFirst(movement)) this.finish()
-    this.card = roundTrip ? 'loop' : 'channel'
+    this.card = shot === 'pair' ? 'loop' : 'channel'
     const { channelIn, channelOut, channelStartOut, crossing } = TIMES[movement]
-    const whole = roundTrip ? 1 : 0
+    const whole = shot === 'piece' ? 0 : 1
     for (const id of channels) {
       const { presence, wholeness } = this.channels[id]
       if (crossing !== null)

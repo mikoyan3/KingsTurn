@@ -11,6 +11,9 @@ export type Movement =
   | 'jump'
   /** Previous and the map: to the final state, without travel. */
   | 'settle'
+  /** To the view of all six pieces, and from there to a step. */
+  | 'show-all'
+  | 'leave-all'
   /** "Look inside", and back. */
   | 'look-inside'
   | 'close-piece'
@@ -36,6 +39,10 @@ export function movementOf(from: SceneView | null, to: SceneView, how: How): Mov
     case 'jump':
       return 'jump'
     case 'settle':
+      if (from.mode !== to.mode) {
+        if (to.mode === 'all') return 'show-all'
+        if (from.mode === 'all') return 'leave-all'
+      }
       if (from.step !== to.step || from.mode === to.mode) return 'settle'
       return to.mode === 'inside' ? 'look-inside' : 'close-piece'
     case 'travel':
@@ -48,8 +55,9 @@ function travelOf(from: SceneView, to: SceneView): Movement {
   const before = restingOf(from)
   const after = restingOf(to)
   if (before.whole !== after.whole)
-    return before.roundTrip && !before.open ? 'from-pair' : 'next-piece'
-  if (after.roundTrip) return before.roundTrip && !before.open ? 'round-trip' : 'to-pair'
+    return before.shot === 'pair' && !before.open ? 'from-pair' : 'next-piece'
+  if (after.shot === 'pair')
+    return before.shot === 'pair' && !before.open ? 'round-trip' : 'to-pair'
   if (to.step === 'model-request') return 'request'
   return after.open && !before.open ? 'open' : 'station'
 }
@@ -106,6 +114,9 @@ const FLIES_FROM = 0.8
 const ARRIVED = 3.4
 /** The camera's way to the side is over when the old piece is gone. */
 const FLIGHT_ACROSS: Span = { delay: FLIES_FROM, duration: ARRIVED + PIECE_FADE - FLIES_FROM }
+/** From the view of all six to a step: the camera’s way, and the point’s coming at its gate. */
+const LEAVING = 2.6
+const POINT_AT_GATE = 0.8
 /** Without travel the point goes out where it is and comes back where it belongs. */
 const POINT_FADE = 0.4
 
@@ -185,6 +196,31 @@ export const TIMES: Readonly<Record<Movement, Times>> = {
     camera: { delay: 0, duration: 2 },
     slices: { delay: 0, duration: 1.4 },
     stationIn: { delay: 1, duration: STATION_FADE },
+  },
+  'show-all': {
+    ...SETTLING,
+    camera: { delay: 0, duration: 3 },
+    slices: CLOSING,
+    pieceIn: { delay: 0, duration: PIECE_FADE },
+    // The piece is as good as closed by then: a channel starts at its top.
+    channelIn: { delay: 1.2, duration: CHANNEL_FADE },
+    // Under the feet, once these are where they stay.
+    labelIn: { delay: 2.4, duration: PIECE_FADE },
+    // No station comes in this view.
+    stationIn: AT_ONCE,
+  },
+  'leave-all': {
+    ...SETTLING,
+    camera: { delay: 0, duration: LEAVING },
+    slices: { delay: 0, duration: 2 },
+    pieceOut: { delay: LEAVING - PIECE_FADE, duration: PIECE_FADE },
+    labelIn: { delay: LEAVING - PIECE_FADE, duration: PIECE_FADE },
+    // With the key press, because the piece may open: they start at its top.
+    channelOut: { delay: 0, duration: CHANNEL_FADE },
+    // The one that stays loses its first part as the piece it comes from goes.
+    channelIn: { delay: LEAVING - CHANNEL_FADE, duration: CHANNEL_FADE },
+    stationIn: { delay: LEAVING - STATION_FADE, duration: STATION_FADE },
+    pointIn: { delay: LEAVING - POINT_AT_GATE, duration: POINT_AT_GATE },
   },
   'look-inside': {
     ...SETTLING,
@@ -276,6 +312,8 @@ export function travels(movement: Movement): boolean {
       return true
     case 'jump':
     case 'settle':
+    case 'show-all':
+    case 'leave-all':
     case 'look-inside':
     case 'close-piece':
       return false

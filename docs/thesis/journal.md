@@ -19,6 +19,31 @@ rules the standards review found broken.
 
 ---
 
+## 2026-12-27 — All six pieces in one picture (#306)
+
+**Built:** from any step the reader pans out to all six pieces with the six channels between them. A press on a piece or its label
+enters it, with the point at its gate; "Back to the tour", → and Esc return to the step the reader left.
+
+**Why this way:** the tour shows one piece at a time and hides how the parts fit together. This picture is the harness of the thesis
+at one glance: the model is one of six pieces. Research design §34.20 has the choices.
+
+**Surprises / problems:**
+
+- **The view is a third state, not a second switch.** "Look inside" was a yes or no. A second one beside it would have allowed
+  "inside" and "all six" at once, so the tour now has one mode with three values, the ones the scene's interface already had.
+- **One number for three things.** The free area, the strength of the light and the reach of the shadows all change on the way out.
+  They hang on one number in the camera's framing, so they arrive together, also when the reader turns back half-way.
+- **The end pieces had no shadows.** The shadow map covered ten units to each side, and the row is fifteen long each way.
+- **A King who wakes in view.** The rule "awake at once unless the reader pressed Next" was written when he could not be seen
+  before. Entered from here he stands in the picture asleep, and his light jumped.
+
+**AI-assisted development notes:** REVIEW_NOTES
+
+**Open questions:** at 1024 × 640 the labels of the Queen and the Knight stand 2 px apart; longer words there would need another
+layout.
+
+---
+
 ## 2026-12-27 — The King, who wakes when the game is over (#305)
 
 **Built:** the last piece. The point crosses a green channel to the sleeping King, the moves to the end of the game appear in the

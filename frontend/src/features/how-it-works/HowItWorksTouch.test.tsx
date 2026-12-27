@@ -3,12 +3,10 @@
 // click on a part or on nothing, the tip under the pointer, and Reset where the reader already is.
 // Only the scene's factory is replaced, by a fake that calls back as the real one does.
 import { act, screen, waitFor, within } from '@testing-library/react'
-import userEvent, { type UserEvent } from '@testing-library/user-event'
+import type { UserEvent } from '@testing-library/user-event'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { setPrefersReducedMotion, setWindowSize } from '@/test/matchMedia.ts'
-import { fakeFactory, LARGE, type FakeScene } from './fakeScene.ts'
-import type { SceneOptions } from './sceneContract.ts'
-import { renderAt } from './testHelpers.tsx'
+import { setWindowSize } from '@/test/matchMedia.ts'
+import { openWithScene } from './fakeScene.ts'
 import type { CardId } from './tour.ts'
 
 vi.mock('./loadScene.ts', async (importOriginal) => {
@@ -18,29 +16,19 @@ vi.mock('./loadScene.ts', async (importOriginal) => {
 
 beforeAll(() => import('.'))
 
-/** The page at `path` in a large window with a fake scene that the reader can touch. */
-async function openWithScene(path: string): Promise<{
-  user: UserEvent
-  scene: FakeScene
-  options: SceneOptions
-  /** The reader clicks a part of the picture, or nothing. */
-  pick: (card: CardId | null) => void
-  /** The pointer moves over a part of the picture, or over nothing. */
-  hover: (card: CardId | null) => void
-}> {
-  setPrefersReducedMotion(false)
-  setWindowSize(LARGE.width, LARGE.height)
-  const fake = fakeFactory()
-  const user = userEvent.setup()
-  renderAt(path)
-  await waitFor(() => {
-    expect(fake.create).toHaveBeenCalledTimes(1)
-  })
-  const { options, scene } = fake.latest()
+/** The page at `path` with a scene that the reader can touch. */
+async function openTouchable(path: string): Promise<
+  Awaited<ReturnType<typeof openWithScene>> & {
+    /** The reader clicks a part of the picture, or nothing. */
+    pick: (card: CardId | null) => void
+    /** The pointer moves over a part of the picture, or over nothing. */
+    hover: (card: CardId | null) => void
+  }
+> {
+  const opened = await openWithScene(path)
+  const { options } = opened
   return {
-    user,
-    scene,
-    options,
+    ...opened,
     pick: (card) => {
       act(() => {
         options.on.pick(card)
@@ -65,7 +53,7 @@ describe('a click in the picture', () => {
     ['channel', 'A channel'],
     ['point', 'One decision'],
   ] as const)('on the part %s opens the card "%s"', async (card, title) => {
-    const { pick } = await openWithScene('/how-it-works/model-arrive')
+    const { pick } = await openTouchable('/how-it-works/model-arrive')
 
     pick(card)
 
@@ -74,7 +62,7 @@ describe('a click in the picture', () => {
   })
 
   it('on nothing closes the open card, and the focus returns to "About this part"', async () => {
-    const { pick } = await openWithScene('/how-it-works/model-arrive')
+    const { pick } = await openTouchable('/how-it-works/model-arrive')
     pick('model')
 
     pick(null)
@@ -84,7 +72,7 @@ describe('a click in the picture', () => {
   })
 
   it('gives the focus to "About this part" when its card is closed with Esc', async () => {
-    const { user, pick } = await openWithScene('/how-it-works/model-arrive')
+    const { user, pick } = await openTouchable('/how-it-works/model-arrive')
     pick('point')
 
     await user.keyboard('{Escape}')
@@ -93,7 +81,7 @@ describe('a click in the picture', () => {
   })
 
   it('forgets the label that opened the card before', async () => {
-    const { user, pick } = await openWithScene('/how-it-works/model-arrive')
+    const { user, pick } = await openTouchable('/how-it-works/model-arrive')
     await user.click(screen.getByRole('button', { name: /^Queen The model/ }))
     pick('channel')
 
@@ -103,7 +91,7 @@ describe('a click in the picture', () => {
   })
 
   it('on nothing gives the focus back to the label that opened the card', async () => {
-    const { user, pick } = await openWithScene('/how-it-works/model-arrive')
+    const { user, pick } = await openTouchable('/how-it-works/model-arrive')
     const label = screen.getByRole('button', { name: /^Queen The model/ })
     await user.click(label)
 
@@ -113,7 +101,7 @@ describe('a click in the picture', () => {
   })
 
   it('on nothing leaves the opened piece open', async () => {
-    const { user, pick } = await openWithScene('/how-it-works/model-arrive')
+    const { user, pick } = await openTouchable('/how-it-works/model-arrive')
     await user.click(screen.getByRole('button', { name: 'Look inside' }))
 
     pick(null)
@@ -122,7 +110,7 @@ describe('a click in the picture', () => {
   })
 
   it('on another part opens its card with "Technical details" closed again', async () => {
-    const { user, pick } = await openWithScene('/how-it-works/model-arrive')
+    const { user, pick } = await openTouchable('/how-it-works/model-arrive')
     pick('model')
     await user.click(screen.getByText('Technical details'))
 
@@ -145,7 +133,7 @@ describe('the cards of the channel and the point', () => {
   }
 
   it('say what the three colours mean', async () => {
-    const { user, pick } = await openWithScene('/how-it-works/model-arrive')
+    const { user, pick } = await openTouchable('/how-it-works/model-arrive')
     pick('channel')
 
     const card = await technical(user)
@@ -159,7 +147,7 @@ describe('the cards of the channel and the point', () => {
   })
 
   it('list the steps from 1.0 up to the current one', async () => {
-    const { user, pick } = await openWithScene('/how-it-works/position-fen')
+    const { user, pick } = await openTouchable('/how-it-works/position-fen')
     pick('point')
 
     const card = await technical(user)
@@ -175,7 +163,7 @@ describe('the cards of the channel and the point', () => {
 
 describe('the same two cards without a pointer, beside the picture', () => {
   it('open from "The point carries" and from there, and the focus returns to it', async () => {
-    const { user } = await openWithScene('/how-it-works/model-arrive')
+    const { user } = await openTouchable('/how-it-works/model-arrive')
     const carries = screen.getByRole('button', { name: 'The point carries' })
 
     carries.focus()
@@ -191,7 +179,7 @@ describe('the same two cards without a pointer, beside the picture', () => {
 
 describe('the tip', () => {
   it('names the part under the pointer, and goes when the pointer leaves it', async () => {
-    const { hover } = await openWithScene('/how-it-works/model-arrive')
+    const { hover } = await openTouchable('/how-it-works/model-arrive')
     expect(screen.queryByRole('tooltip')).toBeNull()
 
     hover('model')
@@ -204,7 +192,7 @@ describe('the tip', () => {
   })
 
   it('goes with the picture when the window becomes too small', async () => {
-    const { hover } = await openWithScene('/how-it-works/model-arrive')
+    const { hover } = await openTouchable('/how-it-works/model-arrive')
     hover('model')
 
     act(() => {
@@ -219,7 +207,7 @@ describe('the tip', () => {
 
 describe('Reset', () => {
   it('asks the scene for the first step again when the reader is there, to straighten the camera', async () => {
-    const { user, scene, options } = await openWithScene('/how-it-works')
+    const { user, scene, options } = await openTouchable('/how-it-works')
     act(() => {
       options.on.rest({ step: 'position-start', mode: 'step' })
     })

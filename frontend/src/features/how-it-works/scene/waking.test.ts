@@ -137,6 +137,26 @@ describe('the King in every other case', () => {
     expect(seamsAt(0.6)).toEqual(ASLEEP)
   })
 
+  it('sleeps among all six pieces before step 6.0, and is awake there after it', () => {
+    const { show, seamsAt } = kingAt('rules-recorded')
+    show('rules-recorded', 'settle', 0, 'all')
+    expect(seamsAt(5)).toEqual(ASLEEP)
+
+    show('referee-asleep', 'jump', 5)
+    show('referee-asleep', 'settle', 5, 'all')
+    expect(seamsAt(5)).toEqual(AWAKE)
+  })
+
+  it('wakes before the reader’s eyes when he is entered asleep among all six', () => {
+    const { show, seamsAt } = kingAt('rules-recorded')
+    show('rules-recorded', 'jump', 0, 'all')
+
+    show('referee-asleep', 'settle', 0)
+
+    expect(seamsAt(0)).toEqual(ASLEEP)
+    expect(seamsAt(1.3)).toEqual(AWAKE)
+  })
+
   it('is the only piece that sleeps', () => {
     const { waking } = kingAt('position-start')
 

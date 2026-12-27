@@ -303,6 +303,41 @@ describe('the point at the Rook', () => {
   })
 })
 
+describe('the point and the view of all six pieces', () => {
+  /** On step 3.0 since second 0, then the view of all six at second 5. */
+  function amongAllSix() {
+    const way = new PointWay()
+    const step = { step: 'model-arrive', mode: 'step' } as const
+    const all = { step: 'model-arrive', mode: 'all' } as const
+    way.show(restingOf(step), 'jump', 0)
+    way.show(restingOf(all), movementOf(step, all, 'settle'), 5)
+    return { way, all }
+  }
+
+  it('is not there: it goes out at once', () => {
+    const { way } = amongAllSix()
+
+    expect(way.presenceAt(5)).toBe(1)
+    expect(way.presenceAt(5.4)).toBe(0)
+    expect(way.presenceAt(9)).toBe(0)
+  })
+
+  it('appears at the gate of the entered piece in the last 0.8 of the camera’s way', () => {
+    const { way, all } = amongAllSix()
+    const rook = { step: 'rules-arrive', mode: 'step' } as const
+
+    way.show(restingOf(rook), movementOf(all, rook, 'settle'), 10)
+
+    expect(way.presenceAt(11.8)).toBeCloseTo(0, 6)
+    expect(way.presenceAt(12.6)).toBeCloseTo(1, 6)
+    // He stands at 8.1 with a foot of 1.5, and the Knight is to the left of him.
+    const place = way.placeAt(12.6, () => 0)
+    expect(place.y).toBeCloseTo(GATE, 6)
+    expect(place.x).toBeLessThan(8.1 - 1.5)
+    expect(place.x).toBeGreaterThan(8.1 - 2)
+  })
+})
+
 describe('the point at the King', () => {
   // The middles of his gaps while he is open, by hand from design 8.1 and 8.3: 0.95 + 1, 3.7 + 3 and 4.15 + 5.
   it.each([

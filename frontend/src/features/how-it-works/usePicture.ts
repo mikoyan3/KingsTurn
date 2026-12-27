@@ -16,7 +16,7 @@ import {
   type Insets,
   type SceneView,
 } from './sceneContract.ts'
-import type { CardId, How, StepId } from './tour.ts'
+import type { CardId, How, Mode, StepId, WholeId } from './tour.ts'
 import { SCENE_WORDS } from './words.ts'
 import type { Theme } from '@/shared/lib/theme.ts'
 import { useMediaQuery } from '@/shared/lib/useMediaQuery.ts'
@@ -38,8 +38,7 @@ type PictureState = 'loading' | 'moving' | 'still'
 
 interface Wanted {
   step: StepId
-  /** Whether the reader looks inside the piece of the step (design 5). */
-  inside: boolean
+  mode: Mode
   how: How
   /** How many times the reader pressed Reset: each shows the view anew, with a straight camera. */
   resets: number
@@ -47,6 +46,8 @@ interface Wanted {
   reducedMotion: boolean
   /** The reader clicked a part of the picture, or nothing. */
   onPick: (card: CardId | null) => void
+  /** The reader clicked a piece in the view of all six. */
+  onEnter: (whole: WholeId) => void
   /** The pointer is over a part of the picture, at this place in the window, or over none. */
   onHover: (card: CardId | null, x: number, y: number) => void
 }
@@ -75,12 +76,13 @@ interface Picture {
  */
 export function usePicture({
   step,
-  inside,
+  mode,
   how,
   resets,
   cardOpen,
   reducedMotion,
   onPick,
+  onEnter,
   onHover,
 }: Wanted): Picture {
   const fits = useMediaQuery(PICTURE_QUERY)
@@ -91,7 +93,6 @@ export function usePicture({
   const host = useRef<HTMLDivElement>(null)
   const labels = useRef<HTMLDivElement>(null)
   const [scene, setScene] = useState<HowItWorksScene | null>(null)
-  const mode = inside ? 'inside' : 'step'
   /** The view the scene last came to rest at, and which scene. */
   const [rested, setRested] = useState<{ scene: HowItWorksScene; view: SceneView } | null>(null)
   /** What the scene last reported written at this step, or `null` before its first report. */
@@ -105,6 +106,7 @@ export function usePicture({
 
   // What the scene calls back lives as long as the scene; these reach the page as it is by then.
   const pick = useEffectEvent(onPick)
+  const enter = useEffectEvent(onEnter)
   const hover = useEffectEvent(onHover)
 
   useEffect(() => {
@@ -147,7 +149,9 @@ export function usePicture({
               pick: (card) => {
                 pick(card)
               },
-              enter: () => {},
+              enter: (whole) => {
+                enter(whole)
+              },
               hover: (card, x, y) => {
                 hover(card, x, y)
               },

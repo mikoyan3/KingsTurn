@@ -12,7 +12,7 @@ import { Piece } from './piece.ts'
 import { SHAPES } from './profiles.ts'
 import { SeamFlares } from './seamFlares.ts'
 import { StepColour } from './stepColour.ts'
-import type { Resting } from './views.ts'
+import type { Resting, Shot } from './views.ts'
 import { Waking } from './waking.ts'
 
 /** The label of a piece is gone well before the piece is open: at 1 / 1.6 of the opening. */
@@ -62,8 +62,8 @@ export class BuiltPieces {
   private readonly gapLights: GapLights
   private readonly flares = new SeamFlares()
   private readonly waking: Waking
-  /** Whether the labels now on the page are those under the feet of the pair (design 4.5). */
-  private labelsUnderFeet = false
+  /** For which view the labels now on the page are: beside a piece, or under the feet (design 4.5). */
+  private labelsFor: Shot = 'piece'
   private readonly colour = new StepColour()
   /** The colour of the step as it was last drawn, for the light in the gaps and the point. */
   readonly stepColour = new THREE.Color()
@@ -116,14 +116,15 @@ export class BuiltPieces {
    * "Look inside" ease on from where things are.
    */
   show(resting: Resting, movement: Movement, clock: number): void {
-    const { pieces, open, colour, roundTrip } = resting
+    const { pieces, open, colour, shot } = resting
     if (finishesFirst(movement)) this.finish()
     this.flares.show(resting, movement, clock)
     this.waking.show(resting, movement, clock)
     const times = TIMES[movement]
-    // The page swaps the label beside a piece for those under the feet: the new ones begin hidden.
-    const swapsLabels = roundTrip !== this.labelsUnderFeet
-    this.labelsUnderFeet = roundTrip
+    // The page swaps the label beside a piece for those under the feet of two or six: the new ones begin
+    // hidden.
+    const swapsLabels = shot !== this.labelsFor
+    this.labelsFor = shot
     for (const [id, { opacity, openness, label }] of this.all) {
       const isShown = pieces.includes(id)
       fade(opacity, isShown, { clock, comes: times.pieceIn, goes: times.pieceOut })

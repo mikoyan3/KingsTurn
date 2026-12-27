@@ -2,7 +2,7 @@
 // The King asleep and awake (design 6.7, 9): he sleeps until the game of step 6.0 is over, then his seams
 // light up from the foot upward. Plain numbers; `piece.ts` draws them.
 import type { WholeId } from '../tour.ts'
-import { AT_ONCE, fade, MovingNumber } from './motion.ts'
+import { AT_ONCE, fade, MovingNumber, type Span } from './motion.ts'
 import { finishesFirst, TIMES, travels, type Movement } from './movement.ts'
 import { SHAPES } from './profiles.ts'
 import type { Resting } from './views.ts'
@@ -29,8 +29,9 @@ export class Waking {
   }
 
   /**
-   * On Next to him he wakes when the game is over. In every other case he is awake from the start, and
-   * he falls asleep again once he is out of sight.
+   * On Next to him he wakes when the game is over, and at once when the reader enters him asleep among all
+   * six pieces. In every other case he is awake from the start, and he falls asleep again once he is out of
+   * sight.
    */
   show({ isRefereeAwake }: Resting, movement: Movement, clock: number): void {
     // "Look inside" while he still sleeps: the panel then shows the end of the game at once, and he follows.
@@ -38,9 +39,16 @@ export class Waking {
     const { pieceOut } = TIMES[movement]
     fade(this.awake, isRefereeAwake, {
       clock,
-      comes: travels(movement) ? { delay: this.gameOverAt, duration: WAKING.seconds } : AT_ONCE,
+      comes: this.comingOn(movement),
       goes: { delay: pieceOut.delay + pieceOut.duration, duration: 0 },
     })
+  }
+
+  /** When he wakes on the way to a view in which he is awake. */
+  private comingOn(movement: Movement): Span {
+    if (travels(movement)) return { delay: this.gameOverAt, duration: WAKING.seconds }
+    // He is in the picture already: his light must not jump.
+    return movement === 'leave-all' ? { delay: 0, duration: WAKING.seconds } : AT_ONCE
   }
 
   /** He is awake, or asleep, at once. */

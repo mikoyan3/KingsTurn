@@ -322,7 +322,7 @@ frontend/src/
   in order and one pure function from state and action to the next state), `words.ts` (every word on
   screen), `facts/` (the generated example Turn), the reading components (panel, transport with its
   map, card, carried text) and the page, which owns the tour's state; its hooks keep the address
-  (`/how-it-works/:step?`, replaced, never pushed) with the step (`useTourAddress.ts`), give the focus
+  (`/how-it-works/:step?`, replaced, never pushed; `all` is the view of all six pieces, #306) with the step (`useTourAddress.ts`), give the focus
   back when a card closes (`useCardFocus.ts`) and handle the keys (`useTourKeys.ts`).
   `components/blocks.tsx` holds the blocks
   of design 6.1 (message, folded message, moves, pairs, table, and the "new" mark, which carries
@@ -339,8 +339,8 @@ frontend/src/
   gives each scene a fresh canvas, tells it the step, theme, motion and free area, and marks the
   page `data-picture` (`loading`, `moving`, `still`) for the browser tests. A page that marks itself
   `data-full-window` gets the whole window from the shell: no width limit, padding, footer or glows.
-  `fit.ts` is the fit rule of design 10.1 as pure functions (the free area the page sends, and the
-  camera's distance for a framing's box). In `scene/`, `createScene.ts` owns the renderer, the
+  `fit.ts` is the fit rule of design 10.1 as pure functions (the free area the page sends, the one of the view of
+  all six, which its framing brings along, and the camera's distance for a framing's box). In `scene/`, `createScene.ts` owns the renderer, the
   scene's clock, the frame loop and the listeners; `cameraFlight.ts` the camera's path,
   `builtPieces.ts` the six pieces, their fades and how far open they are, `labels.ts` the labels
   beside them and `motion.ts` the tweens and easing they share. `views.ts` says what each view shows
@@ -363,9 +363,9 @@ frontend/src/
   brings it back at the next view), and `picking.ts` finds the part under a click or the pointer, named by its card; the
   page opens that card and shows the tip (`useTip.ts`, `components/Tip.tsx`). `space.ts` is the sky, ground, dust and
   lights, `film.ts` the film look, `colours.ts` both themes' colours. The page writes the label of
-  the current piece (`components/WholeLabel.tsx`), or one under each foot of the pair (`components/FootLabel.tsx`), and, while the reader looks inside the Queen, three
+  the current piece (`components/WholeLabel.tsx`), or one under each foot of the pair (`components/FootLabel.tsx`) or of all six (`components/AllSixLabels.tsx`), and, while the reader looks inside the Queen, three
   pills (`components/StationPills.tsx`) into the scene's label layer; the scene places, fades and
-  hides them.
+  hides them. `useFocusAfter.ts` hands the focus on when labels go with their view.
 - **Models screen (#29):** reads `GET /api/models` (`adapters/http/models.py`). The lineup is the
   domain constant `LINEUP` (`domain/lineup.py`): each Model's family, reasoning mode (its Tier
   follows from it), Tool-call protocols, the most Tools it may be offered under `native` when the
