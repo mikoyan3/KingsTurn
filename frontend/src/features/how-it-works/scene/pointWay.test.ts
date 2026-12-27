@@ -2,6 +2,7 @@
 // Bare "design N" numbers here are sections of docs/thesis/how-it-works-page.md.
 // The point's way through a piece and on to the next (design 5, 11.1 to 11.3, #299 to #301): where it waits, when it
 // travels, and that it is never seen at a station. Pure three.js numbers: nothing is drawn.
+import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import type { How, StepId } from '../tour.ts'
 import { channelCurve } from './channelWays.ts'
@@ -192,13 +193,94 @@ describe('the point at the Knight', () => {
     expect(way.presenceAt(0)).toBe(0)
     expect(heightAt(0)).toBeCloseTo(height, 6)
   })
+})
 
-  it.each(['tools-answer', 'tools-again', 'tools-try', 'tools-decision'] as const)(
-    'is not there at %s, whose picture is not built',
-    (step) => {
-      expect(pointAt(step).way.presenceAt(0)).toBe(0)
+describe('the point in the round trip', () => {
+  /** 0.35 outside the Queen's foot of 1.6 on the Knight's side, and outside his of 1.5 on hers. */
+  const QUEEN_RIGHT = { x: -0.745, y: GATE, z: 0 }
+  const KNIGHT_LEFT = { x: 0.845, y: GATE, z: 0 }
+  /** Closed: the exits of 5.825 and 4.27, three seams of 0.026, and 0.12 above. */
+  const ABOVE_QUEEN = { x: -2.7, y: 6.023, z: 0 }
+  const ABOVE_KNIGHT = { x: 2.7, y: 4.468, z: 0 }
+
+  /** Where the point is at `clock` while both pieces are closed. */
+  function at(way: PointWay, clock: number) {
+    return way.placeAt(clock, () => 0)
+  }
+  function expectAt(place: THREE.Vector3, { x, y, z }: { x: number; y: number; z: number }): void {
+    expect(place.distanceTo(new THREE.Vector3(x, y, z))).toBeCloseTo(0, 1)
+  }
+
+  it.each([
+    ['tools-answer', 'the Queen’s right gate', QUEEN_RIGHT],
+    ['tools-again', 'the Knight’s left gate', KNIGHT_LEFT],
+    ['tools-try', 'the Queen’s right gate', QUEEN_RIGHT],
+    ['tools-decision', 'the Knight’s left gate', KNIGHT_LEFT],
+  ] as const)('rests at %s at %s', (step, _, gate) => {
+    const { way } = pointAt(step)
+
+    expect(way.presenceAt(0)).toBe(1)
+    expectAt(at(way, 0), gate)
+  })
+
+  it.each([
+    ['tools-answer', 'tools-again', ABOVE_QUEEN, KNIGHT_LEFT],
+    ['tools-again', 'tools-try', ABOVE_KNIGHT, QUEEN_RIGHT],
+    ['tools-try', 'tools-decision', ABOVE_QUEEN, KNIGHT_LEFT],
+  ] as const)(
+    'goes from %s to %s up through the piece by 1.6 and through the channel by 3.6',
+    (from, to, top, gate) => {
+      const { way, show } = pointAt(from)
+      const start = at(way, 0)
+
+      show(to, 'travel', 0)
+
+      expect(at(way, 0.2).distanceTo(start)).toBeCloseTo(0, 6)
+      expectAt(at(way, 1.6), top)
+      expectAt(at(way, 3.6), gate)
+      expect(way.presenceAt(2.5)).toBe(1)
+      expect(way.ends).toBeCloseTo(3.6, 6)
     },
   )
+
+  it('leaves the Knight through his head and takes the way back at step 4.4', () => {
+    const { way, show } = pointAt('tools-facts')
+
+    show('tools-answer', 'travel', 0)
+
+    expectAt(at(way, 1.3), ABOVE_KNIGHT)
+    expectAt(at(way, 3.4), QUEEN_RIGHT)
+  })
+
+  it('never jumps on its way', () => {
+    const { way, show } = pointAt('tools-answer')
+    show('tools-again', 'travel', 0)
+    // At its fastest, inside the Queen, it goes 30 units a second.
+    const step = 0.001
+
+    for (let clock = 0; clock < 3.8; clock += step)
+      expect(at(way, clock).distanceTo(at(way, clock + step))).toBeLessThan(0.05)
+  })
+
+  it('goes with the Queen when the reader looks inside the Knight, and comes back with her', () => {
+    const { way } = pointAt('tools-answer')
+
+    way.show(restingOf({ step: 'tools-answer', mode: 'inside' }), 'look-inside', 0)
+    expect(way.presenceAt(0.4)).toBe(0)
+
+    way.show(restingOf({ step: 'tools-answer', mode: 'step' }), 'close-piece', 5)
+    expect(way.presenceAt(6.4)).toBeCloseTo(1, 6)
+    expectAt(at(way, 6.4), QUEEN_RIGHT)
+  })
+
+  it('stays at the Knight’s gate when the reader looks inside him from there', () => {
+    const { way } = pointAt('tools-again')
+
+    way.show(restingOf({ step: 'tools-again', mode: 'inside' }), 'look-inside', 0)
+
+    for (const clock of [0, 0.4, 2]) expect(way.presenceAt(clock)).toBe(1)
+    expectAt(at(way, 2), KNIGHT_LEFT)
+  })
 })
 
 describe('the point on the way to the next piece', () => {

@@ -203,6 +203,43 @@ describe('the picture', () => {
   })
 })
 
+describe('the labels under the pair', () => {
+  it.each(['tools-answer', 'tools-again', 'tools-try', 'tools-decision'])(
+    'name the piece and the whole at %s, without where it runs',
+    async (step) => {
+      setWindowSize(LARGE.width, LARGE.height)
+      const fake = fakeFactory()
+      renderAt(`/how-it-works/${step}`)
+
+      await waitFor(() => {
+        expect(fake.create).toHaveBeenCalledTimes(1)
+      })
+      const labels = within(fake.latest().options.labels).getAllByRole('button')
+      expect(labels.map((label) => label.textContent)).toEqual([
+        'Queen The model',
+        'Knight The tools',
+      ])
+    },
+  )
+
+  it.each([
+    ['Queen The model', 'The model'],
+    ['Knight The tools', 'The tools'],
+  ])('open the card of their piece: %s', async (label, card) => {
+    setWindowSize(LARGE.width, LARGE.height)
+    const fake = fakeFactory()
+    const user = userEvent.setup()
+    renderAt('/how-it-works/tools-answer')
+    await waitFor(() => {
+      expect(fake.create).toHaveBeenCalledTimes(1)
+    })
+
+    await user.click(screen.getByRole('button', { name: label }))
+
+    expect(screen.getByRole('dialog', { name: card })).toBeInTheDocument()
+  })
+})
+
 describe('the label beside a closed piece', () => {
   /** The Queen's label: the words of design 4.5, in order. */
   const QUEEN = 'Queen The model Runs in Microsoft Foundry, deployment gpt-4.1-mini'

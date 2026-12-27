@@ -108,24 +108,58 @@ describe('the Knight', () => {
     expect(`#${colourAt(0.3)}`).toBe(orange)
     expect(`#${colourAt(1.2)}`).toBe(blue)
   })
+})
 
-  it('closes and goes after his last plate: the pair of steps 4.4 to 4.7 is not built', () => {
+describe('the pair of steps 4.4 to 4.7', () => {
+  it.each(['tools-answer', 'tools-again', 'tools-try', 'tools-decision'] as const)(
+    'stands closed at %s, both with a label',
+    (step) => {
+      const { pieces } = pictureAt(step)
+
+      for (const whole of ['model', 'tools'] as const) {
+        expect(pieces.opacityOf(whole, 0)).toBe(1)
+        expect(pieces.opennessOf(whole, 0)).toBe(0)
+        expect(pieces.labelOpacityOf(whole, 0)).toBe(1)
+      }
+      expect(pieces.opacityOf('setup', 0)).toBe(0)
+    },
+  )
+
+  it('comes together as the Knight closes by 1.6 and the Queen appears from 0.6 to 1.2', () => {
     const { pieces, show } = pictureAt('tools-facts')
 
     show('tools-answer', 'travel', 0)
 
+    expect(pieces.opacityOf('model', 0.6)).toBe(0)
+    expect(pieces.opacityOf('model', 1.2)).toBeCloseTo(1, 6)
     expect(pieces.opennessOf('tools', 1.6)).toBe(0)
-    expect(pieces.opacityOf('tools', 4)).toBe(0)
+    for (const clock of [0, 2, 5]) expect(pieces.opacityOf('tools', clock)).toBe(1)
+    // The labels come once the point has arrived (design 11.3).
+    for (const whole of ['model', 'tools'] as const) {
+      expect(pieces.labelOpacityOf(whole, 3.4)).toBeCloseTo(0, 6)
+      expect(pieces.labelOpacityOf(whole, 4)).toBeCloseTo(1, 6)
+    }
   })
 
-  it('can be looked into at step 4.4 all the same', () => {
+  it('lets the reader look inside the Knight, and comes back', () => {
     const { pieces, show } = pictureAt('tools-answer')
-    expect(pieces.opacityOf('tools', 0)).toBe(0)
 
     show('tools-answer', 'settle', 0, 'inside')
-
-    expect(pieces.opacityOf('tools', 2)).toBe(1)
     expect(pieces.opennessOf('tools', 2)).toBe(1)
+    expect(pieces.opacityOf('model', 2)).toBe(0)
+
+    show('tools-answer', 'settle', 5)
+    expect(pieces.opennessOf('tools', 6.8)).toBe(0)
+    expect(pieces.opacityOf('model', 6.8)).toBeCloseTo(1, 6)
+  })
+
+  it('has no label left over from the pair when Previous opens the Knight again', () => {
+    const { pieces, show } = pictureAt('tools-answer')
+
+    show('tools-facts', 'settle', 0)
+
+    // The page has taken the labels under the feet away: the one beside him must not flash up.
+    for (const clock of [0, 0.3, 0.6, 2]) expect(pieces.labelOpacityOf('tools', clock)).toBe(0)
   })
 })
 

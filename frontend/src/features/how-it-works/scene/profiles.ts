@@ -44,7 +44,7 @@ export interface PieceShape {
   foot: number
   /**
    * What the entry gates on its foot face: the pieces whose channels arrive there, or, for the Pawn's
-   * gate without a channel, a direction. The point comes in by the first.
+   * gate without a channel, a direction. The story first comes in by the first.
    */
   entriesFrom: readonly [WholeId | Direction, ...(WholeId | Direction)[]]
   /** What stands on the top slice and is not turned (design 8.2): the Queen's crown, the Knight's head. */
@@ -99,8 +99,8 @@ export const QUEEN: PieceShape = {
   cuts: [0.92, 3.5, 4.12],
   gap: 1.9,
   exit: { y: 5.825, colour: 'orange' },
-  // Her left gate, for the AI setup's channel (design 8.3); the right one comes with the round trip.
-  entriesFrom: ['setup'],
+  // Her left gate, for the AI setup's channel, and her right one, for the Knight's (design 8.3).
+  entriesFrom: ['setup', 'tools'],
   crown: { count: 8, ball: 0.105, radius: 0.97, y: 5.36, firstAngle: 22.5 },
   profile: [
     ['foot', 1.6, 0.9],

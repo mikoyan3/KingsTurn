@@ -4,13 +4,23 @@ import { useParams } from 'react-router'
 import { useReducedMotion } from '@/shared/lib/useReducedMotion.ts'
 import { cn } from '@/shared/lib/utils.ts'
 import { ExplanationCard } from './components/ExplanationCard.tsx'
+import { FootLabel } from './components/FootLabel.tsx'
 import { Settings } from './components/Settings.tsx'
 import { StationPills } from './components/StationPills.tsx'
 import { StepPanel } from './components/StepPanel.tsx'
 import { Tip } from './components/Tip.tsx'
 import { Transport } from './components/Transport.tsx'
 import { WholeLabel } from './components/WholeLabel.tsx'
-import { cardOfWhole, startAt, stepAt, stepIndex, tour, type CardId } from './tour.ts'
+import {
+  cardOfWhole,
+  isRoundTrip,
+  ROUND_TRIP_PIECES,
+  startAt,
+  stepAt,
+  stepIndex,
+  tour,
+  type CardId,
+} from './tour.ts'
 import { useCardFocus } from './useCardFocus.ts'
 import { usePicture } from './usePicture.ts'
 import { useTip } from './useTip.ts'
@@ -121,17 +131,29 @@ export function HowItWorksPage(): ReactElement {
             openCard(step.card, about.current)
           }}
         />
-        {/* The labels the scene places beside its pieces: after the panel and before the transport
-            in the tab order (design 4.5, 18). */}
+        {/* The labels the scene places beside its pieces, or under the feet of two: after the panel
+            and before the transport in the tab order (design 4.5, 18). */}
         {drawn && (
           <div ref={labels} className="pointer-events-none fixed inset-0 z-10 overflow-hidden">
-            <WholeLabel
-              key={step.whole}
-              whole={step.whole}
-              onOpen={(button) => {
-                openCard(cardOfWhole(step.whole), button)
-              }}
-            />
+            {isRoundTrip(step) ? (
+              ROUND_TRIP_PIECES.map((whole) => (
+                <FootLabel
+                  key={whole}
+                  whole={whole}
+                  onOpen={(button) => {
+                    openCard(cardOfWhole(whole), button)
+                  }}
+                />
+              ))
+            ) : (
+              <WholeLabel
+                key={step.whole}
+                whole={step.whole}
+                onOpen={(button) => {
+                  openCard(cardOfWhole(step.whole), button)
+                }}
+              />
+            )}
             {state.inside && step.whole === 'model' && (
               <StationPills
                 current={step}

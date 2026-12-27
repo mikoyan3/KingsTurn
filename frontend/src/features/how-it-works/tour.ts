@@ -66,6 +66,14 @@ export function stepAt(index: number): Step {
   return step
 }
 
+/** Whether the step is part of the round trip between the Queen and the Knight: 4.4 to 4.7 (design 6.5). */
+export function isRoundTrip({ card }: Step): boolean {
+  return card === 'loop'
+}
+
+/** The two pieces of the round trip, side by side in the picture (design 9). */
+export const ROUND_TRIP_PIECES: readonly WholeId[] = ['model', 'tools']
+
 /** The index of the step with this id, or `undefined` for an unknown one. */
 export function stepIndex(id: string): number | undefined {
   const index = STEPS.findIndex((step) => step.id === id)

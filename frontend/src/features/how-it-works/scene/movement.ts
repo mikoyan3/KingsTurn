@@ -3,7 +3,7 @@
 // pieces, the stations and the point each read their own columns.
 import type { QueenStationId, SceneView } from '../sceneContract.ts'
 import type { How } from '../tour.ts'
-import type { Span } from './motion.ts'
+import { AT_ONCE, type Span } from './motion.ts'
 import { restingOf } from './views.ts'
 
 export type Movement =
@@ -22,6 +22,10 @@ export type Movement =
   | 'request'
   /** Next from the last station to the next piece, or to the empty space. */
   | 'next-piece'
+  /** Next to the pair of the round trip: from the Knight's last station, or from inside him. */
+  | 'to-pair'
+  /** Next within the round trip, where both pieces stay closed. */
+  | 'round-trip'
 
 /** Which movement leads from the view the picture was heading to, if any, to the next one. */
 export function movementOf(from: SceneView | null, to: SceneView, how: How): Movement {
@@ -42,6 +46,7 @@ function travelOf(from: SceneView, to: SceneView): Movement {
   const before = restingOf(from)
   const after = restingOf(to)
   if (before.whole !== after.whole) return 'next-piece'
+  if (after.roundTrip) return before.roundTrip && !before.open ? 'round-trip' : 'to-pair'
   if (to.step === 'model-request') return 'request'
   return after.open && !before.open ? 'open' : 'station'
 }
@@ -56,13 +61,13 @@ export interface Times {
   /** A piece fades in or out. */
   pieceIn: Span
   pieceOut: Span
-  /** The label beside a closed piece comes or goes, besides fading with its piece. */
+  /** The label of a closed piece comes or goes, besides fading with its piece. */
   labelIn: Span
   labelOut: Span
   /** A channel fades in or out. */
   channelIn: Span
   channelOut: Span
-  /** The first part of the channel the point came through fades away. */
+  /** The first part of the channel the point came through fades away, but for the round trip's. */
   channelStartOut: Span
   /** A station fades in or out. */
   stationIn: Span
@@ -71,14 +76,15 @@ export interface Times {
   stopChip: Span
   /** The light in the gaps and the point take the colour of the step. */
   colour: Span
-  /** The point travels to its next stop. */
+  /** The point travels to its next stop, or up to the top on its way to another piece. */
   point: Span
+  /** It goes on from there through the channel, or `null` where it stays in its piece. */
+  crossing: Span | null
   /** The point fades in, or out. */
   pointIn: Span
   pointOut: Span
 }
 
-const AT_ONCE: Span = { delay: 0, duration: 0 }
 /** Pieces come and go in 0.6 s, stations and channels in 0.4 s (design 9). */
 const PIECE_FADE = 0.6
 const STATION_FADE = 0.4
@@ -109,6 +115,7 @@ const SETTLING = {
   stopChip: { delay: 0, duration: 0.5 },
   colour: { delay: 0, duration: 0.9 },
   point: AT_ONCE,
+  crossing: null,
   pointIn: { delay: 1, duration: POINT_FADE },
   pointOut: { delay: 0, duration: POINT_FADE },
 }
@@ -130,9 +137,19 @@ const TRAVELLING = {
   stopChip: { delay: 0.2, duration: 1 },
   colour: { delay: 0.3, duration: 0.9 },
   point: { delay: 0.2, duration: 1.2 },
+  crossing: null,
   // It comes with the piece it waits at.
   pointIn: { delay: 1, duration: PIECE_FADE },
   pointOut: { delay: 0, duration: POINT_FADE },
+}
+
+/** To another piece, whatever the camera does: the old one closes, and the point goes up to its top. */
+const CROSSING = {
+  ...TRAVELLING,
+  slices: CLOSING,
+  stationOut: { delay: 0, duration: 0.5 },
+  point: TO_THE_TOP,
+  crossing: { delay: AT_THE_TOP, duration: ARRIVED - AT_THE_TOP },
 }
 
 export const TIMES: Readonly<Record<Movement, Times>> = {
@@ -151,6 +168,7 @@ export const TIMES: Readonly<Record<Movement, Times>> = {
     stopChip: AT_ONCE,
     colour: AT_ONCE,
     point: AT_ONCE,
+    crossing: null,
     pointIn: AT_ONCE,
     pointOut: AT_ONCE,
   },
@@ -185,19 +203,29 @@ export const TIMES: Readonly<Record<Movement, Times>> = {
     point: { delay: 0.9, duration: 1.8 },
   },
   'next-piece': {
-    ...TRAVELLING,
+    ...CROSSING,
     camera: { delay: FLIES_FROM, duration: ARRIVED + PIECE_FADE - FLIES_FROM },
     // The top of the old piece comes down with its slices, up to 8 units: the camera goes along, or the
     // reader would look at an empty sky.
     cameraHeight: CLOSING,
-    slices: CLOSING,
-    stationOut: { delay: 0, duration: 0.5 },
-    point: TO_THE_TOP,
+  },
+  'to-pair': {
+    ...CROSSING,
+    camera: { delay: 0.4, duration: 2.4 },
+    pieceIn: { delay: 0.6, duration: PIECE_FADE },
+    // Only from inside the Knight, at step 4.5, does it change: in him, on the point's way up.
+    colour: { delay: 0.8, duration: 0.3 },
+  },
+  'round-trip': {
+    ...TRAVELLING,
+    // It stays where it is, and only straightens after a drag.
+    camera: { delay: 0, duration: 2.3 },
+    point: { delay: 0.2, duration: 1.4 },
+    crossing: { delay: 1.6, duration: 2 },
+    // Out of sight inside the piece, when what is left of its trail at the gate is faint.
+    colour: { delay: 1.05, duration: 0.15 },
   },
 }
-
-/** On Next to another piece the point goes on from the top, through the channel (design 11.3). */
-export const POINT_CROSSING: Span = { delay: AT_THE_TOP, duration: ARRIVED - AT_THE_TOP }
 
 /** The Queen's own animations on the way to their station: the prototype's times (design 11.3). */
 export const STATION_WORK: Readonly<Record<QueenStationId, Span>> = {
@@ -226,6 +254,8 @@ export function travels(movement: Movement): boolean {
     case 'station':
     case 'request':
     case 'next-piece':
+    case 'to-pair':
+    case 'round-trip':
       return true
     case 'jump':
     case 'settle':

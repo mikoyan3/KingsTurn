@@ -12,6 +12,7 @@
 // and changes the same clock.
 import * as THREE from 'three'
 import { FIELD_OF_VIEW, type Size } from '../fit.ts'
+import type { CardId } from '../tour.ts'
 import {
   SceneUnsupportedError,
   type CreateScene,
@@ -29,7 +30,7 @@ import { Labels } from './labels.ts'
 import { LightPoint } from './lightPoint.ts'
 import { between, ends, filmEase, progress, type Tween } from './motion.ts'
 import { movementOf } from './movement.ts'
-import { partAt, type Parts } from './picking.ts'
+import { partAt } from './picking.ts'
 import { Plates } from './plates.ts'
 import { PointWay } from './pointWay.ts'
 import { QueenStations } from './queenStations.ts'
@@ -113,7 +114,7 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
   const point = new LightPoint(scene, look, renderer.getPixelRatio())
   const pointWay = new PointWay()
   /** What a click can hit, each with the card it opens (design 7.2). */
-  const parts: Parts = new Map([
+  const parts = new Map<THREE.Object3D, CardId>([
     ...pieces.parts,
     ...stations.parts,
     ...plates.parts,
@@ -238,12 +239,16 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
     })
     const pose = flight.place(camera, { size, free: freeArea, clock, reducedMotion })
     space.follow(pose.target, pose.azimuth, pose.distance)
-    labels.place(camera, size, {
-      opacityOf: (whole) => pieces.opacityOf(whole, clock),
-      labelOpacityOf: (whole) => pieces.labelOpacityOf(whole, clock),
-      opennessOf: (whole) => pieces.opennessOf(whole, clock),
-      heightOf: (station) => stationHeight('model', station, queenOpenness),
-    })
+    labels.place(
+      camera,
+      { size, free: freeArea },
+      {
+        opacityOf: (whole) => pieces.opacityOf(whole, clock),
+        labelOpacityOf: (whole) => pieces.labelOpacityOf(whole, clock),
+        opennessOf: (whole) => pieces.opennessOf(whole, clock),
+        heightOf: (station) => stationHeight('model', station, queenOpenness),
+      },
+    )
     space.setTime(reducedMotion ? 0 : clock)
     film.render(reducedMotion ? 0 : clock)
   }
@@ -340,6 +345,7 @@ function build(renderer: THREE.WebGLRenderer, options: SceneOptions): HowItWorks
       flight.flyTo(resting.framing, movement, clock, resting.over)
       pieces.show(resting, movement, clock)
       channels.show(resting, movement, clock)
+      for (const [part, card] of channels.parts) parts.set(part, card)
       stations.show(resting, movement, clock)
       plates.show(resting, movement, clock)
       pointWay.show(resting, movement, clock)

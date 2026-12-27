@@ -19,6 +19,7 @@ import {
   type PieceShape,
 } from './profiles.ts'
 import { grainTexture, ringsTexture } from './textures.ts'
+import type { Flare } from './seamFlares.ts'
 import { unturnedParts } from './unturned.ts'
 
 /** The gates are only a few pixels wide: a click this close to one counts too. */
@@ -27,6 +28,10 @@ const GATE_HIT_RADIUS = { entry: 0.16, exit: 0.12 }
 const SLICE_TURN = 0.16
 /** The seams' light fades out in the first third of the opening (design 8.3). */
 const SEAM_FADE = 1 / 3
+/** How much wider the ring in a cut is at the height of a flare, so that it stands out of the piece. */
+const FLARE_WIDTH = 1.025
+/** From this strength on a flare has its own colour, without that of the seam at rest in it. */
+const FLARE_PURE = 0.25
 /** How brightly the rings of the cut faces shine by themselves, closed and open. */
 const CUT_GLOW = { closed: 0.2, open: 0.7 }
 /** Lathe segments in full quality (design 14.1). */
@@ -68,6 +73,10 @@ export class Piece {
   private readonly shape: PieceShape
   private readonly slices: readonly THREE.Group[]
   private readonly seams: readonly Seam[]
+  private readonly seamShade = new THREE.Color()
+  /** The colours a seam flares in as the point passes it. */
+  private readonly flareShades = { blue: new THREE.Color(), orange: new THREE.Color() }
+  private flareHeight = 1
   private readonly entryGlows: EntryGlow[] = []
   /** How much brighter than its colour an entry gate is while the piece is closed. */
   private gateGlow = 1
@@ -203,8 +212,10 @@ export class Piece {
       face.roughness = look.cut.roughness
       face.emissive.set(look.seam.colour)
     }
-    for (const { material } of this.seams)
-      material.color.set(look.seam.colour).multiplyScalar(look.seam.intensity)
+    this.seamShade.set(look.seam.colour).multiplyScalar(look.seam.intensity)
+    this.flareHeight = look.seam.flare.height
+    for (const colour of ['blue', 'orange'] as const)
+      this.flareShades[colour].set(look.carried[colour]).multiplyScalar(look.seam.flare.glow)
     // Each gate has the colour of its channel.
     for (const { channel, shade } of this.entryGlows) shade.set(look.carried[channel])
     this.gateGlow = look.gateGlow
@@ -250,6 +261,20 @@ export class Piece {
       seam.position.y = gapMiddle(this.shape, i, openness)
       seam.material.opacity = Math.max(0, 1 - openness / SEAM_FADE) * this.opacity
       seam.visible = seam.material.opacity > 0
+    })
+  }
+
+  /** Lights the seams up as the point passes them, from the bottom up; `null` leaves one as at rest. */
+  setFlares(flares: readonly (Flare | null)[]): void {
+    this.seams.forEach(({ material, scale }, i) => {
+      const flare = flares[i] ?? null
+      const strength = flare?.strength ?? 0
+      material.color.copy(this.seamShade)
+      if (flare !== null)
+        material.color.lerp(this.flareShades[flare.colour], Math.min(1, strength / FLARE_PURE))
+      // The ring lies on its side: its own z is the height of the cut.
+      const width = between(1, FLARE_WIDTH, strength)
+      scale.set(width, width, between(1, this.flareHeight, strength))
     })
   }
 

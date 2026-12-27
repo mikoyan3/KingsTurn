@@ -19,6 +19,39 @@ rules the standards review found broken.
 
 ---
 
+## 2026-12-27 — The round trip between the Queen and the Knight (#303)
+
+**Built:** steps 4.4 to 4.7. The Queen and the Knight stand side by side, the point goes back and forth between them through
+two channels, and the seams of the piece it passes light up one after another: the first in the colour of the text that came
+in, the others in the colour of the text that goes out.
+
+**Why this way:** "the piece of the step" was one idea in the scene and turned out to be three: the piece the step belongs
+to, the pieces that are drawn, and the piece the point is at. In 4.4 they are the Knight, both, and the Queen. Once each had
+its own field, the point's way needed no special case. Research design §34.17 has the choices about light and colour.
+
+**Surprises / problems:**
+
+- **Three flares in a quarter of a second.** The design fixes the pace of the point and the length of a flare, and together
+  they let the flares overlap. A fast rise and a slow fall make the order visible.
+- **A blue flare on a blue seam.** In the light theme nothing glows and the seams are blue at rest, so the first flare was
+  invisible. There it is the thickness that changes.
+- **Only a picture shows a covered label.** At 1024 × 640 every test passed while the transport hid the names under the feet.
+  A browser test now compares the boxes.
+- **CI ran out of time, not out of luck.** The new browser tests all fell into the second of the three parts, which passed its
+  limit of 20 minutes while the third took 6. There are six parts now, chosen by the measured times, and the
+  rules of `main` name them.
+
+**AI-assisted development notes:** Claude Opus 5.6 built it test-first. The movement was checked on a faked clock, frame by
+frame at exact times, which showed more than a recording. A fresh agent compared the pictures with the reference; its remarks
+on the strength of the orange flare and on two labels that were not level were taken over. The bug
+review found that the seams still flared when Previous had already cancelled the way of the point. The standards review found
+one MUST rule broken, GEN-1: three older comments still spoke of one piece and its label. The spec review found that the point
+changes colour a little before its trail is gone, which the design notes had denied.
+
+**Open questions:** none.
+
+---
+
 ## 2026-12-27 — The Knight, and a point that flew out of the window (#302)
 
 **Built:** the model's answer travels through an orange channel to the Knight. His three plates show the request being read,

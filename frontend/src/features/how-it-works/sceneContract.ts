@@ -25,7 +25,8 @@ export interface SceneView {
 /**
  * The Queen's three stations (design 12.2), each named as the card that explains it. They have small
  * pills beside them: a label element in the scene's layer names its station with `data-station`, as
- * `data-whole` names a piece.
+ * `data-whole` names a piece. A piece's label stands beside it, or centred under its foot where the
+ * element also has `data-under-foot` (design 4.5).
  */
 export const QUEEN_STATION_IDS = ['tokens', 'weights', 'writing'] as const
 export type QueenStationId = (typeof QUEEN_STATION_IDS)[number]

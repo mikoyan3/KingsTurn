@@ -56,6 +56,16 @@ describe('"Look inside"', () => {
     expect(screen.queryByRole('button', { name: 'Look inside' })).toBeNull()
   })
 
+  it('asks for the same step of the round trip and goes back to it', async () => {
+    const { user, scene } = await openWithScene('/how-it-works/tools-again')
+
+    await user.click(lookInside())
+    expect(lastShown(scene)).toEqual(['tools-again', 'inside', 'settle'])
+
+    await user.click(closeThePiece())
+    expect(lastShown(scene)).toEqual(['tools-again', 'step', 'settle'])
+  })
+
   it('goes back to the step with a second press', async () => {
     const { user, scene } = await openWithScene('/how-it-works/model-weights')
     await user.click(lookInside())

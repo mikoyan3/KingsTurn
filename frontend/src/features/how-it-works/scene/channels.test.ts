@@ -37,6 +37,7 @@ describe('a channel', () => {
     ['position-setup', { x: -13.5, y: 3.72, z: 2 }, { x: -9.529, y: 0.155, z: 1.044 }],
     ['setup-model', { x: -8.1, y: 5.14, z: 0.7 }, { x: -4.307, y: 0.155, z: 0.208 }],
     ['model-tools', { x: -2.7, y: 5.845, z: 0 }, { x: 1.18, y: 0.155, z: 0 }],
+    ['tools-model', { x: 2.7, y: 4.29, z: 0 }, { x: -1.08, y: 0.155, z: 0 }],
   ] as const)('%s runs from the exit of one piece to the gate of the next', (id, from, to) => {
     const curve = channelCurve(id)
 
@@ -57,6 +58,16 @@ describe('a channel', () => {
     expect(Math.max(...depths)).toBeLessThan(1)
   })
 
+  it('back to the Queen runs lower, and behind the one to the Knight', () => {
+    const back = channelCurve('tools-model').getSpacedPoints(200)
+    const there = channelCurve('model-tools').getSpacedPoints(200)
+    const highest = (line: typeof back) => Math.max(...line.map(({ y }) => y))
+
+    expect(highest(back)).toBeLessThan(highest(there) - 1)
+    expect(Math.min(...back.map(({ z }) => z))).toBeLessThan(-0.9)
+    expect(Math.max(...back.map(({ z }) => z))).toBeLessThan(0.1)
+  })
+
   it.each(CHANNEL_IDS)('%s has the colour of the exit it starts at', (id) => {
     const { from, colour } = CHANNELS[id]
 
@@ -74,7 +85,6 @@ describe('the channels at rest', () => {
     ['model-request', []],
     ['tools-arrive', ['model-tools']],
     ['tools-readable', []],
-    ['tools-answer', []],
   ] as const)(
     'at %s are the one the point came through at a closed piece, else none',
     (step, ids) => {
@@ -84,6 +94,36 @@ describe('the channels at rest', () => {
       for (const id of ids) expect(channels.stateAt(id, 0)).toEqual({ presence: 1, wholeness: 0 })
     },
   )
+
+  it.each(['tools-answer', 'tools-again', 'tools-try', 'tools-decision'] as const)(
+    'at %s are both between the Queen and the Knight, whole',
+    (step) => {
+      const { channels } = channelsAt(step)
+
+      expect(shownAt(channels, 0)).toEqual(['model-tools', 'tools-model'])
+      for (const id of ['model-tools', 'tools-model'] as const)
+        expect(channels.stateAt(id, 0)).toEqual({ presence: 1, wholeness: 1 })
+    },
+  )
+
+  it('open the card "loop" in the round trip, and "channel" everywhere else', () => {
+    const { channels, show } = channelsAt('tools-answer')
+    const cards = () => new Set(channels.parts.map(([, card]) => card))
+    expect(cards()).toEqual(new Set(['loop']))
+
+    show('tools-arrive', 'settle', 0)
+
+    expect(cards()).toEqual(new Set(['channel']))
+  })
+
+  it('lose the first part again when the map leads back to the Knight', () => {
+    const { channels, show } = channelsAt('tools-decision')
+
+    show('tools-arrive', 'settle', 0)
+
+    expect(shownAt(channels, 1.4)).toEqual(['model-tools'])
+    expect(channels.stateAt('model-tools', 1.4).wholeness).toBeCloseTo(0, 6)
+  })
 
   it('are none while the reader looks inside, and the one is back after it', () => {
     const { channels, show } = channelsAt('setup-arrive')
@@ -130,5 +170,20 @@ describe('the channel on the way to the next piece', () => {
 
     expect(channels.stateAt('setup-model', 0.1)).toEqual({ presence: 1, wholeness: 0 })
     expect(channels.ends).toBe(-Infinity)
+  })
+})
+
+describe('the channels on the way to the pair', () => {
+  it('both come whole from 1.2 to 1.6, and stay', () => {
+    const { channels, show } = channelsAt('tools-facts')
+
+    show('tools-answer', 'travel', 0)
+
+    expect(shownAt(channels, 1.2)).toEqual([])
+    for (const clock of [1.6, 3.4, 5])
+      for (const id of ['model-tools', 'tools-model'] as const) {
+        expect(channels.stateAt(id, clock).presence).toBeCloseTo(1, 6)
+        expect(channels.stateAt(id, clock).wholeness).toBe(1)
+      }
   })
 })

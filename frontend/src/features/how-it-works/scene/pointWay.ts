@@ -4,13 +4,13 @@
 // numbers; `lightPoint.ts` draws it.
 import * as THREE from 'three'
 import type { WholeId } from '../tour.ts'
-import { channelBetween, channelCurve, CHANNELS, type ChannelId } from './channelWays.ts'
+import { channelCurve, CHANNELS, type ChannelId } from './channelWays.ts'
 import { gateDirection, PLACES } from './framings.ts'
-import { between, cubicInOut, MovingNumber } from './motion.ts'
-import { finishesFirst, POINT_CROSSING, TIMES, travels, type Movement } from './movement.ts'
+import { between, cubicInOut, cubicInOutInverse, MovingNumber, type Span } from './motion.ts'
+import { finishesFirst, TIMES, travels, type Movement } from './movement.ts'
 import { builtShape, gapMiddle, gatePlace, sliceLift } from './profiles.ts'
 import { gapOf } from './stations.ts'
-import type { PointStop, Resting } from './views.ts'
+import type { PointPlace, PointStop, Resting } from './views.ts'
 
 /** The way's knots, counted from 0: the gate, the inside of the foot, each gap, and above the crown. */
 const GATE_KNOT = 0
@@ -24,6 +24,14 @@ function knotOf(whole: WholeId, stop: PointStop): number {
   if (stop === 'gate') return GATE_KNOT
   if (stop === 'crown') return FIRST_GAP_KNOT + builtShape(whole).cuts.length
   return FIRST_GAP_KNOT + gapOf(whole, stop)
+}
+
+/** When the point is in the middle of each gap of a closed piece, on its way from the gate to the crown. */
+export function gapPassings(whole: WholeId, { delay, duration }: Span): number[] {
+  const crown = knotOf(whole, 'crown')
+  return builtShape(whole).cuts.map(
+    (_, gap) => delay + duration * cubicInOutInverse((FIRST_GAP_KNOT + gap) / crown),
+  )
 }
 
 /** It goes out over the last 1 / 2.5 of the way to a gap, and comes back as fast. */
@@ -57,21 +65,25 @@ function aboveCrown(whole: WholeId, openness: number): THREE.Vector3 {
   return new THREE.Vector3(PLACES[whole].x, top + OUTSIDE.crown, PLACES[whole].z)
 }
 
+/** A piece the point is in, and what the gate faces that it came in by. */
+type Visit = Pick<PointPlace, 'whole' | 'entry'>
+
 /** The place outside the gate where the point comes in, in the world. */
-function outsideGate(whole: WholeId): THREE.Vector3 {
-  const { foot, entriesFrom } = builtShape(whole)
-  const { x, y, z } = gatePlace(foot, gateDirection(whole, entriesFrom[0]), OUTSIDE.gate)
+function outsideGate({ whole, entry }: Visit): THREE.Vector3 {
+  const { foot } = builtShape(whole)
+  const { x, y, z } = gatePlace(foot, gateDirection(whole, entry), OUTSIDE.gate)
   return new THREE.Vector3(PLACES[whole].x + x, y, PLACES[whole].z + z)
 }
 
 /** The places the way leads through, in the world, while the piece is `openness` open. */
-function knotsAt(whole: WholeId, openness: number): THREE.Vector3[] {
+function knotsAt(visit: Visit, openness: number): THREE.Vector3[] {
+  const { whole, entry } = visit
   const shape = builtShape(whole)
-  const direction = gateDirection(whole, shape.entriesFrom[0])
+  const direction = gateDirection(whole, entry)
   const inward = IN_THE_FOOT.reach / Math.hypot(direction.x, direction.z)
   const { x, z } = PLACES[whole]
   return [
-    outsideGate(whole),
+    outsideGate(visit),
     new THREE.Vector3(x + direction.x * inward, IN_THE_FOOT.y, z + direction.z * inward),
     ...shape.cuts.map((_, gap) => new THREE.Vector3(x, gapMiddle(shape, gap, openness), z)),
     aboveCrown(whole, openness),
@@ -79,8 +91,8 @@ function knotsAt(whole: WholeId, openness: number): THREE.Vector3[] {
 }
 
 /** The place `along` the way, where every knot is one apart. */
-function placeOn(whole: WholeId, along: number, openness: number): THREE.Vector3 {
-  const knots = knotsAt(whole, openness)
+function placeOn(visit: Visit, along: number, openness: number): THREE.Vector3 {
+  const knots = knotsAt(visit, openness)
   return new THREE.CatmullRomCurve3(knots).getPoint(along / (knots.length - 1))
 }
 
@@ -90,7 +102,7 @@ const JOIN_POWER = 8
 /** The point's way through a channel, from above the crown of one piece to outside the next one's gate. */
 class Crossing {
   private readonly from: WholeId
-  private readonly to: WholeId
+  private readonly to: Visit
   /** Made once: measuring its length for every place of the trail would take too long. */
   private readonly curve: THREE.CatmullRomCurve3
   /** The parts of the curve the way starts and ends at. */
@@ -100,11 +112,11 @@ class Crossing {
   constructor(channel: ChannelId) {
     const { from, to } = CHANNELS[channel]
     this.from = from
-    this.to = to
+    this.to = { whole: to, entry: from }
     this.curve = channelCurve(channel)
     const length = this.curve.getLength()
     this.start = this.curve.getPoint(0).distanceTo(aboveCrown(from, 0)) / length
-    this.end = 1 - this.curve.getPoint(1).distanceTo(outsideGate(to)) / length
+    this.end = 1 - this.curve.getPoint(1).distanceTo(outsideGate(this.to)) / length
   }
 
   /** The place at `share` of the way, from 0 to 1, while the piece it leaves is `openness` open. */
@@ -119,14 +131,24 @@ class Crossing {
   }
 }
 
+/** Before the first view it is where the story begins. */
+const FIRST_VISIT: Visit = {
+  whole: 'position',
+  entry: builtShape('position').entriesFrom[0],
+}
+
+function sameVisit(one: Visit, other: Visit): boolean {
+  return one.whole === other.whole && one.entry === other.entry
+}
+
 export class PointWay {
   private readonly along = new MovingNumber(0, cubicInOut)
   private readonly presence = new MovingNumber(0)
   /** When it was last put somewhere without travel: its trail starts there. */
   private putAt = -Infinity
   /** The piece it is at, or on its way to, and the one it is at before {@link arrivesAt}. */
-  private whole: WholeId = 'position'
-  private wholeBefore: WholeId = 'position'
+  private visit: Visit = FIRST_VISIT
+  private visitBefore: Visit = FIRST_VISIT
   private arrivesAt = -Infinity
   /** The channel it last set off through. */
   private crossing: Crossing | null = null
@@ -139,25 +161,24 @@ export class PointWay {
   /**
    * Sends the point to the stop of a view. On Next it travels, through the channel if it leads to
    * another piece; in every other case it goes out where it is and comes back at its new stop (design
-   * 11.3). It is gone where the picture is not built.
+   * 11.3). It is gone where its piece is not drawn.
    */
-  show({ point, whole }: Resting, movement: Movement, clock: number): void {
+  show({ point, through }: Resting, movement: Movement, clock: number): void {
     if (finishesFirst(movement)) this.finish()
     const times = TIMES[movement]
-    if (point === null || whole === null) {
+    if (point === null) {
       if (this.presence.heading !== 0) this.presence.move(clock, { to: 0, ...times.pointOut })
       return
     }
-    const before = this.wholeAt(clock)
+    const before = this.visitAt(clock)
     const isShown = this.presence.heading === 1
-    const channel = channelBetween(before, whole)
-    if (isShown && channel !== null && movement === 'next-piece') {
-      this.cross(channel, clock)
+    if (isShown && through !== null && times.crossing !== null) {
+      this.cross(through, { clock, up: times.point, crossing: times.crossing })
       return
     }
     // On its way through a channel it is still at the piece it left, but does not stay there.
-    const isThere = isShown && before === whole && this.whole === whole
-    const stop = knotOf(whole, point)
+    const isThere = isShown && sameVisit(before, point) && sameVisit(this.visit, point)
+    const stop = knotOf(point.whole, point.stop)
     if (isThere && this.along.heading === stop) return
     if (isThere && travels(movement)) {
       this.along.move(clock, { to: stop, ...times.point })
@@ -166,26 +187,30 @@ export class PointWay {
     const gone = times.pointOut.delay + times.pointOut.duration
     this.presence.move(clock, { to: 0, ...times.pointOut }, { to: 1, ...times.pointIn })
     this.along.move(clock, { to: stop, delay: gone, duration: 0 })
-    this.wholeBefore = before
-    this.whole = whole
+    this.visitBefore = before
+    this.visit = point
     this.arrivesAt = clock + gone
     this.putAt = this.arrivesAt
   }
 
   /** Up to the top of its piece, and through the channel to the gate of the next one. */
-  private cross(channel: ChannelId, clock: number): void {
+  private cross(
+    channel: ChannelId,
+    { clock, up, crossing }: { clock: number; up: Span; crossing: Span },
+  ): void {
     const { from, to } = CHANNELS[channel]
+    const before = this.visitAt(clock)
     const crown = knotOf(from, 'crown')
-    const arrives = POINT_CROSSING.delay + POINT_CROSSING.duration
+    const arrives = crossing.delay + crossing.duration
     this.along.move(
       clock,
-      { to: crown, ...TIMES['next-piece'].point },
-      { to: crown + CHANNEL_LENGTH, ...POINT_CROSSING },
+      { to: crown, ...up },
+      { to: crown + CHANNEL_LENGTH, ...crossing },
       { to: GATE_KNOT, delay: arrives, duration: 0 },
     )
     this.crossing = new Crossing(channel)
-    this.wholeBefore = from
-    this.whole = to
+    this.visitBefore = before
+    this.visit = { whole: to, entry: from }
     this.arrivesAt = clock + arrives
   }
 
@@ -193,31 +218,31 @@ export class PointWay {
   finish(): void {
     this.along.finish()
     this.presence.finish()
-    this.wholeBefore = this.whole
+    this.visitBefore = this.visit
   }
 
   /** How visible it is, from 0 to 1. */
   presenceAt(clock: number): number {
     const along = this.along.at(clock)
     // At a station it is not shown, because the station is its work (design 11.1).
-    const gaps = builtShape(this.wholeAt(clock)).cuts
+    const gaps = builtShape(this.visitAt(clock).whole).cuts
     const toGap = Math.min(...gaps.map((_, gap) => Math.abs(along - FIRST_GAP_KNOT - gap)))
     return this.presence.at(clock) * Math.min(1, toGap * FADE_NEAR_GAP)
   }
 
   placeAt(clock: number, opennessAt: OpennessAt): THREE.Vector3 {
-    const whole = this.wholeAt(clock)
+    const visit = this.visitAt(clock)
     const along = this.along.at(clock)
-    const openness = opennessAt(clock, whole)
-    const crown = knotOf(whole, 'crown')
+    const openness = opennessAt(clock, visit.whole)
+    const crown = knotOf(visit.whole, 'crown')
     if (along > crown && this.crossing !== null)
       return this.crossing.placeAt((along - crown) / CHANNEL_LENGTH, openness)
-    return placeOn(whole, along, openness)
+    return placeOn(visit, along, openness)
   }
 
-  /** The piece it is at. */
-  private wholeAt(clock: number): WholeId {
-    return clock < this.arrivesAt ? this.wholeBefore : this.whole
+  /** The piece it is at, and the gate it came in by. */
+  private visitAt(clock: number): Visit {
+    return clock < this.arrivesAt ? this.visitBefore : this.visit
   }
 
   /**
