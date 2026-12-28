@@ -28,7 +28,7 @@ export function FootLabel({
       }}
       className="pointer-events-auto invisible absolute top-0 left-0 mt-3.5 grid max-w-[calc(100vw/6-12px)] cursor-pointer justify-items-center gap-y-0.5 rounded-md px-1 text-center opacity-0 outline-none will-change-transform focus-outline"
     >
-      <span className="text-[11px] leading-[14px] font-bold tracking-[0.22em] text-muted-foreground uppercase">
+      <span className="text-[11px] leading-[14px] font-bold tracking-[0.22em] text-foreground/80 uppercase">
         {words.piece}
       </span>{' '}
       <span className="font-heading text-[clamp(16px,1.35vw,21px)] leading-[1.1] font-bold tracking-[-0.01em] text-balance text-foreground">

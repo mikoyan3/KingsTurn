@@ -51,6 +51,15 @@ describe('the picture', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'How it works' })).toBeInTheDocument()
   })
 
+  it('leaves the app’s header in the document (design 19.1)', async () => {
+    setWindowSize(LARGE.width, LARGE.height)
+    const fake = fakeFactory()
+    renderAt('/how-it-works')
+
+    await scenesAtWork(fake, 1)
+    expect(screen.getByRole('banner')).toBeInTheDocument()
+  })
+
   it('is loaded only once the words are on screen', async () => {
     setWindowSize(LARGE.width, LARGE.height)
     let resolve: (create: CreateScene) => void = () => {}
@@ -246,18 +255,40 @@ describe('the label beside a closed piece', () => {
     expect(label).toHaveFocus()
   })
 
-  it('comes after the panel and before the transport in the tab order (design 18)', async () => {
+  it('comes after the panel and before the transport, an open card and the settings in the tab order (design 18)', async () => {
     setWindowSize(LARGE.width, LARGE.height)
     const fake = fakeFactory()
     const user = userEvent.setup()
     renderAt('/how-it-works/model-arrive')
-
     await scenesAtWork(fake, 1)
+    await user.click(screen.getByRole('button', { name: UI.panel.about }))
+
     screen.getByRole('button', { name: UI.panel.about }).focus()
-    await user.tab()
-    expect(screen.getByRole('button', { name: QUEEN })).toHaveFocus()
-    await user.tab()
-    expect(screen.getByRole('button', { name: /^Previous/ })).toHaveFocus()
+    const reached: (string | null)[] = []
+    // Ten controls and the six bars of the map.
+    const STOPS = 16
+    while (reached.length < STOPS) {
+      await user.tab()
+      reached.push(
+        document.activeElement?.getAttribute('aria-label') ??
+          document.activeElement?.textContent ??
+          null,
+      )
+    }
+
+    // The bars, "Pawn: the position, steps 1.0 to 1.3", have tests of their own.
+    expect(reached.filter((name) => name === null || !/steps/.test(name))).toEqual([
+      QUEEN,
+      UI.controls.previous,
+      UI.controls.next,
+      UI.controls.lookInside,
+      UI.controls.all,
+      UI.controls.reset,
+      UI.card.close,
+      UI.card.technical,
+      UI.settings.full,
+      UI.settings.motionOn,
+    ])
   })
 
   it('names the piece of the current step', async () => {
@@ -513,6 +544,15 @@ describe('the text-only layout', () => {
     await why(UI.textOnly.lost)
     expect(fake.latest().scene.dispose).toHaveBeenCalled()
     expect(screen.getByRole('heading', { level: 2, name: /^3\.1 / })).toBeInTheDocument()
+  })
+
+  it('keeps the app’s header and footer (design 3.3, 19.1)', async () => {
+    setWindowSize(800, 600)
+    renderAt('/how-it-works')
+
+    await why(UI.textOnly.small)
+    expect(screen.getByRole('banner')).toBeInTheDocument()
+    expect(screen.getByRole('contentinfo')).toBeInTheDocument()
   })
 
   it('comes in a window smaller than 1024 × 640, without loading the scene', async () => {

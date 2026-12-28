@@ -4,6 +4,7 @@
 // wait for it to rest and read its pixels.
 /// <reference lib="dom" />
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { contrastRatio, type Rgb } from '../src/test/contrast.ts'
 
 // The top bar with the "How it works" link (design 3.2, #293). With seven links and their names it
 // needs 1,157px while the Game queue is idle and 1,255px with its widest status ("Stopped · 12
@@ -183,6 +184,9 @@ const LABEL_MARGIN = 18
 
 const QUEEN_LABEL = 'Queen The model Runs in Microsoft Foundry, deployment gpt-4.1-mini'
 
+/** The red, green and blue of `0xRRGGBB`. */
+const channelsOf = (rgb: number): Rgb => [rgb >> 16, (rgb >> 8) & 0xff, rgb & 0xff]
+
 /**
  * The mean luminance of 120 × 240 pixels of the window. At 1440 × 900 the free area (design 10.1) runs from
  * 476 to 1412 across and from 72 to 782 down, and the fit rule draws a closed piece in its middle.
@@ -190,9 +194,10 @@ const QUEEN_LABEL = 'Queen The model Runs in Microsoft Foundry, deployment gpt-4
 async function luminanceFrom(page: Page, { x, y }: { x: number; y: number }): Promise<number> {
   const pixels = await pixelsOf(page, { x, y, width: 120, height: 240 })
   // The weights of red, green and blue in the Rec. 709 luma.
-  const luminances = pixels.map(
-    (rgb) => 0.2126 * (rgb >> 16) + 0.7152 * ((rgb >> 8) & 0xff) + 0.0722 * (rgb & 0xff),
-  )
+  const luminances = pixels.map((pixel) => {
+    const [red, green, blue] = channelsOf(pixel)
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+  })
   return luminances.reduce((sum, luminance) => sum + luminance, 0) / luminances.length
 }
 
@@ -1196,4 +1201,110 @@ test('leaving the page gives every graphics context back, and nothing warns of t
     await main.getByRole('link', { name: 'How it works' }).click()
   }
   expect(complaints.filter((text) => /context/i.test(text))).toEqual([])
+})
+
+// Contrast over the picture (design 18, #309). Only a browser draws what lies behind the words: a black
+// piece in the light theme. Text on the panels is computed from their tokens (tokens.test.ts).
+
+/** What small text needs against its background (WCAG 2.1, 1.4.3). */
+const LEAST_CONTRAST = 4.5
+
+/** The film's grain: so many of the pixels nearest to a text's colour do not count. */
+const GRAIN_SHARE = 0.02
+
+/** Where a text's words stand, their colour, and how much of it shows through the boxes around them. */
+function writingOf(text: Locator) {
+  return text.evaluate((element) => {
+    // The words alone: the edge of the pill or chip around them is no background of theirs.
+    const words = document.createRange()
+    words.selectNodeContents(element)
+    const { x, y, width, height } = words.getBoundingClientRect()
+    let shown = 1
+    for (let part: Element | null = element; part !== null; part = part.parentElement)
+      shown *= Number(getComputedStyle(part).opacity)
+    // A canvas turns every way a style sheet writes a colour into red, green, blue and alpha.
+    const context = document.createElement('canvas').getContext('2d')
+    if (context === null) throw new Error('No 2D context')
+    context.fillStyle = getComputedStyle(element).color
+    context.fillRect(0, 0, 1, 1)
+    const [red = 0, green = 0, blue = 0, alpha = 0] = context.getImageData(0, 0, 1, 1).data
+    return {
+      box: { x, y, width, height },
+      colour: [red, green, blue] as const,
+      opacity: (shown * alpha) / 255,
+    }
+  })
+}
+
+/**
+ * The contrast of a text with the picture behind it, where the two are closest: its colour, as faint as the
+ * boxes around it make it, against the pixels it covers while it is invisible.
+ */
+async function contrastOf(page: Page, text: Locator): Promise<number> {
+  const { box, colour, opacity } = await writingOf(text)
+  const invisible = await page.addStyleTag({
+    content: '* { -webkit-text-fill-color: transparent !important }',
+  })
+  const pixels = await pixelsOf(page, box)
+  await invisible.evaluate((style) => {
+    style.parentNode?.removeChild(style)
+  })
+  const contrasts = pixels.map((pixel) => {
+    const behind = channelsOf(pixel)
+    const mixed = (channel: 0 | 1 | 2) =>
+      colour[channel] * opacity + behind[channel] * (1 - opacity)
+    return contrastRatio([mixed(0), mixed(1), mixed(2)], behind)
+  })
+  contrasts.sort((one, other) => one - other)
+  return contrasts[Math.floor(contrasts.length * GRAIN_SHARE)] ?? 0
+}
+
+for (const { what, viewport, id, n, textIn } of [
+  {
+    what: 'the keys under the transport, over a black piece,',
+    // Here the Bishop's foot reaches the words.
+    viewport: { width: 1534, height: 911 },
+    id: 'setup-asking',
+    n: '2.2',
+    textIn: (page: Page) => page.getByText('move the point · Esc closes'),
+  },
+  {
+    what: 'the dimmed tokens of step 3.2',
+    viewport: { width: 1440, height: 900 },
+    id: 'model-weights',
+    n: '3.2',
+    textIn: (page: Page) =>
+      page.getByRole('group', { name: 'The point carries' }).getByText('Position', { exact: true }),
+  },
+  {
+    what: 'the small line under the Knight, in his shadow,',
+    viewport: { width: 1440, height: 900 },
+    id: 'tools-answer',
+    n: '4.4',
+    textIn: (page: Page) => page.getByText('Knight', { exact: true }),
+  },
+]) {
+  test(`${what} can be read in the light theme`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize(viewport)
+    await keepTheme(page, 'light')
+    await page.goto(`/how-it-works/${id}`)
+    await restsAt(page, n)
+    // Software WebGL starts in the lighter mode, whose panels are solid: glass lets the picture through.
+    const settings = page.getByRole('group', { name: 'Settings' })
+    await settings.getByRole('button', { name: 'Lighter mode' }).click()
+    await expect(settings.getByRole('button', { name: 'Full quality' })).toBeVisible()
+
+    await expect.poll(() => contrastOf(page, textIn(page))).toBeGreaterThanOrEqual(LEAST_CONTRAST)
+  })
+}
+
+test('"Technical details" is at least 28px high to aim at', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/how-it-works/model-arrive')
+  await page.getByRole('button', { name: 'About this part' }).click()
+
+  const box = await page.getByText('Technical details').boundingBox()
+
+  expect(box?.height).toBeGreaterThanOrEqual(28)
 })

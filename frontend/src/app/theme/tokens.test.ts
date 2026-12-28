@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import themeCss from '@/index.css?raw'
 import { STRONGEST_TINT_PERCENT } from '@/features/experiments'
+import { contrastRatio, type Rgb } from '@/test/contrast.ts'
 
 /** The variables a theme block of `index.css` defines (`:root` is light, `.dark` dark). */
 function variables(selector: ':root' | '.dark'): string[] {
@@ -19,18 +20,15 @@ function values(selector: ':root' | '.dark'): Map<string, string> {
   )
 }
 
-/** WCAG 2.1 relative luminance of an opaque `#rrggbb` colour. */
-function luminance(hex: string): number {
-  const channels = [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16) / 255)
-  const [r = 0, g = 0, b = 0] = channels.map((c) =>
-    c <= 0.039_28 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4,
-  )
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b
-}
-
+/** The contrast ratio of two opaque `#rrggbb` colours. */
 function contrast(a: string, b: string): number {
-  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x)
-  return ((light ?? 0) + 0.05) / ((dark ?? 0) + 0.05)
+  const channels = (hex: string): Rgb => {
+    const [red = 0, green = 0, blue = 0] = [1, 3, 5].map((start) =>
+      Number.parseInt(hex.slice(start, start + 2), 16),
+    )
+    return [red, green, blue]
+  }
+  return contrastRatio(channels(a), channels(b))
 }
 
 /** An sRGB colour, each channel 0–1, with its alpha. */
@@ -106,6 +104,46 @@ describe('the solid panel (How it works design 14.1, #308)', () => {
 
     for (const text of ['--foreground', '--muted-foreground', '--primary'])
       expect(contrast(panel, token(theme, text)), text).toBeGreaterThanOrEqual(4.5)
+  })
+})
+
+describe('the panel over the How it works picture (How it works design 18, #309)', () => {
+  /**
+   * The picture's worst places for text, already blurred by the glass: a black piece in the light theme, and in
+   * the dark one a seam or the point, measured at a grey of about 137.
+   */
+  const WORST_BEHIND = { ':root': '#000000', '.dark': '#898989' } as const
+
+  const panelIn = (theme: keyof typeof WORST_BEHIND) =>
+    over(parseColour(token(theme, '--picture-panel')), WORST_BEHIND[theme])
+
+  it.each([':root', '.dark'] as const)('keeps text at 4.5:1 or more in %s', (theme) => {
+    // The orange one: a move the model wrote stands straight on the panel.
+    for (const text of ['--foreground', '--muted-foreground', '--data-by'])
+      expect(contrast(panelIn(theme), token(theme, text)), text).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it.each([':root', '.dark'] as const)(
+    'keeps text at 4.5:1 or more in a message on the panel in %s',
+    (theme) => {
+      const message = over(parseColour(token(theme, '--glass')), panelIn(theme))
+
+      for (const text of [
+        '--foreground',
+        '--muted-foreground',
+        '--data-to',
+        '--data-by',
+        '--data-ref',
+      ])
+        expect(contrast(message, token(theme, text)), text).toBeGreaterThanOrEqual(4.5)
+    },
+  )
+
+  it.each([':root', '.dark'] as const)('has the colour of the solid panel in %s', (theme) => {
+    const [solid, picture] = ['--glass-solid', '--picture-panel'].map((name) =>
+      parseColour(token(theme, name)).slice(0, 3),
+    )
+    expect(picture).toEqual(solid)
   })
 })
 

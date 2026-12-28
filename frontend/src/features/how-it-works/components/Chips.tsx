@@ -28,7 +28,7 @@ export function Chips({
   return (
     <ol
       aria-label={named ? UI.carries.tokens(tokens.length) : undefined}
-      className={cn(inline ? 'contents' : 'flex flex-wrap gap-1', dim && 'opacity-45')}
+      className={cn(inline ? 'contents' : 'flex flex-wrap gap-1', dim && 'opacity-65')}
     >
       {tokens.map((token, index) => (
         <li

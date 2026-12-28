@@ -2892,6 +2892,53 @@ left).
 **Known limit:** the adapter's name is a guess. A strong Intel card starts in the lighter mode, and one press corrects it. Speed on
 integrated graphics is still not measured on a real laptop; the owner's ticket for it is in design 20, number 18.
 
+### 34.23 The final check: what only measuring found
+
+**Status:** decided on 2026-12-27 while checking the finished page (#309). Design 4.2, 12.1, 14.2 and 18 of
+[`how-it-works-page.md`](how-it-works-page.md) point here.
+
+**Question:** every ticket had looked at its own pictures. What is still wrong with the page as a whole?
+
+**How it was checked:** all 31 steps, the six opened pieces and the view of all six were pictured in the five windows of design
+19.3 in both themes, on a local build in Edge, with a script that looks for boxes that overlap or leave the window. The contrast of every text was
+measured against the pixels behind it, at rest and on the way through the tour. The owner then narrowed the check to the
+deployed app in Chrome. There the tour was gone through again, the frames were timed on the owner's GTX 1650 SUPER, and the flashes
+were counted.
+
+**Decision:**
+
+- **The panels over the picture are denser.** The app's glass was measured over still glows. Here a black piece passes behind it,
+  and the contrast of the note fell to 2.8:1. At 93% in the light theme and 76% in the dark one, text holds 4.5:1 over the
+  worst place found. The first choice, 82% and 60%, was enough for text straight on the panel, but not for the small coloured names
+  of the roles inside a message, whose own glass lightens the dark panel further. A test computes both from the tokens.
+- **The line of keys under the transport stands on glass too.** Straight on the picture, it had a contrast of 1:1 where a black
+  piece reached the bottom of the window.
+- **"Dimmed" has a limit.** The tokens of step 3.2 are the ones of 3.1, shown fainter because nobody reads them any more. At
+  45% they had 3:1; at 65% they are still clearly fainter and can be read.
+- **The canvas of a plate stays in main memory.** While its parts appear, a plate is drawn anew in every frame. From a canvas on the
+  graphics card, that made 10 to 18% of the frames late in the 17 steps with a plate, and none in the others. With the
+  other kind of canvas, tried in the deployed page, none of 275 frames was late.
+
+**Why:** the first three were seen by nobody in seventeen tickets, because a reader who knows the words reads them anyway. Only a
+number says that somebody else cannot.
+
+**Rejected:** a dark or light shade under the whole bottom of the picture (it hides the foot of every piece); drawing a plate only in every second
+frame (it halves the work and leaves each drawing as slow as it was); moving the pieces away from the panels (design 10.1 already
+gives them all the room there is).
+
+**Speed, in numbers:** the deployed page in Chrome on the owner's GTX 1650 SUPER, 1920 × 919, full quality, nothing else running, the canvas
+changed as above. All 30 steps after the first ran at 60 frames per second, and none of about 7,200 frames was late. The JavaScript of a frame
+took 1.2 to 1.6 ms at the median without a plate, and 7 to 9 ms while the parts of a plate appear, which is over the 6 ms of design 14.2.
+At 60 frames per second a frame has 16.7 ms, so nobody sees it; #416 looks into it.
+
+**Flashes, in numbers:** they were counted at 1920 × 919 in the dark theme on every frame of all 30 step changes and of the way to the view of
+all six: at most 17 of the 160 tiles in a block of a third of the window flashed more than three times in a second, and WCAG 2.3.1 allows a quarter,
+40.
+
+**Known limits:** the canvas fix was timed by changing the option in the deployed page, not in a deployment of its own. Of what a screen
+reader gets, only the names, the roles and the order were checked. Hearing the page is the owner's part, on the pull request of #309, and so
+is a laptop with integrated graphics (#310).
+
 ## 35. How Claude Code builds a ticket
 
 **Status:** decided on 2026-12-23 (#317), after an audit of the instructions Claude Code reads in this repository. The

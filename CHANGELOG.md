@@ -5,6 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+### Fixed
+
+- The "How it works" page after its final check (#309, design 4.2, 12.1, 18, research design §34.23): text on the panels can be
+  read when a black piece or a bright light passes behind them, and so can the line of keys under the transport, the dimmed tokens
+  of step 3.2 and the small lines under the pieces. A plate's parts now appear without late frames, and "Technical details" in a card is
+  28 px high to aim at.
+
 ### Added
 
 - An opening sequence on the "How it works" page (#307, design 3.1, 15, research design §34.21): whoever enters at `/how-it-works`
